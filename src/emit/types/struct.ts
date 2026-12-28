@@ -6,8 +6,6 @@ import { IdList } from "@base/identity/list";
 import { Cleanup as CleanupRow, type ClassLayout } from "@core/storage/layout";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
-import { moduleName } from "../../selection/modules.js";
-import { functionName } from "../../selection/names.js";
 import { Cleanup } from "../../tree/item.js";
 import { Address, type Expression, Invoke, Receiver } from "../../tree/expression.js";
 import { Attempt, Evaluate, type Statement } from "../../tree/statement.js";
@@ -104,7 +102,7 @@ function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, type: 
         let inputs = new IdList<Expression>();
         inputs.append(tree.expressions.add(new Address(receiver, true, true)));
         const run = tree.expressions.run(inputs);
-        const call = tree.expressions.add(new Invoke(moduleName(instance.module), functionName(hook), run, false, false));
+        const call = tree.expressions.add(new Invoke(layout.routines.at(hook), run, false, false));
         body.append(tree.addStatement(!instance.code.effect().same(neverFails) ? new Attempt(call, true) : new Evaluate(call)));
     }
     if (!schedule(tree, program, layout, type, body)) return internal("struct field release", site);

@@ -66,6 +66,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         identifiers.ts        Unicode identifier and normalization tables
         links.ts              external operations and what implements them
         modules.ts            which module becomes which file, and its name in the crate
+        members.ts            selected class and routine names, constructor and method collisions
         names.ts              private identity names and public identifier escaping
         native.ts             Rust inputs, results and signatures for provider calls
         options.ts            what the caller selects
@@ -288,6 +289,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         joined.test.mjs       growth cost and ends at Replace
         prefix.test.mjs       explicit copies and permitted reuse
         propagation.test.mjs  bare errors, handlers and cleanup from part 4 section 5
+        members.test.mjs      local constructors, method placement, loans and indirect delivery
         output.test.mjs
         spelling.test.mjs     reserved names, nested operators and exact literals
         source.mjs            shared source to Rust output helper

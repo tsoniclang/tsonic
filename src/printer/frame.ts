@@ -47,9 +47,9 @@ export function pinned(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
         out.text(", &ready");
         out.text(index);
         out.text(", |items| crate::");
-        out.text(call.module);
+        out.text(call.item.module);
         out.text("::produce_");
-        out.text(call.name);
+        out.text(call.item.worker);
         out.text("(items");
         for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
             out.text(", ");
@@ -73,9 +73,9 @@ function walkerInputs(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
     const call = tree.expressions.at(future);
     if (!is<Invoke>(call)) throw new Error("Missing synchronous producer inputs");
     out.text("tsonic_runtime::sequence::Direct::Live(crate::");
-    out.text(call.module);
+    out.text(call.item.module);
     out.text("::Walk_");
-    out.text(call.name);
+    out.text(call.item.worker);
     out.text("(");
     for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
         if (i !== 0) out.text(", ");

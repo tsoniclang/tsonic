@@ -11,8 +11,8 @@ import { placeText } from "../frame/link.js";
 import { is, type borrow } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { concat } from "../../platform/format.js";
-import { moduleName } from "../../selection/modules.js";
-import { arrowPath, externalName, functionName } from "../../selection/names.js";
+import { routinePath } from "../../selection/members.js";
+import { arrowPath, externalName } from "../../selection/names.js";
 import { FunctionValue, TaskStart } from "../../tree/expression.js";
 
 export function invocationEffect(forms: Forms, body: Instance | Closure): TaskStart | boolean {
@@ -28,8 +28,8 @@ export function plain(forms: Forms, row: CallableConstant): FunctionValue {
     const count = program.types.parameterCount(row.type);
     if (is<Id<InstanceKey>>(target)) {
         const instance: borrow<Instance> = program.instance(target);
-        const home = concat("crate::", concat(moduleName(instance.module), "::"));
-        return new FunctionValue(arrowPath(row.type), concat(home, functionName(target)), count, invocationEffect(forms, instance));
+        const path = routinePath(forms.layout.routines.at(target));
+        return new FunctionValue(arrowPath(row.type), path, count, invocationEffect(forms, instance));
     }
     const external = program.external(target);
     return new FunctionValue(arrowPath(row.type), concat("crate::", externalName(target)), count, external.rules.effects.mayFail);

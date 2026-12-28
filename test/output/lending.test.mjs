@@ -364,7 +364,7 @@ export function run(): int32 { return load(1).combine(load(2), load(3)); }`);
     const text = project.files.find(file => file.path.endsWith("m0.rs")).text;
     const loaded = [...text.matchAll(/(_v\d+) = crate::m0::f\d+\((\d+)i32\)/g)];
     assert.deepEqual(loaded.map(match => match[2]), ["1", "2", "3"]);
-    assert.ok(text.includes("(" + loaded.map(match => "&" + match[1]).join(", ") + ")"), text);
+    assert.ok(text.includes("::combine(" + loaded.map(match => "&" + match[1]).join(", ") + ")"), text);
 });
 
 test("a narrowed absence widens to a reading input with a different payload", async () => {

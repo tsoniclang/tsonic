@@ -49,7 +49,7 @@ export function run(): int32 { return consume(new Item()); }`);
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path === "tsonic_types.rs").text;
     assert.match(text, /fn call_0\(self: Box<Self>\)/);
-    assert.match(text, /::f\d+\(\*self\)/);
+    assert.match(text, /crate::tsonic_types::T\d+::take\(\*self\)/);
 });
 
 test("a separate Rust caller constructs a public record and implements an interface", () => {

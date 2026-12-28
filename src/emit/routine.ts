@@ -24,12 +24,13 @@ import type { Layout } from "../layout/layout.js";
 import { guardedFields, keptStorage, manualSlots } from "./slots/space.js";
 import { Ending } from "./releases/ending.js";
 import { ConstructionPlan } from "../selection/constructors.js";
-import { closureName, functionName } from "../selection/names.js";
+import { closureName } from "../selection/names.js";
+import { concat } from "../platform/format.js";
 import { Closures } from "./operations/closure.js";
 import { environment } from "./types/environment.js";
 import { environmentName } from "../layout/environment.js";
 import { Binding, Member } from "../tree/binding.js";
-import { Convention, Effects, Routine } from "../tree/routine.js";
+import { Convention, Effects, Routine, RoutineName } from "../tree/routine.js";
 import { Assign, Declare, directSequence, immediateTask, PinnedFrame, Storage, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { Type, Parameter } from "../tree/type.js";
@@ -40,14 +41,14 @@ import { Uses } from "./frame/source.js";
 import { Frame } from "./frame/frame.js";
 
 class Source {
-    readonly name: string;
+    readonly name: string | RoutineName;
     readonly signature: CallSignature;
     readonly origin: Origin;
     readonly code: borrow<Verified, code>;
 
     readonly captures: string | null;
 
-    constructor(name: string, signature: CallSignature, origin: Origin, code: Verified, captures: string | null) {
+    constructor(name: string | RoutineName, signature: CallSignature, origin: Origin, code: Verified, captures: string | null) {
         this.captures = captures;
         this.name = name;
         this.signature = signature;
@@ -63,7 +64,7 @@ export function routine(tree: mut<Tree>, program: Program, id: BodyId, layout: L
         if (symbol !== null && (row.form.waits || row.form.yields || !row.code.effect().same(neverFails) || !compatible(program, row.signature))) {
             return new Refusal("RUST_ATTRIBUTE", "Rust cname requires a synchronous, infallible C-compatible signature", siteOf(program, symbol.site));
         }
-        const source = new Source(functionName(id), row.signature, row.origin, row.code, null);
+        const source = new Source(layout.routines.at(id), row.signature, row.origin, row.code, null);
         return write(tree, program, source, layout, layout.selection.bodies.instance(id));
     }
     const row = program.closure(id);
@@ -184,6 +185,17 @@ function declareFields(tree: mut<Tree>, forms: Forms, plan: ConstructionPlan, bo
     return true;
 }
 
+function receiverOf(tree: Tree, instance: Source, type: Type): boolean {
+    const item = instance.name;
+    if (!instance.signature.receiver || !is<RoutineName>(item)) return false;
+    const owner = item.owner;
+    if (owner === null) return false;
+    const inner = type.inner;
+    const target = concat("crate::", owner);
+    if (inner === null) return type.name === target;
+    return (type.name === "&" || type.name === "&mut") && tree.types.at(inner).name === target;
+}
+
 function parametersOf(tree: mut<Tree>, forms: Forms, frame: Frame, instance: Source, inputs: mut<IdList<Parameter>>): boolean {
     const body: borrow<Body> = instance.code.body;
     for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
@@ -192,6 +204,9 @@ function parametersOf(tree: mut<Tree>, forms: Forms, frame: Frame, instance: Sou
         const type = contentType(tree, forms, input.type, input.content, !frame.waits && !frame.yields && !lendsInput(forms.program, instance.signature, i));
         if (type === null) return false;
         if (type.name === "&" || type.name === "&mut") tree.markReference(frame.name(slot));
+        if (i === 0 && !frame.yields && !tree.bindings.at(frame.name(slot)).manual && receiverOf(tree, instance, type)) {
+            tree.markReceiver(frame.name(slot));
+        }
         inputs.append(tree.parameters.add(new Parameter(frame.name(slot), type)));
     }
     return true;

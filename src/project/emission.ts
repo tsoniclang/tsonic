@@ -37,6 +37,7 @@ import { Tree } from "../tree/tree.js";
 import { RustFile } from "./files.js";
 import { RustExport, RustManifest } from "./manifest.js";
 import { startModule } from "./start.js";
+import { routineNames } from "../selection/members.js";
 
 export class RustProject {
     readonly files: List<RustFile>;
@@ -77,7 +78,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     const structs: borrow<OutputStructs> = output.structs;
     const attributes = plan(program, selection, options);
     if (is<Refusal>(attributes)) return refused(attributes);
-    const context = new EntryContext(program, options.test, options.loops, iteratorSites(links, options.links, providers));
+    const context = new EntryContext(program, options.test, options.loops, iteratorSites(links, options.links, providers), routineNames(program, selection));
     let layout = new Layout(program, move(attributes), context, selection, fieldsOf(options, output.report));
     const bound = checkArguments(program, layout, providers, structs, options.bounds);
     if (bound !== null) return refused(bound);
@@ -184,7 +185,7 @@ function describe(tree: Tree, program: Program, entry: Entry, item: Export): Rus
 
 function entriesOf(root: mut<Tree>, program: Program, layout: Layout, manifest: mut<RustManifest>): Refusal | null {
     const main = program.main;
-    if (main !== null) root.items.add(startModule(program, main, layout.needsLoop(main.position)));
+    if (main !== null) root.items.add(startModule(program, main, layout));
     else {
         const entries: borrow<List<Entry>> = layout.selection.entries;
         let functions = new Spellings();

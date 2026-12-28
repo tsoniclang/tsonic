@@ -1,4 +1,4 @@
-import type { ImplicitlyCopyable, uint32 } from "@platform/core";
+import { is, type ImplicitlyCopyable, type uint32 } from "@platform/core";
 import type { Mark } from "./attribute.js";
 import type { Block } from "./block.js";
 import type { Run } from "./run.js";
@@ -50,15 +50,35 @@ export class Effects implements ImplicitlyCopyable {
     }
 }
 
-export class Routine implements ImplicitlyCopyable {
+// The callable can belong to a type. Workers remain in the source module.
+export class RoutineName implements ImplicitlyCopyable {
+    readonly module: string;
+    readonly worker: string;
+    readonly owner: string | null;
     readonly name: string;
+
+    constructor(module: string, worker: string, owner: string | null, name: string) {
+        this.module = module;
+        this.worker = worker;
+        this.owner = owner;
+        this.name = name;
+    }
+
+    scope(): string {
+        const owner = this.owner;
+        return owner === null ? this.module : owner;
+    }
+}
+
+export class Routine implements ImplicitlyCopyable {
+    readonly item: RoutineName;
     readonly inputs: Run<Parameter>;
     readonly result: Type;
     readonly body: Block;
     readonly effects: Effects;
 
-    constructor(name: string, inputs: Run<Parameter>, result: Type, body: Block, effects: Effects) {
-        this.name = name;
+    constructor(name: string | RoutineName, inputs: Run<Parameter>, result: Type, body: Block, effects: Effects) {
+        this.item = is<string>(name) ? new RoutineName("", name, null, name) : name;
         this.inputs = inputs;
         this.result = result;
         this.body = body;

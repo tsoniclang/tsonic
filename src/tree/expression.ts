@@ -1,4 +1,5 @@
 import type { Parameter, Type } from "./type.js";
+import type { RoutineName } from "./routine.js";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import type { Literal } from "./literal.js";
@@ -36,16 +37,14 @@ export class Negated implements ImplicitlyCopyable {
 
 export class Invoke implements ImplicitlyCopyable {
     readonly contract: boolean;
-    readonly module: string;
+    readonly item: RoutineName;
     readonly fails: boolean;
-    readonly name: string;
     readonly inputs: Run<Expression>;
 
-    constructor(module: string, name: string, inputs: Run<Expression>, fails: boolean, contract: boolean) {
+    constructor(item: RoutineName, inputs: Run<Expression>, fails: boolean, contract: boolean) {
         this.contract = contract;
         this.fails = fails;
-        this.module = module;
-        this.name = name;
+        this.item = item;
         this.inputs = inputs;
     }
 }

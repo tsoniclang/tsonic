@@ -16,8 +16,6 @@ import { placeText } from "../frame/link.js";
 import { Boundary, Export, Gate } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
-import { moduleName } from "../../selection/modules.js";
-import { functionName } from "../../selection/names.js";
 import { contentType, type Forms } from "../types/typing.js";
 
 // Only the parameters in the result contract share the lifetime of the
@@ -69,8 +67,9 @@ function carriesAddress(forms: Forms, id: TypeId): boolean {
 
 export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: string): Export | Refusal {
     const instance = forms.program.instance(entry.instance);
-    const module = moduleName(instance.module);
-    const name = functionName(entry.instance);
+    const item = forms.layout.routines.at(entry.instance);
+    const module = item.scope();
+    const name = item.name;
     const signature = instance.signature;
     const loan = !signature.content.owned() && pointer(forms.program, signature.result, signature.content, forms.layout);
     const waits = instance.form.waits && !instance.form.yields;

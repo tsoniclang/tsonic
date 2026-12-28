@@ -149,6 +149,36 @@ Three places need care:
 - **R3.** In `emit/releases/ending` prove bare propagation from the one possible failed edge of a completing operation. Require an ordinary fallible body, no flag updates at the start, no pending or closing context at either end, no release action and a direct CallerError for the raised slot. Keep failed ends of shortened ranges, mandatory failures, catch and finalizer transfers, tasks and generators on their checked paths. In `emit/body` retain the guarded statement at its position. For bare propagation alone omit its failure block in `tree/statement`. In `printer/statement` put one `?` on the result in that case. Otherwise match the result with the explicit exit. Keep destination storage and success work unchanged. Exercise direct return and discard, a handler, finalization, cleanup and mandatory failure in `test/output/propagation.test.mjs`.
 - Give synchronous receiver methods up to 64 verified operations the ordinary Rust `#[inline]` hint. This includes the common path of an allocator-backed list insertion even with its cold growth branch. Rust still decides whether to inline. Give no automatic hint to an exported C symbol, task or generator. Test a task beside a synchronous receiver. Keep explicit attributes separate.
 
+**R1. Local class members.** Use the checked application owner to place each
+selected local class constructor and receiver method in an inherent `impl`.
+The implementation stays in the defining module. Static functions have no
+applied owner in the published program. Keep them with free functions. Do
+not infer a class from source locations. Skip native aliases and trait
+requirements. In `selection/members` resolve the home,
+private worker and callable path once per selected instance. `project/emission`
+passes the table to `layout/layout`. The rows are ordinary data in `tree/routine`.
+Use `new` for a constructor, the source identifier for other members and the
+ordinary Rust escaping rules. A collision within a closed owner needs a
+disambiguator from the selected instance identity. Keep generated Clone calls
+unambiguous. Use each name unchanged on all references.
+
+`emit/routine` and `printer/module` keep the ordinary constructor slot plan,
+including partial field initialization. Use `self`, `&self` or `&mut self` when
+the first receiver input has exactly that storage. An associated function keeps
+the explicit first operand for a pointer, a distinct representation or a frame
+worker. `tree/tree` and `printer/names` keep receiver binding identity. For
+sequence entry functions close the implementation before the module's ordinary
+producer and traversal workers. Preserve their original module and unique local
+identity in `tree/expression` and `printer/frame`.
+
+Use explicit qualified calls with the receiver first. This preserves evaluation,
+passing modes and checked loans without Rust method lookup. Apply the same path
+to `emit/operations/call`, `emit/adapters/plain` and `entry`, `emit/types/interface`
+and `struct`, `printer/code` and the selected project entry and report. Preserve
+the existing error, cleanup, attribute and safety decisions. Check constructed,
+read, mutable and specialized calls, trait and drop dispatch, borrowed results,
+constructor failure and member spelling in the output tests.
+
 **Row 24, a fixed C name.** Use the unique symbol and nongeneric function verified by the shared program. Retain the Rust target's collision and signature checks. Only synchronous, infallible scalar inputs by value and a scalar or unit result qualify. In `printer/attributes`, separate the symbol from the ordinary attributes. Keep the Rust implementation, internal calls, public Rust export and inline or deprecation attributes on the original function. In `printer/module`, emit one private sibling module per such entry. Put the sole `#[unsafe(export_name = ...)]` there on a public C ABI forwarder. It passes each input once, in order, and returns the ordinary function result directly. No pointer ABI, additional conversion, catch, cleanup or duplicate body. The symbol must also be unique in the final link and the foreign caller must match the declared scalar ABI. A violated link contract can resolve a call to the wrong function. An independently acknowledged operation in the source body remains subject to its own boundary.
 
 ## 6. Function values
