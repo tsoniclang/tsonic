@@ -1,3 +1,4 @@
+import { uname } from "./system/worker";
 import { linux } from "./system/host";
 import { Pointer } from "./pointers";
 import { Interfaces, snapshot } from "./system/interfaces";
@@ -6,7 +7,7 @@ import { Error as IoError } from "std::io";
 import { size_of, zeroed } from "std::mem";
 import { processSlot } from "./loop";
 import {
-    uname, utsname, c_char, getpriority, setpriority, PRIO_PROCESS, __errno_location, __error,
+    utsname, c_char, getpriority, setpriority, PRIO_PROCESS, __errno_location, __error,
     getloadavg, sysctlbyname, timeval, sysconf, _SC_PAGESIZE, _SC_CLK_TCK,
     mach_host_self, mach_task_self, vm_deallocate, host_statistics64, vm_statistics64,
     HOST_VM_INFO64, HOST_VM_INFO64_COUNT, KERN_SUCCESS, host_processor_info, PROCESSOR_CPU_LOAD_INFO,

@@ -1,8 +1,9 @@
+import { getaddrinfo, freeaddrinfo, getnameinfo } from "../system/worker";
 import { CString } from "std::ffi";
 import { Error as IoError } from "std::io";
 import { zeroed } from "std::mem";
 import {
-    if_nametoindex, addrinfo, getaddrinfo, freeaddrinfo, getnameinfo,
+    if_nametoindex, addrinfo,
     SOCK_DGRAM, SOCK_STREAM, AI_NUMERICSERV, AI_V4MAPPED, AI_ALL, AI_ADDRCONFIG,
     EAI_SYSTEM, EAI_NONAME, EAI_AGAIN, NI_NAMEREQD, NI_MAXHOST
 } from "libc";

@@ -1,3 +1,4 @@
+import { read } from "../system/worker";
 import { File, OpenOptions } from "std::fs";
 import { Error as IoError } from "std::io";
 import { CString } from "std::ffi";
@@ -8,7 +9,7 @@ import {
     IN_DELETE_SELF, IN_UNMOUNT, IN_IGNORED, IN_Q_OVERFLOW, IN_ONLYDIR, IN_DONT_FOLLOW, IN_ISDIR,
     kqueue, kevent, timespec, EVFILT_VNODE, EV_ADD, EV_CLEAR, EV_ERROR, NOTE_DELETE, NOTE_RENAME,
     NOTE_REVOKE, NOTE_WRITE, NOTE_EXTEND, NOTE_ATTRIB, NOTE_LINK, O_EVTONLY, O_NOFOLLOW,
-    fcntl, F_SETFD, FD_CLOEXEC, EINVAL, EAGAIN, EWOULDBLOCK, EINTR, NAME_MAX, read
+    fcntl, F_SETFD, FD_CLOEXEC, EINVAL, EAGAIN, EWOULDBLOCK, EINTR, NAME_MAX
 } from "libc";
 import { address, copyPrefix } from "../pointers";
 import { linux } from "../system/host";

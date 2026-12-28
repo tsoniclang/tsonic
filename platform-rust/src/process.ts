@@ -1,3 +1,4 @@
+import { getuid, geteuid, getgid, getegid, getrusage, getgroups } from "./system/worker";
 import { adopt, Endpoint } from "./io";
 import { processSlot } from "./loop";
 import { register as registerSignal, unregister } from "./process/signals";
@@ -7,12 +8,12 @@ import { umask } from "libc";
 import { linux } from "./system/host";
 import { size_of, zeroed } from "std::mem";
 import {
-    getuid, geteuid, getgid, getegid, setuid, seteuid, setgid, setegid,
-    getrusage, rusage, RUSAGE_SELF, RUSAGE_THREAD,
+    setuid, seteuid, setgid, setegid,
+    rusage, RUSAGE_SELF, RUSAGE_THREAD,
     pthread_self, pthread_mach_thread_np, thread_basic_info, thread_info,
     THREAD_BASIC_INFO, THREAD_BASIC_INFO_COUNT, KERN_SUCCESS,
     proc_pidinfo, proc_taskallinfo, PROC_PIDTASKALLINFO,
-    kill, getgroups, setgroups, initgroups, getrlimit, rlimit, RLIMIT_AS, RLIM_INFINITY
+    kill, setgroups, initgroups, getrlimit, rlimit, RLIMIT_AS, RLIM_INFINITY
 } from "libc";
 import { Error as IoError } from "std::io";
 import { CString } from "std::ffi";

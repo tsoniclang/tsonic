@@ -3,13 +3,8 @@ import { OwnedFd } from "std::os::fd";
 import { Error as IoError, pipe } from "std::io";
 import { Command, Stdio, id } from "std::process";
 import { fcntl, F_GETFL, F_SETFL, O_NONBLOCK, dup2, setsid } from "libc";
-import { Endpoint } from "../io";
+import { Request } from "./plan";
 import { aboveChannel } from "../descriptor/duplicate";
-
-export type Plan = {
-    file: string, args: string[], cwd: string | null, path: string, environment: string[] | null,
-    stdin: string, stdout: string, stderr: string, detached: boolean, channel: Endpoint | null
-};
 
 export type Started = {
     pid: int32, input: File | null, output: File | null, error: File | null
@@ -45,13 +40,12 @@ function connect(command: mut<Command>, target: int32, child: owned<File>, paren
     return move(parent);
 }
 
-function channelFile(channel: Endpoint | null): File | null {
+function channelFile(channel: int32 | null): File | null {
     if (channel === null) return null;
-    const lease = channel.acquire();
-    return aboveChannel(lease.descriptor());
+    return aboveChannel(channel);
 }
 
-function prepare(command: mut<Command>, plan: Plan, channel: File | null): void {
+function prepare(command: mut<Command>, plan: Request, channel: File | null): void {
     for (const arg of plan.args) command.arg(arg);
     const cwd = plan.cwd;
     if (cwd !== null) command.current_dir(cwd);
@@ -77,7 +71,7 @@ function prepare(command: mut<Command>, plan: Plan, channel: File | null): void 
     }));
 }
 
-export function start(plan: Plan): Started {
+export function start(plan: Request): Started {
     let command = new Command(plan.file);
     const channel = channelFile(plan.channel);
     prepare(command, plan, channel);
