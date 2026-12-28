@@ -1,12 +1,7 @@
-import { readPattern } from "../owners/client.mjs";
+import { checkPatterns, type PatternCase } from "./pattern-reader.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-
-function mistake(text: string) {
-    const found = readPattern(text);
-    return found === null ? null : [text.slice(found.start, found.end), found.reason];
-}
 
 function engine(text: string): boolean {
     try {
@@ -27,24 +22,25 @@ test("the reader accepts the grammar of the edition with the flag u", () => {
         "[\\d-]", "[-\\d]", "[(){}|.*+?^$/]", "[\\0-\\x1f]", "[😀-😂]", "[\\ud83d\\ude00-\\u{1f602}]", "[\\ud800-\\udfff]", "[a-a]",
         "[\\p{L}\\P{Script=Greek}]", "\\p{Lu}\\p{Alphabetic}\\p{sc=Grek}\\p{Script_Extensions=Latin}\\p{gc=Nd}\\p{General_Category=punct}",
     ];
+    checkPatterns(right.map(text => [text, true]));
     for (const text of right) {
-        assert.equal(mistake(text), null, text);
         assert.equal(engine(text), true, text);
     }
 });
 
-test("the shared reader checks the Unicode literal syntax cases from Test262", () => {
+test("the package reader checks the Unicode literal syntax cases from Test262", () => {
     const file = new URL("./test262-patterns.json", import.meta.url);
     const corpus: { accepted: string[], refused: string[] } = JSON.parse(readFileSync(file, "utf8"));
     assert.equal(corpus.accepted.length, 3400);
     assert.equal(corpus.refused.length, 212);
-    for (const pattern of corpus.accepted) assert.equal(mistake(pattern), null, pattern);
-    for (const pattern of corpus.refused) assert.notEqual(mistake(pattern), null, pattern);
+    checkPatterns(corpus.accepted.map(pattern => [pattern, true]));
+    checkPatterns(corpus.refused.map(pattern => [pattern, false]));
 });
 
 test("a surrogate escape is legal but cannot match half of a scalar", () => {
-    for (const pattern of ["\\ud83d", "\\ude00", "\\u{d800}", "[\\ud800-\\udfff]"]) {
-        assert.equal(mistake(pattern), null, pattern);
+    const patterns = ["\\ud83d", "\\ude00", "\\u{d800}", "[\\ud800-\\udfff]"];
+    checkPatterns(patterns.map(pattern => [pattern, true]));
+    for (const pattern of patterns) {
         assert.equal(new RegExp(pattern, "u").test("😀"), false, pattern);
     }
     assert.equal(/\ud83d\ude00/u.test("😀"), true);
@@ -78,19 +74,21 @@ test("a mistake has its place and its reason", () => {
     ];
     // These three are newer than the edition, and the engine knows them.
     const newer = new Set(["(?i:a)", "(?<a>b)|(?<a>c)", "\\p{sc=Garay}"]);
-    for (const [text, place, reason] of table) {
-        assert.deepEqual(mistake(text), [place, reason], text);
+    checkPatterns(table.map(([text, place, reason]) => [text, false, place, reason]));
+    for (const [text] of table) {
         if (!newer.has(text)) assert.equal(engine(text), false, text);
     }
 });
 
 test("the limits for groups are the same everywhere", () => {
     const nested = (count: number) => "(".repeat(count) + ")".repeat(count);
-    assert.equal(mistake(nested(256)), null);
-    assert.deepEqual(mistake(nested(257)), ["(", "Groups are nested more than 256 deep"]);
-    assert.equal(mistake("()".repeat(32767)), null);
-    assert.deepEqual(mistake("()".repeat(32768)), ["(", "The pattern has more than 32767 groups"]);
-    assert.equal(mistake("(?:)".repeat(40000)), null);
+    checkPatterns([
+        [nested(256), true],
+        [nested(257), false, "(", "Groups are nested more than 256 deep"],
+        ["()".repeat(32767), true],
+        ["()".repeat(32768), false, "(", "The pattern has more than 32767 groups"],
+        ["(?:)".repeat(40000), true],
+    ]);
 });
 
 test("the reader and the engine agree about patterns from random parts", () => {
@@ -102,15 +100,15 @@ test("the reader and the engine agree about patterns from random parts", () => {
         state = Math.imul(state ^ (state >>> 15), 0x2c1b3c6d) + 0x9e3779b9 | 0;
         return ((state ^ (state >>> 13)) >>> 0) % count;
     };
+    const cases: PatternCase[] = [];
     let accepted = 0;
     for (let round = 0; round < 60000; round += 1) {
         let text = "";
         for (let count = 1 + next(7); count !== 0; count -= 1) text += parts[next(parts.length)]!;
-        const found = readPattern(text);
-        // The engine knows one name in several alternatives.
-        if (found?.reason === "Another group has this name") continue;
-        assert.equal(found === null, engine(text), text + " " + found?.reason);
-        if (found === null) accepted += 1;
+        const valid = engine(text);
+        cases.push([text, valid, null, null, true]);
+        if (valid) accepted += 1;
     }
+    checkPatterns(cases);
     assert.ok(accepted > 5000, "accepted " + accepted);
 });

@@ -1,4 +1,4 @@
-import type { PatternText } from "../../patterns/pattern.js";
+import type { SlashLiteral } from "./pattern.js";
 import { NameRole, Primitive, StaticAtom, Modifier, Literal, LoopExit, CaseLabel } from "../tokens/leaves.js";
 import type { Destructured } from "./parts.js";
 import type { Siblings } from "./children.js";
@@ -39,7 +39,7 @@ export class Module implements ImplicitlyCopyable {
     constructor(items: Siblings) { this.items = items; }
 }
 
-export type Production = Module | Identifier | TextLiteral | PatternText | ModulePath | Literal | Modifier | LoopExit | CaseLabel
+export type Production = Module | Identifier | TextLiteral | SlashLiteral | ModulePath | Literal | Modifier | LoopExit | CaseLabel
     | Primitive | StaticAtom | Expression | Statement | Destructured | TypeSyntax | Declaration;
 
 // A class whose operations have no body. The platform makes its values.

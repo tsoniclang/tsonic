@@ -1,12 +1,14 @@
 import { domainUInt32 } from "../../names/declarations/standard.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
-import { issueAST05, issueBODY05, issueCODE01, issueLOCAL01 } from "../../diagnostics/codes.js";
+import { issueLINK07, issueAST05, issueBODY05, issueCODE01, issueLOCAL01 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { CoreDeclaration } from "../../names/declarations/core.js";
 import { BinderValue, ClassValue, ConstantValue, Family, LocalValue, NamespaceValue, QuotedValue } from "../../names/declarations/symbol.js";
-import { PatternText } from "../../patterns/pattern.js";
+import { SlashLiteral } from "../../syntax/nodes/pattern.js";
+import { Span } from "../../source/span.js";
+import { slashPayload } from "../../signatures/descriptions/slash.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import { type Binary, type Unary } from "../../syntax/nodes/expression.js";
 import { falseLiteral, Literal, literalThis, nullLiteral, trueLiteral } from "../../syntax/tokens/leaves.js";
@@ -15,7 +17,7 @@ import { binaryLogicalAnd, binaryLogicalOr, binaryStrictEqual, binaryStrictNotEq
     unaryLogicalNot } from "../../syntax/tokens/operation-roles.js";
 import { opAdd } from "../../syntax/tokens/operators.js";
 import { TextLiteral } from "../../syntax/nodes/production.js";
-import { kindChar, Kind, kindAbsence, kindBoolean, kindFloat64, kindInt32, kindPosition, kindRegExp, kindString, kindUnion, kindVoid } from "../../types/domains/domains.js";
+import { kindChar, Kind, kindAbsence, kindBoolean, kindFloat64, kindInt32, kindPosition, kindString, kindUnion, kindVoid } from "../../types/domains/domains.js";
 import { unaryFails } from "../../types/builtins/faults.js";
 import { OpenNumber, OpenOperation } from "../../types/builtins/open-numbers.js";
 import { comparePosition, relationEqual, relationNotEqual } from "../../types/domains/operators.js";
@@ -25,7 +27,7 @@ import { receiver } from "../inputs/construction.js";
 import { absenceTest } from "../values/patterns.js";
 import { ChoiceSite, condition, equality } from "./conditions.js";
 import { type Context, type Expectation } from "../context/context.js";
-import { Calculation, Choice, Comparison, type ExpressionId, Faulty, FunctionReference, ModuleRead, Negation, OpenCalculation, Present, QuotedRead, Read, ShortCircuit, StaticRead,
+import { Calculation, Choice, Comparison, type ExpressionId, Faulty, FunctionReference, ModuleRead, Negation, OpenCalculation, Present, QuotedRead, Read, Required, ShortCircuit, StaticRead,
     type TypedExpression, UnaryCalculation, Undecided } from "../rows/expressions.js";
 import { faulty, invalidOperand, term } from "../places/findings.js";
 import { join, joins, sound } from "../branches/joining.js";
@@ -80,10 +82,7 @@ export class Request implements ImplicitlyCopyable {
 
     leaf(context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId {
         const data = context.bindings.syntax().production(this.node);
-        if (is<PatternText>(data)) {
-            const type = context.headers.editTypes().library(kindRegExp, new IdList<TypeRow>());
-            return rows.expression(this.node, type, data);
-        }
+        if (is<SlashLiteral>(data)) return this.slash(context, rows, data, reports);
         const types = context.headers.types();
         if (is<TextLiteral>(data)) return rows.expression(this.node, types.existingPrimitive(kindString), data.text);
         if (is<Literal>(data) && (data.same(trueLiteral) || data.same(falseLiteral))) {
@@ -97,6 +96,30 @@ export class Request implements ImplicitlyCopyable {
             return self === null ? faulty(context, rows, this.node) : self;
         }
         return this.name(context, rows, reports);
+    }
+
+    private slash(context: Context, rows: mut<TypedRows>, data: SlashLiteral, reports: mut<Reports>): ExpressionId {
+        const binding = context.bindings.slash(this.node);
+        if (binding === null) {
+            const site = context.bindings.syntax().span(this.node);
+            const span = new Span(site.key(), site.start(), site.start() + 1);
+            reports.report(Finding.unavailable(issueLINK07, span, "/", 'Set "slash": { "module": "common:pattern", "export": "literal" }.'));
+            return faulty(context, rows, this.node);
+        }
+        const header = context.headers.at(binding.declaration);
+        if (!is<CallableHeader>(header)) return faulty(context, rows, this.node);
+        const types = context.headers.types();
+        const payload = slashPayload(types, header.bodyResult);
+        if (payload === null) return faulty(context, rows, this.node);
+        const type = types.existingPrimitive(kindString);
+        const first = rows.expressions.count();
+        let args = new IdList<TypedExpression>();
+        args.append(rows.expression(this.node, type, data.text));
+        args.append(rows.expression(this.node, type, data.flags));
+        const target = new Selected(binding.declaration, null, noArguments, header, null);
+        const call = rows.call(target, null, args, null, false);
+        const operand = rows.expression(this.node, header.bodyResult, call);
+        return rows.expression(this.node, payload, new Required(first, operand, false));
     }
 
     private name(context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId {

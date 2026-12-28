@@ -1,3 +1,6 @@
+import { codeOf } from "../../evaluate/state/frame.js";
+import { Machine } from "../../evaluate/state/machine.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
 import { Id } from "../../base/identity/id.js";
 import type { PairIndex } from "../../base/identity/pair-index.js";
 import type { ChangedElement, Constant, ConstantId } from "../../core/storage/constant.js";
@@ -8,7 +11,7 @@ import type { Cleanup, CleanupPart, Field } from "../../core/storage/layout.js";
 import type { Run } from "../../core/storage/run.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import type { Source } from "../../evaluate/state/source.js";
-import type { borrow, uint32 } from "../../platform/core.js";
+import { type borrow, Error, type uint32 } from "../../platform/core.js";
 import type { Descriptions } from "../../types/rows/described.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { Quotations } from "../../types/formation/quotations.js";
@@ -67,4 +70,21 @@ export class Evaluation implements Source {
     descriptions(): borrow<Descriptions> { return this.rows.descriptions; }
     quotations(): borrow<Quotations> { return this.table.quoted.rows; }
     types(): borrow<Types> { return this.table; }
+}
+
+export class Running {
+    readonly position: uint32;
+    machine: Machine;
+
+    constructor(position: uint32) {
+        this.position = position;
+        this.machine = new Machine();
+    }
+}
+
+export function current(machine: Machine, source: Evaluation): NodeId {
+    const id = machine.current;
+    if (id === null) throw new Error("Expected a suspended read");
+    const code = codeOf(source, machine.frame().code);
+    return code.body.rows.operations.at(id).origin.node;
 }

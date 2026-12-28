@@ -47,8 +47,6 @@ export const modules = {
     "names/declarations/standard.ts": "NumericDomain domainFloat16 domainBFloat16 domainFloat32 domainFloat64 domainInt16 domainInt32 domainInt64 domainInt8 domainUInt16 domainUInt32 domainUInt64 domainUInt8",
     "types/rows/type-names.ts": "typeName",
     "patterns/characters.ts": "identifierPart identifierStart",
-    "patterns/pattern.ts": "PatternMistake",
-    "patterns/reader.ts": "readPattern",
     "platform/bits.ts": "NumericBits",
     "platform/choice.ts": "Choice",
     "platform/input.ts": "ByteWidth InputBytes",

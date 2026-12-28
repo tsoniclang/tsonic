@@ -1,4 +1,4 @@
-// The objects of an AST: a type one level deep, or a whole quoted arrow. They have the layout that the source of the language gives to its classes.
+// The objects of an AST: a type one level deep, or a whole quoted arrow. They have the layout of the checked graph schema.
 import { Id } from "../../base/identity/id.js";
 import { domainUInt32 } from "../../names/declarations/standard.js";
 import type { Quoted } from "../../core/operations/build.js";
@@ -31,12 +31,12 @@ class Place {
 
 function placeIn(source: Source, type: TypeId, name: string): Place {
     const fields = source.fieldsOf(type);
-    if (fields === null) throw new Error("Expected a class of the language");
+    if (fields === null) throw new Error("Expected a graph class");
     for (let position: uint32 = 0; position < fields.count; position += 1) {
         const field = source.field(fields, position);
         if (field.name === name) return new Place(position, field.type);
     }
-    throw new Error("Missing field in the source of the language");
+    throw new Error("Missing field in the graph schema");
 }
 
 // The class with this name among the members of a union.
@@ -45,7 +45,7 @@ function memberOf(source: Source, union: TypeId, name: string): TypeId {
         const member = source.types().alternative(union, position);
         if (source.types().kind(member).same(kindNominal) && source.className(member) === name) return member;
     }
-    throw new Error("Missing class in the source of the language");
+    throw new Error("Missing class in the graph schema");
 }
 
 function number(value: uint32): Scalar { return Scalar.number(domainUInt32, new NumericBits(0, 0, 0, value)); }
@@ -88,7 +88,7 @@ class Node {
 
 function create(machine: mut<Machine>, source: Source, account: mut<Account>, type: TypeId): Node | null {
     const fields = source.fieldsOf(type);
-    if (fields === null) throw new Error("Expected a class of the language");
+    if (fields === null) throw new Error("Expected a graph class");
     return account.takeObject(fields.count) ? new Node(type, machine.memory.make(fields.count)) : null;
 }
 
@@ -178,11 +178,32 @@ function construction(machine: mut<Machine>, source: Source, account: mut<Accoun
     return true;
 }
 
+function classArguments(machine: mut<Machine>, source: Source, account: mut<Account>, node: Node, subject: TypeId): boolean {
+    const count = source.types().argumentCount(subject);
+    const list = node.list(machine, source, account, "arguments", count);
+    if (list === null) return false;
+    const type = memberOf(source, list.type, "TypeReference");
+    const absent = zeroOf(source.types(), list.type);
+    if (absent === null) throw new Error("Expected nullable type references");
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const argument = source.types().argument(subject, i);
+        if (!source.descriptions().shows(argument)) machine.memory.write(list.object, i, absent);
+        else {
+            const cell = referenceTo(machine, source, account, type, argument);
+            if (cell === null) return false;
+            machine.memory.write(list.object, i, new Cell(cell.value, type));
+        }
+    }
+    return true;
+}
+
 function classNode(machine: mut<Machine>, source: Source, account: mut<Account>, node: Node, subject: TypeId): boolean {
     const row: borrow<DescribedClass> = source.descriptions().classOf(subject);
     const list = node.list(machine, source, account, "fields", rowCount(row.fields));
     if (!fields(machine, source, account, list, row.fields)) return false;
     if (!construction(machine, source, account, node, row)) return false;
+    if (!classArguments(machine, source, account, node, subject)) return false;
+    node.put(machine, source, "declaration", plainCell(number(source.types().nominalOwner(subject).position)));
     node.put(machine, source, "hidden", plainCell(Scalar.logical(row.flags.hidden)));
     node.put(machine, source, "drop", plainCell(Scalar.logical(row.flags.drop)));
     node.put(machine, source, "finish", plainCell(Scalar.logical(row.flags.finish)));

@@ -1,3 +1,4 @@
+import { SlashLiteral } from "../../syntax/nodes/pattern.js";
 import { answerKey } from "../projection/answers.js";
 import type { Arena } from "../../base/identity/arena.js";
 import type { Body } from "../../core/bodies/body.js";
@@ -90,7 +91,7 @@ export function placeOf(rows: TypedRows, node: NodeId): RequestPlace {
 export function resultOf(rows: TypedRows, id: ExpressionId): TypeId {
     const row = rows.expressions.at(id);
     const form = row.meaning;
-    return is<Required>(form) && form.made ? rows.expressions.at(form.operand).type : row.type;
+    return is<Required>(form) ? rows.expressions.at(form.operand).type : row.type;
 }
 
 // The type of the function that a `code` gives.
@@ -257,7 +258,7 @@ export class Requests {
     private inputs(this: mut<Requests>, rows: TypedRows, site: NodeId, first: uint32, count: uint32): void {
         for (let i: uint32 = 0; i < count; i += 1) {
             const argument = rows.expressions.at(rows.argument(first, i));
-            this.callers.insert(argument.node.position, 0, site.position);
+            if (!argument.node.same(site)) this.callers.insert(argument.node.position, 0, site.position);
         }
     }
 
@@ -292,7 +293,7 @@ export class Requests {
             this.called(rows, row);
             if (is<ArrowValue>(operation)) {
                 const first = place.body + arrowPosition(rows, operation.body);
-                this.gather(syntax, rowAt(rows.arrows, operation.body).rows, first, false, selected);
+                this.gather(syntax, rowAt(rows.arrows, operation.body).rows, first, false, false, selected);
             }
             if (is<Required>(operation) && (!operation.made || i === place.row.position)) {
                 appendRow(selected, new WrittenRequest(syntax, rows, place.body, id));
@@ -304,27 +305,29 @@ export class Requests {
     // The proof also reserves the texts of generated functions.
     made(this: mut<Requests>, headers: Headers, group: mut<Demand>, owner: DeclarationId, outer: TypedRows): void {
         let selected = createList<WrittenRequest>();
-        this.gather(group.bindings.syntax(), outer, 0, true, selected);
+        this.gather(group.bindings.syntax(), outer, 0, true, false, selected);
         this.reserve(headers, group, owner, selected);
     }
 
-    collect(this: mut<Requests>, headers: Headers, group: mut<Demand>, owner: DeclarationId, rows: TypedRows): void {
+    collect(this: mut<Requests>, headers: Headers, group: mut<Demand>, owner: DeclarationId, rows: TypedRows, literals: boolean): void {
         let selected = createList<WrittenRequest>();
-        this.gather(group.bindings.syntax(), rows, 0, false, selected);
+        this.gather(group.bindings.syntax(), rows, 0, false, literals, selected);
         this.reserve(headers, group, owner, selected);
     }
 
-    private gather(this: mut<Requests>, syntax: Syntax, rows: TypedRows, body: uint32, made: boolean, selected: mut<List<WrittenRequest>>): uint32 {
+    private gather(this: mut<Requests>, syntax: Syntax, rows: TypedRows, body: uint32, made: boolean, literals: boolean, selected: mut<List<WrittenRequest>>): uint32 {
         for (let i: uint32 = 0; rows.hasRequests && i < rows.expressions.count(); i += 1) {
             const id = rows.expressionAt(i);
             const row = rows.expressions.at(id);
             const operation = row.meaning;
             if (!made) this.called(rows, row);
-            if (is<Required>(operation) && operation.made === made) appendRow(selected, new WrittenRequest(syntax, rows, body, id));
+            if (is<Required>(operation) && operation.made === made && (!literals || is<SlashLiteral>(syntax.production(row.node)))) {
+                appendRow(selected, new WrittenRequest(syntax, rows, body, id));
+            }
         }
         let next = body + 1;
         for (let i: uint32 = 0; i < rowCount(rows.arrows); i += 1) {
-            next = this.gather(syntax, rowAt(rows.arrows, i).rows, next, made, selected);
+            next = this.gather(syntax, rowAt(rows.arrows, i).rows, next, made, literals, selected);
         }
         return next;
     }
