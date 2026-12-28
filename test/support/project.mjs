@@ -1,8 +1,10 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { installExecutor } from "./executor.mjs";
 import { inspectOutput } from "../architecture/managed.mjs";
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 export function application(cwd) {
     installExecutor(cwd);
@@ -63,4 +65,22 @@ export function installProviders(folder, providers) {
     const reference = keys.map(key =>
         `<ProjectReference Include="node_modules/${key}/${key.split("/")[1]}.csproj" />`).join("\n");
     writeFileSync(project,readFileSync(project,"utf8").replace("</ItemGroup>",reference + "</ItemGroup>"));
+}
+
+export function project(settings) {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp metadata "));
+    application(cwd);
+    mkdirSync(join(cwd, "src"));
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify(settings));
+    return cwd;
+}
+
+export function build(cwd, source, expected = 0) {
+    writeFileSync(join(cwd, "src/main.ts"), source);
+    const command = resolve(process.env.TSONIC_CSHARP_COMMAND);
+    const result = spawnSync(process.execPath, [command, "build"], { cwd, timeout: 60000, encoding: "utf8" });
+    if (result.error) throw result.error;
+    const report = result.stdout + result.stderr;
+    assert.equal(result.status, expected, report);
+    return report;
 }

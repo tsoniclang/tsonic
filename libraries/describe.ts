@@ -117,7 +117,16 @@ export class Library {
         }
         while (group.omissions.count > 0) {
             let row = group.omissions.pop();
-            if (row !== null) { this.omissions.add(move(row)); }
+            if (row === null) continue;
+            if (!inherited) {
+                this.omissions.add(move(row));
+                continue;
+            }
+            // An omitted inherited overload belongs to the same visible
+            // type as a selected one. Keep its declaring token in the id.
+            let inheritedRow = new Omission(owner + "::base::" + row.id, owner, row.name, row.reason);
+            inheritedRow.forms = replace(row.forms, null);
+            this.omissions.add(move(inheritedRow));
         }
     }
 
