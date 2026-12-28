@@ -1,6 +1,6 @@
 import { linux } from "platform:system/host";
 import { now } from "platform:clock";
-import { targetArchitecture, processors, kernelSnapshot as kernel, priority, systemQuery, vmPages, MachineQuery, Capacity, BootTime, Load } from "platform:os";
+import { targetArchitecture, processors, kernelSnapshot as kernel, priority, systemQuery, vmPages, ReadCapacity, ReadBootTime, ReadLoad, Capacity, BootTime, Load } from "platform:os";
 import { kernelText } from "./files";
 import { memory, uptime, loads } from "./procfs";
 
@@ -26,7 +26,7 @@ export function availablePhysical(): int64 { return physical(true); }
 
 export function totalMemory(): int64 {
     if (linux()) return memory(kernelText("/proc/meminfo"), true);
-    const data = systemQuery(MachineQuery.Capacity);
+    const data = systemQuery(new ReadCapacity());
     if (!is<Capacity>(data) || data.bytes < 0) invalid();
     return data.bytes;
 }
@@ -40,7 +40,7 @@ export function elapsed(epochMicros: int64): float64 {
 
 export function systemUptime(): float64 {
     if (linux()) return uptime(kernelText("/proc/uptime"));
-    const data = systemQuery(MachineQuery.BootTime);
+    const data = systemQuery(new ReadBootTime());
     if (!is<BootTime>(data)) invalid();
     return elapsed(data.epochMicros);
 }
@@ -52,7 +52,7 @@ function average(value: int64, scale: int64): float64 {
 
 export function loadAverages(): float64[] {
     if (linux()) return loads(kernelText("/proc/loadavg"));
-    const data = systemQuery(MachineQuery.Load);
+    const data = systemQuery(new ReadLoad());
     if (!is<Load>(data)) invalid();
     return [average(data.one, data.scale), average(data.five, data.scale), average(data.fifteen, data.scale)];
 }
