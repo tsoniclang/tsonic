@@ -11,5 +11,9 @@
     "publishConfig": { "access": "public" },
     "type": "module",
     "files": ["src", "Cargo.toml", "tsonic.json", "simd.csproj"],
-    "scripts": {"test": "node test/run.mjs"}
+    "scripts": {
+        "check:native": "node ../test/architecture/native-files.test.mjs",
+        "prepublishOnly": "node ../test/architecture/native-files.test.mjs --publish",
+        "test": "node ../test/architecture/native-files.test.mjs && node test/run.mjs"
+    }
 }

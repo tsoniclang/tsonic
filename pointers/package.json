@@ -11,5 +11,9 @@
     "publishConfig": { "access": "public" },
     "type": "module",
     "files": ["src", "Cargo.toml", "tsonic.json", "pixi.toml", "pointers.csproj"],
-    "scripts": { "test": "node ../memory/test/run.mjs pointers" }
+    "scripts": {
+        "check:native": "node ../test/architecture/native-files.test.mjs",
+        "prepublishOnly": "node ../test/architecture/native-files.test.mjs --publish",
+        "test": "node ../test/architecture/native-files.test.mjs && node ../memory/test/run.mjs pointers"
+    }
 }

@@ -6,5 +6,9 @@
     "description": "Tsonic device queues, buffers and kernels.",
     "type": "module",
     "files": ["src", "tsonic.json", "pixi.toml"],
-    "scripts": {"test": "node test/support/structure.mjs && node test/support/run.mjs"}
+    "scripts": {
+        "check:native": "node ../test/architecture/native-files.test.mjs",
+        "prepublishOnly": "node ../test/architecture/native-files.test.mjs --publish",
+        "test": "node ../test/architecture/native-files.test.mjs && node test/support/structure.mjs && node test/support/run.mjs"
+    }
 }
