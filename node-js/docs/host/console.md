@@ -1,57 +1,8 @@
 ## node:console
 
-The public functions and Console class in src/console.ts format text through
-node:util and write through the configured node:stream writers. The defaults
-come from node:process. The private module src/console/state.ts declares
-the numeric storage used by the module and by individual instances.
-Only the module functions use the constructor that takes a private ConsoleState.
+A Console formats text through node:util and writes to configured streams. For example, `const log = new Console(null)` selects the process writers. Each instance has independent counts, timers and indentation. For synchronous standard messages import `console` from `js:console`.
 
-```ts
-export class ConsoleOptions {
-    constructor();
-    stdout: Writable | null;
-    stderr: Writable | null;
-    ignoreErrors: boolean | null;
-    colorMode: string | null;
-}
-
-export class Console {
-    constructor(options: ConsoleOptions | null);
-    constructor(state: ConsoleState);
-    log(message: string, ...parts: Slice<string>): Task<void>;
-    info(message: string, ...parts: Slice<string>): Task<void>;
-    warn(message: string, ...parts: Slice<string>): Task<void>;
-    error(message: string, ...parts: Slice<string>): Task<void>;
-    debug(message: string, ...parts: Slice<string>): Task<void>;
-    trace(message: string, ...parts: Slice<string>): Task<void>;
-    dir(message: string): Task<void>;
-    assert(condition: boolean, message: string, ...parts: Slice<string>): Task<void>;
-    count(label: string): Task<void>;
-    countReset(label: string): void;
-    group(label: string, ...parts: Slice<string>): Task<void>;
-    groupEnd(): Task<void>;
-    time(label: string): void;
-    timeLog(label: string, ...parts: Slice<string>): Task<void>;
-    timeEnd(label: string): Task<void>;
-    clear(): Task<void>;
-}
-
-export function log(message: string, ...parts: Slice<string>): Task<void>;
-export function info(message: string, ...parts: Slice<string>): Task<void>;
-export function warn(message: string, ...parts: Slice<string>): Task<void>;
-export function error(message: string, ...parts: Slice<string>): Task<void>;
-export function debug(message: string, ...parts: Slice<string>): Task<void>;
-export function trace(message: string, ...parts: Slice<string>): Task<void>;
-export function dir(message: string): Task<void>;
-export function count(label: string): Task<void>;
-export function countReset(label: string): void;
-export function group(label: string, ...parts: Slice<string>): Task<void>;
-export function groupEnd(): Task<void>;
-export function time(label: string): void;
-export function timeLog(label: string, ...parts: Slice<string>): Task<void>;
-export function timeEnd(label: string): Task<void>;
-export function clear(): Task<void>;
-```
+See [Console signatures](../scope/host.md#nodeconsole).
 
 ### Behavior and contract
 
@@ -60,10 +11,7 @@ export function clear(): Task<void>;
 - `colorMode` is `"auto"`, `"always"` or `"never"`; `null` means Node's default `"auto"`. Other text fails at construction with `ERR_INVALID_ARG_VALUE`. `auto` inserts colours only when the destination is a terminal; with text-only parts, colour is applied where Node's formatter colours an inspected value, and plain text is otherwise unchanged.
 - `assert(condition, message, ...parts)` writes an `Assertion failed` line to `stderr` when `condition` is false and nothing when true; even empty text keeps the `Assertion failed: ` prefix when supplied. An empty trace prints `Trace`. `count` increments and writes the current count; `countReset` resets an existing counter to zero. A missing counter produces a process warning. `group`/`groupEnd` add and remove an indentation level. `time` records a monotonic start with no output; `timeLog` writes the elapsed milliseconds plus optional formatted text; `timeEnd` writes the elapsed time and removes the timer. Starting the same timer twice preserves its start. Duplicate starts and missing labels in `timeLog` and `timeEnd` emit a process warning. A missing label writes no line to the console and the task succeeds. `clear` writes Node's clear output to the writer.
 - `trace(message, ...parts)` writes `Trace: <message>` to `stderr`; no platform stack trace is read or printed. `dir(message)` writes the text representation to `stdout`.
-- Module calls use a single lazy store for the counters, timer start times and
-  indentation. The native file keeps only strings and numbers across calls
-  under part 14. Each call borrows the default endpoints for its delivery.
-  Each explicitly constructed Console has independent state. Formatting,
+- Each explicitly constructed Console has independent state. Formatting,
   grouping, counter updates, time arithmetic and writer error handling belong
   to Tsonic. A pipe receives no clear sequence. Import has no side effects.
 - Errors are `Error` values whose message starts with the Node code. No `any`, no raw console object and no platform stream type appears in the form.

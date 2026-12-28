@@ -503,7 +503,7 @@ or a host operation and its rules. Use `Wake` from `common:tasks/completion` to 
 | src/os/values.ts | CPU, network, user and constant snapshots |
 | src/path/parts.ts | The single ParsedPath used by all three path modules |
 | src/process/values.ts | Process snapshots and environment validation |
-| src/url/parts.ts | QueryEntry, LegacyUrl and HttpUrlOptions |
+| src/url/parts.ts | LegacyUrl and HttpUrlOptions |
 | src/querystring/options.ts | ParseOptions and StringifyOptions |
 
 The internal list in `tsonic.json` names the private modules, including

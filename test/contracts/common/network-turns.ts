@@ -1,5 +1,5 @@
 import { cancellable, deadline, interruptible } from "./network/turns";
-import { Wake } from "./events/wake";
+import { Wake } from "./tasks/completion";
 import { Waiters } from "./streams/wait";
 
 class Payload {

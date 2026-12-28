@@ -4,7 +4,7 @@ The private module `src/process/environment.ts` defines the environment entries 
 
 The public module is `src/util.ts`. The private modules in `src/util/`
 own argument parsing, format strings and validation. `src/util/platform.ts` and its JavaScript companion bind
-the Encoding API, convert dynamic environment entries to typed records
+host styles, convert dynamic environment entries to typed records
 and apply explicitly requested styles. Strip terminal controls through
 the exact bare `util` operation.
 `src/util/inspect.ts` and its companion supply the ECMAScript numeric conversions that
@@ -53,15 +53,6 @@ export class ParseArgsResult {
     getAll(name: string): string[];
 }
 
-export class TextDecoder {
-    constructor(label: string | null, fatal: boolean | null, ignoreBOM: boolean | null);
-    readonly encoding: string;
-    readonly fatal: boolean;
-    readonly ignoreBOM: boolean;
-    decode(this: mut<TextDecoder>): string;
-    decode(this: mut<TextDecoder>, data: Slice<uint8>): string;
-    decode(this: mut<TextDecoder>, data: Slice<uint8>, stream: boolean): string;
-}
 
 export function format(template: string, ...parts: Slice<string>): string;
 export function formatWithOptions(options: FormatOptions, template: string, ...parts: Slice<string>): string;
@@ -90,21 +81,7 @@ export function parseArgs(config: ParseArgsOptionsConfig, args: Slice<string>): 
   Pass negative depths and a zero break length through to Node for
   abbreviated or multiline output.
 - The typed `inspect` overloads return a text representation for one typed value only; they do not accept arbitrary object trees. `inspect` quotes the string as Node's string styling does; bytes are shown as Node shows a byte array; numbers are shown as Node shows an array of numbers. `colors: true` emits ANSI colour codes for the given value; callers needing plain text set `colors: false` or leave it `null` with no colour terminal. Omitting the options selects Node defaults.
-- `TextDecoder(label, fatal, ignoreBOM)` accepts Node’s labels on JavaScript.
-  Mojo uses ICU for older encodings and lacks ISO-8859-16 and x-user-defined.
-  Both targets accept aliases of UTF-8, Windows-1252 and UTF-16.
-  For example, `ascii` decodes byte 128 as the euro sign. The platform
-  decoder trims labels, resolves aliases and reports the canonical name.
-  Tsonic uses `null` for an omitted label and supplies `"utf-8"`. Node 26.13.1
-  rejects a literal `null` label with `ERR_ENCODING_NOT_SUPPORTED`.
-  Null `fatal` and `ignoreBOM` select `false`. Unsupported labels fail at
-  construction with `ERR_ENCODING_NOT_SUPPORTED`. Quote the original
-  label, including an empty label, as in `The "bad" encoding is not supported`.
-  Malformed data in fatal
-  mode raises `ERR_ENCODING_INVALID_ENCODED_DATA`. `decode(data, true)`
-  consumes the lent bytes during the call and keeps incomplete input in
-  decoder state. `decode()`, `decode(data)` and `decode(data, false)` flush
-  that state. Each result is an owned `string`.
+- For incremental decoding use `TextDecoder` from `js:text`.
 - `parseArgs` reads the arguments after the executable and script. The
   configuration snapshots each option once. Each `type` must be `"string"`
   or `"boolean"` and each non-null `short` must fit one UTF-16 unit.
@@ -122,7 +99,7 @@ export function parseArgs(config: ParseArgsOptionsConfig, args: Slice<string>): 
   The result owns its positionals and text arrays. `multiple: true` keeps
   all occurrences. A present boolean contributes `"true"`. An absent
   option has no entry unless it has a text default.
-- `stripVTControlCharacters` removes ANSI escape sequences; `toUSVString` returns the input because all Tsonic strings already consist of Unicode scalars.
+- `stripVTControlCharacters` removes terminal escape sequences.
 - No import-time work; no I/O; errors are `Error` values whose message starts with the Node code.
 
 ### Omissions
@@ -157,7 +134,7 @@ input, invalid styles, quoted values, duplicates and comments. The native adapte
 The decoder and style adapters use `coded` from `src/events/transport.mjs`. Check a fatal decoder flush, encodings
 with aliases, incomplete placeholders and strict prefix byte comparisons.
 
-The platform module imports `./codec.js` for the Node decoder, styles
+The platform module imports `./codec.js` for styles
 and environment grammar. Keep the decoder handle across chunks. Read its
 three properties directly through the reader. Copy only the selected
 input bytes or style names. Convert the returned entry list to a fresh

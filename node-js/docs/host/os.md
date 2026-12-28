@@ -54,7 +54,6 @@ export class OsConstants {
 }
 
 export function EOL(): string;
-export function arch(): string;
 export function availableParallelism(): uint32;
 export function cpus(): CpuInfo[];
 export function devNull(): string;
@@ -69,7 +68,6 @@ export function hostname(): string;
 export function loadavg(): float64[];
 export function machine(): string;
 export function networkInterfaces(): NetworkInterface[];
-export function platform(): string;
 export function release(): string;
 export function tmpdir(): string;
 export function totalmem(): int64;

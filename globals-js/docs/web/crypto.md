@@ -1,6 +1,6 @@
 ## js:crypto
 
-Export crypto and SubtleCrypto here and from js:globals. The namespace
+Export crypto and SubtleCrypto here. The namespace
 class has no public constructor. SubtleCrypto is stateless.
 
 ```ts

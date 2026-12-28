@@ -4,21 +4,20 @@ Product tree:
 
     src/querystring.ts          public node:querystring
     src/querystring/options.ts  parsing and formatting options
-    src/url/parts.ts            shared QueryEntry value
     docs/host/querystring.md
 
 The parser, formatting and escaping operate on Tsonic text in this module. No platform import or native declaration is needed. Values are copied into value classes; no platform object is public.
 
 ```ts
-export { QueryEntry } from "./url/parts";
+import { URLSearchParamsEntry } from "js:url";
 
 export class QueryString {
-    constructor(entries: Slice<QueryEntry>);
+    constructor(entries: Slice<URLSearchParamsEntry>);
     get(name: string): string | null;
     getAll(name: string): string[];
     has(name: string): boolean;
     names(): string[];
-    entries(): QueryEntry[];
+    entries(): URLSearchParamsEntry[];
     size(): uint32;
     toString(): string;
 }
@@ -47,7 +46,7 @@ export function unescape(text: string): string;
 - `parse` splits on `&`, then on the first `=`; a repeated name keeps all values in insertion order. A name without `=` has value `""`. An empty name is allowed as Node allows. `get` returns the first value or `null`; `getAll` returns an empty array when absent; `has` checks key presence including an empty value; `size()` is the number of distinct names; `names()` and `entries()` return copies in insertion order. `toString()` returns `stringify(this)`.
 - `ParseOptions` fields are optional: `null` means Node's default (`maxKeys` default 1000, `decodeURIComponent` default true). `maxKeys: 0` means unlimited; `maxKeys` accepts the full `uint32` range. `decodeURIComponent: false` leaves percent sequences undecoded. Empty segments count toward maxKeys and create no entries. An incomplete percent triplet remains literal. Invalid UTF-8 in percent bytes becomes U+FFFD.
 - `StringifyOptions.encodeURIComponent` null means Node default `true`; `true` uses `escape` for names and values, `false` emits names and values as given. `stringify` emits `name=value` pairs joined by `&`; names are grouped in first insertion order and repeated values keep their order; an empty `QueryString` returns `""`.
-- `QueryString` copies the entries passed to its constructor (a synchronous `Slice<QueryEntry>` input; no slice is stored) and is immutable afterwards. `entries()` and `names()` return copies. `QueryEntry` is a value class with copied text.
+- `QueryString` copies the entries passed to its constructor (a synchronous `Slice<URLSearchParamsEntry>` input; no slice is stored) and is immutable afterwards. `entries()` and `names()` return copies. `URLSearchParamsEntry` is a value class with copied text.
 - `escape` is the legacy encoder and `unescape` the legacy decoder used by Node's `querystring`; `unescape` leaves malformed sequences as literal text, as Node does. Names and values are text, not byte arrays.
 - No I/O occurs and nothing runs at import time. Errors are `Error` values whose message starts with the Node code.
 

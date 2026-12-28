@@ -1,5 +1,3 @@
-# node:readline and node:readline/promises
-
 ## node:readline
 
 ```ts
@@ -18,7 +16,7 @@ export class ReadLineOptions {
 export class Interface {
     constructor(handle: owned<InterfaceHandle>);
     lines(): AsyncSequence<string>;
-    question(query: string, callback: owned<(answer: string) => void>): void;
+    question(query: string): Task<string>;
     prompt(preserveCursor: boolean): void;
     prompt(): void;
     setPrompt(prompt: string): void;
@@ -59,8 +57,7 @@ normally on input EOF. On JavaScript the owner calls `pause()` to stop reading.
 Dropping an iterator alone does not stop a pending read.
 A later sequence can resume reading. Explicit close wakes
 waiters with ERR_USE_AFTER_CLOSE and cancels pending callbacks. A read failure
-fails waiting tasks and iteration. A callback receives the next line once
-on the program thread. Uncaught callback failures follow Node error delivery.
+fails waiting tasks and iteration. Each question returns a Task for the next line.
 A question stays pending until an answer, an error or explicit close.
 
 The source owner in `src/readline/input.ts` starts a single pump.
@@ -112,56 +109,10 @@ It retains no program source, sink or task. Tsonic owns the read task,
 output queue and the waiting questions. The generator and both
 forms of question use the same queue. Explicit close stops the reader without ending a shared stream.
 
-The deferred answer in `invokeLater` keeps one callback. End it in
-the same microtask after invocation, even if the callback throws.
-
 The interface exposes neither platform event maps nor key bindings. Tab
 completion callbacks, signal hooks, saved history, descriptors, and the
 symbol iterator are outside this surface. Use lines for iteration and
 node:tty for cursor and screen operations.
-
-## node:readline/promises
-
-```ts
-export class Interface {
-    constructor(handle: owned<InterfaceHandle>);
-    lines(): AsyncSequence<string>;
-    question(query: string): Task<string>;
-    prompt(preserveCursor: boolean): void;
-    prompt(): void;
-    setPrompt(prompt: string): void;
-    getPrompt(): string;
-    write(data: string): void;
-    pause(): void;
-    resume(): void;
-    close(): void;
-    isClosed(): boolean;
-}
-
-export function createInterface(input: owned<ReadableSource>, output: owned<WritableSink>): Interface;
-export function createInterface(options: owned<ReadLineOptions>): Interface;
-```
-
-Import ReadLineOptions from node:readline. Both interfaces share the same
-editor and stream behavior. The promise form returns a Task for the next
-line. EOF or explicit close before the answer fails it with ERR_USE_AFTER_CLOSE.
-
-The InterfaceHandle constructor parameter is internal. No native object
-crosses the public API. Installed tests in contract/cases/readline cover
-both forms, prompt behavior, line endings, terminal editing, early exit,
-invalid options, the maximum CRLF delay, unanswered questions at EOF,
-errors and explicit cancellation. Immediate release of an unanswered
-question or unused iterator belongs in the Mojo tests. A closed
-interface ignores a prompt.
-
-
-The installed client `readline/shutdown.ts` closes both kinds of interface
-and their shared streams with pending prompts, in both orders. The client
-`readline/prompts.ts` reads the rendered prompts and verifies the combined
-input from `write` and the input stream.
-
-A failing prompt sink reports its error to the uncaught exception listener
-even though writing the prompt does not return a task.
 
 ### Files of readline
 

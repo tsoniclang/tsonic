@@ -1,8 +1,6 @@
-# js:globals
+# JavaScript modules
 
-[Scope](../scope.md) lists the declarations of `js:globals`
-and the public modules they expose. This directory describes their
-behavior. The package needs no installed `node:` library.
+[Scope](../scope.md) lists each public module. Import values directly, for example `import { console } from "js:console"`. This package depends on common. It has no dependency on the Node provider.
 
 ## Files
 
@@ -38,12 +36,6 @@ Event, abort and WebSocket listener failures go through
 `common:tasks.uncaught` and let the runtime schedule delivery.
 Keep the callback dispatch loop intact. No work starts at import. A Tsonic task on JavaScript is a native Promise. Native byte values are Uint8Array,
 and native 64-bit integers are bigint.
-
-`js:globals` forwards whole URI and component operations from `js:uri`,
-Latin-1 conversions from `js:base64` and numeric parsing and predicates
-from `js:number`. The math classes in `js:math` use the same predicates.
-The installed `globals/host-conversions.ts` checks the forwarded names
-together. Direct imports exercise each subject separately.
 
 ## Common contracts
 

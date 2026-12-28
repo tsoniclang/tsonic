@@ -1,4 +1,4 @@
-## js:globals
+## js:fetch
 
 `Headers`, `FormData` and `Request` implement `Copyable`. A second
 owner made with `copy` observes updates to the same state. The explicit

@@ -1,4 +1,4 @@
-## js:globals
+## js:console
 
 ### Console
 

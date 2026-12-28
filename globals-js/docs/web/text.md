@@ -1,6 +1,8 @@
-## js:globals
+## js:text
 
 ### Text encoding and decoding
+
+Use `s.toBytes()` for an owned UTF-8 list and `encodeInto` for an existing destination. A decoder accepts standard labels and legacy labels such as Shift_JIS. Decode an incomplete lead byte with the stream flag set, then pass the remaining bytes to the same decoder. A final empty call flushes retained state. Invalid labels produce ERR_INVALID_ARG_VALUE. Fatal decoding failures produce ERR_ENCODING_INVALID.
 
 ```ts
 export class TextEncoder {

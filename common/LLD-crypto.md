@@ -295,7 +295,7 @@ directly. Transfer only the requested byte range. Check its length
 before writing back any borrowed bytes. An error has no fallback.
 
 Compile an installed client of each of `node:crypto`, `js:crypto`
-and `js:globals` against each native target. Check all three paths
+and `js:crypto` against each native target. Check all three paths
 with the same source on JavaScript. Collect failures by target and
 program. The results do not imply timing guarantees.
 

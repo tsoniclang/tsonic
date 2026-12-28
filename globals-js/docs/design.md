@@ -142,7 +142,7 @@ Check encoded length and bytes and decoded text.
 
 ### Contract checks
 
-`contract/cases/<module>/<name>.ts` has `main`, and `<name>.out` its output. `contract/cases/globals` has longer programs that use many parts of the language together, such as a parser, a table and undo and redo. The first line says what each of them covers. `test/support/run.mjs` builds each program with the JavaScript library installed.
+`contract/cases/<module>/<name>.ts` has `main`, and `<name>.out` its output. `contract/cases/console` has longer programs that use many parts of the language together, such as a parser, a table and undo and redo. The first line says what each of them covers. `test/support/run.mjs` builds each program with the JavaScript library installed.
 
 The [installed client protocol](https://github.com/tsoniclang/node-js/blob/main/docs/design.md#installed-clients)
 applies here. `TSONIC_DRIVER` and `TSONIC_PROVIDER` select another installed
@@ -160,14 +160,13 @@ checks output, error output and exit status. Each installed client must build
 and pass on both targets. The host cases run on JavaScript alone.
 
 `test/architecture/api/scope.mjs` checks the provider against the same declaration pages and
-the `js:globals` exports in both directions under LINK08. Compare each overload,
+the subject exports in both directions under LINK08. Compare each overload,
 constructors, field order, ownership, origins, access and abilities. Verify
 the native thread, retention, failure and cleanup rules. The implemented
 providers must supply every declaration on the shared pages.
 
 Compare module files with the public map and the provider's declared
-private files. The globals entry must re-export precisely the provided
-groups. An unknown or missing export, changed signature,
+private files. An unknown or missing export, changed signature,
 duplicate or extra file fails the check.
 
 Check the registration order of two listeners in `events/immediate.ts`,
@@ -238,7 +237,7 @@ the run.
 
 ## 7. Files and handles
 
-`src/globals.ts` re-exports each global name once. Each group listed in
+Each group listed in
 [the map](#2-module-map) owns its public Tsonic classes and functions,
 the minimum native calls and their rules. New private helper modules belong
 in `internal` in `tsonic.json`. No private constructor accepts a platform
@@ -248,7 +247,7 @@ The program thread invokes stored, owned callbacks. Host-only values never
 become platform types in a public signature.
 
 `test/architecture/api/scope.mjs` compares names and complete public signatures in both
-directions, including class members and the exports of `globals.ts`.
+directions, including class members and each subject module.
 Cases check ordinary use, limits and errors, including cleanup on early exit.
 
 ## 8. JavaScript implementation boundary

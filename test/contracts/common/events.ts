@@ -1,7 +1,7 @@
 import { List } from "./events/list";
 import { ByteQueue } from "./streams/bytes";
 import { Waiters } from "./streams/wait";
-import { Wake } from "./events/wake";
+import { Wake } from "./tasks/completion";
 import { Owner, Warning } from "./events/registry";
 import { Registration, Ticks } from "./timers/handles";
 

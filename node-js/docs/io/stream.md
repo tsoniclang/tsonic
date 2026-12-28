@@ -158,7 +158,7 @@ fail the task with ERR_UNKNOWN_ENCODING. JSON belongs to the JSON library.
 
 ## node:stream/web
 
-The web stream classes belong to js:globals. Repeating them here would require
+The web stream classes belong to js:streams. Repeating them here would require
 a dependency between independently installed libraries. Use values and from
 to transfer an async sequence directly. The portable form has no object-mode
 stream of arbitrary JavaScript values or prototype-based subclass callbacks.

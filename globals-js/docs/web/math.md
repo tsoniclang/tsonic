@@ -1,4 +1,4 @@
-## js:globals
+## js:math
 
 ### Math constants and complete functions
 

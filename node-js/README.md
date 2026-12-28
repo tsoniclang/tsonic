@@ -1,5 +1,7 @@
 # @tsonic/node-js
 
+Use `js:url` for URL values and `node:url` for file and HTTP conversions. Import the matching globals package for direct `js:` imports. Use `js:timers` for callbacks and `node:timers/promises` for waits.
+
 Use Node 26.13.1 or later in the 26 series on Linux x64 with glibc 2.38 or later, or macOS 13.5 or later on Apple silicon. Keep optional dependencies enabled so npm can select the native compiler. [Set up the project](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/start/install.md).
 
 `npm install @tsonic/node-js`
@@ -51,11 +53,11 @@ The scope pages list the implemented declarations, including their argument type
 | Area | Module names after `node:` |
 | --- | --- |
 | Files and paths | `fs`, `fs/promises`, `path`, `path/posix`, `path/win32` |
-| Buffers and streams | `buffer`, `string_decoder`, `stream`, `stream/consumers`, `stream/promises` |
-| Terminal input and output | `console`, `readline`, `readline/promises`, `tty` |
-| Events and timing | `events`, `timers`, `timers/promises`, `perf_hooks` |
+| Buffers and streams | `buffer`, `string_decoder`, `stream`, `stream/consumers` |
+| Terminal input and output | `console`, `readline`, `tty` |
+| Events and timing | `events`, `timers/promises`, `perf_hooks` |
 | Processes and workers | `os`, `process`, `child_process`, `worker_threads` |
-| Networking | `dns`, `dns/promises`, `net`, `dgram`, `http`, `http2` |
-| Data and utilities | `assert`, `assert/strict`, `crypto`, `querystring`, `url`, `util`, `zlib` |
+| Networking | `dns`, `net`, `dgram`, `http`, `http2` |
+| Data and utilities | `assert`, `crypto`, `querystring`, `url`, `util`, `zlib` |
 
 See the [main scope](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md), [host modules](https://github.com/tsoniclang/node-js/blob/main/docs/scope/host.md), [input and output](https://github.com/tsoniclang/node-js/blob/main/docs/scope/io.md) and [networking](https://github.com/tsoniclang/node-js/blob/main/docs/scope/net.md). The [design](https://github.com/tsoniclang/node-js/blob/main/docs/HLD.md) explains how the library maps these APIs to the host platform.

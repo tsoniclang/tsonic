@@ -1,4 +1,4 @@
-## js:globals
+## js:date
 
 ### Date local time, constructors and formatting
 
@@ -126,7 +126,7 @@ The calendar checks the month once before looking up its length.
 because `Date` is immutable by design; use a new `Date` value. Legacy
 `getYear`, `setYear`, `toGMTString` are omitted as Annex B aliases. Local
 zone-less date-time parsing gives `null`.
-`toJSON` is omitted with the JSON exclusion. No nanosecond or timezone
+No nanosecond or timezone
 database API exists in JavaScript `Date`.
 
 **Required checks.** local constructor, local constructor rollover, local

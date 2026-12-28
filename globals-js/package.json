@@ -1,7 +1,7 @@
 {
   "name": "@tsonic/globals-js",
   "version": "0.3.0",
-  "description": "The library js:globals for programs in Tsonic: Math, Date, console and the functions for URIs.",
+  "description": "Tsonic JavaScript modules for values, streams, timers and events.",
   "license": "MIT",
   "type": "module",
   "engines": {

@@ -1,4 +1,4 @@
-## js:globals
+## js:events
 
 ### Events and subscriptions
 
@@ -61,7 +61,7 @@ export class EventSubscription implements Copyable {
 `AbortSignal` is declared in `abort.md`.
 
 ```ts
-// src/subscriptions/handle.ts (internal handle, not exported from globals.ts)
+// src/subscriptions/handle.ts (internal handle)
 export class SubscriptionHandle implements Copyable {
     constructor(close: owned<() => void>);
     constructor(close: owned<() => void>, closed: Shared<Atomic<boolean>>);
@@ -135,7 +135,7 @@ Abort and WebSocket create the typed
 `AbortSignal.onAbort` and its returned subscription is closed by the event
 cleanup guard. The creation timestamp uses the Tsonic `performance.now()`
 method. The subscriptions module owns `EventSubscription` and the underlying
-handle. Events re-exports the class and `globals.ts` forwards that same class.
+handle. Import the class from `js:events`.
 Signals can return subscriptions without importing event dispatch.
 
 **Omissions.** `removeEventListener` is omitted because listeners are owned

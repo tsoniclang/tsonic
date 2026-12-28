@@ -1,4 +1,4 @@
-## js:globals
+## js:abort
 
 `AbortController` and `AbortSignal` implement `Copyable`. Storing a
 second owner of a controller or its signal requires `copy(controller)`
@@ -37,7 +37,7 @@ export class AbortSignal implements Copyable {
 ```
 
 ```ts
-// src/abort/handles.ts (internal handle, not exported from globals.ts)
+// src/abort/handles.ts (internal handle)
 export declare class NativeAbortSignal implements ImplicitlyCopyable {
     private constructor();
 }

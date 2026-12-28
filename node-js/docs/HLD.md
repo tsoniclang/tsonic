@@ -52,10 +52,10 @@ requirements. A target can omit an operation only as specified by F5.
 | Owner | Modules and detailed interfaces |
 | --- | --- |
 | Host | [path, path/posix, path/win32](host/path.md), [os](host/os.md), [process](host/process.md), [child_process](host/child_process.md), [worker_threads](host/worker_threads.md) |
-| Host | [crypto](host/crypto.md), [url](host/url.md), [querystring](host/querystring.md), [assert, assert/strict](host/assert.md), [util](host/util.md), [perf_hooks](host/perf_hooks.md), [console](host/console.md) |
-| Input and output | [fs, fs/promises](io/fs.md), [buffer](io/buffer.md), [string_decoder](io/string_decoder.md), [events](io/events.md), [stream, stream/consumers, stream/promises](io/stream.md) |
-| Input and output | [readline, readline/promises](io/readline.md), [timers, timers/promises](io/timers.md), [tty](io/tty.md), [zlib](io/zlib.md) |
-| Network | [net](net/net.md), [http](net/http.md), [http2](net/http2.md), [dns, dns/promises](net/dns.md), [dgram](net/dgram.md) |
+| Host | [crypto](host/crypto.md), [url](host/url.md), [querystring](host/querystring.md), [assert](host/assert.md), [util](host/util.md), [perf_hooks](host/perf_hooks.md), [console](host/console.md) |
+| Input and output | [fs, fs/promises](io/fs.md), [buffer](io/buffer.md), [string_decoder](io/string_decoder.md), [events](io/events.md), [stream, stream/consumers](io/stream.md) |
+| Input and output | [readline](io/readline.md), [timers/promises](io/timers.md), [tty](io/tty.md), [zlib](io/zlib.md) |
+| Network | [net](net/net.md), [http](net/http.md), [http2](net/http2.md), [dns](net/dns.md), [dgram](net/dgram.md) |
 
 ### Network completion and replacement contexts
 

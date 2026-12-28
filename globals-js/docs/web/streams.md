@@ -1,4 +1,4 @@
-## js:globals
+## js:streams
 
 Streams, controllers, readers, writers and `PipeToOptions` implement
 `Copyable`. Copies of handles share the stream and its lock. Pipe
@@ -159,7 +159,7 @@ export class DecompressionStream implements Copyable {
 ```
 
 ```ts
-// src/streams/handles.ts (internal handles, not exported from globals.ts)
+// src/streams/handles.ts (internal handles)
 export declare class NativeReadableStream implements ImplicitlyCopyable {
     private constructor();
 }
