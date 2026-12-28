@@ -1,9 +1,9 @@
+import { ResolverState, currentResolver, defaultOrder, setOrder } from "common:network/dns/resolver";
+import { lookupTask, lookupAllTask, serviceTask } from "./dns/lookup";
 import {
-    type ResolverRef, createResolverNative, resolverSetLocalAddressNative, resolverSetServersNative,
-    defaultOrder, setOrder, getServersNative, setServersNative, lookupTask, lookupAllTask, serviceTask,
     resolve4For, resolve6For, resolveCaaFor, resolveCnameFor, resolveMxFor, resolveNaptrFor, resolveNsFor,
     resolvePtrFor, resolveSoaFor, resolveSrvFor, resolveTlsaFor, resolveTxtFor, resolveAnyFor, reverseFor
-} from "./dns/platform";
+} from "./dns/answers";
 import {
     CaaRecord,
     LookupAddress,
@@ -16,7 +16,7 @@ import {
     SrvRecord,
     TlsaRecord
 } from "./dns/records";
-import type { AnyRecord } from "./dns/records";
+import type { AnyRecord } from "common:network/dns/records";
 
 export {
     AnyAaaaRecord,
@@ -31,6 +31,9 @@ export {
     AnySrvRecord,
     AnyTlsaRecord,
     AnyTxtRecord,
+    type AnyRecord
+} from "common:network/dns/records";
+export {
     CaaRecord,
     LookupAddress,
     LookupOptions,
@@ -40,95 +43,94 @@ export {
     ResolverOptions,
     SoaRecord,
     SrvRecord,
-    TlsaRecord,
-    type AnyRecord
+    TlsaRecord
 } from "./dns/records";
 
 export class Resolver {
-    private readonly native: ResolverRef;
+    private readonly state: ResolverState;
 
     constructor() {
-        this.native = createResolverNative(null, null);
+        this.state = new ResolverState(null, null);
     }
 
     constructor(options: ResolverOptions) {
-        this.native = createResolverNative(options.timeout, options.tries);
+        this.state = new ResolverState(options.timeout, options.tries);
     }
 
     setLocalAddress(ipv4: string): void {
-        resolverSetLocalAddressNative(this.native, ipv4, null);
+        this.state.setLocalAddress(ipv4, null);
     }
 
     setLocalAddress(ipv4: string, ipv6: string): void {
-        resolverSetLocalAddressNative(this.native, ipv4, ipv6);
+        this.state.setLocalAddress(ipv4, ipv6);
     }
 
     setServers(servers: string[]): void {
-        resolverSetServersNative(this.native, servers);
+        this.state.setServers(servers);
     }
 
     getServers(): string[] {
-        return this.native.getServers();
+        return this.state.getServers();
     }
 
     cancel(): void {
-        this.native.cancel();
+        this.state.cancel();
     }
 
     resolveCaa(hostname: string): Task<CaaRecord[]> {
-        return resolveCaaFor(this.native, hostname);
+        return resolveCaaFor(this.state, hostname);
     }
 
     resolveNaptr(hostname: string): Task<NaptrRecord[]> {
-        return resolveNaptrFor(this.native, hostname);
+        return resolveNaptrFor(this.state, hostname);
     }
 
     resolveTlsa(hostname: string): Task<TlsaRecord[]> {
-        return resolveTlsaFor(this.native, hostname);
+        return resolveTlsaFor(this.state, hostname);
     }
 
     resolveSoa(hostname: string): Task<SoaRecord> {
-        return resolveSoaFor(this.native, hostname);
+        return resolveSoaFor(this.state, hostname);
     }
 
     resolveAny(hostname: string): Task<AnyRecord[]> {
-        return resolveAnyFor(this.native, hostname);
+        return resolveAnyFor(this.state, hostname);
     }
 
     resolve4(hostname: string): Task<string[]> {
-        return resolve4For(this.native, hostname);
+        return resolve4For(this.state, hostname);
     }
 
     resolve6(hostname: string): Task<string[]> {
-        return resolve6For(this.native, hostname);
+        return resolve6For(this.state, hostname);
     }
 
     resolveCname(hostname: string): Task<string[]> {
-        return resolveCnameFor(this.native, hostname);
+        return resolveCnameFor(this.state, hostname);
     }
 
     resolveMx(hostname: string): Task<MxRecord[]> {
-        return resolveMxFor(this.native, hostname);
+        return resolveMxFor(this.state, hostname);
     }
 
     resolveNs(hostname: string): Task<string[]> {
-        return resolveNsFor(this.native, hostname);
+        return resolveNsFor(this.state, hostname);
     }
 
     resolvePtr(hostname: string): Task<string[]> {
-        return resolvePtrFor(this.native, hostname);
+        return resolvePtrFor(this.state, hostname);
     }
 
     resolveSrv(hostname: string): Task<SrvRecord[]> {
-        return resolveSrvFor(this.native, hostname);
+        return resolveSrvFor(this.state, hostname);
     }
 
     resolveTxt(hostname: string): Task<string[][]> {
-        return resolveTxtFor(this.native, hostname);
+        return resolveTxtFor(this.state, hostname);
     }
 
     reverse(ip: string): Task<string[]> {
-        return reverseFor(this.native, ip);
+        return reverseFor(this.state, ip);
     }
 }
 
@@ -137,7 +139,7 @@ export function getDefaultResultOrder(): string {
 }
 
 export function getServers(): string[] {
-    return getServersNative();
+    return currentResolver().getServers();
 }
 
 export function lookup(hostname: string): Task<LookupAddress> {
@@ -217,21 +219,9 @@ export function reverse(ip: string): Task<string[]> {
 }
 
 export function setDefaultResultOrder(order: string): void {
-    if (order === "ipv4first") {
-        setOrder("ipv4first");
-        return;
-    }
-    if (order === "ipv6first") {
-        setOrder("ipv6first");
-        return;
-    }
-    if (order === "verbatim") {
-        setOrder("verbatim");
-        return;
-    }
-    throw new Error("ERR_INVALID_ARG_VALUE: The order must be verbatim, ipv4first or ipv6first");
+    setOrder(order);
 }
 
 export function setServers(servers: string[]): void {
-    setServersNative(servers);
+    currentResolver().setServers(servers);
 }

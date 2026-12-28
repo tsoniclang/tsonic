@@ -92,24 +92,30 @@ async function signal<T>(work: owned<Task<T>>, changed: owned<Wake>): Task<T> {
     }
 }
 
-export async function interruptible<T>(
+export function interruptible<T>(
     work: owned<Task<T>>, abort: owned<Waiters>, closed: owned<Shared<Atomic<boolean>>>
 ): Task<T> {
-    if (closed.value.load()) throw new Error("ABORT_ERR: Connection aborted");
+    return cancellable<T>(move(work), move(abort), move(closed), "ABORT_ERR: Connection aborted");
+}
+
+export async function cancellable<T>(
+    work: owned<Task<T>>, abort: owned<Waiters>, closed: owned<Shared<Atomic<boolean>>>, message: string
+): Task<T> {
+    if (closed.value.load()) throw new Error(message);
     const done = new Wake();
     const wait = abort.next(done);
     const observed = signal<T>(move(work), move(done));
     await move(wait);
-    if (closed.value.load()) throw new Error("ABORT_ERR: Connection aborted");
+    if (closed.value.load()) throw new Error(message);
     return await move(observed);
 }
 
-// All contenders complete on the same loop, with no wait between reading and writing the winner.
-async function finish(
-    work: owned<Task<void>>, ready: owned<Wake>, winner: owned<Shared<Atomic<uint32>>>, index: uint32
-): Task<void> {
+// Both contenders finish on the same executor. No wait separates the test and publication.
+async function finish<T>(
+    work: owned<Task<T>>, ready: owned<Wake>, winner: owned<Shared<Atomic<uint32>>>, index: uint32
+): Task<T> {
     try {
-        await move(work);
+        return await move(work);
     } finally {
         if (winner.value.load() === 0) {
             winner.value.store(index);
@@ -118,19 +124,29 @@ async function finish(
     }
 }
 
-export async function within(work: owned<Task<void>>, milliseconds: uint32): Task<boolean> {
+async function completed(work: owned<Task<void>>): Task<boolean> {
+    await move(work);
+    return true;
+}
+
+export async function deadline<T>(work: owned<Task<T>>, milliseconds: uint32): Task<T | null> {
     const ready = new Wake();
     const winner = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
     const wait = ready.wait();
-    const result = finish(move(work), copy(ready), copy(winner), 1);
-    const alarm = finish(start(milliseconds, true), move(ready), copy(winner), 2);
+    const result = finish<T>(move(work), copy(ready), copy(winner), 1);
+    const timer = completed(start(milliseconds, true));
+    const alarm = finish<boolean>(move(timer), move(ready), copy(winner), 2);
     await move(wait);
     if (winner.value.load() === 2) {
         await move(alarm);
-        return false;
+        return null;
     }
-    await move(result);
-    return true;
+    return await move(result);
+}
+
+export async function within(work: owned<Task<void>>, milliseconds: uint32): Task<boolean> {
+    const success = await deadline<boolean>(completed(move(work)), milliseconds);
+    return success !== null;
 }
 
 export function delay(milliseconds: uint32): Task<void> {

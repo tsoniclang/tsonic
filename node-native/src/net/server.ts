@@ -2,7 +2,7 @@ import { CloseWait } from "./closed";
 import { AddressInfo, ServerOptions, checkPort } from "./addresses";
 import { Connections, SocketHandle, Wire } from "./socket";
 import { info } from "./options";
-import { Listeners, dispatch, watchSource, emitError } from "../events/transport";
+import { Listeners, dispatch, emitError } from "../events/transport";
 import { Connection } from "common:network/connection";
 import { Address, unixAddress, lookup } from "common:network/address";
 import {
@@ -209,9 +209,9 @@ function launch(server: Shared<Service>, listener: Port): AddressInfo {
         published = true;
         server.value.phase.store(listening);
         const errors = copy(server.value.errors);
-        watchSource(dispatch(receive(server.weak(), listener), move((error: Error): void => {
+        dispatch(receive(server.weak(), listener), move((error: Error): void => {
             emitError(errors, error);
-        })));
+        }));
         notify(server.value.listening);
         return move(result);
     } catch (error) {
