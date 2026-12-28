@@ -266,7 +266,10 @@ Keep core, math and algorithms as the only public entries. Core
 re-exports the shared host and kernel API once. Linear reduction
 passes its limits and encoded view to common:gpu/memory.tileSize.
 Pin common and install it with the selected platform and SIMD in the
-isolated fixture. Remove the superseded declarations and JavaScript
+isolated fixture. Copy each public package's own license. A private
+workspace package uses the repository license where it has none of its
+own. The common source bundle includes the RFC 7932 notice for its data.
+A missing license or notice is an installation error. Remove the superseded declarations and JavaScript
 unavailability shims. No second set of callable device APIs remains.
 
 Keep the frozen MAX files unchanged pending checked projections.
