@@ -8,7 +8,7 @@ Each package is its source tree. Keep one set of declarations, validation, publi
 
 * `common` holds the private ets parts used by runtime and libraries. Each part has one implementation. Both providers and target support use the same resolved instance, including its types and registrations. Common parts cannot import the providers.
 * `platform-csharp`, `platform-rust`, `platform-mojo` and `platform-js` supply the private `platform:` prefix for their respective targets. Each package contains only its typed platform declarations and ets adaptations. Keep one contract for each shared operation in `common`. Normalize different host forms at this boundary. No target-specific source overlay or override of an external fact.
-* `host` holds system services written in ets for Rust. Only a service specifically approved for another target may cross that boundary.
+* Build platform-rust once per system as one library. Export every contract operation that can cross the boundary. C# and Mojo use that same library for operations they need after first checking their own exact facilities.
 * `test` holds common cases, package checks and checks of the supplied operations.
 
 Use the target's own supported operation when it has all required behavior. Otherwise compile the necessary shared ets into the program's own target. Choose once during compilation. Propagate a failure under the chosen contract. Expose no platform type through public signatures. A new primitive, unsafe operation, foreign binary or handwritten native file needs a separate core decision.
@@ -35,11 +35,11 @@ Place each provider directly under libs using the unscoped package name. Keep sh
 
 ## Dependency direction
 
-The private target packages form the bottom layer. Common pins all four and imports the private platform prefix directly. Select exactly one provider per target. Public libraries and compiler wrappers pin common. A target or host package cannot import common or a public provider. Place plain boundary types with their operation. The compiler attaches failure information at its origin. The host package reads the Rust service result. Contract data belongs only in the repository.
+The private target packages form the bottom layer. Common pins all four and imports the private platform prefix directly. Select exactly one provider per target. Public libraries and compiler wrappers pin common. A target or host package cannot import common or a public provider. Place plain boundary types with their operation. The compiler attaches failure information at its origin. The consuming platform reads the Rust service result. Contract data belongs only in the repository.
 
 ## Demand for private operations
 
-Begin with the public operation or the actual language runtime request. Write the behavior once in ets. The public providers own adaptation. Common owns shared behavior. At a system boundary, or when an exact native primitive exists, reuse the smallest sufficient checked operation. Only a real consumer justifies a contract. Only a contract with such a consumer justifies a target supplier. An approved host service also needs an actual caller. A package, implementation or planned feature cannot justify itself.
+Begin with the public operation or the actual language runtime request. Write the behavior once in ets. The public providers own adaptation. Common owns shared behavior. At a system boundary, or when an exact native primitive exists, reuse the smallest sufficient checked operation. Only a real consumer justifies a contract. Only a contract with such a consumer justifies a target supplier. Export eligibility follows the contract and its types, independently of which consumer links the symbol. A package, implementation or planned feature cannot justify itself.
 
 Enforce this direction in repository checks. Begin the transition with an empty contract, platform and host set. Keep the shared ets and its public cases. Retire the previous catalogue and supplier packages together. Use history to recover a needed implementation after reviewing it against the new demand. Restore dependency edges only for actual suppliers. The supported roots are node:, js:, the language and its compiler provisions, json, memory, simd, pointers and gpu.
 
