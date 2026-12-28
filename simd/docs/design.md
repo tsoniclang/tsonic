@@ -61,9 +61,10 @@ Mask from `common:simd`. The same definitions serve the whole-number
 functions. The six obligations follow the methods to
 `common/src/simd.rules.json`. Only this common implementation imports
 `platform:simd`. Each supplier declares one value and five functions.
-Record the calls in `common/contracts/simd.json`. Select these private
-bindings by resolved platform instance, declaration and closed signature.
-An application type with the same name has no such binding.
+Record the calls in `common/contracts/simd.json`. The compiler checks the
+same declaration facts and closed signature for any library. No writer
+may infer a layout or an operation from the package, module, path or
+spelling. A matching name alone confers no binding.
 
 | Declaration | User | Exact work of the writer |
 | --- | --- | --- |
