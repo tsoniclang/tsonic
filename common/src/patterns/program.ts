@@ -129,9 +129,17 @@ export class Pattern {
 
     // The name table is complete before this lookup, including forward references.
     group(key: string | uint32): uint32 {
-        switch (key) {
-            case is<uint32>: return key;
-            case is<string>: return this.names[key];
-        }
+        return groupIndex(this.names, this.captures, key);
     }
+}
+
+export function groupIndex(names: Map<string, uint32>, count: uint32, key: string | uint32): uint32 {
+    switch (key) {
+        case is<uint32>:
+            if (key <= count) return key;
+        case is<string>:
+            const index = names.get(key);
+            if (index !== null) return index;
+    }
+    throw new Error("The pattern has no such group");
 }
