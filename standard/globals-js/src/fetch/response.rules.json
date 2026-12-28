@@ -1,0 +1,100 @@
+{
+  "nativeResponseCreate": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}, {}, {}, { "escapes": "no" }]
+  },
+  "nativeResponseCreateBytes": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{ "escapes": "no" }, {}, {}, { "escapes": "no" }]
+  },
+  "nativeResponseCreateStream": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{ "keeps": true }, {}, {}, {}, { "escapes": "no" }]
+  },
+  "nativeResponseRedirect": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}]
+  },
+  "nativeResponseError": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": []
+  },
+  "nativeResponseDetails": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeResponseHeaderPairs": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeResponseUsed": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeResponseHasBody": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeResponseClone": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeResponseReadAll": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeResponseReadChunk": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeResponseTakeSequence": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeResponseCancel": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  }
+}

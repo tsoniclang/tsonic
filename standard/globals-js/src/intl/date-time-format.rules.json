@@ -1,0 +1,50 @@
+{
+  "NativeDateTimeFormat": {
+    "category": "handle",
+    "identity": true,
+    "sendable": false,
+    "shareable": false
+  },
+  "nativeCreateDateTimeFormat": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{ "escapes": "no" }, {}]
+  },
+  "nativeDateTimeFormatFormat": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}]
+  },
+  "nativeDateTimeFormatFormatToParts": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}]
+  },
+  "nativeDateTimeFormatFormatRange": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}, {}]
+  },
+  "nativeDateTimeFormatFormatRangeToParts": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}, {}]
+  },
+  "nativeDateTimeFormatResolvedOptions": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  }
+}

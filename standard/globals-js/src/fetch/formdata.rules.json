@@ -1,0 +1,124 @@
+{
+  "nativeFormDataEmpty": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": []
+  },
+  "nativeFormDataAppendText": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {},
+      {},
+      {}
+    ]
+  },
+  "nativeFormDataSetText": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {},
+      {},
+      {}
+    ]
+  },
+  "nativeFormDataAppendBytes": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {},
+      {},
+      {
+        "escapes": "no"
+      },
+      {}
+    ]
+  },
+  "nativeFormDataSetBytes": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {},
+      {},
+      {
+        "escapes": "no"
+      },
+      {}
+    ]
+  },
+  "nativeFormDataAppendBlob": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {},
+      {},
+      {},
+      {}
+    ]
+  },
+  "nativeFormDataSetBlob": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {},
+      {},
+      {},
+      {}
+    ]
+  },
+  "nativeFormDataDelete": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {},
+      {}
+    ]
+  },
+  "nativeFormDataEntries": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {}
+    ]
+  },
+  "nativeFormDataBytesAt": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {},
+      {}
+    ]
+  },
+  "nativeParseFormData": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {
+        "keeps": true
+      },
+      {}
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+resolved: en-US grapheme
+segment 0: a
+segment 1: 😀
+segment 3: 中
+containing 2: 😀 1
+containing 3: 中 3
+containing 4: null
+combining: 2 0 2
+word: Hello
+word: world
+word: 42
+bad granularity: rejected

@@ -1,0 +1,75 @@
+{
+  "nativeCreateAbortController": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": []
+  },
+  "nativeAbortControllerSignal": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeAbortControllerAbort": {
+    "fails": false,
+    "reenters": true,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}]
+  },
+  "nativeAbortSignalAbort": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeAbortSignalTimeout": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeAbortSignalAny": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{ "escapes": "no" }]
+  },
+  "nativeAbortSignalAborted": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeAbortSignalReason": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeAbortSignalOnAbort": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {},
+      { "keeps": true, "calls": ["later"], "accepts": "native" }
+    ]
+  },
+  "nativeAbortListenerRemove": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  }
+}

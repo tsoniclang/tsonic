@@ -1,0 +1,69 @@
+{
+  "NativeReadableStream": { "category": "handle", "identity": true, "sendable": false, "shareable": false },
+  "NativeReadableStream.constructor": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
+  "NativeReadableStreamDefaultController": {
+    "category": "handle",
+    "identity": true,
+    "sendable": false,
+    "shareable": false
+  },
+  "NativeReadableStreamDefaultController.constructor": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": []
+  },
+  "NativeReadableStreamDefaultReader": {
+    "category": "handle",
+    "identity": true,
+    "sendable": false,
+    "shareable": false
+  },
+  "NativeReadableStreamDefaultReader.constructor": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": []
+  },
+  "NativeWritableStreamDefaultController": {
+    "category": "handle",
+    "identity": true,
+    "sendable": false,
+    "shareable": false
+  },
+  "NativeWritableStreamDefaultController.constructor": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": []
+  },
+  "NativeWritableStreamDefaultWriter": {
+    "category": "handle",
+    "identity": true,
+    "sendable": false,
+    "shareable": false
+  },
+  "NativeWritableStreamDefaultWriter.constructor": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": []
+  },
+  "NativeTransformStreamDefaultController": {
+    "category": "handle",
+    "identity": true,
+    "sendable": false,
+    "shareable": false
+  },
+  "NativeTransformStreamDefaultController.constructor": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": []
+  }
+}

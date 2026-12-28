@@ -1,0 +1,13 @@
+one: en-US
+many: fr-FR, de-DE
+locale rejected en_US
+locale rejected en--US
+locale rejected 123
+locale option rejected
+locale: en-US en none US en-US
+zh: zh-Hans-CN zh Hans CN
+forms: fr-Latn-FR fr
+locale options: gregory phonebk h23 upper latn true
+supported: calendar currency unit
+display: United States French en-US language long code
+list: red, green, and blue en-US conjunction long

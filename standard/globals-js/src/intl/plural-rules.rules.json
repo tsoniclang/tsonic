@@ -1,0 +1,36 @@
+{
+  "NativePluralRules": {
+    "category": "handle",
+    "identity": true,
+    "sendable": false,
+    "shareable": false
+  },
+  "nativeCreatePluralRules": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{ "escapes": "no" }, {}]
+  },
+  "nativePluralRulesSelect": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}]
+  },
+  "nativePluralRulesSelectRange": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}, {}]
+  },
+  "nativePluralRulesResolvedOptions": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  }
+}

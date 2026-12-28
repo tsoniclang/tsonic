@@ -1,0 +1,8 @@
+base: -1 1 0
+numeric: -1 1
+lower: 1 -1
+upper: -1 1
+base sensitivity: 0
+punctuation: 0
+resolved: en-US sort variant true true lower
+bad sensitivity: rejected

@@ -1,0 +1,296 @@
+{
+  "nativeCreateURL": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeCreateURLWithBase": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}]
+  },
+  "nativeURLCanParse": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeURLCanParseWithBase": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}]
+  },
+  "nativeURLSearchParams": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeURLHref": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeURLSetHref": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}]
+  },
+  "nativeURLOrigin": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeURLProtocol": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeURLSetProtocol": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}]
+  },
+  "nativeURLUsername": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeURLSetUsername": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}]
+  },
+  "nativeURLPassword": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeURLSetPassword": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}]
+  },
+  "nativeURLHost": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeURLSetHost": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}]
+  },
+  "nativeURLHostname": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeURLSetHostname": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}]
+  },
+  "nativeURLPort": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeURLSetPort": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}]
+  },
+  "nativeURLPathname": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeURLSetPathname": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}]
+  },
+  "nativeURLSearch": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeURLSetSearch": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}]
+  },
+  "nativeURLHash": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeURLSetHash": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}]
+  },
+  "nativeURLToString": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeURLToJSON": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeCreateURLSearchParamsEmpty": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": []
+  },
+  "nativeCreateURLSearchParamsText": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeSearchParamsAppend": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}, {}]
+  },
+  "nativeSearchParamsDelete": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}]
+  },
+  "nativeSearchParamsGet": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}]
+  },
+  "nativeSearchParamsGetAll": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}]
+  },
+  "nativeSearchParamsHas": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}]
+  },
+  "nativeSearchParamsSet": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}, {}]
+  },
+  "nativeSearchParamsSort": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeSearchParamsSize": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeSearchParamsEntries": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeSearchParamsKeys": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeSearchParamsValues": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeSearchParamsToString": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  }
+}

@@ -1,0 +1,4 @@
+hmac signature length: 32
+hmac verified
+hmac wrong message rejected
+verify usage rejected

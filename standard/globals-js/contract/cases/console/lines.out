@@ -1,0 +1,9 @@
+text: hello world
+empty:
+
+line feed: first
+second
+unicode: café 😃 日本語
+order: one
+order: two
+order: three

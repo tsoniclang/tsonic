@@ -1,0 +1,78 @@
+{
+  "nativeCryptoSubtle": {
+    "fails": false, "reenters": false, "thread": "program", "requires": "nothing",
+    "inputs": []
+  },
+  "nativeCryptoGetRandomValues": {
+    "fails": true, "reenters": false, "thread": "program", "requires": "nothing",
+    "inputs": [{"escapes": "no", "writes": ["contents", "none"]}]
+  },
+  "nativeCryptoRandomUUID": {
+    "fails": true, "reenters": false, "thread": "program", "requires": "nothing",
+    "inputs": []
+  },
+  "nativeCryptoKeyInfo": {
+    "fails": false, "reenters": false, "thread": "program", "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeCryptoDigest": {
+    "fails": true, "reenters": false, "thread": "program", "requires": "nothing",
+    "inputs": [{}, {}, {"keeps": true}]
+  },
+  "nativeCryptoEncrypt": {
+    "fails": true, "reenters": false, "thread": "program", "requires": "nothing",
+    "inputs": [{}, {"escapes": "no"}, {}, {"keeps": true}]
+  },
+  "nativeCryptoDecrypt": {
+    "fails": true, "reenters": false, "thread": "program", "requires": "nothing",
+    "inputs": [{}, {"escapes": "no"}, {}, {"keeps": true}]
+  },
+  "nativeCryptoSign": {
+    "fails": true, "reenters": false, "thread": "program", "requires": "nothing",
+    "inputs": [{}, {}, {}, {"keeps": true}]
+  },
+  "nativeCryptoVerify": {
+    "fails": true, "reenters": false, "thread": "program", "requires": "nothing",
+    "inputs": [{}, {}, {}, {"keeps": true}, {"keeps": true}]
+  },
+  "nativeCryptoGenerateKey": {
+    "fails": true, "reenters": false, "thread": "program", "requires": "nothing",
+    "inputs": [{}, {}, {}, {"keeps": true}]
+  },
+  "nativeCryptoGenerateKeyPair": {
+    "fails": true, "reenters": false, "thread": "program", "requires": "nothing",
+    "inputs": [{}, {"escapes": "no"}, {}, {"keeps": true}]
+  },
+  "nativeCryptoImportKey": {
+    "fails": true, "reenters": false, "thread": "program", "requires": "nothing",
+    "inputs": [{}, {"keeps": true}, {"keeps": true}]
+  },
+  "nativeCryptoImportJwk": {
+    "fails": true, "reenters": false, "thread": "program", "requires": "nothing",
+    "inputs": [{}, {"escapes": "no"}, {"keeps": true}]
+  },
+  "nativeCryptoExportKey": {
+    "fails": true, "reenters": false, "thread": "program", "requires": "nothing",
+    "inputs": [{}, {}, {}]
+  },
+  "nativeCryptoExportJwk": {
+    "fails": true, "reenters": false, "thread": "program", "requires": "nothing",
+    "inputs": [{}, {}]
+  },
+  "nativeCryptoDeriveBits": {
+    "fails": true, "reenters": false, "thread": "program", "requires": "nothing",
+    "inputs": [{}, {"escapes": "no"}, {}, {}]
+  },
+  "nativeCryptoDeriveKey": {
+    "fails": true, "reenters": false, "thread": "program", "requires": "nothing",
+    "inputs": [{}, {"escapes": "no"}, {}, {"keeps": true}]
+  },
+  "nativeCryptoWrapKey": {
+    "fails": true, "reenters": false, "thread": "program", "requires": "nothing",
+    "inputs": [{}, {}, {}, {}, {"escapes": "no"}]
+  },
+  "nativeCryptoUnwrapKey": {
+    "fails": true, "reenters": false, "thread": "program", "requires": "nothing",
+    "inputs": [{}, {"keeps": true}, {}, {"escapes": "no"}, {"keeps": true}]
+  }
+}

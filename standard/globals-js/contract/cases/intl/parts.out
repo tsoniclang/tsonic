@@ -1,0 +1,10 @@
+number parts: 1,234.5
+number trace: integer=1;group=,;integer=234;decimal=.;fraction=5;
+currency parts: $12.50
+range parts: 3–5 startRange endRange
+date parts: reconstructed
+date range parts: reconstructed
+relative parts: 1 day ago
+list parts: a, b, and c
+bad range parts: rejected
+bad date range parts: rejected

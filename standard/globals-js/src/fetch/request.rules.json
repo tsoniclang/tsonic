@@ -1,0 +1,72 @@
+{
+  "nativeRequestCreate": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}, { "escapes": "no" }, {}, { "escapes": "no" }]
+  },
+  "nativeRequestCreateStream": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}, { "escapes": "no" }, { "keeps": true }, {}]
+  },
+  "nativeRequestDetails": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeRequestHeaderPairs": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeRequestUsed": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeRequestHasBody": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeRequestClone": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeRequestReplaceHeaders": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, { "escapes": "no" }]
+  },
+  "nativeRequestReadAll": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeRequestTakeSequence": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  }
+}

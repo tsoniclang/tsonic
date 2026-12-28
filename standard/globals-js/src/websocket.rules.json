@@ -1,0 +1,119 @@
+{
+  "nativeWebSocketCreate": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, { "escapes": "no" }]
+  },
+  "nativeWebSocketUrl": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeWebSocketProtocol": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeWebSocketExtensions": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeWebSocketReadyState": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeWebSocketBufferedAmount": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeWebSocketSendText": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}]
+  },
+  "nativeWebSocketSendBytes": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, { "escapes": "no" }]
+  },
+  "nativeWebSocketClose": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeWebSocketCloseWithCode": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}, {}]
+  },
+  "nativeWebSocketOnOpen": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {},
+      { "keeps": true, "calls": ["later", "repeated"], "accepts": "native" }
+    ]
+  },
+  "nativeWebSocketOnMessage": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {},
+      { "keeps": true, "calls": ["later", "repeated"], "accepts": "native" }
+    ]
+  },
+  "nativeWebSocketOnError": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {},
+      { "keeps": true, "calls": ["later", "repeated"], "accepts": "native" }
+    ]
+  },
+  "nativeWebSocketOnClose": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {},
+      { "keeps": true, "calls": ["later", "repeated"], "accepts": "native" }
+    ]
+  },
+  "nativeWebSocketRemove": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  }
+}

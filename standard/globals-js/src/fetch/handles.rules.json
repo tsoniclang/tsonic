@@ -1,0 +1,80 @@
+{
+  "NativeHeaders": {
+    "category": "handle",
+    "identity": true,
+    "sendable": false,
+    "shareable": false
+  },
+  "NativeHeaders.constructor": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": []
+  },
+  "NativeBlob": {
+    "category": "handle",
+    "identity": true,
+    "sendable": false,
+    "shareable": false
+  },
+  "NativeBlob.constructor": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": []
+  },
+  "NativeFormData": {
+    "category": "handle",
+    "identity": true,
+    "sendable": false,
+    "shareable": false
+  },
+  "NativeFormData.constructor": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": []
+  },
+  "NativeRequest": {
+    "category": "handle",
+    "identity": true,
+    "sendable": false,
+    "shareable": false
+  },
+  "NativeRequest.constructor": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": []
+  },
+  "NativeResponse": {
+    "category": "handle",
+    "identity": true,
+    "sendable": false,
+    "shareable": false
+  },
+  "NativeResponse.constructor": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": []
+  },
+  "NativeFetchGuard": {
+    "category": "handle",
+    "identity": true,
+    "sendable": false,
+    "shareable": false
+  },
+  "NativeFetchGuard.constructor": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": []
+  }
+}

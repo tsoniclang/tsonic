@@ -1,0 +1,41 @@
+{
+  "NativeAbortController": {
+    "category": "handle",
+    "identity": true,
+    "sendable": false,
+    "shareable": false
+  },
+  "NativeAbortController.constructor": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": []
+  },
+  "NativeAbortSignal": {
+    "category": "handle",
+    "identity": true,
+    "sendable": false,
+    "shareable": false
+  },
+  "NativeAbortSignal.constructor": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": []
+  },
+  "NativeAbortListener": {
+    "category": "handle",
+    "identity": true,
+    "sendable": false,
+    "shareable": false
+  },
+  "NativeAbortListener.constructor": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": []
+  }
+}

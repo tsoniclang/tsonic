@@ -1,0 +1,14 @@
+parse min: -271821-04-20T00:00:00.000Z
+parse max: +275760-09-13T00:00:00.000Z
+parse last ahead: +275760-09-13T00:00:00.000Z
+parse first behind: -271821-04-20T00:00:00.000Z
+utc min: -271821-04-20T00:00:00.000Z
+utc max: +275760-09-13T00:00:00.000Z
+utc last year: null
+utc first year: null
+made min: -271821-04-20T00:00:00.000Z
+made max: +275760-09-13T00:00:00.000Z
+parse plus: +010000-01-01T00:00:00.000Z
+parse minus: -000001-01-01T00:00:00.000Z
+utc plus: +010000-01-01T00:00:00.000Z
+utc minus: -000001-01-01T00:00:00.000Z

@@ -1,0 +1,16 @@
+{
+  "nativeGetCanonicalLocales": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{ "escapes": "no" }]
+  },
+  "nativeSupportedValuesOf": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  }
+}

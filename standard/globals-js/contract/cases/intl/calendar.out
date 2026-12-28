@@ -1,0 +1,10 @@
+date: 03/05/2024
+long date: March 5, 2024
+time: 06:07:08
+resolved: en-US gregory latn UTC h23 false
+relative: 1 day ago | in 2 hours | in 0 seconds
+relative auto: yesterday | tomorrow
+relative resolved: en-US always long
+bad time zone: rejected
+bad hour cycle: rejected
+bad unit: rejected

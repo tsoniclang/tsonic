@@ -1,0 +1,17 @@
+unreserved [AZaz09-_.!~*'()]
+empty []
+space [ ]
+slash [/]
+percent [%]
+accented [café]
+three bytes [€]
+four bytes [😃]
+lower hex [é]
+upper hex [é]
+end error
+digits error
+stray error
+short error
+long error
+surrogate error
+high error

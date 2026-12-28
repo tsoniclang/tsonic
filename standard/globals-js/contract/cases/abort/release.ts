@@ -1,0 +1,54 @@
+import { AbortController, AbortSignal, console } from "js:globals";
+
+class Note {
+    readonly name: string;
+
+    constructor(name: string) {
+        this.name = name;
+    }
+
+    show(): void { console.log("called " + this.name); }
+
+    @drop
+    release(this: mut<Note>): void {
+        try { console.log("released " + this.name); } catch {}
+    }
+}
+
+function checkAbortController(): void {
+    let controller = new AbortController();
+    let controllerCopy = copy(controller);
+    const signalCopy = copy(controller.signal);
+    controllerCopy.abort("stop");
+    if (!controller.signal.aborted()) throw new Error("original signal not aborted");
+    if (!signalCopy.aborted()) throw new Error("signal copy not aborted");
+    if ((controller.signal.reason() ?? "") !== "stop") throw new Error("original reason mismatch");
+    if ((signalCopy.reason() ?? "") !== "stop") throw new Error("signal copy reason mismatch");
+}
+
+function remainingSignal(): AbortSignal {
+    const source = new AbortController();
+    return copy(source.signal);
+}
+
+export function main(): void {
+    let remaining = remainingSignal();
+    if (remaining.aborted()) throw new Error("controller release aborted the signal");
+    let watch = remaining.onAbort((): void => { throw new Error("unexpected abort"); });
+    if (watch.isClosed()) throw new Error("closed with signal owner");
+    watch.close();
+    checkAbortController();
+    let controller = new AbortController();
+    let signal = copy(controller.signal);
+    const skipped = new Note("removed");
+    let token = signal.onAbort(move((): void => { skipped.show(); }));
+    token.close();
+    token.close();
+    const active = new Note("fired");
+    let fired = signal.onAbort(move((): void => { active.show(); }));
+    controller.abort();
+    controller.abort();
+    fired.close();
+    const late = new Note("late");
+    signal.onAbort(move((): void => { late.show(); }));
+}

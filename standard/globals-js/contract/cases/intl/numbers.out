@@ -1,0 +1,16 @@
+decimal: 1,234,567.89
+plain: 1234567.89
+fixed: 12.30
+currency: $1,234.50
+unit: 3 kilometers
+percent: 25%
+range: 3–5
+resolved: en-US decimal latn standard
+resolved: currency USD unit kilometer
+cardinal: one other other
+ordinal: one two few other
+plural resolved: cardinal
+bad style: rejected
+missing currency: rejected
+bad range: rejected
+bad plural: rejected

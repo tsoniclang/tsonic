@@ -1,0 +1,159 @@
+{
+  "nativeHeadersEmpty": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": []
+  },
+  "nativeHeadersFromPairs": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {
+        "escapes": "no"
+      }
+    ]
+  },
+  "nativeHeadersClone": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {}
+    ]
+  },
+  "nativeHeadersAppend": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {},
+      {},
+      {}
+    ]
+  },
+  "nativeHeadersSet": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {},
+      {},
+      {}
+    ]
+  },
+  "nativeHeadersDelete": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {},
+      {}
+    ]
+  },
+  "nativeHeadersGet": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {},
+      {}
+    ]
+  },
+  "nativeHeadersHas": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {},
+      {}
+    ]
+  },
+  "nativeHeadersGetSetCookie": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {}
+    ]
+  },
+  "nativeHeadersEntries": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {}
+    ]
+  },
+  "nativeBlobCreateBytes": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {
+        "escapes": "no"
+      },
+      {}
+    ]
+  },
+  "nativeBlobSize": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {}
+    ]
+  },
+  "nativeBlobType": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {}
+    ]
+  },
+  "nativeBlobReadBytes": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {}
+    ]
+  },
+  "nativeBlobSlice": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {},
+      {},
+      {},
+      {}
+    ]
+  },
+  "nativeBlobStream": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {}
+    ]
+  }
+}

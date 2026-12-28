@@ -1,0 +1,23 @@
+date: 1970-01-01T00:00:00.000Z
+leap: 2024-02-29T00:00:00.000Z
+timeZ: 1969-12-31T23:59:59.999Z
+hmZ: 2024-01-01T00:00:00.000Z
+hmssZ: 2024-01-01T00:00:00.000Z
+frac3: 2024-01-01T00:00:00.123Z
+frac9: 2024-01-01T00:00:00.123Z
+frac4: 1969-12-31T23:59:59.999Z
+ahead: 2024-01-01T00:00:00.000Z
+behind: 2024-01-01T05:00:00.000Z
+half: 2024-01-01T00:00:00.000Z
+no zone: null
+bad day: null
+bad month: null
+bad hour: null
+bad minute: null
+bad second: null
+frac10: null
+short year: null
+bad zone: null
+bad zone min: null
+trailing: null
+junk: null

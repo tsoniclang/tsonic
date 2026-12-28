@@ -1,0 +1,83 @@
+// A table from a text: lists of lists that are filled step by step, and groups in a map with a function that joins.
+import { console } from "js:globals";
+
+class Table {
+    readonly head: string[];
+    readonly rows: string[][];
+    constructor(head: owned<string[]>, rows: owned<string[][]>) { this.head = move(head); this.rows = move(rows); }
+
+    column(name: string): uint32 {
+        for (let i: uint32 = 0; i < this.head.count; i += 1) if (this.head[i] === name) return i;
+        throw new Error(`There is no column ${name}`);
+    }
+
+    sum(name: string): float64 {
+        const at = this.column(name);
+        let total = 0.0;
+        for (const row of this.rows) total += float64.parse(row[at]) ?? 0.0;
+        return total;
+    }
+
+    // One value for each value of a column.
+    group<R extends ImplicitlyCopyable>(name: string, start: R, join: (sum: R, row: string[]) => origins<R, sum>): origins<Map<string, R>, start> {
+        const at = this.column(name);
+        let groups = new Map<string, R>();
+        for (const row of this.rows) {
+            const old = groups.get(row[at]) ?? start;
+            groups.set(row[at], join(old, row));
+        }
+        return move(groups);
+    }
+}
+
+function parse(text: string): Table {
+    let rows: string[][] = [];
+    let row: string[] = [];
+    let cell = "";
+    let quoted = false;
+    let at = text.start;
+    while (at !== text.end) {
+        const code = at.code;
+        at = at.next() ?? text.end;
+        if (code === null) break;
+        if (quoted) {
+            if (code !== "\"".code) cell += string.fromCode(code) ?? "";
+            else if (at.after("\"") !== null) {
+                cell += "\"";
+                at = at.next() ?? text.end;
+            } else quoted = false;
+        } else if (code === "\"".code) quoted = true;
+        else if (code === ",".code) {
+            row.add(cell);
+            cell = "";
+        } else if (code === "\n".code) {
+            row.add(cell);
+            cell = "";
+            rows.add(move(row));
+            row = [];
+        } else cell += string.fromCode(code) ?? "";
+    }
+    if (!cell.isEmpty || row.count > 0) {
+        row.add(cell);
+        rows.add(move(row));
+    }
+    if (rows.count === 0) throw new Error("The table is empty");
+    const head = rows.remove(0);
+    return new Table(move(head), move(rows));
+}
+
+export function main(): void {
+    const table = parse("city,item,price\nParis,\"tea, green\",3.5\nRome,\"the \"\"best\"\" ice\",2\nParis,bread,1.25\n");
+    console.log(`${table.head.join(";")} ${table.rows.count}`);
+    for (const row of table.rows) console.log(row.join(";"));
+    console.log(`${table.sum("price")}`);
+    const price = table.column("price");
+    for (const { key, value } of table.group("city", 0.0, (sum, row) => sum + (float64.parse(row[price]) ?? 0.0))) {
+        console.log(`${key} ${value}`);
+    }
+    try {
+        table.sum("weight");
+    } catch (error) {
+        console.log(error.message);
+    }
+}

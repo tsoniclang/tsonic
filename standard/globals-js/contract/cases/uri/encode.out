@@ -1,0 +1,8 @@
+unreserved [AZaz09-_.!~*'()]
+space [%20]
+slash [%2F]
+percent [%25]
+accented [caf%C3%A9]
+three bytes [%E2%82%AC]
+four bytes [%F0%9F%98%83]
+empty []
