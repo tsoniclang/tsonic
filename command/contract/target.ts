@@ -195,4 +195,6 @@ function math(answer: mut<Answer>): void {
     pair.add(inputOf(null, "function"));
     answer.omitCall("pick.pair", null, "pick", pair, "A function cannot pick.");
     answer.omit("never", null, "never", "It has no form in Tsonic.");
+    answer.type("NativeThing", "NativeThing", "NativeThing", "export declare class NativeThing implements ImplicitlyCopyable");
+    answer.fact("NativeThing", "whole", 0, "category", "handle");
 }

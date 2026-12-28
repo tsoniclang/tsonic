@@ -1,6 +1,6 @@
 // Makes a project from the roots and from everything that they import, in rounds of questions and answers.
 import { activeModules, addForm, addModule, addProvider, addRoot, answerMissing, answerSeveral, answerUnknown, createProject, limitAnalysis, limitEvaluation, limitSource,
-    mapModule, nameModule, restrictModule, spelledMembers, useAmbient, wantedModules } from "@index";
+    mapModule, nameModule, restrictModule, shareModule, spelledMembers, useAmbient, wantedModules } from "@index";
 import { List, rowAt, rowCount } from "@platform/list";
 import type { SourceProject } from "@project/project";
 import { WaitNames } from "@public/program";
@@ -224,9 +224,12 @@ export class Collecting {
         addModule(this.project, instance, module, target.input(move(content)));
         nameModule(this.project, module, this.libraries.packages[owner].physical(file.path), shown(file.path));
         if (text !== null) this.rules(new Ruled(instance, module, text), file.path, owner);
+        const source: borrow<Package> = this.libraries.packages[owner];
+        const shared = source.library && source.settings.targets.names.count > 1 && !source.settings.uses.keeps(module);
         const form = file.form;
         if (form === null) {
             if (file.own) restrictModule(this.project, instance, module);
+            else if (shared) shareModule(this.project);
             return;
         }
         const common = this.sources.bytes(form, this.findings);
@@ -234,6 +237,7 @@ export class Collecting {
         // No module of a package has a path like this key.
         addForm(this.project, instance, `/${module}`, target.input(move(common)));
         nameModule(this.project, module, this.libraries.packages[owner].physical(form), shown(form));
+        if (shared) shareModule(this.project);
     }
 
     // The ambient modules of a package come with its first module.

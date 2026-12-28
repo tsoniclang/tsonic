@@ -210,10 +210,10 @@ export class Admitted {
             if (module === null || this.catalog.form(module) !== null) {
                 return this.refused(InputIssue.description(key, null, "form"), problems);
             }
-            this.catalog.add(key, input.paths, leftValue(decoded), new FormUnit(module));
+            this.catalog.add(key, input.paths, leftValue(decoded), new FormUnit(module), input.shared);
             return true;
         }
-        const id = this.catalog.add(key, input.paths, leftValue(decoded), null);
+        const id = this.catalog.add(key, input.paths, leftValue(decoded), null, input.shared);
         return this.paths.connect(address, id, this.round) || this.refused(InputIssue.late("answer", key), problems);
     }
 

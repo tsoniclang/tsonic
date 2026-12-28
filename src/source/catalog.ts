@@ -40,7 +40,7 @@ export class Catalog {
     }
 
     add(this: mut<Catalog>, key: ModuleKey, paths: SourcePaths, text: SourceText,
-        role: owned<DescribedUnit | FormUnit | null>): ModuleId {
+        role: owned<DescribedUnit | FormUnit | null>, shared: boolean): ModuleId {
         const owner = this.packages.intern(key.instance);
         const name = this.names.intern(key.module);
         if (owner === null || name === null) throw new Error("Too many names of modules");
@@ -50,7 +50,9 @@ export class Catalog {
             this.forms.insert(role.module.position, 0, id.position);
             this.modules.insert(id.position, 0, role.module.position);
         }
-        this.files.append(new UnitSource(id, key, paths, text, move(role)));
+        let file = new UnitSource(id, key, paths, text, move(role));
+        file.shared = shared;
+        this.files.append(move(file));
         this.texts.append(text);
         this.restrictions.append(0);
         return id;

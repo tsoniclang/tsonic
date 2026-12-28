@@ -112,6 +112,7 @@ export class DescribedInput {
 }
 
 export class SourceInput {
+    shared: boolean;
     readonly key: ModuleKey;
     paths: SourcePaths;
     readonly bytes: InputBytes;
@@ -119,6 +120,7 @@ export class SourceInput {
     readonly form: boolean;
 
     constructor(key: ModuleKey, bytes: owned<InputBytes>, form: boolean) {
+        this.shared = false;
         this.form = form;
         this.key = key;
         this.paths = new SourcePaths(key.module, key.module, key.module);

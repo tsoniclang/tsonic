@@ -33,6 +33,14 @@ function inputName(syntax: Syntax, parameter: NodeId): NodeId {
     return data.name.of(parameter);
 }
 
+export function publicMember(bindings: Bindings, id: DeclarationId): boolean {
+    const data = bindings.syntax().production(bindings.definition(id));
+    if (is<Field>(data)) return !data.restricted;
+    if (is<Constructor>(data)) return !data.restricted;
+    if (is<ModuleConstant>(data)) return !data.restricted;
+    return is<Routine>(data) && !data.modifiers.restricted;
+}
+
 class Forms {
     private comparison: Comparison;
     private reports: mut<Reports, reports>;
@@ -238,7 +246,7 @@ class Forms {
             if (spelling(syntax, site) === spelling(syntax, related)) continue;
             const known = this.member(sides, right, own.at(position));
             const given = this.member(sides, left, others.at(position));
-            const both = known !== null && given !== null && this.open(sides, known.first) && this.open(sides, given.first);
+            const both = known !== null && given !== null && publicMember(sides.bindings, known.first) && publicMember(sides.bindings, given.first);
             if (both) this.differs(sides, site, related);
             return;
         }
@@ -252,20 +260,12 @@ class Forms {
             && spelling(syntax, bindings.nameNode(left)) === spelling(syntax, bindings.nameNode(right));
     }
 
-    private open(sides: Sides, id: DeclarationId): boolean {
-        const data = sides.bindings.syntax().production(sides.bindings.definition(id));
-        if (is<Field>(data)) return !data.restricted;
-        if (is<Constructor>(data)) return !data.restricted;
-        if (is<ModuleConstant>(data)) return !data.restricted;
-        return is<Routine>(data) && !data.modifiers.restricted;
-    }
-
     // Those that a user of the class can call.
     private family(sides: Sides, value: Family): IdList<Declaration> {
         let result = new IdList<Declaration>();
         for (let slot: uint32 = 0; slot < value.count(); slot += 1) {
             const id = sides.bindings.overload(value, slot);
-            if (this.open(sides, id)) result.append(id);
+            if (publicMember(sides.bindings, id)) result.append(id);
         }
         return move(result);
     }
@@ -314,13 +314,13 @@ class Forms {
         const bindings: borrow<Bindings> = sides.bindings;
         for (let position = left.position + 1; position < bindings.count() && syntax.belongsTo(position, left.position); position += 1) {
             const id = bindings.declarationAt(position);
-            if (!this.open(sides, id)) continue;
+            if (!publicMember(sides.bindings, id)) continue;
             const own = this.member(sides, left, id);
             if (own === null) throw new Error("Member without a class");
             const group = this.family(sides, own);
             if (!group.at(0).same(id)) continue;
             const found = this.member(sides, right, id);
-            const site = found === null || !this.open(sides, found.first) ? bindings.nameNode(right) : bindings.nameNode(found.first);
+            const site = found === null || !publicMember(sides.bindings, found.first) ? bindings.nameNode(right) : bindings.nameNode(found.first);
             const others = found === null ? new IdList<Declaration>() : this.family(sides, found);
             if (others.count() === 0) this.differs(sides, bindings.nameNode(right), bindings.nameNode(id));
             else if (is<Routine | Constructor>(syntax.production(bindings.definition(id)))) this.functions(sides, group, others, site, bindings.nameNode(id));
@@ -331,7 +331,7 @@ class Forms {
         // What only the file of the target has.
         for (let position = right.position + 1; position < bindings.count() && syntax.belongsTo(position, right.position); position += 1) {
             const id = bindings.declarationAt(position);
-            if (!this.open(sides, id)) continue;
+            if (!publicMember(sides.bindings, id)) continue;
             const found = this.member(sides, left, id);
             if (found === null || this.family(sides, found).count() === 0) this.differs(sides, bindings.nameNode(id), bindings.nameNode(left));
             if (this.reports.stopped()) return;

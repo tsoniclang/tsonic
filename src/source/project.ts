@@ -75,6 +75,8 @@ export class FormUnit implements ImplicitlyCopyable {
 }
 
 export class UnitSource {
+    // This file declares the shared public surface of a multi-target package.
+    shared: boolean;
     private readonly identity: ModuleId;
     private readonly name: ModuleKey;
     private readonly paths: SourcePaths;
@@ -84,6 +86,7 @@ export class UnitSource {
 
     constructor(id: ModuleId, key: ModuleKey, paths: SourcePaths, text: SourceText,
         role: owned<DescribedUnit | FormUnit | null>) {
+        this.shared = false;
         this.identity = id;
         this.name = key;
         this.paths = paths;

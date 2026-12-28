@@ -51,6 +51,12 @@ export function nameModule(project: mut<SourceProject>, logical: string, physica
     input.paths = new SourcePaths(logical, physical, diagnostic);
 }
 
+// The preceding source or form supplies a public contract shared across targets.
+export function shareModule(project: mut<SourceProject>): void {
+    let input = project.input.lastModule();
+    input.shared = true;
+}
+
 export function addRoot(project: mut<SourceProject>, instance: string, module: string): void {
     project.input.root(new ModuleKey(instance, module, 0));
 }

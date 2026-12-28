@@ -311,7 +311,7 @@ class Description {
         const empty = new IdList<ModuleKey>();
         const references = move(this.references);
         this.references = move(empty);
-        catalog.add(key, new SourcePaths(key.module, key.module, native), new SourceText(text, bytes), new DescribedUnit(move(references)));
+        catalog.add(key, new SourcePaths(key.module, key.module, native), new SourceText(text, bytes), new DescribedUnit(move(references)), false);
         return bytes;
     }
 }

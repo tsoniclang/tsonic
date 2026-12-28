@@ -90,6 +90,50 @@ function invalid(text, state) {
     return issue && [issue.code, issue.field, issue.item];
 }
 
+test("common public forms follow native types through resolved signatures and re-exports", () => {
+    const prefix = 'import type { Native } from "system";\n';
+    function checkForm(source, shared, pass = false) {
+        const text = pass ? 'export { echo as publicEcho } from "./inner";' : prefix + source;
+        return described(text, p => {
+            if (shared) api.shareModule(p);
+            if (pass) api.addModule(p, "app", "inner.ts", Buffer.from(prefix + source));
+            api.mapModule(p, "app", "system", "sys", "m");
+            api.describeModule(p, "sys", "m", "system", "1");
+            api.declareType(p, "N", "Native", "Native", "export declare class Native implements ImplicitlyCopyable");
+            api.stateFact(p, "N", "whole", 0, "category", "handle");
+        });
+    }
+    const echo = "export function echo(x: Native): Native { return x; }";
+    const cases = [
+        echo,
+        "export type Alias = Native;",
+        "export interface Holder { value(): Native; }",
+        "export class Box { value: Native | null; constructor() { this.value = null; } }",
+        "export class Box { constructor(value: Native) {} }",
+        "export class Box { value(): Native | null { return null; } }",
+        "export interface View<T = Native> { size(): int32; }",
+        "export function apply(f: (x: Native) => void): void {}",
+        "class Item { next(): Item { return new Item(); } payload(): Native | null { return null; } } export function item(): Item { return new Item(); }",
+    ];
+    for (const source of cases) {
+        const ordinary = checkForm(source, false);
+        assert.ok(ordinary.program, source + JSON.stringify([ordinary.issue, ordinary.diagnostics]));
+        const result = checkForm(source, true);
+        assert.deepEqual(result.diagnostics.map(d => [d.code, d.related.length]), [["LINK08", 1]], source);
+        assert.equal(result.program, null);
+    }
+    const forwarded = checkForm(echo, true, true);
+    assert.deepEqual(forwarded.diagnostics.map(d => d.code), ["LINK08"]);
+    for (const source of [
+        "export class Box { private value: Native | null; constructor() { this.value = null; } }",
+        "export function work(): void { const local: Native | null = null; }",
+        "export class Link { next(): Link { return new Link(); } }",
+    ]) {
+        const result = checkForm(source, true);
+        assert.ok(result.program, source + JSON.stringify([result.issue, result.diagnostics]));
+    }
+});
+
 test("the text of a description declares what its row says, and has no code", () => {
     const run = "import { S } from \"files\";\nexport function run(): int32 { return 1; }";
     const head = "export declare class S implements ImplicitlyCopyable";

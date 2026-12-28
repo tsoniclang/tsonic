@@ -14,6 +14,7 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { Counterparts } from "../../signatures/relations/counterpart.js";
 import { compareForms } from "../../signatures/relations/form.js";
+import { checkPublicForms } from "../../signatures/relations/portable.js";
 import { type HeaderTasks, resolveHeaders } from "../../signatures/headers/headers.js";
 import type { NodeList } from "../../syntax/nodes/node.js";
 import type { Types } from "../../types/formation/formation.js";
@@ -68,6 +69,7 @@ function constructors(bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<
         const counterparts = new Counterparts(bindings);
         if (!compareForms(bindings, headers, counterparts, reports)) return false;
     }
+    if (!checkPublicForms(bindings, headers, reports)) return false;
     return checkConstructors(bindings, headers, reports);
 }
 
@@ -83,16 +85,21 @@ class Start {
     }
 }
 
+function independent(bindings: Bindings, tasks: mut<HeaderTasks>, bodies: mut<Bodies>, constants: mut<Constants>,
+    reports: mut<Reports>): void {
+    const helpers = reachable(bindings, tasks, bodies, constants, reports);
+    if (helpers === null) return;
+    let headers = tasks.view();
+    constants.independent(bindings, headers, bodies, new Remains(move(helpers), false), reports);
+}
+
 // After a refusal, use the same body checks to find independent type errors.
 function build(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, roots: Roots, rows: mut<ProgramRows>, reports: mut<Reports>): Start | Bodies {
     let bodies = new Bodies();
     let constants = new Constants(new Evaluations(reports.evaluation()));
     if (!declarations(bindings, tasks, bodies, constants, reports)) return move(bodies);
     if (reports.hasErrors()) {
-        const helpers = reachable(bindings, tasks, bodies, constants, reports);
-        if (helpers === null) return move(bodies);
-        let headers = tasks.view();
-        constants.independent(bindings, headers, bodies, new Remains(move(helpers), false), reports);
+        independent(bindings, tasks, bodies, constants, reports);
         return move(bodies);
     }
     if (!tasks.finishDomains(bindings, reports) || !tasks.finishStorage(bindings, reports)) return move(bodies);

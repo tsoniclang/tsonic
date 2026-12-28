@@ -55,6 +55,34 @@ export async function checkContract(command, folder) {
 }
 
 function failureProvider(command, folder) {
+    test("common public forms reject a native type even when both files agree", async () => {
+        const source = 'import type { NativeThing } from "lib:math";\nexport function echo(x: NativeThing): NativeThing { return x; }\n';
+        const settings = { name: "acme", targets: ["x", "y"] };
+        async function run(name, files, reject) {
+            const at = join(folder, "common-public-" + name);
+            await write(at, { "tsonic.json": JSON.stringify(settings), ...files });
+            const result = await command(at, ["check"]);
+            assert.equal(result.code, reject ? 1 : 0, name + " " + result.errors);
+            if (reject) assert.match(result.errors, /LINK08/, name);
+        }
+        const common = { "src/index.ts": source };
+        const own = { "src/index.x.ts": source };
+        await run("common", common, true);
+        await run("both", { ...common, ...own }, true);
+        await run("own", own, false);
+        await run("one", { ...common, ...own, "tsonic.json": JSON.stringify({ ...settings, targets: ["x"] }) }, false);
+        const hidden = { "tsonic.json": JSON.stringify({ ...settings, internal: ["hidden"] }), "src/hidden.ts": source };
+        await run("private", { ...hidden, "src/index.ts": 'import { echo } from "./hidden"; export function work(): void {}' }, false);
+        await run("forwarded", { ...hidden, "src/index.ts": 'export { echo } from "./hidden";' }, true);
+        await run("installed", {
+            "tsonic.json": JSON.stringify({ main: "src/main.ts", targets: ["x"] }),
+            installed: "words@1 packages/words\n",
+            "src/main.ts": 'import { echo } from "acme"; export function main(): void {}',
+            "packages/words/tsonic.json": JSON.stringify(settings),
+            "packages/words/src/index.ts": source,
+        }, true);
+    });
+
     test("a private failure factory supplies checked kinds from the selected installation", async () => {
         const at = join(folder, "failure-provider");
         const first = "node_modules/compiler", second = first + "/node_modules/diagnostics";
