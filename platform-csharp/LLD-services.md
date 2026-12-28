@@ -58,6 +58,11 @@ or GC reachability test decides a language end.
   non-scalar boundaries. Search, traversal and case policy stay in ets.
 * Hash.cs publishes one process key from RandomNumberGenerator through
   CLR type initialization. The map owns hashing and collision policy.
+  Inline unitWord aggressively. Read at most two UTF-16 code units by
+  direct string indexing. The first occupies bits 0 through 15 and the
+  second bits 16 through 31. An out-of-range unit contributes zero.
+  Check the unsigned offset against length before narrowing or adding.
+  Never decode scalars, copy a slice, or depend on host byte order.
 
 Only a complete header with the necessary ownership and effect evidence
 can switch to its new companion. Keep the existing service paths until
