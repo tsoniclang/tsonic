@@ -424,10 +424,10 @@ def threadstate[T: Defaultable & Deinitable & Movable](
 ) raises Failure -> Pointer[T, MutUntrackedOrigin]:
     """No pointer into the list survives a factory call."""
     var registry = _registry(place)
-    for cell in registry[].cells:
-        if cell.number == number:
+    for i in range(len(registry[].cells)):
+        if registry[].cells[i].number == number:
             # Each closed type has one number and one generated slot type.
-            return cell.at.unsafe_bitcast[T]()
+            return registry[].cells[i].at.unsafe_bitcast[T]()
     var at = unsafe_alloc[T](1)
     at.unsafe_write(T())
     registry[].cells.append(_ThreadCell(number, at.unsafe_bitcast[NoneType](), _dropcell[T]))
