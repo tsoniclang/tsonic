@@ -23,7 +23,7 @@ export class Addressed {
             const key = item.subject;
             if (item.reason !== "External" || !is<Id<ExternalKey>>(key)) continue;
             const row = program.external(key);
-            const role = row.rules.effects.runtime;
+            const role = row.rules.effects.runtime ?? "";
             if (role === "pointer.address") {
                 const element = program.types.argument(row.signature.result, 0);
                 if (elements.add(element.position)) pending.add(element);

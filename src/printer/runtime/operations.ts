@@ -86,7 +86,9 @@ function hostFailure(lines: mut<string[]>, row: Adapter): void {
 
 function body(lines: mut<string[]>, row: Adapter): void {
     if (row.name === "memory.list" || row.name === "memory.array") {
-        const size = row.name === "memory.list" ? "a0" : `${row.result.extent}U`;
+        const extent = row.result.extent;
+        if (row.name === "memory.array" && extent === null) throw new Error("Missing closed array extent");
+        const size = extent === null ? "a0" : `${extent}U`;
         lines.add(`        return ${row.result.type.keyword}.Create(${size});`);
         return;
     }
