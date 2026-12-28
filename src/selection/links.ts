@@ -291,3 +291,14 @@ export function resolveLinks(program: Program, providers: Providers, links: Link
     }
     return move(result);
 }
+
+export function iteratorSites(rows: List<Link | string>, links: Links, providers: Providers): List<uint32> {
+    let sites = createList<uint32>();
+    for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+        const row = rowAt(rows, i);
+        if (is<string>(row) || row.waits) continue;
+        const begin = findUnits(links.conversion(row, row.count - 1), "iterator(", 0);
+        if (begin !== null && begin === 0) appendRow(sites, providers.externals.at(i).position);
+    }
+    return move(sites);
+}

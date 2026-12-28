@@ -26,9 +26,9 @@ import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { moduleName } from "../../selection/modules.js";
-import { externalName, functionName } from "../../selection/names.js";
+import { externalName, externalWalk, functionName } from "../../selection/names.js";
 import { NativeField, Rewrite, Dispatch, Indirect, Address, Builtin, type Expression, Invoke, TextValue } from "../../tree/expression.js";
-import { Assign, Evaluate, type Statement } from "../../tree/statement.js";
+import { Assign, directSequence, Evaluate, runningIndependent, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Ending } from "../releases/ending.js";
 import { placeText } from "../frame/link.js";
@@ -74,12 +74,14 @@ function direct(tree: mut<Tree>, ending: Ending, program: Program, row: Call, ar
     const frame = ending.frame;
     const target = row.target;
     if (is<Id<ExternalKey>>(target)) {
-        const path = concat("crate::", externalName(target));
+        const slot = row.result;
+        const mode: uint32 = slot === null ? 0 : frame.uses.localFrame(slot.position);
+        const path = concat("crate::", mode === directSequence ? externalWalk(target) : externalName(target));
         const values = tree.expressions.run(args);
         const fails = program.external(target).rules.effects.mayFail;
-        const call = new Builtin(path, values, fails);
+        let call = new Builtin(path, values, fails);
+        if (mode === runningIndependent) call.runningPath = concat("crate::", externalWalk(target));
         const native = tree.expressions.add(call);
-        const slot = row.result;
         if (slot === null) return new Evaluate(native);
         return new Assign(frame.name(slot), native);
     }

@@ -22,6 +22,12 @@ export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
         out.text("]");
         return;
     }
+    if (type.name === "native-walk" && inner !== null) {
+        out.text("tsonic_runtime::sequence::Direct<impl tsonic_runtime::sequence::Walk<Item = ");
+        printType(out, tree, tree.types.at(inner));
+        out.text("> + use<>>");
+        return;
+    }
     if (type.name === "copied-bound" && inner !== null) {
         out.text("&'a ");
         printType(out, tree, tree.types.at(inner));

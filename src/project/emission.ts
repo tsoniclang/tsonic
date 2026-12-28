@@ -26,7 +26,7 @@ import { emitModule } from "../emit/module.js";
 import { concat } from "../platform/format.js";
 import { printModule } from "../printer/module.js";
 import type { Selection } from "@program/targets/selection/selection";
-import { type Providers, resolveLinks } from "../selection/links.js";
+import { iteratorSites, type Providers, resolveLinks } from "../selection/links.js";
 import { type Selected, selectExports } from "../selection/exports.js";
 import { filePath, moduleName, modules } from "../selection/modules.js";
 import type { RustOptions } from "../selection/options.js";
@@ -77,7 +77,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     const structs: borrow<OutputStructs> = output.structs;
     const attributes = plan(program, selection, options);
     if (is<Refusal>(attributes)) return refused(attributes);
-    const context = new EntryContext(program, options.test, options.loops);
+    const context = new EntryContext(program, options.test, options.loops, iteratorSites(links, options.links, providers));
     let layout = new Layout(program, move(attributes), context, selection, fieldsOf(options, output.report));
     const bound = checkArguments(program, layout, providers, structs, options.bounds);
     if (bound !== null) return refused(bound);

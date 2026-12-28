@@ -1,5 +1,5 @@
 import { processStart, processEnd, runtimeExpression } from "./runtime.js";
-import { cursorStart, cursorStep, acknowledgedCall, nativeError, nativePath } from "./foreign.js";
+import { iteratorStart, iteratorStep, iteratorEnd, acknowledgedCall, nativeError, nativePath } from "./foreign.js";
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
@@ -212,8 +212,10 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
             acknowledgedCall(out, tree, row);
             return out.text(")");
         } else out.text("match ");
-    } else if (is<Builtin>(row)) out.text(row.path);
-    else {
+    } else if (is<Builtin>(row)) {
+        const path = out.direct ? row.runningPath ?? row.path : row.path;
+        out.text(path);
+    } else {
         out.text("crate::");
         out.text(row.module);
         out.text("::");
@@ -532,12 +534,11 @@ function conversion(out: mut<Writer>, tree: Tree, row: Converted | NativeField |
             out.text(" }");
             return;
         }
-        if (row.container === "iterator" || row.container === "iterator-result") {
-            cursorStart(out);
+        if (iteratorStart(out, row)) {
             expression(out, tree, row.source);
-            cursorStep(out, row, name);
+            iteratorStep(out, row, name);
             expression(out, tree, row.body);
-            out.text(")) })))) }");
+            iteratorEnd(out, row);
             return;
         }
         out.text("(");

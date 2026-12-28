@@ -7,14 +7,14 @@ import type { Verified } from "@core/bodies/verified";
 import { Call } from "@core/operations/call";
 import { Advance, Loop, Produce } from "@core/operations/control";
 import { type OperationId, type OperationRow } from "@core/operations/operation";
-import type { InstanceKey } from "@core/storage/key";
+import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import type { Slot } from "@core/storage/slot";
 import { is, move, type mut, type uint32 } from "@platform/core";
 import type { Outline } from "@program/rows/outline";
 import type { Selection } from "@program/targets/selection/selection";
 import { CallableConstant, type Constant } from "@core/storage/constant";
 import type { DeliveryKey } from "@core/storage/key";
-import { rowAt, rowCount } from "@platform/list";
+import { type List, rowAt, rowCount } from "@platform/list";
 import { bothEntries, requestsOnly, walkOnly } from "../tree/routine.js";
 import { forwardRound, runningRound, walkRound } from "../tree/statement.js";
 import type { Program } from "@program/rows/program";
@@ -32,7 +32,7 @@ export function uniform(code: Verified, result: Id<Slot>, holders: IdList<Slot>)
 
 // Keep both entries for a selected value, interface method or public maker.
 // Concrete calls add only the forms they need.
-function indirect(program: Program, selection: Selection): Uint32Vector {
+function indirect(program: Program, selection: Selection, native: mut<Uint32Vector>): Uint32Vector {
     let uses = zeros(selection.bodies.count);
     for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
         const id = rowAt(selection.demand, i).subject;
@@ -41,6 +41,9 @@ function indirect(program: Program, selection: Selection): Uint32Vector {
             if (!is<CallableConstant>(value)) continue;
             const target = value.target;
             if (is<Id<InstanceKey>>(target)) uses.replace(selection.bodies.instance(target), bothEntries);
+            if (is<Id<ExternalKey>>(target) && native.count() !== 0 && native.at(target.position) !== 0) {
+                native.replace(target.position, requestUse);
+            }
         } else if (is<Id<DeliveryKey>>(id)) {
             const methods = program.delivery(id).functions;
             for (let j: uint32 = 0; j < methods.count; j += 1) {
@@ -54,6 +57,7 @@ function indirect(program: Program, selection: Selection): Uint32Vector {
     return move(uses);
 }
 
+const unseen: uint32 = 6;
 const requestUse: uint32 = 3;
 const erased: uint32 = 4;
 const forwarded: uint32 = 5;
@@ -84,11 +88,16 @@ export class Rounds {
     private forms: Uint32Vector;
     private producers: Uint32Vector;
 
-    constructor(program: Program, selection: Selection, frames: Frames) {
+    private native: Uint32Vector;
+
+    constructor(program: Program, selection: Selection, frames: Frames, sites: List<uint32>) {
         this.starts = zeros(selection.bodies.count);
         this.sources = new Uint32Vector(0xffff_ffff);
         this.forms = new Uint32Vector(0xffff_ffff);
-        this.producers = indirect(program, selection);
+        let native = zeros(rowCount(sites) === 0 ? 0 : program.externals());
+        for (let i: uint32 = 0; i < rowCount(sites); i += 1) native.replace(rowAt(sites, i), unseen);
+        this.producers = indirect(program, selection, native);
+        this.native = move(native);
         let switches = new Graph(selection.bodies.count);
         for (let body: uint32 = 0; body < selection.bodies.count; body += 1) {
             if (!selection.index.body(body)) continue;
@@ -140,6 +149,9 @@ export class Rounds {
             const op = code.body.row(id).operation;
             if (!is<Call>(op)) continue;
             const target = op.target;
+            if (is<Id<ExternalKey>>(target) && this.native.count() !== 0 && this.native.at(target.position) !== 0) {
+                this.iterator(frames, body, id, target.position, running);
+            }
             if (!is<Id<InstanceKey>>(target)) continue;
             const form = program.instance(target).form;
             if (!form.yields || form.waits) continue;
@@ -175,6 +187,29 @@ export class Rounds {
             const old = this.producers.at(target.position);
             this.producers.replace(target.position, old === 0 || old === use ? use : bothEntries);
         }
+    }
+
+    // Only a checked native iterator can offer a concrete Rust walk.
+    // A runtime Sequence with a different provider keeps its own protocol.
+    private iterator(this: mut<Rounds>, frames: Frames, body: uint32, call: OperationId, target: uint32, running: boolean): void {
+        const loop = frames.traversal(body, call, false);
+        const walk = loop === null && running ? frames.traversal(body, call, true) : loop;
+        let use = requestUse;
+        if (walk !== null) {
+            const at = this.starts.at(body) - 1 + call.position;
+            const source = this.source(body, walk);
+            this.sources.replace(at, source);
+            if (loop === null) this.forms.replace(at, runningRound);
+            use = loop === null ? bothEntries : walkOnly;
+        }
+        const old = this.native.at(target);
+        this.native.replace(target, old === unseen || old === use ? use : bothEntries);
+    }
+
+    nativeEntries(target: uint32): uint32 {
+        if (this.native.count() === 0) return requestsOnly;
+        const use = this.native.at(target);
+        return use === walkOnly || use === bothEntries ? use : requestsOnly;
     }
 
     consumer(body: uint32): boolean { return this.starts.at(body) !== 0; }

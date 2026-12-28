@@ -23,7 +23,9 @@ import { Releasing } from "@program/targets/releasing";
 export class EntryContext {
     readonly test: boolean;
     readonly timers: Uint32Vector;
-    constructor(program: Program, test: boolean, sites: List<uint32>) {
+    readonly iterators: List<uint32>;
+    constructor(program: Program, test: boolean, sites: List<uint32>, iterators: owned<List<uint32>>) {
+        this.iterators = move(iterators);
         this.test = test;
         let timers = zeros(rowCount(sites) === 0 ? 0 : program.externals());
         for (let i: uint32 = 0; i < rowCount(sites); i += 1) timers.replace(rowAt(sites, i), 1);
@@ -94,7 +96,7 @@ export class Layout {
         this.registers = context.timers.count() === 0 ? null : callers.uses(zeros(0), context.timers);
         this.immediate = ready(program, bodies);
         const frames = new Frames(program, bodies);
-        this.rounds = new Rounds(program, selection, frames);
+        this.rounds = new Rounds(program, selection, frames, context.iterators);
         this.frames = move(frames);
         this.owners = new SharedOwners(program, selection);
         const contents: borrow<TypeContents> = selection.contents;

@@ -8,7 +8,7 @@ import { builtByteCount, builtSlice } from "@types/builtins/operations";
 import { uniform } from "../../layout/rounds.js";
 import { directSequence, immediateTask, pinTask, pinSequence, pinAsyncSequence, runningRound, runningLocal, runningIndependent } from "../../tree/statement.js";
 import { Stays } from "@program/targets/control/stays";
-import type { InstanceKey } from "@core/storage/key";
+import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import type { Layout } from "../../layout/layout.js";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { late, nesting, Site, type Original, type Nesting } from "@program/reads/nesting";
@@ -198,11 +198,17 @@ function framesAt(program: Program, layout: Layout, body: uint32, code: Verified
         }
         const inside = layout.frames.inside(body, id);
         const switches = layout.rounds.mode(body, id) === runningRound;
-        if ((!inside && !switches) || layout.rounds.independent(body, id)) continue;
         if (!is<Call>(op)) continue;
         const target = op.target;
-        if (!is<Id<InstanceKey>>(target)) continue;
         const result = op.result;
+        if (is<Id<ExternalKey>>(target) && result !== null && layout.rounds.source(body, id) !== 0) {
+            const holders = stays.holders(result);
+            for (let i: uint32 = 0; i < holders.count(); i += 1) slots.replace(holders.at(i).position, 1);
+            slots.replace(result.position, switches ? runningIndependent : directSequence);
+            continue;
+        }
+        if ((!inside && !switches) || layout.rounds.independent(body, id)) continue;
+        if (!is<Id<InstanceKey>>(target)) continue;
         const form = program.instance(target).form;
         if (result === null || (!form.yields && !waiting)) continue;
         const holders = stays.holders(result);
