@@ -123,6 +123,24 @@ export class Ending {
         return move(failures);
     }
 
+    // Only the operation's own error can take the short path. A failed end,
+    // saved exit or flag update still needs the checked statements.
+    propagates(ids: IdList<Start>): boolean {
+        if (ids.count() !== 1 || this.frame.waits || this.frame.yields || this.code.effect().same(neverFails)) return false;
+        const id = ids.at(0);
+        const start = this.code.start(id);
+        if (!is<Edge>(start.site) || start.waiting !== null || start.closing !== null) return false;
+        if (this.plan.changes(id).count() !== 0) return false;
+        const answer = this.code.answer(id);
+        if (!is<Possible>(answer)) return false;
+        const arrival = this.code.arrival(answer.route);
+        if (arrival.waiting !== null || arrival.closing !== null) return false;
+        const route = this.code.route(answer.route);
+        const reason = route.reason;
+        const to = route.to;
+        return route.first === null && is<Raising>(reason) && is<CallerError>(to) && reason.error.same(to.error);
+    }
+
     block(tree: mut<Tree>, ids: IdList<Start>, closed: boolean): Block | null {
         if (ids.count() === 0) return null;
         let rows = new IdList<Statement>();

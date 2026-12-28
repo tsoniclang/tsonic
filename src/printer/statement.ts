@@ -109,10 +109,12 @@ function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
         out.text(binding(tree, action.target));
         out.text(manual ? ".write(" : " = ");
     }
-    out.text("match ");
+    const failed = row.failed;
+    if (failed !== null) out.text("match ");
     printExpression(out, tree, is<Assign>(action) ? action.value : is<Pair>(action) ? action.value : action.value, false);
+    if (failed === null) return out.text(manual ? "?) };" : "?;");
     out.text(row.completes ? " { Ok(value) => value, Err(error) => " : " { Ok(_) => unreachable!(), Err(error) => ");
-    block(out, tree, row.failed);
+    block(out, tree, failed);
     out.text(manual ? " }) };" : " };");
 }
 

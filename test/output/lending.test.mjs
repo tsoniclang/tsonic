@@ -204,7 +204,7 @@ test("a checked read of never keeps its nonreturning continuation", () => {
     const { project, diagnostic } = emit("export function read(xs: never[]): int32 { return xs[0]; }");
     assert.equal(diagnostic, null);
     const code = project.files.find(f => f.path === "tsonic_program/m0.rs").text;
-    assert.match(code, /slice::check[\s\S]*return Err[\s\S]*\[0u32 as usize\][\s\S]*unreachable!\(\)/);
+    assert.match(code, /slice::check\([^;]*\)\?;[\s\S]*\[0u32 as usize\][\s\S]*unreachable!\(\)/);
     checkClient(project, `assert_eq!(library::read(&vec![]).unwrap_err().place(), "main.ts:1:51");`);
 });
 
@@ -431,7 +431,7 @@ test("placement nests the last arithmetic operand without delaying a checked err
     assert.equal(diagnostic, null);
     const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
     assert.match(body, /wrapping_add\([^;]*wrapping_mul\(/);
-    assert.match(body, /match .*div/);
+    assert.match(body, /= tsonic_runtime::number::i32::divide[^;]*\)\?;/);
     assert.ok(body.indexOf("div") < body.indexOf("wrapping_add"));
 });
 
