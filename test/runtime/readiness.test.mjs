@@ -38,10 +38,11 @@ export function cancel(port: Port): void {
     state.value.phase.store(3);
 }
 export function retire(): void {}
-function idle(resume: owned<Resume>): void {}
+export function idle(): int64 { return 0; }
+function register(resume: owned<Resume>): void {}
 export function next(port: Port, writing: boolean, live: owned<() => boolean>): Task<void> {
     const lease = port.acquire();
-    return suspend(idle, move((): void => {
+    return suspend(register, move((): void => {
         if (lease.descriptor() !== 1) throw new Error("lease ended before detach");
     }), move(live));
 }`;
