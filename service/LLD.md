@@ -80,3 +80,28 @@ design. Keep both directories separate from the producer.
 On each system run `node test/contracts/platform/together.mjs SERVICE OUTSIDE NEW_DIRECTORY --with-files --with-terminal`
 from the repository root with the service and independently built
 outside library. A failure in either form blocks release.
+
+## Portable file open
+
+Follow [the file transfer contract](../host/LLD.md#transfer-of-file-ownership)
+and [the Rust supplier](../platform-rust/LLD.md#11f-opening-files-and-observing-paths).
+Keep one path for the seven flag bits, creation mode and native error
+in `platform-rust/src/fs/file.ts`. The platform's `src/fs.ts` moves the
+new File into its own Endpoint. The private producer `src/bridge/file.ts`
+instead hands off that fresh File with
+[IntoRawFd](https://doc.rust-lang.org/std/os/fd/trait.IntoRawFd.html).
+The method consumes the File. Do not duplicate or reopen it. The
+descriptor belongs to the consumer once the checked fixed reply arrives.
+No resource ticket, heap allocation or further fallible conversion is
+needed between relinquishing the File and returning that reply.
+
+Select this producer as the source of `service:fs.open`. Keep `fs`'s
+ordinary generated readers and the descriptor-producing reader in
+separate private modules. Re-export their public operations in
+`platform-rust/consumer/fs.ts`. Expose the fresh descriptor only as a
+same-process ownership transfer. Adopt exactly once in each target.
+Keep borrowed observations under a lease. Use `descriptor.statFile` for
+an existing descriptor. Keep native Endpoint out of shared signatures.
+Check an exclusive create with a mode, write and close at the consumer,
+a second exclusive create, a missing path and a short output area.
+Do not exercise an unverified producer through an installed package.
