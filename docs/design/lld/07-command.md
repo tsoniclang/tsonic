@@ -313,6 +313,9 @@ for the generator to diagnose. Use arrays named `operations` and
 `shapes` matching the reader's Operation and Shape records, including
 instance, module, source and body ids, receiver, effects, passing modes,
 visibility, open types, extent and exact labels. Shape ids may be sparse.
+In each shape write the boolean `implicit` from Shape.implicit beside
+`open`. This is the checked implicit-copy permission. A foreign
+storage choice such as `nativeOwner` cannot supply that permission.
 Write `aliases` from checkedAliases with module, instance, name and
 type id. Write `failurePlan` from plan.failure as null or an object
 with the numeric instance id `factory`, the type ids `report` and
@@ -354,3 +357,24 @@ or malformed triples before requesting native declarations. Never infer
 the output from the JavaScript machine. Exercise both explicit targets,
 the selected compiler host, an invalid override and a native import
 guarded by the checked role. Check the unchanged native inventory.
+
+## 10. Private executor entries
+
+In `command/target.ts` request the executor from the installed
+`@tsonic/rust` wrapper through `plan.requestExecutor`. This request
+includes the broker and failure provider. The shared command validates
+the metadata and the signatures. Carry its optional ExecutorPlan from
+the plan to selection and emission. An in-memory emission without that
+provider has no driver roots.
+
+In `src/selection/exports.ts` register this plan on the same mutable
+Providers as the report before selectWithProviders. Even an entry with
+no explicit wait can use the loop. Keep enter, stop, port, post and run
+private. Use only the checked ids. In `src/project/emission.ts` call
+Environments.driver immediately after constructing Layout, before any
+type is emitted. The three incoming callback types use part 4 §6. The
+ordinary links and the public export set retain their own identities.
+
+In `test/command/host-graph.test.mjs` exercise an installed wrapper
+with both provider modules. Check private reachability, unchanged
+public exports, and the implicit bit on both a scalar and an owner.
