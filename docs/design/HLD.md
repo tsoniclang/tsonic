@@ -18,8 +18,11 @@ publication and execution. The command prints the next build command.
 The [measurements](https://github.com/tsoniclang/tsonic-csharp/blob/ceb9e2594b5fdc7941916e919cee83bf6cc019dd/docs/design/measurements.md) record the original platform trials.
 
 Use .NET values, arrays and object references. Let the collector move them.
-Each closed type has one storage policy in the selected program. The
-shared compiler decides which uses own a value and when ownership ends.
+Use the simplest native form that meets each checked storage obligation.
+A fixed length through all aliases and calls permits a CLR array. Without
+that proof, a growable source type needs a list. A read-only range whose
+loan ends with its call uses ReadOnlySpan. Never copy to create an alias.
+The shared compiler decides which uses own a value and when ownership ends.
 Only observable cleanup requires a release operation.
 
 ## 2. Direction and owners
@@ -168,10 +171,12 @@ project context. Editor types grant no rights.
 
 Ordinary output, including the selected runtime, compiles with unsafe
 blocks disabled. The target uses no unchecked alias conversion, manual
-allocator, function pointer or GC handle for storage. Keep OS and C
-library interop inside the providing package. Explicit raw-memory
-libraries and the operations acknowledged by a source unsafe expression
-have only their declared permissions. Each retained unchecked operation
+allocator, function pointer or GC handle for storage. Use .NET libraries first, then managed code or an established
+managed library. Do not implement cryptographic primitives. State any
+unavailable option at the boundary. Each residual C import, callback
+and address-only intrinsic needs individual approval. Real addresses
+and absolute alignment belong in explicit raw-memory packages. A
+source acknowledgement never authorizes unsafe C#. Each retained unchecked operation
 requires a documented precondition, evidence at the use and a bounded
 lifetime. A provider's project settings do not propagate to the caller.
 
