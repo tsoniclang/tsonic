@@ -636,3 +636,15 @@ Check a move-only class beside a string, a loan into the class, null,
 a copy, a change, narrowing, widening, a removed element and failure.
 A payload needing ordered cleanup or recursive destruction has its
 own release path. Do not discard its plan by applying this case.
+
+#### 30.1.1. Origins of optional payloads
+
+Mojo 1.3 gives each optional's interior a distinct origin. A reference
+to that value cannot claim the origin of the entire receiver. Use one
+read origin parameter for each field whose read is a pointer. For a
+read of stored fields, name each exact origin from the type of a pointer
+to the corresponding value. These are compile-time queries. Only the
+live branch may call the value accessor at run time. When there is only
+one supplied backing origin, all inactive fields can use it too. A
+pointer already in the view passes on unchanged. Neither an origin
+cast nor a second backing copy is part of the conversion.
