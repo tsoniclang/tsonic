@@ -226,3 +226,13 @@ slice offsets, empty output and invalid lengths and names. Compare a
 64,000,000-byte SHA-256 message on each selected target with its own
 common Engine. Prepare the bytes before the measured calls. Reject
 any difference in results.
+
+### Portable derivation entry
+
+Put the portable hkdf and pbkdf2 functions in hash/rounds.ts. The
+common derive.ts re-exports them. A selected implementation can call
+rounds for a public algorithm missing on that platform. For example,
+the CLR implementation uses rounds for MD5. It must never retry a
+failed platform call. The CLR imports its static operations directly.
+Only JavaScript requires the four complete-message platform:hash
+entries. Keep both sets of three target files in the approval list.
