@@ -79,6 +79,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           place.mojo            the functions that make a loan
           unknown.mojo          values of a library without a type
       layout/                 how values and loans are represented
+        pending.ts              storage groups for recursive release traversal
         box.ts                boxes for cycles in inline storage
         class.ts              the struct of a class or a record: fields, traits
         constant.ts           where a constant is
@@ -93,6 +94,9 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         union.ts              tag, size and arms of a union
         view.ts               the classes behind each interface
       selection/              what is emitted, into which file, under which name
+        driver.ts               private entry and driver callback selection
+        position.ts             returned positions and their owners
+        report.ts               shared failure provider requests
         constructors.ts       Mojo initializer names for selected constructors
         exports.ts            the functions that a caller of the output can use
         frames.ts             the names and numbers of the frames
@@ -115,6 +119,13 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         module.ts             one output module
         routine.ts            the function of a body
         adapters/             calling the runtime and native code
+          archive.ts              checked archive calls
+          executor.ts             executor slots and their end actions
+          fault.ts                common failure constructors
+          host.ts                 host error kinds
+          local.ts                local platform operations
+          runtime.ts              checked runtime roles
+          subscription.ts         subscription tickets and delivery
           apply.ts              calls of functions of the runtime
           checks.ts             device bounds, places and integer division
           combine.ts            native device function arguments
@@ -136,6 +147,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           scope.ts              native blocks for checked destinations
           suspend.ts            waits, items, and requests of a sequence
         frame/                the state of the writer for one body
+          projection.ts           positions saved across a suspension
           kernel.ts             selected host and device bindings
           expression.ts         short names for making rows of the tree
           frame.ts              the state of one body: names, open expressions, statements
@@ -153,6 +165,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           parts.ts              taking a record, an array or a list apart
           transfer.ts           moves, copies, loans, stores
         releases/             the release plan and its edges
+          pending.ts              per-type stacks for recursive release
           ending.ts             how one value ends: a call of its release
           flags.ts              owners that are there only on some ways
           handler.ts            native try regions for projected cases
@@ -176,6 +189,8 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           store.ts              the variables before an operation, and the ones that Mojo cannot follow
           variable.ts           where the variable of each slot is declared
         values/               operations on values and places
+          fields.ts               construction and use of typed alternatives
+          text-range.ts           checked text positions and byte ranges
           arm.ts                an owned value as an arm of a union
           choice.ts             typed scalar alternatives and conversion
           array.ts              arrays and lists from their elements
@@ -190,6 +205,10 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           unknown.ts            operations of `Unknown`
           view.ts               interface values
         types/                native types, function values and frames
+          cell.ts                 types of shared owners and observers
+          driver.ts               private driver and entry dispatch
+          fields.ts               typed fields of an owned alternative
+          receiver.ts             typed interface receiver slots
           activation.ts         the frame of a body that waits, its step, and the function that makes it
           traversal.ts          run entry, relay and one erased consumer bridge
           arrow.ts              the code of an arrow
@@ -232,20 +251,18 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
     compiler/
       target.d.ts             the declarations of what `src/index.ts` exports, for a caller in JavaScript
     platform/                 what the shared compiler leaves to the platform, for Mojo (part 7, section 6)
+      bitcast.ts              equal-width reads of floating and integer bits
       choice.ts               one of two values
       core.ts                 failures of the compiler itself
-      ieee.ts                 the bits of a float
       input.ts                the bytes of a file
       list.ts                 a list with rows
       names.ts                numbers for texts
-      strings.ts              units and characters of a text
       unicode.ts              building a text
       utf8.ts                 a text from bytes
       wide.ts                 whole numbers of any size
       words.ts                a hash of two words
       backend/                the modules that implement declarations of this backend
         bytes.ts                an input of the compiler from the bytes of a file
-        format.ts               numbers as text
     scripts/                  building with the published compiler
       build.mjs               builds `dist`
       native-command.mjs      the finished command: its program and the files beside it
@@ -526,23 +543,10 @@ The codes are in [section 5 of the HLD](../HLD.md#5-limits-and-refusals).
 Read shared part 24, Selection (Names and attributes).
 Take the selected subject kind, original declaration and member or parameter position before erasure. A sorted structural field position is for access only. A foreign marker without a Mojo interpretation gets a refusal with marker, target and source site. Check placement after naming and before output. An attribute cannot add a call or hidden input.
 
-- Use the inline marker of the routine for `@always_inline`. Apply a source
-  hint to each closed function or method, including a device copy. On a
-  suspended function the callable entry receives it.
-- For `cname`, require a single emitted host function with a free symbol.
-  Reserve `main`. Use a scalar C signature with no receiver, loans, hidden
-  inputs, task, sequence or error. A void result is also valid. Write
-  `@export("name")` and `abi(.c)` together. Never export a device copy.
-- Use `@align(n)` on a class. Check every placement and stride, including
-  fields, arrays and native arms. Walk the inline Mojo field layouts.
-  If an arm exceeds word alignment, use the typed storage of part 2.
-  A structural record alias alone has no distinct layout to align.
-  Refuse an unsatisfied native placement at the selected request.
-- Use `@deprecated` on a routine, constructor or class. Keep deprecation
-  of fields and parameters as comments at their declarations. A record
-  alias and its named fields get source-located comments in the original
-  module, since sharing a structural type must not deprecate other aliases.
-  Deprecation alone never refuses a program.
+- Use the inline marker of the routine for `@always_inline`. Apply a source hint to each closed function or method, including a device copy. On a suspended function the callable entry receives it.
+- For `cname`, require a single emitted host function with a free symbol. Reserve `main`. Use a scalar C signature with no receiver, loans, hidden inputs, task, sequence or error. A void result is also valid. Write `@export("name")` and `abi(.c)` together. Never export a device copy.
+- Use `@align(n)` on a class. Check every placement and stride, including fields, arrays and native arms. Walk the inline Mojo field layouts. If an arm exceeds word alignment, use the typed storage of part 2. A structural record alias alone has no distinct layout to align. Refuse an unsatisfied native placement at the selected request.
+- Use `@deprecated` on a routine, constructor or class. Keep deprecation of fields and parameters as comments at their declarations. A record alias and its named fields get source-located comments in the original module, since sharing a structural type must not deprecate other aliases. Deprecation alone never refuses a program.
 
 Keep these data on typed items and routines. The printer quotes all
 messages and symbols, including text in a single-line comment. Check
