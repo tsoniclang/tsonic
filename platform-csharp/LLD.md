@@ -541,3 +541,11 @@ Wait borrows the live guard exclusively, checks its identity before
 unlocking, and restores the same locked guard on both exits. Signal one
 or all registered waiters. Do not retain a notification, a guard, the
 payload or a pointer to it. Predicate checks remain in the caller.
+
+The explicit source `./Threads.cs` consumes the C# writer's public
+Tsonic.Native inputs. Group and Condition<T> derive directly from Owner.
+ScopeBody<Group> lends the token during the call and BoundedJob gives
+a join action exactly once. Reserve a slot before calling Start. Dispose
+the group synchronously on both exits. Use Mutex<T>.Condition() to
+make a WaitSet and Guard<T>.Wait to park. The provider never needs to
+know the implementation of a protected cell or callable environment.
