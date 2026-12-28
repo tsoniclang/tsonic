@@ -1,7 +1,9 @@
 import { Split } from "../../../src/core/operations/split.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
 import { Call } from "../../../src/core/operations/call.js";
-import { CharCode, Code8, Code16, ErrorAction, FromCode, MachineTarget, NativeError, ScalarUnit, Append, AppendOwned,
+import { Storage, Interior, Allocate, Capacity, Put, Read, Edit, Take, End,
+    Transfer, Slide, Free, Enclose, Open, Exclusive, Access, Inspect,
+    CharCode, Code8, Code16, ErrorAction, FromCode, MachineTarget, NativeError, ScalarUnit, Append, AppendOwned,
     Clear, Insert, Len, ListAction, Part, Pop, Push, Remove, ReplaceValue, Reserve, Resize, SliceAction, Swap } from "../../../src/core/operations/machine.js";
 import type { Body } from "../../../src/core/bodies/body.js";
 import type { BodyRows } from "../../../src/core/bodies/body.js";
@@ -28,6 +30,29 @@ import { type borrow, Error, is, type uint32 } from "../../../src/platform/core.
 import type { External } from "../../../src/program/rows/boundary.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { textOfType } from "../../../src/program/types/type-text.js";
+
+function carrierStep(step: Storage | Interior): string {
+    if (is<Storage>(step)) {
+        if (is<Allocate>(step.action)) return "Allocate";
+        if (is<Capacity>(step.action)) return "Capacity";
+        if (is<Put>(step.action)) return "Put";
+        if (is<Read>(step.action)) return "Read";
+        if (is<Edit>(step.action)) return "Edit";
+        if (is<Take>(step.action)) return "Take";
+        if (is<End>(step.action)) return "End";
+        if (is<Transfer>(step.action)) return "Transfer";
+        if (is<Slide>(step.action)) return "Slide";
+        if (is<Free>(step.action)) return "Free";
+    }
+    if (is<Interior>(step)) {
+        if (is<Enclose>(step.action)) return "Enclose";
+        if (is<Open>(step.action)) return "Open";
+        if (is<Exclusive>(step.action)) return "Exclusive";
+        if (is<Access>(step.action)) return "Access";
+        if (is<Inspect>(step.action)) return "Inspect";
+    }
+    throw new Error("Missing carrier action");
+}
 
 function listStep(step: ListAction): string {
     const action = step.action;
@@ -61,6 +86,7 @@ export function machineSteps(program: Program): string {
             if (is<Code16>(action.action)) appendText(result, "Code16");
         }
         if (is<ReplaceValue>(action)) appendText(result, "ReplaceValue");
+        if (is<Storage | Interior>(action)) appendText(result, carrierStep(action));
         if (is<ListAction>(action)) appendText(result, listStep(action));
         if (is<SliceAction>(action)) appendText(result, is<Part>(action.action) ? "Part" : "PartToChange");
         if (is<ErrorAction>(action)) appendText(result, (is<NativeError>(action.action) ? "NativeError" : "Error"));

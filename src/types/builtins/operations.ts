@@ -39,7 +39,7 @@ class Effect implements ImplicitlyCopyable {
     readonly failsWith: uint32;
     // Whether the inputs go into new shared storage.
     readonly stores: boolean;
-    // The result is a loan of what the first input refers to, with the access of that input.
+    // The result is a loan rooted at the first input.
     readonly lends: boolean;
     readonly elements: ElementUse;
     // The last input is a function, and it is called during the operation.
@@ -75,7 +75,10 @@ class Inputs implements ImplicitlyCopyable {
         this.third = third;
     }
 
-    at(position: uint32): PassingMode { return position === 0 ? this.first : position === 1 ? this.second : this.third; }
+    at(position: uint32): PassingMode {
+        if (position > 2) return ownedPassing;
+        return position === 0 ? this.first : position === 1 ? this.second : this.third;
+    }
 }
 
 const given = new Inputs(ownedPassing, ownedPassing, ownedPassing);
@@ -122,12 +125,38 @@ class BuiltIn implements ImplicitlyCopyable {
 
     // Whether a call writes the whole of what its first input refers to. A target needs no storage for this loan.
     replaces(): boolean { return this.family.same(familyPlace); }
+
+    resultMode(): PassingMode {
+        if (!this.effect.lends) return ownedPassing;
+        // Raw interior access grants an exclusive loan through a read of the cell.
+        return this.same(builtCellAccess) ? mutablePassing : this.inputs.at(0);
+    }
 }
 
 export type { BuiltIn };
 
 export const builtShared = new BuiltIn("create Shared", familyResource, given, storing);
 export const builtAtomic = new BuiltIn("create Atomic", familyResource, given, storing);
+export const builtWordInit = new BuiltIn("init word", familyResource, given, harmless);
+
+// A range transfer takes a second exclusive block. Its remaining arguments are counts.
+const transferring = new Inputs(mutablePassing, ownedPassing, mutablePassing);
+const projecting = new Effect(0, false, true, noElements, false);
+export const builtBlockAllocate = new BuiltIn("block allocate", familyResource, given, harmless);
+export const builtBlockCapacity = new BuiltIn("block capacity", familyResource, readingValue, harmless);
+export const builtBlockPut = new BuiltIn("block put", familyResource, changing, harmless);
+export const builtBlockRead = new BuiltIn("block read", familyResource, readingValue, projecting);
+export const builtBlockEdit = new BuiltIn("block edit", familyResource, changing, projecting);
+export const builtBlockTake = new BuiltIn("block take", familyResource, changing, harmless);
+export const builtBlockEnd = new BuiltIn("block end", familyResource, changing, harmless);
+export const builtBlockTransfer = new BuiltIn("block transfer", familyResource, transferring, harmless);
+export const builtBlockSlide = new BuiltIn("block slide", familyResource, changing, harmless);
+export const builtBlockFree = new BuiltIn("block free", familyResource, given, harmless);
+export const builtCellEnclose = new BuiltIn("cell enclose", familyResource, given, harmless);
+export const builtCellOpen = new BuiltIn("cell open", familyResource, given, harmless);
+export const builtCellExclusive = new BuiltIn("cell exclusive", familyResource, changing, projecting);
+export const builtCellAccess = new BuiltIn("cell access", familyResource, readingValue, projecting);
+export const builtCellInspect = new BuiltIn("cell inspect", familyResource, readingValue, projecting);
 export const builtMutex = new BuiltIn("create Mutex", familyResource, given, storing);
 export const builtErrorText = new BuiltIn("error text", familyResource, reading, harmless);
 export const builtWeaken = new BuiltIn("weaken", familyResource, reading, harmless);

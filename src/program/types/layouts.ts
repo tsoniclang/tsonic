@@ -17,7 +17,7 @@ import { categoryOwner } from "../../source/facts.js";
 import type { Items } from "../../source/items.js";
 import type { Span } from "../../source/span.js";
 import { explicitCopy, implicitCopy, offersCopy, supportsCopy } from "../../types/relations/relations.js";
-import { kindAtomic, kindCallable, kindVoid, kindArray, kindGuard, kindMutex, kindNominal,
+import { kindBlock, kindUnsafeCell, kindAtomic, kindCallable, kindVoid, kindArray, kindGuard, kindMutex, kindNominal,
     kindShared, kindRecord, kindUnion, kindWeak, grows, insideAt, kindMap, produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { ownedPassing, PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
@@ -246,7 +246,8 @@ export class Layouts {
         const kind = types.kind(type);
         const payload = types.argument(type, 0);
         this.releases.mark(type);
-        if (kind.same(kindWeak) || kind.same(kindGuard)) this.include(headers, payload);
+        // The raw owner must leave a block empty. Only an explicit End runs an element cleanup.
+        if (kind.same(kindBlock) || kind.same(kindWeak) || kind.same(kindGuard)) this.include(headers, payload);
         else this.contain(headers, type, payload);
     }
 
@@ -407,7 +408,7 @@ export class Layouts {
         if (!kind.same(kindNominal)) {
             if (!ends || !this.releasesValue(type)) return;
             let parts = new IdList<CleanupPart>();
-            const at = insideAt(kind);
+            const at = kind.same(kindBlock) || kind.same(kindUnsafeCell) ? null : insideAt(kind);
             if (at !== null) {
                 parts.append(rows.parts.add(new ElementsPart(types.argument(type, at))));
             } else if (kind.same(kindUnion)) {
@@ -415,7 +416,7 @@ export class Layouts {
                     const arm = types.alternative(type, i);
                     if (this.releasesValue(arm)) parts.append(rows.parts.add(new ArmPart(arm)));
                 }
-            } else if (kind.same(kindShared) || kind.same(kindMutex)) {
+            } else if (kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindUnsafeCell)) {
                 const payload = types.argument(type, 0);
                 if (this.releasesValue(payload)) parts.append(rows.parts.add(new PayloadPart(payload)));
             }

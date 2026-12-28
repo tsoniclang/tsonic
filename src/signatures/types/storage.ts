@@ -6,7 +6,7 @@ import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { chargePublication, chargeStorage } from "../../diagnostics/dimensions.js";
 import { issueSIG06 } from "../../diagnostics/codes.js";
-import { kindArray, kindNominal, kindRecord, kindUnion, kindVariable, grows, insideAt } from "../../types/domains/domains.js";
+import { kindBlock, kindUnsafeCell, kindArray, kindNominal, kindRecord, kindUnion, kindVariable, grows, insideAt } from "../../types/domains/domains.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import { type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
@@ -82,7 +82,7 @@ class Frame {
     }
 
     expand(this: mut<Frame>, types: Types, field: DeclarationId, type: TypeId, reports: mut<Reports>, site: Span): boolean {
-        if (types.kind(type).same(kindArray)) {
+        if (types.kind(type).same(kindArray) || types.kind(type).same(kindUnsafeCell)) {
             appendRow(this.pending, new Projection(field, types.argument(type, 0), false));
             return true;
         }
@@ -209,7 +209,7 @@ export class Storage {
             const kind = types.kind(type);
             if (kind.same(kindArray)) {
                 if (!types.emptyExtent(types.extent(type))) pending.append(types.argument(type, 0));
-            } else if (grows(kind)) {
+            } else if (grows(kind) || kind.same(kindUnsafeCell) || kind.same(kindBlock)) {
                 const at = insideAt(kind);
                 if (at !== null) pending.append(types.argument(type, at));
             }
@@ -312,7 +312,7 @@ export class Storage {
                 }
                 if (this.visited.insert(current.position, type.position, 0) !== null) continue;
                 if (!frame.follow(types, new Projection(item.field, type, false), target.stored, reports, origin)) return false;
-            } else if (kind.same(kindArray) || kind.same(kindUnion) || kind.same(kindRecord)) {
+            } else if (kind.same(kindArray) || kind.same(kindUnsafeCell) || kind.same(kindUnion) || kind.same(kindRecord)) {
                 if (kind.same(kindArray) && types.emptyExtent(types.extent(type))) continue;
                 if (this.visited.insert(current.position, type.position, 0) !== null) continue;
                 if (!frame.expand(types, item.field, type, reports, origin)) return false;

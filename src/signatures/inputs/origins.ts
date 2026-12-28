@@ -13,7 +13,7 @@ import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { chargeHeaders } from "../../diagnostics/dimensions.js";
 import { issueORIGIN01 } from "../../diagnostics/codes.js";
-import { kindChar, kindBoolean, kindCallable, kindInterface, kindNominal, kindRecord, kindString, kindUnion, insideAt, numeric } from "../../types/domains/domains.js";
+import { kindUnsafeCell, kindChar, kindBoolean, kindCallable, kindInterface, kindNominal, kindRecord, kindString, kindUnion, insideAt, numeric } from "../../types/domains/domains.js";
 import { type NodeList } from "../../syntax/nodes/node.js";
 import { moduleReceiver } from "../../names/bindings/inputs.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -223,6 +223,11 @@ export class CallableOrigins {
             if (rowCount(fields) !== 0) transferable.insert(0, 0, 0);
         }
         for (let slot: uint32 = 0; slot < count; slot += 1) {
+            // The only mutable result through a read of this carrier comes from raw access.
+            // The body still has to establish that loan at the declared origin.
+            if (parameters.access(slot).read() && types.kind(parameters.types().at(slot)).same(kindUnsafeCell)) {
+                transferable.insert(slot + 1, 0, 0);
+            }
             if (parameters.access(slot).owned()
                 && possible(bindings, types, parameters.types().at(slot), bindings.inputNode(signature, slot), reports)) {
                 transferable.insert(slot + 1, 0, 0);
