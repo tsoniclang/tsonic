@@ -23,7 +23,7 @@ import { Endings } from "../releases/ending.js";
 import { Flags } from "../releases/flags.js";
 import { crosses } from "../frame/placement.js";
 import type { Frame } from "../frame/frame.js";
-import { hoisted, infallible } from "../releases/handler.js";
+import { infallible } from "../releases/handler.js";
 import type { Plan } from "../slots/plan.js";
 import { outstanding, release, throwsNative } from "../releases/release.js";
 import type { Source } from "../frame/source.js";
@@ -62,7 +62,6 @@ export class Scopes {
     private handlers: IdList<OperationRow>;
     private bypass: Uint32Vector;
     private failure: OperationId | null;
-    private first: uint32;
 
     constructor(source: Source, plan: Plan) {
         this.source = source;
@@ -71,7 +70,6 @@ export class Scopes {
         this.handlers = new IdList<OperationRow>();
         this.bypass = new Uint32Vector(0xffff_ffff);
         this.failure = null;
-        this.first = 0;
         this.finalizers = new Finalizers();
         this.closes = 0;
     }
@@ -291,7 +289,7 @@ export class Scopes {
             if (rows.count() === 0) return;
             this.close(frame);
             frame.flush();
-            this.first = frame.written();
+            frame.beginHandler();
             this.failure = operation;
             return;
         }
@@ -310,7 +308,7 @@ export class Scopes {
                 }
             }
             frame.flush();
-            this.first = frame.written();
+            frame.beginHandler();
             this.failure = operation;
             return;
         }
@@ -322,10 +320,8 @@ export class Scopes {
         const operation = this.failure;
         if (operation === null) return;
         this.failure = null;
-        frame.flush();
-        const inside = frame.cut(this.first);
-        if (inside.count() === 0) throw new Error("Expected a throwing statement");
-        const body = hoisted(frame, inside);
+        const body = frame.endHandler();
+        if (body.count() === 0) throw new Error("Expected a throwing statement");
         const binding = frame.link.tree.bindings.add(new Binding("failure"));
         frame.enter();
         if (this.source.fails(operation)) {

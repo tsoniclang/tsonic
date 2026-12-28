@@ -16,7 +16,6 @@ import { environmentType, objectName } from "../types/environment.js";
 import { environment } from "../types/fixed.js";
 import { caught, foreignCall } from "./foreign.js";
 import { type Frame, Result } from "../frame/frame.js";
-import { hoisted } from "../releases/handler.js";
 import type { Link } from "../frame/link.js";
 import { give, input } from "../slots/operand.js";
 import type { Source } from "../frame/source.js";
@@ -52,7 +51,7 @@ export function libraryCall(frame: mut<Frame>, source: Source, variables: Variab
     const target = operation.target;
     if (!is<Id<ExternalKey>>(target)) throw new Error("Expected a function of a library");
     const link = frame.link.names.functions.at(target);
-    const start = frame.written();
+    if (link.needs.raises) frame.beginHandler();
     let given = new IdList<Expression>();
     for (let position: uint32 = 0; position < operation.inputs.count; position += 1) {
         const value = input(frame, source, operation, position);
@@ -66,9 +65,7 @@ export function libraryCall(frame: mut<Frame>, source: Source, variables: Variab
     if (result === null || !source.completes(id)) frame.statement(new Evaluate(value, true));
     else give(frame, source, variables, result, new Result(value, false));
     if (!link.needs.raises) return;
-    frame.flush();
-    const inside = frame.cut(start);
-    const body = hoisted(frame, inside);
+    const body = frame.endHandler();
     const statement = caught(frame.link, body, at);
     frame.statement(statement);
 }

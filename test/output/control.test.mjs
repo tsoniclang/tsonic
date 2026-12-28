@@ -289,3 +289,46 @@ export function main(): void {
     assert.doesNotMatch(code, /tsonic_runtime\.arm|\.words|\.tag|Pointer\[|Unsafe/);
     assert.equal(runOutput(files, "scalar-union"), "");
 });
+
+test("the native call result spans both handlers and each path ends both owners once", () => {
+    const source = `
+import { record as note, notes, apply } from "./boundary";
+class Ticket {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    @drop end(this: mut<Ticket>): void { note(this.n); }
+}
+function number(x: int32): int32 {
+    if (x === 0) throw new Error("body");
+    return x + 2;
+}
+function answer(): int32 { return 3; }
+function fail(): int32 { throw new Error("inner"); }
+function calculate(f: () => int32, x: int32): int32 {
+    const a = new Ticket(1);
+    const b = new Ticket(2);
+    const first = apply(f);
+    const second = number(x);
+    return first + second;
+}
+function check(): void {
+    const log = notes();
+    if (log.count !== 2 || log[0] !== 2 || log[1] !== 1) throw new Error("order");
+}
+export function main(): void {
+    if (calculate(answer, 3) !== 8) throw new Error("value");
+    check();
+    let caught: int32 = 0;
+    try { calculate(answer, 0); } catch (e) { if (e.message === "body") caught += 1; }
+    check();
+    try { calculate(fail, 3); } catch (e) { if (e.message === "inner") caught += 2; }
+    check();
+    if (caught !== 3) throw new Error("failure");
+}
+`;
+    const { files } = projectsOf({ source, boundary: true }).projects[0];
+    const code = files.find(f => f.path.endsWith("/entry.mojo")).text;
+    assert.match(code, /var (\w+): Int32\n    try:\n        try:\n            \1 = apply\(/);
+    assert.match(code, /var (\w+): Int32\n    try:\n        \1 = number\(x\)/);
+    assert.equal(runOutput(files, "private-handler"), "");
+});

@@ -16,7 +16,7 @@ import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Choice, type Expression, ListLiteral, Load, Member, Reference } from "../../tree/expression.js";
 import { FloatLiteral, IntegerLiteral, TextLiteral, TruthLiteral } from "../../tree/literal.js";
-import { Evaluate, If, Protect, type Statement, Variable } from "../../tree/statement.js";
+import { Assign, Evaluate, If, Protect, type Statement, Variable } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import { runtimeCall } from "../adapters/apply.js";
@@ -161,6 +161,19 @@ class RoundItem implements ImplicitlyCopyable {
     constructor(at: SlotId, value: ExpressionId) { this.at = at; this.value = value; }
 }
 
+// A private handler protects execution without opening a source scope.
+class ProtectedRegion implements ImplicitlyCopyable {
+    readonly depth: uint32;
+    readonly body: uint32;
+    readonly declarations: uint32;
+
+    constructor(depth: uint32, body: uint32, declarations: uint32) {
+        this.depth = depth;
+        this.body = body;
+        this.declarations = declarations;
+    }
+}
+
 export class Frame {
     link: mut<Link>;
     // The loop of the thread, or null if the function does not have it.
@@ -181,6 +194,8 @@ export class Frame {
     private spaces: Uint32Vector;
     private tracked: Uint32Vector;
     private statements: IdList<Statement>;
+    private regions: List<ProtectedRegion>;
+    private declarations: IdList<Statement>;
     // A text can be lent in several branches. Its String has one place in the enclosing body.
     private texts: PairIndex;
     private first: IdList<Statement>;
@@ -217,6 +232,8 @@ export class Frame {
         this.spaces = zeros(slots);
         this.tracked = zeros(slots);
         this.statements = new IdList<Statement>();
+        this.regions = createList<ProtectedRegion>();
+        this.declarations = new IdList<Statement>();
         this.texts = new PairIndex();
         this.first = new IdList<Statement>();
         this.cells = new IdList<Statement>();
@@ -398,7 +415,38 @@ export class Frame {
         return new Open(behind(this.link.tree, name, value.held), value.type, value.held, true, value.moves);
     }
 
+    beginHandler(this: mut<Frame>): void {
+        const start = new ProtectedRegion(this.starts.count(), this.written(), this.declarations.count());
+        appendRow(this.regions, start);
+    }
+
+    private inHandler(): boolean {
+        const count = rowCount(this.regions);
+        return count > 0 && rowAt(this.regions, count - 1).depth === this.starts.count();
+    }
+
+    endHandler(this: mut<Frame>): IdList<Statement> {
+        if (!this.inHandler()) throw new Error("Private handler ends in another block");
+        this.flush();
+        const region = popRow(this.regions);
+        const body = this.cut(region.body);
+        if (!this.inHandler()) {
+            for (let i = region.declarations; i < this.declarations.count(); i += 1) this.statements.append(this.declarations.at(i));
+            this.declarations.truncate(region.declarations);
+        }
+        return move(body);
+    }
+
     private append(this: mut<Frame>, statement: Statement): void {
+        if (is<Variable>(statement) && this.inHandler()) {
+            const local = new Variable(statement.binding, statement.type, null);
+            this.declarations.append(this.link.tree.addStatement(local));
+            const value = statement.value;
+            if (value === null) return;
+            const target = reference(this.link.tree, statement.binding);
+            this.statements.append(this.link.tree.addStatement(new Assign(target, value)));
+            return;
+        }
         const id = this.link.tree.addStatement(statement);
         this.statements.append(id);
     }
@@ -501,7 +549,7 @@ export class Frame {
 
     // The statements of a body that is complete.
     finish(this: mut<Frame>): Block {
-        if (this.starts.count() !== 0 || rowCount(this.open) !== 0) throw new Error("The body is not complete");
+        if (this.starts.count() !== 0 || rowCount(this.open) !== 0 || rowCount(this.regions) !== 0) throw new Error("The body is not complete");
         if (this.first.count() === 0) return this.link.tree.block(this.statements);
         if (this.cells.count() !== 0) {
             const body = this.link.tree.block(this.statements);
