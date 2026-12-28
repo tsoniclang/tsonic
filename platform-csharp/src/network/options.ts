@@ -15,9 +15,10 @@ function reuse(socket: Socket, port: boolean): void {
     // The managed ReuseAddress option combines two independent Unix flags.
     const mac = OperatingSystem.IsMacOS();
     const level: int32 = mac ? 0xffff : 1;
-    const enabled = BitConverter.GetBytes(int32(1));
-    socket.SetRawSocketOption(level, mac ? 4 : 2, enabled);
-    if (port) socket.SetRawSocketOption(level, mac ? 0x200 : 15, enabled);
+    const enabled = BitConverter.GetBytes(int32(1)).toList();
+    // The synchronous operation reads exactly one host-endian int32.
+    unsafe(() => socket.SetRawSocketOption(level, mac ? 4 : 2, enabled));
+    if (port) unsafe(() => socket.SetRawSocketOption(level, mac ? 0x200 : 15, enabled));
 }
 
 function keepAlive(socket: Socket, value: KeepAlive): void {
@@ -39,7 +40,7 @@ function ipv6Index(local: Address): int64 {
         const entries = props.UnicastAddresses();
         for (let j: int32 = 0; j < entries.Count(); j += 1) {
             const candidate = entries.get(j).Address();
-            if (!candidate.Equals(address)) continue;
+            if (!candidate.Equals(address.asBase())) continue;
             const v6 = props.GetIPv6Properties();
             if (v6 !== null) return int64(v6.Index());
         }
@@ -54,11 +55,11 @@ function membership(socket: Socket, request: Membership): void {
     if (request.group.family === 4) {
         const address = local === null ? IPAddress.Any() : ip(local);
         const setting = new MulticastOption(group, address);
-        socket.SetSocketOption(SocketOptionLevel.IP(), option, setting);
+        socket.SetSocketOption(SocketOptionLevel.IP(), option, setting.asBase());
     } else {
         const index = local === null ? group.ScopeId() : ipv6Index(local);
         const setting = new IPv6MulticastOption(group, index);
-        socket.SetSocketOption(SocketOptionLevel.IPv6(), option, setting);
+        socket.SetSocketOption(SocketOptionLevel.IPv6(), option, setting.asBase());
     }
 }
 

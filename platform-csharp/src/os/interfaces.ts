@@ -29,9 +29,9 @@ function mask(prefix: int32): string {
         const left = prefix - start;
         if (left >= 8) bytes.add(255);
         else if (left <= 0) bytes.add(0);
-        else bytes.add(uint8(256 - (1 << (8 - left))));
+        else bytes.add(uint8(256 - (1 << uint32(8 - left))));
     }
-    return new IPAddress(bytes).ToString();
+    return new IPAddress(move(bytes)).ToString();
 }
 
 function describe(info: UnicastIPAddressInformation, owner: uint32, mac: string, internal: boolean): InterfaceAddress {

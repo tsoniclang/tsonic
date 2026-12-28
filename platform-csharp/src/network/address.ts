@@ -22,8 +22,8 @@ export function ip(value: Address): IPAddress {
 }
 
 export function endpoint(value: Address): EndPoint {
-    if (value.family === 0) return new UnixDomainSocketEndPoint(value.text);
-    return new IPEndPoint(ip(value), int32(value.port));
+    if (value.family === 0) return new UnixDomainSocketEndPoint(value.text).asBase();
+    return new IPEndPoint(ip(value), int32(value.port)).asBase();
 }
 
 function unixPath(value: EndPoint): string {
@@ -63,7 +63,7 @@ export function resolveHost(host: string, port: uint16, family: int32, datagram:
     let result: Address[] = [];
     result.reserve(uint32(values.length()));
     for (let i: int32 = 0; i < values.length(); i += 1) {
-        result.add(addressOf(new IPEndPoint(values.get(i), int32(port))));
+        result.add(addressOf(new IPEndPoint(values.get(i), int32(port)).asBase()));
     }
     return move(result);
 }

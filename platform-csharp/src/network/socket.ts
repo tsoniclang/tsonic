@@ -2,6 +2,7 @@ import { IPAddress, IPEndPoint, SocketAddress } from "System.Net";
 import { SocketFlags, SocketException, SocketOptionLevel, SocketOptionName } from "System.Net.Sockets";
 import { AddressFamily, ProtocolType, Socket, SocketShutdown, SocketType } from "System.Net.Sockets";
 import { Convert } from "System";
+import { ExceptionDispatchInfo } from "System.Runtime.ExceptionServices";
 import { Address, Option, Packet } from "./types";
 import { addressOf, endpoint } from "./address";
 import { applyOption } from "./options";
@@ -51,7 +52,10 @@ export function finishConnect(port: Endpoint): void {
     const lease = port.acquire();
     const value = socket(lease).GetSocketOption(SocketOptionLevel.Socket(), SocketOptionName.Error());
     const code = Convert.ToInt32(value);
-    if (code !== 0) throw new SocketException(code);
+    if (code !== 0) {
+        const error = new SocketException(code);
+        ExceptionDispatchInfo.Throw(error.asBase().asBase().asBase().asBase());
+    }
 }
 
 export function datagramPeer(port: Endpoint, address: Address | null): void {
@@ -97,7 +101,8 @@ export function receive(port: Endpoint, data: mut<Slice<uint8>>): Packet | null 
     const from = new SocketAddress(family);
     const host = family === AddressFamily.InterNetworkV6() ? IPAddress.IPv6Any() : IPAddress.Any();
     const capacity: uint32 = data.count > 65535 ? 65535 : data.count;
-    const length = value.ReceiveFrom(data.slice(0, capacity), SocketFlags.None(), from);
+    // Only this call writes the bounded receive slice. The lease covers the call.
+    const length = unsafe(() => value.ReceiveFrom(data.slice(0, capacity), SocketFlags.None(), from));
     const sender = new IPEndPoint(host, 0).Create(from);
     return new Packet(addressOf(sender), uint32(length));
 }
@@ -106,7 +111,9 @@ export function send(port: Endpoint, data: Slice<uint8>, destination: Address | 
     const lease = port.acquire();
     const value = socket(lease);
     const flags = SocketFlags.None();
-    const sent = destination === null ? value.Send(data, flags) : value.SendTo(data, flags, endpoint(destination));
+    // Both calls synchronously read the slice without retaining it.
+    const sent = destination === null ? unsafe(() => value.Send(data, flags)) :
+        unsafe(() => value.SendTo(data, flags, endpoint(destination)));
     if (uint32(sent) !== data.count) throw new Error("EMSGSIZE: Incomplete datagram send");
     return true;
 }

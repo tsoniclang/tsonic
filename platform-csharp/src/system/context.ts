@@ -11,10 +11,10 @@ export function environment(): string[] {
     let values: string[] = [];
     values.reserve(uint32(table.Count()));
     while (entries.MoveNext()) {
-        const key = entries.Key().ToString();
+        const key = entries.Key().asString();
         const value = entries.Value();
         if (key === null || value === null) throw new Error("Invalid environment entry");
-        const text = value.ToString();
+        const text = value.asString();
         if (text === null) throw new Error("Invalid environment value");
         values.add(key + "=" + text);
     }
