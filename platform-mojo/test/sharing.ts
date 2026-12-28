@@ -27,7 +27,7 @@ function mutex(): void {
     try {
         leave(cell);
     } catch (e) {
-        if (e.message !== "leave") throw e;
+        if (e.message !== "leave") throw move(e);
     }
     using next = cell.lock();
     if (next.value !== 9) throw new Error("release after failure");
@@ -50,7 +50,7 @@ function exchange(): void {
         cell.compareExchange(note(log, 3, 7), fail());
         throw new Error("expected failure");
     } catch (e) {
-        if (e.message !== "preparation" || cell.load() !== 7 || log.load() !== 123) throw e;
+        if (e.message !== "preparation" || cell.load() !== 7 || log.load() !== 123) throw move(e);
     }
     const flag = new Atomic<boolean>(false);
     if (flag.compareExchange(false, true) || !flag.load()) throw new Error("Boolean exchange");

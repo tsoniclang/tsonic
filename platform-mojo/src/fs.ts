@@ -1,5 +1,5 @@
 import { open } from "std.io.file";
-import { link, listdir, mkdir, rmdir, symlink, unlink } from "std.os";
+import { link, mkdir, rmdir, symlink, unlink } from "std.os";
 import { decodeBytes } from "common:buffer";
 import { dirname, exists, isdir, realpath } from "std.os.path";
 import { random_ui64 } from "std.random";
@@ -121,12 +121,8 @@ export function makeTemporary(prefix: string): string {
 }
 
 export function listFolder(path: string): string[] {
-    const entries = listdir(path);
-    let names: string[] = [];
-    for (const entry of entries) {
-        if (entry !== "." && entry !== "..") names.add(entry);
-    }
-    return names;
+    let page = directoryPage(path);
+    return page.takeNames();
 }
 
 export function fullPath(path: string): string { return realpath(path); }
