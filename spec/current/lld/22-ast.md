@@ -59,6 +59,8 @@ their lists. Their ordinary classes and records admit the same `is`,
         readonly hidden: boolean;                       // there are private fields
         readonly drop: boolean;                         // it has a method with @drop
         readonly finish: boolean;                       // it has a method with @finish
+        readonly arguments: (TypeReference | null)[];   // the ones of a generic class, in the order of the declaration
+        sameDeclaration(other: ClassType): boolean;     // both come from one class, whatever their arguments are
     }
 
     @reference class FieldAst { readonly name: string; readonly type: TypeReference; }
@@ -70,7 +72,15 @@ their lists. Their ordinary classes and records admit the same `is`,
 - `construction` is there if the constructor is public, and each of its inputs has the name and the type of a public field, each field at most once, and is not `mut`. If a class has [several constructors](../OVERLOADS.md#several-constructors), it is the one of them that gives the most fields, and null if two give equally many. So their order in the source has no meaning. `inputs` has the order of the constructor. `missing` has the public fields that no input gives. A library that reads a value back has to refuse a class with something in `missing`, with something `hidden`, or say what happens to it. The constructor is a function of the user and can store another value than it gets.
 - `rest` is true for an [input for the remaining arguments](17-arrays.md#10-an-input-for-the-remaining-arguments). Its type is that of the array, so a text for `code` has to write `new Bag(...items)` for it and `new Bag(items)` for an ordinary list.
 - A flag says that something is there and never what it is called. No node has a name of a class, of an alias, of a private field or of a hook, and none has a position in a source.
-- The type arguments of a class are not shown. `Wrapper<Secret>` leads to `Secret` only if a public field has this type.
+- `arguments` has one entry for each parameter of the class and is empty for a class without parameters. An entry is `null` if the argument is a number, as in `Vec<3>`, or a type that section 4 does not show, such as a function. Such an argument is no finding by itself. A shown argument belongs to the graph like the type of a field. **Reason:** a library recognises a container by its class and has to know what it contains, although the fields that hold it are private.
+- `sameDeclaration` compares the resolved class. An alias, a re-export and other arguments change nothing. Two classes with one name in two modules are different. Nothing gives a name or a number of the class. A library asks with a class of its own program:
+
+      const sample = ast<Map<string, boolean>>();      // the class to look for
+      if (is<ClassType>(type) && is<ClassType>(sample) && type.sameDeclaration(sample)) {
+          const value = type.arguments[1];              // the V of Map<K, V>
+      }
+
+  This holds for a class of any package in the same way. The compiler knows no table class.
 
 **An arrow**
 
