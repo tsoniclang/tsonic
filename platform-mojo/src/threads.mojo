@@ -22,9 +22,9 @@ struct Condition[T: Movable](Movable):
 
 
 def condition[T: Movable, exposed: Bool, //](
-    mutex: Pointer[Mutex[T, exposed], Read]
+    ref mutex: Mutex[T, exposed]
 ) raises Failure -> Condition[T]:
-    return Condition[T](waitset(mutex[]))
+    return Condition[T](waitset(mutex))
 
 
 struct Group(Movable):
