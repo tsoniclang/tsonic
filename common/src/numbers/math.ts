@@ -1,10 +1,11 @@
+import { sample } from "../random";
 import {
     sqrt as nativeSqrt, cbrt as nativeCbrt, exp as nativeExp, log as nativeLog,
     log2 as nativeLog2, log10 as nativeLog10, sin as nativeSin, cos as nativeCos,
     tan as nativeTan, asin as nativeAsin, acos as nativeAcos, atan as nativeAtan,
     atan2 as nativeAtan2, sinh as nativeSinh, cosh as nativeCosh, tanh as nativeTanh,
     acosh as nativeAcosh, asinh as nativeAsinh, atanh as nativeAtanh, expm1 as nativeExpm1,
-    log1p as nativeLog1p, random as nativeRandom
+    log1p as nativeLog1p
 } from "platform:math";
 
 export class Math {
@@ -117,5 +118,5 @@ export class Math {
     static fround(x: float64): float64 { return float64(float32(x)); }
     static imul(x: int32, y: int32): int32 { return x * y; }
     static log1p(x: float64): float64 { return nativeLog1p(x); }
-    static random(): float64 { return nativeRandom(); }
+    static random(): float64 { return sample(); }
 }
