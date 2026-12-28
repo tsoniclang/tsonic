@@ -371,3 +371,6 @@ For part 4 §8 check a granted condition in the header, the body before a post-t
 
 
 For part 2 §3 inspect the generated two-text record in the safety inventory and compile a caller. Require one literal, no raw stores or reads, and direct field loans. Check reversed field order with two observable calls and a failing second argument. Check the empty constructor and the value of a unit struct, and retain an identity byte for an empty reference class. Preserve the failed second acquisition and exact first cleanup in the separate constructor cases.
+
+
+In `output/places.test.mjs` check part 4 §10 with two fixed values and a record. Require a pattern without an iterator or individual projections. Include a dynamic list with a missing position and a fixed pattern with a gap. Check all observed values and the count of the remaining elements.

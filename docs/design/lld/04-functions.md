@@ -312,11 +312,15 @@ Initialize the round on request, including exhaustion. Where initialization or w
 
 | Operation | Output |
 | --- | --- |
-| Unpack | move every field into its layout slot, including unnamed destinations. Free the empty storage. |
-| UnpackList | use an owning iterator. Follow part 24's clipped partition and destinations, including empty gaps. Keep unclaimed positions for EndRemaining. No automatic drop of observable residue. |
+| Unpack | Take a generated struct apart with its field pattern. Include unnamed destinations. A foreign layout uses its supplied fields. Free empty storage. |
+| UnpackList | Use an array pattern for a complete fixed array. For a dynamic count, gaps, a tail or remaining duties use an owning iterator. Follow part 24's clipped partition and destinations, including empty gaps. Keep unclaimed positions for EndRemaining. No automatic drop of observable residue. |
 | Split | take the loan and perform the indicated check. Use split_at or split_at_mut. On failure neither output exists. |
 | `SharedStep` in a place | a `match` over the arms ([part 2](02-values.md#4-absence-and-unions)) |
 | `Test` with several arms | [part 2](02-values.md#4-absence-and-unions) |
+
+For `const [a,b]=move(pair)` with the exact extent two, use `let [a,b] = pair;`. Require the closed extent, every position in order, no count, skipped or tail destination and no element conversion. For a generated struct include the layout destinations in order, omitting only an internal identity marker. Read the owner once. Keep every end on its checked route.
+
+Use a binding pattern when the unpack is at the root and each ordinary slot has that single source according to Fillers. Suppress the earlier declarations in that case only. Otherwise assign to the existing slots with a destructuring assignment. If an install needs a separate storage operation, keep its individual write. Do not introduce a shadow that disappears before a join.
 
 For `const [a,,c,...tail]=move(xs)` and length two, Rust `let mut it=xs.into_iter(); let a=it.next();` consumes the first. The second belongs to the selected gap. c is None and tail is empty. Preserve the supplied order of any ends. A failure cannot cause a second visit to a committed gap.
 
