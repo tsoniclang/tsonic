@@ -1513,6 +1513,14 @@ In C# use the managed byte span length of one reference-free value
 for size. The size increase for a sequential wrapper with a preceding
 byte gives the alignment. Only the volatile file requires unsafe C#.
 
+The wrapper needing the pointer role imports `common:address`. That
+module exports the platform pointer declaration and the address of a
+slice. It imports no physical word access. Re-export both from
+`common:pointers` so the public package has one identity for the type.
+The C# static volatile methods belong to an implicitly copyable handle
+with identity, matching the declaration read from the native class.
+No operation on that class is safe without its stated condition.
+
 Use ordinary libraries and the imported native declaration rules of parts
 9, 14 and 30. The platform supplies typed operations. Keep the existing
 raw pointer identity. The provider never maps device memory, changes
