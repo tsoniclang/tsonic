@@ -1614,3 +1614,10 @@ and count that as a failure. No test assumes a scheduler delay.
   capability proofs in `claims.ts` and `mobile.ts`. In `fence.ts` require
   the library to reject Relaxed on a native target. This is a thrown
   argument error because the order is a uint8 value.
+
+The mapped program uses an unimplemented address declaration in
+`values/address/js.ts` where there is no raw address provider. A missing
+dependency before provider selection is a failure to reach the expected
+diagnostic. In `refusals/group.ts`, passing the group to a helper is
+ORIGIN02. In `refusals/job.ts` start the worker in the scope body after
+a helper builds and another returns the job. The group stays local.
