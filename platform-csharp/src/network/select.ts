@@ -1,14 +1,14 @@
 import { List } from "System.Collections.Generic";
 import { Socket } from "System.Net.Sockets";
-import type { Endpoint } from "../io";
+import { socket as fromLease, type Lease } from "../io";
 import { now } from "../clock";
 
-function selectOnce(ports: Slice<Endpoint>, writing: Slice<boolean>, micros: int32): uint32[] {
+function selectOnce(ports: Slice<Lease>, writing: Slice<boolean>, micros: int32): uint32[] {
     let reads = new List<Socket>();
     let writes = new List<Socket>();
     let errors = new List<Socket>();
     for (let i: uint32 = 0; i < ports.count; i += 1) {
-        const socket = ports[i].socket();
+        const socket = fromLease(ports[i]);
         if (!errors.Contains(socket)) errors.Add(socket);
         if (writing[i]) {
             if (!writes.Contains(socket)) writes.Add(socket);
@@ -17,7 +17,7 @@ function selectOnce(ports: Slice<Endpoint>, writing: Slice<boolean>, micros: int
     Socket.Select(reads, writes, errors, micros);
     let indices: uint32[] = [];
     for (let i: uint32 = 0; i < ports.count; i += 1) {
-        const socket = ports[i].socket();
+        const socket = fromLease(ports[i]);
         if (errors.Contains(socket) || (writing[i] ? writes.Contains(socket) : reads.Contains(socket))) {
             indices.add(i);
         }
@@ -25,7 +25,7 @@ function selectOnce(ports: Slice<Endpoint>, writing: Slice<boolean>, micros: int
     return move(indices);
 }
 
-export function selectSockets(ports: Slice<Endpoint>, writing: Slice<boolean>, milliseconds: int32): uint32[] {
+export function selectSockets(ports: Slice<Lease>, writing: Slice<boolean>, milliseconds: int32): uint32[] {
     if (milliseconds < 0) return selectOnce(ports, writing, -1);
     if (milliseconds === 0) return selectOnce(ports, writing, 0);
     const start = now(false);

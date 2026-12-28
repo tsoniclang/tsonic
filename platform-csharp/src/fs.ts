@@ -1,5 +1,5 @@
 import { File, FileInfo, RandomAccess, UnixFileMode } from "System.IO";
-import type { Endpoint } from "./io";
+import { file as handle, service, type Endpoint } from "./io";
 import {
     changeMode as hostMode, createLink as hostLink,
     truncateOpen as hostTruncate, syncFile as hostSync
@@ -25,16 +25,21 @@ export function readLink(path: string): string {
 export function changeMode(file: string | Endpoint, mode: uint32): void {
     const permissions = new UnixFileMode(int32(mode));
     if (is<string>(file)) File.SetUnixFileMode(file, permissions);
-    else if (file.service()) hostMode(file, mode);
-    else File.SetUnixFileMode(file.file(), permissions);
+    else {
+        const lease = file.acquire();
+        if (service(lease)) hostMode(file, mode);
+        else File.SetUnixFileMode(handle(lease), permissions);
+    }
 }
 
 export function truncateOpen(port: Endpoint, length: int64): void {
-    if (port.service()) hostTruncate(port, length);
-    else RandomAccess.SetLength(port.file(), length);
+    const lease = port.acquire();
+    if (service(lease)) hostTruncate(port, length);
+    else RandomAccess.SetLength(handle(lease), length);
 }
 
 export function syncFile(port: Endpoint): void {
-    if (port.service()) hostSync(port);
-    else RandomAccess.FlushToDisk(port.file());
+    const lease = port.acquire();
+    if (service(lease)) hostSync(port);
+    else RandomAccess.FlushToDisk(handle(lease));
 }
