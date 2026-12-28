@@ -558,10 +558,13 @@ No compiler recognition by source name. Use ordinary references and
 typed fields. Keep policy and user ends in ets. No platform finalizer
 or GC reachability test decides a language end.
 
-* Allocation.cs stores one T in a stable class. Its read returns a
-  readonly ref. Identity compares the allocations. Exclusive final
-  release clears the field and transfers T back to ets, including a
-  zero-sized value. The last owner runs the selected end.
+* Allocation.cs stores H and T together in one stable class. Raw
+  construction accepts both owned fields. Header and value lend the
+  corresponding field by readonly ref under the caller's live grant.
+  Only ptrEq is safe without a raw proof. The final strong end takes
+  T once, clearing that field and leaving H available to weak owners.
+  Final release takes H and retires the storage. Ets checks liveness,
+  orders both ends and owns failure cleanup. No empty check on read.
 * Threads.cs uses a non-reentrant grant over System.Threading.Lock.
   Return false on reentry. Each WaitSet uses its own monitor. Enroll
   before releasing the grant, release the monitor as the wait begins,
