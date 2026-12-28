@@ -3,7 +3,7 @@ import { Error as IoError } from "std::io";
 import { OwnedFd } from "std::os::fd";
 import { UnixStream } from "std::os::unix::net";
 import { processSlot } from "../loop";
-import { EBUSY, EINTR, EAGAIN, EWOULDBLOCK, read, sigaction } from "libc";
+import { EBUSY, EINTR, EAGAIN, EWOULDBLOCK, sigaction } from "libc";
 import { install, restore } from "../signal";
 
 class Channel {
@@ -26,11 +26,12 @@ class Slot {
         this.busy = false;
     }
 
-    open(this: mut<Slot>, number: int32): Registration {
+    open(this: mut<Slot>, number: int32, nativeCode: (error: Error) => int32 | null): Registration {
         if (this.busy) throw IoError.from_raw_os_error(EBUSY);
         if (this.channel === null) this.channel = new Channel();
-        const reader = File.from(OwnedFd.from(this.channel.ends.first.try_clone()));
-        drain(reader.as_raw_fd());
+        let stream = this.channel.ends.first.try_clone();
+        drain(stream, nativeCode);
+        const reader = File.from(OwnedFd.from(move(stream)));
         const previous = install(number, this.channel.ends.second.as_raw_fd());
         this.busy = true;
         return { reader: move(reader), previous: move(previous) };
@@ -48,20 +49,19 @@ function create(): Mutex<Slot[]> {
     return new Mutex<Slot[]>(move(slots));
 }
 
-function drain(fd: int32): void {
+function drain(stream: mut<UnixStream>, nativeCode: (error: Error) => int32 | null): void {
     let bytes: uint8[] = [];
     bytes.resize(1024, 0);
-    const capacity = uint64(bytes.count);
     while (true) {
-        const count = unsafe(() => read(fd, bytes.slice(0), capacity));
-        if (count > 0) continue;
-        if (count === 0) throw new Error("Signal stream closed");
-        const error = IoError.last_os_error();
-        const code = error.raw_os_error();
-        if (code === null) throw move(error);
-        if (code === EINTR) continue;
-        if (code === EAGAIN || code === EWOULDBLOCK) return;
-        throw move(error);
+        try {
+            if (stream.read(bytes.slice(0)) === 0) throw new Error("Signal stream closed");
+        } catch (error) {
+            const code = nativeCode(error);
+            if (code === null) throw move(error);
+            if (code === EINTR) continue;
+            if (code === EAGAIN || code === EWOULDBLOCK) return;
+            throw move(error);
+        }
     }
 }
 
@@ -69,11 +69,11 @@ export class SignalSource {
     private readonly number: int32;
     private readonly registration: Registration;
 
-    constructor(number: int32) {
+    constructor(number: int32, nativeCode: (error: Error) => int32 | null) {
         const channels = processSlot<Mutex<Slot[]>>(create);
         using guard = channels.value.lock();
         this.number = number;
-        this.registration = guard.value[uint32(number)].open(number);
+        this.registration = guard.value[uint32(number)].open(number, nativeCode);
     }
 
     file(): borrow<File, this> { return this.registration.reader; }

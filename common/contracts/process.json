@@ -162,10 +162,13 @@
         "ends": false
     },
     "signalSource": {
-        "inputs": [{"name": "number", "type": "int32", "mode": "read", "escapes": false}],
+        "inputs": [
+            {"name": "number", "type": "int32", "mode": "read", "escapes": false},
+            {"name": "nativeCode", "type": "(error: Error) => int32 | null", "mode": "read", "escapes": false}
+        ],
         "result": "Endpoint",
         "fails": true,
-        "reenters": false,
+        "reenters": true,
         "thread": "program",
         "requires": "nothing",
         "reason": "Subscribe to an OS signal, producing one byte per notification and restoring the previous disposition on endpoint close.",

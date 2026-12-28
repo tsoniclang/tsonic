@@ -2,6 +2,14 @@ import { slot } from "platform:loop";
 import { Endpoint, close, ready } from "platform:io";
 import { read } from "../io";
 import { signalSource } from "platform:process";
+import { hostFailure } from "../host-failure";
+
+function nativeCode(error: Error): int32 | null {
+    const detail = hostFailure(error);
+    if (detail === null) return null;
+    const code = detail.nativeCode;
+    return is<int32>(code) ? code : null;
+}
 
 export class Signal {
     readonly number: int32;
@@ -11,7 +19,7 @@ export class Signal {
     constructor(number: int32) {
         this.number = number;
         this.live = new Atomic<boolean>(true);
-        this.port = signalSource(number);
+        this.port = signalSource(number, nativeCode);
     }
 
     async next(): Task<boolean> {
