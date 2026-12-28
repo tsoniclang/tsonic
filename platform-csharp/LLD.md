@@ -82,7 +82,10 @@ All currently mixed-direction synchronous waits over several child
 descriptors are service operations. Use the same wait for socket-only sets under §6.
 Do not sequentially poll disjoint parts of a mixed set.
 
-The network records follow [the exact common shapes](../common/LLD-network.md#63-contract-records).
+Re-export the network records and Option from service:network/types.
+These are [the common shapes](../common/LLD-network.md#63-contract-records).
+Use the same nominal Address for both .NET resolution and the system
+resolver. Pass its results directly to the platform socket calls.
 Convert a validated numeric Address to IPAddress and IPEndPoint with
 its scope or to UnixDomainSocketEndPoint with the exact path.
 Widen each to EndPoint by asBase, retaining the original object.
