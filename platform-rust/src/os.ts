@@ -1,4 +1,5 @@
 import { linux } from "./system/host";
+import { Pointer } from "./pointers";
 import { Interfaces, snapshot } from "./system/interfaces";
 import { CString } from "std::ffi";
 import { Error as IoError } from "std::io";
@@ -59,15 +60,19 @@ export function kernelSnapshot(): string[5] {
     return [field(data.sysname), field(data.nodename), field(data.release), field(data.version), field(data.machine)];
 }
 
+function clearError(cell: Pointer<int32> | null): void {
+    if (cell === null) throw new Error("Missing thread error cell");
+    unsafe(() => cell.write(0));
+}
+
 export function priority(pid: int32, value: int32 | null): int32 {
     const process = uint32(pid);
     if (value !== null) {
         if (unsafe(() => setpriority(PRIO_PROCESS, process, value)) < 0) throw IoError.last_os_error();
         return value;
     }
-    const cell = linux() ? unsafe(() => __errno_location()) : unsafe(() => __error());
-    if (cell === null) throw new Error("Missing thread error cell");
-    unsafe(() => cell.write(0));
+    if (linux()) clearError(unsafe(() => __errno_location()));
+    else clearError(unsafe(() => __error()));
     const result = unsafe(() => getpriority(PRIO_PROCESS, process));
     if (result === -1) {
         const error = IoError.last_os_error();
