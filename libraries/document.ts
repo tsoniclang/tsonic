@@ -50,6 +50,7 @@ export class DocFunction {
     readonly parameters: DocParameter[];
     // Empty if there is no result.
     readonly result: string;
+    readonly resultPath: string;
     readonly raises: boolean;
     readonly waits: boolean;
     // A function of a struct without an object.
@@ -70,6 +71,7 @@ export class DocFunction {
         for (const value of row.list("parameters")) if (is<ObjectValue>(value)) parameters.add(new DocParameter(value, callbacks));
         this.parameters = move(parameters);
         const result: borrow<ObjectValue | null> = row.object("returns");
+        this.resultPath = result === null ? "" : result.text("path");
         this.result = result === null ? "" : result.text("type");
         this.raises = row.truth("raises");
         this.waits = row.truth("async");
@@ -92,6 +94,8 @@ export class DocStruct {
     readonly parameters: DocParameter[];
     // The names of its traits.
     readonly traits: string[];
+    readonly movable: boolean;
+    readonly deinitable: boolean;
     readonly fields: DocField[];
     readonly functions: DocFunction[];
 
@@ -101,7 +105,17 @@ export class DocStruct {
         for (const value of row.list("parameters")) if (is<ObjectValue>(value)) parameters.add(new DocParameter(value, callbacks));
         this.parameters = move(parameters);
         let traits: string[] = [];
-        for (const value of row.list("parentTraits")) if (is<ObjectValue>(value)) traits.add(value.text("name"));
+        let movable = false;
+        let deinitable = false;
+        for (const value of row.list("parentTraits")) {
+            if (!is<ObjectValue>(value)) continue;
+            traits.add(value.text("name"));
+            const path = value.text("path");
+            if (path === "/std/traits/movable/Movable") movable = true;
+            if (path === "/std/traits/deinitable/Deinitable") deinitable = true;
+        }
+        this.movable = movable;
+        this.deinitable = deinitable;
         this.traits = move(traits);
         let fields: DocField[] = [];
         for (const value of row.list("fields")) if (is<ObjectValue>(value)) fields.add(new DocField(value));

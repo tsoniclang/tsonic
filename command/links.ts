@@ -33,6 +33,7 @@ function supply(options: mut<MojoOptions>, row: NativeLink): void {
 }
 
 export function supplied(options: mut<MojoOptions>, reader: Reader): void {
+    for (const row of reader.handles) linkClass(options, row.id, row.module, row.name);
     for (const row of reader.links) supply(options, row);
 }
 

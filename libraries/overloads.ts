@@ -1,7 +1,7 @@
 // What one overload of Mojo is in Tsonic: a function for each number of inputs and each type of numbers, or the reason why it has none.
 // Not here: which modules and names are read (`describe`), the form of a single type (`forms`).
-// Design: LLD 06 section 5.
-import { DocFunction, DocInput } from "./document";
+// Design: LLD 06 sections 5 and 14.
+import { DocFunction, DocParameter } from "./document";
 import { Omission, floats, inputForm, resultForm, wholeNumbers } from "./forms";
 import { freeName } from "./homes";
 import { TypeText, typeText } from "./signatures";
@@ -28,6 +28,41 @@ export class Overload {
     }
 }
 
+// A concrete class is supplied only after checking the result path in its module.
+export class CallForm {
+    readonly owner: string;
+    readonly result: string;
+    readonly standard: boolean;
+
+    constructor(owner: string, result: string, standard: boolean) {
+        this.owner = owner;
+        this.result = result;
+        this.standard = standard;
+    }
+}
+
+function pathBound(parameter: DocParameter, standard: boolean): boolean {
+    if (parameter.bound === "PathLike") return parameter.path === "/std/os/pathlike/PathLike";
+    return standard && parameter.path.isEmpty && parameter.bound === "PathLike & Deinitable";
+}
+
+// All type parameters must be inferred from arguments actually present at this arity.
+function paths(row: DocFunction, standard: boolean, count: uint32): boolean {
+    if (row.parameters.count === 0 || row.signature.contains(" where ")) return false;
+    for (const parameter of row.parameters) {
+        if (!pathBound(parameter, standard)) return false;
+        let seen = false;
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const input = row.inputs[i];
+            if (input.type !== parameter.name) continue;
+            if (input.convention !== "imm") return false;
+            seen = true;
+        }
+        if (!seen) return false;
+    }
+    return true;
+}
+
 // The types that `dtype` can be, or an empty name if there is no such parameter. Mojo finds an origin by itself.
 function numbersOf(row: DocFunction): string[] | Omission {
     let own = false;
@@ -47,30 +82,49 @@ function numbersOf(row: DocFunction): string[] | Omission {
 }
 
 // The type of an input or a result, where a vector of one element is the number itself.
-function typeOf(row: DocFunction, text: string, number: string): TypeText | Omission {
+function typeOf(row: DocFunction, text: string, number: string, path: boolean): TypeText | Omission {
+    if (path) for (const parameter of row.parameters) if (parameter.name === text) return new TypeText("String", []);
     if (number !== "" && text === `SIMD[${row.parameters[0].name}, ${row.parameters[1].name}]`) return new TypeText(number, []);
     const type = typeText(text);
     return type === null ? new Omission(`the type ${text} has no form in Tsonic`, true) : move(type);
 }
 
-function overload(row: DocFunction, number: string, inputs: DocInput[], count: uint32): Overload | Omission {
+function overload(row: DocFunction, number: string, call: CallForm, count: uint32): Overload | Omission {
+    const path = paths(row, call.standard, count);
     let words: string[] = [];
     let forms: string[] = [];
     let conversions: string[] = [];
     let changes: boolean[] = [];
     for (let position: uint32 = 0; position < count; position += 1) {
-        const type = typeOf(row, inputs[position].type, number);
+        const input = row.inputs[position];
+        if (position === 0 && !call.owner.isEmpty) {
+            const name = freeName(call.owner);
+            const mode = input.convention;
+            if (input.type !== "Self" || (mode !== "imm" && mode !== "mut" && mode !== "deinit")) {
+                return new Omission("its receiver has no calling convention in Tsonic", false);
+            }
+            const receiver = mode === "imm" ? name : mode === "mut" ? `mut<${name}>` : `owned<${name}>`;
+            words.add(`this: ${receiver}`);
+            forms.add(receiver);
+            changes.add(mode === "mut");
+            conversions.add("");
+            continue;
+        }
+        const type = typeOf(row, input.type, number, path);
         if (is<Omission>(type)) return move(type);
-        const form = inputForm(type, inputs[position].convention, row.parameters);
+        const form = inputForm(type, input.convention, row.parameters);
         if (is<Omission>(form)) return move(form);
-        words.add(`${freeName(inputs[position].name)}: ${form.text}`);
+        words.add(`${freeName(input.name)}: ${form.text}`);
         forms.add(form.text);
         conversions.add(form.conversion);
-        changes.add(inputs[position].convention === "mut");
+        changes.add(input.convention === "mut");
     }
     let end = "void";
-    if (row.result !== "") {
-        const type = typeOf(row, row.result, number);
+    if (!call.result.isEmpty) {
+        end = freeName(call.result);
+        conversions.add("");
+    } else if (row.result !== "") {
+        const type = typeOf(row, row.result, number, path);
         if (is<Omission>(type)) return new Omission(type.reason, false);
         const form = resultForm(type);
         if (is<Omission>(form)) return move(form);
@@ -81,9 +135,10 @@ function overload(row: DocFunction, number: string, inputs: DocInput[], count: u
 }
 
 // The functions in Tsonic for a function of Mojo.
-export function overloadsOf(row: DocFunction): Overload[] | Omission {
+export function overloadsOf(row: DocFunction, call: CallForm): Overload[] | Omission {
     if (row.waits) return new Omission("it is asynchronous", false);
-    const numbers = numbersOf(row);
+    const path = paths(row, call.standard, row.inputs.count);
+    const numbers: string[] | Omission = path ? [""] : numbersOf(row);
     if (is<Omission>(numbers)) return move(numbers);
     let needed: uint32 = 0;
     let count: uint32 = 0;
@@ -99,7 +154,8 @@ export function overloadsOf(row: DocFunction): Overload[] | Omission {
     let result: Overload[] = [];
     for (const number of numbers) {
         for (let size = needed; size <= count; size += 1) {
-            const made = overload(row, number, row.inputs, size);
+            if (path && !paths(row, call.standard, size)) continue;
+            const made = overload(row, number, call, size);
             if (is<Omission>(made)) return move(made);
             result.add(move(made));
         }

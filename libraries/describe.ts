@@ -1,12 +1,12 @@
 // The description of the names that a program imports from Mojo packages, and what is left out with its reason.
 // Not here: the calls of the shared command (`command/describe`), what one overload is in Tsonic (`overloads`).
-// Design: LLD 06 sections 4 to 6.
-import { DocFunction, DocModule, documentOf } from "./document";
+// Design: LLD 06 sections 4 to 6 and 14.
+import { DocFunction, DocModule, DocStruct, documentOf } from "./document";
 import { find, Installation } from "./find";
 import { Omission } from "./forms";
 import { freeName, functionId } from "./homes";
 import { Before, NativeLink } from "./links";
-import { Overload, overloadsOf } from "./overloads";
+import { CallForm, Overload, overloadsOf } from "./overloads";
 import { needsNothing, pinned } from "./standard";
 import { contentOf, searched } from "./tool";
 
@@ -20,11 +20,12 @@ export class DescribedFunction {
     readonly changes: boolean[];
     readonly condition: string | null;
 
-    constructor(home: string, row: DocFunction, overload: Overload, version: string) {
+    constructor(home: string, row: DocFunction, overload: Overload, version: string, method: boolean) {
         this.id = functionId(home, row.signature, overload.form);
         this.name = freeName(row.name);
         this.native = `${home}.${row.name}`;
-        this.text = `export declare function ${this.name}${overload.text};`;
+        const prefix = method ? "" : "export declare function ";
+        this.text = `${prefix}${this.name}${overload.text};`;
         this.fails = row.raises;
         let changes: boolean[] = [];
         for (const change of overload.changes) changes.add(change);
@@ -48,23 +49,51 @@ export class DescribedOmission {
     }
 }
 
+export class HandleLink implements ImplicitlyCopyable {
+    readonly id: string;
+    readonly module: string;
+    readonly name: string;
+
+    constructor(module: string, name: string) {
+        this.id = `${module}#type#${name}`;
+        this.module = module;
+        this.name = name;
+    }
+}
+
+export class DescribedHandle {
+    readonly link: HandleLink;
+    readonly name: string;
+    methods: DescribedFunction[];
+    omissions: DescribedOmission[];
+
+    constructor(link: HandleLink) {
+        this.link = link;
+        this.name = freeName(link.name);
+        this.methods = [];
+        this.omissions = [];
+    }
+}
+
 // `instance` is the package with its version, and `content` changes with its files.
 export class DescribedModule {
     readonly instance: string;
     readonly module: string;
-    readonly content: string;
+    readonly identity: PackageIdentity;
     // The first declaration names a whole overload group for a forwarding module.
     first: Map<string, string>;
     passed: Map<string, string>;
+    handles: Map<string, DescribedHandle>;
     functions: DescribedFunction[];
     omissions: DescribedOmission[];
 
-    constructor(instance: string, module: string, content: string) {
+    constructor(instance: string, module: string, identity: PackageIdentity) {
         this.instance = instance;
         this.module = module;
-        this.content = content;
+        this.identity = identity;
         this.first = new Map<string, string>();
         this.passed = new Map<string, string>();
+        this.handles = new Map<string, DescribedHandle>();
         this.functions = [];
         this.omissions = [];
     }
@@ -105,6 +134,11 @@ class Library {
         for (let position: uint32 = 0; position < this.modules.count; position += 1) {
             const path = this.modules[position].path;
             if (path !== specifier && !inside(path, specifier)) continue;
+            if (handleOf(this.modules[position], name) !== null) {
+                if (path === specifier) return [position];
+                result.add(position);
+                continue;
+            }
             for (const row of this.modules[position].functions) {
                 if (row.name !== name) continue;
                 if (path === specifier) return [position];
@@ -148,11 +182,13 @@ export class Reader {
     inputs: string[];
     // The links of everything that was described.
     links: NativeLink[];
+    handles: HandleLink[];
     packages: PackageIdentity[];
 
     constructor() {
         this.inputs = [];
         this.links = [];
+        this.handles = [];
         this.packages = [];
     }
 }
@@ -190,13 +226,13 @@ export class Descriptions {
         if (!library.has(specifier)) return new NotFound(`The package ${found.path} has no module ${specifier}.`);
         const id = library.identity;
         const instance = id.version === "" ? id.name : `${id.name}@${id.version}`;
-        if (!this.modules.has(specifier)) this.modules.set(specifier, new DescribedModule(instance, specifier, id.content));
-        for (const name of names) describe(library, specifier, name, this.modules, reader.links);
+        if (!this.modules.has(specifier)) this.modules.set(specifier, new DescribedModule(instance, specifier, id));
+        for (const name of names) describe(library, specifier, name, this.modules, reader);
         return instance;
     }
 }
 
-function describe(library: Library, specifier: string, name: string, modules: mut<Map<string, DescribedModule>>, links: mut<NativeLink[]>): void {
+function describe(library: Library, specifier: string, name: string, modules: mut<Map<string, DescribedModule>>, reader: mut<Reader>): void {
     const homes = library.homes(specifier, name);
     if (homes.count !== 1) {
         if (homes.count > 1) modules[specifier].omissions.add(new DescribedOmission(`${specifier}#${name}`, name, "several modules of the package have it", null));
@@ -206,9 +242,68 @@ function describe(library: Library, specifier: string, name: string, modules: mu
     const home: borrow<DocModule> = library.modules[homes[0]];
     if (!modules.has(home.path)) {
         const instance = modules[specifier].instance;
-        modules.set(home.path, new DescribedModule(instance, home.path, library.identity.content));
+        modules.set(home.path, new DescribedModule(instance, home.path, library.identity));
     }
     const forward = home.path !== specifier;
+    const handle: borrow<DocStruct | null> = handleOf(home, name);
+    if (handle !== null) describeHandle(library.identity, home.path, handle, modules[home.path], reader);
+    else describeFunctions(specifier, home, name, modules, reader);
+    if (forward && modules[home.path].first.has(name)) {
+        const first = modules[home.path].first[name];
+        modules[specifier].passed.set(freeName(name), first);
+    }
+}
+
+// Only a unique documented type can establish the identity of a result.
+function handleOf(home: DocModule, name: string): borrow<DocStruct | null, home> {
+    if (name.isEmpty || name.startsWith("_")) return null;
+    for (const row of home.functions) if (row.name === name) return null;
+    let found: uint32 | null = null;
+    for (let i: uint32 = 0; i < home.structs.count; i += 1) {
+        const row = home.structs[i];
+        if (row.name !== name) continue;
+        if (found !== null || row.fields.count !== 0 || row.parameters.count !== 0 || !row.movable || !row.deinitable) return null;
+        found = i;
+    }
+    if (found === null) return null;
+    return home.structs[found];
+}
+
+function linked(id: string, module: string, row: DocFunction, owner: string, overload: Overload): NativeLink {
+    let link = new NativeLink(id, module, owner, row, new Before(0, false, ""));
+    for (const conversion of overload.conversions) link.conversions.add(conversion);
+    return move(link);
+}
+
+function describeHandle(identity: PackageIdentity, home: string, row: DocStruct, module: mut<DescribedModule>, reader: mut<Reader>): void {
+    if (module.handles.has(row.name)) return;
+    const link = new HandleLink(home, row.name);
+    const path = `${home}.${row.name}`;
+    let item = new DescribedHandle(link);
+    let known = new Set<string>();
+    for (const method of row.functions) {
+        if (method.name.startsWith("_") || method.fixed || method.inputs.count === 0 || method.inputs[0].name !== "self") continue;
+        const call = new CallForm(row.name, "", identity.name === "std");
+        const overloads = overloadsOf(method, call);
+        if (is<Omission>(overloads)) {
+            const id = functionId(path, method.signature, `omitted${item.omissions.count}`);
+            item.omissions.add(new DescribedOmission(id, freeName(method.name), overloads.reason, overloads.apart ? method.inputs.count - 1 : null));
+            continue;
+        }
+        for (const overload of overloads) {
+            if (!known.add(`${method.name}#${overload.form}`)) continue;
+            const described = new DescribedFunction(path, method, overload, identity.version, true);
+            reader.links.add(linked(described.id, home, method, row.name, overload));
+            item.methods.add(move(described));
+        }
+    }
+    reader.handles.add(link);
+    module.first.set(row.name, link.id);
+    module.handles.set(row.name, move(item));
+}
+
+function describeFunctions(specifier: string, home: DocModule, name: string, modules: mut<Map<string, DescribedModule>>, reader: mut<Reader>): void {
+    const identity = modules[home.path].identity;
     const declared = modules[home.path].first.has(name);
     // By the types of the inputs: the row that is described. One without a conversion comes first.
     let known = new Set<string>();
@@ -216,7 +311,10 @@ function describe(library: Library, specifier: string, name: string, modules: mu
     for (const converts of [false, true]) {
         for (const row of home.functions) {
             if (row.name !== name) continue;
-            const overloads = overloadsOf(row);
+            const local = row.resultPath === `/${home.path.split(".").join("/")}/${row.result}`;
+            const handle: borrow<DocStruct | null> = local ? handleOf(home, row.result) : null;
+            const call = new CallForm("", handle === null ? "" : handle.name, identity.name === "std");
+            const overloads = overloadsOf(row, call);
             if (is<Omission>(overloads)) {
                 if (converts) continue;
                 const first = functionId(specifier, row.signature, "omitted");
@@ -227,19 +325,14 @@ function describe(library: Library, specifier: string, name: string, modules: mu
                 continue;
             }
             if (declared) continue;
+            if (handle !== null) describeHandle(identity, home.path, handle, modules[home.path], reader);
             for (const overload of overloads) {
                 if (overload.converts() !== converts || !known.add(overload.form)) continue;
-                const described = new DescribedFunction(home.path, row, overload, library.identity.version);
-                let link = new NativeLink(described.id, home.path, "", row, new Before(0, false, ""));
-                for (const conversion of overload.conversions) link.conversions.add(conversion);
+                const described = new DescribedFunction(home.path, row, overload, identity.version, false);
+                reader.links.add(linked(described.id, home.path, row, "", overload));
                 if (!modules[home.path].first.has(name)) modules[home.path].first.set(name, described.id);
                 modules[home.path].functions.add(move(described));
-                links.add(move(link));
             }
         }
-    }
-    if (forward && modules[home.path].first.has(name)) {
-        const first = modules[home.path].first[name];
-        modules[specifier].passed.set(freeName(name), first);
     }
 }

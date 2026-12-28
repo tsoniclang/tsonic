@@ -51,28 +51,42 @@ export function describe(reader: mut<Reader>, question: Question, answer: mut<An
 }
 
 function module(row: DescribedModule, answer: mut<Answer>): void {
-    answer.module(row.instance, row.module, row.module, row.content);
-    for (const item of row.functions) declare(item, answer);
+    answer.module(row.instance, row.module, row.module, row.identity.content);
+    for (const entry of row.handles) {
+        const handle = entry.value;
+        const id = handle.link.id;
+        const native = `${row.module}.${handle.link.name}`;
+        answer.type(id, handle.name, native, `export declare class ${handle.name}`);
+        answer.fact(id, "whole", 0, "category", "owner");
+        answer.fact(id, "whole", 0, "release", "platform");
+        for (const item of handle.methods) declare(item, true, answer);
+        for (const left of handle.omissions) leave(left, id, answer);
+    }
+    for (const item of row.functions) declare(item, false, answer);
     for (const given of row.passed) answer.pass(given.key, given.value);
-    for (const left of row.omissions) leave(left, answer);
+    for (const left of row.omissions) leave(left, null, answer);
 }
 
-function leave(row: DescribedOmission, answer: mut<Answer>): void {
-    if (row.apart === null) return answer.omit(row.id, null, row.name, row.reason);
+function leave(row: DescribedOmission, owner: string | null, answer: mut<Answer>): void {
+    if (row.apart === null) return answer.omit(row.id, owner, row.name, row.reason);
     let inputs: OmittedInput[] = [];
     for (let position: uint32 = 0; position < row.apart; position += 1) inputs.add(new OmittedInput([]));
-    answer.omitCall(row.id, null, row.name, inputs, row.reason);
+    answer.omitCall(row.id, owner, row.name, inputs, row.reason);
 }
 
-function declare(row: DescribedFunction, answer: mut<Answer>): void {
-    answer.item(row.id, row.name, row.native, row.text);
+function declare(row: DescribedFunction, method: boolean, answer: mut<Answer>): void {
+    if (method) answer.member(row.id, row.native, row.text);
+    else answer.item(row.id, row.name, row.native, row.text);
     answer.fact(row.id, "whole", 0, "fails", row.fails ? "yes" : "no");
     answer.thread(row.id, "program", 0);
     if (row.condition === null) answer.requires(row.id, "whole", 0, "nothing", null);
     else answer.requires(row.id, "whole", 0, "text", row.condition);
     for (let position: uint32 = 0; position < row.changes.count; position += 1) {
-        answer.fact(row.id, "input", position, "keeps", "no");
-        answer.fact(row.id, "input", position, "escapes", "no");
-        if (row.changes[position]) answer.writes(row.id, "input", position, "replace", row.fails ? "replace" : "none");
+        const receiver = method && position === 0;
+        const subject = receiver ? "receiver" : "input";
+        const index: uint32 = method && !receiver ? position - 1 : position;
+        if (!receiver) answer.fact(row.id, subject, index, "keeps", "no");
+        answer.fact(row.id, subject, index, "escapes", "no");
+        if (row.changes[position]) answer.writes(row.id, subject, index, "replace", row.fails ? "replace" : "none");
     }
 }
