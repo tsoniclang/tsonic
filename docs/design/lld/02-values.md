@@ -19,6 +19,7 @@ Numbers with an id such as J1 are in the [measurements](https://github.com/tsoni
 | emit/operations/growth | index P0 prefix links per body and consume the prepared suffix at Replace | permission to reuse |
 | emit/slots/literal | initial fields of an incomplete object | order of first stores |
 | emit/values/array | an array or a list from its elements, an array with the zero value of its type | |
+| emit/slots/arrays | exact private construction and single ordinary spreads by [§§13–15 and 32](../lowering.md#1315-exact-construction) | storage groups and shared placement |
 | emit/operations/list | the operations of a list ([section 6](#6-lists-and-slices)) | how a list is released |
 | emit/values/slice | a slice of the whole and of a part ([section 6](#6-lists-and-slices)) | the place of an element: `emit/values/place` |
 | emit/values/text | the operations of a text and of a position, and `Join` ([section 7](#7-text-and-positions)) | |
@@ -118,11 +119,11 @@ Measured with Node 26.13.1, each case in a process of its own and the middle one
 
 Use the closed extent in the program as the numeric length of the array. No helper call or expression for the size remains at run time. Check the generated source for this property. The shared cases cover evaluation, fitting and diagnostics. For an extent from a class constant, read the number on the specialized field or signature. No table of constants indexed by class arguments is needed in the output.
 
-**Arrays and lists.** `const a:float16[2]=[1,2]` gives `new Float16Array([1,2])`. Use initialized typed arrays for byte and float16 zeros. Ordinary arrays take their P0 zero. `new int32[2][3]()` gives `Array.from({length:3}, () => [0,0])`, a distinct inner array per row.
+**Arrays and lists.** `const a:float16[2]=[1,2]` gives `new Float16Array([1,2])`. Use initialized typed arrays for byte and float16 zeros. Ordinary arrays take their P0 zero. `new int32[2][3]()` gives an indexed loop building three independent two-element rows by [§33](../lowering.md#33-nested-arrays).
 
 ## 6. Lists and slices
 
-Apply P0 list and array calls. These fragments assume prepared inputs. `Bound`, `Split` and in-call checks keep their separate sites.
+Apply [§§12–15](../lowering.md#12-discarded-results) and [§32](../lowering.md#32-plain-spread) where proved. Otherwise apply P0 list and array calls. These fragments assume prepared inputs. `Bound`, `Split` and in-call checks keep their separate sites.
 
 | Operation | List in an array | List of `uint8` |
 | --- | --- | --- |

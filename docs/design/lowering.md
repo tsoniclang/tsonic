@@ -75,3 +75,23 @@ Use `s.includes(t)` for the sole presence test of a nested find or findLast resu
 ## 20. Pattern test
 
 Evaluate the pattern and text in order and keep them stable. Set `pattern.lastIndex = 0` immediately before every native `pattern.test(text)`, including after a failed search, an early return or reentry. Other searches own their offsets as specified in part 4. Preserve `dgu`, group checks, empty-match advance and the literal replacement callback.
+
+## 12. Discarded results
+
+A native call needs no presence result when the checked call has no result reader, including action reads. Use `set.add(k)`, `xs.pop()` and `xs.splice(i, 1)` directly in that case. Preserve the index check before splice. Keep the ordinary result and its pending end when removing an owner. An empty pop is still allowed. Never discard input evaluations.
+
+## 13–15. Exact construction
+
+Read `storage(program, selection)` once. Ask for the group of the selected loan node of a list slot, then its needs. Unknown retains the general layout. Capacity, removal, a saved view, an incompatible forwarding use or an observable intermediate length prevents a fixed construction. A length change alone gives no proof of a final length.
+
+An exact construction needs a private empty list or a new fixed array followed by a proved complete set of first writes. For an indexed build use a zero initial counter, the shared guard with a fixed upper bound and the same counter incremented once, with no other counter write. One unconditional insertion or write to the corresponding index must occur per round. Exclude early exits, observers, unproved calls, missing indices, foreign aliases and any failure or end that could expose a prefix. No hole may be read. The ordinary representation and its checks apply when any proof is missing.
+
+For a plain list use `new Array(n)` and store at the index. For a completely overwritten fixed array omit the initial fill. Keep bounds and element conversions. Use a `Uint8Array(n)` for exact byte construction. If the general byte handle is needed after completion it must keep its data and logical count. Never expose capacity as a partial length. Preserve growth and outstanding views outside the proved construction.
+
+## 32. Plain spread
+
+Emit `[...xs]` for one complete ordinary array spread into an empty list with identity element copies, no end, no special storage and the standard array iterator. Preserve the sole source evaluation and actual copy point. Keep the part and append operation for subranges, external iterators, ownership work, other contributions and prefix reuse.
+
+## 33. Nested arrays
+
+Allocate each ordinary outer array at its closed extent. Initialize each row by index with a fresh recursively initialized array. No partially filled array escapes. Use an expression with a local loop where construction occurs inside another expression. Keep typed-array initialization and the P0 element zero at the leaves.
