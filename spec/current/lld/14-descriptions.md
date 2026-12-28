@@ -423,7 +423,13 @@ text. Never encode Required with an empty string.
 | Required | Require nonblank authored condition text. Refuse an omitted condition, whitespace or `nothing` with EXTERNAL02 before reachability. A direct native call without a binding retains an unchecked premise. |
 | Stated | Preserve the explicit checked condition, including its exact reader text. A weaker or different replacement fails EXTERNAL02. |
 
-Read `stateRequires` with a separate Required variant. No input or
+When neither side gives a separate condition for an input or receiver,
+the whole-call promise covers it. No extra `nothing` entry is needed for
+each scalar. A stated input condition still requires evidence at that
+position. A whole-call acknowledgement cannot replace it.
+
+Read `stateRequires(..., "required", null)` as Required from a reader.
+A source binding must give the actual condition in words. No input or
 operation with explicit blank text is valid. Publish the resulting
 condition once, after this comparison and before any call. A raw
 acknowledgement at a caller cannot repair an invalid binding.

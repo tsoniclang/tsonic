@@ -1,3 +1,4 @@
+import { AboveMinimum, type Condition, None, Required, Residual, Stated, validEvidence } from "./conditions.js";
 // What a target or the author of a native file states about one declaration. The names here are those of the interface.
 import { numberEnd } from "../base/text/digits.js";
 import { SourceText } from "../platform/text.js";
@@ -136,20 +137,17 @@ export function callTimeNamed(name: string): CallTime | null {
     return calledOverlapping.called(name) ? calledOverlapping : null;
 }
 
-// The smallest number of the type is excluded.
-export class AboveMinimum implements ImplicitlyCopyable {}
-
-// A condition that only the author of the program can check.
-export class Residual implements ImplicitlyCopyable {
-    readonly text: string;
-    constructor(text: string) { this.text = text; }
-}
-
-export type Condition = AboveMinimum | Residual | null;
-
 export class Requires implements ImplicitlyCopyable {
-    readonly condition: Condition;
-    constructor(condition: Condition) { this.condition = condition; }
+    readonly evidence: None | Required | Stated;
+
+    constructor(evidence: None | Required | Stated) { this.evidence = evidence; }
+
+    // A direct raw call has an unchecked premise even if the reader supplied no prose.
+    premise(): Condition {
+        const evidence = this.evidence;
+        if (is<Required>(evidence)) return new Residual("Check the native preconditions");
+        return is<Stated>(evidence) ? evidence.condition : null;
+    }
 }
 
 export class AnyThread implements ImplicitlyCopyable {}
@@ -493,10 +491,14 @@ export function writesNamed(success: string, error: string): Writes | null {
 }
 
 export function requiresNamed(condition: string, text: string | null): Requires | null {
-    if (condition === "text") return text === null || !validLabel(text) ? null : new Requires(new Residual(text));
+    if (condition === "text") {
+        if (text === null) return null;
+        const stated = new Stated(new Residual(text));
+        return validEvidence(stated) ? new Requires(stated) : null;
+    }
     if (text !== null) return null;
-    if (condition === "nothing") return new Requires(null);
-    return condition === "minimum" ? new Requires(new AboveMinimum()) : null;
+    if (condition === "nothing") return new Requires(new None());
+    return condition === "minimum" ? new Requires(new Stated(new AboveMinimum())) : null;
 }
 
 export function threadNamed(place: string, position: uint32): ThreadFact | null {

@@ -1,9 +1,10 @@
+import { AboveMinimum, type Condition } from "./conditions.js";
 // The one contract of an external operation, made from what is stated about it. Every stage reads this and no statement.
 import type { Id } from "../base/identity/id.js";
 import { type borrow, is, move, type ImplicitlyCopyable, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 export { type BoundedInput, boundFresh, boundReceiver, boundExclusiveGuard } from "./facts.js";
-import { AboveMinimum, type BoundedInput, type AllowedValue, type Condition, type Write, Writes } from "./facts.js";
+import { type BoundedInput, type AllowedValue, type Write, Writes } from "./facts.js";
 
 // What becomes of an input: whether the operation keeps it, and whether it gets a copy.
 export class Passing implements ImplicitlyCopyable {

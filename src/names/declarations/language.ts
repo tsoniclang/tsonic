@@ -1,3 +1,4 @@
+import { None } from "../../source/conditions.js";
 import { Id } from "../../base/identity/id.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
@@ -131,7 +132,7 @@ export function stateLanguage(syntax: mut<Syntax>): void {
         if (!stated) {
             let item = new Item("", new ModuleKey("", "", 0), "ast", "ast", new ItemPlace(null, itemWhole));
             item.state(new Statement(subjectWhole, 0, new Fails("fails", false)));
-            item.state(new Statement(subjectWhole, 0, new Requires(null)));
+            item.state(new Statement(subjectWhole, 0, new Requires(new None())));
             item.state(new Statement(subjectWhole, 0, new AnyThread()));
             syntax.items.add(move(item));
             stated = true;

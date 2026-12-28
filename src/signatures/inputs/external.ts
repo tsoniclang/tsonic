@@ -1,3 +1,4 @@
+import { AboveMinimum, None, Required, Residual } from "../../source/conditions.js";
 import { beside } from "../../names/declarations/declaration.js";
 // The contract of an external operation: what is stated about its declaration, and the careful value for everything else.
 import { issueEXTERNAL01, issueEXTERNAL02 } from "../../diagnostics/codes.js";
@@ -7,8 +8,8 @@ import type { Reports } from "../../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { CallRule, CallTiming, OperationPlatform, DeviceOperation, ExternalRules, Failures, ForeignLink, InputRules, OperationRule, OperationSupport, ParameterRule, Passing, PlaceRule } from "../../source/external.js";
-import { AboveMinimum, Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, BoundedInput, boundReceiver, boundExclusiveGuard, ByteCount, ForeignFact, calledDuring, calledForeign,
-    calledLater, calledOverlapping, calledRepeated, CallTime, DeviceFact, Ends, Escapes, Fails, InputThread, Keeps, MarkerFact, FixedValue, NoResultCalls, ofClass, ProgramThread, Reenters, Requires, Residual, RuntimeRole, type Statement, type Subject,
+import { Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, BoundedInput, boundReceiver, boundExclusiveGuard, ByteCount, ForeignFact, calledDuring, calledForeign,
+    calledLater, calledOverlapping, calledRepeated, CallTime, DeviceFact, Ends, Escapes, Fails, InputThread, Keeps, MarkerFact, FixedValue, NoResultCalls, ofClass, ProgramThread, Reenters, Requires, RuntimeRole, type Statement, type Subject,
     subjectInput, subjectReceiver, subjectResult, subjectType,
     slotOperation, subjectWhole, Writes, writesContents, writesNothing, writesWhole } from "../../source/facts.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -97,7 +98,7 @@ class Whole {
             if (!row.subject.same(subjectWhole)) continue;
             if (is<MarkerFact>(fact) && fact.key === "markerSite") {
                 this.fails = false;
-                this.requires = new Requires(null);
+                this.requires = new Requires(new None());
                 this.independent = true;
             }
             if (is<DeviceFact>(fact)) {
@@ -127,7 +128,7 @@ class Whole {
             }
         }
         if (this.requires === null && item.place.start === null) {
-            this.requires = new Requires(new Residual("Check the native preconditions"));
+            this.requires = new Requires(new Required());
         }
     }
 }
@@ -300,7 +301,7 @@ function agrees(types: Types, input: Input, stated: Stated): boolean {
     const out = returned(types, input);
     const lent = access.mutable() || (!access.owned() && !input.plain);
     if (stated.escapes === null ? lent && !out : stated.escapes !== out) return false;
-    if (stated.requires !== null && is<AboveMinimum>(stated.requires.condition) && !input.counts(types)) return false;
+    if (stated.requires !== null && is<AboveMinimum>(stated.requires.premise()) && !input.counts(types)) return false;
     for (let i: uint32 = 0; i < rowCount(stated.values); i += 1) {
         if (!input.has(types, rowAt(stated.values, i))) return false;
     }
@@ -335,7 +336,7 @@ function rule(types: Types, input: Input, stated: owned<Stated>): ParameterRule 
     if (!limit.whole() && (writes.success.whole() || writes.error.whole())) return null;
     if (!input.fails && writes.error.changes()) return null;
     const retained = access.owned() && stated.bound === null && (stated.keeps ?? true) && (stated.accepts === null || !stated.accepts.kernel);
-    const condition = stated.requires === null ? null : stated.requires.condition;
+    const condition = stated.requires === null ? null : stated.requires.premise();
     const called = stated.called(true);
     const every = rowCount(stated.values) === 0;
     const empty = createList<AllowedValue>();
@@ -436,7 +437,7 @@ function foreignSignature(whole: Whole, head: ExternalHead, types: Types, arity:
     const requires = whole.requires;
     return !whole.device && whole.runtime === null && head.owner === null && head.receiver === null && arity === 0
         && !whole.fails && whole.execution === null && whole.close === null && whole.independent !== null && whole.thread === null
-        && !(whole.reenters ?? true) && requires !== null && is<Residual>(requires.condition)
+        && !(whole.reenters ?? true) && requires !== null && is<Residual>(requires.premise())
         && (result.same(kindVoid) || scalar(result)) && types.resultBinding(head.signature).access.value();
 }
 
@@ -471,7 +472,7 @@ function fixedMember(whole: Whole, bindings: Bindings, head: ExternalHead, types
         || !types.resultBinding(signature).access.value()) return false;
     const requires = whole.requires;
     if (whole.fails || (whole.reenters ?? true) || !(whole.independent ?? false) || !(whole.ends ?? true)
-        || requires === null || requires.condition !== null || whole.link.stated()
+        || requires === null || requires.premise() !== null || whole.link.stated()
         || whole.runtime !== null || whole.noResultCalls || whole.device || whole.execution !== null || whole.close !== null) return false;
     for (let i: uint32 = 0; i < item.count(); i += 1) {
         const row = item.at(i);
@@ -484,7 +485,7 @@ function operationEffects(whole: Whole, ends: boolean | null, link: ForeignLink 
     const unsupported: string | null = whole.thread !== null ? "a function that belongs to the thread of an input is not supported yet"
         : whole.independent === null ? "the native declaration does not state a calling thread"
         : whole.requires === null ? "the native declaration does not state its caller obligations" : null;
-    const condition = whole.requires === null ? null : whole.requires.condition;
+    const condition = whole.requires === null ? null : whole.requires.premise();
     const device = whole.device ? new DeviceOperation(whole.role, whole.feature, whole.place, whole.body) : null;
     const support = new OperationSupport(is<Residual>(condition) ? condition.text : null, unsupported, link, whole.fixed);
     const failures = new Failures(whole.fails, whole.execution, whole.close);
@@ -540,7 +541,7 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
     const result = types.resultType(signature);
     const ends = types.open(result) ? whole.ends : !types.kind(result).same(kindNever);
     const arity = typeParameterCount(syntax, node);
-    if (!placed(item, count, arity, head.receiver !== null) || (requires !== null && is<AboveMinimum>(requires.condition))
+    if (!placed(item, count, arity, head.receiver !== null) || (requires !== null && is<AboveMinimum>(requires.premise()))
         || (whole.link.stated() && (link === null || !foreignSignature(whole, head, types, arity)))
         || !boundedSignature(bindings, types, head, item, reports)
         || !fixedMember(whole, bindings, head, types, item)
@@ -556,7 +557,7 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
         const plain = supportsCopy(types, type, implicitCopy, reports, site);
         if (reports.stopped()) return null;
         const input = new Input(signature, slot, types.parameterAccess(signature, slot), whole.fails, plain);
-        const accepted = acceptsInput(types, input, item, whole, requires !== null && is<Residual>(requires.condition));
+        const accepted = acceptsInput(types, input, item, whole, requires !== null && is<Residual>(requires.premise()));
         if (accepted === null) {
             const parameter = syntax.child(node, list.first + slot);
             if (!reports.report(Finding.plain(issueEXTERNAL02, syntax.span(parameter), site))) return null;

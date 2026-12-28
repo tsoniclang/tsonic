@@ -391,9 +391,11 @@ test("a binding keeps the reader identity and checks the provider before use", (
     }
     check(input(count));
     const unknown = {thread: undefined, requires: undefined};
-    check(input(count, unknown));
-    check(input(count.replace("binds:", "fails:false, binds:"), unknown));
-    const direct = count.replace("return count()", "return provider()");
+    check(input(count, unknown), "EXTERNAL02");
+    check(input(count.replace("binds:", "fails:false, binds:"), unknown), "EXTERNAL02");
+    check(input(count.replace("binds:", "fails:false, binds:"), {thread:undefined}));
+    const direct = `import { size as provider } from "./x.rs";
+        export function read():uint32 { return provider(); }`;
     check(input(direct, unknown), "LINK10");
     check(input(direct, {thread:undefined}), "LINK10");
     check(input(direct, {requires:undefined}), "LINK10");
@@ -406,6 +408,57 @@ test("a binding keeps the reader identity and checks the provider before use", (
     check(input(count.replace("binds:", 'runtime:"failure.host", binds:')), "EXTERNAL02");
     check(input(count.replace("binds:provider", 'binds:"provider"')), "ATTR03");
     contract('function local():void {} attr(native({binds:local, thread:"any",requires:"nothing"})); declare function other():void;', "EXTERNAL02");
+});
+
+test("raw reader evidence is distinct from absence, unknown facts and an exact condition", () => {
+    function example(reader, authored, call = "") {
+        const binding = authored === null ? "" : `attr(native({binds:provider, thread:"any"${authored}}));
+            export declare function count():uint32;`;
+        const project = begin(`import { size as provider } from "./x.rs"; ${binding} ${call}`, ["lang:all"]);
+        api.nativeEnding(project, ".rs");
+        api.mapModule(project, "app", "./x.rs", "native", "m");
+        describe(api, project, {instance:"native", module:"m", native:"x.rs", content:"1", items:[
+            {id:"size", name:"size", text:"export declare function size():uint32;", facts:{thread:"any",requires:reader}},
+        ]});
+        return project;
+    }
+    const text = ',requires:{text:"Hold the lock"}';
+    const nothing = ',requires:"nothing"';
+    const use = "export function run():uint32 { return count(); }";
+    check(example("nothing", nothing, use));
+    check(example("nothing", text, use), "UNSAFE01");
+    check(example("required", text));
+    check(example("required", text, use), "UNSAFE01");
+    check(example("required", null, use.replace("count()", "provider()")), "UNSAFE01");
+    for (const missing of ["", nothing, ',requires:{text:""}', ',requires:{text:"   "}', ',requires:{text:"　"}']) {
+        check(example("required", missing), "EXTERNAL02");
+    }
+    check(example(undefined, nothing), "EXTERNAL02");
+    check(example(undefined, "", use), "UNSAFE01");
+    check(example({text:"Hold the lock"}, text));
+    check(example({text:"Hold the lock"}, text.replace("lock", "key")), "EXTERNAL02");
+    check(example({text:"Hold the lock"}, ""), "EXTERNAL02");
+    assert.equal(api.checkSource(example({text:"  "}, text)).issue?.code, "IN10");
+});
+
+test("only the matching input can discharge reader evidence, even in an unused binding", () => {
+    function example(input, reader) {
+        const project = begin(`import { consume as provider } from "./x.rs";
+            attr(native({binds:provider,thread:"any",requires:"nothing"}),{${input}:native({requires:{text:"in range"}})});
+            export declare function put(a:int32,b:int32):void;`, ["lang:all"]);
+        api.nativeEnding(project, ".rs");
+        api.mapModule(project, "app", "./x.rs", "native", "m");
+        describe(api, project, {instance:"native", module:"m", native:"x.rs", content:"1", items:[
+            {id:"consume", name:"consume", text:"export declare function consume(a:int32,b:int32):void;",
+             facts:{thread:"any", requires:"nothing", inputs:[{}, {requires:reader}]}},
+        ]});
+        return project;
+    }
+    check(example("b", "required"));
+    check(example("a", "required"), "EXTERNAL02");
+    check(example("b", {text:"in range"}));
+    check(example("b", {text:"aligned"}), "EXTERNAL02");
+    check(example("b", "minimum"), "EXTERNAL02");
 });
 
 test("a free declaration may select a public static native provider", () => {

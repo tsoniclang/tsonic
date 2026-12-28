@@ -126,7 +126,7 @@ IN10 text native.ts
 
 | Function | States |
 | --- | --- |
-| `stateRequires(project, id, subject, position, condition, text)` | What the caller has to make sure of: `"nothing"`, `"minimum"` if the smallest number of the type is not allowed, or `"text"` with a text. It has to be stated for the whole. |
+| `stateRequires(project, id, subject, position, condition, text)` | What the caller has to make sure of: `"nothing"`, `"minimum"` to exclude the smallest number, `"required"` with null for an unchecked reader obligation, or `"text"` with nonblank text. It has to be stated for the whole. |
 | `stateThread(project, id, place, position)` | Where it can be called: `"any"`, or `"program"` for the thread of the program. It has to be stated. |
 | `stateFact(project, id, subject, position, fact, value)` | For the whole: `fails`, `ends`, `reenters`. For an input: `keeps`, `escapes`, `accepts`. For the receiver: `escapes`. For a class: `category`, `release` (of an owner), `identity`, `sendable`, `shareable`. For a type parameter: `takes`. |
 | `stateWrites(project, id, subject, position, success, error)` | What happens to a `mut` input after success and after an error: `"none"`, `"contents"` or `"replace"` |

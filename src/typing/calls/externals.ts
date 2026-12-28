@@ -1,3 +1,4 @@
+import { type Condition, Residual } from "../../source/conditions.js";
 import type { IdList } from "../../base/identity/list.js";
 import { ungroup } from "../../names/modules/resolution.js";
 import { issueEXTERNAL03, issueLINK10, issueUNSAFE01, issueUNSAFE02, issueUNSAFE03 } from "../../diagnostics/codes.js";
@@ -10,7 +11,7 @@ import { Family } from "../../names/declarations/symbol.js";
 import { type borrow, Error, is, type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendText, createText, finishText, type TextPieces } from "../../platform/unicode.js";
 import type { ExternalRules, ParameterRule } from "../../source/external.js";
-import { AllowedText, AllowedTruth, type AllowedValue, type Condition, Residual } from "../../source/facts.js";
+import { AllowedText, AllowedTruth, type AllowedValue } from "../../source/facts.js";
 import type { Span } from "../../source/span.js";
 import { Arrow, Call, Construct, Index } from "../../syntax/nodes/expression.js";
 import { Parameter } from "../../syntax/nodes/declaration.js";

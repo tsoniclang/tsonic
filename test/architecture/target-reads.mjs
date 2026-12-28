@@ -105,7 +105,7 @@ allow("core/operations/machine", `MachineTarget MachineOp ReplaceValue
     ErrorAction ErrorActionKind Error NativeError`);
 allow("types/rows/carrier", "Carrier CarrierKind Block UnsafeCell Word");
 allow("program/rows/driver", "Driver");
-allow("source/conditions", "ConditionEvidence Unknown None Required Stated");
+allow("source/conditions", "ConditionEvidence Unknown None Required Stated AboveMinimum Residual Condition");
 allow("core/operations/call", `SlotTarget ValueTarget BuiltInTarget Target bodyOfTarget externalOfTarget Call elementUse`);
 allow("core/bodies/function", `ordinaryForm taskForm sequenceForm asyncSequenceForm Application Instance Closure BodyForm`);
 allow("program/rows/boundary", `Overload External ModuleConstant ExportedAlias Entry Module Site`);
@@ -158,7 +158,7 @@ allow("source/span", "Span");
 allow("source/external", "BoundedInput boundFresh boundReceiver boundExclusiveGuard ExternalUse ParameterRule Effects Passing CallRule DeviceClass DeviceOperation ForeignLink OperationSupport OperationRule PlaceRule InputRules RulesId ExternalRules");
 allow("source/facts", `Write writesNothing writesContents writesWhole Subject subjectWhole subjectReceiver subjectInput subjectType
     subjectResult Fails Ends Reenters Keeps Escapes Accepts Writes CallTime calledNever calledDuring calledLater calledRepeated
-    calledForeign calledOverlapping AboveMinimum Residual Condition Requires AnyThread ProgramThread InputThread ThreadFact Category
+    calledForeign calledOverlapping Requires AnyThread ProgramThread InputThread ThreadFact Category
     categoryValue categoryOwner categoryHandle Identity Equality Crossing Released Takes ClassFact AllowedText AllowedNumber AllowedTruth
     AllowedValue DeviceFact AttributePlace attrFunction attrClass attrRecord attrMethod attrField attrConstructor attrParameter MarkerFact Fact`);
 allow("core/operations/control", "Item Element Entry Scalar Produce");

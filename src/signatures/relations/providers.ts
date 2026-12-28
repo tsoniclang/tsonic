@@ -1,5 +1,6 @@
+import { coversCondition } from "../../source/conditions.js";
 import type { Item, Items } from "../../source/items.js";
-import { Fails, InputThread, ProgramThread, Keeps, Writes, Reenters, subjectReceiver, subjectWhole } from "../../source/facts.js";
+import { Fails, InputThread, ProgramThread, Keeps, Writes, Reenters, subjectInput, subjectReceiver, subjectWhole } from "../../source/facts.js";
 import { Member } from "../../syntax/nodes/expression.js";
 // Resolve the provider separately from the source contract. Resolve class identities before
 // comparing any member or function, including one declared earlier than its result class.
@@ -12,7 +13,7 @@ import { ClassValue, Family } from "../../names/declarations/symbol.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 import type { ExternalRules, ParameterRule } from "../../source/external.js";
-import { AboveMinimum, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, Residual, type Write } from "../../source/facts.js";
+import { AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, type Write } from "../../source/facts.js";
 import { Constructor, Routine } from "../../syntax/nodes/declaration.js";
 import { externalClass } from "../../syntax/nodes/production.js";
 import type { Headers } from "../contracts/completed.js";
@@ -45,10 +46,6 @@ function sameValue(first: AllowedValue | null, second: AllowedValue | null): boo
 }
 
 function safeInput(source: ParameterRule, native: ParameterRule): boolean {
-    const need = native.condition;
-    const have = source.condition;
-    if (is<AboveMinimum>(need) && !is<AboveMinimum>(have)) return false;
-    if (is<Residual>(need) && (!is<Residual>(have) || need.text !== have.text)) return false;
     if (native.plain !== source.plain) return false;
     if (native.byteCount === null ? source.byteCount !== null : source.byteCount === null || native.byteCount !== source.byteCount) return false;
     const limit = native.bound;
@@ -110,14 +107,16 @@ function safe(source: ExternalRules, native: ExternalRules, author: Item, reader
     const need = native.effects;
     const have = source.effects;
     if (have.runtime !== null || have.foreign !== null || have.device !== null || have.fixed) return false;
-    if (need.condition !== null && (have.condition === null || need.condition !== have.condition)) return false;
+    if (!coversCondition(author.safety(subjectWhole, 0), reader.safety(subjectWhole, 0))) return false;
     if (!(have.ends ?? true) && (need.ends ?? true)) return false;
     if (source.parameterCount() !== native.parameterCount()) return false;
     if (!stated(source, author, reader)) return false;
     if (source.receiver === null || native.receiver === null) {
         if (source.receiver !== null || native.receiver !== null) return false;
-    } else if (!safeInput(source.receiver, native.receiver)) return false;
+    } else if (!coversCondition(author.safety(subjectReceiver, 0), reader.safety(subjectReceiver, 0))
+        || !safeInput(source.receiver, native.receiver)) return false;
     for (let i: uint32 = 0; i < source.parameterCount(); i += 1) {
+        if (!coversCondition(author.safety(subjectInput, i), reader.safety(subjectInput, i))) return false;
         if (!safeInput(source.parameter(i), native.parameter(i))) return false;
     }
     return true;

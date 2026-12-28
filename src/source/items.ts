@@ -1,3 +1,4 @@
+import { type ConditionEvidence, Residual, Unknown } from "./conditions.js";
 // The ids of a project: what a target describes, what it has left out, and the functions of a file that have statements.
 import { PairIndex } from "../base/identity/pair-index.js";
 import { TextIndex } from "../base/text/text-index.js";
@@ -5,7 +6,7 @@ import { Uint32Vector } from "../base/identity/uint32-vector.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../platform/list.js";
 import { appendText, createText, finishText } from "../platform/unicode.js";
-import { type AllowedValue, fits, MarkerFact, Requires, Residual, subjectReceiver, subjectWhole, sameKind, type Statement } from "./facts.js";
+import { type AllowedValue, fits, MarkerFact, Requires, type Subject, subjectReceiver, subjectWhole, sameKind, type Statement } from "./facts.js";
 import type { ModuleKey } from "./project.js";
 
 // How a declaration stands in the text of its module.
@@ -51,6 +52,15 @@ export class Item {
     count(): uint32 { return rowCount(this.statements); }
     at(position: uint32): borrow<Statement, this> { return rowAt(this.statements, position); }
 
+    safety(subject: Subject, position: uint32): ConditionEvidence {
+        for (let i: uint32 = 0; i < this.count(); i += 1) {
+            const statement = this.at(i);
+            const fact = statement.fact;
+            if (statement.position === position && statement.subject.same(subject) && is<Requires>(fact)) return fact.evidence;
+        }
+        return new Unknown();
+    }
+
     marker(): boolean { return this.count() !== 0 && is<MarkerFact>(this.at(0).fact); }
 
     // The only rule that the author can give to a function with a checked body.
@@ -59,7 +69,7 @@ export class Item {
         const row = this.at(0);
         const rule = row.fact;
         if (!row.subject.same(subjectWhole) || !is<Requires>(rule)) return null;
-        const condition = rule.condition;
+        const condition = rule.premise();
         return is<Residual>(condition) ? condition.text : null;
     }
 

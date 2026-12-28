@@ -1,5 +1,5 @@
 // Read authored evidence into the same typed statements as the platform reader.
-import { issueATTR03 } from "../../diagnostics/codes.js";
+import { issueATTR03, issueEXTERNAL02 } from "../../diagnostics/codes.js";
 import { chargeHeaders } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -56,11 +56,6 @@ function one(syntax: Syntax, node: NodeId, key: string): NodeId | null {
 function scalar(syntax: Syntax, key: string, site: NodeId): Fact | null {
     const text = stringAt(syntax, site);
     if (key === "sendable" || key === "shareable" || key === "markerSite" || key === "markerNamed" || key === "markerRepeatable") return null;
-    if (key === "requires") {
-        const residual = one(syntax, site, "text");
-        if (residual !== null) return requiresNamed("text", stringAt(syntax, residual));
-        return text === null ? null : requiresNamed(text, null);
-    }
     if (key === "thread") {
         const input = one(syntax, site, "input");
         if (input === null) return text === null || text === "input" ? null : threadNamed(text, 0);
@@ -169,6 +164,17 @@ export class Evidence {
         }
         if (key === "writes" || key === "values" || key === "calls" || key === "types" || key === "result") return this.list(part, key, site);
         if (!whole && (key === "binds" || key === "receiver")) return this.refuse(site);
+        if (key === "requires") {
+            const residual = one(this.syntax, site, "text");
+            const text = stringAt(this.syntax, residual ?? site);
+            if (text === null) return this.refuse(site);
+            const fact = residual === null ? requiresNamed(text, null) : requiresNamed("text", text);
+            if (residual !== null && fact === null) {
+                this.reports.report(Finding.plain(issueEXTERNAL02, this.syntax.span(residual), null));
+                return false;
+            }
+            return this.add(part, site, fact);
+        }
         const fact = scalar(this.syntax, key, site);
         return this.add(part, site, fact);
     }

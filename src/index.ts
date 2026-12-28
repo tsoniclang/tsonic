@@ -1,3 +1,4 @@
+import { Required } from "./source/conditions.js";
 // Everything that JavaScript can call. A project is written from top to bottom: a function that adds to a module or to a
 // description adds to the last one. A statement names its declaration by id, so its order does not matter.
 import { Diagnostics } from "./diagnostics/diagnostics.js";
@@ -14,7 +15,7 @@ import { Check } from "./public/check.js";
 import { type EntryRow, entryRows, type ModuleRow, moduleRows } from "./public/program.js";
 import { Wanted } from "./public/wanted.js";
 import { Route } from "./source/catalog.js";
-import { AllowedNumber, AllowedText, AllowedTruth, callTimeNamed, type Fact, factNamed, requiresNamed, Statement, type Subject,
+import { AllowedNumber, AllowedText, AllowedTruth, callTimeNamed, type Fact, factNamed, Requires, requiresNamed, Statement, type Subject,
     subjectInput, subjectNamed, subjectWhole, threadNamed, writesNamed } from "./source/facts.js";
 import { AnalysisLimits, EvaluationLimits, SourceLimits } from "./source/limits.js";
 import { libraryReservation, ModuleKey, SourcePaths } from "./source/project.js";
@@ -205,7 +206,8 @@ export function stateCalls(project: mut<SourceProject>, id: string, subject: str
 
 export function stateRequires(project: mut<SourceProject>, id: string, subject: string, position: uint32, condition: string,
     text: string | null): void {
-    state(project, id, "requires", stated(subjectNamed(subject), position, requiresNamed(condition, text)));
+    const rule = condition === "required" && text === null ? new Requires(new Required()) : requiresNamed(condition, text);
+    state(project, id, "requires", stated(subjectNamed(subject), position, rule));
 }
 
 export function stateThread(project: mut<SourceProject>, id: string, place: string, position: uint32): void {
