@@ -2,113 +2,49 @@
 
 The installed packages `@tsonic/node-native` and `@tsonic/globals-native` provide `node:` and `js:`. Section 8 covers the common JSON package. This is the implementation plan. The common contract is [part 16](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/16-our-libraries.md) of the specification and the scope of [node-js](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md) and [globals-js](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md).
 
-The comparison below records the candidate crates. The providers’ Cargo manifests and the feature table in section 2 identify the selected dependencies.
+The crate comparisons in sections 3 and 4 describe candidate implementations.
+The manifests in section 2 identify the dependencies used by an installation.
 
 ## 1. What exists
 
-The following numbers are planning measurements of the Mojo sources.
-Refresh the inventory from a pinned revision before each port. The
-scope, exported signatures and common clients determine completeness.
-The shared resolver finds `js:globals` in `@tsonic/globals-native/src/globals.ts`.
-That module re-exports operations from the modules that define them.
-Keep the exclusions of each reference scope, including engine-specific
-APIs and internals. A missing provider gives LINK07. A missing export
-has the ordinary import diagnostic. Record each real platform restriction
-in the provider scope with a reason. Missing implementation is unfinished
-work. Neither omission nor a new target-specific overload can close it.
-
-
-| Package for Mojo | Tsonic | Files with external functions | Native |
-| --- | ---: | ---: | ---: |
-| `node-mojo` | 216 files, 25,882 lines | 45 | 111 files, 12,909 lines |
-| `globals-mojo` | 124 files, 13,475 lines | 42 | 70 files, 6,948 lines |
-
-- **Use the portable Tsonic sources of the native target.** On JavaScript many modules pass on to Node. In the packages for Mojo HTTP/1, WebSocket, streams, URL, `fetch`, the events and the options are written in Tsonic, and only the system and the C libraries are native.
-- **253 files in the baseline have no external function** and nothing of Mojo in them. They are taken by commit and checked byte for byte with `take-form.mjs`, as today between the other packages.
-- **87 files** declare functions that a native file implements. These declarations and their rules are the boundary. If the functions in Rust keep it, the files are taken as well. A file is changed only where the declaration has the form of Mojo.
-- **71 files are the same in both packages for Mojo**, 32 in Tsonic, 30 native ones and 9 with rules: network, URL, clocks, encodings, output, ICU. They belong to `globals-mojo`. Rust has the same rule: they belong to `globals-rust`, and `node-rust` has a copy that a test compares. A dependency between the crates would not replace this, because a native file belongs to the module that declares it.
-- **The tests** are common: the signatures, 120 clients for `js:`, the clients for `node:`, and the comparison with Node.
-
-So the work is the native part. For Mojo it has 16,118 lines if the shared files are counted once.
+The shared resolver maps each public module to the source selected by
+the installed package. For example, `js:console` is the console module
+of `@tsonic/globals-native`. Check exported signatures and run the common
+clients on each target. Respect the exclusions and platform restrictions
+documented by the owner of the module. An absent provider gives LINK07.
+A missing export has the ordinary import diagnostic.
 
 ## 2. The crate of a library
 
-Each native package under node_modules/@tsonic/ declares @tsonic/rust
-as a peer at the same version and uses the sibling path in its Cargo.toml.
+Install the packages from a single version of the libraries. The
+application lists its imported packages as direct dependencies. Each
+package supplies its own `package.json`, `tsonic.json` and `src`.
+
+| Package | Module prefix | Implementation |
+| --- | --- | --- |
+| `@tsonic/common` | `common:` | Shared Tsonic algorithms and contracts |
+| `@tsonic/globals-native` | `js:` | Tsonic modules for native targets |
+| `@tsonic/node-native` | `node:` | Tsonic modules for native targets |
+| `@tsonic/platform-rust` | `platform:` | Tsonic declarations and the `platform_rust` crate |
+
+Use one installed instance of the runtime under `@tsonic/rust/runtime`.
+The Rust platform crate uses `src/native.rs` as its library root. The
+command and its shutdown clients use these Cargo dependencies.
 
     [dependencies]
-    tsonic_runtime = { path = "../rust/runtime" }
+    tsonic_runtime = { path = "node_modules/@tsonic/rust/runtime" }
+    platform_rust = { path = "node_modules/@tsonic/platform-rust" }
+    libc = "0.2"
 
-Check that all paths resolve to the same runtime as the application.
-An incompatible nested installation needs a single compatible peer.
-The reader reports RUST_LINK with the conflicting paths. No Tsonic
-crate is published to a Cargo registry.
+Use `cargo generate-lockfile --offline` with a prepared cache, then
+`cargo build --offline --locked`. The native command also needs the
+inspection dependencies in `scripts/native-command.mjs`. Part 6 of the
+[design](design/lld/06-libraries.md#8-native-files) specifies explicit
+imports and linkage. RUST_LINK identifies a missing or mismatched path.
 
-Example layout
-
-
-    node_modules/@tsonic/node-rust/
-      package.json      npm identity, dependencies and shipped files
-      Cargo.toml        [lib] path = "src/native.rs"; include = ["src", "tsonic.json"]
-      tsonic.json       "name": "node:"
-      src/native.rs     one line for each native file
-      src/fs.ts, src/fs.rs, …
-
-Keep `[package].include` separate from `[lib].path` in Cargo. Ship the
-license too. Use the same tree in `globals-rust` with `"name": "js:"`.
-An application declares Tsonic dependencies in package.json and adds native crates by path, for example `cargo add --path node_modules/@tsonic/node-rust`. Each package
-resolves its own dependencies. The command and backend have no list of
-their names.
-
-**File plan.** Use the module list in sections 5 and 6 and the relative
-`src/**/*.ts` paths of the corresponding native reference package.
-Preserve forms and internal paths, including submodules such as
-`fs/promises.ts`. Import native operations through their explicit
-Rust path. The implementation can use private modules. Export the
-imported module from the crate and ship its exact source and locked
-dependencies. See [part 6](design/lld/06-libraries.md#8-native-files).
-Reuse Tsonic files from an identified revision. Compare shared source
-and rule copies in `scripts/take-form.mjs`. No copied native code has a
-second authority.
-
-| Files in each package | Purpose |
-| --- | --- |
-| `src/native.rs` | Public modules of the crate, conditional only on whole-file features. |
-| `src/system/{error,clock,output,icu}.rs` | Error conversion, monotonic clock, locked writes and ICU symbol lookup. |
-| `src/network/{socket,resolve,secure}.rs` | Nonblocking descriptors, host lookup and TLS, shared where declarations agree. |
-| `src/system/{watch,child,terminal}.rs` in `node-rust` | File events, process completion and terminal state, each with host-specific sections. |
-| `scripts/{take-form,check-scope}.mjs` | Source provenance and reference exports against the package. |
-| `test/{contract,clients,native}/run.test.mjs` | Signatures, common cases and native-only tests, respectively. |
-| `docs/{scope,design}.md` | Platform restrictions and links to module contracts. |
-
-Split a long module into files by responsibility under its own subject,
-preserving its public entry and imports. Apply the limits of part 1 to
-every authored file and folder. Shared part 13 requires 28
-distinct public root files for the present `node:` scope alone. One public entry per module name is exempt from the 20-unit count. Internal modules count normally.
-
-**Cargo features.** Both providers have an empty default feature set.
-Choose the features needed by the reached native files. For example,
-an application using all three Node facilities and URL conversion in
-the JavaScript globals package adds these path dependencies.
-
-    cargo add --path node_modules/@tsonic/node-rust --features url,util,readline
-    cargo add --path node_modules/@tsonic/globals-rust --features url
-
-| Provider | Features | Dependencies or implied features |
-| --- | --- | --- |
-| Both | `url` | IDNA host conversion for `node:url` and `js:url` |
-| Node | `util`, `readline` | Legacy decoding needs encoding_rs. Readline also needs unicode-width. |
-| Both | `sockets`, `tls` | socket2, plus OpenSSL for TLS |
-| Both | `crypto` | OpenSSL and zeroize |
-| Node | `net`, `dgram`, `dns` | TLS for net, sockets for datagrams, sockets and c-ares for DNS |
-| Node | `http`, `https`, `http2` | HTTP includes TLS and httpdate. HTTPS adds crypto. HTTP/2 uses `cc` to build the packaged nghttp2 1.72.0 sources. Run `npm run prepare:http2` first for a source checkout. |
-| Node | `zlib`, `worker_threads` | libz-sys, brotli and zstd-safe for compression, rustix for workers |
-| Globals | `compression`, `intl` | libz-sys and brotli-decompressor for compression, libloading for Intl |
-| Globals | `fetch`, `websocket` | Both enable url, tls and crypto. Fetch also enables compression. |
-
-The reader checks the selected modules against the crate root's feature
-conditions. RUST_LINK lists missing features and a Cargo command that
-preserves the local path ([part 6](design/lld/06-libraries.md#8-native-files)).
+Preserve the import paths of public modules and submodules such as
+`node:fs/promises`. One public entry file per module is exempt from
+the limit of 20 units per folder. Internal helpers count toward it.
 
 ## 3. The loop
 
@@ -171,50 +107,21 @@ No exported name may silently require Linux.
 3. `c-ares`: its callback and `ares_process_fd` with descriptors of our poller, and closing a query.
 4. The time to build with all features. OpenSSL is taken from the system, the C sources of nghttp2, zstd and c-ares are compiled.
 
-## 5. `globals-rust`
+## 5. JavaScript modules on native targets
 
-"Tsonic" has the lines in the package for Mojo. "Ext." is the number of files with external functions.
+`@tsonic/globals-native` supplies the `js:` modules. Import the operation
+at its source, for example `import { URL } from "js:url"`. Text, URL,
+streams and events share their implementation across native targets.
+The package selects platform operations through its declared imports.
 
-| Module | Tsonic | Ext. | Mojo, native | Tsonic part | Native part in Rust |
-| --- | ---: | ---: | ---: | --- | --- |
-| `abort`, `uri`, `base64`, `clone`, `globals` | 478 | 0 | | as it is | |
-| `events`, `subscriptions` | 361 | 2 | 41 | as it is | the way of an error to `unhandled` |
-| `timers`, `performance` | 382 | 2 | 362 | as it is | `sleep`, `interrupt` of the runtime; `Instant` |
-| `math`, `number` | 139 | 2 | 198 | as it is | methods of `f64` and `f32`, public parsing and tie rules of §8 |
-| `date` | 535 | 1 | 107 | as it is | libc: `localtime_r`; ICU for names of zones |
-| `console` | 130 | 1 | 182 | as it is | `std::io`, one lock for each stream |
-| `text` | 389 | 2 | 233 | as it is | bytes and texts of the runtime, base64, the calendar |
-| `url` | 1,361 | 1 | 82 | as it is | ICU: names of hosts in other scripts |
-| `streams` | 1,429 | 2 | 381 | as it is | `libz-sys`, `brotli` |
-| `network` | 2,009 | 6 | 1,787 | HTTP/1 as it is; the declarations of TLS and contexts are looked at again | `socket2`, `openssl` |
-| `fetch`, `websocket` | 2,609 | 4 | 85 | as it is | small files |
-| `crypto` | 1,411 | 6 | 1,532 | as it is; handles of keys may change | `openssl` |
-| `intl` | 2,242 | 13 | 1,718 | as it is | ICU4C |
-| `system` | | | 239 | | shared: error texts, protected writes, opening libraries |
+## 6. Node modules on native targets
 
-## 6. `node-rust`
-
-| Module | Tsonic | Ext. | Mojo, native | Tsonic part | Native part in Rust |
-| --- | ---: | ---: | ---: | --- | --- |
-| `path`, `querystring`, `assert`, `tty` | 1,778 | 0 | | as it is | |
-| `url`, `text`, `intl`, `streams`, `performance` | 2,358 | 5 | 1,352 | as it is, shared with `globals-rust` for the most part | shared; the shared parameters of `URL` |
-| `buffer`, `string_decoder` | 113 | 2 | 293 | as it is | slices of bytes |
-| `util`, `console` | 1,569 | 2 | 151 | as it is | decoder with ICU; one state for each thread |
-| `events`, `timers`, `perf_hooks` | 1,307 | 7 | 991 | as it is | hooks and signals of the runtime, `Waker`, times |
-| `system`, `process`, `os` | 1,302 | 4 | 1,591 | as it is | `std::env`, `std::fs` for `/proc`, libc |
-| `fs` | 1,211 | 5 | 1,418 | as it is; Mojo has handles for files that `std::fs::File` replaces | `std::fs`, libc, the pool |
-| `stream`, `readline` | 2,974 | 3 | 814 | as it is | reads and writes of descriptors; terminal and width of characters with libc |
-| `child_process` | 871 | 1 | 468 | as it is | `std::process`, pidfd |
-| `worker_threads` | 805 | 1 | 495 | as it is | `UnixStream::pair`, libc for descriptors in messages |
-| `network`, `net`, `dgram` | 3,920 | 7 | 1,811 | as it is, `network` shared | `socket2` |
-| `dns` | 967 | 1 | 517 | as it is; the declarations of records are looked at again | `c-ares`, `getaddrinfo` |
-| `crypto` | 658 | 1 | 1,666 | as it is; 70 external functions, handles may change | `openssl` |
-| `tls`, `https` | 1,254 | 2 | 272 | as it is | `openssl` |
-| `http` | 2,302 | 2 | 89 | as it is | the clock and the pool of connections |
-| `http2` | 1,830 | 1 | 455 | as it is | nghttp2 from source |
-| `zlib` | 663 | 1 | 515 | as it is | `libz-sys`, `brotli`, `zstd-safe` |
-
-Rust needs less text than Mojo for files, processes, handles and lists of bytes, and about the same for TLS, keys and ICU. We expect 12,000 to 15,000 lines for the native part of both, the shared files counted once.
+`@tsonic/node-native` supplies the `node:` modules. For example
+`node:url` uses `URL` from `js:url` for its conversions. Import
+`URL` from that same module when constructing one. Use `node:path`
+for path operations and `node:fs` or `node:fs/promises` for files.
+A test installation needs matching versions of the globals, common and
+platform packages to check all these paths together.
 
 ## 7. Order
 

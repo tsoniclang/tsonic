@@ -61,9 +61,14 @@ function standard() {
 }
 
 const mit = read(new URL("../LICENSE", import.meta.url));
-const provider = JSON.parse(read(join(dirname(lock), "node_modules/@tsonic/node-rust/package.json")));
-if (provider.name !== "@tsonic/node-rust" || provider.license !== "MIT") throw Error("Review node-rust license");
-const local = new Set(["tsonic-rust", "tsonic_runtime", "node-rust"]);
+const command = JSON.parse(read(join(dirname(lock), "package.json")));
+for (const [name, version] of Object.entries(command.dependencies)) {
+    const provider = JSON.parse(read(join(dirname(lock), "node_modules", name, "package.json")));
+    if (provider.name !== name || provider.version !== version || provider.license !== "MIT") {
+        throw Error("Review package identity or license of " + name);
+    }
+}
+const local = new Set(["tsonic-rust", "tsonic_runtime", "platform_rust"]);
 const locked = read(lock);
 const notices = [
     "Tsonic native Rust compiler", "Cargo.lock SHA-256 " + digest(locked),
@@ -85,7 +90,7 @@ for (const { name, version, source, checksum } of parsed.package) {
 }
 if (local.size) throw Error("Missing compiler packages " + [...local].join(", "));
 const license = [
-    "Tsonic Rust compiler, runtime and node-rust provider", mit,
+    "Tsonic Rust compiler, runtime and native library packages", mit,
     "The shared compiler has its own MIT license in NOTICE-frontend.md.",
     "See NOTICE-rust.txt for the Rust standard library and dependency terms.",
 ];

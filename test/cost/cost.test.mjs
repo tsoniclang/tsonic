@@ -52,15 +52,7 @@ const sharedCost = name => readFileSync(new URL("../test/cost/" + name, import.m
 
 function clock(source) {
     const declaration = sharedCost("clock.ts");
-    const { tick } = JSON.parse(sharedCost("clock.rules.json"));
-    assert.deepEqual(tick, { fails: false, reenters: false, thread: "any", requires: "nothing", inputs: [] });
     api.addModule(source, "project", "clock.ts", Buffer.from(declaration));
-    api.nameItems(source, "project", "clock.ts", declaration);
-    api.nameItem(source, "tick", "clock#tick");
-    api.stateFact(source, "clock#tick", "whole", 0, "fails", "no");
-    api.stateFact(source, "clock#tick", "whole", 0, "reenters", "no");
-    api.stateRequires(source, "clock#tick", "whole", 0, "nothing", null);
-    api.stateThread(source, "clock#tick", "any", 0);
 }
 
 function compile(group, selected) {

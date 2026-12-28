@@ -10,6 +10,9 @@ import { installProvider } from "../../scripts/native-command.mjs";
 import { executable, commandResult, commandsForInputs } from "./cli.mjs";
 import { application, documentation, version } from "../../libraries/tool.mjs";
 
+const markers = 'import { attr, native } from "lang:attributes";\n';
+const plain = 'attr(native({ thread: "any", requires: "nothing", fails: false, reenters: false }));\n';
+
 function project(folder, library = false) {
     function write(path, text) {
         const file = join(folder, path);
@@ -101,10 +104,10 @@ test("an installed package accepts a detached future but refuses one capturing i
     write(root + "Cargo.toml", '[package]\nname="reader-math"\nversion="1.2.3"\nedition="2024"\n[lib]\npath="src/native.rs"');
     write("Cargo.toml", readFileSync(join(app, "Cargo.toml"), "utf8").replace('path="math"', 'path="node_modules/provider"'));
     write(root + "src/native.rs", "pub mod left; pub mod right;");
+    const future = (name, fails) => markers + `attr(native({ fails: ${fails}, thread: "program", requires: "nothing", reenters: false }));
+export declare function ${name}(text: string): Task<void>;`;
     for (const name of ["left", "right"]) {
-        write(root + "src/" + name + ".ts", "export declare function " + name + "(text: string): Task<void>;");
-        const facts = { fails: false, thread: "program", requires: "nothing", reenters: false, inputs: [{}] };
-        write(root + "src/" + name + ".rules.json", JSON.stringify({ [name]: facts }));
+        write(root + "src/" + name + ".ts", future(name, false));
         write(root + "src/" + name + ".rs", "pub fn " + name +
             "(text: &str) -> impl std::future::Future<Output=std::io::Result<()>> + use<> { std::future::ready(Ok(())) }");
     }
@@ -128,7 +131,7 @@ export async function main(): Task<void> { await left("one"); await right("two")
     const missing = build();
     assert.equal(missing.status, 1);
     assert.match(missing.stderr, /undeclared failure/);
-    write(root + "src/right.rules.json", JSON.stringify({ right: { fails: true, thread: "program", requires: "nothing", reenters: false, inputs: [{}] } }));
+    write(root + "src/right.ts", future("right", true));
     const both = build();
     assert.equal(both.status, 0, both.stderr);
     const client = readFileSync(join(app, "Cargo.toml"), "utf8")
@@ -148,16 +151,13 @@ export async function main(): Task<void> { await left("one"); await right("two")
 });
 
 function nativeFiles(write) {
-    const facts = { fails: false, thread: "any", requires: "nothing", reenters: false, inputs: [{}] };
     for (const name of ["render", "shared", "unused"]) {
-        write("src/" + name + ".ts", `export declare function ${name}(n: int32): int32;`);
-        write("src/" + name + ".rules.json", JSON.stringify({ [name]: facts }));
+        write("src/" + name + ".ts", markers + plain + `export declare function ${name}(n: int32): int32;`);
     }
-    write("src/data.ts", "export declare class Pair implements ImplicitlyCopyable { left: int32; }");
-    write("src/data.rules.json", JSON.stringify({ Pair: { category: "value" } }));
+    write("src/data.ts", markers + `attr(native({ category: "value" }));
+export declare class Pair implements ImplicitlyCopyable { left: int32; }`);
     write("src/data.rs", "#[derive(Clone, Copy)] pub struct Pair { pub left: i32 }");
-    write("src/make.ts", 'import { Pair } from "./data"; export declare function make(n: int32): Pair;');
-    write("src/make.rules.json", JSON.stringify({ make: facts }));
+    write("src/make.ts", markers + 'import { Pair } from "./data";\n' + plain + "export declare function make(n: int32): Pair;");
     write("src/make.rs", "use crate::app_data_native::Pair; pub fn make(n:i32)->Pair { Pair { left:n } }");
     write("src/render.rs", "pub fn render(n:i32)->i32 {crate::app_shared_native::shared(n)}");
     write("src/shared.rs", "pub fn shared(n:i32)->i32 {n/2}");
@@ -166,9 +166,8 @@ function nativeFiles(write) {
 test("a macro implementation discharges the bound only for its closed scalar", async () => {
     const app = mkdtempSync(join(tmpdir(), "rust trait "));
     const write = project(app);
-    write("src/lane.ts", "export declare function width<T extends int32 | int64>(): uint32;");
-    const width = { types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: "nothing", inputs: [] };
-    write("src/lane.rules.json", JSON.stringify({ width }));
+    write("src/lane.ts", markers + `attr(native({ types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: "nothing" }));
+export declare function width<T extends int32 | int64>(): uint32;`);
     write("src/lane.rs", `
         pub trait Width {}
         macro_rules! accept { ($ty:ty) => { impl Width for $ty {} }; }
@@ -191,9 +190,9 @@ test("a native closure can borrow a function during the call", async () => {
     const app = mkdtempSync(join(tmpdir(), "rust callback "));
     const write = project(app);
     write("node_modules/@tsonic/rust/runtime/src/lib.rs", "pub struct Failure; pub struct Text;");
-    write("src/run.ts", "export declare function run(visit: (word: string) => void): void;");
-    const input = { escapes: "no", calls: ["during", "repeated"], accepts: "passes" };
-    write("src/run.rules.json", JSON.stringify({ run: { thread: "program", requires: "nothing", inputs: [input] } }));
+    write("src/run.ts", markers + `attr(native({ thread: "program", requires: "nothing" }),
+    { visit: native({ escapes: "no", calls: ["during", "repeated"], accepts: "passes" }) });
+export declare function run(visit: (word: string) => void): void;`);
     write("src/run.rs", `use tsonic_runtime::{Text, Failure};
 /// tsonic:loop
 pub fn run(mut visit: impl FnMut(Text) -> Result<(), Failure>) -> Result<(), Failure> { visit(Text) }`);
@@ -208,16 +207,11 @@ pub fn run(mut visit: impl FnMut(Text) -> Result<(), Failure>) -> Result<(), Fai
 test("static methods with the same name retain distinct owners without instances", async () => {
     const app = mkdtempSync(join(tmpdir(), "rust static "));
     const write = project(app);
-    const facts = { fails: false, reenters: false, thread: "program", requires: "nothing", inputs: [] };
-    const rules = {};
+    const operation = 'native({ thread: "program", requires: "nothing", fails: false, reenters: false })';
     const names = ["First", "Second"];
-    for (const name of names) {
-        rules[name] = { category: "owner", release: "platform" };
-        rules[name + ".constructor"] = facts;
-        rules[name + ".read"] = facts;
-    }
-    write("src/values.ts", names.map(n => `export declare class ${n} { private constructor(); static read(): int32; }`).join("\n"));
-    write("src/values.rules.json", JSON.stringify(rules));
+    write("src/values.ts", markers + names.map(n => `attr(native({ category: "owner", release: "platform" }),
+    { constructor: ${operation}, read: ${operation} });
+export declare class ${n} { private constructor(); static read(): int32; }`).join("\n"));
     write("src/values.rs", names.map((n, i) => `pub struct ${n}; impl ${n} { pub fn read() -> i32 { ${i} } }`).join("\n"));
     write("src/main.ts", 'import { First, Second } from "./values"; export function main(): void { if (First.read() === Second.read()) throw new Error("owner"); }');
     const result = spawnSync(process.execPath, [await executable(), "build"], { cwd: app, encoding: "utf8" });
@@ -229,10 +223,9 @@ test("static methods with the same name retain distinct owners without instances
 test("an unreachable first overload keeps its source position", async () => {
     const app = mkdtempSync(join(tmpdir(), "rust overload "));
     const write = project(app);
-    const facts = { thread: "any", requires: "nothing" };
-    write("src/tag.ts", "export declare function tag(v: string): string;\nexport declare function tag(v: int32): string;");
+    const tag = 'attr(native({ thread: "any", requires: "nothing" }));\n';
+    write("src/tag.ts", markers + tag + "export declare function tag(v: string): string;\n" + tag + "export declare function tag(v: int32): string;");
     write("src/tag.rs", 'pub fn tag(_: &str) -> String { String::new() } pub fn tag_1(n:i32) -> String { n.to_string() }');
-    write("src/tag.rules.json", JSON.stringify({ "tag(string)": facts, "tag(int32)": facts }));
     write("src/main.ts", 'import { tag } from "./tag"; export function main(): void { if (tag(7) !== "7") throw new Error("tag"); }');
     const result = spawnSync(process.execPath, [await executable(), "build"], { cwd: app, encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr);
@@ -242,12 +235,11 @@ test("an unreachable first overload keeps its source position", async () => {
 test("native Send and Sync need the corresponding closed language proof", async () => {
     const app = mkdtempSync(join(tmpdir(), "rust proofs "));
     const write = project(app);
-    const facts = { types: [{ takes: "any" }], thread: "any", requires: "nothing", inputs: [] };
-    write("src/lane.rules.json", JSON.stringify({ width: facts }));
     write("src/lane.rs", "pub fn width<T: Send + Sync>() -> u32 { std::mem::size_of::<T>() as u32 }");
     const cli = await executable();
     function build(bound, type) {
-        write("src/lane.ts", "export declare function width<T extends " + bound + ">(): uint32;");
+        write("src/lane.ts", markers + `attr(native({ types: [{ takes: "any" }], thread: "any", requires: "nothing" }));
+export declare function width<T extends ${bound}>(): uint32;`);
         write("src/main.ts", 'import { width } from "./lane"; class Cell { value: int32; constructor() { this.value = 0; } } export function main(): void { const n = width<' + type + '>(); }');
         return spawnSync(process.execPath, [cli, "build"], { cwd: app, encoding: "utf8" });
     }
@@ -263,14 +255,13 @@ test("native Send and Sync need the corresponding closed language proof", async 
 test("the adapter lends a temporary option containing a copied native handle", async () => {
     const app = mkdtempSync(join(tmpdir(), "rust option "));
     const write = project(app);
-    const facts = { fails: false, reenters: false, thread: "program", requires: "nothing", inputs: [] };
-    write("src/port.ts", `export declare class Port implements ImplicitlyCopyable { private constructor(); }
+    const operation = 'native({ thread: "program", requires: "nothing", fails: false, reenters: false })';
+    write("src/port.ts", markers + `attr(native({ category: "handle", identity: true }), { constructor: ${operation} });
+export declare class Port implements ImplicitlyCopyable { private constructor(); }
+attr(${operation});
 export declare function make(): Port;
+attr(${operation}, { port: native({ escapes: "no" }) });
 export declare function send(port: Port | null): boolean;`);
-    write("src/port.rules.json", JSON.stringify({
-        Port: { category: "handle", identity: true, sendable: false, shareable: false },
-        "Port.constructor": facts, make: facts, send: { ...facts, inputs: [{ escapes: "no" }] },
-    }));
     write("src/port.rs", `#[derive(Clone, PartialEq)] pub struct Port;
 pub fn make() -> Port { Port }
 pub fn send(port: &Option<Port>) -> bool { port.is_some() }`);
@@ -287,8 +278,8 @@ export function main(): void {
 test("owned nullable scalars use Rust Option by value", async () => {
     const app = mkdtempSync(join(tmpdir(), "rust scalar option "));
     const write = project(app);
-    write("src/set.ts", "export declare function set(flag: owned<boolean | null>, size: owned<uint32 | null>): void;");
-    write("src/set.rules.json", JSON.stringify({ set: { thread: "any", requires: "nothing", inputs: [{}, {}] } }));
+    write("src/set.ts", markers + `attr(native({ thread: "any", requires: "nothing" }));
+export declare function set(flag: owned<boolean | null>, size: owned<uint32 | null>): void;`);
     write("src/set.rs", "pub fn set(_flag: Option<bool>, _size: Option<u32>) {}");
     write("src/main.ts", 'import { set } from "./set"; export function main(): void { set(true, null); set(null, 3); }');
     const result = spawnSync(process.execPath, [await executable(), "build"], { cwd: app, encoding: "utf8" });
@@ -299,8 +290,8 @@ test("native Text distinguishes a shared read from a consumed handle", async () 
     const app = mkdtempSync(join(tmpdir(), "rust owned text "));
     const write = project(app);
     write("node_modules/@tsonic/rust/runtime/src/lib.rs", "pub struct Text;");
-    write("src/path.ts", "export declare function put(a: string, b: owned<string>): void;");
-    write("src/path.rules.json", JSON.stringify({ put: { thread: "any", requires: "nothing", inputs: [{}, {}] } }));
+    write("src/path.ts", markers + `attr(native({ thread: "any", requires: "nothing" }));
+export declare function put(a: string, b: owned<string>): void;`);
     write("src/path.rs", "use tsonic_runtime::Text; pub fn put(_a: &Text, _b: Text) {}");
     write("src/main.ts", 'import { put } from "./path"; export function main(): void { put("old", "new"); }');
     const result = spawnSync(process.execPath, [await executable(), "build"], { cwd: app, encoding: "utf8" });
@@ -540,10 +531,10 @@ test("Rust shutdown saves work only after an accepted failure", async () => {
     const shared = new URL("../test/cases/command/shutdown.mjs", import.meta.resolve("@tsonic/host/build"));
     const { shutdown } = await import(shared);
     const command = await executable();
-    const node = process.env.TSONIC_RUST_TEST_NODE ?? fileURLToPath(new URL("../../../node-rust", import.meta.url));
+    const libs = process.env.TSONIC_LIBS ?? fileURLToPath(new URL("../../../libs", import.meta.url));
     for (const item of shutdown) {
         const dir = mkdtempSync(join(tmpdir(), "rust-" + item.name + "-"));
-        const dependencies = await installProvider(dir, runtime, node);
+        const dependencies = await installProvider(dir, runtime, libs);
         mkdirSync(join(dir, "src"));
         const write = (name, text) => writeFileSync(join(dir, name), text);
         write("src/main.ts", item.source);
@@ -558,7 +549,8 @@ name = "shutdown"
 path = "out/rust/main.rs"
 [dependencies]
 tsonic_runtime = { path = "node_modules/@tsonic/rust/runtime" }
-node-rust = { path = "node_modules/@tsonic/node-rust" }
+platform_rust = { path = "node_modules/@tsonic/platform-rust" }
+libc = "0.2"
 `);
         const lock = execute(dir, "cargo", ["generate-lockfile", "--offline"]);
         assert.equal(lock.status, 0, lock.stderr);
@@ -573,7 +565,6 @@ node-rust = { path = "node_modules/@tsonic/node-rust" }
 });
 
 test("a native file beside a folder and two paths with one Rust spelling keep their own calls", async () => {
-    const facts = { fails: false, thread: "any", requires: "nothing", reenters: false, inputs: [] };
     for (const command of await commandsForInputs()) {
         const dir = mkdtempSync(join(tmpdir(), "rust paths "));
         const write = project(dir);
@@ -582,8 +573,7 @@ test("a native file beside a folder and two paths with one Rust spelling keep th
         assert.equal(lock.status, 0, lock.stderr);
         const imports = [];
         for (const [i, path] of ["pair", "pair/item", "pair_item"].entries()) {
-            write(`src/${path}.ts`, "export declare function read(): int32;");
-            write(`src/${path}.rules.json`, JSON.stringify({ read: facts }));
+            write(`src/${path}.ts`, markers + plain + "export declare function read(): int32;");
             write(`src/${path}.rs`, `pub fn read() -> i32 { ${i} }`);
             imports.push(`import { read as read${i} } from "./${path}";`);
         }

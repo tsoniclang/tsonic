@@ -18,20 +18,21 @@ export const placed = (path, text) => text.replace(/^import .* from "tsonic\/cor
     return ` from "${target.startsWith(".") ? target : "./" + target}";`;
 });
 
-// The sources by their path: { text, rules, native }. `rules` is null for a module without functions without a body, and
-// `native` is the file with their code.
+// The checker reads the native contracts from the staged declarations.
+// The seed needs only a module path for its JavaScript bindings.
 export async function commandSources() {
     const frontend = await portable(), sources = new Map();
-    const named = new Map(frontend.spec.modules.map(row => [row.source, row.rules]));
-    const add = (path, bytes, rules = null, native = platform) => sources.set(path, { text: placed(path, bytes.toString()), rules, native });
-    for (const { path, bytes } of frontend.files) add("frontend/" + path, bytes, named.get(path));
-    await backendSources((path, bytes, external) => add("backend/" + path, bytes, external?.rules), () => {});
+    const modules = new Set(frontend.spec.modules.map(row => row.source));
+    const add = (path, bytes, native = null) => sources.set(path, { text: placed(path, bytes.toString()), native });
+    for (const { path, bytes } of frontend.files) add("frontend/" + path, bytes, modules.has(path) ? platform : null);
+    await backendSources((path, bytes, external) => add("backend/" + path, bytes, external ? platform : null), () => {});
     for (const path of (await readdir(shared, { recursive: true })).map(slashed)) {
         if (path.endsWith(".ts")) add("command/" + path, await readFile(join(shared, path)));
     }
     for (const folder of ["command", "libraries"]) for (const name of (await readdir(join(root, folder))).filter(name => name.endsWith(".ts"))) {
-        const file = join(root, folder, name), rules = file.replace(/ts$/, "rules.json");
-        add(`backend/${folder}/${name}`, await readFile(file), existsSync(rules) ? JSON.parse(await readFile(rules, "utf8")) : null, file.replace(/ts$/, "mjs"));
+        const file = join(root, folder, name);
+        const native = file.replace(/ts$/, "mjs");
+        add("backend/" + folder + "/" + name, await readFile(file), existsSync(native) ? native : null);
     }
     return sources;
 }
@@ -50,7 +51,7 @@ export async function nativeSources() {
     for (const [path, body] of bodies) {
         const addition = path === "frontend/platform/units.ts" || path === "frontend/platform/bitcast.ts";
         if (files.has(path) === addition) throw Error("Unexpected compiler module " + path);
-        files.set(path, { text: placed(path, body), rules: null });
+        files.set(path, { text: placed(path, body), native: null });
     }
     return files;
 }
@@ -62,9 +63,9 @@ async function forNode(write, output, sources) {
     const provider = JSON.parse(await readFile(join(root, "node_modules/@tsonic/node-js/package.json"), "utf8"));
     await write("bootstrap/package.json", JSON.stringify({ version }));
     await write(tool, await readFile(join(root, "libraries/tool.mjs")));
-    for (const [path, { rules, native }] of sources) {
-        if (rules === null) continue;
-        const names = [...new Set(Object.keys(rules).map(name => name.split(".")[0]))];
+    for (const [path, { text, native }] of sources) {
+        if (native === null) continue;
+        const names = [...new Set(Array.from(text.matchAll(/\bexport\s+declare\s+function\s+(\w+)/g), match => match[1]))];
         const file = path === "backend/libraries/tool.ts" ? join(output, tool) : native;
         const from = slashed(relative(dirname(join(output, "src", path)), file));
         await write("src/" + path.replace(/ts$/, "mjs"), `export { ${names.join(", ")} } from "${from}";\n`);
@@ -96,10 +97,7 @@ export async function commandPackage(directory, reader = null) {
         main = "src/" + host;
     }
     await forNode(write, output, sources);
-    for (const [path, { text, rules }] of sources) {
-        await write("src/" + path, text);
-        if (rules !== null) await write("src/" + path.replace(/ts$/, "rules.json"), JSON.stringify(rules, null, 4) + "\n");
-    }
+    for (const [path, { text }] of sources) await write("src/" + path, text);
     await write("tsonic.json", JSON.stringify({ main, autoImport: ["lang:all"], targets: ["js"] }) + "\n");
 }
 

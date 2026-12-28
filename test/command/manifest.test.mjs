@@ -260,10 +260,9 @@ test("an unsafe Rust import keeps its thread premise and a written declaration k
         commandResult(cmd, root, "check", 0);
 
         call("./local");
-        write("src/local.ts", "export declare function restricted(): void;");
-        write("src/local.rules.json", JSON.stringify({
-            restricted: { fails: false, thread: "program", requires: { text: "Call on the main thread." }, inputs: [] },
-        }));
+        write("src/local.ts", `import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "program", requires: { text: "Call on the main thread." } }));
+export declare function restricted(): void;`);
         write("src/local.rs", source);
         commandResult(cmd, root, "build", 0);
         assert.match(readFileSync(join(root, "out/rust/main.rs"), "utf8"), /mod ts0_native_external_/);
@@ -276,10 +275,10 @@ test("a retained native callback carries an explicit static bound at its own pos
     for (const command of await commandsForInputs()) {
         const { root, write } = inspectionProject("callback");
         write("node_modules/@tsonic/rust/runtime/src/lib.rs", "pub struct Failure;");
-        write("src/local.ts", "export declare function keep(n: int32, f: owned<() => int32>): void;");
-        const input = { keeps: true, calls: ["later"], accepts: "native" };
-        const keep = { thread: "program", requires: "nothing", fails: false, inputs: [{}, input] };
-        write("src/local.rules.json", JSON.stringify({ keep }));
+        write("src/local.ts", `import { attr, native } from "lang:attributes";
+attr(native({ thread: "program", requires: "nothing", fails: false }),
+    { f: native({ keeps: true, calls: ["later"], accepts: "native" }) });
+export declare function keep(n: int32, f: owned<() => int32>): void;`);
         write("src/main.ts", 'import { keep } from "./local"; export function main(): void { keep(1, (): int32 => 42); }');
         for (const named of [false, true]) {
             const bound = "FnOnce() -> Result<i32, Failure>";
@@ -302,11 +301,10 @@ function importForInspection(native) {
     const { root, write } = inspectionProject("tools");
     if (native) {
         write("src/main.ts", 'import { twice } from "./two"; export function main(): void { const n = twice(2); }');
-        write("src/two.ts", "export declare function twice(value: int32): int32;");
+        write("src/two.ts", `import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "any", requires: "nothing", reenters: false }));
+export declare function twice(value: int32): int32;`);
         write("src/two.rs", "pub fn twice(value: i32) -> i32 { value * 2 }");
-        write("src/two.rules.json", JSON.stringify({
-            twice: { fails: false, thread: "any", requires: "nothing", reenters: false, inputs: [{}] },
-        }));
     }
     return root;
 }

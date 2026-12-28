@@ -519,7 +519,7 @@ export function main(): void {
 test("the reader publishes forms, omissions, origins and native link checks", () => {
     const folder = fixture();
     for (const name of readdirSync(library)) {
-        if (name.endsWith(".ts") || name.endsWith(".rules.json")) copyFileSync(join(library, name), join(folder, "src", name));
+        if (name.endsWith(".ts")) copyFileSync(join(library, name), join(folder, "src", name));
     }
     const tool = new URL("../../libraries/tool.mjs", import.meta.url).href;
     writeFileSync(join(folder, "src/tool.mjs"), 'export * from ' + JSON.stringify(tool) + ';\n');

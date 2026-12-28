@@ -21,7 +21,7 @@ export function patternMistake(text: string, flags: string): string | null {
 async function sourcesOfReader() {
     const { nativeSources } = await import("./command-package.mjs");
     const files = await nativeSources();
-    files.set(start, { text: adapter, rules: null });
+    files.set(start, { text: adapter, native: null });
     return files;
 }
 
@@ -36,12 +36,12 @@ function programOf(api, files) {
     for (const path of pending) {
         const file = files.get(path);
         if (!file) throw new Error("Missing reader dependency " + path);
-        const { text, rules } = file;
+        const { text, native } = file;
         api.addModule(source, instance, path, Buffer.from(text));
         for (const [, name] of text.matchAll(/ from "(\.[^"]+?)(?:\.js)?";$/gm)) {
             pending.add(posix.join(posix.dirname(path), name) + ".ts");
         }
-        if (rules !== null) throw new Error("Unexpected reader rules " + path);
+        if (native !== null) throw new Error("Unexpected native reader binding " + path);
     }
     api.addRoot(source, instance, start);
     const result = api.checkSource(source);
