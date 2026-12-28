@@ -694,3 +694,55 @@ service:process.releaseSignal(number) beside signalSource(number).
 The service retains the disposition until the explicit release. No
 callback, action record or lease crosses this boundary. Service and
 executor integration remain to be checked by their owners.
+
+### Executor readiness broker
+
+Follow part 9 §6 and the owner protocol of A-2380. Put the private
+broker in common:executor/broker on the three native targets. It alone
+calls open, change, sleep, wake and close in executor/wait. The checked
+executor entry points are as follows.
+
+* ready(port: Endpoint, writing: boolean) returns Task<void>. Acquire
+  the lease on entry. Reserve a unique ticket before tasks.suspend.
+  Register during entry. Detach owns the lease and a weak link to the
+  owner. Remove just this ticket before ending the lease. On failed
+  entry unwind without leaving an interest. Keep the live reference
+  question at suspend open. Never snapshot the reference flag.
+* handle() returns a copyable Wake for the executor to publish under
+  its queue lock. Only wake(handle: Wake) may run off owner. Publish
+  work before signalling. No wake can see a ticket or take the lock
+  held over sleep. A separate short guard excludes writes during
+  retirement. Open the pair on first registration.
+* wait(timeout: int32, readyDepth: uint32) returns boolean. Run off
+  the queue lock on the owner. False means no poll, either no tickets
+  or one turn of budget used up. A nonzero timeout always bypasses
+  the budget. True means recheck work and absolute deadlines under
+  the queue lock. Grant the existing ready depth and newly signalled
+  work one turn each before another immediate poll. Subtract the
+  current turn on a zero timeout. Saturate the count.
+* cancel(port: Endpoint) runs on the owner when logical close has
+  invalidated new leases. Match identity, including when two endpoints
+  refer to the same number. Fail only those tickets. A foreign close
+  must post this work and wake the owner. No callback under a resource
+  lock. shutdown() ends admission and retires the set after posts
+  and tasks quiesce. No second scheduler, task table or native poll.
+
+Use one loop.slot per owner. Keep ticket id, endpoint, number,
+direction, generation and owned resume together. Refresh a direction's
+generation on membership change. Preserve the other direction. Use
+nonzero uint64 identities. Never wrap. Retire on exhaustion. Capture
+the whole batch under the owner guard, ignore zero and stale tokens
+and remove every reported direction before invoking any resume.
+Release the guard first. An already queued outcome still goes through
+suspend's detach on delivery or cancellation. Never read endpoint data.
+
+On driver failure retire the set before releasing leases. Unlink all
+tickets under the guard. Deliver failures after unlocking. Transfer
+the original error once and give other waits independent failures
+with the same message. A failed registration or detach propagates its
+own original error. Close the pair once even through failure. Check
+two readers plus a writer, cancellation before and after poll, a
+released number reused with a stale token, timeout and budget, wake
+during sleep, close, registration failure and wait failure. Native
+queue publication, logical close notification, live references and
+checked target binding still require executor integration.
