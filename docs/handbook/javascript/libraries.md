@@ -14,7 +14,7 @@ spec: ["lld/13-modules.md", "lld/14-descriptions.md", "lld/16-our-libraries.md"]
 | --- | --- |
 | `npx tsonic build` writes the selected output and stops. | Run the emitted modules with Node. |
 
-Add application dependencies to `package.json`. The following command installs the [Node modules](../libraries/modules.md), the globals and internationalization modules, and the [JSON library](../libraries/json.md).
+Add application dependencies to `package.json`. The following command installs the [Node modules](../libraries/modules.md), the globals package, and the [JSON library](../libraries/json.md).
 
 ```sh
 npm install @tsonic/node-js @tsonic/globals-js @tsonic/json

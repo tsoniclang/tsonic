@@ -15,7 +15,7 @@ Use the [Pixi environment](build.md) for Mojo and its platform dependencies. Ins
 | Import | npm package |
 | --- | --- |
 | `node:path`, `node:fs` and other [Node modules](../libraries/modules.md) | `@tsonic/node-native` |
-| `js:globals` and `js:intl` | `@tsonic/globals-native` |
+| `js:globals` | `@tsonic/globals-native` |
 | `@tsonic/json` | `@tsonic/json` |
 
 For a direct import of a Mojo module, use the module's dotted name. The reader uses `mojo doc` to obtain its declarations. Where a signature cannot be expressed directly, declare a smaller operation and implement it in a native file.

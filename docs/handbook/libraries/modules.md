@@ -55,10 +55,9 @@ enable the Cargo features for the modules you call.
 
 The `TextDecoder` from `node:util` uses the host ICU library for legacy encodings on Mojo. Constructing a decoder for `iso-8859-16` or `x-user-defined` gives `ERR_ENCODING_NOT_SUPPORTED` there. Node 26 accepts both labels.
 
-Mojo formats the full signed 64-bit range of `js:intl` duration fields.
-It accepts any nonnegative `int64` as the output limit for `node:zlib`.
+Mojo accepts any nonnegative `int64` as the output limit for `node:zlib`.
 An actual result must fit in a list. For `node:crypto`, OpenSSL limits
-depend on the operation. JavaScript uses the host limits for all three.
+depend on the operation. JavaScript uses the host limits for both modules.
 
 With `node:readline`, call `pause()` to stop reading on JavaScript. On Mojo, dropping the iterator also pauses the reader.
 
@@ -69,8 +68,7 @@ On Mojo, use either `js:performance` or `node:perf_hooks` throughout the program
 ## Choose a JavaScript module
 
 For `js:` imports, install the [globals package for the target](../modules/packages.md#match-the-import-to-the-package).
-Most names also come from [js:globals](globals.md). Import the
-internationalization functions from `js:intl`. On Rust check the
+Most names also come from [js:globals](globals.md). On Rust check the
 [Cargo features](../rust/libraries.md#enable-the-features-you-use).
 The [JSON package](json.md) stands on its own.
 
@@ -85,7 +83,6 @@ The [JSON package](json.md) stands on its own.
 | [`js:events`](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope.md#eventsts) | Send events to an event target |
 | [`js:fetch`](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope/web.md#fetchts) | Send requests and read replies |
 | [`js:globals`](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope.md) | Import common JavaScript names together |
-| [`js:intl`](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope/intl.md#intlts) | Format and compare values for a locale |
 | [`js:math`](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope.md#mathts) | Calculate, round and compare numbers |
 | [`js:number`](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope.md#numberts) | Read and check numbers |
 | [`js:performance`](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope.md#performancets) | Mark and measure times |

@@ -93,7 +93,6 @@ feature on a crate, combine them as in `--features http,crypto`.
 | `js:fetch`, or `fetch`, `Request`, `Response`, `Blob` and `File` from `js:globals` | `cargo add --path node_modules/@tsonic/globals-native --features fetch` |
 | `js:websocket`, or `WebSocket` from `js:globals` | `cargo add --path node_modules/@tsonic/globals-native --features websocket` |
 | `js:crypto`, or `crypto` from `js:globals` | `cargo add --path node_modules/@tsonic/globals-native --features crypto` |
-| `js:intl` | `cargo add --path node_modules/@tsonic/globals-native --features intl` |
 | `js:streams` for compression, or `CompressionStream` and `DecompressionStream` from `js:globals` | `cargo add --path node_modules/@tsonic/globals-native --features compression` |
 
 Run `cargo fetch` after updating your dependencies. The reader reports
@@ -108,7 +107,6 @@ Install the system dependencies for the features you enable.
 | C compiler | Cargo builds C sources for features such as `http2`. | `build-essential` | Xcode Command Line Tools |
 | OpenSSL 3 | The `tls` and `crypto` features and those that depend on them, including `net`, `http`, `https`, `http2`, `fetch` and `websocket`. | `libssl-dev` and `pkg-config` | `openssl@3` from Homebrew |
 | CMake | The `dns` feature builds the bundled c-ares library. | `cmake` | `cmake` from Homebrew |
-| ICU | Only at run time for `js:intl`. | `libicu74` or a newer ICU runtime | The system ICU library on macOS 27.3.1. If your system lacks the required symbols, install `icu4c` with Homebrew and add its `lib` directory to the library search path. |
 
 To build OpenSSL from source, enable the `vendored` feature of the
 `openssl` crate in your application’s `Cargo.toml`. Compression with

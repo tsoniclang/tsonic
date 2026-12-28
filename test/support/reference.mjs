@@ -302,7 +302,7 @@ function rustClient(folder, id) {
     const crate = id.endsWith("-native") ? id : "tsonic-" + id;
     const features = {
         "node-native": ["url", "util", "readline", "sockets", "crypto", "dns", "dgram", "net", "http", "http2", "zlib", "worker_threads"],
-        "globals-native": ["fetch", "websocket", "intl"],
+        "globals-native": ["fetch", "websocket"],
     };
     write(join(folder, "Cargo.toml"), `[package]
 name = "app"
