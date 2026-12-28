@@ -788,3 +788,21 @@ original, repeated attempts after the last owner, and an observer
 returned from a different function. Check that generated code for
 these operations does not import the runtime's raw counter or access
 a private member of the standard library.
+
+### 32.2. Explicit end without failure or an executor
+
+Use the same native strong and weak pointers for a payload with a
+standalone consuming release method that cannot fail and needs no
+executor. At an owner end pass that method to `ArcPointer.deinit_with`.
+The public operation consumes one strong pointer. It calls the method
+with the payload exactly when that strong pointer is the last. The
+method already owns the hook and field order. No load of a count,
+manual increment or separate storage release belongs in the writer.
+
+Use the same call inside the checked release of a surrounding value.
+A method requiring another argument, a traversal or an error channel
+does not meet this callback signature. Do not discard the method's
+result or supply a fresh executor to adapt it.
+
+Check an observable nonthrowing drop with more than one strong owner,
+a surviving weak pointer and an upgrade both before and after release.
