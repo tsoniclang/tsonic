@@ -17,7 +17,7 @@ import { join } from "node:path";
 import { createOptions, selectName } from "../src/index";
 import { Refusal } from "@program/targets/refusal";
 import { emitSelected, MojoProject } from "../src/project/emission";
-import { OutputOrder, selectExports } from "../src/selection/exports";
+import { OutputOrder, selectForOutput } from "../src/selection/exports";
 import { MojoOptions } from "../src/selection/options";
 import { PackageIdentity, Reader } from "../libraries/describe";
 import { input } from "../libraries/bytes";
@@ -53,7 +53,7 @@ export class Mojo implements Target {
         options.test = plan.test;
         for (const entry of plan.entries) select(program, entry, options, output);
         if (output.refusals.count > 0) return;
-        const selection = selectExports(program, options.entries);
+        const selection = selectForOutput(program, options.entries, options.report);
         if (is<Refusal>(selection)) return output.refuse(selection.code, selection.message);
         const order = new OutputOrder(program, selection);
         supplied(options, this.reader);

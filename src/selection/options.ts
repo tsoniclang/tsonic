@@ -4,6 +4,7 @@ import { ById, ByName, type Choice } from "@program/targets/selection/selection"
 import type { ModuleKey } from "@source/project";
 import type { mut, uint32 } from "@platform/core";
 import type { Entry } from "@program/rows/boundary";
+import type { ReportSource } from "./report.js";
 import { SuppliedLinks } from "./links.js";
 
 // What the caller selects. For an application the list of entries is empty.
@@ -11,11 +12,13 @@ export class MojoOptions {
     entries: List<Choice>;
     links: SuppliedLinks;
     test: boolean;
+    report: ReportSource | null;
 
     constructor() {
         this.entries = createList<Choice>();
         this.links = new SuppliedLinks();
         this.test = false;
+        this.report = null;
     }
 
     select(this: mut<MojoOptions>, entry: uint32): void { appendRow<Choice>(this.entries, new ById(new Id<Entry>(entry))); }

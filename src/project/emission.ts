@@ -18,7 +18,7 @@ import { Layout } from "../layout/layout.js";
 import { printModule } from "../printer/module.js";
 import { checkAttributes } from "../selection/attributes.js";
 import { checkArguments } from "../selection/arguments.js";
-import { OutputOrder, selectExports } from "../selection/exports.js";
+import { OutputOrder, selectForOutput } from "../selection/exports.js";
 import { framesModule } from "../selection/frames.js";
 import { selectLinks } from "../selection/links.js";
 import { filePath } from "../selection/qualification.js";
@@ -124,7 +124,7 @@ function definitions(program: Program, contents: TypeContents, names: OutputName
 }
 
 export function emitProject(program: Program, options: MojoOptions): MojoEmission {
-    const selection = selectExports(program, options.entries);
+    const selection = selectForOutput(program, options.entries, options.report);
     if (is<Refusal>(selection)) return refused(selection);
     const order = new OutputOrder(program, selection);
     return emitSelected(program, order, options);

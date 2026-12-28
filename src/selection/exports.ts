@@ -6,15 +6,34 @@ import type { Origin } from "@core/storage/origin";
 import { type borrow, is, move, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import { ById, select, type Choice, type Selection, SelectionIssue } from "@program/targets/selection/selection";
+import { ById, select, selectWithProviders, type Choice, type Selection, SelectionIssue } from "@program/targets/selection/selection";
 import { concat, decimal } from "../platform/format.js";
 import { Refusal } from "@program/targets/refusal";
 import type { ModuleKey } from "@source/project";
 import type { TypeRow } from "@types/rows/type-rows";
+import { ProviderIssue } from "@program/targets/selection/cycles";
+import { providerProblem, ReportRequests, type ReportSource } from "./report.js";
+
+export function selectForOutput(program: Program, entries: List<Choice>, source: ReportSource | null): Selection | Refusal {
+    if (source === null) return selectExports(program, entries);
+    const factory = source.resolve(program);
+    if (factory === null) return new Refusal("MOJO_LINK", "Missing or ambiguous private failure provider", null);
+    const reports = new ReportRequests(program, factory);
+    const result = selectWithProviders(program, entries, reports.providers);
+    if (is<ProviderIssue>(result)) return providerProblem(program, result);
+    if (is<SelectionIssue>(result)) return exportIssue(program, entries, result);
+    const problem = reports.check(program, result.providers);
+    if (problem !== null) return problem;
+    return move(result);
+}
 
 export function selectExports(program: Program, entries: List<Choice>): Selection | Refusal {
     let result = select(program, entries);
     if (!is<SelectionIssue>(result)) return move(result);
+    return exportIssue(program, entries, result);
+}
+
+function exportIssue(program: Program, entries: List<Choice>, result: SelectionIssue): Refusal {
     const position = result.position;
     if (position === null) {
         const message = result.reason === "NoLibraryEntry" ? "Nothing of the library was selected." : "An application selects its own entry.";
