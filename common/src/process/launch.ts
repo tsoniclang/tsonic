@@ -5,7 +5,7 @@ import { ChildIO } from "./operations";
 import { collectSync as pump } from "./pump";
 import { invalid, validateEnvironment } from "./arguments";
 import { reserved } from "./greeting";
-import { variable } from "./context";
+import { snapshot } from "./context";
 
 export type NativePlan = Plan;
 
@@ -77,7 +77,7 @@ export class NativeChild implements Copyable {
 }
 
 export function startChild(plan: owned<NativePlan>, limit: uint32, signal: int32): NativeChild {
-    if (plan.environment === null) plan.path = variable("PATH") ?? plan.path;
+    if (plan.environment === null) useEnvironment(plan, snapshot(false));
     return new NativeChild(move(plan), limit, signal);
 }
 

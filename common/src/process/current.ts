@@ -1,12 +1,11 @@
 import {
     programArguments, processNumber, identityNumber, groupNumbers, initialThread,
-    executablePath, changeDirectory, environmentNames, setVariable,
+    executablePath, changeDirectory,
     abortProgram, signalProcess, fileMask, accountNumber,
     setNumber, setSupplementary, initializeGroups
 } from "platform:process";
 import { slot } from "platform:loop";
 import { now } from "platform:clock";
-import { usable, validateEnvironmentValue } from "./context";
 import { workerIdentity } from "./greeting";
 import { account } from "./snapshots";
 import { systemSignals } from "./tables";
@@ -44,13 +43,6 @@ export function setTitle(title: string): void {
 }
 
 export function hrtime(): int64 { return now(false); }
-
-export function names(): string[] { return environmentNames(); }
-
-export function change(name: string, value: string | null): void {
-    if (value !== null) validateEnvironmentValue(value);
-    if (usable(name)) setVariable(name, value);
-}
 
 export function abort(): never {
     if (!mainProgramThread()) {

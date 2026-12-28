@@ -1,9 +1,9 @@
 import { Endpoint, close } from "platform:io";
 import { slot } from "platform:loop";
-import { processNumber, setVariable } from "platform:process";
+import { processNumber } from "platform:process";
 import { adoptParent } from "platform:system/context";
 import { parseInt32 } from "../numbers/integer";
-import { variable } from "./context";
+import { variable, change } from "./context";
 
 const parentKey = "TSONIC_PARENT_PID";
 const channelKey = "TSONIC_PARENT_FD";
@@ -36,8 +36,8 @@ function receive(): Greeting {
     const channel = adoptParent(parent, fd);
     if (channel === null) return new Greeting(0, null);
     try {
-        setVariable(parentKey, null);
-        setVariable(channelKey, null);
+        change(parentKey, null);
+        change(channelKey, null);
         return new Greeting(processNumber(false), channel);
     } catch (error) {
         close(channel);

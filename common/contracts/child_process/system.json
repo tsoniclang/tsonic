@@ -7,7 +7,7 @@
         "thread": "program",
         "requires": "nothing",
         "reason": "Only the host can launch an executable with file actions, credentials, an environment and an optional inherited worker channel.",
-        "behavior": "Consume the plan once. Return a live handle, pid, exit notification and requested pipe endpoints, or a startup problem without live resources. Omit reserved worker names on inheritance. Reap an abandoned child.",
+        "behavior": "Consume the plan once. Return a live handle, pid, exit notification and requested pipe endpoints, or a startup problem without live resources. Install exactly the supplied environment and add a fresh declaration only for an inherited worker link. Reap an abandoned child.",
         "demand": "common/src/process/launch.ts#launch"
     },
     "signalChild": {

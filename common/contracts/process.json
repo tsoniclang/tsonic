@@ -69,26 +69,6 @@
         "reason": "Change the process working directory through the OS.",
         "demand": "common/src/process/current.ts#changeDirectory"
     },
-    "environmentNames": {
-        "inputs": [],
-        "result": "string[]",
-        "fails": true,
-        "reenters": false,
-        "thread": "program",
-        "requires": "nothing",
-        "reason": "Enumerate the live environment under the platform environment lock.",
-        "demand": "common/src/process/current.ts#environmentNames"
-    },
-    "setVariable": {
-        "inputs": [{"name": "name", "type": "string", "mode": "read", "escapes": false}, {"name": "value", "type": "string | null", "mode": "read", "escapes": false}],
-        "result": "void",
-        "fails": true,
-        "reenters": false,
-        "thread": "program",
-        "requires": "nothing",
-        "reason": "Atomically change the process environment, removing only on null.",
-        "demand": "common/src/process/current.ts#setVariable"
-    },
     "abortProgram": {
         "inputs": [],
         "result": "never",

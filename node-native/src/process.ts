@@ -1,4 +1,4 @@
-import { mainProgramThread, names as environmentNames, change } from "common:process/current";
+import { mainProgramThread } from "common:process/current";
 import { cpuNumbers, resourceNumbers, processAge, residentBytes, memoryLimit, availableBytes } from "common:process/observations";
 export {
     argv, pid, ppid, execPath, chdir, title, setTitle, hrtime, abort,
@@ -7,7 +7,7 @@ export {
 } from "common:process/current";
 export { programStatus as exitCode, setProgramStatus as setExitCode } from "common:process/status";
 export { workingFolder as cwd, variable as env } from "common:process/context";
-import { variable as env } from "common:process/context";
+import { variable as env, change, snapshot } from "common:process/context";
 import { ReadStream, WriteStream } from "./process/streams";
 import { ReadStreamHandle, onSignalNative } from "./process/native";
 import { EventSubscription } from "./events";
@@ -39,7 +39,7 @@ export class ProcessEnv {
         change(name, null);
     }
 
-    names(): string[] { return environmentNames(); }
+    names(): string[] { return snapshot(true); }
 }
 
 export function environment(): ProcessEnv { return new ProcessEnv(new ProcessEnvHandle()); }
