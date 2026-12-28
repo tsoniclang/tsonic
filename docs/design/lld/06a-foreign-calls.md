@@ -275,3 +275,28 @@ plain return and a body with a failing exit. Check the thread and
 lifetime facts in test/libraries/libraries.test.mjs and the generated
 closure and refusal in test/command/host-graph.test.mjs. The child
 owner decides what to do on failure to start the thread.
+
+## 10. An absent address as an argument
+
+For each input for which §7 offers a direct Pointer<T>, also offer
+Pointer<T> | null. Select each position independently. Retain the
+non-null form, every loan, the exact native element and the direction.
+A null input supplies no storage. Only the caller can establish that
+the native operation permits it under the given conditions. Preserve
+the safety premise, counts and other obligations for each alternative.
+
+Use one choice per raw input row in libraries/addresses.ts and enumerate
+the combinations in libraries/shapes.ts. The suffix for absence is
+#nullable. followed by the position. In libraries/forms.ts use the
+optional address representation of a field of the same type. In
+libraries/overloads.ts publish the same read of the address without
+escape or assignment to its slot as for a non-null pointer. Leave an
+output pointer to pointer as a loan of an initialized optional slot.
+
+Use the existing reverse field conversion in emit/adapters/conversion.ts
+and printer/runtime.ts. Pass a present address directly and pass the
+native const or mutable null pointer for absence. Do not inspect the
+pointee or create a temporary allocation. Check all three input forms
+and their effects in test/libraries/libraries.test.mjs. Check the
+installed time query without output storage in
+test/command/host-graph.test.mjs and mixed choices on the Darwin reader.
