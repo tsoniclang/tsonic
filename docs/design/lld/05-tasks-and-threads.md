@@ -371,7 +371,7 @@ For the installed executor plan in part 7 §10, emit a private
 ticket, liveness, wait and shutdown decisions of §5. During comparison
 keep the existing native loop intact. Never dispatch one frame to both.
 Use the five private paths in the selection and their shared body
-failure bits. Use the actual port and three callback types of that
+failure bits. Use the actual port and two callback types of that
 plan. No operation or type is identified by a source spelling.
 
 - Obtain the port on the owner. Pin one owned future once. Keep the
@@ -397,9 +397,10 @@ plan. No operation or type is identified by a source spelling.
   For this path and the declared failure.damaged operation use one
   printer for a best-effort diagnostic to standard error followed by
   abort. No unwind, language handler or retry of the post.
-- Run passes the owner's typed offer callback, preserving the task bit
-  and the acceptance or failure result. The target keeps listener
-  registration and the final status sink. Neither is a second dispatcher.
+- Call the selected run() with no argument. The common loop owns
+  listener registration, the task bit, acceptance, the full report and
+  normal exit. It returns the program status or delivers an unaccepted
+  failure through the ordinary failure exit after shutdown.
 
 Record names and call forms in tree/item.ts and tree/tree.ts. Select
 them in project/emission.ts. Print the module in printer/frame.ts
@@ -422,9 +423,9 @@ all three, enter one main frame with its unit result end and then run
 the selected loop. No call to the native event loop on this path.
 
 The common loop owns listeners, classification, acceptance and the
-decision to continue. Give the final sink the error by reference.
-Write its Display text once to standard error and leave it unaccepted.
-Return the status from the loop. A failure starting or running it or
+decision to continue. Write the final unaccepted report once to
+standard error using Display. Return the status from the loop.
+A failure starting or running it or
 ending an executor slot goes to that sink and exits with status 1.
 Retire the slot scope even on a failed start. Never hold a borrow of
 that scope across a callback. See part 6B §8.
