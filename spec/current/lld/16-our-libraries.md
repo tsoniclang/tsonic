@@ -77,6 +77,12 @@ An ambient module is one whose exports can be used in every file of a package wi
 
 One version of the `libs` repository supplies the runtime and both families of libraries. Resolve private imports with the ordinary package rules. Keep one compiled identity for a shared module, including nominal types, owners, registrations and state. Pin the version and source hashes at packaging. A program with no provider imports can still use language operations. It incurs no cost for unused providers.
 
+**Demand.** Start with an empty set of private operations. Implement each public operation of `node:`, `js:`, JSON, memory, SIMD, pointers and GPU in Tsonic from the caller down. Include the language runtime in common and the operations the compilers actually request under [part 24](24-native-targets.md#runtime-providers). An old declaration, forwarding import or test alone establishes no demand. Put shared behavior in common once.
+
+Reuse an existing operation first. Add the smallest typed binding only where Tsonic must reach the system or machine, or a platform primitive already supplies the exact contract. Give the caller and reason for each new contract. Use one contract across the three native targets. Keep policy, checks and combinations in Tsonic. Apply the same review to existing bindings and [handwritten native code](12-cases.md).
+
+The libraries check must trace every contract, platform function and host function to a real use in those sources or a compiler request. Reject unused rows, including cycles with no caller. When the last use goes, remove the private operation, its suppliers and their dedicated cases together. Retain public behavior tests.
+
 | Directory | Responsibility |
 | --- | --- |
 | `common/` | Algorithms for text, patterns, numbers, collections and sequences. One task implementation for Rust and Mojo. Own the single table of platform contracts here. No package dependencies. Requests for platform work use the checked provisions of part 24. |
@@ -95,7 +101,7 @@ Each platform and its backend wrapper pin the same common package as the native 
 
 Use the target's description and link only when they express the required operation, including its errors. A C# binding can import `File` from `System.IO` and a Rust binding a described function from `std::fs`. Check the semantics as well as the signature. For example, `File.Move` can copy between volumes, so it cannot implement a rename that must fail across devices. A Mojo binding needing an approved Rust service uses the typed host boundary below. A prefix cannot by itself provide a conversion or a host link. A missing operation needs review under the same rules as any other leaf.
 
-**Typed operations.** The libraries' single table of runtime operations specifies the available leaves. Supply a declared signature, modes, failure, ownership on both outcomes and thread conditions for each used binding. Apply parts 9, 14 and 24. No untyped address or universal value. Adding an operation or an unsafe site requires separate review.
+**Typed operations.** The libraries' single table of runtime operations records the required leaves. Supply a declared signature, modes, failure, ownership on both outcomes and thread conditions for each used binding. Apply parts 9, 14 and 24. No untyped address or universal value. Adding an operation or an unsafe site requires separate review.
 
 - Use initialized storage, checked ranges and ordinary ownership transfer. Exchange returns the old owner without ending it. Keep the release order of part 18 for map updates. Hash only supported keys and compare on collision.
 - Keep text positions in their own text. Check boundaries, append scalars and transfer the finished text once. Number bit views preserve the represented bits.
