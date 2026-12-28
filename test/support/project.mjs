@@ -1,3 +1,4 @@
+import { inspectOutput } from "../architecture/managed.mjs";
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -23,6 +24,11 @@ export function moduleSource(cwd) {
     const out = join(cwd,"out/csharp");
     const {files} = JSON.parse(readFileSync(join(out,"manifest.json"),"utf8"));
     if (!files.includes("generated/M0.cs")) throw new Error("Missing common module");
+    for (const file of files) {
+        if (file.startsWith("generated/") && file.endsWith(".cs")) {
+            inspectOutput(file,readFileSync(join(out,file),"utf8"));
+        }
+    }
     return files.filter(path => /^generated\/(?:M0|M_[a-f0-9]+|Module\d+)(?:_\d+)?\.cs$/.test(path))
         .map(path => readFileSync(join(out,path),"utf8")).join("\n");
 }

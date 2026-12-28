@@ -1,3 +1,4 @@
+import { inspectOutput } from "../architecture/managed.mjs";
 import { direct } from "./direct.mjs";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -26,6 +27,7 @@ function stage(cwd,row,group) {
     const folder = join(cwd,"C"+row.id);
     mkdirSync(folder);
     for (const file of out.files) {
+        inspectOutput(file.path,file.text);
         if (file.path==="generated/Messages.cs") continue;
         if (!/^generated\/\w+\.cs$/.test(file.path)) throw Error(file.path);
         let source = scoped(file.text,local);
