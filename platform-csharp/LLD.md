@@ -38,9 +38,8 @@ and encoding names with the public provider. Use the original paths for IO.
 * Rename follows the selection and race rules in the common design.
 * File.ReadAllBytes, WriteAllBytes and AppendAllBytes own the full operation.
   Copy a CLR result once through toList. A byte slice lends through the call.
-  Write text with the UTF-8, no-preamble overloads. Decode a single complete
-  byte buffer. Preserve a BOM as input data. Use Latin1 and ASCII byte
-  semantics, optional base64 padding and lowercase hexadecimal.
+  Write text with the UTF-8, no-preamble overloads. Pass a complete byte
+  buffer and the validated encoding to common:buffer.decodeBytes.
 * Copy file content through File.Copy. Never open the destination for
   truncation before the source is identified. Use File.Open in Open mode for
   truncate. The stream owns an existing file until release on both exits.
@@ -52,16 +51,12 @@ and encoding names with the public provider. Use the original paths for IO.
   Resolve path components in order, expanding relative link targets in the
   directory of the link before interpreting any later parent component.
   Bound resolution and fail on missing or non-directory intermediate names.
-* Recursive removal does not follow a final link. Force suppresses missing
-  entries only. A missing path and a permission failure cannot be distinguished
-  by an existence predicate. Use the selected failure detail for this decision.
-* Exact Unix metadata and effective access require evidence from the selected
-  platform operation. FileAttributes alone does not classify devices, pipes
-  and sockets. Do not infer effective access from mode bits.
+* Use the shared copy traversal. Compare device and inode before copying
+  contents. A path comparison cannot identify hard links. Follow the common
+  policy for links, replacement, recursion and preservation of timestamps.
 
-For [tasks](../common/contracts/fs/promises.json) use the platform operation
-that completes asynchronously, or submit an owned request under the common
-worker contract. No blocking fallback on the executor. For
+The shared node provider submits file operations through common:tasks/blocking.
+The C# package exposes synchronous file operations once. For
 [watches](../common/contracts/fs/watch.json) queue the event and name
 together. Retire and wake before releasing registration resources.
 Callbacks from an arbitrary thread cannot enter a program-local closure.
@@ -82,26 +77,23 @@ second error slot or an imported ambient last error cannot supply the proof.
 
 ## 4. File operations on .NET
 
-* Pair names and kinds in the order returned by one GetFileSystemInfos call.
-  Identify the final link before testing for a directory. Use code zero when
-  the platform cannot distinguish a regular file from another entry. A future
-  selected metadata operation can supply exact kinds without a second listing.
-* For a prefix under the system temporary directory pass its leaf to
-  Directory.CreateTempSubdirectory. Preserve the caller's spelling of the
-  prefix. Check the six-character suffix. The Unix implementation supplies
-  six characters. For another parent use exclusive single-directory creation
-  in that parent with a generated suffix. Reuse the same operation as
-  makeFolder. Moving a temporary directory from another filesystem cannot
-  guarantee this contract.
+* Use host:fs for one metadata observation including device and inode, a
+  directory page with exact file kinds, exclusive single-directory creation,
+  owner changes, hard links, unlink and recursive removal. Force suppresses
+  only absence. Never follow the final link in a removal. Keep path text and
+  the follow flag unchanged. Make a missing result optional only for a typed
+  NotFound. Keep names and kinds paired in the original enumeration order.
+* For recursive creation walk the supplied path in order. Remember the first
+  directory created by this call. On AlreadyExists require a directory.
+  For temporary creation draw six characters uniformly from a 62-character
+  alphabet with RandomNumberGenerator.GetInt32. Create at the supplied prefix
+  and retry only on a classified collision. Directory.CreateTempSubdirectory
+  cannot express an arbitrary parent.
 * Change mode through UnixFileMode constructed from the checked integral
   representation. For a referent set UTC access time then UTC write time
   using DateTime ticks from UnixEpoch. Precision is 100 ns. The first
   change may remain if the second fails. A link itself needs selected
   no-follow support. Never silently change its referent.
-* Probe attributes before unlinking since File.Delete accepts absence. A
-  concurrent removal after this probe can also succeed. Use File.Delete on
-  links and Directory.Delete with the requested recursion on real folders.
-  Suppress only a classified NotFound on forced removal.
 * FileSystemWatcher receives a directory and optional basename. Pair a
   name with its change or rename before posting it. A rename includes the
   old and new names that match. Skip unrelated basenames and preserve
@@ -109,3 +101,19 @@ second error slot or an imported ambient last error cannot supply the proof.
   through the same port. Use a checked sendable producer, a single consumer
   and a retirement signal that resolves an outstanding wait even on close.
   Do not access program-thread fields from the callback.
+
+## 5. Selected host results
+
+Use only the [selected host entries](../host/LLD.md) with the same verified
+source and ABI on both sides. Missing exports are link errors. A status of
+zero is success. On failure reconstruct the common failure and ignore the
+output range. Fixed numbers use one exact caller-owned output range.
+
+For a directory page Rust enumerates once. Its successful reply supplies
+a generation-checked token and the byte count. Acquire exactly that much
+storage, then take once. Release the live token on abandonment. Consume
+each little-endian uint64 length, kind byte and UTF-8 name within bounds.
+Reject invalid kinds, lengths, Unicode and trailing partial entries before
+publishing either vector. Do not expose a Rust allocation or retain the
+caller's buffer. Validate ranges and platform sizes at the ABI boundary.
+A host call needs its own approved description and generated binding.
