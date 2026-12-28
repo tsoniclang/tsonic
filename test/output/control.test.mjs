@@ -751,3 +751,65 @@ export function main(): void {
     assert.doesNotMatch(code, /tsonic_runtime\.arm|\.words|UnionParts|\b(?:deferarm|droparm|unionarm)\b/);
     assert.equal(runOutput(files, "union-children"), "");
 });
+
+test("recursive union owners stay in typed stacks through a branching release", () => {
+    const source = `
+import { record as note, notes } from "./boundary";
+@reference
+class Node {
+    fields: Fields;
+    constructor(id: int32, left: owned<Node | string | null>, right: owned<Node | string | null>) {
+        this.fields = new Fields(id, move(left), move(right));
+    }
+}
+class Fields {
+    id: int32;
+    left: Node | string | null;
+    right: Node | string | null;
+    constructor(id: int32, left: owned<Node | string | null>, right: owned<Node | string | null>) {
+        this.id = id;
+        this.left = move(left);
+        this.right = move(right);
+    }
+    @drop end(this: mut<Fields>): void { note(this.id); }
+}
+function takeNode(x: owned<Node | string | null>): Node {
+    if (is<Node>(x)) return move(x);
+    throw new Error("not a node");
+}
+function root(x: Node | string | null): int32 {
+    if (is<Node>(x)) return x.fields.id;
+    return 0;
+}
+function consume(x: owned<Node>): void {
+    if (root(x.fields.right) !== 3 || root(x.fields.left) !== 2) throw new Error("loan");
+}
+function chain(): void {
+    let item: Node | string | null = null;
+    for (let i: int32 = 0; i < 32768; i += 1) {
+        item = new Node(i, move(item), null);
+    }
+}
+export function main(): void {
+    const tree: Node | string | null = new Node(1, new Node(2, "leaf", null),
+        new Node(3, new Node(4, null, null), "leaf"));
+    if (!is<Node>(tree) || tree.fields.id !== 1) throw new Error("root");
+    consume(takeNode(move(tree)));
+    const events = notes();
+    if (events.count !== 4 || events[0] !== 1 || events[1] !== 3 ||
+        events[2] !== 4 || events[3] !== 2) throw new Error("order");
+    chain();
+    const trace = notes();
+    if (trace.count !== 32768) throw new Error("depth");
+    for (let i: uint32 = 0; i < trace.count; i += 1) {
+        if (trace[i] !== 32767 - int32(i)) throw new Error("chain order");
+    }
+}
+`;
+    const { files } = projectsOf({ source, boundary: true }).projects[0];
+    const code = files.map(f => f.text).join("\n");
+    assert.match(code, /Optional\[OwnedPointer\[Node\]\]/);
+    assert.match(code, /List\[Optional\[Node\]\]/);
+    assert.doesNotMatch(code, /tsonic_runtime\.arm|\.words|UnionParts|\b(?:addressof|placeat|stepbox|unionarm|deferarm|Box|Releases)\b/);
+    assert.equal(runOutput(files, "pending-owners"), "");
+});

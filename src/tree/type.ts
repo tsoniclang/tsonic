@@ -133,7 +133,12 @@ export class TraitPair implements ImplicitlyCopyable {
 export class InteriorOrigin implements ImplicitlyCopyable {
     readonly field: string;
 
-    constructor(field: string) { this.field = field; }
+    readonly indirect: boolean;
+
+    constructor(field: string, indirect: boolean) {
+        this.field = field;
+        this.indirect = indirect;
+    }
 }
 
 export type TypeName = InteriorOrigin | TraitPair | Associated | MethodType | Intrinsic | NumberName | CountName | TruthName | TextName | OriginName | ComputedName | Id<Binding>;

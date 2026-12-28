@@ -114,7 +114,7 @@ export function holding(link: mut<Link>, value: ExpressionId, held: Held): Expre
     if (held.same(heldValue)) return value;
     const change = held.same(heldChange);
     const row = link.tree.expressions.at(value);
-    if (is<Load>(row) && row.change === change) return row.pointer;
+    if (is<Load>(row) && row.change !== null && row.change === change) return row.pointer;
     return runtimeCall(link, change ? runtimeLendmut : runtimeLend, value);
 }
 

@@ -174,7 +174,10 @@ export function arm(link: mut<Link>, spot: Spot, type: TypeId): Spot {
             const words = member(link.tree, place, "words");
             place = applied(link, runtimeUnionarm, inside, words);
         }
-        return new Spot(link.layout.boxes.has(type) ? method0(link.tree, place, "at") : place, type, ownedPassing);
+        if (link.layout.boxes.has(type)) {
+            place = fieldChoice(link, spot.type) ? load(link.tree, place, null) : method0(link.tree, place, "at");
+        }
+        return new Spot(place, type, ownedPassing);
     }
     const pointer = !loanForm(link.program, type, false).whole;
     let value = spot.value;

@@ -20,6 +20,7 @@ import { applied } from "../adapters/apply.js";
 import { endField, Endings, hooked, structForm } from "../releases/ending.js";
 import { type ExpressionId, member, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
+import { pendingFields } from "../releases/pending.js";
 import { movedOut } from "../slots/moved.js";
 import { instanceBody } from "../routine.js";
 import { changesLoans, contentType, loopParameter, readsLoans, valueType, whichType } from "./typing.js";
@@ -143,7 +144,10 @@ export function writeStruct(link: mut<Link>, program: Program, layout: Layout, t
         const method = filling(link, type, whole);
         methods.append(link.tree.methods.add(method));
     }
-    if (layout.demand.release(type) && layout.releasing.requiresPlan(type) && layout.steps.at(type) === null) {
+    if (link.names.structs.pending.has(type)) {
+        const method = pendingFields(link, type);
+        methods.append(link.tree.methods.add(method));
+    } else if (layout.demand.release(type) && layout.releasing.requiresPlan(type) && layout.steps.at(type) === null) {
         const method = releasing(link, type);
         methods.append(link.tree.methods.add(method));
     }

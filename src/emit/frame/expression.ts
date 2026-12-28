@@ -61,7 +61,7 @@ export function invoke3(tree: mut<Tree>, callee: ExpressionId, first: Expression
 
 export function integer(tree: mut<Tree>, value: uint32): ExpressionId { return tree.expressions.add(new IntegerLiteral(0, value, false)); }
 export function member(tree: mut<Tree>, value: ExpressionId, name: string): ExpressionId { return tree.expressions.add(new Member(value, name, null)); }
-export function load(tree: mut<Tree>, pointer: ExpressionId, change: boolean): ExpressionId { return tree.expressions.add(new Load(pointer, change)); }
+export function load(tree: mut<Tree>, pointer: ExpressionId, change: boolean | null): ExpressionId { return tree.expressions.add(new Load(pointer, change)); }
 export function take(tree: mut<Tree>, place: ExpressionId): ExpressionId { return tree.expressions.add(new Take(place)); }
 export function named(tree: mut<Tree>, name: string, value: ExpressionId): ExpressionId { return tree.expressions.add(new Named(name, value)); }
 export function typeValue(tree: mut<Tree>, type: Id<Type>): ExpressionId { return tree.expressions.add(new TypeValue(type)); }

@@ -46,7 +46,7 @@ export class TypePrinter {
             this.intrinsic("Pointer");
             this.out.text("(to=self.");
             identifier(this.out, name.field);
-            this.out.text(".value())).origin");
+            this.out.text(name.indirect ? ".value()[])).origin" : ".value())).origin");
         }
         else if (is<ComputedName>(name)) this.name(name.callee);
         else if (is<CountName>(name)) this.out.text(decimal(name.value));

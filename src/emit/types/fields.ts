@@ -20,7 +20,7 @@ import { runtimeCall } from "../adapters/apply.js";
 import { damaged } from "../adapters/runtime.js";
 import { binary, type ExpressionId, integer, invoke0, invoke1, load, member, method0, take, text, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { fieldValue, itemName, makeFields, readField, takeName } from "../values/fields.js";
+import { fieldValue, itemName, makeFields, ownedPointer, readField, takeName } from "../values/fields.js";
 import { ending, structForm } from "../releases/ending.js";
 import { loanType, loopParameter, typeOf1, typeOf2, valueType } from "./typing.js";
 
@@ -57,6 +57,7 @@ function takeField(link: mut<Link>, type: TypeId, arm: TypeId): Method {
             const owner = take(link.tree, field);
             value = runtimeCall(link, runtimeTakeOption, owner);
         } else value = method0(link.tree, field, "take");
+        if (link.layout.boxes.has(arm)) value = method0(link.tree, value, "into_inner");
     }
     body.append(link.tree.addStatement(new Return(value)));
     return method(link, takeName(arm), true, result, body);
@@ -97,7 +98,8 @@ function transfer(link: mut<Link>, arm: TypeId, self: ExpressionId, read: boolea
     if (absence(link.program, arm)) return link.tree.expressions.add(absent);
     const place = fieldValue(link, self, arm);
     if (read) {
-        const value = readField(link, arm, place);
+        const child = link.layout.boxes.has(arm) ? load(link.tree, place, null) : place;
+        const value = readField(link, arm, child);
         const optional = link.tree.expressions.add(intrinsicOptional);
         return invoke1(link.tree, optional, value);
     }
@@ -146,13 +148,14 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
         if (none) continue;
         link.inside = true;
         const pointer = !loanForm(link.program, arm, false).whole;
-        let content = valueType(link, arm);
+        const boxed = link.layout.boxes.has(arm);
+        let content = !read && boxed ? ownedPointer(link, arm) : valueType(link, arm);
         if (read && pointer) {
             const from = link.plain(readOrigin(count));
             content = typeOf2(link, intrinsicPointer, content, from);
         } else if (read) content = loanType(link, arm, false);
         if (pointer) {
-            if (!read) origins.append(link.plain(new InteriorOrigin(itemName(arm))));
+            if (!read) origins.append(link.plain(new InteriorOrigin(itemName(arm), boxed)));
             count += 1;
         }
         const optional = typeOf1(link, intrinsicOptional, content);

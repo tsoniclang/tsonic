@@ -130,10 +130,10 @@ export class Subscript implements ImplicitlyCopyable {
 // `pointer[]`, the place behind a pointer.
 export class Load implements ImplicitlyCopyable {
     readonly pointer: Id<Expression>;
-    // Whether the pointer allows a change.
-    readonly change: boolean;
+    // Only a borrowed pointer can replace a loan of its pointee. Null denotes an owner.
+    readonly change: boolean | null;
 
-    constructor(pointer: Id<Expression>, change: boolean) {
+    constructor(pointer: Id<Expression>, change: boolean | null) {
         this.pointer = pointer;
         this.change = change;
     }

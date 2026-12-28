@@ -30,6 +30,7 @@ import { still } from "../slots/moved.js";
 import { add, call, Step } from "./stepped.js";
 import { armType, loopParameter, valueType } from "../types/typing.js";
 import { fieldChoice, itemName } from "../values/fields.js";
+import { owningRelease } from "./pending.js";
 import { armBranch } from "../types/variant.js";
 
 const runner = "runsteps";
@@ -372,7 +373,7 @@ function writeRunner(link: mut<Link>, looped: boolean): void {
         const type = new Id<TypeRow>(position - 1);
         const number = link.layout.steps.at(type);
         const needs = link.layout.releaseLooped(type);
-        if (number === null || !used(link, type) || needs && !looped) continue;
+        if (number === null || !used(link, type) || link.names.structs.pending.has(type) || needs && !looped) continue;
         const list = reference(link.tree, releases);
         const name = link.common(stepName(number));
         const callee = reference(link.tree, name);
@@ -419,14 +420,20 @@ function writeRunner(link: mut<Link>, looped: boolean): void {
 // The steps of all types of the output that have one, the function that calls them, and the release of a value from outside.
 export function writeSteps(link: mut<Link>): void {
     let looped = false;
+    let direct = false;
     for (let position: uint32 = 0; position < link.program.types.count(); position += 1) {
         const type = new Id<TypeRow>(position);
         const number = link.layout.steps.at(type);
         if (number === null || !used(link, type)) continue;
+        if (link.names.structs.pending.has(type)) {
+            owningRelease(link, type, number);
+            continue;
+        }
         if (link.layout.releaseLooped(type)) looped = true;
+        else direct = true;
         writeStep(link, type, number);
         writeRelease(link, type, number);
     }
-    writeRunner(link, false);
+    if (direct) writeRunner(link, false);
     if (looped) writeRunner(link, true);
 }

@@ -13,6 +13,7 @@ import type { ModuleId } from "@source/project";
 import { kindCallable, kindEntry, kindRecord, kindSequence } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { ownStruct } from "../layout/class.js";
+import { PendingGroups } from "../layout/pending.js";
 import type { Layout } from "../layout/layout.js";
 import { dispatched, scalarUnion, tagged, wrappedArm } from "../layout/union.js";
 import { qualified } from "./qualification.js";
@@ -115,6 +116,7 @@ function spelling(program: Program, alias: ExportedAlias, duplicates: TakenNames
 
 // The types that the output has a struct for, in the order of the program.
 export class OutputStructs {
+    readonly pending: PendingGroups;
     private rows: List<StructName>;
     // By type: one more than its row, or zero.
     private positions: Uint32Vector;
@@ -125,6 +127,7 @@ export class OutputStructs {
         this.rows = createList<StructName>();
         this.positions = zeros(program.types.count());
         this.used = order.types;
+        this.pending = new PendingGroups(program, layout, order.types);
         const codes: borrow<TypeNames> = order.selection.names;
         const duplicates = repeated(program, codes);
         const common = program.modules();
@@ -176,7 +179,7 @@ export class OutputStructs {
             for (let a: uint32 = 0; a < program.types.memberCount(type); a += 1) {
                 if (layout.boxes.has(program.types.member(type, a))) boxed = true;
             }
-            if (!boxed) row.readName = names.free(program.modules(), concat(row.name, "Read"));
+            if (!boxed || this.pending.has(type)) row.readName = names.free(program.modules(), concat(row.name, "Read"));
         }
         // Public types and aliases already have their names. Keep a native companion beside its descriptor.
         for (let i: uint32 = 0; i < rowCount(this.rows); i += 1) {

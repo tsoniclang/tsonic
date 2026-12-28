@@ -13,7 +13,7 @@ import type { Type } from "../../tree/type.js";
 import { type ExpressionId, integer, invoke, invoke1, member, method0, named, typeValue } from "../frame/expression.js";
 import { bare } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
-import { loanType, valueType } from "../types/typing.js";
+import { loanType, typeOf1, valueType } from "../types/typing.js";
 
 export function fieldChoice(link: Link, type: TypeId): boolean {
     return link.gpu.device === null && tagged(link.program, type) && link.names.structs.at(type).readName !== null;
@@ -21,6 +21,12 @@ export function fieldChoice(link: Link, type: TypeId): boolean {
 
 export function itemName(arm: TypeId): string { return concat("item_", decimal(arm.position)); }
 export function takeName(arm: TypeId): string { return concat("take_", decimal(arm.position)); }
+
+export function ownedPointer(link: mut<Link>, arm: TypeId): Id<Type> {
+    const owner = link.library("std.memory", "OwnedPointer");
+    const inner = valueType(link, arm);
+    return typeOf1(link, owner, inner);
+}
 
 export function fieldValue(link: mut<Link>, value: ExpressionId, arm: TypeId): ExpressionId {
     const optional = member(link.tree, value, itemName(arm));
@@ -31,7 +37,7 @@ export function fieldValue(link: mut<Link>, value: ExpressionId, arm: TypeId): E
 export function readField(link: mut<Link>, arm: TypeId, place: ExpressionId): ExpressionId {
     if (loanForm(link.program, arm, false).whole) return place;
     const row = link.tree.expressions.at(place);
-    if (is<Load>(row) && !row.change) return row.pointer;
+    if (is<Load>(row) && row.change !== null && row.change === false) return row.pointer;
     const pointer = link.tree.expressions.add(intrinsicPointer);
     const input = named(link.tree, "to", place);
     return invoke1(link.tree, pointer, input);
@@ -59,5 +65,11 @@ export function makeFields(link: mut<Link>, union: TypeId, form: Id<Type>, arm: 
 
 export function insertField(link: mut<Link>, union: TypeId, read: boolean, arm: TypeId, item: ExpressionId): ExpressionId {
     const form = read ? loanType(link, union, false) : valueType(link, union);
-    return makeFields(link, union, form, arm, item);
+    let value = item;
+    if (!read && link.layout.boxes.has(arm)) {
+        const type = ownedPointer(link, arm);
+        const make = typeValue(link.tree, type);
+        value = invoke1(link.tree, make, item);
+    }
+    return makeFields(link, union, form, arm, value);
 }
