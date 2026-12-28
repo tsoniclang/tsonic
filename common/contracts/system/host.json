@@ -1,0 +1,12 @@
+{
+    "linux": {
+        "inputs": [],
+        "result": "boolean",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Select the running Linux or Darwin ABI for kernel data and numeric constants.",
+        "demand": "common/src/process/context.ts#linux"
+    }
+}

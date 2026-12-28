@@ -1,0 +1,32 @@
+{
+    "nativeSystemMemory": {
+        "inputs": [{"name": "total", "type": "boolean", "mode": "read", "escapes": false}],
+        "result": "int64",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Observe Darwin physical memory total or available bytes without procfs.",
+        "demand": "common/src/process/machine.ts#nativeSystemMemory"
+    },
+    "nativeUptime": {
+        "inputs": [],
+        "result": "float64",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Observe Darwin uptime in seconds from the host boot clock.",
+        "demand": "common/src/process/machine.ts#nativeUptime"
+    },
+    "nativeLoads": {
+        "inputs": [],
+        "result": "float64[3]",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Observe the Darwin load averages in one, five and fifteen minute order.",
+        "demand": "common/src/process/machine.ts#nativeLoads"
+    }
+}

@@ -1,6 +1,5 @@
 import { parseInt64 } from "../numbers/integer";
-
-type ReadLimit = (path: string, optional: boolean) => string | null;
+import { kernelText, optionalText } from "./files";
 
 function controller(names: string): boolean {
     for (const name of names.split(",")) if (name === "memory") return true;
@@ -55,12 +54,9 @@ function directories(group: string, root: string, mount: string): string[] {
     return move(result);
 }
 
-function counter(path: string, optional: boolean, read: ReadLimit): int64 | null {
-    const contents = read(path, optional);
-    if (contents === null) {
-        if (optional) return null;
-        throw new Error("Missing memory counter " + path);
-    }
+function counter(path: string, optional: boolean): int64 | null {
+    const contents = optional ? optionalText(path) : kernelText(path);
+    if (contents === null) return null;
     const text = contents.trim();
     if (optional && text === "max") return null;
     const value = parseInt64(text);
@@ -70,26 +66,26 @@ function counter(path: string, optional: boolean, read: ReadLimit): int64 | null
     return value;
 }
 
-function minimum(a: int64 | null, b: int64 | null): int64 | null {
+export function minimum(a: int64 | null, b: int64 | null): int64 | null {
     if (a === null) return b;
     if (b === null || a < b) return a;
     return b;
 }
 
-function amount(dir: string, unified: boolean, remaining: boolean, read: ReadLimit): int64 | null {
+function amount(dir: string, unified: boolean, remaining: boolean): int64 | null {
     const prefix = dir === "/" ? "/" : dir + "/";
-    const hard = counter(prefix + (unified ? "memory.max" : "memory.limit_in_bytes"), true, read);
-    const soft = counter(prefix + (unified ? "memory.high" : "memory.soft_limit_in_bytes"), true, read);
+    const hard = counter(prefix + (unified ? "memory.max" : "memory.limit_in_bytes"), true);
+    const soft = counter(prefix + (unified ? "memory.high" : "memory.soft_limit_in_bytes"), true);
     const limit = minimum(hard, soft);
     if (limit === null || (!unified && limit >= 9223372036854771712)) return null;
     if (!remaining) return limit;
     const path = prefix + (unified ? "memory.current" : "memory.usage_in_bytes");
-    const used = counter(path, false, read);
+    const used = counter(path, false);
     if (used === null) throw new Error("Missing memory counter " + path);
     return used >= limit ? 0 : limit - used;
 }
 
-export function hierarchy(groups: string, mounts: string, remaining: boolean, read: ReadLimit): int64 | null {
+export function hierarchy(groups: string, mounts: string, remaining: boolean): int64 | null {
     const v1 = membership(groups, false);
     const v2 = membership(groups, true);
     let bound: int64 | null = null;
@@ -110,7 +106,7 @@ export function hierarchy(groups: string, mounts: string, remaining: boolean, re
         const mount = unescapePath(fields[4]);
         const places = directories(group, root, mount);
         for (let i = places.count; i > 0; i -= 1) {
-            bound = minimum(bound, amount(places[i - 1], unified, remaining, read));
+            bound = minimum(bound, amount(places[i - 1], unified, remaining));
         }
     }
     return bound;

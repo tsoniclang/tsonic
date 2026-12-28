@@ -1,36 +1,25 @@
-import {
-    programArguments, onFirstThread, programStatus, setProgramStatus, processNumber, parentNumber, userNumber,
-    groupNumber, groupNumbers, monotonicTime, processAge, cpuNumbers, resourceNumbers, memoryNumbers, memoryLimit,
-    availableBytes, executablePath, changeDirectory, environmentNames, setVariable, unsetVariable, currentTitle,
-    updateTitle, abortProgram, signalProcess, readMask, writeMask, accountNumber, accountName, setNumber,
-    setSupplementary, initializeGroups
-} from "platform:process";
+import { mainProgramThread, names as environmentNames, change } from "common:process/current";
+import { cpuNumbers, resourceNumbers, processAge, memoryNumbers, memoryLimit, availableBytes } from "common:process/observations";
+export {
+    argv, pid, ppid, execPath, chdir, title, setTitle, hrtime, abort,
+    getuid, geteuid, getgid, getegid, getgroups, setuid, seteuid, setgid, setegid,
+    setgroups, initgroups, umask, kill
+} from "common:process/current";
+export { programStatus as exitCode, setProgramStatus as setExitCode } from "common:process/status";
+export { workingFolder as cwd, variable as env } from "common:process/context";
+import { variable as env } from "common:process/context";
 import { ReadStream, WriteStream } from "./process/streams";
 import { ReadStreamHandle, onSignalNative } from "./process/native";
 import { EventSubscription } from "./events";
-import { endProgram, endingListener, failureListener, warningListener, removal } from "./events/registry";
+import { endProgram } from "common:process/status";
+import { eventOwner, endingListener, failureListener, warningListener, removal } from "./events/registry";
 import { queueWarning } from "./events/warning";
 export { ReadStream, WriteStream } from "./process/streams";
-import { signals } from "./os/constants";
-import { variable, workingFolder, workerIdentity } from "./system/context";
-import {
-    CpuUsage, MemoryUsage, ResourceUsage, WarningOptions, validateEnvironmentName, validateEnvironmentValue
-} from "./process/values";
 import { arch as architecture, platform as systemPlatform } from "./os";
+import { CpuUsage, MemoryUsage, ResourceUsage, WarningOptions } from "./process/values";
 export { CpuUsage, MemoryUsage, ResourceUsage, WarningOptions } from "./process/values";
 
 export function stdin(): ReadStream { return new ReadStream(new ReadStreamHandle()); }
-
-export function argv(): string[] { return programArguments(); }
-
-export function cwd(): string { return workingFolder(); }
-
-function usable(name: string): boolean {
-    validateEnvironmentName(name);
-    return !name.isEmpty && !name.contains("=");
-}
-
-export function env(name: string): string | null { return usable(name) ? variable(name) : null; }
 
 class ProcessEnvHandle {
     constructor() {}
@@ -43,12 +32,11 @@ export class ProcessEnv {
     has(name: string): boolean { return env(name) !== null; }
 
     set(name: string, value: string): void {
-        validateEnvironmentValue(value);
-        if (usable(name)) setVariable(name, value);
+        change(name, value);
     }
 
     unset(name: string): void {
-        if (usable(name)) unsetVariable(name);
+        change(name, null);
     }
 
     names(): string[] { return environmentNames(); }
@@ -57,23 +45,17 @@ export class ProcessEnv {
 export function environment(): ProcessEnv { return new ProcessEnv(new ProcessEnvHandle()); }
 
 export function exit(code: int32): never {
-    if (!onFirstThread() || workerIdentity() !== 0) {
+    if (!mainProgramThread()) {
         throw new Error("ERR_WORKER_UNSUPPORTED_OPERATION: Only the first thread of the program can end it");
     }
-    endProgram(code);
+    endProgram(eventOwner(), code);
 }
-
-export function pid(): int32 { return processNumber(); }
 
 export function platform(): string { return systemPlatform(); }
 
 export function stderr(): WriteStream { return new WriteStream(true); }
 
 export function stdout(): WriteStream { return new WriteStream(false); }
-
-export function exitCode(): int32 | null { return programStatus(); }
-
-export function setExitCode(code: int32 | null): void { setProgramStatus(code); }
 
 const interfaceVersion = "26.13.1";
 
@@ -88,15 +70,8 @@ export function versions(): Map<string, string> {
 export function release(): string { return "node"; }
 
 export function execArgv(): string[] { return []; }
-export function execPath(): string { return executablePath(); }
-export function chdir(directory: string): void { changeDirectory(directory); }
-export function ppid(): int32 { return parentNumber(); }
 export function arch(): string { return architecture(); }
-export function title(): string { return currentTitle(); }
-export function setTitle(title: string): void { updateTitle(title); }
 export function uptime(): float64 { return processAge(); }
-export function hrtime(): int64 { return monotonicTime(); }
-
 export function memoryUsage(): MemoryUsage {
     const values = memoryNumbers();
     return new MemoryUsage(values[0], values[1], values[2], values[3], values[4]);
@@ -136,61 +111,6 @@ export function emitWarning(warning: Error): void { queueWarning(warning.message
 
 export function emitWarning(warning: Error, options: WarningOptions): void {
     queueWarning(warning.message, "Error", null, null);
-}
-
-export function abort(): never {
-    if (!onFirstThread() || workerIdentity() !== 0) {
-        throw new Error("ERR_WORKER_UNSUPPORTED_OPERATION: Only the first thread of the program can abort it");
-    }
-    abortProgram();
-}
-
-export function getuid(): uint32 { return userNumber(false); }
-export function geteuid(): uint32 { return userNumber(true); }
-export function getgid(): uint32 { return groupNumber(false); }
-export function getegid(): uint32 { return groupNumber(true); }
-export function getgroups(): uint32[] { return groupNumbers(); }
-
-function credentialChange(): void {
-    if (!onFirstThread() || workerIdentity() !== 0) {
-        throw new Error("ERR_WORKER_UNSUPPORTED_OPERATION: Only the main program may change credentials");
-    }
-}
-
-export function setuid(id: uint32): void { credentialChange(); setNumber(true, false, id); }
-export function setuid(user: string): void { credentialChange(); setuid(accountNumber(user, true)); }
-export function seteuid(id: uint32): void { credentialChange(); setNumber(true, true, id); }
-export function seteuid(user: string): void { credentialChange(); seteuid(accountNumber(user, true)); }
-export function setgid(id: uint32): void { credentialChange(); setNumber(false, false, id); }
-export function setgid(group: string): void { credentialChange(); setgid(accountNumber(group, false)); }
-export function setegid(id: uint32): void { credentialChange(); setNumber(false, true, id); }
-export function setegid(group: string): void { credentialChange(); setegid(accountNumber(group, false)); }
-
-export function setgroups(groups: uint32[]): void { credentialChange(); setSupplementary(groups); }
-
-export function setgroups(groups: string[]): void {
-    credentialChange();
-    let ids: uint32[] = [];
-    ids.reserve(groups.count);
-    for (const name of groups) ids.add(accountNumber(name, false));
-    setSupplementary(ids);
-}
-
-export function initgroups(user: string, extraGroup: uint32): void { credentialChange(); initializeGroups(user, extraGroup); }
-export function initgroups(user: string, extraGroup: string): void { credentialChange(); initializeGroups(user, accountNumber(extraGroup, false)); }
-export function initgroups(user: uint32, extraGroup: uint32): void { credentialChange(); initializeGroups(accountName(user), extraGroup); }
-export function initgroups(user: uint32, extraGroup: string): void {
-    credentialChange();
-    initializeGroups(accountName(user), accountNumber(extraGroup, false));
-}
-
-export function umask(): uint32 { return readMask(); }
-export function umask(mask: uint32): uint32 { return writeMask(mask); }
-
-export function kill(pid: int32, signal: string): boolean {
-    const number = signals().get(signal);
-    if (number === null) throw new Error("ERR_UNKNOWN_SIGNAL: Unknown signal: " + signal);
-    return signalProcess(pid, number);
 }
 
 export function onWarning(

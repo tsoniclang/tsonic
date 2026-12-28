@@ -115,5 +115,35 @@
         "requires": "nothing",
         "reason": "Acquire an adoption of a standard OS descriptor without taking ownership of the process descriptor.",
         "demand": "common/src/stream/port.ts#standard"
+    },
+    "waitReady": {
+        "inputs": [
+            {
+                "name": "ports",
+                "type": "Slice<Endpoint>",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "writing",
+                "type": "Slice<boolean>",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "milliseconds",
+                "type": "int32",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "uint32[]",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Only the OS can synchronously await any requested endpoint direction, including child exit, under a single deadline.",
+        "behavior": "Equal nonempty lists. Return ready indices including errors and hangups. Zero polls, negative waits indefinitely. Return an empty result on timeout or interruption.",
+        "demand": "common/src/process/terminal.ts#waitReady"
     }
 }

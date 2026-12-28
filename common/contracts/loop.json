@@ -9,6 +9,6 @@
         "requires": "nothing",
         "reason": "Only the executor owns program-local state and its retirement.",
         "behavior": "One slot per closed nominal T per executor. Run create only for an empty slot. Reject reentrant creation. Clear a failed initialization. Return a shared copy and retire the stored owner with the executor.",
-        "demand": "common/src/network/settings.ts#slot"
+        "demand": "common/src/process/status.ts#slot"
     }
 }

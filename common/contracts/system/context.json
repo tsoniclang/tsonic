@@ -1,0 +1,32 @@
+{
+    "workingFolder": {
+        "inputs": [],
+        "result": "string",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Read the actual current directory after any change by the process.",
+        "demand": "common/src/process/context.ts#directory"
+    },
+    "variable": {
+        "inputs": [{"name": "name", "type": "string", "mode": "read", "escapes": false}],
+        "result": "string | null",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Read the live environment, preserving an empty value and returning null only for absence.",
+        "demand": "common/src/process/context.ts#getVariable"
+    },
+    "adoptParent": {
+        "inputs": [{"name": "parent", "type": "int32", "mode": "read", "escapes": false}, {"name": "fd", "type": "int32", "mode": "read", "escapes": false}],
+        "result": "Endpoint | null",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Only the launcher can atomically verify a launch, parent and peer, prevent further inheritance, and watch parent death. Return null without closing an unrelated descriptor.",
+        "demand": "common/src/process/greeting.ts#adoptParent"
+    }
+}
