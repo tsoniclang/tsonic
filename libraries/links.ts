@@ -163,7 +163,7 @@ export class Item {
     operation(this: mut<Item>, fails: boolean): void {
         this.whole("fails", fails ? "yes" : "no");
         this.whole("reenters", this.closedFileOperation() ? "no" : "yes");
-        this.whole("thread", this.link.unsafe ? "program" : "any");
+        this.whole("thread", "any");
         if (!this.link.unsafe) { this.whole("requires", "nothing"); }
     }
 }

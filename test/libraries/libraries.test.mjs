@@ -472,11 +472,12 @@ export function main(): void {
     for (const item of lib.items) {
         declarations.add(item.text);
         if (item.name === "read" && item.link.error !== "io") { throw new Error("io error"); }
-        if (item.name === "missing" && !item.link.unsafe) { throw new Error("unsafe obligation"); }
+        let facts = new Set<string>();
+        for (const fact of item.facts) facts.add(fact.name + "=" + fact.value);
+        if (item.name === "missing" || item.name === "checked" || item.name === "wrong")
+            if (!item.link.unsafe || !facts.has("requires=text") || !facts.has("thread=any")) throw new Error("unsafe obligation");
         if (item.name === "wrong") {
-            let facts = new Set<string>();
-            for (const fact of item.facts) facts.add(fact.name + "=" + fact.value);
-            if (!item.link.unsafe || !facts.has("requires=text") || !facts.has("escapes=no")) throw new Error("raw premise");
+            if (!facts.has("escapes=no")) throw new Error("raw premise");
             const optional = item.link.inputs[0].endsWith(" | null");
             const expected = optional ? "raw-constant" : item.pointer ? "raw-const" : "raw-read";
             if (item.link.conversions[0] !== expected || facts.has("writes=replace")) throw new Error("raw read");
