@@ -24,6 +24,7 @@ async function owners(source) {
 
 test("a closure releases what it owns, the last capture first", async () => {
     const { api, text, log } = await owners(`
+        import { Sequence } from "lang:sequences";
         function keep(job: Sequence<int32>, n: int32): void {}
         export function make(job: owned<Sequence<int32>>, n: int32): Action {
             const first = new File(1);
@@ -173,10 +174,11 @@ test("a consuming call transfers the remaining captures to the body at entry", a
 test("a repeatable supplier at a consuming input still releases its environment", async () => {
     const { api, log } = await owners(`
         import { once } from "lang:ownership";
+        function report(file: File): void { record(file.number + 3); }
         function invoke(action: owned<once<() => void>>): void { action(); record(7); }
         export function reuse(): void {
             const file = new File(1);
-            const action: Action = move((): void => { record(file.number + 3); });
+            const action: Action = move((): void => { report(file); });
             action();
             invoke(move(action));
         }`);

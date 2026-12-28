@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp } from "node:fs/promises";
 import { availableParallelism } from "node:os";
 import { join, resolve } from "node:path";
+import { installCommand } from "../support/project.mjs";
 import { caseNames, readCase, selected } from "./cases.mjs";
 import { complaints } from "./difference.mjs";
 import { outcome } from "./outcome.mjs";
@@ -9,6 +10,7 @@ export async function compare(command, choices = []) {
     const chosen = selected(await caseNames(), choices);
     await mkdir(".temp", { recursive: true });
     const work = await mkdtemp(resolve(".temp/replay-"));
+    installCommand(work);
     const waiting = [...chosen], reports = new Map();
     async function check() {
         while (waiting.length > 0) {

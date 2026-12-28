@@ -44,7 +44,7 @@ test("a package that is installed without anything for a name is not called miss
 
 test("a name that no package provides is LINK07 with its reason", () => {
     const cwd = project();
-    for (const name of ["js:globals", "js:noSuchModule", "acme:part"]) {
+    for (const name of ["sample:clock", "sample:noSuchModule", "acme:part"]) {
         writeFileSync(join(cwd, "main.ts"), `import { Date } from "${name}"; export function main(): void { }`);
         const { stderr } = build(cwd, {}, 1);
         assert.match(stderr, new RegExp(`LINK07 "${name}".*No installed package provides the name ${name}\\. A package does with the name ${name.split(":")[0]}: in`));

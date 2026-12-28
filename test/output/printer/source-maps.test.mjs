@@ -322,10 +322,12 @@ test("a native loop reports its item request on the source header", () => {
         if (c === char("b")) throw new Error("end");
     }
 }`;
-    const { cwd } = compile({ "main.ts": source });
-    const text = readFileSync(join(cwd, "out/module0.mjs"), "utf8");
-    const map = JSON.parse(readFileSync(join(cwd, "out/module0.mjs.map"), "utf8"));
-    const header = text.indexOf("for (");
+    const { cwd, manifest } = compile({ "main.ts": source });
+    const module = manifest.exports.find(entry => entry.name === "main").module;
+    const output = join(cwd, "out", module);
+    const text = readFileSync(output, "utf8");
+    const map = JSON.parse(readFileSync(output + ".map", "utf8"));
+    const header = text.indexOf("while (");
     assert.notEqual(header, -1, text);
     const spot = placeAt(text, header);
     const expected = placeAt(source, source.indexOf("for ("));

@@ -109,7 +109,7 @@ function declared(name, folder) {
     }
     const found = resolve(name, folder);
     if (found === undefined) {
-        // The name that a package has to have for this one: `js:` for `js:globals`, `@a/b:` for `@a/b:net`, `@a/b` for `@a/b/c`.
+        // The name that a package has to have for this one: `sample:` for `sample:clock`, `@a/b:` for `@a/b:net`, `@a/b` for `@a/b/c`.
         const own = /^.*?:/.exec(name)?.[0] ?? name.split("/").slice(0, name.startsWith("@") ? 2 : 1).join("/");
         const installed = [folder, ...parents(folder)].some(at => existsSync(join(at, "node_modules", own)));
         return missing(installed ? `The package ${own} is installed, but it has no code or types for the name ${name}.`

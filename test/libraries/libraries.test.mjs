@@ -10,7 +10,7 @@ const short = answer => texts(answer).map(text => text.replace(/^export declare 
 
 test("a name that is not installed, or has no types, says so", context => {
     const at = outside(context);
-    for (const [name, own] of [["other", "other"], ["other/part", "other"], ["@a/b/c", "@a/b"], ["js:globals", "js:"], ["node:fs", "node:"], ["acme:net/http", "acme:"], ["@a/b:net", "@a/b:"], ["acme/part:tool", "acme/part:"]]) {
+    for (const [name, own] of [["other", "other"], ["other/part", "other"], ["@a/b/c", "@a/b"], ["sample:clock", "sample:"], ["node:fs", "node:"], ["acme:net/http", "acme:"], ["@a/b:net", "@a/b:"], ["acme/part:tool", "acme/part:"]]) {
         assert.deepEqual(find(name, at), { found: false, reason: `No installed package provides the name ${name}. ` +
             `A package does with the name ${own} in its package.json, or in its tsonic.json if it is written in Tsonic.` });
     }

@@ -69,7 +69,7 @@ test("element positions are relative to the slice and scalar iteration keeps who
         assert.equal(api.points("A 😀!B"), "65 128512 ");
         assert.equal(api.points("😀😀"), "128512 128512 ");
     `);
-    assert.match(sourceOf(output), /\.codePointAt\(0\)/);
+    assert.match(sourceOf(output), /\.codePointAt\(index\)/);
 });
 
 test("ordinary indexed loops retain the user step and its order", () => {
