@@ -1,3 +1,4 @@
+import { contains } from "common:text";
 import { Gpu } from "gpu:core";
 
 function measure(values: Slice<int32>, which: uint32, point: uint32): uint32 {

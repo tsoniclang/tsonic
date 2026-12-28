@@ -1,3 +1,4 @@
+import { contains } from "common:text";
 import { add, multiply, negate, power, shiftLeft, subtract, toInt32, toInt64, toInt8, toUint32 } from "common:checked";
 import { Gpu } from "gpu:core";
 

@@ -1,3 +1,4 @@
+import { contains } from "common:text";
 import { Gpu, line } from "gpu:core";
 
 async function faultBeforeBarrier(gpu: Gpu): Task<void> {
