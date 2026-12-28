@@ -1,6 +1,0 @@
-{
-    "ReadStreamHandle": {
-        "declaration": "declare class ReadStreamHandle implements ImplicitlyCopyable { constructor(); stream(): NativeStream; decodeWrite(data: Slice<uint8>): string; decodeEnd(): string; }",
-        "rules": {"ReadStreamHandle": {"category": "handle", "identity": true}, "ReadStreamHandle.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}, "ReadStreamHandle.stream": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}, "ReadStreamHandle.decodeWrite": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no"}]}, "ReadStreamHandle.decodeEnd": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}}
-    }
-}

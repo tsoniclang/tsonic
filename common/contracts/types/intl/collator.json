@@ -1,6 +1,0 @@
-{
-    "NativeCollator": {
-        "declaration": "declare class NativeCollator implements ImplicitlyCopyable { private constructor(); }",
-        "rules": {"NativeCollator": {"category": "handle", "identity": true, "sendable": false, "shareable": false}, "NativeCollator.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}}
-    }
-}

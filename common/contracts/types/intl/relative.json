@@ -1,6 +1,0 @@
-{
-    "NativeRelative": {
-        "declaration": "declare class NativeRelative implements ImplicitlyCopyable { private constructor(); }",
-        "rules": {"NativeRelative": {"category": "handle", "identity": true, "sendable": false, "shareable": false}, "NativeRelative.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}}
-    }
-}

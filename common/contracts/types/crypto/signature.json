@@ -1,6 +1,0 @@
-{
-    "SigningInput": {
-        "declaration": "declare class SigningInput implements ImplicitlyCopyable { private constructor(); }",
-        "rules": {"SigningInput": {"category": "handle", "identity": true, "sendable": false, "shareable": false}, "SigningInput.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}}
-    }
-}
