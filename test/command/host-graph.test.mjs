@@ -46,7 +46,8 @@ function supplyRuntime(dir) {
                 wake: "wake", wait: "wait", cancel: "cancel", shutdown: "shutdown", idle: "idle"
             },
             executor: {
-                module: "common:executor/loop", enter: "enter", stop: "stop", port: "port", post: "post", run: "run"
+                module: "common:executor/loop", enter: "enter", stop: "stop", port: "port", post: "post", run: "run",
+                current: "current", subscribe: "subscribe", cancel: "cancel", microtask: "microtask", uncaught: "uncaught"
             }
         } },
         dependencies: { "@tsonic/common": "0.3.0" }
@@ -180,8 +181,9 @@ test("the reader sees native signatures and shared type ids in the emitting comp
     assert.match(emitted, /\.map_or\(core::ptr::null_mut\(\), \|p\| p\.as_ptr\(\)\.cast\(\)\)[^}]*libc::time\(input0\)/);
     assert.match(emitted, /Text::from\([^;]*std::env::consts::ARCH\b/);
     assert.doesNotMatch(emitted, /std::env::consts::ARCH\(/);
-    assert.doesNotMatch(emitted, /mod tsonic_driver/);
-    assert.ok(!operations.some(row => ["enter", "stop", "port", "post", "run"].includes(row.name)));
+    assert.doesNotMatch(emitted, /mod tsonic_driver|tsonic_runtime::start::require\(/);
+    const privateNames = ["enter", "stop", "port", "post", "run", "current", "subscribe", "cancel", "microtask", "uncaught"];
+    assert.ok(!operations.some(row => privateNames.includes(row.name)));
     const pair = operations.find(row => row.name === "pair");
     const guard = operations.find(row => row.name === "guard");
     assert.equal(guard.fails, true);
