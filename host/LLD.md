@@ -1,5 +1,21 @@
 # Generating the shared Rust library
 
+## Thread of a selected operation
+
+Keep the caller restriction of each producer operation through planning,
+lowering and projection. An author with thread restrictions passes
+`threads` keyed by the same dotted module and operation names as the
+selected writer exports. Check exact coverage and accept only `program`
+or `any`. Reject missing entries, surplus entries and unsupported values
+before writing output. An unrestricted library may omit this setting.
+Ticket operations and the two failure intrinsics are independent of the
+producer and usable from any thread. Keep this fact in the generator
+configuration. The foreign projection copies each binding's thread into
+its rules. It never infers a restriction from a module or operation name.
+The service selection owns the correspondence to its checked contracts.
+Exercise both restrictions, including a call through an installed reader
+from a worker which must be refused before linking.
+
 ## Checked input
 
 Build a typed reader with the same compiler input as a backend. Its input is a checked Program. Read each root entry, its actual definition, call signature, modes, closed types, effect and source identity. Resolve the checked types recursively. Retain the Rust writer's actual binding for each entry. A build of the supplier invokes this reader before losing its checked program. Keep the read graph as ordinary data for the deterministic generator. Never introspect an opaque JS program handle.

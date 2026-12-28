@@ -14,7 +14,7 @@ failure plans govern the readers, signatures, lifetimes and errors.
 Keep the platform selection in this directory. In `selection.mjs` select
 `clock.now`, descriptor `readAt`, `writeAt`, `readSome`, `writeSome`,
 `statFile` and `waitReady`, and file operations `statNumbers`, `readLink`,
-`removeFile`, `removeFolder`, `removeTree`, `rename`, `createLink` and
+`removeFile`, `removeFolder`, `removeTree`, `rename`,
 `createDirectory`, `changeOwner`, `accessPath`, `changeTimes` and
 `fileSystemNumbers`. Add `process/native.terminal` with a fixed optional
 result. Also select file open, statFile, truncateOpen and syncFile.
@@ -25,6 +25,27 @@ The source paths are relative to the Rust producer.
 Use the same roots for checking the emitted export list. The separate
 [network selection](../platform-rust/network-service.md) in `network.mjs`
 supplies the project roots and private readers for resolution and sockets.
+
+Both consumers create hard links and symbolic links locally. Keep that
+operation out of the service. Account resolution for the process goes
+through accountNumber. The system query group owns accountDetails.
+Do not publish separate lookup and resolve roots for their implementation.
+Keep acquire, descriptor and release for the broker's scoped leases.
+
+## Thread selection
+
+Read the thread for each selected operation from the corresponding
+producer contract in common/contracts at build time. Package consumers
+need no contract catalogue. Use the public module and function for
+direct roots. Map file mode branches to fs.changeMode, both socket
+forms and the address readers to their public names, all ten option
+entries to network/socket.setOption and both channel forms to the same
+worker_threads/native operations. Map transfer.open to fs.open. The
+descriptor helpers use the read, write or file stat contract they serve.
+Lease helpers use the waiting contract. Preserve the checked thread
+through each private reader. Require a complete valid mapping even for
+an operation allowed on any thread. Check every projected symbol against
+the selection and compile a restricted worker call beside a permitted one.
 
 ## Staging
 
@@ -49,8 +70,9 @@ in the installed package.
 
 Use the [pair test](../test/contracts/platform/together.mjs) for the clock,
 descriptor operations and coexistence with an unrelated library. In
-`test/contracts/platform/files.mjs` call the twelve filesystem operations
-in a fresh directory. Check link argument order, UTF-8, file identity,
+`test/contracts/platform/files.mjs` call the selected filesystem operations
+in a fresh directory. Supply hard links and symbolic links as fixtures.
+Check UTF-8, file identity,
 metadata with and without following a link, rename, directory mode and
 the original error for absent names. On the same private fixture check
 unchanged user and group, access, both timestamps and filesystem values.
@@ -131,8 +153,8 @@ programArguments, executablePath, changeDirectory, abortProgram,
 finishProgram, processNumber, identityNumber, signalProcess, setNumber,
 groupNumbers, setSupplementary, initializeGroups, addressLimit,
 resourceNumbers, taskSnapshot, fileMask and accountNumber in process.
-Select system/accounts lookup and resolve and date zone. Use the supplier
-declarations for Resources, TaskInfo, Account and Zone. Do not import
+Select date zone. Use the supplier declarations for Resources, TaskInfo
+and Zone. Do not import
 the platform in the consumer. Track each group once in selection.mjs.
 Admit a group only after its actual checked readers and both libraries
 build together. Hold fileMask out until the runtime permits a synchronous
@@ -140,8 +162,8 @@ call outside a task loop.
 
 Run the process checks in private children for each form. Check process
 and parent ids, the current user and groups, executable, arguments,
-working directory, zero signal to self, resource records, account lookup
-and resolution, and a fixed time zone. Keep identity and group changes
+working directory, zero signal to self, resource records, account
+resolution and a fixed time zone. Keep identity and group changes
 confined to a child and use the existing identity or invalid inputs.
 Exercise exit and abort in their own children. Check the exit code and
 the termination signal. Suppress core files. No operation signals or
