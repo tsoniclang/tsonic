@@ -1,5 +1,6 @@
 {
     "spawn": {
+        "runtime": "task.spawn",
         "thread": "any", "requires": "nothing", "fails": true, "reenters": false,
         "failslater": true, "failsclose": true,
         "types": [{"takes": "any"}, {"takes": "any"}],
