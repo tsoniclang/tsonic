@@ -3,7 +3,7 @@ import { Spellings } from "./packages/identity";
 import { Marker, constructors } from "./markers";
 import { Assemblies, Assembly, Stamp } from "./packages/assemblies";
 import { Inputs } from "./packages/record";
-import { Item, Link } from "./links";
+import { Item } from "./links";
 import { Omission } from "./reasons";
 import { Group } from "./overloads";
 import { head, arrayHead, arrayMember, enumConstructor } from "./homes";
@@ -60,14 +60,13 @@ export class Library {
         if (source.attrs.has(row * 32 + 3, "System.Runtime.CompilerServices.IsByRefLikeAttribute")) {
             throw new Error("A byref-like type needs a scoped conversion");
         }
-        const parentId = source.doc.get(2, row, 3);
-        if ((parentId & 3) === 2) {
-            this.omissions.add(new Omission(owner + "::asBase", owner, "asBase", "Constructed base requires substitution"));
-        }
         this.content += source.content;
         const dependency = this.module.startsWith("reference/");
         const inherited = owner !== source.id + "::" + path;
-        if (!inherited) { this.declare(scope, path, owner, row); }
+        if (!inherited) {
+            this.items.add(head(source, path, scope.names));
+            this.known.add(path);
+        }
         let group = new Group();
         const fields = source.doc.limit(2, row, 4, 4);
         for (let i = source.doc.get(2, row, 4); i < fields; i += 1) {
@@ -119,25 +118,6 @@ export class Library {
         while (group.omissions.count > 0) {
             let row = group.omissions.pop();
             if (row !== null) { this.omissions.add(move(row)); }
-        }
-    }
-    private declare(this: mut<Library>, scope: Scope, path: string, owner: string, row: uint32): void {
-        const source: borrow<Assembly> = scope.source;
-        this.items.add(head(source, path, scope.names));
-        this.known.add(path);
-        const parent = base(source.doc, row);
-        if (!parent.isEmpty && parent !== "System.ValueType" && parent !== "System.Enum" && !path.contains("\u0060")) {
-            let cast = new Item(new Link(source.id, path, "asBase", 0));
-            cast.owner = owner;
-            cast.link.instance = true;
-            cast.link.references.add(parent);
-            cast.link.result = "base";
-            cast.link.access = "base";
-            cast.link.signature = "32/0():" + parent;
-            cast.text = "asBase(): " + scope.names.name(parent) + ";";
-            cast.whole("requires", "nothing");
-            cast.whole("thread", "program");
-            this.items.add(move(cast));
         }
     }
 

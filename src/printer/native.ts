@@ -172,7 +172,6 @@ function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: 
 function instance(row: Adapter, inputs: string[]): string {
     const name = row.name;
     const first = inputs[0];
-    if (row.access === "instance:base") return `((${row.result.spelling})${first})`;
     if (row.access === "instance:read" || row.access === "instance:field") return `${first}.${name}`;
     if (row.access === "instance:write") return `${first}.${name} = ${inputs[1]}`;
     if (row.access === "instance:index:get" || row.access === "instance:array:get") {

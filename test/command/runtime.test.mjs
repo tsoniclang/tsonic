@@ -342,13 +342,13 @@ class Probe {
     assert.match(result, /address check passed/);
 });
 
-test("CLR base handles, enum values, native integers and explicit cursors keep their metadata", () => {
+test("CLR object inputs, enum values, native integers and explicit cursors keep their metadata", () => {
     const cwd = mkdtempSync(join(tmpdir(), "CLR projections "));
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "package.json"), '{"private":true}');
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
-    writeFileSync(join(cwd, "src/main.ts"), `import { Environment } from "System";
+    writeFileSync(join(cwd, "src/main.ts"), `import { Environment, Object } from "System";
 import { SafeFileHandle } from "Microsoft.Win32.SafeHandles";
 import { IPAddress, IPEndPoint } from "System.Net";
 import { AddressFamily } from "System.Net.Sockets";
@@ -357,8 +357,8 @@ export function main(): void {
     try { if (!handle.IsInvalid()) throw new Error("IntPtr"); }
     finally { handle.Dispose(); }
     const ip = IPAddress.Parse("127.0.0.1");
-    if (!ip.Equals(ip.asBase())) throw new Error("object input");
-    const point = new IPEndPoint(ip, 0).asBase();
+    if (ip.Equals(new Object())) throw new Error("object input");
+    const point = new IPEndPoint(ip, 0);
     const family = point.AddressFamily();
     if (family !== AddressFamily.InterNetwork() || family.ToString() !== "InterNetwork") throw new Error("enum");
     const address = point.Serialize();
@@ -375,6 +375,7 @@ export function main(): void {
     }
     if (count !== variables.Count()) throw new Error("inherited property");
 }`);
+    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 60000});
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
     execFileSync(process.execPath, [entry, "build"], {cwd, timeout: 60000});
     assert.match(moduleSource(cwd), /checked\(\(nint\)/);

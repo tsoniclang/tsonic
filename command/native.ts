@@ -37,7 +37,7 @@ export function assemblySupplier(row: Item, id: string): Supplier {
     const create = link.name === ".ctor";
     const member = property ? row.name : link.name;
     const name = create ? "" : qualified(member);
-    const supported = name !== null && (array || create || link.access === "base" || link.method !== 0 || link.field !== 0);
+    const supported = name !== null && (array || create || link.method !== 0 || link.field !== 0);
     let supplier = new Supplier(id, name ?? "", link.assembly, link.signature, supported);
     supplier.instance = link.instance;
     supplier.exclusive = link.exclusive;
