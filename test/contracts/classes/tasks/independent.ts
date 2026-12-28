@@ -4,17 +4,14 @@ type Stop = once<() => void>;
 class Request {
     private stop: Stop | null;
     constructor(stop: owned<Stop>) { this.stop = move(stop); }
-    detach(this: mut<Request>): void {
+    detach(this: mut<Request>): boolean {
         const callback = replace(this.stop, null);
-        if (callback !== null) callback();
+        if (callback === null) return false;
+        callback();
+        return true;
     }
 }
 export function main(): void {
-    let calls: uint32 = 0;
-    {
-        let request = new Request((): void => { calls += 1; });
-        request.detach();
-        request.detach();
-    }
-    if (calls !== 1) throw new Error("Detach");
+    let request = new Request((): void => {});
+    if (!request.detach() || request.detach()) throw new Error("Detach");
 }

@@ -1,4 +1,5 @@
-import { suspend, microtask, idle, background } from "common:tasks";
+import { suspend, microtask, idle } from "common:tasks";
+import { Rc } from "common:rc";
 import { Cell } from "common:cell";
 function turn(): Task<void> {
     return suspend((resume: owned<(error: owned<Error | null>) => void>): void => {
@@ -6,11 +7,12 @@ function turn(): Task<void> {
     }, (): void => {});
 }
 export async function main(): Task<void> {
-    const count = new Cell<uint32>(0);
+    const count = new Rc<Cell<uint32>>(new Cell<uint32>(0));
+    const detached = count.clone();
     const work = suspend(
         (resume: owned<(error: owned<Error | null>) => void>): void => { resume(null); },
-        (): void => { count.set(count.get() + 1); });
+        move((): void => { detached.value.set(detached.value.get() + 1); }));
     await move(work);
-    if (count.get() !== 1 || idle() < 0) throw new Error("Detach");
+    if (count.value.get() !== 1 || idle() < 0) throw new Error("Detach");
     await turn();
 }

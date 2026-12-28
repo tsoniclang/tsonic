@@ -1,9 +1,12 @@
-import { standard, acquire, descriptor, file, read } from "common:io";
+import { standard, acquire, file, type Lease, type File } from "common:io";
 
-// Refuse the indicated use. The file loan cannot escape the local registration lease.
-import type { File } from "common:io";
-function bad(): borrow<File> {
+// The result borrows the local lease, regardless of the other lease's lifetime.
+function bad(other: Lease): borrow<File, other> {
     const lease = acquire(standard(1));
     return file(lease);
 }
-export function main(): void { bad(); }
+
+export function main(): void {
+    const other = acquire(standard(2));
+    bad(other);
+}
