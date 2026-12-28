@@ -1,7 +1,7 @@
-import { ImplicitlyCopyable } from "lang:capabilities";
+import { Copy } from "lang:capabilities";
 
 // No descriptor, waker or borrowed storage crosses this boundary.
-export class FileRequest implements ImplicitlyCopyable {
+export class FileRequest implements Copy {
     readonly path: string;
     readonly flags: uint32;
     readonly mode: uint32;

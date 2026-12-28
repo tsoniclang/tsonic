@@ -1,3 +1,4 @@
+import { replace } from "../ownership";
 export class CopyLinks {
     readonly follow: boolean;
     readonly verbatim: boolean;
@@ -29,7 +30,7 @@ export class DirectoryPage {
     private kinds: uint8[];
 
     constructor(names: owned<string[]>, kinds: owned<uint8[]>) {
-        if (names.count !== kinds.count) throw new Error("Directory names and kinds have different counts");
+        if (names.len() !== kinds.len()) throw new Error("Directory names and kinds have different counts");
         this.names = move(names);
         this.kinds = move(kinds);
     }

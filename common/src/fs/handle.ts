@@ -1,5 +1,6 @@
+import { Atomic } from "../atomic";
 import { drop } from "lang:classes";
-import { Atomic } from "lang:threads";
+
 import { pooled } from "../threads";
 import { close, type Endpoint } from "platform:io";
 import { read, write } from "../io";
@@ -38,8 +39,8 @@ function runRead(request: owned<Read>): uint8[] {
 function writePart(port: Endpoint, data: Slice<uint8>, position: int64 | null): uint32 {
     const count = write(port, data, position);
     if (count === null) throw new Error("EPIPE: Broken pipe");
-    if (count > data.count) throw new Error("File write exceeded request");
-    if (count === 0 && data.count !== 0) throw new Error("EAGAIN: File write would block");
+    if (count > data.len()) throw new Error("File write exceeded request");
+    if (count === 0 && data.len() !== 0) throw new Error("EAGAIN: File write would block");
     return count;
 }
 
@@ -136,12 +137,12 @@ export class FileHandleHandle {
 
     async truncateAsync(length: int64): Task<void> {
         const request: Resize = { port: this.lease.endpoint(), length };
-        await pooled<void>(() => runResize(move(request)));
+        await pooled(() => runResize(move(request)));
     }
 
     async syncAsync(): Task<void> {
         const port = this.lease.endpoint();
-        await pooled<void>(() => runSync(port));
+        await pooled(() => runSync(port));
     }
 
     closeSync(): void { this.lease.finish(); }
@@ -150,14 +151,14 @@ export class FileHandleHandle {
         const port = this.lease.take();
         if (port !== null) {
             const request = new Lease(port);
-            await pooled<void>(() => runClose(move(request)));
+            await pooled(() => runClose(move(request)));
         }
     }
 }
 
 function writeAll(port: Endpoint, data: Slice<uint8>): void {
     let offset: uint32 = 0;
-    while (offset < data.count) {
+    while (offset < data.len()) {
         offset += writePart(port, data.slice(offset), null);
     }
 }
@@ -192,9 +193,9 @@ export function readBytes(path: string): uint8[] {
         if (size > 0) result.reserve(size < 1048576 ? uint32(size) : 1048576);
         while (true) {
             const part = runRead({ port, position: null, length: 65536 });
-            if (part.count === 0) return move(result);
-            if (part.count > 4294967295 - result.count) throw new Error("ERR_FS_FILE_TOO_LARGE: File too large");
-            for (const byte of part) result.add(byte);
+            if (part.len() === 0) return move(result);
+            if (part.len() > 4294967295 - result.len()) throw new Error("ERR_FS_FILE_TOO_LARGE: File too large");
+            for (const byte of part) result.push(byte);
         }
     } finally {
         close(port);
@@ -207,7 +208,7 @@ function copyOpen(input: Endpoint, output: Endpoint, source: int64[8]): void {
     truncateOpen(output, 0);
     while (true) {
         const part = runRead({ port: input, position: null, length: 65536 });
-        if (part.count === 0) break;
+        if (part.len() === 0) break;
         writeAll(output, part);
     }
     changeMode(output, uint32(source[0] & 4095));

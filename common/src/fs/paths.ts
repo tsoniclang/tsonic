@@ -1,3 +1,4 @@
+import { isEmpty } from "../text";
 import { workingFolder } from "../process/context";
 import { readLink, statNumbers } from "./files";
 import { checkPath } from "./validate";
@@ -8,7 +9,7 @@ export function absolutePath(path: string): string {
 
 function prepend(pending: mut<string[]>, path: string): void {
     const parts = path.split("/");
-    for (let i = parts.count; i !== 0; i -= 1) pending.add(parts[i - 1]);
+    for (let i = parts.len(); i !== 0; i -= 1) pending.push(parts[i - 1]);
 }
 
 export function fullPath(path: string): string {
@@ -17,14 +18,14 @@ export function fullPath(path: string): string {
     let prefix: string[] = [];
     prepend(pending, absolutePath(path));
     let links: uint32 = 0;
-    while (pending.count !== 0) {
-        const part = pending.remove(pending.count - 1);
-        if (part.isEmpty || part === ".") continue;
+    while (pending.len() !== 0) {
+        const part = pending.remove(pending.len() - 1);
+        if (part.isEmpty() || part === ".") continue;
         if (part === "..") {
-            if (prefix.count !== 0) prefix.pop();
+            if (prefix.len() !== 0) prefix.pop();
             continue;
         }
-        prefix.add(part);
+        prefix.push(part);
         const next = "/" + prefix.join("/");
         const info = statNumbers(next, false);
         const kind = info[0] & 61440;
@@ -35,7 +36,7 @@ export function fullPath(path: string): string {
             if (target.startsWith("/")) prefix.clear();
             else prefix.pop();
             prepend(pending, target);
-        } else if (pending.count !== 0 && kind !== 16384) {
+        } else if (pending.len() !== 0 && kind !== 16384) {
             throw new Error("ENOTDIR: Expected a directory");
         }
     }

@@ -1,3 +1,5 @@
+import { Set } from "../collections";
+import { end as textEnd, isEmpty, start } from "../text";
 import {
     changeMode, changeTimes, copyContents, readLink, removeFile, statNumbers
 } from "./files";
@@ -67,17 +69,17 @@ class Leave {
 }
 
 function parent(path: string): string {
-    let end = path.end;
-    while (end !== path.start) {
+    let end = path.textEnd();
+    while (end !== path.start()) {
         const previous = end.previous();
-        if (previous === null || (previous.code ?? 0) !== 47) break;
+        if (previous === null || (previous.code() ?? 0) !== 47) break;
         end = previous;
     }
-    if (end === path.start) return "/";
-    const name = path.slice(path.start, end);
+    if (end === path.start()) return "/";
+    const name = path.slice(path.start(), end);
     const mark = name.findLast("/");
     if (mark === null) return ".";
-    return mark === name.start ? "/" : name.slice(name.start, mark);
+    return mark === name.start() ? "/" : name.slice(name.start(), mark);
 }
 
 function child(folder: string, name: string): string {
@@ -88,10 +90,10 @@ export function linkTarget(folder: string, link: string, verbatim: boolean): str
     if (verbatim || link.startsWith("/")) return link;
     let normalized: string[] = [];
     for (const part of child(folder, link).split("/")) {
-        if (part.isEmpty || part === ".") continue;
+        if (part.isEmpty() || part === ".") continue;
         if (part === "..") {
-            if (normalized.count !== 0) normalized.pop();
-        } else normalized.add(part);
+            if (normalized.len() !== 0) normalized.pop();
+        } else normalized.push(part);
     }
     return "/" + normalized.join("/");
 }
@@ -149,23 +151,23 @@ class Traversal {
     private expand(this: mut<Traversal>, item: Enter, source: CopyEntry, create: boolean): void {
         if (create) makeFolder(item.to, false);
         const target = inspect(item.to, true);
-        if (target.identity === source.identity || this.active.has(target.identity)) cycle();
-        this.active.add(source.identity);
-        this.active.add(target.identity);
-        this.pending.add(new Leave(item.to, source.identity, target.identity, create ? source.permissions : null));
+        if (target.identity === source.identity || this.active.contains(target.identity)) cycle();
+        this.active.insert(source.identity);
+        this.active.insert(target.identity);
+        this.pending.push(new Leave(item.to, source.identity, target.identity, create ? source.permissions : null));
         const entries = listFolder(item.from);
-        for (let i = entries.count; i > 0; i -= 1) {
+        for (let i = entries.len(); i > 0; i -= 1) {
             const name = entries[i - 1];
-            this.pending.add(new Enter(child(item.from, name), child(item.to, name)));
+            this.pending.push(new Enter(child(item.from, name), child(item.to, name)));
         }
     }
 
     private enter(this: mut<Traversal>, item: Enter, policy: CopyPolicy): void {
         const source = inspect(item.from, policy.links.follow);
-        if (this.active.has(source.identity)) cycle();
+        if (this.active.contains(source.identity)) cycle();
         const target = existing(item.to, policy.links.follow);
         if (!shouldCopy(source, target, policy)) return;
-        if (source.kind === 4 && this.active.count === 0) checkParents(source.identity, item.to);
+        if (source.kind === 4 && this.active.len() === 0) checkParents(source.identity, item.to);
         if (target === null) makeFolder(parent(item.to), true);
         if (source.kind === 4) {
             this.expand(item, source, target === null);
@@ -184,8 +186,8 @@ class Traversal {
     }
 
     run(this: mut<Traversal>, policy: CopyPolicy): void {
-        while (this.pending.count !== 0) {
-            const item = this.pending.remove(this.pending.count - 1);
+        while (this.pending.len() !== 0) {
+            const item = this.pending.remove(this.pending.len() - 1);
             if (is<Enter>(item)) {
                 this.enter(item, policy);
             } else {

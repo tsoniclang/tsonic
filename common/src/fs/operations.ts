@@ -1,3 +1,4 @@
+import { characterCount, end as textEnd, fromCode, isEmpty, start as textStart } from "../text";
 import { AlreadyExists, NotFound } from "../failure";
 import { hostFailure } from "../host-failure";
 import { decodeBytes } from "../buffer";
@@ -25,7 +26,7 @@ export function writeText(path: string, data: string, append: boolean): void {
 }
 
 export function statOptional(path: string, follow: boolean, required: boolean): int64[8] | null {
-    if (!required && path.isEmpty) return null;
+    if (!required && path.isEmpty()) return null;
     try { return statNumbers(path, follow); }
     catch (error) {
         const failure = hostFailure(error);
@@ -35,7 +36,7 @@ export function statOptional(path: string, follow: boolean, required: boolean): 
 }
 
 export function pathExists(path: string): boolean {
-    if (path.isEmpty || path.contains("\x00")) return false;
+    if (path.isEmpty() || path.contains("\x00")) return false;
     try {
         statNumbers(path, true);
         return true;
@@ -50,7 +51,7 @@ export function directoryPage(path: string): DirectoryPage {
     const page = directoryEntries(path);
     const { names, kinds } = move(page);
     for (const name of names) {
-        if (name.isEmpty || name === "." || name === ".." || name.contains("/") || name.contains("\x00")) {
+        if (name.isEmpty() || name === "." || name === ".." || name.contains("/") || name.contains("\x00")) {
             throw new Error("Invalid directory entry");
         }
     }
@@ -86,30 +87,30 @@ export function makeFolder(path: string, parents: boolean): string | null {
         return null;
     }
     let first: string | null = null;
-    let start = path.start;
+    let start = path.textStart();
     while (true) {
         const slash = path.find("/", start);
-        const end = slash ?? path.end;
+        const end = slash ?? path.textEnd();
         if (start !== end) {
-            const folder = path.slice(path.start, end);
+            const folder = path.slice(path.textStart(), end);
             if (ensureDirectory(folder) && first === null) first = folder;
         }
         if (slash === null) return first;
-        start = slash.next() ?? path.end;
+        start = slash.next() ?? path.textEnd();
     }
 }
 
 function suffix(): string {
     let result = "";
     let bytes: uint8[8] = [0, 0, 0, 0, 0, 0, 0, 0];
-    while (result.characterCount < 6) {
+    while (result.characterCount() < 6) {
         fillRandom(bytes);
         for (const byte of bytes) {
             if (byte >= 248) continue;
             const digit = uint32(byte) % 62;
             const code = digit < 10 ? digit + 48 : digit < 36 ? digit + 55 : digit + 61;
-            result += string.fromCode(code) ?? "";
-            if (result.characterCount === 6) break;
+            result += fromCode(code) ?? "";
+            if (result.characterCount() === 6) break;
         }
     }
     return result;
@@ -141,7 +142,7 @@ export function makeHardLink(path: string, destination: string): void {
 }
 
 export function removeEntry(path: string, force: boolean, recursive: boolean): void {
-    if (force && path.isEmpty) return;
+    if (force && path.isEmpty()) return;
     try {
         const info = statNumbers(path, false);
         if ((info[0] & 61440) !== 16384) removeFile(path);
