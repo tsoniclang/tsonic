@@ -72,7 +72,18 @@ body index, needsExecutorValue on a callable type and the closed
 external effect, including zero arguments. Use driver.executor for
 the described executor type.
 Only the described receiver callback of Executor.enter substitutes its
-receiver, once, synchronously on this thread.
+receiver, once, synchronously on this thread. A fresh job already
+contains its selected wrapper. Transfer it without capturing the caller.
+
+Append the executor after source parameters on a selected library export,
+including in its manifest. Do not start another loop there. At a
+function value boundary the callable type determines which arguments
+enter the adapter. The selected supplier determines which arguments
+leave it. An adapter for a synchronous supplier can therefore ignore a
+final executor argument without changing the supplier signature.
+The source argument count stays exact. The same rule applies to a
+captured body and to forwarding between callable types. Until the
+shared cut, selections without a driver type keep the existing ABI.
 
 The reader distinguishes unknown evidence, proof of no requirement,
 an unsafe signature requiring a condition, and a stated condition.
