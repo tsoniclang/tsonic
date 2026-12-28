@@ -1,6 +1,6 @@
 import { defaultState, traceText } from "common:console/program";
 import { indentConsoleText, quoteText, assertion, missingCounter, duplicateTimer, missingTimer } from "common:console/format";
-import { writeStandard } from "common:process/terminal";
+import { writeStandard } from "common:process/output";
 import { hrtime } from "common:process/current";
 
 function line(fd: int32, text: string): void {

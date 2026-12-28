@@ -87,7 +87,7 @@ function next(owner: Weak<Mutex<Entries>>): uint32 | null {
     const live = owner.upgrade();
     if (live === null) return null;
     const time = now(false);
-    const retired: Entry[] = [];
+    let retired: Entry[] = [];
     using guard = live.value.lock();
     guard.value.expire(time, retired);
     if (guard.value.items.count === 0) {
@@ -129,7 +129,7 @@ export class Pool implements Copyable {
 
     take(key: string): Entry | null {
         const time = now(false);
-        const retired: Entry[] = [];
+        let retired: Entry[] = [];
         using guard = this.owner.value.lock();
         guard.value.expire(time, retired);
         return guard.value.take(key);
@@ -138,7 +138,7 @@ export class Pool implements Copyable {
     save(key: string, socket: Port): void {
         let stored = false;
         let arm = false;
-        const retired: Entry[] = [];
+        let retired: Entry[] = [];
         try {
             const time = now(false);
             using guard = this.owner.value.lock();
@@ -157,7 +157,7 @@ export class Pool implements Copyable {
     clear(): void { discard(this.owner, false); }
 
     reserve(active: uint32): void {
-        const retired: Entry[] = [];
+        let retired: Entry[] = [];
         using guard = this.owner.value.lock();
         const limit = guard.value.total;
         const free: uint32 = active >= limit ? 0 : limit - active;
@@ -170,7 +170,7 @@ export function clearIdle(pool: Pool): void { pool.clear(); }
 
 export function checkout(pool: Pool, key: string): Connection | null {
     while (true) {
-        const entry = pool.take(key);
+        let entry = pool.take(key);
         if (entry === null) return null;
         const socket = entry.socket;
         if (socket === null || !socketIdle(socket)) continue;

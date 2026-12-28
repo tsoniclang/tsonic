@@ -146,6 +146,7 @@ export async function discard(socket: Port): Task<void> {
     while (true) {
         await ready(socket.endpoint, false);
         const used = read(socket.endpoint, data, null);
+        if (used === null) continue;
         if (used === 0) return;
     }
 }
