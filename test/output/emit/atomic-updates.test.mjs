@@ -21,7 +21,7 @@ for (const worker of [false, true]) {
         ` + (t === "boolean" ? "" : `
             export function add_${t}(a:Atomic<${t}>,n:${t}):${t} {return a.fetchAdd(n)}
         `));
-        const { api, text } = await run(methods.join("\n"), { worker });
+        const { api, text } = await run('import { Atomic } from "lang:threads";\n' + methods.join("\n"), { worker });
         assert.equal(text.match(/Atomics\.exchange\(/g)?.length ?? 0, worker ? domains.length : 0);
         assert.equal(text.match(/Atomics\.add\(/g)?.length ?? 0, worker ? integers.length : 0);
         const flag = api.make_boolean(false);
@@ -39,6 +39,7 @@ for (const worker of [false, true]) {
 
 test("atomic updates observe the operand effect and commit even for ignored results", async () => {
     const { api } = await run(`
+        import { Atomic } from "lang:threads";
         function operand(cell:Atomic<int32>):int32 { cell.store(40); return 2 }
         export function exercise():int32 {
             const cell = new Atomic<int32>(0);

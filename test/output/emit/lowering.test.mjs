@@ -451,6 +451,7 @@ test("nested modular arithmetic reduces before observation and retains checked f
 
 test("compareExchange evaluates both inputs before the local read and returns the old value", async () => {
     const { api, text } = await run(`
+        import { Atomic } from "lang:threads";
         function change(a:Atomic<int32>, digit:int32):int32 { a.store(a.load()*10+digit); return digit }
         export function check():int32 {
             const a=new Atomic<int32>(0);
@@ -466,7 +467,7 @@ test("compareExchange evaluates both inputs before the local read and returns th
 
 test("compareExchange uses one strong operation in every shared atomic domain", async () => {
     const types = ["boolean", "int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64"];
-    const { api, text } = await run(types.map(t => `
+    const { api, text } = await run('import { Atomic } from "lang:threads";\n' + types.map(t => `
         export function make_${t}(v:${t}):Atomic<${t}> {return new Atomic<${t}>(v)}
         export function swap_${t}(a:Atomic<${t}>, x:${t}, y:${t}):${t} {return a.compareExchange(x,y)}
     `).join("\n"), { worker: true });

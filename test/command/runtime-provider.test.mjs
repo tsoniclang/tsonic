@@ -243,7 +243,7 @@ export function main(): void {
 // The pointer package does not target JS. Exercise the unbound declaration
 // path with a local opaque word and no operation that accesses host memory.
 const unbound = `import { attr, native } from "lang:attributes";
-declare class Word {}
+class Word {}
 attr(native({ thread: "any", requires: "nothing", fails: false, reenters: false }),
     { word: native({ escapes: "no" }) });
 declare function readVolatile(word: Word): uint32;
@@ -260,7 +260,7 @@ for (const [name, use] of [["readVolatile", "const v = readVolatile(word);"], ["
     ${use}
 }`);
         const { stderr } = run(cwd, [command, "build"], { status: 1 });
-        assert.match(stderr, /JS_PROVIDER/);
+        assert.match(stderr, /^src\/main\.ts:13:\d+ JS_PROVIDER /);
         assert.ok(stderr.includes(name + " has no JavaScript provider"), stderr);
     });
 }
