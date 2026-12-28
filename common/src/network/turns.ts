@@ -84,9 +84,9 @@ export class Turns implements Copyable {
     }
 }
 
-async function signal<T>(work: owned<Task<T>>, changed: owned<Wake>): Task<T> {
+async function signal<T>(work: owned<Task<T>>, changed: owned<Wake>): Task<T[]> {
     try {
-        return await move(work);
+        return [await move(work)];
     } finally {
         changed.wake();
     }
@@ -102,25 +102,41 @@ export async function cancellable<T>(
     work: owned<Task<T>>, abort: owned<Waiters>, closed: owned<Shared<Atomic<boolean>>>, message: string
 ): Task<T> {
     if (closed.value.load()) throw new Error(message);
-    const done = new Wake();
-    const wait = abort.next(done);
-    const observed = signal<T>(move(work), move(done));
-    await move(wait);
-    if (closed.value.load()) throw new Error(message);
-    return await move(observed);
+    let delivery: T[];
+    {
+        const source = move(abort);
+        const done = new Wake();
+        const wait = source.next(done);
+        const observed = signal<T>(move(work), move(done));
+        await move(wait);
+        if (closed.value.load()) throw new Error(message);
+        delivery = await move(observed);
+    }
+    return delivery.remove(0);
 }
 
 // Both contenders finish on the same executor. No wait separates the test and publication.
+function publish(ready: Wake, winner: Shared<Atomic<uint32>>, index: uint32): void {
+    if (winner.value.load() !== 0) return;
+    winner.value.store(index);
+    ready.wake();
+}
+
 async function finish<T>(
-    work: owned<Task<T>>, ready: owned<Wake>, winner: owned<Shared<Atomic<uint32>>>, index: uint32
-): Task<T> {
+    work: owned<Task<T>>, ready: owned<Wake>, winner: owned<Shared<Atomic<uint32>>>
+): Task<T[]> {
     try {
-        return await move(work);
+        return [await move(work)];
     } finally {
-        if (winner.value.load() === 0) {
-            winner.value.store(index);
-            ready.wake();
-        }
+        publish(ready, winner, 1);
+    }
+}
+
+async function expire(milliseconds: uint32, ready: owned<Wake>, winner: owned<Shared<Atomic<uint32>>>): Task<void> {
+    try {
+        await start(milliseconds, true);
+    } finally {
+        publish(ready, winner, 2);
     }
 }
 
@@ -130,18 +146,21 @@ async function completed(work: owned<Task<void>>): Task<boolean> {
 }
 
 export async function deadline<T>(work: owned<Task<T>>, milliseconds: uint32): Task<T | null> {
-    const ready = new Wake();
-    const winner = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const wait = ready.wait();
-    const result = finish<T>(move(work), copy(ready), copy(winner), 1);
-    const timer = completed(start(milliseconds, true));
-    const alarm = finish<boolean>(move(timer), move(ready), copy(winner), 2);
-    await move(wait);
-    if (winner.value.load() === 2) {
-        await move(alarm);
-        return null;
+    let delivery: T[];
+    {
+        const ready = new Wake();
+        const winner = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
+        const wait = ready.wait();
+        const result = finish<T>(move(work), copy(ready), copy(winner));
+        const alarm = expire(milliseconds, move(ready), copy(winner));
+        await move(wait);
+        if (winner.value.load() === 2) {
+            await move(alarm);
+            return null;
+        }
+        delivery = await move(result);
     }
-    return await move(result);
+    return delivery.remove(0);
 }
 
 export async function within(work: owned<Task<void>>, milliseconds: uint32): Task<boolean> {
