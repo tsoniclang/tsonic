@@ -1,4 +1,5 @@
 import { File } from "std::fs";
+import { OwnedFd } from "std::os::fd";
 import { Error as IoError, pipe } from "std::io";
 import { Command, Stdio, id } from "std::process";
 import { fcntl, F_GETFL, F_SETFL, O_NONBLOCK, dup2, setsid } from "libc";
@@ -27,14 +28,19 @@ function stream(command: mut<Command>, mode: string, target: int32): File | null
     }
     if (mode !== "pipe") throw new Error("EINVAL: Invalid child stream mode");
     const input = target === 0;
-    const pair = pipe();
-    const child = Stdio.from(input ? duplicate(pair.first.as_fd()) : duplicate(pair.second.as_fd()));
-    const parent = input ? duplicate(pair.second.as_fd()) : duplicate(pair.first.as_fd());
+    const { first, second } = pipe();
+    const reader = File.from(OwnedFd.from(move(first)));
+    const writer = File.from(OwnedFd.from(move(second)));
+    if (input) return connect(command, target, move(reader), move(writer));
+    return connect(command, target, move(writer), move(reader));
+}
+
+function connect(command: mut<Command>, target: int32, child: owned<File>, parent: owned<File>): File {
     const fd = parent.as_raw_fd();
     const flags = unsafe(() => fcntl(fd, F_GETFL));
     if (flags < 0) throw IoError.last_os_error();
     if (unsafe(() => fcntl(fd, F_SETFL, flags | O_NONBLOCK)) < 0) throw IoError.last_os_error();
-    install(command, target, move(child));
+    install(command, target, Stdio.from(move(child)));
     return move(parent);
 }
 
@@ -44,7 +50,7 @@ function channelFile(channel: Endpoint | null): File | null {
     // Keep any low duplicates occupied until dup2 has a distinct source.
     let low: File[] = [];
     while (true) {
-        const file = lease.file().try_clone();
+        const file = duplicate(lease.file().as_fd());
         if (file.as_raw_fd() > 3) return move(file);
         low.add(move(file));
     }

@@ -9,7 +9,7 @@ import {
 } from "libc";
 import { linux } from "../system/host";
 import { Endpoint } from "../io";
-import { duplicate } from "../descriptor/duplicate";
+import { OwnedFd } from "std::os::fd";
 import { Plan, start } from "./spawn";
 
 export { Plan } from "./spawn";
@@ -104,9 +104,9 @@ export class Handle implements Copyable {
 }
 
 function exited(): File {
-    const pair = pipe();
-    // Drop the only writer on return. EOF is permanently readable.
-    return duplicate(pair.first.as_fd());
+    const { first, second } = pipe();
+    // The writer ends here. EOF stays readable.
+    return File.from(OwnedFd.from(move(first)));
 }
 
 function monitor(pid: int32, child: mut<Child>): File {

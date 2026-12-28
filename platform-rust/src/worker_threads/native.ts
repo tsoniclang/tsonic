@@ -1,8 +1,9 @@
 import { File } from "std::fs";
+import { OwnedFd } from "std::os::fd";
+import { UnixStream } from "std::os::unix::net";
 import { Error as IoError } from "std::io";
 import { size_of, zeroed } from "std::mem";
 import {
-    socketpair, AF_UNIX, SOCK_STREAM, SOCK_CLOEXEC, SOCK_NONBLOCK, F_GETFL, F_SETFL, O_NONBLOCK,
     msghdr, iovec, sendmsg, recvmsg, memcpy, fcntl, F_SETFD, FD_CLOEXEC,
     CMSG_FIRSTHDR, CMSG_NXTHDR, CMSG_SPACE, CMSG_LEN, CMSG_DATA,
     SOL_SOCKET, SCM_RIGHTS, MSG_CMSG_CLOEXEC, MSG_CTRUNC, MSG_TRUNC, MSG_NOSIGNAL,
@@ -13,26 +14,13 @@ import { Endpoint, Lease } from "../io";
 
 export type Packet = { count: uint32, handles: Endpoint[] };
 
-function configure(file: File): void {
-    const fd = file.as_raw_fd();
-    if (unsafe(() => fcntl(fd, F_SETFD, FD_CLOEXEC)) < 0) throw IoError.last_os_error();
-    const flags = unsafe(() => fcntl(fd, F_GETFL));
-    if (flags < 0) throw IoError.last_os_error();
-    if (unsafe(() => fcntl(fd, F_SETFL, flags | O_NONBLOCK)) < 0) throw IoError.last_os_error();
-}
-
 export function channelPair(): Endpoint[2] {
-    let descriptors: int32[2] = [-1, -1];
-    let kind = SOCK_STREAM;
-    if (linux()) kind |= SOCK_CLOEXEC | SOCK_NONBLOCK;
-    if (unsafe(() => socketpair(AF_UNIX, kind, 0, descriptors)) < 0) throw IoError.last_os_error();
-    const first = unsafe(() => File.from_raw_fd(descriptors[0]));
-    const second = unsafe(() => File.from_raw_fd(descriptors[1]));
-    if (!linux()) {
-        configure(first);
-        configure(second);
-    }
-    return [new Endpoint(move(first)), new Endpoint(move(second))];
+    const { first, second } = UnixStream.pair();
+    first.set_nonblocking(true);
+    second.set_nonblocking(true);
+    const left = File.from(OwnedFd.from(move(first)));
+    const right = File.from(OwnedFd.from(move(second)));
+    return [new Endpoint(move(left)), new Endpoint(move(right))];
 }
 
 function controlArea(size: uint32): uint64[] {
