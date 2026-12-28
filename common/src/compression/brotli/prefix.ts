@@ -60,8 +60,12 @@ function small(bits: mut<Bits>, input: mut<Input>): uint32 {
     return bits.read(input, 1) === 0 ? 1 : 5;
 }
 
-function alphabetCode(bits: mut<Bits>, input: mut<Input>, skip: uint32): Prefix {
+export function lengthSymbol(index: uint32): uint32 {
     const order: uint32[18] = [1,2,3,4,0,5,17,6,16,7,8,9,10,11,12,13,14,15];
+    return order[index];
+}
+
+function alphabetCode(bits: mut<Bits>, input: mut<Input>, skip: uint32): Prefix {
     let lengths: uint32[] = [];
     lengths.resize(18, 0);
     let available: uint32 = 32;
@@ -74,7 +78,7 @@ function alphabetCode(bits: mut<Bits>, input: mut<Input>, skip: uint32): Prefix 
         if (space > available) return corrupt("Invalid Brotli code-length alphabet");
         available -= space;
         used += 1;
-        last = order[i];
+        last = lengthSymbol(i);
         lengths[last] = width;
     }
     if (used === 1) lengths[last] = 1;

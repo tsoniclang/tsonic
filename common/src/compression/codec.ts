@@ -3,16 +3,18 @@ import { coding, Coding, Options, Delivery } from "./options";
 import { Input } from "./input";
 import { Deflate } from "./deflate";
 import { Inflate } from "./framing";
+import { BrotliWriter } from "./brotli/writer";
 import { BrotliReader } from "./brotli/reader";
 import { ZstdWriter } from "./zstd/writer";
 import { ZstdReader } from "./zstd/reader";
 
-type Engine = Deflate | Inflate | ZstdReader | ZstdWriter | BrotliReader;
+type Engine = Deflate | Inflate | ZstdReader | ZstdWriter | BrotliReader | BrotliWriter;
 
 function engine(settings: Coding, dictionary: owned<uint8[] | null>, members: boolean, strict: boolean): Engine {
     const method = settings.method;
-    if (method === "brotliDecompress") {
+    if (method === "brotliDecompress" || method === "brotliCompress") {
         if (dictionary !== null) throw new Error("ERR_INVALID_ARG_VALUE: Unsupported Brotli dictionary");
+        if (method === "brotliCompress") return new BrotliWriter(settings.level, settings.windowBits, settings.mode);
         return new BrotliReader();
     }
     if (method === "zstdCompress" || method === "zstdDecompress") {
@@ -46,6 +48,7 @@ export class Codec {
 
     private pull(this: mut<Codec>): uint8[] {
         const flush = this.input.final() ? this.delivery.finish : this.delivery.flush;
+        if (is<BrotliWriter>(this.engine)) return this.engine.pull(this.input, this.delivery.chunk, flush);
         if (is<BrotliReader>(this.engine)) return this.engine.pull(this.input, this.delivery.chunk, flush);
         if (is<ZstdWriter>(this.engine)) return this.engine.pull(this.input, this.delivery.chunk, flush);
         if (is<ZstdReader>(this.engine)) return this.engine.pull(this.input, this.delivery.chunk, flush);

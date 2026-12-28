@@ -45,7 +45,16 @@ export class Writer {
         }
     }
 
-    private code(this: mut<Writer>, value: uint32, width: uint32): void {
+    // Only the partial byte crosses a drained block boundary.
+    partial(): Writer {
+        let next = new Writer();
+        next.put(this.bits, this.width);
+        return move(next);
+    }
+
+    bitCount(): uint32 { return (this.pending.count - this.offset) * 8 + this.width; }
+
+    code(this: mut<Writer>, value: uint32, width: uint32): void {
         let reversed: uint32 = 0;
         for (let i: uint32 = 0; i < width; i += 1) {
             reversed = (reversed << 1) | ((value >> i) & 1);
