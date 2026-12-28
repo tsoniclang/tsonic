@@ -130,7 +130,7 @@ claims keep the owner alive. The last claim releases an owned descriptor,
 never a borrowed standard descriptor. No operation turns an external
 number into an owner. Readiness and reference state stay at the executor.
 
-Read and write attempt one transfer. Use explicit-offset operations for
+A nonempty read and every write attempt one transfer. Use explicit-offset operations for
 positioned I/O, retaining the shared position. Preserve short transfers,
 end of file and the two error kinds for the common caller. Do not turn
 every failure into a retry. A synchronous multi-port poll holds claims
@@ -260,7 +260,11 @@ signal and mask changes only in isolated child processes.
 In `src/io.ts` keep a lease until after each system call, on either
 outcome. The caller supplies an already initialized exclusive byte
 slice to read or pread and a read slice to write or pwrite. Select the
-offset variant only on an explicit position. Use exactly the slice
+offset variant only on an explicit position. Return zero for a read
+of zero capacity before acquiring a lease. Read into the caller's slice
+directly and return only the count. Preserve the tail on a short read.
+Keep WouldBlock as native failure for common to translate into a retry.
+Use exactly the slice
 count as bytes, starting at its actual first element, including for a
 subslice. A nonnegative return is the count transferred. Propagate
 errors immediately as in §11. No loop, seek, resizing of a borrowed
