@@ -418,7 +418,7 @@ Each output module has one `Tree`. Rows refer to each other by position. Lists o
 
 | Kind | Rows |
 | --- | --- |
-| expression | reference, receiver, intrinsic, literal including `None`, member, load (`p[]`), call, named argument, specialization, type as a function, unary, binary, choice (`a if c else b`), move (`x^`), list |
+| expression | reference, receiver, intrinsic, literal including `None`, member, load (`p[]`), byte range ([lowering §28](../lowering.md#28-text-ranges-and-foreign-bytes-19-20)), call, named argument, specialization, type as a function, unary, binary, choice (`a if c else b`), move (`x^`), list |
 | statement | evaluate or discard a result, declare a variable with or without a value, assign, return, raise, if, match with ordered cases and a default, while, break, continue, try with an `except`, a `finally` or both |
 | type | name with arguments, a computed count, a number, truth value or text as an argument, origin parameter, wildcard, thin method signature |
 | item | import, struct with parameters, traits, fields and functions, function, `comptime` constant or type alias |

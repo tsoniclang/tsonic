@@ -543,3 +543,31 @@ and an actual package for its private report. Compare the bytes of
 copied runtime files. When the plan activates a generated fault module,
 check that its report refers to the selected type and that there is
 only one such file.
+
+## 28. Text ranges and foreign bytes (19, 20)
+
+Use a typed byte range expression containing the string, the first
+byte and the exclusive limit. Print `text[byte=first:limit]`. The
+result borrows from the string. Only emit this access inside a
+checked range operation. It receives the original arguments once
+in source order. A Position comes from a character boundary of its
+text, including its end. Require equal text for the start and then
+for the optional end. Only after both checks compare offsets and
+raise the ordinary order error at the original source location for
+a reversed range. A suffix uses the byte count of the receiver as
+its limit. Build the owned result directly from the borrowed range.
+Never form a pointer or assume a foreign offset is a boundary.
+
+For `string.fromBytes` take a read span for the duration of the
+call, with the actual origin. Construct `String(from_utf8=bytes)`
+once and return it as present. Catch only the decoding error and
+return absence. No text may retain a mutable byte source. A borrowed
+decode needs a read result and shared evidence that the bytes stay
+live and unchanged until its last use. The ordinary operation returns
+an owned optional string. Its backing can change immediately.
+
+Generate each helper at most once per module and only on demand.
+Use existing position and fault entries for the same checks as
+other text operations. Test empty and multibyte ranges, an equal
+copy, a foreign end before the start, reversed positions, valid and
+invalid UTF-8, and mutation of the original bytes after conversion.

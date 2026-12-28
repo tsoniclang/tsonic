@@ -179,10 +179,11 @@ Use Mojo `String` throughout. The scalar iterator keeps a private byte cursor (p
 | `join` on a list of texts | Call `String.join` on the separator with the borrowed span of texts, without copying them into a second list. |
 | `Join` | form parts once at the supplied cuts. Use the prefix rule below for repeated growth |
 | `trim`, `upper`, `lower` | runtime with shared part 24, Tables of Unicode |
-|`split`, `replaceAll` with a text, `toBytes`, `fromBytes`, `fromCode`, `parse`|Runtime implementations of shared part 0, Results and Language faults.|
+|`split`, `replaceAll` with a text, `toBytes`, `fromCode`, `parse`|Runtime implementations of shared part 0, Results and Language faults.|
+| `fromBytes` | Decode once with the standard checked constructor. See [lowering §28](../lowering.md#28-text-ranges-and-foreign-bytes-19-20). |
 | `isEmpty`, `byteCount` | the count of bytes that `String` has |
 | `characterCount` | one pass that counts the bytes that begin a character |
-| `slice(p)`, `slice(p, q)` | Check the positions, then make a new `String` of these bytes. Inline `sliceto` so that a caller that just found both positions can avoid materializing their copies of the text. Retain both text checks and the order check. |
+| `slice(p)`, `slice(p, q)` | Check the positions, then make a new `String` of these bytes. Inline the standard byte range operation from lowering §28. Retain both text checks and the order check. |
 
 **Text growth.** Follow §6 at each Write. In `s=s+(p?part():".")` save only the chosen suffix. Check lengths at the original cuts. Retain required inputs through suspension. A failing `part` leaves `s` intact. With `canGive` use `s += suffix` only at Replace. Test uniqueness there, counting all retained copies. Grow geometrically or detach once. Without permission emit ordinary Copy and Join at native cost.
 
