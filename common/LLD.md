@@ -702,8 +702,8 @@ broker in common:executor/broker on the three native targets. It alone
 calls open, change, sleep, wake and close in executor/wait. The checked
 executor entry points are as follows.
 
-* ready(port: Endpoint, writing: boolean) returns Task<void>. Acquire
-  the lease on entry. Reserve a unique ticket before tasks.suspend.
+* readyWhile(port: Endpoint, writing: boolean, referenced: owned<() => boolean>)
+  returns Task<void>. Acquire the lease on entry. Reserve a unique ticket before tasks.suspend.
   Register during entry. Detach owns the lease and a weak link to the
   owner. Remove just this ticket before ending the lease. On failed
   entry unwind without leaving an interest. Use the live reference input below.
@@ -779,9 +779,9 @@ source closure and the two producer calls. Do not change the wire.
 
 ### Live references in the readiness broker
 
-Keep ready(port, writing) as the two-argument executor entry. Use
-the same registration and detach path for every interest. Pass a
-constant true function for ordinary waits. The private common function
+The installed wrapper names only readyWhile in its broker plan. Use
+that one checked instance for all registrations. The ordinary caller
+ready(port, writing) supplies a constant true question.
 readyWhile(port, writing, referenced) hands the owned question to
 tasks.suspend as its third input. Query only on the owner outside
 registration and wait set locks. An answer never cancels a wait.
@@ -855,3 +855,16 @@ No second pair, polling loop or timer service. Compare all suspension
 and shutdown traces. Exercise a post in the sleep gap, stale and repeat
 wakes, equal deadlines, stop inside a callback, microtask order, a
 throwing question, cleanup failure, reentrant end and listener failure.
+
+### Failure to deliver an executor wake
+
+Once work is published, a missed wake can leave the owner asleep
+indefinitely. Retry an interrupted one-byte write. A would-block
+answer from common:io means the pair already has a pending wake.
+On any other delivery failure, including a closed writer, ENOBUFS
+or ENOMEM, call failure.damaged on the signalling thread with an
+explanation. Bind this operation next to failure.detail in
+common:host-failure. Never throw back across a worker post or offer
+this error to a listener. A retired handle with no writer needs no
+delivery. Check interruption, coalescing, broken pipe, resource
+failure, invalid counts and a late post after retirement.
