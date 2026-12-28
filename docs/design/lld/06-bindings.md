@@ -1,0 +1,164 @@
+# 6. Library bindings
+
+Continue [the library design](06-libraries.md).
+
+## Native ownership and initialization
+* `GetEnumerator` can fail before there is anything to dispose. After success
+  run `MoveNext` then `Current`. Dispose once on exhaustion, failed step,
+  early exit or owner release, marking the enumerator ended first. Apply
+  shared release error priority. Omit an implicit step or disposal that
+  needs an acknowledgment at a site with no source spelling. Foreign
+  `IAsyncEnumerable<T>` without immediate close is refused at its use (CSHARP_LINK).
+  Generated async sequences are covered by part 5.
+
+* Take a snapshot of a foreign error's text at arrival. Translate declared
+  failures and preserve caller ownership as in parts 3–5. A wrapper for
+  input conversion cleans any constructed elements on a partial failure.
+  Establish all transfer obligations before the first fallible conversion.
+
+An IDisposable receiver owns the managed Text cells for its
+immutable borrowed string results. Reuse equal snapshots by ordinal
+comparison. Drop the lookup before receiver disposal or detachment. The shared
+loan limits their use. A scalar sequence can cross through IEnumerator
+with exactly one owner of disposal, including on early close.
+
+## Native signatures across modules
+Use part 1 for required providers, including layout references without calls.
+Inspect evaluated Compile items except prior output. Scope linked sources by project and framework with applicable Using items, language version and effective defines. Read resolved project edges and nearest frameworks from the restored graph. Respect ReferenceOutputAssembly and DisableTransitiveProjectReferences.
+Do not execute targets to manufacture missing facts. Use part 7 for stale inputs. Require the pinned SDK and pack for app and suppliers. Check owner array element types.
+Fieldless copyable values require public unmanaged non-ref structs. Reject positive arrays of unknown stride.
+Check file, declaration and public field defects at the declaration. Have Roslyn bind the exact closed call for generic constraints.
+Keep each demand site with its selected binding through adapter creation and inspection in that order. Check each closed ABI at its first use. For `id<int32>(1)` then `id<string>("x")` an incompatible second substitution gives CSHARP_LINK at the second call. Test id<int32>(1) against where T : class too. The SDK binds the implementation with generated types.
+
+Read named scalar constructor fields in order. Only a value copy gets independent storage.
+For each exclusive receiver follow the write effect of the selected exit. Free functions returning tuples keep positional mapping.
+
+For optional arrays distinguish absence from a present empty array in both
+directions. Convert a successful managed task carrying an array or a CLR
+handle on the owning dispatcher. Until delivery the managed result belongs
+to the provider. Abandonment must not construct a managed list or acquire a retained owner.
+
+A list of managed references crosses as a CLR array. Import and export
+ordinary references. Preserve independent array storage when specified.
+On failure release owned elements of a partial conversion, never a
+borrowed object. Apply the same rule after awaiting a native task.
+
+## Synchronous span inputs
+For native read results with verified origins, copy Boolean or numeric scalars per part 3.
+A read Slice<string> requires ReadOnlySpan<string> over converted strings for the call.
+Only the visible elements are converted. The span requires no second copy.
+For a read loan of text or a byte list, allow a native source signature
+to choose `ReadOnlySpan<char>` or `ReadOnlySpan<byte>` when the operation
+is synchronous, the parameter has `escapes: "no"` and it is not retained.
+Use ResultBinding and the input retention rule. A result loan from that
+input excludes this conversion. Text spans count UTF-16 units and list spans
+cover only the live elements. Keep the owner alive for the call. Check the
+CLR length before constructing a span. Excess exhausts resources as in part 2.
+A string parameter can reuse an entire backing string. Otherwise supply the exact range.
+The C# call resolves the conversion from a stack-only argument. An ambiguous
+overload requires a unique supplier method. Assembly descriptions still
+use the selected metadata signature.
+
+## Source member identity
+Use `External.declaringClass` for a static member even if that class has no closed layout. A receiver denotes an instance method and `constructs()` denotes a constructor. The overload index comes from the complete source family and can identify a refusal. C# methods retain their common name. Select the member by the closed argument types and passing modes. Never renumber the family from reached applications or parse an opaque rules id.
+
+### Owner delivery and optional callback arguments
+Keep disposal until adoption. A detached recipient disposes a late result once.
+Foreign.End detaches before Dispose and captures its exception as Fault.
+Clean up failed adoptions. For an array of owners release the imported prefix
+and dispose the unclaimed suffix. For cb(s,t) protect ownership through handoff.
+Preserve optional text presence independently of its value, including empty text.
+
+## Platform services
+Apply [HLD §9](../HLD.md#9-dependencies). A proposed entry needs the exact symbol, argument widths, extent, encoding, limits, ownership, lifetime proof and matching release. Preserve cleanup and writebacks on both exits. Neither a package nor its caller may pin a buffer or use an unchecked access.
+
+## 13. Types reached through another signature
+
+When the project asks for member names, close the imported types over
+their checked signature dependencies. On each newly reached CLR type
+provide those instance members, including inherited members, under the
+same assembly and type identity as an explicit import. Charge the normal
+budget, reject the same unsupported signatures, and visit each identity
+once. Names reached this way do not become exports of the original
+namespace. Process references from members of these types in turn.
+For example File.Open returns a FileStream whose inherited Dispose and
+own SetLength must resolve without an independent FileStream import.
+Do not enumerate the entire surface of dependencies for an empty request.
+
+The array head with owner System.Array and its typed get, set, length
+and toList operations has one identity, including when named explicitly
+as ClrArray in System. Bind the same head for references in all modules.
+Prefer direct handle passage where identity matters. Additionally, for
+a by-value, non-null vector parameter with a direct primitive element,
+offer an owned list input at the identical native signature. Transfer
+its elements to one fresh managed array at the boundary. Keep the
+ordinary handle overload. No writeback, borrowed list, returned loan,
+ref parameter, nested array, platform object or implicit shared owner
+may use this form. Check the complete signature and overload ambiguity
+rules for each form. Native code may retain the transferred array.
+
+A concrete enum with a supported integral value__ field has one
+additional value constructor with exactly that field's width and sign.
+Keep the field private. Derive the conversion and signature from the
+selected enum definition and issue an integral-to-enum conversion
+to that exact native type. Do not introduce conversions between enums,
+infer a numeric base from the first constant, or narrow a wider input.
+A named constant still uses the selected metadata field directly.
+
+## 14. CLR parameter names in descriptions
+
+An assembly call is positional. A metadata name is not a source binding.
+Give each visible input a unique legal argN name by its position after
+hiding out parameters and omitted defaults. Apply the same numbering to
+callback and expanded inputs. Use exactly those labels in origins.
+Keep this for the receiver. Preserve the original CLR signature, member,
+argument order and output field names. Never publish a reserved word like
+arguments as a binding in an imported constructor. This matters even when
+only a different overload of the same constructor is called.
+
+## 15. Foreign operations
+
+Apply [shared part 14 §4](https://github.com/tsoniclang/tsonic/blob/189dff20f/spec/current/lld/14-descriptions.md)
+to every library. The import reader owns .NET identity, direction, lifetime
+and physical layout. The generator owns any selected P/Invoke adapter,
+its cleanup and its unsafe inventory. Do not add a package-specific
+projection. No new native permission follows from this table. Require
+a checked declaration, explicit acknowledgements where applicable and
+an admitted physical binding. Refuse incomplete evidence before emission.
+
+| Shared form and facts | .NET or P/Invoke form and limit |
+| --- | --- |
+| Fixed scalar with signedness and boolean convention | Use the exact CLR width. A C boolean needs an explicit width and valid values. Never assume the CLR default marshaling width. |
+| Readable T with initialized extent | Use in T for a call-only managed loan. Native code needs stable layout and a proven lifetime. Refuse an unbounded or retained loan. |
+| Exclusive output with write facts | Use out T. Expose only initialized fields on each exit. Reject a possibly unwritten visible result. |
+| Initialized read and write loan | Use ref T. Reject overlap, unproved writes and reentry that can access the same mutable range. |
+| Null alternative | Pass a nullable reference or an explicit native null under the specified count rules. Preserve empty and null as distinct if required. |
+| Slice with capacity, unit and actual count | Use a scoped ReadOnlySpan or Span in managed calls. Validate conversion and counts before exposure. The generated service boundary owns stable call storage. No retained span or unproved pin. |
+| Closed record by value | Use a matching struct. A native layout proof includes fields, alignment, packing, padding and ownership. No managed reference in raw bytes. |
+| Record pointer | Apply in, ref or out to one aligned record with the same proof and a valid lifetime. |
+| Lifted output | Test the documented status before reading outputs. Preserve writes on failure and release every acquired partial result exactly once. |
+| Terminated string | Use the declared encoding and terminator at the native boundary. Reject forbidden internal zeroes and unrepresentable input. Managed strings keep their length. |
+| Borrowed pointer result | Require origin, extent, alignment, valid contents and a stable owner through last use. A transient pin cannot supply it. |
+| Owned pointer result | Use a matching SafeHandle with explicit deterministic release and the prescribed invalid values. Reject an unknown deleter or aliasing transfer. |
+| Constants and static values | Use metadata constants or checked accessors for live static storage. Never fold a mutable read. |
+| Variable input count | Require a fixed, promoted ABI signature for every admitted call form including open, fcntl or ioctl. Reject dynamic C varargs and guessed argument types. |
+| Callback | Match calling convention, invocation thread, reentry and retention. Retain the delegate through the final possible call, revoke once and contain failures at the native boundary. Reject unknown retirement. |
+| Error after call | Capture the specified last error before cleanup or another call using SetLastError and GetLastPInvokeError where applicable. Project a genuine System.Exception thrown in source exactly as at a managed call. Preserve kind, native number and message. Never match a type by text. |
+
+The earlier synchronous compilation exercised scalar and string arguments,
+enum construction, returned metadata and owned array input. This did not
+exercise the new P/Invoke rows, physical pointer guarantees, callbacks or
+runtime roles. A selected foreign example needs positive and refusal cases
+for the actual target ABI, including failure cleanup, before being counted.
+
+## 16. Runtime operations
+
+A checked runtime key is an alternative to an assembly or source link.
+Resolve it on the reached external row before looking for any native
+file. Require the checked role, exact closed signature, operation facts
+and nominal type roles. No path, package identity, prefix or source name
+participates. An unknown or inconsistent key is a binding error. No
+fallback to native search. Keep ordinary metadata and file checks for
+all other links. Use the closed parameter, result and callback layouts
+in one adapter chosen before printing. Do not change project references
+or inspect a nonexistent assembly to bind an executor operation.

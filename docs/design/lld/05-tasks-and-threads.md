@@ -471,3 +471,41 @@ Direct exit terminates immediately. Seal admission before shutdown.
 ## 12. Tests
 
 [Part 8](08-tests.md#10-combinations-and-lifetimes) covers suspensions, early close and delivery.
+
+## 13. Operations selected by checked runtime keys
+
+Use [part 6 §16](06-bindings.md#16-runtime-operations). All tasks use
+the current Loop, its Events queue and the existing Flow ownership rules.
+An invocation captures the owning executor. No global work queue or
+second scheduler. Release captured values in the reverse of acquisition
+on every exit including registration failure.
+
+* task.suspend gives register a revocable resume function. The first
+  resume posts one delivery on the owner. It never runs the continuation
+  inline. A failed registration wins over queued delivery. Invoke detach
+  exactly once before delivery or on close. Ignore stale resumes.
+  Preserve registration and cleanup failures under the normal rules.
+* task.background transfers the same Flow into the existing background
+  listener. A returned stop function targets just that live work. Calling
+  it closes once. Discarding it does nothing. Completed failures go to
+  Loop.Reject. task.uncaught and task.microtask use this listener and the
+  existing owner queue respectively.
+* task.spawn moves the input and operation into one worker. Deliver the
+  answer to one dispatcher recipient. Closing the wait revokes delivery
+  without waiting for the worker. End a late output once with its policy.
+* loop.slot stores an owned shared value per closed nominal type in
+  the current Loop. Guard creation, undo a failed creation, give each
+  caller a copy and release all installed values in reverse order on
+  executor retirement. Reject recursive initialization of the same key.
+  loop.idle reads accumulated dispatcher wait nanoseconds.
+* timer.start registers one delay, including a later turn for zero.
+  The reference flag controls loop lifetime. Closing revokes the alarm.
+  io.ready retains one verified endpoint for one direction until
+  delivery or close. io.reference controls current and later waits on
+  that resource. Endpoint retirement invalidates the registration.
+* diagnostics.stack reads Environment.StackTrace without interpretation.
+
+Exercise synchronous and late resume, registration and detach failure,
+early close, abandoned and repeated stop, successful and failed workers,
+late answers, slot isolation and retry, timer reference and revocation,
+and endpoint retirement. Open bindings require the shared checked keys.
