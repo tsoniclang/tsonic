@@ -1,3 +1,4 @@
+import type { FailurePlan } from "@program/targets/selection/failure";
 import type { Parameter } from "../tree/type.js";
 import { IdList } from "@base/identity/list";
 import { TextConstant } from "@core/storage/constant";
@@ -134,9 +135,9 @@ function finished(link: owned<Link>): Tree {
     return move(tree);
 }
 
-export function emitFault(program: Program, layout: Layout, names: OutputNames, factory: InstanceId): Tree {
+export function emitFault(program: Program, layout: Layout, names: OutputNames, report: FailurePlan): Tree {
     let link = new Link(program, layout, names, faultFile, false);
-    writeFault(link, factory);
+    writeFault(link, report);
     return finished(move(link));
 }
 

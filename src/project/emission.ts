@@ -1,3 +1,4 @@
+import type { FailurePlan } from "@program/targets/selection/failure";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { ArgumentPart, DeliveryPart, FieldPart, type TypeContents, WeakPart } from "@program/types/type-contents";
 import { scalar } from "../layout/union.js";
@@ -128,10 +129,10 @@ export function emitProject(program: Program, options: MojoOptions): MojoEmissio
     const selection = selectForOutput(program, options.entries, options.report);
     if (is<Refusal>(selection)) return refused(selection);
     const order = new OutputOrder(program, selection);
-    return emitSelected(program, order, options);
+    return emitSelected(program, order, options, options.report);
 }
 
-export function emitSelected(program: Program, order: OutputOrder, options: MojoOptions): MojoEmission {
+export function emitSelected(program: Program, order: OutputOrder, options: MojoOptions, report: FailurePlan | null): MojoEmission {
     const selection: borrow<Selection> = order.selection;
     const entries: borrow<List<Entry>> = selection.entries;
     const functions = selectLinks(program, order, options.links);
@@ -140,6 +141,10 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
     const invalid = checkArguments(program, layout, order, options.links);
     if (invalid !== null) return refused(invalid);
     let names = new OutputNames(program, order, layout, move(functions), entries);
+    const factory = names.report;
+    if (factory !== null && (report === null || !report.factory.same(factory))) {
+        return refused(new Refusal("MOJO_LINK", "Inconsistent selected failure provider", null));
+    }
     const problem = checkAttributes(program, layout, names, selection.attributes);
     if (problem !== null) return refused(problem);
     prepareFrames(program, layout, names, options.test);
@@ -150,9 +155,8 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
         const tree = emitModule(program, layout, names, file, descriptors);
         appendRow(files, new MojoFile(filePath(names.modules.at(file).path), printModule(tree)));
     }
-    const factory = names.report;
-    if (factory !== null) {
-        const tree = emitFault(program, layout, names, factory);
+    if (factory !== null && report !== null) {
+        const tree = emitFault(program, layout, names, report);
         appendRow(files, new MojoFile(filePath(faultFile), printModule(tree)));
     }
     const steps = names.frames.stepped(layout) || rowCount(names.functions.edges) !== 0;

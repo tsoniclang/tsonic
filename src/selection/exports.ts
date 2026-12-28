@@ -1,3 +1,4 @@
+import type { FailurePlan } from "@program/targets/selection/failure";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -12,13 +13,11 @@ import { Refusal } from "@program/targets/refusal";
 import type { ModuleKey } from "@source/project";
 import type { TypeRow } from "@types/rows/type-rows";
 import { ProviderIssue } from "@program/targets/selection/cycles";
-import { providerProblem, ReportRequests, type ReportSource } from "./report.js";
+import { providerProblem, ReportRequests } from "./report.js";
 
-export function selectForOutput(program: Program, entries: List<Choice>, source: ReportSource | null): Selection | Refusal {
+export function selectForOutput(program: Program, entries: List<Choice>, source: FailurePlan | null): Selection | Refusal {
     if (source === null) return selectExports(program, entries);
-    const factory = source.resolve(program);
-    if (factory === null) return new Refusal("MOJO_LINK", "Missing or ambiguous private failure provider", null);
-    const reports = new ReportRequests(program, factory);
+    const reports = new ReportRequests(program, source.factory);
     const result = selectWithProviders(program, entries, reports.providers);
     if (is<ProviderIssue>(result)) return providerProblem(program, result);
     if (is<SelectionIssue>(result)) return exportIssue(program, entries, result);

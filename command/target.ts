@@ -39,7 +39,10 @@ export class Mojo implements Target {
     program(): string { return program(); }
     ending(): string { return ".mojo"; }
     input(content: owned<uint8[]>): InputBytes { return input(move(content)); }
-    configure(this: mut<Mojo>, own: mut<Fields>, plan: mut<Plan>): void { readExports(own, plan); }
+    configure(this: mut<Mojo>, own: mut<Fields>, plan: mut<Plan>): void {
+        plan.runtime("@tsonic/mojo");
+        readExports(own, plan);
+    }
 
     installed(folder: string, application: boolean): Installed[] {
         return installed(folder, application);
@@ -53,13 +56,13 @@ export class Mojo implements Target {
         options.test = plan.test;
         for (const entry of plan.entries) select(program, entry, options, output);
         if (output.refusals.count > 0) return;
-        const selection = selectForOutput(program, options.entries, options.report);
+        const selection = selectForOutput(program, options.entries, plan.failure);
         if (is<Refusal>(selection)) return output.refuse(selection.code, selection.message);
         const order = new OutputOrder(program, selection);
         supplied(options, this.reader);
         const archives = link(program, order, plan, options, output);
         if (output.refusals.count > 0) return;
-        const emission = emitSelected(program, order, options);
+        const emission = emitSelected(program, order, options, plan.failure);
         const refused = emission.diagnostic;
         if (refused !== null) {
             const site = refused.site;

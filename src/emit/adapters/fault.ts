@@ -1,3 +1,4 @@
+import type { FailurePlan } from "@program/targets/selection/failure";
 // Lowering §24.2. The selected report is the error type of the whole program.
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -185,9 +186,9 @@ function uncaught(link: mut<Link>, failure: Id<Type>): void {
     write(link, "report", code);
 }
 
-export function writeFault(link: mut<Link>, source: InstanceId): void {
-    const report = link.program.instance(source).signature.result;
-    const target = link.struct(report);
+export function writeFault(link: mut<Link>, plan: FailurePlan): void {
+    const source = plan.factory;
+    const target = link.struct(plan.report);
     const alias = link.tree.bindings.add(new Binding("Failure"));
     link.item(new AliasItem(alias, target));
     const failure = link.plain(alias);
@@ -212,5 +213,5 @@ export function writeFault(link: mut<Link>, source: InstanceId): void {
     impossible(link, failure, true);
     uncaught(link, failure);
     const host = link.names.functions.host;
-    if (host !== null) writeHost(link, host, source, failure);
+    if (host !== null) writeHost(link, host, plan, failure);
 }

@@ -1,7 +1,8 @@
+import type { FailurePlan } from "@program/targets/selection/failure";
 // Lowering §24.2. Keep the wire ordinal separate from the tag of a program union.
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { ExternalId, InstanceId } from "@core/storage/key";
+import type { ExternalId } from "@core/storage/key";
 import { Error, move, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { fieldAt } from "../../layout/class.js";
@@ -47,17 +48,17 @@ function withoutKind(link: mut<Link>, factory: ExpressionId, inputs: IdList<Expr
     return link.tree.addStatement(new If(missing, plain, null));
 }
 
-function decoder(link: mut<Link>, kind: TypeId): Id<Binding> {
+function decoder(link: mut<Link>, kind: TypeId, plan: FailurePlan): Id<Binding> {
     const position = link.tree.bindings.add(new Binding("ordinal"));
     const ordinal = reference(link.tree, position);
     const number = link.plain(intrinsicUInt32);
     let inputs = new IdList<Parameter>();
     inputs.append(link.tree.parameters.add(new Parameter(conventionRead, position, number)));
     let body = new IdList<Statement>();
-    for (let i: uint32 = 0; i < link.program.types.memberCount(kind); i += 1) {
+    for (let i: uint32 = 0; i < plan.count(); i += 1) {
         const index = integer(link.tree, i);
         const same = binary(link.tree, operatorEqual, ordinal, index);
-        const arm = link.program.types.member(kind, i);
+        const arm = plan.kind(i);
         const empty = newObject(link, arm, new IdList<Expression>());
         const selected = widenValue(link, arm, kind, empty);
         let armBody = new IdList<Statement>();
@@ -74,9 +75,10 @@ function decoder(link: mut<Link>, kind: TypeId): Id<Binding> {
     return name;
 }
 
-function withKind(link: mut<Link>, body: mut<IdList<Statement>>, factory: ExpressionId, inputs: IdList<Expression>, optional: TypeId, host: TypeId): void {
+function withKind(link: mut<Link>, body: mut<IdList<Statement>>, factory: ExpressionId, inputs: IdList<Expression>, plan: FailurePlan, host: TypeId): void {
+    const optional = plan.detail;
     const kind = fieldAt(link.program, host, 0).type;
-    const decode = decoder(link, kind);
+    const decode = decoder(link, kind, plan);
     const callee = reference(link.tree, decode);
     const ordinal = method0(link.tree, inputs.at(0), "value");
     const selected = invoke1(link.tree, callee, ordinal);
@@ -96,7 +98,7 @@ function withKind(link: mut<Link>, body: mut<IdList<Statement>>, factory: Expres
     body.append(link.tree.addStatement(new Raise(failure)));
 }
 
-export function writeHost(link: mut<Link>, id: ExternalId, source: InstanceId, failure: Id<Type>): void {
+export function writeHost(link: mut<Link>, id: ExternalId, plan: FailurePlan, failure: Id<Type>): void {
     const signature = link.program.external(id).signature;
     let inputs = new IdList<Expression>();
     let parameters = new IdList<Parameter>();
@@ -107,15 +109,13 @@ export function writeHost(link: mut<Link>, id: ExternalId, source: InstanceId, f
         parameters.append(link.tree.parameters.add(new Parameter(form.convention, name, form.type)));
         inputs.append(reference(link.tree, name));
     }
-    const report = link.program.instance(source).signature.result;
-    const optional = fieldAt(link.program, report, 3).type;
-    const host = onlyArm(link.program, optional);
+    const host = onlyArm(link.program, plan.detail);
     if (host === null) throw new Error("Expected a checked optional host detail");
-    const binding = link.instance(source);
+    const binding = link.instance(plan.factory);
     const factory = reference(link.tree, binding);
     let statements = new IdList<Statement>();
     statements.append(withoutKind(link, factory, inputs));
-    withKind(link, statements, factory, inputs, optional, host);
+    withKind(link, statements, factory, inputs, plan, host);
     const result = link.plain(intrinsicNever);
     const body = link.tree.block(statements);
     const form = link.tree.parameters.run(parameters);
