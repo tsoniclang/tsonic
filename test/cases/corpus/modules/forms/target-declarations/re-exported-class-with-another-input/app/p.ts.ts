@@ -1,0 +1,1 @@
+export class S { constructor(x: int32) {} }

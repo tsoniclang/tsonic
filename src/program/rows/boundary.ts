@@ -9,12 +9,15 @@ import type { ExternalRules } from "../../source/external.js";
 import type { ModuleId } from "../../source/project.js";
 import type { CallSignature, Definition } from "../../core/storage/signature.js";
 
-// Position of the operation in its declaring module or class.
+// The selected operation and its optional implementation on the device.
 export class Overload implements ImplicitlyCopyable {
     readonly declaringClass: DeclarationId | null;
     readonly position: uint32;
 
-    constructor(declaringClass: DeclarationId | null, position: uint32) {
+    readonly deviceBody: InstanceId | null;
+
+    constructor(declaringClass: DeclarationId | null, position: uint32, deviceBody: InstanceId | null) {
+        this.deviceBody = deviceBody;
         this.declaringClass = declaringClass;
         this.position = position;
     }
@@ -29,6 +32,7 @@ export class External {
     readonly overload: uint32;
     readonly application: Application;
     readonly signature: CallSignature;
+    readonly deviceBody: InstanceId | null;
     readonly rules: ExternalRules;
 
     constructor(definition: Definition, overload: Overload, application: Application,
@@ -40,6 +44,7 @@ export class External {
         this.overload = overload.position;
         this.application = application;
         this.signature = signature;
+        this.deviceBody = overload.deviceBody;
         this.rules = move(rules);
     }
 

@@ -326,6 +326,11 @@ export class Demand {
     }
 
     // An external operation has an id here, and a contract instead of a body.
+    private implementation(headers: Headers, key: InstanceKey): InstanceKey | null {
+        const body = headers.deviceBody(key.declaration);
+        return body === null ? null : new InstanceKey(body, null, key.actuals, null);
+    }
+
     external(this: mut<Demand>, headers: mut<Headers>, target: Selected, asked: Asked, reports: mut<Reports>): ExternalId | null {
         const header = target.header;
         if (header.external === null) throw new Error("Missing contract of an external operation");
@@ -335,6 +340,8 @@ export class Demand {
         this.layouts.application(headers, key);
         const selected = this.finish(headers, target, asked.site, reports);
         if (selected === null || !this.promises.external(this.bindings, headers, selected, reports)) return null;
+        const body = this.implementation(headers, key);
+        if (body !== null && this.request(body, asked.site, reports) === null) return null;
         const id = this.externals.intern(key, selected.header, headers.rules(header.external));
         if (!this.searches && this.bindings.ofLanguage(target.declaration)) this.describe(headers, selected, id, asked, reports);
         return reports.stopped() ? null : id;
@@ -537,7 +544,10 @@ export class Demand {
         }
         for (let i: uint32 = 0; i < this.externals.count(); i += 1) {
             const id = new Id<ExternalKey>(i);
-            publishExternal(this.bindings, headers, this.externals.at(id), this.externals.header(id), rows);
+            const key = this.externals.at(id);
+            const body = this.implementation(headers, key);
+            const target = new Selected(key.declaration, key.owner, key.actuals, this.externals.header(id), null);
+            publishExternal(this.bindings, headers, target, body === null ? null : this.required(body), rows);
         }
         for (let i: uint32 = 0; i < this.deliveries.count(); i += 1) {
             const id = new Id<DeliveryKey>(i);

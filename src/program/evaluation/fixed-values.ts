@@ -15,7 +15,7 @@ import { ConstantValue } from "../../names/declarations/symbol.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { ConstantHeader } from "../../signatures/types/publication.js";
-import { Comparison, Counterparts, Sides } from "../../signatures/relations/counterpart.js";
+import { Comparison, Sides } from "../../signatures/relations/counterpart.js";
 import type { Span } from "../../source/span.js";
 import { ModuleConstant } from "../../syntax/nodes/declaration.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
@@ -123,7 +123,7 @@ class FixedValues {
             const data = syntax.production(bindings.definition(id));
             if (owner === null || !is<ModuleConstant>(data) || data.restricted || !syntax.outlined(bindings.definition(id))) continue;
             const name = bindings.nameNode(id);
-            const target = sides.counterparts.of(owner);
+            const target = sides.bindings.counterpart(owner);
             const other = target === null ? null : bindings.staticMember(target, name);
             const left = valueOf(sides.headers, values, id);
             const right = other === null ? null : valueOf(sides.headers, values, other);
@@ -145,8 +145,7 @@ function valueOf(headers: Headers, values: Values, id: DeclarationId): ConstantI
 export function compareValues(bindings: Bindings, headers: Headers, rows: ProgramRows, values: Values, reports: mut<Reports>): boolean {
     const syntax = bindings.syntax();
     if (syntax.modules === syntax.formEnd()) return true;
-    const counterparts = new Counterparts(bindings);
-    const sides = new Sides(bindings, headers, counterparts);
+    const sides = new Sides(bindings, headers);
     const known = new Known(rows, sides);
     let fixed = new FixedValues();
     for (let form = syntax.modules; form < syntax.formEnd(); form += 1) {

@@ -1,7 +1,7 @@
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { InstanceId, InstanceKey } from "../../core/storage/key.js";
-import { ArmPart, ElementsPart, ClassForm, ClassLayout, Cleanup, type CleanupPart, Field, FieldDeclaration, FieldPart, hidden, laidOut, PayloadPart, RecordLayout, resource } from "../../core/storage/layout.js";
+import { ArmPart, ElementsPart, ClassForm, ClassLayout, PlatformClass, Cleanup, type CleanupPart, Field, FieldDeclaration, FieldPart, hidden, laidOut, PayloadPart, RecordLayout, resource } from "../../core/storage/layout.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import type { Run } from "../../core/storage/run.js";
 import { chargePublication } from "../../diagnostics/dimensions.js";
@@ -73,8 +73,8 @@ export function declarationForm(bindings: Bindings, owner: DeclarationId, header
     const known = rows.classDeclaration(owner);
     if (known !== null) return known;
     const rule = header.rule;
-    const form = new ClassForm(header.reference, rule === null ? null : rule.category, header.compares(),
-        externalId(bindings, owner), rule === null ? null : rule.device, rule === null ? null : rule.runtime);
+    const platform = rule === null ? null : new PlatformClass(rule.category, rule.device, rule.runtime);
+    const form = new ClassForm(header.reference, platform, header.compares(), externalId(bindings, owner));
     rows.addForm(owner, form);
     return form;
 }

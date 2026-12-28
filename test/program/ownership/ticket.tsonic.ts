@@ -21,7 +21,7 @@ import { ownedPassing, type TypeId, type TypeRow } from "../../../src/types/rows
 import { IdList } from "../../../src/base/identity/list.js";
 import { Table } from "../../../src/base/identity/table.js";
 import { Application, constructorForm, Instance, ordinaryForm, taskForm } from "../../../src/core/bodies/function.js";
-import { ClassForm, ClassLayout, Cleanup, type Field, type CleanupPart, NoEnd, Storage } from "../../../src/core/storage/layout.js";
+import { ClassForm, ClassLayout, PlatformClass, Cleanup, type Field, type CleanupPart, NoEnd, Storage } from "../../../src/core/storage/layout.js";
 import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
 import { appendRow, createList } from "../../../src/platform/list.js";
 import { Entry as PublicEntry, External, ExportedAlias, Overload, Module, Site } from "../../../src/program/rows/boundary.js";
@@ -286,7 +286,7 @@ function makeBody(t: TicketTypes, change: string): Body {
 
 function imported(rows: mut<ProgramRows>, types: Types, index: uint32, name: string, result: TypeId): void {
     const source = new Definition(originAt(index + 2), new Id<ModuleKey>(0), name);
-    const effects = new OperationRule(new Failures(index === 1, index === 2, false), true, false, new OperationSupport(null, null, null), null, null, false);
+    const effects = new OperationRule(new Failures(index === 1, index === 2, false), true, false, new OperationSupport(null, null, null, false), null, null, false);
     const inputs = new InputRules(createList<ParameterRule>(), createList<PlaceRule>());
     const rules = new ExternalRules(name, true, effects, null, move(inputs));
     const signature = new CallSignature(new Run<Input>(0, 0), false, result, ownedPassing, types.ownedBinding());
@@ -300,7 +300,7 @@ export function ticketRows(types: Types, t: TicketTypes, hook: Id<InstanceKey> |
 function definitions(types: Types, t: TicketTypes, hook: Id<InstanceKey> | null, owner: TypeId): ProgramRows {
     let rows = ticketImports(types, t);
     rows.addName(new Id<Declaration>(0), "Ticket", originAt(1));
-    const form = hook === null ? new ClassForm(false, categoryOwner, false, "Ticket", null, null) : new ClassForm(false, null, false, null, null, null);
+    const form = hook === null ? new ClassForm(false, new PlatformClass(categoryOwner, null, null), false, "Ticket") : new ClassForm(false, null, false, null);
     if (owner.same(t.ticket)) rows.addClass(new ClassLayout(originAt(1), owner, "Ticket", form, new Run<Field>(0, 0)));
     rows.addEvidence(owner, false, false);
     rows.addCleanup(new Cleanup(owner, hook, new Run<CleanupPart>(0, 0)));

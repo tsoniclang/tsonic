@@ -34,6 +34,7 @@ import type { UnitSource } from "../../source/project.js";
 
 export class Bindings {
     private dependent: PairIndex;
+    private pairs: PairIndex;
     private uses: IdList<Node>;
     private tree: Syntax;
     private declared: Declarations;
@@ -47,6 +48,39 @@ export class Bindings {
         this.declared = move(declared);
         this.rows = move(rows);
         this.symbols = move(symbols);
+        this.pairs = new PairIndex();
+        // Exports take precedence over names that only occur within a signature.
+        for (let form = this.tree.modules; form < this.tree.formEnd(); form += 1) this.pairTypes(form, true);
+        for (let form = this.tree.modules; form < this.tree.formEnd(); form += 1) this.pairTypes(form, false);
+    }
+
+    // One bijection for signatures, values and AST order. A re-export keeps the declaration that the link resolved.
+    private pairTypes(this: mut<Bindings>, form: uint32, visible: boolean): void {
+        const file = this.tree.file(form);
+        const other = this.tree.file(this.tree.inForce(form));
+        for (let word: uint32 = 0; word < file.parsed.rows.words.count(); word += 1) {
+            const own = new Id<string>(file.nameBase + word);
+            const type = visible ? this.exportedType(own) : this.localType(own);
+            if (!is<DeclaredType>(type) || !this.tree.outlined(type.site) || this.counterpart(type.owner) !== null) continue;
+            const name = other.findName(file.parsed.rows.words.key(word));
+            if (name === null) continue;
+            const target = visible ? this.exportedType(name) : this.localType(name);
+            if (!is<DeclaredType>(target)) continue;
+            if (this.pairs.insert(target.owner.position, 1, type.owner.position) === null) {
+                this.pairs.insert(type.owner.position, 0, target.owner.position);
+            }
+        }
+    }
+
+    counterpart(form: DeclarationId): DeclarationId | null {
+        const position = this.pairs.lookup(form.position, 0);
+        return position === null ? null : new Id<Declaration>(position);
+    }
+
+    // The common name fixes the package and logical module used to order two classes.
+    orderingName(id: DeclarationId): NodeId {
+        const form = this.pairs.lookup(id.position, 1);
+        return this.nameNode(form === null ? id : new Id<Declaration>(form));
     }
 
     // A dependent constant has no value independent of its enclosing class application.

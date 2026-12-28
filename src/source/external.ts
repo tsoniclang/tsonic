@@ -100,11 +100,13 @@ export class DeviceOperation implements ImplicitlyCopyable {
     readonly role: string | null;
     readonly feature: string | null;
     readonly place: boolean;
+    readonly body: string | null;
 
-    constructor(role: string | null, feature: string | null, place: boolean) {
+    constructor(role: string | null, feature: string | null, place: boolean, body: string | null) {
         this.role = role;
         this.feature = feature;
         this.place = place;
+        this.body = body;
     }
 }
 

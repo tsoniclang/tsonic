@@ -408,6 +408,9 @@ export function validateProgram(program: Program): boolean {
         const row = rows.externals.at(new Id<ExternalKey>(i));
         if (!program.validOrigin(row.origin) || !validSignature(program, row.signature)) return false;
         if (program.module(row.module).language()) return false;
+        const device = row.rules.effects.device;
+        if ((device !== null && device.body !== null) !== (row.deviceBody !== null)) return false;
+        if (row.deviceBody !== null && row.deviceBody.position >= rows.instances.count()) return false;
     }
     const contents = new TypeContents(program);
     for (let i: uint32 = 0; i < rows.deliveries.count(); i += 1) {

@@ -39,6 +39,8 @@ export class KernelBinding implements ImplicitlyCopyable {
 
 // A body of BodyList with its static arguments. Calls to a native operation stay on the verified operation.
 export class KernelInstance {
+    // The original method use distinguishes scratch reached through a shared body.
+    readonly methodSite: Origin | null;
     readonly body: uint32;
     readonly bindings: uint32;
     // Operation and zero to the selected instance, in the same table as this one.
@@ -50,7 +52,8 @@ export class KernelInstance {
     values: PairIndex;
     checks: KernelChecks;
 
-    constructor(body: uint32, bindings: uint32) {
+    constructor(body: uint32, bindings: uint32, methodSite: Origin | null) {
+        this.methodSite = methodSite;
         this.body = body;
         this.bindings = bindings;
         this.calls = new PairIndex();

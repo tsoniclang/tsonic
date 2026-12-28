@@ -63,6 +63,7 @@ class Whole {
     role: string | null;
     feature: string | null;
     place: boolean;
+    body: string | null;
     fails: boolean;
     execution: boolean | null;
     close: boolean | null;
@@ -82,6 +83,7 @@ class Whole {
         this.role = null;
         this.feature = null;
         this.place = false;
+        this.body = null;
         this.fails = true;
         this.execution = null;
         this.close = null;
@@ -101,6 +103,7 @@ class Whole {
             if (is<DeviceFact>(fact)) {
                 if (fact.name === "device") this.device = fact.value === "yes";
                 else if (fact.name === "deviceRole") this.role = fact.value;
+                else if (fact.name === "deviceBody") this.body = fact.value;
                 else if (fact.name === "deviceFeature") this.feature = fact.value;
                 else if (fact.name === "devicePlace") this.place = fact.value === "yes";
             }
@@ -384,6 +387,8 @@ function receiverRule(head: ExternalHead, types: Types, item: Item, fails: boole
 // Device roles tell the emitter which operands and type arguments it may use.
 function deviceRule(whole: Whole, head: ExternalHead, types: Types, arity: uint32): boolean {
     const role = whole.role;
+    if (whole.body !== null && (!whole.device || head.receiver === null || (role !== null && role !== "barrier")
+        || !types.resultBinding(head.signature).access.value())) return false;
     if (!whole.device) return role === null && whole.feature === null && !whole.place;
     if (whole.fails) return false;
     if (role === null) return true;
@@ -533,7 +538,7 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
     const places = placeRules(item, whole.noResultCalls, reports, site);
     if (!valid || places === null) return null;
     const condition = requires.condition;
-    const device = whole.device ? new DeviceOperation(whole.role, whole.feature, whole.place) : null;
+    const device = whole.device ? new DeviceOperation(whole.role, whole.feature, whole.place, whole.body) : null;
     const support = new OperationSupport(is<Residual>(condition) ? condition.text : null, unsupported, link, whole.fixed);
     const failures = new Failures(whole.fails, whole.execution, whole.close);
     const effects = new OperationRule(failures, ends, independent, support, device, whole.runtime, whole.noResultCalls);

@@ -93,7 +93,7 @@ function whole(project: mut<SourceProject>, row: mut<Fields>, id: string, uses: 
         const value = row.truth(name);
         if (value !== null) stateFact(project, id, "whole", 0, name, yes(value.value));
     }
-    for (const key of ["deviceRole", "deviceFeature", "runtime", "callsThroughResult"]) {
+    for (const key of ["deviceRole", "deviceBody", "deviceFeature", "runtime", "callsThroughResult"]) {
         const value = row.text(key);
         if (value !== null) stateFact(project, id, "whole", 0, key, value.text);
     }

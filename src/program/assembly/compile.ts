@@ -12,8 +12,7 @@ import type { Reports } from "../../diagnostics/reports.js";
 import { type Declaration, type DeclarationId, spelling } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
-import { Counterparts } from "../../signatures/relations/counterpart.js";
-import { compareForms } from "../../signatures/relations/form.js";
+import { bindDeviceBodies, compareForms } from "../../signatures/relations/form.js";
 import { checkPublicForms } from "../../signatures/relations/portable.js";
 import { type HeaderTasks, resolveHeaders } from "../../signatures/headers/headers.js";
 import type { NodeList } from "../../syntax/nodes/node.js";
@@ -66,10 +65,8 @@ function reachable(bindings: Bindings, tasks: mut<HeaderTasks>, bodies: mut<Bodi
 function constructors(bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
     let headers = tasks.view();
     const syntax = bindings.syntax();
-    if (syntax.modules !== syntax.formEnd()) {
-        const counterparts = new Counterparts(bindings);
-        if (!compareForms(bindings, headers, counterparts, reports)) return false;
-    }
+    if (!bindDeviceBodies(bindings, headers, reports)) return false;
+    if (syntax.modules !== syntax.formEnd() && !compareForms(bindings, headers, reports)) return false;
     if (!checkPublicForms(bindings, headers, reports)) return false;
     return checkConstructors(bindings, headers, reports);
 }

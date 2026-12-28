@@ -51,6 +51,18 @@
           { "instance": "app", "module": "a.ts", "logical": "a.ts", "path": "src/a.ts" }
         ],
         "roots": [["app", "a.ts"]], "accepted": ["run"], "calls": [{ "call": "run", "gives": "x;m;b;" }]
+      },
+      {
+        "name": "re-exported-class-has-the-place-of-its-common-module", "library": true,
+        "modules": [
+          { "instance": "app", "module": "b.ts", "logical": "b.ts", "path": "src/b.ts" },
+          { "instance": "app", "module": "d.js.ts", "logical": "d.ts", "path": "src/d.js.ts" },
+          { "instance": "app", "module": "d.ts", "form": true, "logical": "d.ts", "path": "src/d.ts" },
+          { "instance": "app", "module": "d.a.ts", "logical": "d.a.ts", "path": "src/d.a.ts" },
+          { "instance": "app", "module": "d.m.ts", "logical": "d.m.ts", "path": "src/d.m.ts" },
+          { "instance": "app", "module": "a.ts", "logical": "a.ts", "path": "src/a.ts" }
+        ],
+        "roots": [["app", "a.ts"]], "accepted": ["run"], "calls": [{ "call": "run", "gives": "x;m;b;" }]
       }
     ]
   }]

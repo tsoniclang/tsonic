@@ -294,11 +294,11 @@ export class DescribedOrder {
         const right = types.nominalOwner(step.right);
         if (left.same(right)) return 0;
         const syntax = this.bindings.syntax();
-        const one = this.bindings.nameNode(left);
-        const other = this.bindings.nameNode(right);
+        const one = this.bindings.orderingName(left);
+        const other = this.bindings.orderingName(right);
         const instance = compareScalars(syntax.span(one).key().instance, syntax.span(other).key().instance);
         if (instance !== 0) return instance;
-        // The file for one target has another name than the file for all of them, but the same logical path.
+        // Order by the common logical path, even when the selected file re-exports the class.
         const module = compareScalars(syntax.fileOf(one).parsed.unit().logicalPath(), syntax.fileOf(other).parsed.unit().logicalPath());
         return module !== 0 ? module : compareScalars(spelling(syntax, one), spelling(syntax, other));
     }

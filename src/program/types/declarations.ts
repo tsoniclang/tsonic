@@ -1,7 +1,7 @@
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { Call, EvaluationTarget, openTarget } from "../../core/operations/call.js";
-import { ClosureKey, type InstanceKey } from "../../core/storage/key.js";
+import { ClosureKey, type InstanceId, type InstanceKey } from "../../core/storage/key.js";
 import type { OperationRow } from "../../core/operations/operation.js";
 import { Begin } from "../../core/operations/build.js";
 import { isResult } from "../../core/storage/slot.js";
@@ -138,14 +138,16 @@ export function publishClassForms(bindings: Bindings, headers: Headers, rows: mu
     }
 }
 
-export function publishExternal(bindings: Bindings, headers: Headers, key: InstanceKey, header: CallableHeader,
-    rows: mut<ProgramRows>): void {
+export function publishExternal(bindings: Bindings, headers: Headers, target: Selected,
+    deviceBody: InstanceId | null, rows: mut<ProgramRows>): void {
+    const key = selectedKey(target, null);
+    const header = target.header;
     if (header.external === null) throw new Error("Missing contract of an external operation");
     const contract = declaredSignature(headers, header.signature, key.owner, header.receiver, rows);
     const rules = headers.rules(header.external).copied();
     const application = applicationOf(headers, key, rows);
     const declaringClass = bindings.parent(key.declaration);
     rows.nativeArguments(headers.types(), key.declaration, key.actuals);
-    const overload = new Overload(declaringClass, bindings.overloadPosition(key.declaration));
+    const overload = new Overload(declaringClass, bindings.overloadPosition(key.declaration), deviceBody);
     rows.externals.append(new External(definition(bindings, key.declaration), overload, application, contract, move(rules)));
 }

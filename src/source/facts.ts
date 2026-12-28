@@ -441,7 +441,7 @@ export function factNamed(name: string, value: string): Fact | null {
             || value === "barrier" || value === "uniform" || value === "fail") return new DeviceFact(name, value);
         return null;
     }
-    if (name === "deviceFeature") return validLabel(value) ? new DeviceFact(name, value) : null;
+    if (name === "deviceFeature" || name === "deviceBody") return validLabel(value) ? new DeviceFact(name, value) : null;
     if (name === "accepts") {
         if (value === "kernel") return new Accepts(false, false, true);
         if (value === "native") return new Accepts(true, false, false);

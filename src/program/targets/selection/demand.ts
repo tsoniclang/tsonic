@@ -515,6 +515,7 @@ export class Discovery {
             if (rule === null) throw new Error("Missing device operation");
             const at = new UseSite(row.origin, site.home, new Source(row.origin, i), number, id);
             if (rule.place) this.put(external, placement, at);
+            if (context.program.external(external).deviceBody !== null) continue;
             const role = rule.role;
             if (role !== null && (role === "has" || role === "fail")) this.put(external, capability, at);
             else this.put(external, device, at);

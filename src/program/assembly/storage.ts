@@ -5,7 +5,7 @@ import { resultOf } from "../../core/bodies/inputs.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { Leave, ReturnExit } from "../../core/operations/control.js";
 import { ArrayBuild, Begin, ClosureBuild, Widen } from "../../core/operations/build.js";
-import { Call, externalOfTarget } from "../../core/operations/call.js";
+import { Call } from "../../core/operations/call.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Write } from "../../core/operations/transfer.js";
 import type { Origin } from "../../core/storage/origin.js";
@@ -327,7 +327,7 @@ class Trace {
             if (guard === null) continue;
             const rows: borrow<BodyRows> = visits.bodies.code(visits.program, visits.body(parent)).body.rows;
             const call = rows.operations.at(id).operation;
-            if (!is<Call>(call) || externalOfTarget(call.target) !== null) return false;
+            if (!is<Call>(call) || position >= call.inputs.count) return false;
             if (!this.add(parent, argument(rows, call, position), source.path, guard)) return false;
             found = true;
         }

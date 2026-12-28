@@ -1,18 +1,34 @@
 {
   "rules": [{
-    "rule": "the file of a target declares each class of the module itself",
+    "rule": "the selected file preserves the identity, name and public form of each class",
     "cases": [
       {
         "name": "class-from-another-module", "library": true,
         "modules": [{ "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts" }, { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts" }, { "instance": "app", "module": "s.ts", "logical": "s.ts", "path": "src/s.ts" }],
         "roots": [["app", "p.t.ts"]],
-        "refused": [{ "code": "LINK08", "module": ["app", "p.t.ts"], "at": "S", "start": 9, "end": 10, "related": [{ "module": ["app", "p.ts"], "at": "S", "start": 13, "end": 14 }], "spelling": "S" }]
+        "accepted": []
       },
       {
         "name": "class-that-is-imported-and-exported", "library": true,
         "modules": [{ "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts" }, { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts" }, { "instance": "app", "module": "s.ts", "logical": "s.ts", "path": "src/s.ts" }],
         "roots": [["app", "p.t.ts"]],
-        "refused": [{ "code": "LINK08", "module": ["app", "p.t.ts"], "at": "S", "start": 37, "end": 38, "related": [{ "module": ["app", "p.ts"], "at": "S", "start": 13, "end": 14 }], "spelling": "S" }]
+        "accepted": []
+      },
+      {
+        "name": "re-exported-class-with-another-input", "library": true,
+        "modules": [{ "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts" }, { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts" }, { "instance": "app", "module": "s.ts", "logical": "s.ts", "path": "src/s.ts" }],
+        "roots": [["app", "p.t.ts"]],
+        "refused": [{ "code": "LINK08", "module": ["app", "s.ts"], "at": "n", "start": 29, "end": 30, "related": [{ "module": ["app", "p.ts"], "at": "x", "start": 29, "end": 30 }], "spelling": "n" }]
+      },
+      {
+        "name": "re-exported-class-from-a-package", "library": true,
+        "modules": [
+          { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts" },
+          { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts" },
+          { "instance": "provider", "module": "machine.ts", "logical": "machine.ts", "path": "src/machine.ts" }
+        ],
+        "maps": [["app", "platform:machine", ["provider", "machine.ts"]]],
+        "roots": [["app", "p.t.ts"]], "accepted": ["run"], "calls": [{ "call": "run", "with": [17], "gives": 17 }]
       },
       {
         "name": "class-that-is-imported-and-not-exported", "library": true,

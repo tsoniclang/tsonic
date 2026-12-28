@@ -187,7 +187,12 @@ class Inspection {
             return this.visits.refuse(issueKERNEL02, origin, index, reports);
         }
         this.types.plan.noteCall(this.visits.at(index).device, id);
-        for (let i: uint32 = 0; i < op.inputs.count; i += 1) this.visits.follow(index, id, guard, i + 1);
+        if (item.deviceBody !== null) {
+            if (instance.calls.lookup(id.position, 0) === null) return this.visits.refuse(issueKERNEL02, origin, index, reports);
+            this.visits.follow(index, id, guard, 0);
+        } else {
+            for (let i: uint32 = 0; i < op.inputs.count; i += 1) this.visits.follow(index, id, guard, i + 1);
+        }
         const role = device.role;
         if (role === null) return true;
         if (role === "has" || role === "fail") {

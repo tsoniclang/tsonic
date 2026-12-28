@@ -57,6 +57,18 @@ export class Field implements ImplicitlyCopyable {
     }
 }
 
+export class PlatformClass implements ImplicitlyCopyable {
+    readonly category: Category;
+    readonly device: DeviceClass | null;
+    readonly runtime: string | null;
+
+    constructor(category: Category, device: DeviceClass | null, runtime: string | null) {
+        this.category = category;
+        this.device = device;
+        this.runtime = runtime;
+    }
+}
+
 export class ClassForm implements ImplicitlyCopyable {
     // It is one object with several names, and the program made it.
     readonly reference: boolean;
@@ -72,13 +84,14 @@ export class ClassForm implements ImplicitlyCopyable {
     readonly deviceFeature: string | null;
     readonly runtime: string | null;
 
-    constructor(reference: boolean, category: Category | null, compares: boolean, external: string | null, device: DeviceClass | null, runtime: string | null) {
-        this.runtime = runtime;
+    constructor(reference: boolean, platform: PlatformClass | null, compares: boolean, external: string | null) {
+        const device = platform === null ? null : platform.device;
+        this.runtime = platform === null ? null : platform.runtime;
         this.deviceFeature = device === null ? null : device.feature;
         this.device = device !== null;
         this.encoded = device !== null && device.encoded;
         this.reference = reference;
-        this.category = category;
+        this.category = platform === null ? null : platform.category;
         this.compares = compares;
         this.external = external;
     }

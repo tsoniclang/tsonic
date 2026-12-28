@@ -249,6 +249,7 @@ test("a call before replacing its callable input keeps the first supplier", () =
 
 test("one Advance per native traversal, but ordinary calls for Indexed", () => {
     const program = compile(`
+        import { Indexed, Sequence } from "lang:sequences";
         class Bag implements Indexed<int32> {
             items: int32[];
             constructor() { this.items = [1]; }
@@ -323,6 +324,7 @@ test("a device result and a closed argument select layouts without selecting hos
             export function idle(): void {}` },
         { instance: "app", module: "edge", logical: "edge.ts", named, text: `
             export declare function each(f: (i: uint32) => void): void;
+            import { ImplicitlyCopyable } from "lang:capabilities";
             export declare class Cells implements ImplicitlyCopyable {}
             export declare class Tag implements ImplicitlyCopyable {}
             export declare function cells(): Cells;
@@ -517,4 +519,78 @@ test("closing while awaiting runs the owner end and keeps the close destination"
     `);
     assert.ok(ends.some(row => row.destination === "close"), JSON.stringify(ends));
     assert.ok(ends.some(row => row.destination === "return"), JSON.stringify(ends));
+});
+
+// An ordinary helper implements a device method. A native primitive inside it remains a provider.
+function implementedDevice({ method = "chosen", place = true, signature = "self: Lane, value: T, site: uint32",
+    body = "observe(site); return value;", device = true, role = null, callback = false,
+    call = "const a = x.pick<uint32>(1); const b = x.pick<uint32>(a);", use = true } = {}) {
+    const pure = { fails: false, reenters: false, thread: "any", requires: "nothing" };
+    const named = [
+        { name: "each", facts: { ...pure, thread: "program", inputs: [{ escapes: "no", accepts: "kernel", calls: ["during", "repeated"] }] } },
+        { name: "Lane", facts: { category: "value", device: true } },
+        { name: "Lane.pick", facts: { ...pure, device, deviceBody: method, devicePlace: place,
+            ...role === null ? {} : { deviceRole: role }, types: [{ takes: "any" }], receiver: {},
+            inputs: [{ escapes: "no" }, ...callback ? [{ escapes: "no", accepts: "native", calls: ["during", "repeated"] }] : []] } },
+        { name: "observe", facts: { ...pure, device: true, inputs: [{}] } },
+    ].map(row => ({ ...row, id: "test#" + row.name }));
+    const modules = [
+        { instance: "app", module: "entry", logical: "entry.ts", text: `
+            import { each } from "./edge";
+            export function run(): void { ${use ? "each(x => { " + call + " });" : ""} }` },
+        { instance: "app", module: "edge", logical: "edge.ts", named, text: `
+            import { choose as chosen } from "./helper"; import { ImplicitlyCopyable } from "lang:capabilities";
+            export declare function each(f: (x: Lane) => void): void;
+            export declare class Lane implements ImplicitlyCopyable {
+                readonly index: uint32;
+                pick<T extends uint32 | int32>(value: T${callback ? ", combine: (a: T, b: T) => T" : ""}): T;
+            }
+            export declare function observe(site: uint32): void;` },
+        { instance: "app", module: "helper", logical: "helper.ts", text: `
+            import { Lane, observe } from "./edge";
+            export function choose<T extends uint32 | int32>(${signature}): T { ${body} }` },
+    ];
+    const project = projectOf({ library: true, roots: [["app", "entry"]], modules });
+    return api.checkSource(build(api, project));
+}
+
+test("device bodies bind the selected generic function and preserve the original sites", () => {
+    const result = implementedDevice();
+    assert.ok(result.program, JSON.stringify([result.issue, result.diagnostics, result.limit]));
+    const p = result.program;
+    assert.equal(api.selectedDevices(p, "run"), 3);
+    const uses = [...api.deviceUses(p, "run")];
+    assert.ok(uses.includes("Placement"), JSON.stringify(uses));
+    assert.ok(uses.some((item, i) => item === "Device" && uses[i + 1] === "observe"), JSON.stringify(uses));
+    assert.ok(!uses.some((item, i) => item === "Device" && uses[i + 1] === "pick"), JSON.stringify(uses));
+    const noSite = implementedDevice({ place: false, signature: "self: Lane, value: T", body: "return value;" });
+    assert.ok(noSite.program, JSON.stringify([noSite.issue, noSite.diagnostics]));
+});
+
+test("a device body invokes the same static function supplied to the method", () => {
+    const result = implementedDevice({ callback: true, place: false,
+        signature: "self: Lane, value: T, combine: (a: T, b: T) => T", body: "return combine(value, value);",
+        call: "const n = x.pick<uint32>(1, (a, b) => a + b);" });
+    assert.ok(result.program, JSON.stringify([result.issue, result.diagnostics, result.limit]));
+    assert.equal(api.selectedDevices(result.program, "run"), 3);
+});
+
+test("a device body needs a matching definition even on an unused method", () => {
+    for (const other of [
+        { method: "absent" }, { method: "observe" }, { device: false }, { role: "shared" },
+        { signature: "self: Lane, value: T" }, { signature: "self: Lane, value: T, site: int32", body: "return value;" },
+        { signature: "self: uint32, value: T, site: uint32" },
+        { signature: "self: Lane, value: owned<T>, site: uint32" },
+    ]) {
+        const result = implementedDevice({ ...other, use: false });
+        assert.equal(result.program, null, JSON.stringify(other));
+        assert.ok(result.diagnostics.some(d => d.code === "EXTERNAL02"), JSON.stringify([other, result.issue, result.diagnostics]));
+    }
+});
+
+test("a method body preserves the barrier at the caller and checks the implementation", () => {
+    const divergent = implementedDevice({ role: "barrier", call: "if (x.index !== 0) { const n = x.pick<uint32>(1); }" });
+    assert.ok(divergent.diagnostics.some(d => d.code === "KERNEL04" && d.site.path === "entry.ts"), JSON.stringify(divergent.diagnostics));
+    const bad = implementedDevice({ body: "let data: uint32[] = []; data.add(1); return value;" });
+    assert.ok(bad.diagnostics.some(d => d.code === "KERNEL02" && d.site.path === "helper.ts"), JSON.stringify(bad.diagnostics));
 });

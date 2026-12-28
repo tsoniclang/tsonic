@@ -1,3 +1,4 @@
+import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { sendable, type ThreadCapability } from "../../names/declarations/standard.js";
 import { type List, popRow, rowCount } from "../../platform/list.js";
@@ -36,6 +37,7 @@ import type { Application } from "../inputs/kinds.js";
 import { ThreadBounds, ThreadClaim, type ThreadNeeds } from "../types/threads.js";
 
 export class Members {
+    deviceBodies: PairIndex;
     contracts: Contracts;
     conformance: Conformance;
     storage: Storage;
@@ -43,6 +45,7 @@ export class Members {
 
     constructor() {
         this.storage = new Storage();
+        this.deviceBodies = new PairIndex();
         this.asts = new AstTypes();
         this.contracts = new Contracts();
         this.conformance = new Conformance();
@@ -73,6 +76,15 @@ export class Headers {
     }
 
     module(id: DeclarationId): uint32 | null { return this.declarations.module(id); }
+    bindDevice(this: mut<Headers>, method: DeclarationId, body: DeclarationId): void {
+        this.members.deviceBodies.insert(method.position, 0, body.position);
+    }
+
+    deviceBody(method: DeclarationId): DeclarationId | null {
+        const body = this.members.deviceBodies.lookup(method.position, 0);
+        return body === null ? null : new Id<Declaration>(body);
+    }
+
     answer(this: mut<Headers>, id: DeclarationId, term: TypeId): void { this.declarations.answer(id, term); }
 
     term(id: DeclarationId): TypeId | null { return this.declarations.term(id); }
