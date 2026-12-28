@@ -385,6 +385,16 @@ The same holds for `T` of a library type with `takes: plain`: its argument has t
 
 **On a platform with owners**, as Rust and Mojo, the reader states `takes: any`. The library then owns what it gets, as a function of the program does, and its bounds stand in the text: a library that copies a `T` has `T extends Copyable`. Only a value that somebody has to finish is refused, because the library would drop it. An item that goes into the receiver, as in `push`, is kept: `keeps` is `yes`. So a call is refused for an item with a loan exactly where it is refused for a method with a body that stores its input. What the platform asks of a type beyond that, such as a release that cannot fail, the target compares with its link. For a retained list the target must perform each item’s [checked end](program/checked-program.md#5-control-releases-and-failure) once, last live item first, hook before parts, continuing after failure and delivering the last error, or refuse that closed use before output with its own link diagnostic.
 
+### Fixed native values
+
+A reader can expose a named value such as `FileMode.Create` or a variant without data such as `Ordering.SeqCst`. Require a public, fixed value of the exact declaring type. No getter, computation, payload or stored variable qualifies. Keep the native identity even for two names with the same underlying value. Flags retain `with` and `has`.
+
+The reader gives its ordinary zero-input static operation the whole fact `fixed: yes`. Only a reader can give it. In `signatures/inputs/external` require a single non-generic static member without a receiver, a closed owner, an owned result of that exact type and no inputs. Require a total read on any thread without a precondition, reentry or other effects. Refuse an incompatible description with EXTERNAL02, even for an unused member of an imported class. Preserve the fact in the checked signature.
+
+Use the same static member lookup and access checks as a call, including aliases and namespace imports. Select that operation at the member expression, with no operands, and emit its native value once at that point. `FileMode.Create()` cannot call this value. An ordinary method still requires parentheses. There is no new kind of constant in the checked program.
+
+A local binding, argument, return or comparison with native equality as defined above can use the result. No underlying number or symbolic constant reaches the evaluator. Do not accept a module constant, `comptime`, static argument or `switch` label requiring that value. Use `if (mode === FileMode.Create)` when equality is available.
+
 ## 6. What each platform says
 
 Checked with a small library in each language and the platform's own tool: `System.Reflection`, `rustdoc` with JSON, `mojo doc` with JSON.
@@ -444,7 +454,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | `out` | part of the result. If the function gives nothing else and has one `out`, this is the result. Otherwise the result is a [record](20-records-and-patterns.md) with a field for each `out` under its name, and `returned` for what the function gives itself, if it gives something. An `out` that no field can hold, or whose name is `returned` beside such a result, leaves the function out. |
 | missing value | `T \| null` |
 | `Result<T, E>`, `raises`, exception | the result `T`; the operation fails with an `Error` that has the text |
-| enum | a class with constants. Flags also have `with(other)` and `has(other)` and keep the exact width. |
+| enum | a class with [fixed native values](#fixed-native-values). Flags also have `with(other)` and `has(other)` and keep the exact width. |
 | enum with data | a union of one class for each case |
 | tuple | a [record](20-records-and-patterns.md) with `first`, `second` and so on, or the names that the library gives. **Reason** for a record here and for `out`: the library has no name for this type, and `const { returned, result } = …` takes it apart, which a class of a library does not allow. |
 | delegate, closure, function pointer | a function type |
