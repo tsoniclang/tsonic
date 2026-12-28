@@ -1,0 +1,67 @@
+# 6B. Runtime bindings
+
+## 1. Resolution
+
+Use the role published by the shared compiler under parts 14 §4 and
+16 §5. The checked declaration and its closed application determine
+the input and result types, effects, origins and safety condition.
+Renaming, relocating or reexporting a declaration leaves these intact.
+
+* `command/links.ts` collects native files and reads Rust declarations
+  only for operations and external types without a role.
+* `src/selection/links.ts` selects one provider per demanded external
+  application in first-use order. The role owns that application. An
+  explicit provider for the same application conflicts. Use the same
+  decision for the command and the programmatic API.
+* `src/selection/structs.ts` selects the native representation for each
+  checked type role. Keep the closed type arguments and the nominal
+  identity used by Program. No marker, path or name grants a role.
+* `src/emit/adapters/foreign.ts` uses the ordinary external routine
+  signature for both providers. `src/emit/adapters/runtime.ts` builds
+  the runtime body from its closed parameters, element type when needed
+  and failure site. Use the same failure edge as a call to that
+  declaration. Refuse an unavailable role at the declaration, without
+  falling through to a file search or an unchecked conversion.
+* `src/tree/expression.ts` carries that operation. `src/printer/code.ts`
+  dispatches to `src/printer/runtime.ts` for its expression. Keep
+  foreign error conversion in `src/printer/foreign.ts`. Isolate raw
+  operations with the same private module boundary as native calls.
+
+`target.linux` reads the Rust compilation target with
+`cfg!(target_os = "linux")`. Part 13 owns selection before demand.
+`diagnostics.stack` converts the target's forced standard backtrace
+directly to Text. Keep all frames in the target's own format.
+
+## 2. Explicit addresses
+
+Use `core::ptr::NonNull<T>` for `pointer.Pointer`. It preserves
+provenance, copies independently of T and is neither Send nor Sync.
+Only the address operations below need this representation. Keep the
+ordinary list, allocator policy and ownership protocol in source.
+
+| Role | Rust operation and proof |
+| --- | --- |
+| pointer.address | Take the mutable slice's first address directly, retaining its aligned non-null empty address. The source condition covers the entire use interval. |
+| pointer.view | Build a raw read slice with the initialized count and the checked origin. |
+| pointer.edit | Displace by the checked element start and form a raw writable slice of the requested count. Preserve the original pointer field. |
+| pointer.heapAllocate | Compute `Layout::array::<T>` before calling the global allocator. Return an aligned dangling value for zero bytes. Map an impossible extent or null allocation to program failure. |
+| pointer.freeBlock | Reconstruct the same layout from the exact original count. Skip a zero-byte block. The caller returns the live allocation once. |
+| pointer.copyPrefix | Use a non-overlapping element copy over the initialized disjoint prefix. Both ranges have the same T. |
+| pointer.offset | Use element displacement with provenance, including negative offsets and one past. Zero-sized elements keep their address. |
+| pointer.read | Read a complete initialized Plain value from the live aligned address. |
+| pointer.write | Obtain the entire new Plain value before the raw write. Never read the destination as part of replacement. |
+
+Only the checked source condition authorizes the raw caller operations.
+Use a local safety argument for allocation. Limit every Rust unsafe
+block to the operation that requires it. Preserve the checked call
+origin and exclusive access when turning a returned slice into a loan.
+
+## 3. Evidence
+
+`test/selection/runtime.test.mjs` uses renamed declarations, missing
+and conflicting providers, and ordinary declarations with the same
+spelling. Check closed methods, explicit caller conditions, the
+absence of file requirements and the emitted native target. Test
+allocation, prefix transfer, displacement in both directions, an
+empty block, aliased replacement, both slice bridges and failure on
+an impossible layout. Check that a pointer cannot cross threads.

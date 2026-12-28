@@ -1,6 +1,8 @@
 # 6. Libraries
 
 How Rust provider tooling obtains declarations before checking and how the native writer binds the published external rows.
+See [runtime bindings](06b-runtime-roles.md) for checked operations and type roles.
+
 
 ## 1. Files
 
