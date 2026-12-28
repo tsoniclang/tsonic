@@ -124,6 +124,13 @@ direct-call diagnostic is never a reader fact. Preserve an explicit
 condition for every non-whole subject, even when the whole operation
 has a different condition.
 
+Publish hidden storage by type argument position under shared part 14.
+The CLR array wrapper stores its elements, so its sole position is
+stored. Keep authored storage facts for bound generic owners. Do not
+infer absent, stored or pending from CLR arity, identity, disposal,
+or a lack of visible fields. A missing proof stays missing for the
+shared declaration check.
+
 The S1 selection supplies the driver and executor demand. Use the
 selected instance's BodyList position for body demand and the checked
 external effect for native calls. An empty driver selects no additional
@@ -146,7 +153,7 @@ when its producer switches. Keep unrelated operations in mixed files.
 | emit/values/unknown.ts, runtime/storage/Managed.cs dynamic operations | Ordinary values and the interop handle |
 | emit/values/pattern.ts, runtime/patterns/Pattern.cs, PatternCreate.cs, PatternData.cs, PatternIterator.cs, PatternMatches.cs, PatternRewrite.cs, PatternSearch.cs, PatternSets.cs, PatternSteps.cs, scripts/pattern-reader.mjs | Constant package data and ordinary pattern code |
 | emit/values/text.ts library actions, runtime/text/Case.cs, Unicode.cs, Search.cs, Position.cs, Parse.cs, Parts.cs, Encoding.cs, runtime/numbers/NumberText.cs library parsing | Ordinary text methods and Text.cs platform unit access. Keep language formatting and scalar actions |
-| selection/runtime/executor.ts, printer/runtime/executor.ts, runtime/async/Slots.cs, Alarm.cs, Events.cs, Loop.cs pump | Selected Driver and ordinary Loop.cs, Timer.cs and package driver calls |
+| selection/runtime/executor.ts, printer/runtime/executor.ts, runtime/async/Slots.cs, Alarm.cs, Events.cs, Loop.cs pump | Selected Driver, platform slots in Loop.cs and the common ets timer and driver |
 | selection/runtime/endpoint.ts, printer/runtime/endpoint.ts, runtime/storage/Endpoint.cs | Io.cs and ordinary native bindings |
 | runtime/sharing/Entry.cs job service and Uncaught.cs routing, selection/runtime/operations.ts and printer/runtime/operations.ts retired roles | Package job handoff, Driver.uncaught and ordinary calls |
 | selection/runtime/reports.ts and printer/runtime/reports.ts payload services | Diagnostics.cs, selected host and claim adapters |
