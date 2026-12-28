@@ -18,7 +18,6 @@ import type { Program } from "../../../src/program/rows/program.js";
 import { project, type Retained } from "../../../src/program/targets/control/releases.js";
 import { Releasing } from "../../../src/program/targets/releasing.js";
 import { ById, type Choice, select, type Selection, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
-import { SharedOwners } from "../../../src/program/targets/shared-owners.js";
 import { ExternalRules, InputRules, type ParameterRule, type PlaceRule } from "../../../src/source/external.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
 import { kindWeak, kindAtomic, kindMutex, kindInt32, kindList, kindNominal, kindShared } from "../../../src/types/domains/domains.js";
@@ -139,11 +138,11 @@ function graph(expose: boolean, storage: boolean): boolean {
         const listGroup = end.group(list);
         return !end.has(spare) && group !== null && listGroup !== null && listGroup === group && end.has(node) && needs.at(node.position) === 0;
     }
-    const owners = new SharedOwners(program, selected);
-    if (owners.reached(shared) !== owners.reached(list) || owners.cross(node) !== owners.reached(shared)) {
+    const owners = selected.outside;
+    if (owners.crosses(shared) !== owners.crosses(list) || owners.crosses(node) !== owners.crosses(shared)) {
         throw new Error("Exposure did not follow the payload");
     }
-    return owners.cross(node);
+    return owners.crosses(node);
 }
 
 export function recursiveStorage(): boolean { return graph(false, true); }

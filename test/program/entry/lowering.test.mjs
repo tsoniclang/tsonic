@@ -503,63 +503,6 @@ export function run(stop: boolean): void {
     assert.match(ends("moved"), /^\++$/);
 });
 
-test("each position holder keeps one live text through a walk or keeps its ordinary representation", () => {
-    const program = compile(`
-export function count(s: string): uint32 {
-    let p: Position | null = s.start;
-    let n: uint32 = 0;
-    while (p !== null) { n += 1; p = p.next(); }
-    return n;
-}
-export function reverse(a: string, b: string): boolean {
-    let p: Position | null = b.end;
-    const q = a.start;
-    while (p !== null) { if (p.code !== null) return true; p = p.previous(); }
-    return q.code === null;
-}
-export function changed(a: string, b: string): boolean {
-    let s = a;
-    const p = s.start;
-    s = b;
-    return p.code === null;
-}
-export function join(a: string, b: string, select: boolean): boolean {
-    let p = a.start;
-    if (select) p = b.start;
-    return p.code === null;
-}
-function use(x: Position): boolean { return x.code === null; }
-export function called(a: string): boolean { const p = a.start; return use(p); }
-export function returned(a: string): Position { const p = a.start; return p; }
-export function captured(a: string): () => boolean { const p = a.start; return move((): boolean => p.code === null); }
-`);
-    const from = (name, slot = "p") => api.walkSource(program, body(program, name), slot);
-    assert.equal(from("count"), "s");
-    assert.equal(from("reverse"), "b");
-    assert.equal(from("reverse", "q"), "a");
-    for (const name of ["changed", "join", "called", "returned", "captured"]) assert.equal(from(name), null, name);
-});
-
-test("one observation permits presence without granting a new evaluation order", () => {
-    const program = compile(`
-export function first(s: string, t: string): boolean { return s.find(t) !== null; }
-export function last(s: string): boolean { const p = s.findLast(""); return p === null; }
-export function used(s: string): boolean { const p = s.find("a"); return p !== null && p === s.start; }
-export function checked(s: string, t: string): boolean { return s.find("x", t.end) === null; }
-export function twice(s: string): boolean { const p = s.findLast("b"); return p === null || p === s.end; }
-export function has(m: Map<string, int32>, k: string): boolean { return m.has(k); }
-export function member(s: Set<int32>): boolean { return s.has(7); }
-export function lookup(m: Map<string, int32>, k: string): int32 { return m[k]; }
-export function ignored(s: string): void { s.find("x"); }
-`);
-    for (const delayed of [false, true]) {
-        for (const [name, expected] of Object.entries({ first: "T", last: "T", used: "", checked: "", twice: "",
-            has: "M", member: "M", lookup: "", ignored: "" })) {
-            assert.equal(api.searches(program, body(program, name), delayed), expected, name);
-        }
-    }
-});
-
 test("a live returned loan identifies its call and the actual selected index in the producer", () => {
     const program = compile(`
 async function pause(): Task<void> {}

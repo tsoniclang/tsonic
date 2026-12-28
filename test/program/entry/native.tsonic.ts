@@ -3,8 +3,6 @@ import { Providers } from "../../../src/program/targets/selection/providers.js";
 import { selectWithProviders } from "../../../src/program/targets/selection/selection.js";
 import { createText, appendText, finishText } from "../../../src/platform/unicode.js";
 import { wholeEnd } from "../../../src/program/targets/control/releases.js";
-import { Test } from "../../../src/core/operations/compute.js";
-import { textWalks } from "../../../src/program/reads/text-walks.js";
 import { chain } from "../../../src/program/reads/chain.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
@@ -42,7 +40,6 @@ import { type Refusal, siteOf, unsupported } from "../../../src/program/targets/
 import { Outside } from "../../../src/program/types/outside.js";
 import { TypeContents } from "../../../src/program/types/type-contents.js";
 import { Releasing } from "../../../src/program/targets/releasing.js";
-import { SharedOwners } from "../../../src/program/targets/shared-owners.js";
 import { Stays } from "../../../src/program/targets/control/stays.js";
 import { textOfInstance, textOfType } from "../../../src/program/types/type-text.js";
 import type { TypeRow } from "../../../src/types/rows/type-rows.js";
@@ -146,20 +143,6 @@ function called(slot: Slot, name: string): boolean {
     return text !== null && text === name;
 }
 
-export function walkSource(program: Program, body: uint32, name: string): string | null {
-    const code = new BodyList(program).code(program, body);
-    const walks = textWalks(program, code);
-    for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
-        const id = new Id<Slot>(i);
-        if (!called(code.body.slot(id), name)) continue;
-        const source = walks.source(id);
-        if (source === null) return null;
-        const written = code.body.slot(source).name;
-        return written === null ? null : written.text;
-    }
-    throw new Error("Missing holder");
-}
-
 // The operation that made what is in the slot with this name, or null.
 export function maker(program: Program, body: uint32, name: string): uint32 | null {
     const source: borrow<Body> = new BodyList(program).code(program, body).body;
@@ -242,8 +225,8 @@ export function selectedEntries(program: Program, only: uint32 | null): Selectio
     return move(selected);
 }
 
-export function owners(program: Program, selected: Selection): SharedOwners { return new SharedOwners(program, selected); }
-export function cross(owners: SharedOwners, type: uint32): boolean { return owners.cross(new Id<TypeRow>(type)); }
+export function owners(_program: Program, selected: Selection): borrow<Outside, selected> { return selected.outside; }
+export function cross(owners: Outside, type: uint32): boolean { return owners.crosses(new Id<TypeRow>(type)); }
 
 // No type has something of the platform.
 export function releases(program: Program, selected: Selection, type: uint32): boolean {
@@ -510,19 +493,6 @@ export function headerCount(program: Program, body: uint32, delayed: boolean): u
         count += 1;
     }
     return count;
-}
-
-export function searches(program: Program, body: uint32, delayed: boolean): string {
-    const code: borrow<Verified> = new BodyList(program).code(program, body);
-    const placement = nesting(code, delayed ? late : ordered);
-    let result = createText();
-    for (let i: uint32 = 0; i < code.body.operationCount(); i += 1) {
-        const test = placement.presence(program, code, new Id<OperationRow>(i));
-        if (test === null) continue;
-        const op = code.body.row(test).operation;
-        appendText(result, is<Test>(op) ? "T" : is<Call>(op) ? "M" : "?");
-    }
-    return finishText(result);
 }
 
 export function endsOf(program: Program, body: uint32, name: string): string {

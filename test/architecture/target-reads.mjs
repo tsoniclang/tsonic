@@ -193,7 +193,6 @@ allow("program/reads/slot-access", "SlotAccess SlotNumbers lentSlots base whole"
 allow("program/reads/read-rule", "Placement Original Moment");
 allow("program/reads/construction", "construction Construction Store");
 allow("program/reads/chain", "chain Chain Branch");
-allow("program/reads/text-walks", "TextWalks textWalks");
 allow("program/reads/guard", "guard LoopGuard");
 allow("program/reads/pattern", "pattern Pattern Interval");
 allow("program/reads/nesting", "late ordered Site At Original Nesting Reads nesting");
@@ -224,7 +223,6 @@ allow("program/targets/control/releases", "Projection project Retained wholeEnd"
 allow("program/types/public-names", "TypeNames");
 allow("program/targets/supply", "Supply");
 allow("program/targets/refusal", "unsupported siteOf Refusal SourceSite");
-allow("program/targets/shared-owners", "SharedOwners");
 allow("program/targets/releasing", "Releasing");
 
 // The command has its own roots. The platform declarations come from the host.
@@ -232,7 +230,7 @@ export function targetSources() {
     return [...modules.keys()].map(path => path + ".ts").filter(path => existsSync(resolve(shared, path)));
 }
 
-const constructible = words("Suppliers PackedProjection ById ByName BodyList Providers Supply Refusal SourceSite SlotAccess Releasing SharedOwners LoanSources Callers Stays Frames Operands Fillers Outline Cursor SlotNumbers");
+const constructible = words("Suppliers PackedProjection ById ByName BodyList Providers Supply Refusal SourceSite SlotAccess Releasing LoanSources Callers Stays Frames Operands Fillers Outline Cursor SlotNumbers");
 // Part 24 also grants read-only field types. Use the declaring path here.
 // This gives no additional imports from the modules behind a selection.
 const fieldTypes = new Map([
@@ -247,8 +245,7 @@ const fields = new Map([
     ["Providers", words("operation adapter executor")],
     ["ProviderPlan", words("count at get")],
     ["Chain", words("count at otherwise")],
-    ["TextWalks", words("source")],
-    ["Nesting", words("at via spares presence")],
+    ["Nesting", words("at via spares")],
     ["Stays", words("body inside holders outline")],
     ["TypeContents", words(`first next edge reads changes containsLoan functions interfaces finish visible hookThrows throws group owned named exposure`)],
     ["DemandIndex", words("body entry external constant delivery release")],
