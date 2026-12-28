@@ -21,7 +21,7 @@ export function selectName(program: Program, options: mut<CSharpOptions>, module
 }
 
 export function selectExports(program: Program, options: CSharpOptions): Selection | Refusal {
-    const providers = requests(program, options.wait, options.reports);
+    const providers = requests(program, options.broker, options.reports);
     const result = selectWithProviders(program, options.entries, providers);
     if (is<ProviderIssue>(result)) return providerProblem(program, result);
     if (!is<SelectionIssue>(result)) {

@@ -4,9 +4,6 @@ export function printEndpoint(lines: mut<string[]>, row: Adapter): void {
     const owner = "((LocalEndpoint)a0.Value!)";
     const lease = "a0.As<LocalEndpoint.Lease>()";
     if (row.name === "io.standard") lines.add("        return LocalEndpoint.Standard(a0);");
-    else if (row.name === "io.ready") {
-        lines.add(`        return Loop.Current.Events.Ready(${owner}, a1, static () => new InstalledWait());`);
-    } else if (row.name === "io.reference") lines.add(`        ${owner}.Reference(a1);`);
     else if (row.name === "io.close") lines.add(`        ${owner}.Close();`);
     else if (row.name === "io.acquire") lines.add(`        return Foreign.Create(${owner}.Acquire());`);
     else if (row.name === "io.descriptor") lines.add(`        return ${lease}.Descriptor();`);

@@ -59,10 +59,13 @@ function suspend(lines: mut<string[]>, row: Adapter): void {
     lines.add(`            var signal = new ${action}(value => resume(${error}));`);
     lines.add(`            try { ${callback(row, 0)}(a0, Binding.Import(signal)); }`);
     lines.add("            finally { a0.End(); }");
-    lines.add("        }, () => {");
-    lines.add(`            try { ${callback(row, 1)}(a1); }`);
-    lines.add("            finally { a1.End(); }");
-    lines.add("        });");
+    lines.add(`        }, () => ${callback(row, 1)}(a1),`);
+    if (row.inputs.count === 3) {
+        lines.add(`        () => ${callback(row, 2)}(a2),`);
+        lines.add("        () => { try { a2.End(); } finally { a1.End(); } });");
+    } else {
+        lines.add("        null, () => a1.End());");
+    }
 }
 
 function microtask(lines: mut<string[]>, row: Adapter): void {

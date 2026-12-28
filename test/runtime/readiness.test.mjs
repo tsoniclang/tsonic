@@ -1,116 +1,86 @@
-import { mkdirSync, mkdtempSync, copyFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import test from "node:test";
+import { processApplication } from "../support/process-slot.mjs";
+import { endpointApplication } from "../support/executor.mjs";
 
-const files = [
-    "Fault", "numbers/SmallFloat", "text/Text", "text/Boundary", "sharing/Uncaught",
-    "storage/Managed", "storage/Endpoint", "storage/Loan", "storage/Capacity",
-    "collections/Items", "collections/List", "collections/Fixed", "collections/Slice",
-    ...["Alarm","Closed","Events","Registration","Readiness","Slots","Loop","Wait",
-        "Outcome","Task","Background"].map(name => "async/" + name)
-];
+// Use only the checked contract. The worker must observe a wake from
+// close before it can publish its result. The common broker owns the
+// independent direction and generation rules.
+const table = `import { keep } from "./lib";
+import { Endpoint as Port } from "./io";
+type Resume = (error: owned<Error | null>) => void;
+declare function suspend(register: owned<(resume: owned<Resume>) => void>,
+    detach: owned<() => void>, live: owned<() => boolean>): Task<void>;
 
-test("one wait preserves independent generations and handles posts during sleep", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp readiness "));
-    mkdirSync(join(cwd,"runtime"));
-    for (const file of files) copyFileSync("src/runtime/" + file + ".cs",
-        join(cwd,"runtime",file.replace("/", "_") + ".cs"));
-    writeFileSync(join(cwd,"Wait.csproj"), `<Project Sdk="Microsoft.NET.Sdk">
-<PropertyGroup><TargetFramework>net11.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup>
-</Project>`);
-    writeFileSync(join(cwd,"Program.cs"), probe);
-    execFileSync("dotnet",["run","--disable-build-servers","--project","Wait.csproj"],{
-        cwd, timeout:35000, stdio:"inherit"
-    });
-});
-
-const probe = `#nullable enable
-using System;
-using System.Threading;
-using System.Threading.Tasks;
-namespace Tsonic.Generated;
-
-internal static class Messages { internal const string Bounds = "bounds", Order = "order"; }
-internal static partial class M0 {
-    internal static Fault.Site CheckSite(uint id) => throw new Exception();
+class State {
+    readonly phase: Atomic<int32>;
+    constructor() { this.phase = new Atomic<int32>(0); }
 }
-internal sealed class Probe : DescriptorWait {
-    private ulong read, write;
-    private bool corrupt;
-    private int opens, wakes, closes;
-    private readonly ManualResetEventSlim entered = new();
-    private readonly AutoResetEvent notified = new(false);
-    private Func<ulong[]> response = () => throw new Exception("unexpected wait");
-    private DescriptorWait Open() { ++opens; return this; }
-    public void Dispose() { ++closes; }
-    public void Change(int fd, ulong r, ulong w) {
-        if (fd != 1) throw new Exception("wrong fd");
-        if (corrupt) throw new Fault("change failed");
-        read = r;
-        write = w;
-    }
-    public ListBlock<ulong, PlainItems<ulong>> Sleep(int ms) =>
-        ListBlock<ulong, PlainItems<ulong>>.Adopt(response());
-    public void Wake() { ++wakes; notified.Set(); }
-
-    private void CheckBoth(Events events, LocalEndpoint endpoint) {
-        var old = events.Ready(endpoint, false, Open);
-        ulong stale = read;
-        var next = events.Ready(endpoint, false, Open);
-        old.End();
-        var other = events.Ready(endpoint, true, Open);
-        ulong r = read, w = write;
-        if (r == 0 || w == 0 || stale == r || w == r) throw new Exception("generation");
-        int calls = 0;
-        response = () => ++calls == 1 ? [stale] : [w, r, r];
-        next.Join();
-        other.Join();
-        if (calls != 2 || read != 0 || write != 0) throw new Exception("missed batch");
-    }
-
-    private void CheckWake(Events events, LocalEndpoint endpoint) {
-        var pending = events.Ready(endpoint, false, Open);
-        response = () => {
-            entered.Set();
-            if (!notified.WaitOne(3000)) throw new Exception("lost wake");
-            return [0];
-        };
-        var worker = Task.Run(() => {
-            if (!entered.Wait(3000)) throw new Exception("never slept");
-            endpoint.Close();
-        });
-        try { pending.Join(); throw new Exception("close ignored"); }
-        catch (Fault error) when (error.Message == "Endpoint is closed") {}
-        worker.GetAwaiter().GetResult();
-        if (wakes != 1 || read != 0) throw new Exception("close did not remove");
-    }
-
-    private void CheckFailure(Events events) {
-        var endpoint = (LocalEndpoint)LocalEndpoint.Standard(1).Value!;
-        var a = events.Ready(endpoint, false, Open);
-        corrupt = true;
-        var b = events.Ready(endpoint, true, Open);
-        try { b.Join(); throw new Exception("failed change succeeded"); }
-        catch (Fault error) when (error.Message == "change failed") {}
-        try { a.Join(); throw new Exception("sibling missed failure"); }
-        catch (Fault error) when (error.Message == "change failed") {}
-        if (closes != 1) throw new Exception("set still open");
-        endpoint.Close();
-    }
-
-    private void Run() {
-        var events = Loop.Current.Events;
-        var endpoint = (LocalEndpoint)LocalEndpoint.Standard(1).Value!;
-        CheckBoth(events, endpoint);
-        CheckWake(events, endpoint);
-        CheckFailure(events);
-    }
-
-    public static void Main() {
-        var probe = new Probe();
-        Loop.Run(probe.Run);
-        if (probe.opens != 1 || probe.closes != 1) throw new Exception("set lifetime");
-    }
+export class Handle implements Copyable {
+    readonly state: Shared<State>;
+    constructor() { this.state = keep<State>(() => new State()); }
+}
+export function create(): Handle { return new Handle(); }
+export function notify(handle: Handle): void { handle.state.value.phase.store(2); }
+export function park(ms: int32, depth: uint32): boolean {
+    const state = copy(create().state);
+    if (ms === 0 || state.value.phase.load() !== 0) return false;
+    state.value.phase.store(1);
+    while (state.value.phase.load() === 1) {}
+    return true;
+}
+export function cancel(port: Port): void {
+    const state = copy(create().state);
+    if (state.value.phase.load() !== 2) throw new Error("late or missing wake");
+    state.value.phase.store(3);
+}
+export function retire(): void {}
+function idle(resume: owned<Resume>): void {}
+export function next(port: Port, writing: boolean, live: owned<() => boolean>): Task<void> {
+    const lease = port.acquire();
+    return suspend(idle, move((): void => {
+        if (lease.descriptor() !== 1) throw new Error("lease ended before detach");
+    }), move(live));
 }`;
+
+const source = `import { spawn } from "support:lib";
+import { standard, close, Endpoint } from "support:io";
+import { create, next } from "support:table";
+function stop(port: owned<Endpoint>): boolean {
+    const state = copy(create().state);
+    while (state.value.phase.load() === 0) {}
+    close(port);
+    return state.value.phase.load() >= 2;
+}
+function live(): boolean { return true; }
+export async function main(): Task<void> {
+    const port = standard(1);
+    const pending = next(port, false, live);
+    if (!await spawn<Endpoint,boolean>(port,stop)) throw new Error("missed wake");
+    if (create().state.value.phase.load() !== 3) throw new Error("missed owner cancellation");
+}`;
+
+test("closing on a worker wakes a sleeping owner before publishing the worker result", () => {
+    const cwd = processApplication();
+    endpointApplication(cwd);
+    const directory = join(cwd, "node_modules/runtime-support/src");
+    for (const file of ["lib.ts", "lib.rules.json"]) copyFileSync(join(cwd,"src",file),join(directory,file));
+    writeFileSync(join(directory,"table.ts"),table);
+    writeFileSync(join(directory,"table.rules.json"),JSON.stringify({suspend:{
+        runtime:"task.suspend", thread:"program", requires:"nothing", reenters:true,
+        fails:true, failslater:true, failsclose:true, inputs:[
+            {keeps:false,calls:["during"],accepts:"native"},
+            {keeps:true,calls:["later"],accepts:"native"},
+            {keeps:true,calls:["later","repeated"],accepts:"native"}
+        ]
+    }}));
+    writeFileSync(join(cwd,"src/main.ts"),source);
+    const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
+    const options = {cwd,timeout:60000};
+    execFileSync("dotnet", ["restore","Example.csproj","--disable-build-servers"], options);
+    execFileSync(process.execPath,[entry,"build"],options);
+    execFileSync("dotnet", ["build","Example.csproj","-c","Release","--no-restore","--disable-build-servers"],options);
+    execFileSync("dotnet", ["bin/Release/net11.0/Example.dll"], {cwd,timeout:10000});
+});

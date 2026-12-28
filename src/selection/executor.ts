@@ -7,38 +7,61 @@ import { Refusal, siteOf, type SourceSite } from "@program/targets/refusal";
 import type { ProviderIssue } from "@program/targets/selection/cycles";
 import { Providers } from "@program/targets/selection/providers";
 import type { Selection } from "@program/targets/selection/selection";
-import type { WaitPlan } from "@program/targets/selection/wait";
+import type { TypeId } from "@types/rows/type-rows";
+import { BodyList } from "@program/rows/body-list";
+import { written } from "@program/rows/order";
+import type { BrokerPlan } from "@program/targets/selection/wait";
 
 // Keep only the checked identities. The command retains its owned plan.
-export class WaitEntries implements ImplicitlyCopyable {
-    readonly open: InstanceId;
-    readonly change: InstanceId;
-    readonly sleep: InstanceId;
+export class BrokerEntries implements ImplicitlyCopyable {
+    readonly endpoint: TypeId;
+    readonly handleType: TypeId;
+    readonly readyWhile: InstanceId;
+    readonly handle: InstanceId;
     readonly wake: InstanceId;
-    readonly close: InstanceId;
+    readonly wait: InstanceId;
+    readonly cancel: InstanceId;
+    readonly shutdown: InstanceId;
 
-    constructor(plan: WaitPlan) {
-        this.open = plan.open;
-        this.change = plan.change;
-        this.sleep = plan.sleep;
+    constructor(plan: BrokerPlan) {
+        this.endpoint = plan.endpoint;
+        this.handleType = plan.handleType;
+        this.readyWhile = plan.readyWhile;
+        this.handle = plan.handle;
         this.wake = plan.wake;
-        this.close = plan.close;
+        this.wait = plan.wait;
+        this.cancel = plan.cancel;
+        this.shutdown = plan.shutdown;
     }
 }
 
-export function requests(program: Program, wait: WaitEntries | null, reports: Reports | null): Providers {
+// The entry is ordinary code. Anchor the generated calls to its first
+// reached operation. Only demand for that exact body activates them.
+function brokerRequests(program: Program, broker: BrokerEntries, providers: mut<Providers>): void {
+    const bodies = new BodyList(program);
+    const number = bodies.instance(broker.readyWhile);
+    const code = bodies.code(program, number);
+    const order = written(code.body, code.body.root);
+    for (let i: uint32 = 0; i < order.count(); i += 1) {
+        const id = order.at(i);
+        if (!code.reached(id)) continue;
+        providers.operation(number, id, broker.handle);
+        providers.operation(number, id, broker.wake);
+        providers.operation(number, id, broker.wait);
+        providers.operation(number, id, broker.cancel);
+        providers.operation(number, id, broker.shutdown);
+        return;
+    }
+}
+
+export function requests(program: Program, broker: BrokerEntries | null, reports: Reports | null): Providers {
     let providers = new Providers();
-    if (wait === null && reports === null) return move(providers);
+    if (broker !== null) brokerRequests(program, broker, providers);
+    if (reports === null) return move(providers);
     for (let i: uint32 = 0; i < program.externals(); i += 1) {
         const id = new Id<ExternalKey>(i);
         const role = program.external(id).rules.effects.runtime ?? "";
-        if (role === "failure.host" && reports !== null) providers.adapter(id, reports.factory);
-        if (role !== "io.ready" || wait === null) continue;
-        providers.adapter(id, wait.open);
-        providers.adapter(id, wait.change);
-        providers.adapter(id, wait.sleep);
-        providers.adapter(id, wait.wake);
-        providers.adapter(id, wait.close);
+        if (role === "failure.host") providers.adapter(id, reports.factory);
     }
     return move(providers);
 }
@@ -53,7 +76,7 @@ export function checkRequests(program: Program, selected: Selection, providers: 
         if (role === "failure.detail" && (reports === null || !external.signature.result.same(reports.detail))) {
             return new Refusal("CSHARP_LINK", "Missing matching failure detail plan.", siteOf(program, row.origin));
         }
-        if (role !== "io.ready" && role !== "failure.host") continue;
+        if (role !== "failure.host") continue;
         let request = providers.atAdapter(id);
         if (request === null) return new Refusal("CSHARP_LINK", "Missing installed provider for " + role, siteOf(program, row.origin));
         while (request !== null) {

@@ -51,7 +51,7 @@ function supports(key: string): boolean {
     return key === "pointer.cast" || key === "pointer.heapAllocate" || key === "pointer.freeBlock"
         || key === "pointer.copyPrefix" || key === "pointer.offset" || key === "pointer.read" || key === "pointer.write"
         || key === "io.adopt" || key === "io.acquire" || key === "io.file" || key === "io.standard"
-        || key === "io.ready" || key === "io.close" || key === "io.reference" || key === "io.descriptor" || key === "failure.detail" || key === "failure.host" || key === "failure.damaged"
+        || key === "io.close" || key === "io.descriptor" || key === "failure.detail" || key === "failure.host" || key === "failure.damaged"
         || key === "diagnostics.stack" || key === "loop.idle" || key === "loop.slot" || key === "process.slot"
         || key === "timer.start" || key === "task.background" || key === "task.microtask"
         || key === "task.suspend" || key === "task.uncaught" || key === "task.spawn" || key === "target.linux";

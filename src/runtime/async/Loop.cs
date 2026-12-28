@@ -82,13 +82,35 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
     private bool Required()
     {
         if (Publications.Count != 0) return true;
-        foreach (var work in Background)
+        while (Background.Count != 0)
         {
-            var gate = work.Current;
-            while (gate?.Child is Flow child) gate = child.Current;
-            if (gate == null || gate.Referenced) return true;
+            foreach (var work in Background)
+            {
+                var gate = work.Current;
+                while (gate?.Child is Flow child) gate = child.Current;
+                if (gate is not Registration { HasQuestion: true }) return true;
+            }
+            if (Ask() is bool answer) return answer;
         }
         return false;
+    }
+
+    // A live question can change the set. Do not hold an iterator over a call.
+    private bool? Ask()
+    {
+        var pending = new List<Flow>(Background);
+        foreach (var work in pending)
+        {
+            if (!Background.Contains(work)) continue;
+            var gate = work.Current;
+            while (gate?.Child is Flow child) gate = child.Current;
+            if (gate == null || gate.Referenced && Background.Contains(work)) return true;
+        }
+        if (Publications.Count != 0) return true;
+        int remaining = 0;
+        foreach (var work in pending)
+            if (Background.Contains(work)) remaining++;
+        return remaining == Background.Count ? false : null;
     }
 
     internal void Report(Fault error)

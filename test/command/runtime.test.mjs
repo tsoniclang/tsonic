@@ -1,3 +1,4 @@
+import { endpointApplication } from "../support/executor.mjs";
 import { processApplication } from "../support/process-slot.mjs";
 import { application, moduleSource } from "../support/project.mjs";
 import assert from "node:assert/strict";
@@ -83,26 +84,10 @@ test("checked keys survive renaming, executor detach and borrowed failure altern
 });
 
 
-const endpointTypes = `import { SafeFileHandle } from "Microsoft.Win32.SafeHandles";
-import { Socket } from "System.Net.Sockets";
-export declare function standard(fd: int32): Endpoint;
-type Resource = Socket | SafeFileHandle;
-export declare class Endpoint implements ImplicitlyCopyable {
-    constructor(resource: owned<Resource>);
-    acquire(): Lease;
-}
-export declare class Lease {
-    file(): borrow<Resource, this>;
-    descriptor(): int32;
-}
-export declare function reference(port: Endpoint, enabled: boolean): void;
-export declare function close(port: Endpoint): void;
-`;
-
 const endpointProgram = `import { Socket, SocketType, ProtocolType, AddressFamily } from "System.Net.Sockets";
 import { SafeFileHandle } from "Microsoft.Win32.SafeHandles";
 import { File, FileMode, FileAccess, FileShare, FileOptions, RandomAccess } from "System.IO";
-import { Endpoint, Lease, standard, close, reference } from "./io";
+import { Endpoint, Lease, standard, close } from "support:io";
 function inspect(lease: Lease): int64 {
     const resource: borrow<SafeFileHandle | Socket> = lease.file();
     if (is<SafeFileHandle>(resource)) return RandomAccess.GetLength(resource);
@@ -118,9 +103,7 @@ function hold(port: Endpoint): void {
 }
 export function main(): void {
     const output = standard(1);
-    reference(output, false);
     const lease = output.acquire();
-    reference(output, true);
     if (lease.descriptor() !== 1) throw new Error("wrong descriptor");
     close(output);
     const socket = new Socket(AddressFamily.InterNetwork(), SocketType.Dgram(), ProtocolType.Udp());
@@ -134,18 +117,6 @@ export function main(): void {
 }
 `;
 
-const endpointRules = {
-    Endpoint: {runtime: "io.endpoint", category: "handle", identity: true, sendable: true, shareable: true},
-    "Endpoint.constructor": {...local, runtime: "io.adopt", fails: false, thread: "any", inputs: [{}]},
-    "Endpoint.acquire": {...local, runtime: "io.acquire", thread: "any", receiver: {}, inputs: []},
-    Lease: {runtime: "io.lease", category: "owner", release: "platform", sendable: true, shareable: true},
-    "Lease.file": {...local, runtime: "io.file", thread: "any", receiver: {escapes: "result"}, inputs: []},
-    "Lease.descriptor": {...local, runtime: "io.descriptor", fails: false, thread: "any", receiver: {escapes: "no"}, inputs: []},
-    reference: {...local, runtime: "io.reference", fails: false, inputs: [{}, {}]},
-    standard: {...local, runtime: "io.standard", thread: "any", inputs: [{}]},
-    close: {...local, runtime: "io.close", thread: "any", inputs: [{}]}
-};
-
 test("a live endpoint lease delays retirement and projects only its exact closed payload", () => {
     const cwd = mkdtempSync(join(tmpdir(), "checked owner "));
     mkdirSync(join(cwd, "src"));
@@ -153,21 +124,20 @@ test("a live endpoint lease delays retirement and projects only its exact closed
     writeFileSync(join(cwd, "package.json"), '{"private":true}');
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
     writeFileSync(join(cwd, "src/main.ts"), endpointProgram);
-    writeFileSync(join(cwd, "src/io.ts"), endpointTypes);
-    writeFileSync(join(cwd, "src/io.rules.json"), JSON.stringify(endpointRules));
+    endpointApplication(cwd);
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
     execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 60000});
     execFileSync(process.execPath, [entry, "build"], {cwd, timeout: 60000});
     assert.match(moduleSource(cwd), /LocalEndpoint\.Adopt/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore", "--disable-build-servers"], {cwd, timeout: 60000});
-    writeFileSync(join(cwd, "src/io.ts"), endpointTypes.replace("borrow<Resource,", "borrow<Socket,"));
+    endpointApplication(cwd, true);
     writeFileSync(join(cwd, "src/main.ts"), endpointProgram.replace(/    const resource:[^}]+/, "    lease.file(); return 1;\n"));
     const bad = spawnSync(process.execPath, [entry, "build"], {cwd, timeout: 60000, encoding: "utf8"});
     assert.equal(bad.status, 1);
     assert.match(bad.stderr + bad.stdout, /CSHARP_LINK.*leased resource differs/);
 });
 
-test("io.ready selects one private wait implementation and releases both directions", () => {
+test("the selected broker follows only the reachable registration identity", () => {
     const cwd = mkdtempSync(join(tmpdir(), "checked wait "));
     mkdirSync(join(cwd, "src"));
     application(cwd);
@@ -177,29 +147,27 @@ test("io.ready selects one private wait implementation and releases both directi
     writeFileSync(main, "export function main(): void {}");
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
     const build = () => execFileSync(process.execPath, [entry, "build"], {cwd, timeout: 60000});
-    const holder = join(cwd, "out/csharp/generated/InstalledWait.cs");
+    const holder = join(cwd, "out/csharp/generated/Broker.cs");
     const runtime = join(cwd, "out/csharp/runtime/async/Readiness.cs");
     execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 60000});
     build();
     assert.equal(existsSync(holder), false);
     assert.equal(existsSync(runtime), false);
-    writeFileSync(join(cwd, "src/io.ts"), endpointTypes +
-        "export declare function next(port: Endpoint, writing: boolean): Task<void>;\n");
-    writeFileSync(join(cwd, "src/io.rules.json"), JSON.stringify({
-        ...endpointRules, next: { ...wait, runtime: "io.ready", inputs: [{}, {}] }
-    }));
-    writeFileSync(main, `import { next, standard, close } from "./io";
+    endpointApplication(cwd);
+    writeFileSync(main, `import { standard, close } from "support:io";
+import { next } from "support:table";
+function live(): boolean { return true; }
 export async function main(): Task<void> {
     const port = standard(1);
     try {
-        await next(port, true);
-        await next(port, false);
+        await next(port, true, live);
+        await next(port, false, live);
     } finally { close(port); }
 }`);
     build();
     assert.equal(existsSync(holder), true);
-    assert.equal(existsSync(runtime), true);
-    assert.match(moduleSource(cwd), /Events\.Ready\(/);
+    assert.equal(existsSync(runtime), false);
+    moduleSource(cwd);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore", "--disable-build-servers"], {cwd, timeout: 60000});
 });
 

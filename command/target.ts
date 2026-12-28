@@ -1,7 +1,7 @@
 import type { FailurePlan } from "@program/targets/selection/failure";
 import { Reports } from "../src/selection/reports";
-import type { WaitPlan } from "@program/targets/selection/wait";
-import { WaitEntries } from "../src/selection/executor";
+import type { BrokerPlan } from "@program/targets/selection/wait";
+import { BrokerEntries } from "../src/selection/executor";
 import { internalCode } from "../src/selection/diagnostic";
 import { rawDigest } from "./raw";
 import { manifestText } from "./manifest";
@@ -55,8 +55,8 @@ export class CSharp implements Target {
         let options = createOptions();
         const failure: borrow<FailurePlan | null> = plan.failure;
         if (failure !== null) options.reports = new Reports(failure);
-        const wait: borrow<WaitPlan | null> = plan.wait;
-        if (wait !== null) options.wait = new WaitEntries(wait);
+        const broker: borrow<BrokerPlan | null> = plan.broker;
+        if (broker !== null) options.broker = new BrokerEntries(broker);
         options.test = plan.test;
         options.sourceRoot = relative(join(plan.output, "generated"), plan.folder).replaceAll("\\", "/") + "/";
         if (!readerFiles(options.reader, output)) return;

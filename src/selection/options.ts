@@ -1,12 +1,12 @@
 import type { Reports } from "./reports.js";
-import type { WaitEntries } from "./executor.js";
+import type { BrokerEntries } from "./executor.js";
 import { OutputNames } from "./names.js";
 import { createList, type List } from "@platform/list";
 import type { Choice } from "@program/targets/selection/selection";
 
 export class CSharpOptions {
     reports: Reports | null;
-    wait: WaitEntries | null;
+    broker: BrokerEntries | null;
     reader: string[];
     identity: string;
     digest: ((text: string) => string) | null;
@@ -20,7 +20,7 @@ export class CSharpOptions {
 
     constructor() {
         this.reports = null;
-        this.wait = null;
+        this.broker = null;
         this.reader = [];
         this.identity = "";
         this.digest = null;

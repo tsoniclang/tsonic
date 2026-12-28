@@ -4,7 +4,7 @@ import { plainSource } from "../printer/plain.js";
 import type { Struct } from "../tree/item.js";
 import { reportSource } from "../printer/reports.js";
 import { processCells } from "../printer/runtime.js";
-import { installedWait } from "../printer/executor.js";
+import { installedBroker } from "../printer/executor.js";
 import { retained } from "../emit/slots/retained.js";
 import { foreignCalls } from "../printer/foreign.js";
 import { nativeSymbols } from "../printer/symbol.js";
@@ -164,12 +164,11 @@ function storage(project: mut<CSharpProject>, layout: Layout, types: Struct[], t
 
 function providers(project: mut<CSharpProject>, symbols: Symbols, tree: Tree, used: Runtime, options: CSharpOptions): Refusal | null {
     if (used.processSlots) project.files.add(new CSharpFile("generated/ProcessCells.cs", processCells(tree.adapters)));
-    if (used.readiness) {
-        const wait = options.wait;
-        if (wait === null) return internal("selected executor wait", null);
-        const holder = installedWait(symbols, tree, wait);
-        if (holder === null) return internal("selected wait set type", null);
-        project.files.add(new CSharpFile("generated/InstalledWait.cs", holder));
+    const broker = options.broker;
+    if (broker !== null) {
+        const binding = installedBroker(symbols, tree, broker);
+        if (binding === null) return internal("selected broker identities", null);
+        if (!binding.isEmpty) project.files.add(new CSharpFile("generated/Broker.cs", binding));
     }
     return null;
 }

@@ -30,27 +30,19 @@ export function make(text: string, place: string, detail: Detail | null): Report
     return new Report(text, place, detail);
 }`;
 
-const wait = `
+const broker = `
+export class Port implements ImplicitlyCopyable {}
 export class Handle implements Copyable {
     readonly cell: Shared<Mutex<uint64>>;
     constructor() { this.cell = new Shared<Mutex<uint64>>(new Mutex<uint64>(0)); }
 }
+export declare function pause(delay: uint32, referenced: boolean): Task<void>;
+export function next(port: Port, writing: boolean, live: owned<() => boolean>): Task<void> { return pause(1, live()); }
 export function create(): Handle { return new Handle(); }
-export function edit(set: Handle, fd: int32, input: uint64, output: uint64): void {
-    if (fd !== 1 || (input !== 0 && output !== 0)) throw new Error("wrong file or directions");
-    using guard = set.cell.value.lock();
-    guard.value = input === 0 ? output : input;
-}
-export function park(set: Handle, ms: int32): uint64[] {
-    using guard = set.cell.value.lock();
-    if (guard.value === 0) return [];
-    return [guard.value, guard.value];
-}
+export function park(ms: int32, ready: uint32): boolean { return false; }
 export function notify(set: Handle): void {}
-export function retire(set: Handle): void {
-    using guard = set.cell.value.lock();
-    if (guard.value !== 0) throw new Error("retired before removal");
-}`;
+export function cancel(port: Port): void {}
+export function retire(): void {}`;
 
 export function installExecutor(folder) {
     const compiler = join(folder, "node_modules/@tsonic/csharp");
@@ -60,7 +52,7 @@ export function installExecutor(folder) {
     const runtime = {
         package: "runtime-support",
         failure: { module: "support:problem", factory: "make" },
-        wait: { module: "support:table", open: "create", change: "edit", sleep: "park", wake: "notify", close: "retire" }
+        broker: { module: "support:table", readyWhile: "next", handle: "create", wake: "notify", wait: "park", cancel: "cancel", shutdown: "retire" }
     };
     writeFileSync(join(compiler, "package.json"), JSON.stringify({
         name: "@tsonic/csharp", version: "0.3.0", dependencies: { "runtime-support": "1.0.0" },
@@ -69,5 +61,47 @@ export function installExecutor(folder) {
     writeFileSync(join(lib, "package.json"), JSON.stringify({ name: "runtime-support", version: "1.0.0" }));
     writeFileSync(join(lib, "tsonic.json"), JSON.stringify({ name: "support:", targets: ["csharp"] }));
     writeFileSync(join(lib, "src/problem.ts"), failure);
-    writeFileSync(join(lib, "src/table.ts"), wait);
+    writeFileSync(join(lib, "src/table.ts"), broker);
+    writeFileSync(join(lib,"src/table.rules.json"),JSON.stringify({
+        pause:{ runtime:"timer.start", thread:"program", requires:"nothing", fails:true, failslater:true,
+            failsclose:true, reenters:false, inputs:[{},{}] }
+    }));
+}
+
+const local = { thread: "program", requires: "nothing", reenters: false, fails: true };
+
+const endpointTypes = `import { SafeFileHandle } from "Microsoft.Win32.SafeHandles";
+import { Socket } from "System.Net.Sockets";
+export declare function standard(fd: int32): Endpoint;
+type Resource = Socket | SafeFileHandle;
+export declare class Endpoint implements ImplicitlyCopyable {
+    constructor(resource: owned<Resource>);
+    acquire(): Lease;
+}
+export declare class Lease {
+    file(): borrow<Resource, this>;
+    descriptor(): int32;
+}
+export declare function close(port: Endpoint): void;
+`;
+
+const endpointRules = {
+    Endpoint: {runtime: "io.endpoint", category: "handle", identity: true, sendable: true, shareable: true},
+    "Endpoint.constructor": {...local, runtime: "io.adopt", fails: false, thread: "any", inputs: [{}]},
+    "Endpoint.acquire": {...local, runtime: "io.acquire", thread: "any", receiver: {}, inputs: []},
+    Lease: {runtime: "io.lease", category: "owner", release: "platform", sendable: true, shareable: true},
+    "Lease.file": {...local, runtime: "io.file", thread: "any", receiver: {escapes: "result"}, inputs: []},
+    "Lease.descriptor": {...local, runtime: "io.descriptor", fails: false, thread: "any", receiver: {escapes: "no"}, inputs: []},
+    standard: {...local, runtime: "io.standard", thread: "any", inputs: [{}]},
+    close: {...local, runtime: "io.close", thread: "any", inputs: [{}]}
+};
+
+export function endpointApplication(cwd, invalid = false) {
+    const lib = join(cwd, "node_modules/runtime-support/src");
+    const text = invalid ? endpointTypes.replace("borrow<Resource,", "borrow<Socket,") : endpointTypes;
+    writeFileSync(join(cwd, "package.json"), JSON.stringify({private:true, dependencies:{"runtime-support":"1.0.0"}}));
+    writeFileSync(join(lib, "io.ts"), text);
+    writeFileSync(join(lib, "io.rules.json"), JSON.stringify(endpointRules));
+    writeFileSync(join(lib, "table.ts"), broker.replace("export class Port implements ImplicitlyCopyable {}",
+        'import { Endpoint as Port } from "./io";'));
 }

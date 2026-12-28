@@ -66,22 +66,49 @@ internal sealed partial class Events
         }
     }
 
+    private bool installed, sleeping, signalled;
+
     private void Pulse()
     {
-        WakeDescriptors();
+        if (sleeping && !signalled)
+        {
+            signalled = true;
+            WakeDescriptors();
+        }
         Monitor.Pulse(ready);
     }
 
+    partial void OpenDescriptors(ref bool installed);
     partial void WakeDescriptors();
     partial void CloseDescriptors();
-    partial void PollDescriptors(int timeout, ref bool polled);
+    partial void WaitDescriptors(int timeout, uint depth, ref bool polled);
     partial void Expire(ref int timeout);
+
+    private bool Poll(int timeout)
+    {
+        if (!installed) return false;
+        uint depth = (uint)ready.Count;
+        sleeping = timeout != 0;
+        Monitor.Exit(ready);
+        try
+        {
+            bool polled = false;
+            WaitDescriptors(timeout, depth, ref polled);
+            return polled;
+        }
+        finally
+        {
+            Monitor.Enter(ready);
+            sleeping = signalled = false;
+        }
+    }
 
     internal bool Next(bool required = true)
     {
         Action resume;
         lock (ready)
         {
+            if (!installed) OpenDescriptors(ref installed);
             if (required || operations != 0) batch = -1;
             while (true)
             {
@@ -92,8 +119,11 @@ internal sealed partial class Events
                     resume = microtasks.Dequeue();
                     break;
                 }
-                bool polled = false;
-                if (ready.Count != 0) PollDescriptors(0, ref polled);
+                if (ready.Count != 0)
+                {
+                    if (Poll(0)) Expire(ref timeout);
+                    if (microtasks.Count != 0) continue;
+                }
                 if (!required && operations == 0)
                 {
                     // Capture pending reports once. A repeating source cannot
@@ -108,8 +138,8 @@ internal sealed partial class Events
                     break;
                 }
                 long start = Stopwatch.GetTimestamp();
-                PollDescriptors(timeout, ref polled);
-                if (!polled) Monitor.Wait(ready, timeout);
+                if (!Poll(timeout) && ready.Count == 0 && microtasks.Count == 0 &&
+                    (required || operations != 0)) Monitor.Wait(ready, timeout);
                 Interlocked.Add(ref waited, Stopwatch.GetTimestamp() - start);
             }
         }
@@ -132,7 +162,11 @@ internal sealed partial class Events
                 }
             }
         }
-        finally { CloseDescriptors(); }
+        finally
+        {
+            try { CloseDescriptors(); }
+            catch (Exception error) when (error is not OutOfMemoryException) { first ??= error; }
+        }
         if (first != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(first);
     }
 }
