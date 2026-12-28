@@ -34,6 +34,7 @@ export class Rust implements Target {
     }
 
     name(): string { return "rust"; }
+    providerSuffix(): string { return "native"; }
     handbook(): string { return "rust"; }
     setup(): string { return setup(); }
     program(): string { return "tsonic-rust " + version(); }
