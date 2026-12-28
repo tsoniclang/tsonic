@@ -27,9 +27,10 @@ sending nor sharing across threads. Never expose a representation field
 or an integer constructor. The package exports that same type.
 
 The only operations that need the compiler's slice layout are the private
-bindings in `common/src/pointers.ts`. Select the checked instance by its
-resolved common module, declaration and closed type arguments. Require
-the exact modes, results, origins and conditions in `pointers.rules.json`.
+bindings in `common/src/pointers.ts`. Use runtime roles
+`pointer.address`, `pointer.view` and `pointer.edit`. Require the
+exact closed modes, results, origins and conditions in
+`pointers.rules.json`. Any package can use the same checked roles.
 No public spelling selects a binding.
 
 * `address(source)` takes a mutable slice, leaves it unchanged and
@@ -131,8 +132,9 @@ Run those cases against the generated suppliers. The C# control
 compares 15 alternating pairs after warmup. Divide the two minima.
 The limit is 1.10. This measures the native entry, excluding compiler
 adapters. Check that address, view and edit retain the original range,
-including empty suffixes and intervening allocations. Reject a foreign
-binding with matching spelling and any loss of the allocator loan.
+including empty suffixes and intervening allocations. Accept a renamed
+binding with the same role. Reject an incorrect role, a weakened caller
+condition and any loss of the allocator loan.
 
 ## 7. Rust native boundaries
 

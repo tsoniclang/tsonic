@@ -171,3 +171,23 @@ operations use the registration itself. Close and cancellation retire
 the corresponding interest before the last lease can disappear.
 Check a renamed declaration, a wrong role, an expired loan, a second
 close and two overlapping claims that outlive retirement.
+
+## 10. Executor roles and system calls
+
+Bind `loop.slot` by the closed nominal payload type on the current
+executor. Initialize once, diagnose recursive creation, clear a failing
+initialization and release on shutdown. The callback runs only while
+creating. The result provides no callback to the executor. Bind
+`loop.idle` to cumulative waiting nanoseconds. Bind `timer.start` to a
+cancellable alarm including the zero-delay turn and liveness flag.
+`diagnostics.stack` selects Rust's own display as in §2. Use the
+ordinary runtime facts, including later failure and cancellation
+for each task. Verify identical behavior with renamed declarations.
+
+For the scalar credential queries call the matching libc getuid,
+geteuid, getgid or getegid from a safe Tsonic function. Each accepts
+no argument, accesses no user memory, has no failure result and
+returns the current numeric identity. Check all four choices against
+the calling process. Restrict each unsafe acknowledgement to that call.
+Read other system data only through checked declarations. No hand-coded
+native package or unreviewed pointer conversion.
