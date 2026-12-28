@@ -2,8 +2,9 @@
 
 [Shared writer contract](../../../../tsonic/spec/current/lld/program/writers.md)
 and [machine actions](../../../../tsonic/spec/current/lld/program/checked-program.md#steps-of-built-in-calls)
-define the inputs. This chapter covers MachineTarget. Existing source
-calls, ordinary class fields and driver roots retain their own paths.
+define the inputs. Use the checked program from shared 329b9bdb1 for
+storage, words, scalar operations, errors, lists, slices and replacement.
+The driver reads the five fields of the shared 10cc2cb48 contract.
 
 ## Selection
 
@@ -15,8 +16,9 @@ load. Consume operands once in source order. A projection returns its
 actual owner and previously evaluated key. No action dispatch, order
 tag, type test or source lookup belongs to the generated program.
 
-The typed fixtures supply carrier rows until the public type query
-is delivered. Keep fixture type identities out of the writer. Keep
+Read program.types.carrier(target.type) from the same table as the call.
+A replacement can itself exchange a carrier. Dispatch it by the action
+before deciding how to address the payload. Keep
 driver and condition evidence typed. A missing reader fact cannot
 satisfy an authored requirement by inventing residual text.
 
@@ -36,7 +38,12 @@ their containing field. A standalone mutable place uses the normal
 address convention. Enclosing and opening transfer the value. A
 projection keeps the same base and key. Replace reads the previous
 value once and installs the already evaluated incoming owner without
-an end between them.
+an end between them. Keep the old binding until its last checked use.
+A narrowed view describes only the old value. For a field, list item,
+interior access or block edit, keep both owner and key stable across
+evaluation of the incoming value. A read loan to an interior cell or
+local word still needs its address. Its contents may change. The cell
+ends its payload unless opened. An implicit block end frees empty storage.
 
 ## Words
 
@@ -46,7 +53,10 @@ Sequentially consistent operations strengthen all admitted order pairs.
 Use one update instruction returning the prior value. A local update
 saves that value and wraps arithmetic at the selected signedness and
 width. Preserve BigInt at 64 bits. Refuse unsupported cross-agent
-storage before generating a module.
+storage before generating a module. Use shared storage for Word in a
+worker profile unless locality is established. Check both order codes
+with the shared predicates, including all fifteen valid compare pairs.
+An unresolved order cannot reach output. Emit no order arguments.
 
 ## Lists, slices, characters and errors
 
@@ -58,12 +68,28 @@ Use the existing resize and cut helpers. The supplied clone is a
 closed call, and successful growth stays visible after failure. Detach
 a removed suffix before ending it backwards. Preserve the last failure.
 Give a slice its original data and adjusted start. Keep Split separate.
+Select prefix reuse, fixed literal fills and mutation facts from the
+same checked actions. Keep direct array operations where the selected
+layout permits them. Table operations retain their own built-in calls.
+Do not send scalar reads through the string method table. Text-producing
+operations still use their checked string calls.
 
 A character is a scalar number. Range faults carry the original site.
 Reject a surrogate, a value above the Unicode maximum or a scalar that
 does not fit the requested single unit. The error instructions use the
 existing report installation and native conversion. Preserve host
 identity and the single offer through rethrow.
+
+## Application entry
+
+Use selection.driver by id. Link the selected synchronous zero-input
+start privately and run it once in place of main. Otherwise keep the
+ordinary entry, awaiting a task result. A library gets no launcher.
+The Node loop supplies the executor for the current agent. Never start
+a second loop. Validate selected start, executor, uncaught, host and
+claim identities before output. Each suspension call selects its own
+external and installs the returned stop function. No suspension id
+on the driver selects an overload.
 
 ## Fixture boundary
 
