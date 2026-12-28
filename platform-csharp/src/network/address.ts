@@ -51,3 +51,5 @@ export function addressOf(value: EndPoint): Address {
     const text = address.ToString().split("%")[0];
     return new Address(6, text, port, scope);
 }
+
+export { resolveHost, resolveService } from "../host/network/address";
