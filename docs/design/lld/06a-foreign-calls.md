@@ -131,6 +131,10 @@ the referent of both a direct loan and a saved selection. Project field
 zero once when an owned resource first lends that object. Reborrowing an
 already selected object uses it directly. This changes neither the time
 of acquisition nor the extent of a loan.
+A final target step selects the object already lent. For an owned
+resource, project zero as a place inside the borrow, including when
+its storage is guarded. Check a second loan through a parameter and
+an owner selected in both branches of a conditional.
 
 A function returning a reference can name an unsized object, as in
 PathBuf.as_path returning a Path, or return the very mutable object it
