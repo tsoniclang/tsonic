@@ -1,14 +1,33 @@
 import { Executor as NativeExecutor, Reservation as NativeReservation, ProcessReservation as NativeProcessReservation,
-    reserve_process, reserve_thread, reserve_executor } from "./loop.mojo";
+    reserve_process, reserve_thread, reserve_executor, end_thread } from "./loop.mojo";
 import { attr, native } from "lang:attributes";
 import { once } from "lang:ownership";
 import { Send, Sync, ThreadBound } from "lang:capabilities";
 import { Allocation } from "./allocation";
 
-// Passed implicitly at caller-executor declarations. There is no
-// process-global executor and no second event loop.
-attr(native({ binds: NativeExecutor, category: "handle", identity: true }));
-export declare class Executor implements ThreadBound { private constructor(); }
+// One slot table and native wake per execution. The callback inherits
+// this particular executor even if its source signature has no inputs.
+attr(native({ binds: NativeExecutor, category: "owner", release: "platform" }), {
+    constructor: native({ thread: "any", fails: true, reenters: false,
+        requires: { text: "Create one executor for this driver entry. Close it before thread retirement." } }),
+    wake: native({ thread: "any", fails: false, reenters: false,
+        requires: { text: "Keep this executor and its wake alive through notification." } }),
+    enter: [native({ thread: "any", fails: true, reenters: true,
+        requires: { text: "Enter on the owning thread once. Drain work before returning." } }),
+        { body: native({ executor: "receiver", keeps: false, calls: ["during"], accepts: "passes" }) }],
+    close: native({ thread: "any", fails: true, reenters: true,
+        requires: { text: "Retire this executor once, after its last entry and all in-flight wakes." } })
+});
+export declare class Executor implements ThreadBound {
+    constructor();
+    wake(): void;
+    enter(this: Executor, body: owned<once<() => void>>): void;
+    close(this: mut<Executor>): void;
+}
+
+attr(native({ binds: end_thread, thread: "any", fails: true, reenters: true,
+    requires: { text: "End the current thread's slots once after its last executor has closed." } }));
+export declare function endthread(): void;
 
 export class ProcessScope {}
 export class ThreadScope {}

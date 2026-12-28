@@ -1,13 +1,13 @@
 # Shared 26. Slot keys are supplied by the checked caller. They are local
 # to the process, actual thread or particular executor selected at reserve.
-from std.ffi import _Global
+from std.ffi import _Global, external_call
 from std.memory.alloc import unsafe_alloc
 from tsonic_runtime.block import Block
 from tsonic_runtime.fault import Failure, report
 from tsonic_runtime.inbox import Lock, Raw
-from tsonic_runtime.loop import Loop
+from tsonic_runtime.poller import Kernel
 from tsonic_runtime.place import lendmut
-from tsonic_runtime.pool import publishthread, threadstate
+from tsonic_runtime.pool import publishthread, threadstate, retirethread
 from tsonic_runtime.task import Transfer
 from .allocation import Allocation
 from .threads import Lock as Grant
@@ -142,25 +142,44 @@ struct _State(Movable):
     var slots: _Registry
     var ends: List[_End]
     var closed: Bool
-    var wake: Pointer[Loop, MutUntrackedOrigin]
+    var bell: Int32
 
-    def __init__(out self, mut loop: Loop):
+    def __init__(out self):
         self.slots = _Registry()
         self.ends = {}
         self.closed = False
-        # The driver retains this very loop until the executor is ended.
-        self.wake = Pointer(to=loop).unsafe_origin_cast[MutUntrackedOrigin]()
+        self.bell = Kernel.openbell()
+
+    def __deinit__(deinit self):
+        _ = external_call["close", Int32](self.bell)
 
 
-struct Executor(ImplicitlyCopyable, Movable):
+trait Entry(Movable):
+    def invoke(deinit self, executor: Executor) raises Failure:
+        ...
+
+
+struct Executor(Movable):
     var state: Pointer[_State, MutUntrackedOrigin]
 
-    def __init__(out self, mut loop: Loop):
-        # Only the driver constructs and closes this scope.
+    def __init__(out self):
+        # Reservation pointers stay valid if the driver moves this owner.
         self.state = unsafe_alloc[_State](1)
-        self.state.unsafe_write(_State(loop))
+        self.state.unsafe_write(_State())
 
-    def close(self) raises Failure:
+    def __deinit__(deinit self):
+        self.state.unsafe_deinit_pointee()
+        self.state.unsafe_free()
+
+    def wake(self):
+        Kernel.ring(self.state[].bell)
+
+    def enter[F: Entry, //](self, var body: F) raises Failure:
+        body^.invoke(self)
+
+    def close(mut self) raises Failure:
+        if self.state[].closed:
+            return
         self.state[].closed = True
         var pending: Optional[Failure] = None
         while len(self.state[].ends):
@@ -169,17 +188,18 @@ struct Executor(ImplicitlyCopyable, Movable):
                 end.run(end.at)
             except error:
                 pending = error^
-        # No callback can use the executor after the driver has quiesced it.
-        self.state.unsafe_deinit_pointee()
-        self.state.unsafe_free()
         if pending:
             raise pending.take()
+
+
+def end_thread():
+    retirethread()
 
 
 @fieldwise_init
 struct Reservation[H: Movable, T: Movable](Movable):
     var _grant: ProcessReservation[Self.H, Self.T]
-    var _executor: Optional[Executor]
+    var _executor: Optional[Pointer[_State, MutUntrackedOrigin]]
     var _key: UInt32
 
     def current(self) -> Optional[Allocation[Self.H, Self.T]]:
@@ -190,7 +210,7 @@ struct Reservation[H: Movable, T: Movable](Movable):
     ) where J.Result == NoneType:
         var end = _End(retire^)
         if self._executor:
-            self._executor.value().state[].ends.append(end^)
+            self._executor.value()[].ends.append(end^)
         else:
             self._grant._cell[].on_exit = end^
             publishthread(Int(self._key))
@@ -212,4 +232,4 @@ def reserve_executor[H: Movable, T: Movable, //, S: AnyType](
     var slot = executor.state[].slots.reserve[H, T](key)
     # Leave room for every nested, still uncommitted initializer.
     executor.state[].ends.reserve(len(executor.state[].slots.entries))
-    return Reservation[H, T](ProcessReservation[H, T](slot), executor, key)
+    return Reservation[H, T](ProcessReservation[H, T](slot), executor.state, key)

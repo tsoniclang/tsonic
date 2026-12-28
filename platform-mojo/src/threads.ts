@@ -18,7 +18,7 @@ export declare class Handle implements Unsafe<Send> {
 // Fail before acceptance or invoke the job once. On a failed handoff
 // the original ets cleanup runs. There is no retry after acceptance.
 attr(native({ binds: nativeStart, thread: "any", requires: "nothing", fails: true, reenters: false }),
-    { job: native({ keeps: true, calls: ["later", "foreign"], accepts: "native" }) });
+    { job: native({ executor: "fresh", keeps: true, calls: ["later", "foreign"], accepts: "native" }) });
 export declare function start(job: owned<once<() => void> & Send>): Handle;
 
 attr(native({ binds: nativePooled, thread: "program", executor: "caller", requires: "nothing",

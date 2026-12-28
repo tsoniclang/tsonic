@@ -1,4 +1,3 @@
-from .loop import Executor
 from std.ffi import external_call
 from tsonic_runtime.inbox import Condition as Signal, Lock as SleepingLock, InboxShare, Token
 from tsonic_runtime.mutex import Gate
@@ -98,8 +97,7 @@ struct _Pooled[W: Transfer](FinishedJob):
             post(self.inbox, self.token, Outcome[NoneType](error="The system has no thread left"))
 
 
-def pooled[W: Transfer, //](executor: Executor, var job: W) -> Pending[NoneType] where W.Result == NoneType:
-    ref loop = executor.state[].wake[]
+def pooled[W: Transfer, //](mut loop: Loop, var job: W) -> Pending[NoneType] where W.Result == NoneType:
     var result = Pending[NoneType](loop)
     var inbox = InboxShare(other=loop.outside.value().inbox)
     loop.submit(_Pooled[W](job^, inbox^, result.token.value()))
