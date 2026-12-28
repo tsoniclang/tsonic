@@ -28,7 +28,7 @@ Read P0 “Slots and places”, “Control, releases and failure” and “Verif
 
 `Own` passes the prepared value. `Read` passes the stable value or reference. Keep its backing in the caller where the support outlives that value. A direct read of a scalar can use its bits while the underlying right remains live. Never turn an owning or change access into a read.
 
-`Change` passes a base and key at each internal or exported Tsonic call. A slice descriptor does not lend a replaceable slot (part 2 §6). At a foreign boundary [part 6](06-libraries.md#values-of-a-native-file) can adapt a contents-only view. The same convention works on a method, a returned location and a callback without discovering connections among callers. Within a body use the place expression directly.
+Use [lowering §3](../lowering.md#3-change-inputs-and-hooks) for a stable object input. Every other replaceable `Change` input uses base and key. A slice descriptor does not lend a replaceable slot (part 2 §6). At a foreign boundary [part 6](06-libraries.md#values-of-a-native-file) can adapt a contents-only view. The same convention works on a method, a returned location and a callback without discovering connections among callers. Within a body use the place expression directly.
 
     function raise(base, key) { base[key] = base[key] + 1 | 0; }
     raise(pixel, "red");
@@ -47,7 +47,7 @@ Read P0 “Slots and places”, “Control, releases and failure” and “Verif
 
 Use one cell for a root whose address is needed by a reached Change borrow of the whole root. Use that cell also in a capture. An incoming address already supplies both words.
 
-A single-definition temporary that only names a place needs no address of its own. A mutable built-in receiver acts on that place in this body. Retain the original base and saved key through evaluation of the later inputs. Only a replacement writes the binding itself. For `xs.add(next())`, change the original list after evaluating next. For a captured, forwarded or independently taken loan use the full address convention. A call to a Tsonic function always keeps both words for Change.
+A single-definition temporary that only names a place needs no address of its own. A mutable built-in receiver acts on that place in this body. Retain the original base and saved key through evaluation of the later inputs. Only a replacement writes the binding itself. For `xs.add(next())`, change the original list after evaluating next. For a captured, forwarded or independently taken loan use the full address convention. Calls keep both words wherever the selected input needs an address.
 
 A loan with an address in a field takes two fields. The second has the name of the field with `_key`, and a number if a written field has that name. A result with an address returns the base and puts the key into element 0 of an array that is passed as the last input, the convention external functions have already. The caller creates one such array per activation, `const keys = []` at the beginning of the body, and reads it directly after the call: `find(row, keys)[keys[0]]`.
 

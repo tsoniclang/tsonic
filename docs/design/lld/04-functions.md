@@ -80,7 +80,7 @@ Use each reached row once at its own position, including when it produces no vis
 
 One binding per published instance. Use the public signature at the boundary and `Body.result` inside. Ordinary gives a function, Task an async function, Sequence a generator and AsyncSequence an async generator. Closure builds use the same forms except Constructor, excluded by P0 body form.
 
-**Constructor(receiver).** Emit an ordinary function with just the declared arguments. `Begin` creates its owned result slot. It is not the JS `this` parameter. Keep this slot across internal catches and pending returns. No synthetic Complete. Successful delivery after the finalizers returns that object. Use the escape actions of P0 constructor delivery.
+**Constructor(receiver).** For native classes follow [lowering §§1–2](../lowering.md#1-private-classes). For plain data emit an ordinary function with just the declared arguments. `Begin` creates its owned result slot. It is not the JS `this` parameter. Keep this slot across internal catches and pending returns. No synthetic Complete. Successful delivery after the finalizers returns that object. Use the escape actions of P0 constructor delivery.
 
 For `this.b = B(); this.a = A(); this.c = C()` write stores to the reserved object as each call succeeds. If C throws and escapes, end a then b, with no whole hook. Replacing b after a keeps b's old rank. Failure after c has arrived calls the whole hook before its remaining parts. A handler inside can still use the receiver.
 
@@ -94,7 +94,7 @@ For `f(first(), next())` with an owned first argument, bind `const a = first()` 
 
 ## 5. Calls and results
 
-Use the target of P0 `Call`. InstanceId binds a function. ExternalId binds a provider adapter. SlotTarget indexes `$mN` by position. ValueTarget invokes its saved value, including when known identifies an instance, closure or external. A null known needs no lookup. BuiltInTarget selects the following form with its closed type. Use [part 3](03-loans-and-releases.md) for address arguments and result keys, even for an ignored result. The caller reads a result only on delivery.
+Use the target of P0 `Call`. InstanceId selects a constructor, a method or a function. ExternalId binds a provider adapter. SlotTarget uses section 7. ValueTarget invokes its saved value, including when known identifies an instance, closure or external. A null known needs no lookup. BuiltInTarget selects the following form with its closed type. Use [part 3](03-loans-and-releases.md) for address arguments and result keys, even for an ignored result. The caller reads a result only on delivery.
 
 Use P0 “Steps of built-in calls” and “Results” for every row. [Part 2](02-values.md) supplies native forms, section 13 patterns and [part 6](06-libraries.md#10-unknown) Unknown.
 
@@ -193,7 +193,7 @@ Attach a `release` method only for an environment needing visible cleanup. For t
 
 ## 7. Interface values
 
-Read class and implementations from `delivery(id)`. For every requirement use `$mN` on the prototype by `SlotTarget` position at declaration and call. Names `value`, `release`, `step` and `then` cannot collide. `inside` never licenses a new delivery or owner.
+Read class and implementations from `delivery(id)`. Use [lowering §4](../lowering.md#4-interface-delivery) first. The following table convention applies to the remaining interfaces. For every requirement use `$mN` on the prototype by `SlotTarget` position at declaration and call. Names `value`, `release`, `step` and `then` cannot collide. `inside` never licenses a new delivery or owner.
 
     function Circle_view(value) { this.value = value; }
     Circle_view.prototype = { $m0: draw, release: close };

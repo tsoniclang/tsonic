@@ -43,7 +43,7 @@ Numbers with an id such as J1 are in the [measurements](https://github.com/tsoni
 | `int64`, `uint64` | bigint | the same |
 | boolean, text | the same | the same |
 | absence | `null` | `null` or `undefined` |
-| class | an object literal with the written field names, always all fields and in the same order | a class with a constructor |
+| class | private class or plain data, with the written fields in layout order | a class with a constructor |
 | record type | the same, with the fields in the order of the type. Both are an `ObjectShape` in layout/model/shape. | an object literal |
 | handle of a library | the object of the library itself ([part 6](06-libraries.md#7-links-and-calls)) | the same |
 | array of `uint8` | `Uint8Array` | the same |
@@ -56,7 +56,7 @@ Numbers with an id such as J1 are in the [measurements](https://github.com/tsoni
 | pattern, match | a `RegExp`, the array that `exec` gives ([part 4](04-functions.md#13-regular-expressions)) | the same |
 | position in a text | an object `{ text, at }` of the runtime, which never changes | an index |
 | function | function. If the closure owns something that has to be released, it has a property `release`. | function |
-| interface | one constructor per delivery, own `value`, prototype `$mN` by slot, `release` or `step` for cleanup | dispatch table of part 4 |
+| interface | direct receiver under [lowering §4](../lowering.md#4-interface-delivery), otherwise a constructor per delivery, own `value`, prototype `$mN` by slot, `release` or `step` for cleanup | dispatch table of part 4 |
 | `Shared`, `Weak`, `Atomic`, `Mutex`, guard, task | the objects of [section 9](#9-shared-weak-atomic-and-mutex) and of the runtime files | the object itself; `Atomics` on shared memory; a `Promise` |
 | sequence | a generator object | the same |
 | async sequence | unprimed async generator, guarded when inputs require it, or native iterable (part 5) | async generator |
@@ -72,7 +72,7 @@ Use `void 0` for an empty field only when the representation distinguishes vacan
 
 ## 3. Classes and records
 
-Use one object literal for a P24 `construction` group when all values are available at its `Complete`, no protected range intervenes and no end needs the partial object. Preserve evaluation order even if keys must be reordered. Do not look for a group in the stores.
+Use [lowering §1](../lowering.md#1-private-classes) for native construction and copies. For plain data use one object literal for a P24 `construction` group when all values are available at its `Complete`, no protected range intervenes and no end needs the partial object. Preserve evaluation order even if keys must be reordered. Do not look for a group in the stores.
 
 Otherwise, including a constructor without `Complete`, reserve all keys at `Begin` in `fieldsOf` order. For example `{ a: void 0, b: void 0 }` has the same shape whether b or a arrives first. Use computed keys for `__proto__`. At `Write` assign the selected field. Keep arrival order separately where a partial end needs it (part 3). `Complete` needs no new object. Constructor delivery uses [part 4](04-functions.md#3-instances). No store scan is needed. Record keys stay in layout order even if the producers run in a different order.
 

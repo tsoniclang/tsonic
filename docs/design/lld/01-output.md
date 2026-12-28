@@ -164,7 +164,7 @@ One `Tree` per output module. It owns all rows of that module and is dropped aft
 | expression.ts | the union `Expression` |
 | statement.ts | the union `Statement` |
 | routine.ts | `Routine { parameters, body }`, `RoutineForm { star, waits }` with the constants plain, generator, async and async generator |
-| module.ts | `ModuleItem`: `Import`, `Export`, `Reexport`, `FunctionItem { binding, form, routine }`, `ConstantItem`, `NamedDeprecation { name, message }` for an erased declaration, `StartItem { value }` for what runs when the module is loaded: the prototype of a constructor |
+| module.ts | `ModuleItem`: `Import`, `Export`, `Reexport`, `FunctionItem { binding, form, routine }`, `ClassItem` with class binding, fields, constructor and named methods ([lowering §§1–2](../lowering.md#1-private-classes)), `ConstantItem`, `NamedDeprecation { name, message }` for an erased declaration, `StartItem { value }` for what runs when the module is loaded: the prototype of a constructor |
 | mark.ts | `Mark { source, line, column }`, the place in the source of a statement or an expression, and `RowMarks`, the marks of all rows of a table ([part 9](09-source-maps.md#2-marks)) |
 | tree.ts | `Tree`: the rows of every type |
 

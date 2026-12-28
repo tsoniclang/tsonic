@@ -76,8 +76,8 @@ The [tests](lld/08-tests.md) are part 8, and the [source maps](lld/09-source-map
 
 | Subject | Form | Reason | Part |
 | --- | --- | --- | --- |
-| instances | one function for each closed instance | each function has one closed signature | [4](lld/04-functions.md#3-instances) |
-| classes and records | an object in fixed field order, with incomplete fields reserved during construction | one shape for all objects of a type | [2](lld/02-values.md#3-classes-and-records) |
+| instances | one function or method for each closed instance | each function has one closed signature | [4](lld/04-functions.md#3-instances) |
+| classes and records | [private classes](lowering.md#1-private-classes) or plain data with fixed field order | one shape for all objects of a type | [2](lld/02-values.md#3-classes-and-records) |
 | integers up to 32 bits, floats | number | native; `int64` and `uint64` are bigint, because a number cannot hold them | [2](lld/02-values.md#2-the-form-of-each-type) |
 | absence | `null` | native; `undefined` marks empty storage | [2](lld/02-values.md#4-absence-and-unions) |
 | fixed arrays and lists | fixed bytes and float16 use typed arrays, byte lists use the form below, others use arrays | J1 and rounding at store | [2](lld/02-values.md#5-fixed-arrays) |
@@ -98,7 +98,7 @@ The [tests](lld/08-tests.md) are part 8, and the [source maps](lld/09-source-map
 | a flat list of `uint8` as `{ data, count }` | `Uint8Array` | a typed array cannot grow |
 | a slice as `{ data, start, count }` | `subarray`, `slice` | an ordinary array has no view of a part |
 | an entry of a map as `{ key, value }` | the value in the `Map` | a loan of the value for change needs a place (J8) |
-| an interface value as an object with a table | the object itself | an object literal has no methods, and two classes can have one form. A constructor gives the engine a class to recognise (J9). |
+| an [incompatible delivery](lowering.md#4-interface-delivery) as an object with a table | the object itself | an object literal has no methods, and two classes can have one form. A constructor gives the engine a class to recognise (J9). |
 | a union with a tag, where members look the same | the bare value | `typeof` cannot tell `int32` from `float64` |
 | `compareText` | `<` on texts | The specification orders by characters, JavaScript by units of UTF-16. |
 | `Position` as `{ text, at }` | a number | a position of another text has to fail |
