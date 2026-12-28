@@ -33,12 +33,12 @@ export declare class Reservation<H, T> implements ThreadBound {
 
 // A key names one closed type. Use it only inside its actual scope.
 // On scope shutdown invoke the jobs in reverse publication order.
-attr(native({ thread: "any", requires: "nothing", fails: true, reenters: false,
+attr(native({ thread: "any", requires: { text: "Use the unique closed type key with the same header, payload and cleanup in this scope." }, fails: true, reenters: false,
     types: [{ takes: "any" }, { takes: "any" }] }));
 export declare function reserve<H extends Send & Sync, T extends Send & Sync>(scope: ProcessScope, key: uint32): Reservation<H, T>;
-attr(native({ thread: "any", requires: "nothing", fails: true, reenters: false,
+attr(native({ thread: "any", requires: { text: "Use the unique closed type key with the same header, payload and cleanup in this scope." }, fails: true, reenters: false,
     types: [{ takes: "any" }, { takes: "any" }] }));
 export declare function reserve<H, T>(scope: ThreadScope, key: uint32): Reservation<H, T>;
-attr(native({ thread: "program", executor: "caller", requires: "nothing", fails: true, reenters: false,
+attr(native({ thread: "program", executor: "caller", requires: { text: "Use the unique closed type key with the same header, payload and cleanup in this scope." }, fails: true, reenters: false,
     types: [{ takes: "any" }, { takes: "any" }] }));
 export declare function reserve<H, T>(scope: ExecutorScope, key: uint32): Reservation<H, T>;

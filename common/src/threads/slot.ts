@@ -1,3 +1,4 @@
+import { typeid } from "lang:ast";
 import { Clone, Send, Sync } from "lang:capabilities";
 import { once } from "lang:ownership";
 import { unsafe } from "lang:unsafe";
@@ -32,16 +33,19 @@ function initialize<T extends Clone>(entry: owned<Reservation<Header, T>>, make:
 }
 
 export function slot<T extends Send & Sync>(scope: ProcessScope, make: owned<() => T>): Arc<T> {
-    const entry = reserve<Header, Arc<T>>(scope);
+    const key = typeid<T>();
+    const entry = unsafe(() => reserve<Header, Arc<T>>(scope, key));
     return initialize<Arc<T>>(move(entry), move((): Arc<T> => new Arc<T>(make())));
 }
 
 export function slot<T>(scope: ThreadScope, make: owned<() => T>): Rc<T> {
-    const entry = reserve<Header, Rc<T>>(scope);
+    const key = typeid<T>();
+    const entry = unsafe(() => reserve<Header, Rc<T>>(scope, key));
     return initialize<Rc<T>>(move(entry), move((): Rc<T> => new Rc<T>(make())));
 }
 
 export function slot<T>(scope: ExecutorScope, make: owned<() => T>): Rc<T> {
-    const entry = reserve<Header, Rc<T>>(scope);
+    const key = typeid<T>();
+    const entry = unsafe(() => reserve<Header, Rc<T>>(scope, key));
     return initialize<Rc<T>>(move(entry), move((): Rc<T> => new Rc<T>(make())));
 }
