@@ -1,6 +1,7 @@
-import { abort, chdir } from "std.os";
+import { abort, chdir, getuid } from "std.os";
 import { argv } from "std.sys.arg";
 import { exit } from "std.sys.terminate";
+import { identityNumber as hostIdentity } from "./host/process";
 
 export function programArguments(): string[] {
     let result: string[] = [];
@@ -11,3 +12,8 @@ export function programArguments(): string[] {
 export function changeDirectory(path: string): void { chdir(path); }
 export function abortProgram(): never { return abort(); }
 export function finishProgram(code: int32): never { return exit(code); }
+
+export function identityNumber(user: boolean, effective: boolean): uint32 {
+    if (user && !effective) return uint32(getuid());
+    return hostIdentity(user, effective);
+}
