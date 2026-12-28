@@ -1,7 +1,7 @@
 {
     "statNumbersTask": {
         "inputs": [{"name": "path", "type": "string", "mode": "read", "escapes": false}, {"name": "follow", "type": "boolean", "mode": "read", "escapes": false}],
-        "result": "Task<int64[4]>",
+        "result": "Task<int64[8]>",
         "fails": false,
         "reenters": false,
         "thread": "any",
@@ -11,7 +11,7 @@
     },
     "statOptionalTask": {
         "inputs": [{"name": "path", "type": "string", "mode": "read", "escapes": false}, {"name": "follow", "type": "boolean", "mode": "read", "escapes": false}, {"name": "required", "type": "boolean", "mode": "read", "escapes": false}],
-        "result": "Task<int64[4] | null>",
+        "result": "Task<int64[8] | null>",
         "fails": false,
         "reenters": false,
         "thread": "any",
@@ -36,7 +36,7 @@
         "reenters": false,
         "thread": "any",
         "requires": "nothing",
-        "operation": "platform:fs#readText",
+        "operation": "node-native:fs/operations#readText",
         "completionFails": true
     },
     "writeBytesTask": {
@@ -66,7 +66,7 @@
         "reenters": false,
         "thread": "any",
         "requires": "nothing",
-        "operation": "platform:fs#cpNative",
+        "operation": "node-native:fs/operations#cpNative",
         "completionFails": true
     },
     "copyContentsTask": {

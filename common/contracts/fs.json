@@ -1,16 +1,16 @@
 {
     "statNumbers": {
         "inputs": [{"name": "path", "type": "string", "mode": "read", "escapes": false}, {"name": "follow", "type": "boolean", "mode": "read", "escapes": false}],
-        "result": "int64[4]",
+        "result": "int64[8]",
         "fails": true,
         "reenters": false,
         "thread": "any",
         "requires": "nothing",
-        "behavior": "Read mode including file kind, size in bytes, modification seconds and fraction in nanoseconds. Follow the final link only when requested."
+        "behavior": "Read mode including file kind, size in bytes, modification seconds and nanoseconds, device, inode, access seconds and nanoseconds. Preserve full device and inode bits. Follow the final link only when requested."
     },
     "statOptional": {
         "inputs": [{"name": "path", "type": "string", "mode": "read", "escapes": false}, {"name": "follow", "type": "boolean", "mode": "read", "escapes": false}, {"name": "required", "type": "boolean", "mode": "read", "escapes": false}],
-        "result": "int64[4] | null",
+        "result": "int64[8] | null",
         "fails": true,
         "reenters": false,
         "thread": "any",
@@ -36,6 +36,7 @@
         "behavior": "Read the entire file in order, including zero bytes. Close the handle on all exits."
     },
     "readText": {
+        "binding": "node-native:fs/operations",
         "inputs": [{"name": "path", "type": "string", "mode": "read", "escapes": false}, {"name": "encoding", "type": "string", "mode": "read", "escapes": false}],
         "result": "string",
         "fails": true,
@@ -63,6 +64,7 @@
         "behavior": "Write UTF-8 without a byte order mark, appending when requested and otherwise truncating. Close on all exits."
     },
     "cpNative": {
+        "binding": "node-native:fs/operations",
         "inputs": [{"name": "from", "type": "string", "mode": "read", "escapes": false}, {"name": "to", "type": "string", "mode": "read", "escapes": false}, {"name": "policy", "type": "CopyPolicy", "mode": "owned", "escapes": false}],
         "result": "void",
         "fails": true,

@@ -1,9 +1,10 @@
 import {
-    statNumbers, statOptional, pathExists, readBytes, readText, writeBytes, writeText, cpNative, copyContents,
+    statNumbers, statOptional, pathExists, readBytes, writeBytes, writeText, copyContents,
     makeFolder, makeTemporary, listFolder, fullPath, makeLink, removeFile, removeEntry, accessPath, changeMode,
     changeOwner, changeTimes, makeHardLink, readLink, removeFolder, truncateFile, fileSystemNumbers,
-    directoryPage, rename
+    directoryPage
 } from "platform:fs";
+import { cpNative, readText, renameEntry } from "./fs/operations";
 import { copyPolicy } from "./fs/copy";
 import { Walk } from "./fs/walk";
 import { FileHandleHandle } from "./fs/handle";
@@ -104,16 +105,7 @@ export function readdirSync(path: string): string[] { return listFolder(path); }
 
 export function realpathSync(path: string): string { return fullPath(path); }
 
-function checkPath(path: string): void {
-    if (path.contains("\x00")) throw new Error("ERR_INVALID_ARG_VALUE: NUL in path");
-    if (path.isEmpty) throw new Error("ENOENT: no such file or directory");
-}
-
-export function renameSync(from: string, to: string): void {
-    checkPath(from);
-    checkPath(to);
-    rename(from, to);
-}
+export function renameSync(from: string, to: string): void { renameEntry(from, to); }
 
 export function rmSync(path: string): void { removeEntry(path, false, false); }
 

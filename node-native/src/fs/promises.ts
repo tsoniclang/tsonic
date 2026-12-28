@@ -3,7 +3,7 @@ import {
     copyContentsTask, makeFolderTask, makeTemporaryTask, listFolderTask, renameEntryTask, makeLinkTask,
     removeFileTask, removeEntryTask, accessPathTask, changeModeTask, changeOwnerTask, changeTimesTask,
     makeHardLinkTask, readLinkTask, removeFolderTask, truncateFileTask, fileSystemNumbersTask, directoryTask
-} from "platform:fs/promises";
+} from "./tasks";
 import { copyPolicy } from "./copy";
 import { Walk } from "./walk";
 import { FileHandleHandle } from "./handle";
