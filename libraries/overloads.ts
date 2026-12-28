@@ -31,7 +31,7 @@ function safety(item: mut<Item>, docs: string): void {
     const parts = ("\n" + docs).split("\n# Safety\n");
     if (parts.count < 2 || parts[1].split("\n# ")[0].trim().isEmpty) {
         item.link.unsafe = true;
-        const obligation = "The caller must establish memory safety for this operation, retained values and later uses of its result.";
+        const obligation = "The caller must establish safety on the calling thread for this operation, retained values and later uses of its result.";
         item.facts.add(new Fact("whole", 0, "requires", "text", item.id + ": " + obligation + " " + docs));
         return;
     }
