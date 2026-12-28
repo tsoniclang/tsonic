@@ -481,3 +481,26 @@ test("compareExchange uses one strong operation in every shared atomic domain", 
         assert.equal(Atomics.load(cell, 0), t === "boolean" ? 1 : y);
     }
 });
+
+test("exhaustive synchronous pulls use for of and failing close keeps priority", async () => {
+    const { text, api } = await run(`
+        function* range(n:owned<int32>):Sequence<int32> {
+            for(let i:int32=0; i<n; i+=1) yield i;
+        }
+        export function sum(n:int32):int32 {
+            let s:int32=0;
+            for (const x of range(n)) s+=x;
+            return s;
+        }
+        function* failing():Sequence<int32> {
+            try { yield 1; } finally { throw new Error("close"); }
+        }
+        export function fail():void {
+            for (const x of failing()) { if(x===1) throw new Error("body"); }
+        }
+    `);
+    assert.match(text, /for \(const \w+ of /);
+    assert.match(text, /\.next\(\)/);
+    assert.equal(api.sum(4), 6);
+    assert.throws(api.fail, {message:"close"});
+});

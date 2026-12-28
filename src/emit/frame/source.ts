@@ -1,11 +1,11 @@
 import { guard, type LoopGuard } from "@program/reads/guard";
 import { Addresses } from "../../layout/loans/addresses.js";
 import { Id } from "@base/identity/id";
-import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Body } from "@core/bodies/body";
 import { Edge, wayFailed } from "@core/bodies/edge";
-import { Possible } from "@core/bodies/release";
+import { Possible, type Release } from "@core/bodies/release";
 import { Advance, Produce } from "@core/operations/control";
 import { filled, wholeSlot } from "@core/bodies/fillers";
 import { ClosureBuild } from "@core/operations/build";
@@ -100,7 +100,7 @@ export class Source {
         this.captured = zeros(code.body.slotCount());
         this.kept = zeros(code.body.slotCount());
         this.pins = zeros(code.body.slotCount());
-        this.iterators = zeros(form.waits ? code.body.slotCount() : 0);
+        this.iterators = new Uint32Vector(code.body.slotCount());
         this.textUses = zeros(code.body.operationCount());
         this.inline = zeros(code.body.slotCount());
         this.originals = zeros(code.body.operationCount());
@@ -112,8 +112,14 @@ export class Source {
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const operation = code.body.row(id).operation;
             if (is<ClosureBuild>(operation)) this.captures(code.body, operation);
-            else if (is<Advance>(operation) && is<Produce>(operation.item) && operation.item.waits) {
-                this.iterators.replace(operation.source.position, explicitRequest(code, id) ? 2 : 1);
+            else if (is<Advance>(operation) && is<Produce>(operation.item)) {
+                const slot = operation.source;
+                const expanded = explicitRequest(code, id);
+                let mode: uint32 = 0;
+                if (operation.item.waits) mode = expanded ? 2 : 3;
+                else if (!expanded && !layout.outside.gives(code.body.slot(slot).type)) mode = 1;
+                this.iterators.extend(slot.position + 1);
+                this.iterators.replace(slot.position, mode);
             }
             else if (is<Pin>(operation)) this.pins.replace(operation.result.position, 1);
             if (is<Test>(operation) && operation.arms.count === 1 && layout.shapes.form(code.body.at(operation.arms, 0)).same(formNull)) {
@@ -137,6 +143,15 @@ export class Source {
                 if (!at.here) continue;
                 const slot = inputSlot(code, use);
                 if (slot !== null) this.inline.replace(slot.position, is<Arithmetic>(operation) && reducesLater(code, id, at.producer) ? 2 : 1);
+            }
+        }
+        // Synchronous IteratorClose cannot replace a body failure by a later close failure.
+        if (this.iterators.count() !== 0) {
+            for (let i: uint32 = 0; i < code.releaseCount(); i += 1) {
+                const slot = wholeSlot(code.body, code.release(new Id<Release>(i)).place);
+                if (slot !== null && slot.position < this.iterators.count() && this.iterators.at(slot.position) === 1) {
+                    this.iterators.replace(slot.position, 0);
+                }
             }
         }
     }
@@ -214,12 +229,16 @@ export class Source {
 
     header(id: OperationId): LoopGuard | null { return guard(this.code, this.nesting, id); }
 
-    implicit(slot: SlotId): boolean { return this.form.waits && this.iterators.at(slot.position) === 1; }
+    implicit(slot: SlotId): boolean {
+        if (slot.position >= this.iterators.count()) return false;
+        const mode = this.iterators.at(slot.position);
+        return mode === 1 || mode === 3;
+    }
 
     expanded(place: PlaceId): boolean {
         if (!this.form.waits) return false;
         const slot = wholeSlot(this.code.body, place);
-        return slot !== null && this.iterators.at(slot.position) === 2;
+        return slot !== null && slot.position < this.iterators.count() && this.iterators.at(slot.position) === 2;
     }
 
     // Only the dedicated loop slot is closed by JavaScript itself.
