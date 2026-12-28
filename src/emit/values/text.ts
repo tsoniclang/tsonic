@@ -20,11 +20,12 @@ import { type RuntimeFunction, runtimeAfterText, runtimeCodeAt, runtimeCompareTe
     runtimeReadHalf, runtimeReadBFloat, runtimeShowHalf, runtimeShowBFloat,
     runtimePreviousPlace, runtimeReadDouble, runtimeReadInteger, runtimeReadSingle, runtimeReadWide, runtimeReplaceText, runtimeShowDouble, runtimeShowSingle,
     runtimeSliceText, runtimeSplitText, runtimeStartOf, runtimeTextOfCode, runtimeTrimText } from "../../runtime/catalog.js";
-import { type Expression } from "../../tree/expression.js";
+import { assign } from "../slots/result.js";
+import { Choice, type Expression } from "../../tree/expression.js";
 import { TextLiteral } from "../../tree/literal.js";
-import { operatorAdd, operatorEqual } from "../../tree/operator.js";
+import { operatorAdd, operatorEqual, operatorGreater } from "../../tree/operator.js";
 import type { Tree } from "../../tree/tree.js";
-import { binary, type ExpressionId, integer, invoke, member, text } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, invoke, invokeMember, member, text } from "../frame/expression.js";
 import type { FaultSite, Frame } from "../frame/frame.js";
 import { appendLimits } from "./number.js";
 import { incoming } from "./place.js";
@@ -157,7 +158,22 @@ function parse(frame: mut<Frame>, source: Source, type: TypeId, value: Expressio
     return frame.link.invoke(wide(domain) ? runtimeReadWide : runtimeReadInteger, inputs);
 }
 
-// How many units of UTF-16 a character has: code > 0xffff ? 2 : 1
+// Advance the private offset before a continue can leave the round.
+export function character(frame: mut<Frame>, source: ExpressionId, index: ExpressionId): ExpressionId {
+    let inputs = new IdList<Expression>();
+    inputs.append(index);
+    const read = invokeMember(frame.link.tree, source, "codePointAt", inputs);
+    const code = frame.keep(read, "code");
+    const limit = integer(frame.link.tree, 65535);
+    const wide = binary(frame.link.tree, operatorGreater, code, limit);
+    const two = integer(frame.link.tree, 2);
+    const one = integer(frame.link.tree, 1);
+    const width = frame.link.tree.expressions.add(new Choice(wide, two, one));
+    const next = binary(frame.link.tree, operatorAdd, index, width);
+    assign(frame, index, next);
+    return code;
+}
+
 // The call of an operation of a text or of a position. The type of `target` is the number type of `parse`.
 export function textCall(frame: mut<Frame>, source: Source, id: OperationId, target: BuiltInTarget, inputs: IdList<Expression>): ExpressionId {
     const operation: BuiltIn = target.operation;

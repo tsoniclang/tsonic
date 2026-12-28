@@ -38,7 +38,7 @@ export class PrintedModule {
     }
 }
 
-function printItem(code: mut<Code>, item: ModuleItem): void {
+function printItem(code: mut<Code>, item: ModuleItem, first: boolean, last: boolean): void {
     code.out.mark(0, null);
     if (is<NamedDeprecation>(item)) return deprecation(code.out, item.name, item.message);
     if (is<ClassItem>(item)) return code.classItem(item);
@@ -51,9 +51,10 @@ function printItem(code: mut<Code>, item: ModuleItem): void {
     }
     if (is<ConstantItem>(item)) return code.constant(item.binding, item.value);
     if (is<Import>(item)) {
-        code.out.text("import { ");
+        code.out.text(first ? "import { " : ", ");
         renamed(code.out, item.name, code.names.of(item.binding));
-        return source(code.out, item.specifier);
+        if (last) source(code.out, item.specifier);
+        return;
     }
     if (is<Export>(item)) {
         code.out.text("export { ");
@@ -75,6 +76,11 @@ function declareItem(code: mut<Code>, item: ModuleItem): void {
     else if (is<Import>(item)) code.declare(item.binding);
 }
 
+function beside(tree: Tree, at: uint32, specifier: string): boolean {
+    const other = tree.items.row(at);
+    return is<Import>(other) && other.specifier === specifier;
+}
+
 export function printModule(tree: Tree): PrintedModule {
     let code = new Code(tree);
     const count = tree.items.count();
@@ -82,8 +88,10 @@ export function printModule(tree: Tree): PrintedModule {
     for (let position: uint32 = 0; position < count; position += 1) {
         const item = tree.items.row(position);
         if (position !== 0 && is<FunctionItem | ClassItem>(item)) code.out.line();
-        printItem(code, item);
-        code.out.line();
+        const first = !is<Import>(item) || position === 0 || !beside(tree, position - 1, item.specifier);
+        const last = !is<Import>(item) || position + 1 === count || !beside(tree, position + 1, item.specifier);
+        printItem(code, item, first, last);
+        if (last) code.out.line();
     }
     const text = code.out.finish();
     const mappings = code.out.mappings();

@@ -1,3 +1,4 @@
+import { character } from "./values/text.js";
 import { LoopBody, LoopStep } from "@core/bodies/release";
 import { keywordThis } from "../tree/literal.js";
 import { Id } from "@base/identity/id";
@@ -21,7 +22,7 @@ import { type borrow, Error, is, move, type mut, type origins, type uint32 } fro
 import { runtimeErrorFrom } from "../runtime/catalog.js";
 import { inputNote } from "./attributes.js";
 import { Binding, type Label } from "../tree/binding.js";
-import { Arrow, Choice, Element, type FieldValue } from "../tree/expression.js";
+import { Arrow, Element, type FieldValue } from "../tree/expression.js";
 import { Routine } from "../tree/routine.js";
 import { Caught, Constant, Finalized, ForOf, If, Protect as Guarded, Raise, Return, type Statement, Variable } from "../tree/statement.js";
 import { build, reusesValue } from "./operations/build.js";
@@ -33,7 +34,7 @@ import { type Captured, captured, install, owns, setRelease } from "./operations
 import { compute } from "./operations/compute.js";
 import { afterTest, countedStep, doWhile, headTest, Loops, repeat, separated, stepValue, unitCounter } from "./control/control.js";
 import type { Projection } from "@program/targets/control/releases";
-import { operatorAdd, operatorGreater, operatorLess, operatorNot } from "../tree/operator.js";
+import { operatorAdd, operatorLess, operatorNot } from "../tree/operator.js";
 import type { Expression } from "../tree/expression.js";
 import { ListShape, MapShape, SliceShape } from "../layout/model/shape.js";
 import { unary, binary, invokeMember, type ExpressionId, integer, member, object, reference } from "./frame/expression.js";
@@ -260,17 +261,7 @@ class Writer {
             const block = this.frame.link.tree.block(end.statements);
             this.frame.statement(new If(test, block, null));
             if (is<Scalar>(item)) {
-                let inputs = new IdList<Expression>();
-                inputs.append(index);
-                const read = invokeMember(this.frame.link.tree, source, "codePointAt", inputs);
-                const code = this.frame.keep(read, "code");
-                const limit = integer(this.frame.link.tree, 65535);
-                const wide = binary(this.frame.link.tree, operatorGreater, code, limit);
-                const two = integer(this.frame.link.tree, 2);
-                const one = integer(this.frame.link.tree, 1);
-                const width = this.frame.link.tree.expressions.add(new Choice(wide, two, one));
-                const next = binary(this.frame.link.tree, operatorAdd, index, width);
-                assign(this.frame, index, next);
+                const code = character(this.frame, source, index);
                 give(this.frame, this.source, this.homes, item.value, new Stored(code, null));
                 return;
             }

@@ -1,7 +1,7 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { TextIndex } from "@base/text/text-index";
-import { Uint32Vector } from "@base/identity/uint32-vector";
+import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Constant, ConstantId } from "@core/storage/constant";
 import type { DeliveryId, DeliveryKey, ExternalId, ExternalKey, InstanceId, InstanceKey, ModuleConstantId } from "@core/storage/key";
 import type { Origin } from "@core/storage/origin";
@@ -466,9 +466,25 @@ export class Link {
 
     // The whole module: imports first, then everything else in the order in which it was added.
     finish(this: mut<Link>): void {
-        for (let position: uint32 = 0; position < rowCount(this.imports); position += 1) {
-            const row = rowAt(this.imports, position);
-            this.tree.items.add(row);
+        // Keep first-request order and append bindings to each request.
+        const count = rowCount(this.imports);
+        if (count === 1) this.tree.items.add(rowAt(this.imports, 0));
+        if (count > 1) {
+            let modules = new TextIndex(count);
+            let heads = zeros(count);
+            let tails = zeros(count);
+            let next = zeros(count);
+            for (let i: uint32 = 0; i < count; i += 1) {
+                const group = modules.intern(rowAt(this.imports, i).specifier);
+                if (group === null) throw new Error("Missing import group");
+                const tail = tails.at(group);
+                if (tail === 0) heads.replace(group, i + 1);
+                else next.replace(tail - 1, i + 1);
+                tails.replace(group, i + 1);
+            }
+            for (let group: uint32 = 0; group < modules.count(); group += 1) {
+                for (let at = heads.at(group); at !== 0; at = next.at(at - 1)) this.tree.items.add(rowAt(this.imports, at - 1));
+            }
         }
         for (let position: uint32 = 0; position < rowCount(this.items); position += 1) {
             const row = rowAt(this.items, position);
