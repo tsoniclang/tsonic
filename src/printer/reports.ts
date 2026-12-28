@@ -76,7 +76,7 @@ export function reportSource(program: Program, symbols: Symbols, adapters: Adapt
     if (host && plan !== null) {
         const type = symbols.product(plan.report.position);
         lines.add(`    private sealed class SavedReport(${type} report) { internal ${type} Value = report; }`);
-        lines.add("    private SavedReport? hostReport;");
+        lines.add("    private SavedReport? hostReport { get; init; }");
         construct(lines, program, symbols, plan);
     }
     if (detail && plan !== null) {
