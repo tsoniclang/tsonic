@@ -4,9 +4,9 @@ import type { ExternalId } from "@core/storage/key";
 import { Error, type mut } from "@platform/core";
 import { faultFile } from "../../runtime/files.js";
 import { type Expression, Member } from "../../tree/expression.js";
-import type { Type } from "../../tree/type.js";
+import { TruthName, type Type } from "../../tree/type.js";
 import { valueType } from "../types/typing.js";
-import { intrinsicInt } from "../../tree/intrinsic.js";
+import { intrinsicInt, intrinsicUntracked } from "../../tree/intrinsic.js";
 import { plainType } from "../../layout/shape.js";
 import { type ExpressionId, invoke, invoke0, invoke1, load, member, method0, method1, reference, typeValue } from "../frame/expression.js";
 import { localCall } from "./local.js";
@@ -17,6 +17,24 @@ export function damaged(link: mut<Link>, message: ExpressionId): ExpressionId {
     const abort = link.library("std.os", "abort");
     const callee = reference(link.tree, abort);
     return invoke1(link.tree, callee, message);
+}
+
+// §22.1.2. The span already starts at the caller's offset. The raw
+// carrier is common to both modes. A read address stays read only.
+function spanAddress(link: mut<Link>, view: ExpressionId, change: boolean): ExpressionId {
+    let pointer = method0(link.tree, view, "unsafe_ptr");
+    if (!change) {
+        let mode = new IdList<Type>();
+        mode.append(link.plain(new TruthName(true)));
+        const set = link.tree.types.run(mode);
+        const cast = link.tree.expressions.add(new Member(pointer, "unsafe_mut_cast", set));
+        pointer = invoke0(link.tree, cast);
+    }
+    let origins = new IdList<Type>();
+    origins.append(link.plain(intrinsicUntracked));
+    const types = link.tree.types.run(origins);
+    const untracked = link.tree.expressions.add(new Member(pointer, "unsafe_origin_cast", types));
+    return invoke0(link.tree, untracked);
 }
 
 export function runtimeExpression(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, role: string, given: IdList<Expression>, place: ExpressionId): ExpressionId {
@@ -38,6 +56,10 @@ export function runtimeExpression(link: mut<Link>, loop: ExpressionId | null, id
     if (role === "loop.slot" || role === "loop.idle" || role === "diagnostics.stack" || role === "pointer.heapAllocate"
         || role === "pointer.freeBlock" || role === "pointer.copyPrefix") return localCall(link, loop, id, role, given, place);
     const signature = link.program.external(id).signature;
+    if (role === "pointer.address") {
+        const span = link.program.input(link.program.at(signature.inputs, 0));
+        return spanAddress(link, given.at(0), span.content.mutable());
+    }
     if (role === "pointer.cast") {
         // §22.1.1. The closed return type fixes the new element. The native operation
         // changes neither address nor origin and makes no access to the pointee.

@@ -93,7 +93,7 @@ function operation(role: string): RuntimeLink | null {
     if (role === "loop.idle") return new RuntimeLink(role, new Needs(false, true, null));
     if (role === "diagnostics.stack" || role === "pointer.freeBlock" || role === "pointer.copyPrefix") return new RuntimeLink(role, nothing);
     if (role === "failure.damaged" || role === "failure.detail") return new RuntimeLink(role, nothing);
-    if (role === "target.linux" || role === "pointer.cast" || role === "pointer.read"
+    if (role === "target.linux" || role === "pointer.address" || role === "pointer.cast" || role === "pointer.read"
         || role === "pointer.write" || role === "pointer.offset") {
         return new RuntimeLink(role, nothing);
     }

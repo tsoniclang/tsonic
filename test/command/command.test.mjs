@@ -698,6 +698,51 @@ export function main(): void { if (end(null) !== null) throw new Error("unexpect
     assert.match(denied.errors, /UNSAFE01/);
 });
 
+test("slice addresses keep the offset, the original storage and the access premise", () => {
+    const at = placed("slice-address", "test/command/hello", []);
+    writeFileSync(join(at, "src/address.ts"), `export declare class Address<T extends Plain> implements ImplicitlyCopyable {
+    fetch(): T;
+    store(value: T): void;
+}
+export declare function first<T extends Plain>(view: Slice<T>): Address<T>;
+export declare function edit<T extends Plain>(view: mut<Slice<T>>): Address<T>;
+`);
+    const operation = { fails: false, reenters: false, thread: "any" };
+    const types = [{ takes: "any" }];
+    const span = { ...operation, types, runtime: "pointer.address" };
+    writeFileSync(join(at, "src/address.rules.json"), JSON.stringify({
+        Address: { runtime: "pointer.Pointer", category: "handle", identity: true, sendable: false, shareable: false, types },
+        "Address.fetch": { ...operation, receiver: {}, runtime: "pointer.read", inputs: [], requires: { text: "Read an initialized element." } },
+        "Address.store": { ...operation, receiver: {}, runtime: "pointer.write", inputs: [{ escapes: "no" }], requires: { text: "Write one live element exclusively." } },
+        first: { ...span, inputs: [{ escapes: "no" }], requires: { text: "Keep the view live and read only." } },
+        edit: { ...span, inputs: [{ escapes: "no", writes: ["none", "none"] }], requires: { text: "Keep the view live and respect its bounds." } }
+    }));
+    const source = `import { first, edit } from "./address";
+function read(xs: Slice<int32>): int32 {
+    const at = unsafe(() => first<int32>(xs));
+    return unsafe(() => at.fetch());
+}
+export function main(): void {
+    let xs: int32[] = [3, 7, 11];
+    if (read(xs.slice(1)) !== 7) throw new Error("offset");
+    const p = unsafe(() => edit<int32>(xs.slice(2)));
+    unsafe(() => p.store(19));
+    if (xs[0] !== 3 || xs[1] !== 7 || xs[2] !== 19) throw new Error("storage");
+    const end = unsafe(() => first<int32>(xs.slice(3)));
+}
+`;
+    const entry = join(at, "src/main.ts");
+    writeFileSync(entry, source);
+    const made = builtBy(at);
+    assert.equal(made.code, 0, made.errors);
+    for (const call of ["first<int32>(xs)", "edit<int32>(xs.slice(2))"]) {
+        writeFileSync(entry, source.replace("unsafe(() => " + call + ")", call));
+        const denied = run(at, "check");
+        assert.notEqual(denied.code, 0);
+        assert.match(denied.errors, /UNSAFE01/);
+    }
+});
+
 test("an immediate main enters the checked private driver and shares its poll type with an ordinary supplier", () => {
     const at = placed("private-driver", "test/command/hello", []);
     const file = join(at, "src/main.ts");
