@@ -10,6 +10,7 @@ import type { OutputOrder } from "./exports.js";
 import type { Layout } from "../layout/layout.js";
 import { homeOf, HostInstances } from "./kernels.js";
 import { concat } from "../platform/format.js";
+import { type Driver, entryDriver } from "./driver.js";
 import { ElementCalls } from "./elements.js";
 import { Callables } from "./callables.js";
 import { ClosureNames } from "./closures.js";
@@ -28,6 +29,7 @@ export class OutputNames {
     readonly functions: FunctionLinks;
     readonly structs: origins<OutputStructs, order>;
     readonly report: InstanceId | null;
+    readonly driver: Driver | null;
     readonly executor: borrow<ExecutorPlan | null, executor>;
     readonly constructors: Constructors;
     readonly closures: ClosureNames;
@@ -75,6 +77,7 @@ export class OutputNames {
         this.callables = new Callables(program, order, layout.bodies);
         this.variants = new HostInstances(program, order.selection.kernels);
         this.frames = new FrameNames(program, order, layout, names, this.variants);
+        this.driver = executor === null ? null : entryDriver(program, names);
         this.structs = move(structs);
         this.hosts = createList<string>();
         for (let i: uint32 = 0; i < rowCount(program.kernels.hosts); i += 1) {

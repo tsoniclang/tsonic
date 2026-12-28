@@ -1,4 +1,5 @@
 import { Graph } from "@base/order/graph";
+import { writeDriver } from "./driver.js";
 import { ClosureBuild } from "@core/operations/build";
 import { Call } from "@core/operations/call";
 import { childOf } from "../frame/placement.js";
@@ -427,6 +428,11 @@ export function activation(link: mut<Link>, program: Program, layout: Layout, bo
     const pending = frame.link.names.frames.at(body).inputs !== null;
     const statements = pending ? unopened(frame.link, source, frame.fields, incoming) : beginFrame(frame.link, source, frame.fields, incoming, null);
     writeFrame(frame.link, source, frame.fields, inner);
+    const driver = frame.link.names.driver;
+    if (driver !== null && body === driver.main.position) {
+        const fresh = emptyFrame(frame.link, frame.fields, form, inner, null);
+        writeDriver(frame.link, driver, form, fresh);
+    }
     const step = frame.link.runtimeType(runtimeStep);
     const error = frame.link.runtimeType(runtimeFailure);
     const routine = new Routine(frame.link.tree.parameters.run(inputs), new Outcome(step, error), block, innermost(source), null);

@@ -171,7 +171,9 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
         const instance = program.instance(rowAt(entries, 0).instance);
         const looped = layout.looped(layout.bodies.instance(rowAt(entries, 0).instance));
         const place = placeText(program, instance.origin);
-        appendRow(files, startModule(new Entrance(main, looped, steps, place)));
+        const driver = names.driver;
+        const start = driver === null ? main : new MojoExport(new ExportName(main.root, main.name), main.module, driver.start, true, false);
+        appendRow(files, startModule(new Entrance(start, looped, steps, place)));
     }
     let paths = createList<string>();
     for (let position: uint32 = 0; position < rowCount(files); position += 1) appendRow(paths, rowAt(files, position).path);

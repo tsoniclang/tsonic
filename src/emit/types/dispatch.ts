@@ -1,3 +1,4 @@
+import type { ExecutorPlan } from "@program/targets/selection/executor";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
@@ -26,8 +27,9 @@ import { applied, applied2 } from "../adapters/apply.js";
 import { ending, structForm } from "../releases/ending.js";
 import { callbackAction, callbackReceiver, type CallbackTable, nativeCode, nativeEnd, nativeReceiver, nativeRecord } from "./callbacks.js";
 import { endObject, environmentType, objectName } from "./environment.js";
-import { binary, type ExpressionId, integer, invoke, invoke0, invoke2, invoke3, load, member, reference, take, text,
+import { binary, type ExpressionId, integer, invoke, invoke0, invoke1, invoke2, invoke3, load, member, reference, take, text,
     typeValue } from "../frame/expression.js";
+import { offerError } from "../adapters/executor.js";
 import { caught, foreignCall } from "../adapters/foreign.js";
 import { heldRead, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
@@ -126,6 +128,32 @@ class Dispatch {
         }
         if (gives.same(givesNothing) && !last) inside.append(this.link.tree.addStatement(new Return(null)));
         this.branch(row.number, !last, inside);
+    }
+
+    // The entry's three suppliers have no captured object. They share the type with
+    // program suppliers and may also share it with ordinary native callbacks.
+    driver(this: mut<Dispatch>, type: TypeId): void {
+        const entry = this.link.names.driver;
+        const plan: borrow<ExecutorPlan | null> = this.link.names.executor;
+        if (entry === null || plan === null) return;
+        if (!type.same(plan.resumeType) && !type.same(plan.endType) && !type.same(plan.offerType)) return;
+        const number = driverNumber(this.link, type);
+        const loop = this.loop;
+        if (loop === null) throw new Error("The executor callback requires its owning loop");
+        let body = new IdList<Statement>();
+        if (type.same(plan.resumeType)) {
+            const binding = this.link.entryResume(entry.main, entry.resume);
+            const callee = reference(this.link.tree, binding);
+            const step = invoke1(this.link.tree, callee, loop);
+            body.append(this.link.tree.addStatement(new Return(step)));
+        } else if (type.same(plan.endType)) {
+            body.append(this.link.tree.addStatement(new Return(null)));
+        } else {
+            const error = reference(this.link.tree, this.names.at(0));
+            const task = reference(this.link.tree, this.names.at(1));
+            offerError(this.link, loop, error, task, body);
+        }
+        this.branch(number, true, body);
     }
 
     // Local numbers have been tested. The remaining supplier entered from a native client.
@@ -251,7 +279,10 @@ function calling(link: mut<Link>, type: TypeId): Method {
         const value = invoke(dispatch.link.tree, name, inputs);
         dispatch.calls(row, !incoming && position + 1 === rowCount(rows), value, gives);
     }
-    if (incoming) dispatch.incoming(type, "call", false, gives);
+    if (incoming) {
+        dispatch.driver(type);
+        dispatch.incoming(type, "call", false, gives);
+    }
     else if (rowCount(rows) === 0) dispatch.nothing();
     return dispatch.finish("call", conventionRead, result, true);
 }
@@ -480,6 +511,17 @@ export function valueOf(link: mut<Link>, type: TypeId, number: uint32, object: E
     if (!link.layout.views.counts(type)) return invoke2(link.tree, callee, code, object);
     const zero = integer(link.tree, 0);
     return invoke3(link.tree, callee, code, object, count ?? zero);
+}
+
+function driverNumber(link: Link, type: TypeId): uint32 {
+    const number = rowCount(link.names.callables.of(type));
+    if (number === nativeCode) throw new Error("No local number left for the executor callback");
+    return number;
+}
+
+export function driverFunction(link: mut<Link>, type: TypeId): ExpressionId {
+    const number = driverNumber(link, type);
+    return plainFunction(link, type, number);
 }
 
 // A function that has captured nothing.

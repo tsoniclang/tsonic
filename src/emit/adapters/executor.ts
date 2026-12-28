@@ -4,21 +4,21 @@ import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
 import { type mut, type uint32 } from "@platform/core";
 import { decimal } from "../../platform/format.js";
-import { runtimeMakefailure, runtimeState } from "../../runtime/catalog.js";
+import { runtimeFailure, runtimeMakefailure, runtimeState, runtimeUnhandled } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { Specialize } from "../../tree/expression.js";
 import { intrinsicOptional } from "../../tree/intrinsic.js";
-import { Assign, Handler, If, Inferred, Protect, Raise, Return, type Statement } from "../../tree/statement.js";
+import { Assign, Evaluate, Handler, If, Inferred, Protect, Raise, Return, type Statement } from "../../tree/statement.js";
 import type { Type } from "../../tree/type.js";
 import { negated } from "../control/control.js";
 import { type ExpressionId, integer, invoke0, invoke1, invoke2, load, method0, method1,
-    reference, take, text, typeValue } from "../frame/expression.js";
+    reference, take, text, truth, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { ending } from "../releases/ending.js";
 import { add } from "../releases/stepped.js";
 import { typeOf1, valueType } from "../types/typing.js";
 import { sharedOwner } from "../values/shared.js";
-import { runtimeCall2 } from "./apply.js";
+import { runtimeCall2, runtimeCall3 } from "./apply.js";
 
 // Constants, native library states and slots, then the callback table. The program assigns
 // the number once. The loop allocates its own instance only on first use.
@@ -98,4 +98,33 @@ export function executorSlot(link: mut<Link>, id: ExternalId, loop: ExpressionId
     const run = link.tree.block(action);
     const finish = link.tree.block(cleanup);
     add(link, body, new Protect(run, null, finish));
+}
+
+// §34.2. The callback table is at afterStates(). Its next slot belongs to the final error sink.
+export function refusedError(link: mut<Link>, loop: ExpressionId): ExpressionId {
+    const failure = link.runtimeType(runtimeFailure);
+    const cell = typeOf1(link, intrinsicOptional, failure);
+    const position = link.names.functions.afterStates() + 1;
+    return executorState(link, loop, position, cell);
+}
+
+// The event hook takes ownership. Its refusal or replacement has already been offered.
+export function offerError(link: mut<Link>, loop: ExpressionId, error: ExpressionId, task: ExpressionId, body: mut<IdList<Statement>>): void {
+    let offer = new IdList<Statement>();
+    const copy = method0(link.tree, error, "copy");
+    const call = runtimeCall3(link, runtimeUnhandled, loop, copy, task);
+    add(link, offer, new Evaluate(call, true));
+    const yes = truth(link.tree, true);
+    add(link, offer, new Return(yes));
+    let retire = new IdList<Statement>();
+    const failure = link.tree.bindings.add(new Binding("refused"));
+    const saved = refusedError(link, loop);
+    const name = reference(link.tree, failure);
+    const value = take(link.tree, name);
+    add(link, retire, new Assign(saved, value));
+    const no = truth(link.tree, false);
+    add(link, retire, new Return(no));
+    const accepted = link.tree.block(offer);
+    const rejected = link.tree.block(retire);
+    add(link, body, new Protect(accepted, new Handler(failure, rejected), null));
 }
