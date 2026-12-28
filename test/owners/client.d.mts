@@ -534,6 +534,7 @@ export function limitEvaluation(project: mut<SourceProject>, steps: uint32, fram
 export function addModule(project: mut<SourceProject>, instance: string, module: string, bytes: owned<InputBytes>): void;
 export function nameModule(project: mut<SourceProject>, logical: string, physical: string, diagnostic: string): void;
 export function addRoot(project: mut<SourceProject>, instance: string, module: string): void;
+export function addProvider(project: mut<SourceProject>, instance: string, module: string): void;
 export function mapModule(project: mut<SourceProject>, owner: string, specifier: string, instance: string, module: string): void;
 export function describeModule(project: mut<SourceProject>, instance: string, module: string, native: string, content: string): void;
 export function declareItem(project: mut<SourceProject>, id: string, name: string, native: string, text: string): void;

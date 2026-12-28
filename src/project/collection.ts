@@ -29,6 +29,9 @@ export class Collection {
             for (let position: uint32 = 0; position < this.admitted.roots.count(); position += 1) {
                 this.discovery.begin(this.admitted.roots.at(position));
             }
+            for (let position: uint32 = 0; position < this.admitted.providers.count(); position += 1) {
+                this.discovery.provider(this.admitted.providers.at(position));
+            }
         }
         for (let position: uint32 = 0; position < this.admitted.described.count(); position += 1) {
             this.discovery.describe(this.admitted.described.at(position));

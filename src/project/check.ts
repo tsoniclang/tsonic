@@ -64,7 +64,7 @@ function checkCollected(collection: mut<Collection>, input: ProjectInput, report
     if (misplaced !== null) return move(misplaced);
     let bindings = bindProject(move(syntax), closure, reports);
     if (bindings === null) return move(reports).limit(collection.admitted.catalog);
-    const roots = new Roots(input.application, closure.roots);
+    const roots = new Roots(input.application, closure.roots, closure.providers);
     const program = compile(bindings, roots, reports);
     if (reports.stopped()) return move(reports).limit(collection.admitted.catalog);
     const late = fault(collection.admitted, bindings.syntax(), reports);

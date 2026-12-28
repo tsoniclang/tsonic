@@ -171,7 +171,7 @@ export function selectWithProviders(program: Program, choices: List<Choice>, pro
     if (is<SelectionIssue>(entries)) return entries;
     let paths = new Paths();
     const result = new Selection(program, move(entries), providers, paths);
-    const issue = paths.issue(result.providers, rowCount(result.demand), program.externals());
+    const issue = paths.issue(result.providers, rowCount(result.demand));
     if (issue !== null) return move(issue);
     return move(result);
 }

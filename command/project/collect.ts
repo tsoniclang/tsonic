@@ -1,18 +1,21 @@
 // Makes a project from the roots and from everything that they import, in rounds of questions and answers.
-import { addForm, addModule, addRoot, answerMissing, answerSeveral, answerUnknown, createProject, limitAnalysis, limitEvaluation, limitSource,
+import { addForm, addModule, addProvider, addRoot, answerMissing, answerSeveral, answerUnknown, createProject, limitAnalysis, limitEvaluation, limitSource,
     mapModule, nameModule, restrictModule, spelledMembers, useAmbient, wantedModules } from "@index";
 import { List, rowAt, rowCount } from "@platform/list";
 import type { SourceProject } from "@project/project";
 import type { WantedRow } from "@public/wanted";
+import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { Findings } from "../output/finding";
 import { Located, Package, locate, withoutEnding } from "../package/files";
 import { Libraries, Meaning, NoMeaning } from "../package/libraries";
+import { installedAt } from "../package/npm";
 import { Sources, isFile, mostBytes, shown } from "../package/sources";
 import { Settings, settingsName } from "../settings/package";
 import { Span } from "../settings/value";
 import type { Target } from "../target";
 import { Answer, Reply } from "./answer";
+import type { Provider } from "./plan";
 import { Question, Use } from "./question";
 import { Ruled, RulesFile, stateRules } from "./rules";
 
@@ -46,6 +49,34 @@ export class Collecting {
         if (!this.found(0, module, target)) return false;
         addRoot(this.project, this.libraries.packages[0].instance, module);
         return true;
+    }
+
+    // This is an import by the wrapper. Never add it to the project package's mappings.
+    provider<T extends Target>(this: mut<Collecting>, request: mut<Provider>, target: T): void {
+        const wrapper = request.wrapper;
+        const path = installedAt(wrapper, this.libraries.packages[0].folder);
+        if (path === null) {
+            this.findings.add(settingsName, "FILE05", `Cannot find the installed backend ${wrapper}.`);
+            return;
+        }
+        const folder = realpathSync(path);
+        if (path !== folder) this.libraries.folders.add(path);
+        this.libraries.folders.add(folder);
+        const specifier = request.specifier;
+        const meaning = this.libraries.fromFolder(folder, false, specifier, target, this.findings);
+        if (!this.findings.none()) return;
+        if (meaning === null || is<NoMeaning>(meaning)) {
+            const reason = meaning === null ? "No installed library covers this name." : meaning.reason;
+            this.findings.add(settingsName, "FILE05", `Cannot resolve ${specifier} from ${wrapper}. ${reason}`);
+            return;
+        }
+        const instance = this.libraries.packages[meaning.owner].instance;
+        const module = meaning.module;
+        request.instance = instance;
+        request.module = module;
+        if (this.added.has(`${instance} ${module}`)) return;
+        this.add(meaning.owner, module, meaning.file, target);
+        addProvider(this.project, instance, module);
     }
 
     // A mistake in the settings of the package of the command.

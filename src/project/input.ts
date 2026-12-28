@@ -97,6 +97,7 @@ export class Admitted {
     catalog: Catalog;
     paths: ModulePaths;
     roots: IdList<ModuleKey>;
+    providers: IdList<ModuleKey>;
     // What a target has described, after the last round.
     private items: List<Items>;
     described: IdList<ModuleKey>;
@@ -114,6 +115,7 @@ export class Admitted {
         this.catalog = new Catalog();
         this.paths = new ModulePaths();
         this.roots = new IdList<ModuleKey>();
+        this.providers = new IdList<ModuleKey>();
         this.items = createList<Items>();
         this.described = new IdList<ModuleKey>();
         this.chosen = new PairIndex();
@@ -137,10 +139,12 @@ export class Admitted {
         const count = rowCount(input.inputs) - this.modules;
         const roots = rowCount(input.roots);
         if (!problems.admitModules(count)) return false;
-        if (first && roots > 1) {
-            if (roots > count) return this.refused(InputIssue.envelope("root"), problems);
-            for (let position: uint32 = 0; position < roots; position += 1) {
-                if (!rowAt(input.roots, position).valid()) return this.refused(InputIssue.envelope("root"), problems);
+        const providers = rowCount(input.providers);
+        if (first && (roots > 1 || providers !== 0)) {
+            if (roots > count || providers > count - roots) return this.refused(InputIssue.envelope("root"), problems);
+            for (let position: uint32 = 0; position < roots + providers; position += 1) {
+                const key = position < roots ? rowAt(input.roots, position) : rowAt(input.providers, position - roots);
+                if (!key.valid()) return this.refused(InputIssue.envelope("root"), problems);
             }
         }
         const rows = rowCount(input.mappings);
@@ -149,7 +153,7 @@ export class Admitted {
             if (!validRoute(rowAt(input.mappings, position))) return this.refused(InputIssue.mapping(null), problems);
         }
         if (!this.readModules(input.inputs, problems)) return false;
-        if (first && !this.selectRoots(input, problems)) return false;
+        if (first && (!this.selectRoots(input.roots, false, problems) || !this.selectRoots(input.providers, true, problems))) return false;
         // The description of a target is read once, and a mapping can lead to one of its modules.
         if (last) appendRow(this.items, admitDescriptions(input, this.catalog, this.described, problems, reports));
         if (problems.stopped()) return false;
@@ -213,13 +217,14 @@ export class Admitted {
         return this.paths.connect(address, id, this.round) || this.refused(InputIssue.late("answer", key), problems);
     }
 
-    private selectRoots(this: mut<Admitted>, input: ProjectInput, problems: mut<Problems>): boolean {
-        for (let position: uint32 = 0; position < rowCount(input.roots); position += 1) {
-            const key = rowAt(input.roots, position);
+    private selectRoots(this: mut<Admitted>, keys: List<ModuleKey>, provider: boolean, problems: mut<Problems>): boolean {
+        for (let position: uint32 = 0; position < rowCount(keys); position += 1) {
+            const key = rowAt(keys, position);
             const id = this.catalog.module(key);
             if (id === null) return this.refused(InputIssue.missing(key), problems);
             if (this.chosen.insert(id.position, 0, position) !== null) return this.refused(InputIssue.repeatedRoot(key), problems);
-            this.roots.append(id);
+            if (provider) this.providers.append(id);
+            else this.roots.append(id);
         }
         return true;
     }

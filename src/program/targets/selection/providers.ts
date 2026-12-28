@@ -1,11 +1,12 @@
+import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { ordinaryForm } from "../../../core/bodies/function.js";
 import type { ActionId } from "../../../core/bodies/release.js";
 import { neverFails } from "../../../core/bodies/verified.js";
 import type { OperationId } from "../../../core/operations/operation.js";
-import type { ExternalId, InstanceId } from "../../../core/storage/key.js";
+import type { ExternalId, InstanceId, InstanceKey } from "../../../core/storage/key.js";
 import type { CallSignature } from "../../../core/storage/signature.js";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "../../../platform/core.js";
+import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { UseSite } from "../../rows/demand.js";
@@ -23,12 +24,15 @@ class Provision {
     }
 }
 
+// A private source export is already its own checked contract.
+type Contract = ExternalId | InstanceId;
+
 class Request {
-    readonly contract: ExternalId;
+    readonly contract: Contract;
     next: uint32 | null;
     last: uint32;
 
-    constructor(contract: ExternalId, position: uint32) {
+    constructor(contract: Contract, position: uint32) {
         this.contract = contract;
         this.next = null;
         this.last = position;
@@ -47,13 +51,13 @@ class Requirement implements ImplicitlyCopyable {
 
 export class ProviderUse implements ImplicitlyCopyable {
     readonly request: uint32;
-    readonly contract: ExternalId;
+    readonly contract: Contract;
     readonly source: InstanceId | null;
     readonly site: UseSite;
     readonly reason: string;
     readonly subject: ActionId | TypeId | ExternalId | null;
 
-    constructor(request: uint32, contract: ExternalId, source: InstanceId | null, site: UseSite, need: Requirement) {
+    constructor(request: uint32, contract: Contract, source: InstanceId | null, site: UseSite, need: Requirement) {
         this.request = request;
         this.contract = contract;
         this.source = source;
@@ -75,14 +79,18 @@ function matches(program: Program, expected: CallSignature, actual: CallSignatur
     return true;
 }
 
+function ordinary(program: Program, id: InstanceId): boolean {
+    return id.position < program.instances() && !program.kernels.deviceOnly(id.position)
+        && program.instance(id).form.same(ordinaryForm);
+}
+
 function compatible(program: Program, contract: ExternalId, source: InstanceId | null): boolean {
     if (contract.position >= program.externals()) return false;
     const effects = program.external(contract).rules.effects;
     if (effects.unsupported !== null || effects.device !== null) return false;
     if (source === null) return true;
-    if (source.position >= program.instances() || program.kernels.deviceOnly(source.position)) return false;
+    if (!ordinary(program, source)) return false;
     const instance = program.instance(source);
-    if (!instance.form.same(ordinaryForm)) return false;
     if (!instance.code.effect().same(neverFails) && !effects.mayFail) return false;
     return matches(program, program.external(contract).signature, instance.signature);
 }
@@ -113,28 +121,28 @@ export class Providers {
         }
     }
 
-    operation(this: mut<Providers>, body: uint32, id: OperationId, contract: ExternalId): uint32 {
+    operation(this: mut<Providers>, body: uint32, id: OperationId, contract: Contract): uint32 {
         const first = this.byOperation.insert(body, id.position, rowCount(this.requests));
         return this.require(first, contract);
     }
 
-    action(this: mut<Providers>, body: uint32, id: ActionId, contract: ExternalId): uint32 {
+    action(this: mut<Providers>, body: uint32, id: ActionId, contract: Contract): uint32 {
         const first = this.byAction.insert(body, id.position, rowCount(this.requests));
         return this.require(first, contract);
     }
 
-    storage(this: mut<Providers>, type: TypeId, ending: boolean, contract: ExternalId): uint32 {
+    storage(this: mut<Providers>, type: TypeId, ending: boolean, contract: Contract): uint32 {
         const first = this.generated.insert(type.position, ending ? 1 : 0, rowCount(this.requests));
         return this.require(first, contract);
     }
 
-    adapter(this: mut<Providers>, external: ExternalId, contract: ExternalId): uint32 {
+    adapter(this: mut<Providers>, external: ExternalId, contract: Contract): uint32 {
         const first = this.generated.insert(external.position, 2, rowCount(this.requests));
         return this.require(first, contract);
     }
 
     // Preserve registration order within a site even when sites alternate.
-    private require(this: mut<Providers>, first: uint32 | null, contract: ExternalId): uint32 {
+    private require(this: mut<Providers>, first: uint32 | null, contract: Contract): uint32 {
         const index = rowCount(this.requests);
         if (first !== null) {
             const last = rowAt(this.requests, first).last;
@@ -155,16 +163,24 @@ export class Providers {
 
     use(index: uint32, site: UseSite, reason: string, subject: ActionId | TypeId | ExternalId | null): ProviderUse {
         const contract = rowAt(this.requests, index).contract;
+        const need = new Requirement(reason, subject);
+        if (is<Id<InstanceKey>>(contract)) return new ProviderUse(index, contract, contract, site, need);
         const choice = this.byContract.lookup(contract.position, 0);
         const source = choice === null ? null : rowAt(this.choices, choice).source;
-        return new ProviderUse(index, contract, source, site, new Requirement(reason, subject));
+        return new ProviderUse(index, contract, source, site, need);
     }
 
     problem(program: Program, use: ProviderUse): string | null {
-        const choice = this.byContract.lookup(use.contract.position, 0);
+        const contract = use.contract;
+        if (is<Id<InstanceKey>>(contract)) {
+            if (!program.runtimeSource(contract)) return "Missing";
+            if (!ordinary(program, contract)) return "Incompatible";
+            return null;
+        }
+        const choice = this.byContract.lookup(contract.position, 0);
         if (choice === null) return "Missing";
         if (rowAt(this.choices, choice).repeated) return "Ambiguous";
-        if (!compatible(program, use.contract, use.source)) return "Incompatible";
+        if (!compatible(program, contract, use.source)) return "Incompatible";
         return null;
     }
 }

@@ -73,7 +73,8 @@ export function supportRequests(): boolean {
     providers.operation(0, new Id<OperationRow>(4), b);
     const missing = selectWithProviders(program, choices, providers);
     if (!is<ProviderIssue>(missing) || missing.reason !== "Missing") return false;
-    if (!rowAt(missing.uses, 0).contract.same(b)) return false;
+    const absent = rowAt(missing.uses, 0).contract;
+    if (!is<Id<ExternalKey>>(absent) || !absent.same(b)) return false;
     providers.provide(b, null);
     const ticket = program.input(program.at(program.instance(program.entry(0).instance).signature.inputs, 0)).type;
     providers.storage(ticket, true, b);
@@ -81,7 +82,9 @@ export function supportRequests(): boolean {
     if (is<ProviderIssue | SelectionIssue>(chosen)) return false;
     if (chosen.providers.get(skipped) !== null || chosen.providers.count() !== 4) return false;
     const found = chosen.providers.get(first);
-    if (found === null || !found.contract.same(a) || found.reason !== "Operation") return false;
+    if (found === null || found.reason !== "Operation") return false;
+    const selected = found.contract;
+    if (!is<Id<ExternalKey>>(selected) || !selected.same(a)) return false;
     if (chosen.providers.at(2).reason !== "Action" || chosen.providers.at(3).reason !== "End") return false;
     providers.adapter(a, c);
     const bad = selectWithProviders(program, choices, providers);
@@ -107,7 +110,10 @@ export function supportCycles(): boolean {
     const cycle = selectWithProviders(program, choices, providers);
     if (!is<ProviderIssue>(cycle) || cycle.reason !== "Cycle" || rowCount(cycle.uses) !== 3) return false;
     const start = rowAt(cycle.uses, 0).contract;
-    if (!start.same(rowAt(cycle.uses, 2).contract) || start.same(rowAt(cycle.uses, 1).contract)) return false;
+    const middle = rowAt(cycle.uses, 1).contract;
+    const closing = rowAt(cycle.uses, 2).contract;
+    if (!is<Id<ExternalKey>>(start) || !is<Id<ExternalKey>>(middle) || !is<Id<ExternalKey>>(closing)) return false;
+    if (!start.same(closing) || start.same(middle)) return false;
     let direct = new Providers();
     direct.provide(a, null);
     direct.adapter(a, a);

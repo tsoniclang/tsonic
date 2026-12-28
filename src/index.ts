@@ -55,6 +55,11 @@ export function addRoot(project: mut<SourceProject>, instance: string, module: s
     project.input.root(new ModuleKey(instance, module, 0));
 }
 
+// A private source module supplies checked functions without changing the program's entries.
+export function addProvider(project: mut<SourceProject>, instance: string, module: string): void {
+    project.input.provider(new ModuleKey(instance, module, 0));
+}
+
 export function reservedLibraryReason(name: string): string | null { return libraryReservation(name); }
 
 // In the package `owner` the specifier means this module.

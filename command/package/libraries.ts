@@ -39,7 +39,7 @@ export class Libraries {
     folders: string[];
     private places: Map<string, uint32>;
     // The direct libraries of a package, read when it asks for its first name.
-    private direct: Map<uint32, uint32[]>;
+    private direct: Map<string, uint32[]>;
 
     constructor(application: owned<Package>) {
         this.places = new Map<string, uint32>();
@@ -47,20 +47,33 @@ export class Libraries {
         this.packages = [];
         this.folders = [];
         this.packages.add(move(application));
-        this.direct = new Map<uint32, uint32[]>();
+        this.direct = new Map<string, uint32[]>();
     }
 
     position(instance: string): uint32 | null { return this.places.get(instance); }
 
     // What a name means for a package. `null` if no library covers it, so that it belongs to the target.
     find<T extends Target>(this: mut<Libraries>, asks: uint32, specifier: string, target: T, findings: mut<Findings>): Meaning | null {
-        if (!this.direct.has(asks)) this.read(asks, target, findings);
+        const folder = this.packages[asks].folder;
+        const application = !this.packages[asks].installed;
+        return this.fromFolder(folder, application, specifier, target, findings);
+    }
+
+    // A backend wrapper has installed dependencies but is not itself a source library.
+    fromFolder<T extends Target>(this: mut<Libraries>, folder: string, application: boolean, specifier: string,
+        target: T, findings: mut<Findings>): Meaning | null {
+        // A linked copy of the project reached as a library must not gain its devDependencies.
+        const key = application ? "project" : folder;
+        if (!this.direct.has(key)) {
+            const found = this.read(folder, application, target, findings);
+            this.direct.set(key, move(found));
+        }
         // The owner is decided first, whatever modules it has.
         let owners: string[] = [];
         let other: string | null = null;
         let owner: uint32 = 0;
         let module = "";
-        for (const position of this.direct[asks]) {
+        for (const position of this.direct[key]) {
             const library: borrow<Package> = this.packages[position];
             const name = library.settings.uses.name;
             const meant = name === null ? null : covered(name, specifier);
@@ -86,10 +99,10 @@ export class Libraries {
         return new Meant(owner, module, move(file));
     }
 
-    private read<T extends Target>(this: mut<Libraries>, asks: uint32, target: T, findings: mut<Findings>): void {
-        const folder = this.packages[asks].folder;
+    private read<T extends Target>(this: mut<Libraries>, folder: string, application: boolean,
+        target: T, findings: mut<Findings>): uint32[] {
         let found: uint32[] = [];
-        for (const row of target.installed(folder, !this.packages[asks].installed)) {
+        for (const row of target.installed(folder, application)) {
             for (const path of row.paths) this.folders.add(path);
             this.folders.add(row.folder);
             const known = this.places.get(row.instance);
@@ -104,7 +117,7 @@ export class Libraries {
             this.packages.add(move(library));
             found.add(position);
         }
-        this.direct.set(asks, move(found));
+        return move(found);
     }
 }
 

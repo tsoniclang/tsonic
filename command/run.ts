@@ -148,6 +148,9 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
     let collecting = new Collecting(application, new Libraries(new Package("project", folder, false, !writes, move(settings))), request.findings);
     checkInternal(collecting.libraries.packages[0], collecting.findings);
     addRoots(collecting, plan, target);
+    for (let i: uint32 = 0; i < plan.providers.count && collecting.findings.none(); i += 1) {
+        collecting.provider(plan.providers[i], target);
+    }
     if (collecting.findings.none()) collecting.run(target);
     if (!collecting.findings.none()) return report(collecting.findings);
     let check: Check;

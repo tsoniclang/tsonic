@@ -47,6 +47,8 @@ export class ProgramRows {
     parts: Arena<CleanupPart>;
     inputs: Arena<Input>;
     entries: Arena<Entry>;
+    private runtime: Arena<Entry>;
+    private implementations: PairIndex;
     aliases: Arena<ExportedAlias>;
     pool: Pool;
     descriptions: Descriptions;
@@ -84,6 +86,8 @@ export class ProgramRows {
         this.parts = new Arena<CleanupPart>();
         this.inputs = new Arena<Input>();
         this.entries = new Arena<Entry>();
+        this.runtime = new Arena<Entry>();
+        this.implementations = new PairIndex();
         this.aliases = new Arena<ExportedAlias>();
         this.pool = new Pool();
         this.descriptions = new Descriptions();
@@ -98,6 +102,18 @@ export class ProgramRows {
         this.names = createList<string>();
         this.declarations = createList<Origin | null>();
     }
+
+    // A re-export may name the same body more than once. The writer selects by instance.
+    setRuntime(this: mut<ProgramRows>, functions: owned<Arena<Entry>>): void {
+        for (let i: uint32 = 0; i < functions.count(); i += 1) {
+            this.implementations.insert(functions.at(new Id<Entry>(i)).instance.position, 0, i);
+        }
+        this.runtime = move(functions);
+    }
+
+    runtimeFunctions(): uint32 { return this.runtime.count(); }
+    runtimeFunction(position: uint32): Entry { return this.runtime.at(new Id<Entry>(position)); }
+    runtimeSource(id: InstanceId): boolean { return this.implementations.lookup(id.position, 0) !== null; }
 
     addLibraryRoot(this: mut<ProgramRows>, id: ModuleId): void { this.roots.insert(id.position, 0, 0); }
     libraryRoot(id: ModuleId): boolean { return this.roots.lookup(id.position, 0) !== null; }
@@ -246,6 +262,9 @@ export class Program {
     }
 
     at<T>(run: Run<T>, position: uint32): Id<T> { return this.rows.pool.at(run, position); }
+    runtimeFunctions(): uint32 { return this.rows.runtimeFunctions(); }
+    runtimeFunction(position: uint32): Entry { return this.rows.runtimeFunction(position); }
+    runtimeSource(id: InstanceId): boolean { return this.rows.runtimeSource(id); }
     entry(position: uint32): Entry { return this.rows.entries.at(new Id<Entry>(position)); }
     alias(position: uint32): ExportedAlias { return this.rows.aliases.at(new Id<ExportedAlias>(position)); }
     instance(id: Id<InstanceKey>): borrow<Instance, this> { return this.rows.instances.at(id); }

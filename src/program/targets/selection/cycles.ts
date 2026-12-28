@@ -1,7 +1,9 @@
+import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { Graph } from "../../../base/order/graph.js";
-import { type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
+import type { InstanceKey } from "../../../core/storage/key.js";
+import { type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { ProviderPlan, ProviderUse } from "./providers.js";
 
@@ -53,7 +55,7 @@ export class Paths {
         this.refused = use;
     }
 
-    issue(plan: ProviderPlan, rows: uint32, contracts: uint32): ProviderIssue | null {
+    issue(plan: ProviderPlan, rows: uint32): ProviderIssue | null {
         const failure = this.failure;
         const refused = this.refused;
         if (failure !== null && refused !== null) {
@@ -68,7 +70,7 @@ export class Paths {
             const edge = rowAt(this.dependencies, i - 1);
             graph.connect(edge.from, edge.to);
         }
-        let walk = new Walk(contracts);
+        let walk = new Walk(plan.count());
         for (let i: uint32 = 0; i < rowCount(this.dependencies); i += 1) {
             const edge = rowAt(this.dependencies, i);
             const use = edge.use;
@@ -83,6 +85,7 @@ export class Paths {
 // Part 24 §2. Frames for ordinary helpers carry the same contract as
 // their parent. Only entering a runtime provision extends the active path.
 class Walk {
+    private identities: PairIndex;
     private active: Uint32Vector;
     private complete: Uint32Vector;
     private visited: PairIndex;
@@ -91,12 +94,21 @@ class Walk {
     private depth: Uint32Vector;
 
     constructor(contracts: uint32) {
+        this.identities = new PairIndex();
         this.active = zeros(contracts);
         this.complete = zeros(contracts);
         this.visited = new PairIndex();
         this.path = new Uint32Vector(contracts);
         this.edges = new Uint32Vector(0xffff_ffff);
         this.depth = new Uint32Vector(contracts);
+    }
+
+    // A source and an external may have the same row number. Repeated uses
+    // of the same contract share the first use as their graph identity.
+    private key(this: mut<Walk>, plan: ProviderPlan, use: uint32): uint32 {
+        const contract = plan.at(use).contract;
+        if (is<Id<InstanceKey>>(contract)) return this.identities.insert(contract.position, 1, use) ?? use;
+        return this.identities.insert(contract.position, 0, use) ?? use;
     }
 
     private cycle(plan: ProviderPlan, first: uint32, closing: uint32): ProviderIssue {
@@ -120,10 +132,12 @@ class Walk {
 
     visit(this: mut<Walk>, plan: ProviderPlan, graph: Graph, dependencies: List<Dependency>,
         root: uint32, to: uint32): ProviderIssue | null {
-        this.enter(graph, plan.at(root).contract.position, root, to);
+        const firstOwner = this.key(plan, root);
+        this.enter(graph, firstOwner, root, to);
         while (this.edges.count() !== 0) {
             const top = this.path.count() - 1;
-            const owner = plan.at(this.path.at(top)).contract.position;
+            const parent = this.path.at(top);
+            const owner = this.key(plan, parent);
             const cursor = this.edges.pop();
             if (cursor === 0) {
                 if (this.depth.at(top) === this.edges.count()) {
@@ -139,7 +153,7 @@ class Walk {
             const use = rowAt(dependencies, rowCount(dependencies) - cursor).use;
             if (use === null) this.follow(graph, owner, target);
             else {
-                const contract = plan.at(use).contract.position;
+                const contract = this.key(plan, use);
                 const first = this.active.at(contract);
                 if (first !== 0) return this.cycle(plan, first - 1, use);
                 this.enter(graph, contract, use, target);

@@ -130,7 +130,7 @@ A record lists its components. A bar separates alternatives. Brackets enclose a 
     Code         = ([Instance], [Closure], [Delivery], [External])
     Instance     = (origin, module, name, application, form, signature, code: Verified)
     Closure      = (origin, owner, form, signature, code: Verified)
-    Interface    = ([Entry], main: Id<Instance>?, [ExportedAlias], [Attribute], Kernels)
+    Interface    = ([Entry], main: Id<Instance>?, [ExportedAlias], [Attribute], Kernels, runtime: [Entry])
     Kernels      = (hosts: [KernelInstance], devices: [KernelInstance], inputs, exclusive,
                     [FixedFunction], [KernelBinding], [KernelLaunch])
     Sites        = (names, declaration origins, operation origins, source positions)
@@ -150,6 +150,7 @@ A record lists its components. A bar separates alternatives. Brackets enclose a 
 
 - Body uses `row`, `slot`, `place`, `step`, `taken`, `member`, `capture`, `element`. The first gives the operation row. Use `slotCount`, `operationCount`, `scopeCount`, `loopCount` and `placeCount` for their extents.
 - Verified uses `block`, `start`, `route`, `action`, `release`, `remaining`, `replacement`, `flag`, `change`, `exit`, `proof`, `closing`, `waiting`, `support`, `livePlace`, `frameRow`, `delivery`, `use`, `prefixRow`, `source`. Append `Count` to each of these names for the table size. For example, `startCount()` includes FailedEnd starts and `frameRowCount()` counts frames. The `frame(start)` and `prefix(write)` queries have their separate meanings in section 6.
+- `runtimeFunctions()` and `runtimeFunction(position)` give the separate list of checked private functions. Each row uses the same module, export spelling, instance and origin as an entry. `runtimeSource(instance)` tests membership by instance identity. These functions are candidates for [part 24](../24-native-targets.md#runtime-providers), never choices of a library caller.
 - Program uses `instance`, `closure`, `external`, `delivery`, `module`, `constant`, `value`, `component`, `input`, `field`, `requirement`, `part`. `entry(position)` and `alias(position)` follow declaration order. Plural table queries in section 7 give counts for indexing. `name(id)` on Program gives a declaration name. A written slot name is part of the slot row.
 
 Use these productions by reference, without a second inventory of their fields.

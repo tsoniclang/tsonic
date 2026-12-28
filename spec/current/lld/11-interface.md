@@ -53,6 +53,7 @@ Check numbers from outside once in `project/input` and `project/descriptions` be
         limits: InputLimits;
         inputs: List<SourceInput>;
         roots: List<ModuleKey>;
+        providers: List<ModuleKey>;      // private source modules for generated uses
         mappings: List<Route>;
         restrictions: List<ModuleKey>;   // modules for this target only
         refusals: List<Refusal>;         // answerMissing, answerUnknown and answerSeveral
@@ -90,9 +91,10 @@ Keys of roots and mappings are texts, not positions, because a root that is miss
 | `addModule(project, instance, module, bytes)` | adds a module. All three paths start as the name of the module. |
 | `nameModule(project, logical, physical, diagnostic)` | name the last module for lookup, relative imports and display, in that order. Check these labels in this order before the bytes. |
 | `addRoot(project, instance, module)` | adds a root. An application has exactly one. |
+| `addProvider(project, instance, module)` | requests checked functions from a private source module for [part 24](24-native-targets.md#runtime-providers). It adds no application or library entry. |
 | `mapModule(project, owner, specifier, instance, module)` | adds a mapping |
 
-The first question fixes the roots and limits. Name a module before the next question. A late change to roots or limits gives IN10 for that group. The functions that describe a library are in the section on parts 13 and 14.
+The first question fixes roots, provider modules and limits. Apply the root key, presence, uniqueness and deadline checks to provider modules together with roots. A module cannot have both roles. Count only public roots for the application and library entry rules. Name a module before the next question. A late change to roots or limits gives IN10 for that group. The functions that describe a library are in the section on parts 13 and 14.
 
 "The last" lets a caller write a project from top to bottom. A call without such a row, for example `declareItem` before `describeModule`, is an error of the caller and throws. A function of `index` is one row of data and has an input for each column, at most eight. Every other function of the compiler has at most five.
 
@@ -162,7 +164,7 @@ The functions with which a caller answers the collecting stage and describes a l
 
 | Function | Meaning |
 | --- | --- |
-| `createProject`, `addModule`, `nameModule`, `addRoot`, `mapModule` | as in section 3. The compiler does not get the name of the target: only the caller writes messages, and it knows the name. |
+| `createProject`, `addModule`, `nameModule`, `addRoot`, `addProvider`, `mapModule` | as in section 3. The compiler does not get the name of the target: only the caller writes messages, and it knows the name. |
 | `addForm(project, instance, module, bytes)` | the file for all targets, when the file of the target is in force. Only its headers are used (part 13, section 4). It has a key of its own, like every file. `nameModule` gives its paths. Its logical path is that of the file in force, which has to be added before or in the same round. |
 | `restrictModule(project, instance, module)` | the module exists for this target only (LINK09) |
 | `useAmbient(project, instance, specifier, path, start, end)` | one entry of `ambient` of a package, a name of a library. `path`, `start` and `end` say where it stands in `tsonic.json`, for messages. No module of the package has the name `path`. |

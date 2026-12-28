@@ -33,10 +33,12 @@ import type { Demand } from "./demand.js";
 export class Roots {
     readonly application: boolean;
     readonly positions: borrow<Uint32Vector, positions>;
+    readonly providers: borrow<Uint32Vector, providers>;
 
-    constructor(application: boolean, positions: Uint32Vector) {
+    constructor(application: boolean, positions: Uint32Vector, providers: Uint32Vector) {
         this.application = application;
         this.positions = positions;
+        this.providers = providers;
     }
 }
 
@@ -183,11 +185,11 @@ export function publishLayouts(bindings: Bindings, headers: mut<Headers>, rows: 
 }
 
 // The symbol table already accounts for re-exports and aliases. Consider each spelling once per root.
-export function library(bindings: Bindings, headers: mut<Headers>, roots: Roots, demand: mut<Demand>, reports: mut<Reports>): Arena<Entry> | null {
+export function reserveExports(bindings: Bindings, headers: mut<Headers>, positions: Uint32Vector, demand: mut<Demand>, reports: mut<Reports>): Arena<Entry> | null {
     let entries = new Arena<Entry>();
     const syntax = bindings.syntax();
-    for (let i: uint32 = 0; i < roots.positions.count(); i += 1) {
-        const file = syntax.file(roots.positions.at(i));
+    for (let i: uint32 = 0; i < positions.count(); i += 1) {
+        const file = syntax.file(positions.at(i));
         const root = new Id<ModuleKey>(file.position);
         const count = file.parsed.rows.words.count();
         if (!reports.admitWork(chargeSelection, count, syntax.span(file.root()))) return null;

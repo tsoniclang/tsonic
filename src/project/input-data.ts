@@ -174,6 +174,7 @@ export class ProjectInput {
     limits: InputLimits;
     inputs: List<SourceInput>;
     roots: List<ModuleKey>;
+    providers: List<ModuleKey>;
     mappings: List<Route>;
     restrictions: List<ModuleKey>;
     refusals: List<Refusal>;
@@ -194,6 +195,7 @@ export class ProjectInput {
         this.limits = new InputLimits();
         this.inputs = createList<SourceInput>();
         this.roots = createList<ModuleKey>();
+        this.providers = createList<ModuleKey>();
         this.mappings = createList<Route>();
         this.restrictions = createList<ModuleKey>();
         this.refusals = createList<Refusal>();
@@ -233,6 +235,12 @@ export class ProjectInput {
         this.fixed("root");
         this.source("root");
         appendRow(this.roots, key);
+    }
+
+    provider(this: mut<ProjectInput>, key: ModuleKey): void {
+        this.fixed("root");
+        this.source("root");
+        appendRow(this.providers, key);
     }
 
     limit(this: mut<ProjectInput>): mut<InputLimits, this> {

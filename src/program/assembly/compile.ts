@@ -24,7 +24,7 @@ import { checkConstructors } from "../../typing/inputs/construction.js";
 import { preparePrimitives } from "../../typing/context/context.js";
 import { Demand, demandCode } from "../applications/demand.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
-import { aliasesOf, application, library, publishLayouts, type Roots } from "../applications/entries.js";
+import { aliasesOf, application, publishLayouts, reserveExports, type Roots } from "../applications/entries.js";
 import { Intact } from "../rows/intact.js";
 import { Evaluations } from "../evaluation/outcomes.js";
 import { Made } from "../rows/made.js";
@@ -124,12 +124,17 @@ function build(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, roots: Roots, r
         for (let i: uint32 = 0; i < roots.positions.count(); i += 1) {
             rows.addLibraryRoot(new Id<ModuleKey>(bindings.syntax().file(roots.positions.at(i)).position));
         }
-        const entries = library(bindings, headers, roots, demand, reports);
+        const entries = reserveExports(bindings, headers, roots.positions, demand, reports);
         if (entries === null) return move(bodies);
         rows.entries = move(entries);
         rows.aliases = aliasesOf(bindings, headers, roots);
     }
     if (reports.stopped() || reports.hasErrors()) return move(bodies);
+    if (roots.providers.count() !== 0) {
+        const functions = reserveExports(bindings, headers, roots.providers, demand, reports);
+        if (functions === null) return move(bodies);
+        rows.setRuntime(move(functions));
+    }
     if (!constants.finish(demand, headers, bodies, rows, reports)) return move(bodies);
     const places = made.places();
     demand.answers.made = move(made);

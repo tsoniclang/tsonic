@@ -18,6 +18,21 @@ export class Entry {
     }
 }
 
+// Only the backend can ask for a private module. Collection fills its resolved identity.
+export class Provider {
+    readonly wrapper: string;
+    readonly specifier: string;
+    instance: string;
+    module: string;
+
+    constructor(wrapper: string, specifier: string) {
+        this.wrapper = wrapper;
+        this.specifier = specifier;
+        this.instance = "";
+        this.module = "";
+    }
+}
+
 export class Plan implements Entries {
     readonly folder: string;
     // The folder of the sources, from the package.
@@ -26,6 +41,7 @@ export class Plan implements Entries {
     readonly output: string;
     readonly test: boolean;
     entries: Entry[];
+    providers: Provider[];
     // The places of entries whose path is no module in the folder of the sources. The command refuses them.
     strays: Span[];
     private natives: Map<string, string>;
@@ -36,6 +52,7 @@ export class Plan implements Entries {
         this.source = source;
         this.output = output;
         this.entries = [];
+        this.providers = [];
         this.strays = [];
         this.natives = new Map<string, string>();
     }
@@ -45,6 +62,13 @@ export class Plan implements Entries {
         const module = moduleIn(this.source, path.text);
         if (module === null) this.strays.add(path.at);
         else this.entries.add(new Entry(module, path.at, name));
+    }
+
+    provider(this: mut<Plan>, wrapper: string, specifier: string): void {
+        for (const row of this.providers) {
+            if (row.wrapper === wrapper && row.specifier === specifier) return;
+        }
+        this.providers.add(new Provider(wrapper, specifier));
     }
 
     // `pattern` has `{path}` for the path of a module without its ending.

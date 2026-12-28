@@ -24,7 +24,7 @@ export function stageBackend(folder, target, version) {
     const optionalDependencies = Object.fromEntries(hosts.map(host => [data.name + "-" + suffix(host), version]));
     mkdirSync(folder);
     for (const name of ["program.mjs", "LICENSE"]) copyFileSync(join(import.meta.dirname, name), join(folder, name));
-    const dependencies = { "@tsonic/common": version };
+    const dependencies = { "@tsonic/common": version, ["@tsonic/platform-" + target]: version };
     write(folder, { ...data, type: "module", exports: "./program.mjs", files: ["program.mjs"], dependencies, optionalDependencies });
 }
 
@@ -237,7 +237,7 @@ export function checkLibrary(path, manifest, settings, version) {
     const supplied = runtimePackages.includes(manifest.name);
     if (supplied) {
         const common = name === "common";
-        if (!common) assert.equal(settings.name, "platform:");
+        assert.equal(settings.name, common ? "common:" : "platform:");
         const expected = common ? [...targets.keys()] : [name.slice("platform-".length)];
         const given = Array.isArray(settings.targets) ? settings.targets : Object.keys(settings.targets);
         assert.deepEqual(given.toSorted(), expected.sort(), path);
@@ -250,9 +250,18 @@ export function checkLibrary(path, manifest, settings, version) {
             assert.equal(pin, version, dep);
         }
     }
-    if (provider?.[2] === "native") assert.equal(manifest.dependencies?.["@tsonic/common"], version, path);
-    if (name === "common") {
-        for (const supplier of runtimePackages.slice(1)) assert.equal(manifest.dependencies?.[supplier], version, supplier);
+    if (supplied) {
+        const required = name === "common" ? {} : { "@tsonic/common": version };
+        assert.deepEqual(manifest.dependencies ?? {}, required, path);
+        assert.deepEqual(manifest.peerDependencies ?? {}, {}, path);
+        assert.deepEqual(manifest.optionalDependencies ?? {}, {}, path);
+    }
+    if (provider?.[2] === "native") {
+        assert.equal(manifest.dependencies?.["@tsonic/common"], version, path);
+        for (const key of targets.keys()) {
+            const supplier = "@tsonic/platform-" + key;
+            assert.equal(manifest.dependencies?.[supplier], key === "js" ? undefined : version, path + " " + supplier);
+        }
     }
     for (const field of ["bundledDependencies", "bundleDependencies", "overrides", "workspaces"]) {
         assert.ok(!Object.hasOwn(manifest, field), path + " declares " + field);
@@ -267,7 +276,8 @@ export function checkLibrary(path, manifest, settings, version) {
 
 export function libraries(keys) {
     const providers = new Set([...keys].map(providerSuffix));
-    return runtimePackages.map(name => "libs/" + name.slice("@tsonic/".length))
+    const bindings = [...targets.keys()].filter(key => providers.has(providerSuffix(key)));
+    return ["libs/common", ...bindings.map(key => "libs/platform-" + key)]
         .concat([...providers].flatMap(suffix => ["libs/node-" + suffix, "libs/globals-" + suffix]))
         .concat("libs/json", "libs/simd", "libs/gpu", "libs/memory", "libs/pointers");
 }

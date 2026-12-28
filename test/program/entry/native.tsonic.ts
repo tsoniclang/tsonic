@@ -331,6 +331,30 @@ export function sourceProvider(program: Program, run: uint32, helper: uint32, cy
     return "Selected";
 }
 
+export function privateProvider(program: Program, cycle: boolean): string {
+    const main = program.main;
+    if (main === null || program.entries() !== 0 || program.runtimeFunctions() !== 2) return "Wrong roots";
+    const first = program.runtimeFunction(0);
+    const second = program.runtimeFunction(1);
+    const factory = first.name === "make" ? first : second;
+    const unused = first.name === "make" ? second : first;
+    if (program.module(factory.root).packageInstance !== "private" || program.runtimeSource(main)) return "Wrong identity";
+    const source = factory.instance;
+    const at = program.instance(main).code.nextReached(0);
+    const nested = program.instance(source).code.nextReached(0);
+    if (at === null || nested === null) return "Missing operation";
+    let providers = new Providers();
+    const request = providers.operation(main.position, at, source);
+    if (cycle) providers.operation(source.position, nested, source);
+    const result = selectWithProviders(program, createList<Choice>(), providers);
+    if (is<ProviderIssue>(result)) return result.reason;
+    if (is<SelectionIssue>(result)) return result.reason;
+    if (!result.index.body(source.position) || result.index.body(unused.instance.position)) return "Wrong demand";
+    const use = result.providers.get(request);
+    if (use === null || use.source === null || !use.source.same(source)) return "Missing source";
+    return program.classLayout(program.instance(source).signature.result) === null ? "Missing layout" : "Selected";
+}
+
 export function chainLength(program: Program, body: uint32, delayed: boolean): uint32 {
     const code: borrow<Verified> = new BodyList(program).code(program, body);
     const placement = nesting(code, delayed ? late : ordered);

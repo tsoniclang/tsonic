@@ -139,6 +139,35 @@ test("source provisions add checked recursive code without publishing another en
     assert.equal(api.sourceProvider(program, run, run, false), "Incompatible");
 });
 
+test("a private source factory supplies the checked layout without publishing another entry", () => {
+    const project = api.createProject(true);
+    api.limitSource(project, 10, 1000000, 100000, 100);
+    api.limitAnalysis(project, 128, 100000000, 1000);
+    api.limitEvaluation(project, 10000, 128, 100000);
+    api.addModule(project, "app", "main.ts", Buffer.from(`
+        function make(): int32 { return 42; }
+        export function main(): void { make(); }
+    `));
+    api.addModule(project, "private", "factory.ts", Buffer.from(`
+        import { RecordValue } from "./record.js";
+        export function make(text: string): RecordValue { return new RecordValue(text); }
+        export function unused(): int32 { return 0; }
+    `));
+    api.addModule(project, "private", "record.ts", Buffer.from(`
+        export class RecordValue {
+            readonly text: string;
+            constructor(text: string) { this.text = text; }
+        }
+    `));
+    api.addProvider(project, "private", "factory.ts");
+    api.addRoot(project, "app", "main.ts");
+    const result = api.checkSource(project);
+    assert.ok(result.program, JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
+    assert.deepEqual(api.programEntries(result.program), []);
+    assert.equal(api.privateProvider(result.program, false), "Selected");
+    assert.equal(api.privateProvider(result.program, true), "Cycle");
+});
+
 test("ordered choices keep one observation, distinct values and the original default", () => {
     const program = compile(`
         function side(x: int32): int32 { return x; }

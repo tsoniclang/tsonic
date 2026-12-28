@@ -81,6 +81,7 @@ For CONST04 the reason after the sentence is the message of the error. Show an e
 | FILE02 | a library for several targets has a Tsonic source file for just one of them (P6) |
 | FILE03 | all sources together have more than 64 MiB |
 | FILE04 | the output cannot be written to its place (section 7) |
+| FILE05 | a private provider required by the installed backend cannot be resolved (section 6) |
 
 A wrong `tsonic.json` of an installed library has the same codes, with the path of that file.
 
@@ -142,7 +143,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `project/question` | the package's library status, open names, members and reached library folders | deciding whether the package has an entry, the answer |
 | `project/answer` | the calls of the frontend for an answer of the target, the alternatives of an omission | reading a library |
 | `project/rules` | the fields of a rules file, and the calls of the frontend for them | whether a rule fits its declaration |
-| `project/plan` | the folders, the functions for other callers, the place of a native file | whether that file is there |
+| `project/plan` | the folders, the functions for other callers, private provider requests, the place of a native file | whether that file is there |
 | `output/place` | the line and the column of an offset in a text | sources of the frontend, which knows them itself |
 | `output/finding` | code, path, place and sentence of a finding | the findings of the frontend |
 | `output/messages` | the sentence for each code of the frontend | codes of the command and of targets |
@@ -243,6 +244,8 @@ If a prerequisite for the entire question is missing, `describe` calls `answer.r
 
 `Plan` has the folder of the package, the folder of the output, the entries, each with its logical module, and where the native file of a module is: `plan.native(instance, module)`. The pattern `native` belongs to the command and the ending to the target. Whether the file is there and has the function is a question for `emit`, because only the target can read it.
 
+A target can request a private module with `plan.provider(wrapper, specifier)` in `configure`. Give the installed backend package name and the import as written from that package. For example the Mojo wrapper can ask for `common:failure`. In `emit`, `plan.providers` records the resolved `instance` and logical `module` of each request. Match these against the module of the private export in [part 24](24-native-targets.md#runtime-providers). Keep these requests out of the application's settings, entry choices and visible dependencies.
+
 `Output` takes the result: `text(path, content)`, `bytes(path, content)`, `copy(path, from)` for a file that belongs to the backend, `link(path, instance)`, `uses(path)` for a file that the target has read (section 7), `next(line)`, and for what cannot be built `refuse(code, sentence)` and `refuseAt(instance, module, start, code, sentence)`. A following `relate(start)` gives the related offset in the same source for that refusal. Report it with the existing related place of the finding. A path is relative, with `/`, stays inside of the folder and comes once. Anything else is a defect of the target and ends with exit code 3. If the target refuses something, nothing is written, also if it has given files before.
 
 **A link to native files.** `output.link(path, instance)` makes a link at `path` to the folder that contains all native files of a package: the part of the pattern `native` before `{path}`, in the folder of the sources. The target names the package and not the folder, so a link cannot lead anywhere else. Nothing can have a path below a link. The link is relative, and the command compares where it leads before the output is replaced. Without links two packages with a module `views/render` could not be told apart by a compiler that looks for modules in folders, as the one for Mojo does: with an include path for each package both would be `views.render`. With the link, the first part of the name is the package, and the files stay in place (B2).
@@ -256,6 +259,8 @@ A target supplies files, findings and next steps through `Output`. The command a
 - A type reader can execute package code ([part 14](14-descriptions.md)). Preserve the old output on failure. Pass a tool's original diagnostics through once, including file, line and column. If streams cannot be inherited, carry the diagnostics in a shared tool failure result. An invalid project gives exit 1. Failure to start the tool gives exit 3. Neither is a compiler defect.
 
 ## 6. Collecting
+
+Before the first question, resolve each requested wrapper as the launcher does from the project. Protect its link and real folder from replacement by the output. Resolve the specifier from the wrapper's direct installed dependencies with the same target, name, path and internal access rules as a source import. Share the package and source tables with ordinary imports. A missing wrapper or unresolved private import is FILE05. Keep a refusal from the library reader if one was given. Add the module and its form once, and use [`addProvider`](11-interface.md#3-input) instead of adding an application import or entry. Its ordinary imports participate in every following round.
 
 The package of the command is the instance `project`. One round answers every open row of `wantedModules` in order:
 
@@ -504,16 +509,22 @@ the editor paths of a new project. Include bindings for both hosts.
 Pack JSON, SIMD, GPU, memory and pointers separately. GPU imports SIMD. A package can
 supply different targets, as in [part 30](target-access/30-memory.md).
 
-Each backend wrapper and both native providers depend on `@tsonic/common`.
-Common depends on `@tsonic/platform-js`, `@tsonic/platform-csharp`,
-`@tsonic/platform-rust` and `@tsonic/platform-mojo`. Each supplies `platform:`
-for exactly its own target. Pin every edge to the same exact release. Install
-these five packages transitively. The application neither names nor imports
-them. Share one installed instance for each name in the build. Separate
-bundles give different real paths and therefore different module identities
-under part 13. Refuse mismatched versions or split instances before emission.
-Verify each resolution from its importing package in the installation trial,
-including common reached through both the wrapper and the native libraries.
+Keep `@tsonic/common` free of package dependencies. Ship its Tsonic source and
+settings. The contract tables stay in the repository. Each of
+`@tsonic/platform-js`, `@tsonic/platform-csharp`, `@tsonic/platform-rust` and
+`@tsonic/platform-mojo` depends on common and supplies `platform:` for one
+target. Each backend wrapper depends directly on common and its own platform.
+Both native public providers depend directly on common and the three native
+suppliers for their `platform:` imports. Common requests platform operations
+by [typed provision](24-native-targets.md#runtime-providers) only.
+
+Pin each edge to the exact release. Install the private packages transitively.
+The application neither names nor imports them. A single-target installation
+includes the suppliers required by its wrapper and its public provider family.
+Share one real path per package under part 13. Refuse mismatched versions
+or split instances before emission. Check each importer's resolution in the
+installation trial, including common through the wrappers, platforms and
+native libraries, and the platforms through both direct paths.
 
 The [build toolchain](10-self-build.md#native-commands) determines the native
 dependencies of a compiler. Both the JavaScript and Mojo commands are built
@@ -522,7 +533,7 @@ command uses Cargo. Neither links the Mojo runtime.
 
 Follow the [installed dependencies](13-modules.md#6-finding-a-library-name) when ordering
 the release. Prepare both native packages before their wrapper. The Rust
-libraries use the runtime crate in that wrapper. Release SIMD before GPU and the platform bindings before common. Release common before the backend wrappers and native providers.
+libraries use the runtime crate in that wrapper. Release SIMD before GPU, common before the platform bindings, and those bindings before the backend wrappers and native providers.
 Use the selected target's links and assets. No compiler package, test installation
 or new project depends on external Node type declarations.
 Release the launcher last so every documented target can be installed.

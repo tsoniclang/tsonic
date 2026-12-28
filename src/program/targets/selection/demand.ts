@@ -190,7 +190,9 @@ export class Discovery {
             const marked = this.plan.record(use);
             const source = use.source;
             if (source === null) {
-                const to = this.enter(use.contract, host, at);
+                const contract = use.contract;
+                if (!is<Id<ExternalKey>>(contract)) throw new Error("Missing selected runtime source");
+                const to = this.enter(contract, host, at);
                 this.paths.add(to, marked);
             } else this.provision(context, source, at, marked);
         }

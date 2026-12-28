@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
-import { executable, installed, machine, run, runtimeDependency, targets } from "./program.mjs";
+import { executable, installed, machine, run, runtimeFor, targets } from "./program.mjs";
 import { configured } from "./settings.mjs";
 
 const help = `Usage: tsonic new [target] [--library NAME]
@@ -61,8 +61,7 @@ async function main(args) {
             throw new Error("Target " + key + " requires " + name + ". Run npm install --save-dev " + name + ".");
         }
         const path = executable(located, host);
-        common = runtimeDependency(located, "@tsonic/common", common);
-        runtimeDependency(common, "@tsonic/platform-" + key);
+        common = runtimeFor(located, key, common);
         return path;
     });
     await run(paths, args);

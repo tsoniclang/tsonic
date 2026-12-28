@@ -28,6 +28,7 @@ export class Passed implements ImplicitlyCopyable {
 // of their keys.
 export class Closure {
     roots: Uint32Vector;
+    providers: Uint32Vector;
     ambients: Ambients;
     private rows: List<List<ModuleTarget>>;
     // For each file, what its headers use. Null for a module of the program.
@@ -39,6 +40,7 @@ export class Closure {
 
     constructor() {
         this.roots = new Uint32Vector(0xffff_ffff);
+        this.providers = new Uint32Vector(0xffff_ffff);
         this.ambients = new Ambients();
         this.rows = createList<List<ModuleTarget>>();
         this.outlines = createList<Outline | null>();

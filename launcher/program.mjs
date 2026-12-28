@@ -63,6 +63,14 @@ export function runtimeDependency(owner, name, previous) {
     return dependency;
 }
 
+// Check both paths even for a single backend. The platform may resolve its own copy.
+export function runtimeFor(backend, key, previous) {
+    const common = runtimeDependency(backend, "@tsonic/common", previous);
+    const platform = runtimeDependency(backend, "@tsonic/platform-" + key);
+    runtimeDependency(platform, "@tsonic/common", common);
+    return common;
+}
+
 export function executable(backend, host) {
     const { data, folder } = backend;
     const name = data.name + "-" + suffix(host);
@@ -119,7 +127,11 @@ export async function run(programs, args) {
 if (import.meta.main) {
     try {
         const folder = import.meta.dirname;
-        const path = executable({ folder, data: manifest(folder) }, machine());
+        const backend = { folder, data: manifest(folder) };
+        const key = [...targets.keys()].find(key => targets.get(key) === backend.data.name);
+        if (!key) throw new Error("Unknown backend " + backend.data.name + ".");
+        const path = executable(backend, machine());
+        runtimeFor(backend, key);
         await run([path], process.argv.slice(2));
     } catch (error) {
         console.error(error.message);
