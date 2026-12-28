@@ -24,6 +24,23 @@ Use the pinned matching globals provider from the Node package. A native provide
 
 The node:readline Interface returns a Task from question. A single answer uses a Task where the callback would only return that answer. Preserve subscriptions that own repeated delivery, a distinct cancellation path or an earlier lifetime boundary. Keep the existing thread, worker and message transfer contracts. Keep the synchronous operation where suspension changes the caller's contract. Replacements apply to the JavaScript and native providers, scope lists, client programs and their expected results together.
 
+### Shared module programs
+
+Keep one entry per public js: and node: module in
+[test/modules/features.json](../test/modules/features.json). Use the
+same entry, expected result and timeout fields as the feature contracts.
+Stage the entry as src/main.ts in an isolated project with its target's
+matching pair of providers. Run the program with that project as its
+working directory. A check fails by throwing or exceeding the deadline.
+
+Use the names of the public inventory at their owning module. Include
+member uses on the declared receiver. Carry checks along when a name
+moves. Combine identical checks once. A language operation such as
+copy or conversion to bytes needs no compatibility module. Never
+exercise a removed name. Keep executable assertions separate from
+compile-time uses of operations that would terminate the process,
+require an external peer or alter the host.
+
 ### Construction and handles
 
 A caller constructs WaitSet, NativeSession and NativePort directly. The wait set owns change, sleep, wake and close. Use its methods on that same owner. A named entry for checked failure construction is internal to the command. The writer selects the function and its report layout together.
