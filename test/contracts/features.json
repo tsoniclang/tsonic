@@ -188,5 +188,109 @@
         "expect": "pass",
         "timeoutMs": 15000,
         "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/not-sendable.ts",
+        "expect": "SEND01",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "threads/channel-local-only.ts",
+        "expect": "SEND01",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "threads/slot-local-only.ts",
+        "expect": "SEND01",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "threads/condition-loan.ts",
+        "expect": "LOAN02",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/pool.ts",
+        "expect": "SEND01",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/scope.ts",
+        "expect": "SEND01",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/share.ts",
+        "expect": "SEND01",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/shape.ts",
+        "expect": "SEND01",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/mobile.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "refusals/field.ts",
+        "expect": "CAP03",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/external.ts",
+        "expect": "CAP03",
+        "timeoutMs": 15000,
+        "hint": "Write implements Unsafe<Sendable> for a native guarantee."
+    },
+    {
+        "entry": "refusals/claims.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/guard.ts",
+        "expect": "SUSPEND03",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/loan.ts",
+        "expect": "ATTR02",
+        "timeoutMs": 15000,
+        "files": {
+            "all": {
+                "headers.ts": "values/headers.ts"
+            }
+        }
+    },
+    {
+        "entry": "refusals/record.ts",
+        "expect": "ATTR02",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/atomic.ts",
+        "expect": "RESOURCE01",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/fence.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "refusals/group.ts",
+        "expect": "ORIGIN02",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/job.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
     }
 ]
