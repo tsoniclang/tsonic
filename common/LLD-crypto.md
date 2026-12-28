@@ -151,3 +151,16 @@ re-export to the named platform module in every specified target.
 An unused import or re-export alone never establishes demand.
 Node obtains random bytes directly from its owner in each JavaScript
 provider. Other targets call the existing common system byte source.
+
+### 7.1. Mojo comparison evidence
+
+On Linux x86-64 with Mojo 1.3.0 (421b1046) and `-O3`, call
+`timingSafeEqual` with the bytes of two command line arguments.
+In the optimized entry point the loop reads both bytes, applies XOR,
+increments the index, and ORs the difference into the accumulator.
+Its only branch compares the index with the length. The code stores
+the accumulator for `keep` and tests it for zero after that loop.
+Equal inputs succeed. Changing either the first or the last byte
+returns false. Different lengths raise the length error before the
+loop. These observations apply to this build only. There is no
+constant-time guarantee.
