@@ -508,3 +508,7 @@ Own only unfinished bytes between calls. On malformed input consume the invalid 
 #### Buffer and text length limits
 
 The largest list count and text length are the maximum uint32 value, 4294967295. Keep the two named limits in common:buffer. Expose the list limit as uint64 to node:buffer and the text limit as uint32. Validate a concatenated length once in the wider type before conversion. These values describe representability. Allocation can fail earlier. No runtime query or platform registration.
+
+### Demand for a method of a platform type
+
+A contract method uses Type.method and a receiver with its actual platform type, access and escape fact. Point demand to #LocalType.method where LocalType is the named import, including its local alias. Identify a field annotated with that exact type in its own class and an actual this.field.method(...) call there, or a typed parameter and its method call in the declaring routine. Match the operation, module and receiver. An unrelated property of the same spelling, an uncalled reference, a declaration or a type from another module proves nothing. Never borrow evidence from a different class or routine. The selected target supplies methods on the exported class.
