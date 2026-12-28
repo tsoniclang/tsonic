@@ -335,7 +335,7 @@ export class Writer {
             condition = operand(tree, this.frame, program, code, branch.test);
             if (condition === null) return null;
             const test = tree.expressions.at(condition);
-            if (prepare.count() === 0 && is<Literal>(test) && test.type.name === "bool" && test.low !== 0) condition = null;
+            if (prepare.count() === 0 && is<Literal>(test) && test.type.name === "bool" && test.bits.word3 !== 0) condition = null;
             const left = this.rows(tree, op.body, 1, op.body.count, first);
             if (left !== null) return left;
         } else {

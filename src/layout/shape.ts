@@ -1,4 +1,4 @@
-import { type NumericDomain, domainInt8, domainInt16, domainInt32, domainInt64, domainUInt8, domainUInt16, domainUInt32, domainUInt64, domainFloat16, domainBFloat16, domainFloat32, domainFloat64 } from "@names/declarations/standard";
+import { type NumericDomain, domainInt8, domainInt16, domainInt32, domainInt64, domainInt128, domainUInt8, domainUInt16, domainUInt32, domainUInt64, domainUInt128, domainFloat16, domainBFloat16, domainFloat32, domainFloat64 } from "@names/declarations/standard";
 import { kindAbsence, kindNever, kindUnknown, kindRegExp, kindMatch, type Kind, kindPosition, kindChar, kindBoolean, kindString, kindError, kindVoid, kindIndex, kindEntry } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 
@@ -23,10 +23,12 @@ export function numericType(domain: NumericDomain): Type | null {
     if (domain.same(domainInt8)) return new Type("i8", null, null, null);
     if (domain.same(domainInt16)) return new Type("i16", null, null, null);
     if (domain.same(domainInt32)) return new Type("i32", null, null, null);
+    if (domain.same(domainInt128)) return new Type("i128", null, null, null);
     if (domain.same(domainInt64)) return new Type("i64", null, null, null);
     if (domain.same(domainUInt8)) return new Type("u8", null, null, null);
     if (domain.same(domainUInt16)) return new Type("u16", null, null, null);
     if (domain.same(domainUInt32)) return new Type("u32", null, null, null);
+    if (domain.same(domainUInt128)) return new Type("u128", null, null, null);
     if (domain.same(domainUInt64)) return new Type("u64", null, null, null);
     if (domain.same(domainFloat16)) return new Type("tsonic_runtime::F16", null, null, null);
     if (domain.same(domainBFloat16)) return new Type("tsonic_runtime::BF16", null, null, null);

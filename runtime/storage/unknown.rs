@@ -4,7 +4,7 @@ use crate::{BF16, F16, Text};
 use std::any::Any;
 use std::rc::Rc;
 
-// Keep the original integer range, including u64 above 2^53. A handle
+// Keep the original integer range, including u128 above i128::MAX. A handle
 // retains its native identity but cannot be queried by Tsonic code.
 #[derive(Clone)]
 pub struct Unknown(Value);
@@ -15,6 +15,7 @@ enum Value {
     Words(Text),
     Truth(bool),
     Integer(i128),
+    Unsigned(u128),
     Float(f64),
     Handle(Rc<dyn Any>),
 }
@@ -37,13 +38,15 @@ impl Unknown {
         if let Value::Handle(value) = &self.0 { value.downcast_ref() } else { None }
     }
 
-    fn integer(&self) -> Option<i128> {
+    fn integer<T: TryFrom<i128> + TryFrom<u128>>(&self) -> Option<T> {
         match self.0 {
-            Value::Integer(n) => Some(n),
+            Value::Integer(n) => T::try_from(n).ok(),
+            Value::Unsigned(n) => T::try_from(n).ok(),
             Value::Float(x) if x.fract() == 0.0 && x.to_bits() != (-0.0f64).to_bits() => {
-                // The saturating extremes of i128 are outside every
-                // requested integer width and fail the subsequent try_from.
-                Some(x as i128)
+                // Both positive maxima round up to the first excluded power
+                // of two in f64. Check before the saturating Rust cast.
+                if x < i128::MIN as f64 || x >= u128::MAX as f64 { return None; }
+                if x < 0.0 { T::try_from(x as i128).ok() } else { T::try_from(x as u128).ok() }
             }
             _ => None,
         }
@@ -52,7 +55,8 @@ impl Unknown {
     fn floating(&self) -> Option<f64> {
         match self.0 {
             Value::Float(x) => Some(x),
-            Value::Integer(n) if (n as f64) as i128 == n => Some(n as f64),
+            Value::Integer(n) if (n as f64) < i128::MAX as f64 && (n as f64) as i128 == n => Some(n as f64),
+            Value::Unsigned(n) if (n as f64) < u128::MAX as f64 && (n as f64) as u128 == n => Some(n as f64),
             _ => None,
         }
     }
@@ -80,12 +84,20 @@ macro_rules! integer {
 
         impl Recover for $ty {
             fn recover(value: &Unknown) -> Option<Self> {
-                Self::try_from(value.integer()?).ok()
+                value.integer()
             }
         }
     )*};
 }
-integer!(i8, i16, i32, i64, u8, u16, u32, u64);
+integer!(i8, i16, i32, i64, i128, u8, u16, u32, u64);
+
+impl From<u128> for Unknown {
+    fn from(value: u128) -> Self { Self(Value::Unsigned(value)) }
+}
+
+impl Recover for u128 {
+    fn recover(value: &Unknown) -> Option<Self> { value.integer() }
+}
 
 macro_rules! floating {
     ($ty:ty, $narrow:expr, $widen:expr) => {

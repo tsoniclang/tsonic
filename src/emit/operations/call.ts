@@ -27,7 +27,7 @@ import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { arrowPath, externalName, externalWalk } from "../../selection/names.js";
-import { Literal } from "../../tree/literal.js";
+import { smallLiteral } from "../../tree/literal.js";
 import { rustEqual } from "../../tree/operator.js";
 import { Type } from "../../tree/type.js";
 import { Cast, NarrowCode, Binary, NativeField, Rewrite, Dispatch, Indirect, Address, Builtin, type Expression, Invoke, TextValue } from "../../tree/expression.js";
@@ -44,7 +44,7 @@ function observer(tree: mut<Tree>, ending: Ending, code: Verified, row: Call, ta
     const result = row.result;
     if (result === null) return null;
     if (target.operation.same(builtStart) && frame.uses.walks.source(result) !== null) {
-        const zero = tree.expressions.add(new Literal(new Type("usize", null, null, null), 0, 0));
+        const zero = tree.expressions.add(smallLiteral(new Type("usize", null, null, null), 0));
         return new Assign(frame.name(result), zero);
     }
     if (!target.operation.same(builtFound) && !target.operation.same(builtByteCount) && !target.operation.same(builtIsEmpty)) return null;
@@ -57,7 +57,7 @@ function observer(tree: mut<Tree>, ending: Ending, code: Verified, row: Call, ta
     if (!frame.uses.measured(input.position)) return null;
     const length = tree.read(frame.name(input));
     if (target.operation.same(builtByteCount)) return new Assign(frame.name(result), length);
-    const zero = tree.expressions.add(new Literal(new Type("u32", null, null, null), 0, 0));
+    const zero = tree.expressions.add(smallLiteral(new Type("u32", null, null, null), 0));
     return new Assign(frame.name(result), tree.expressions.add(new Binary(length, rustEqual, zero)));
 }
 

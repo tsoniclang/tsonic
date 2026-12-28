@@ -50,10 +50,12 @@ export function scalar(name: string): string {
     if (name === "i8") { return "int8"; }
     if (name === "i16") { return "int16"; }
     if (name === "i32") { return "int32"; }
+    if (name === "i128") { return "int128"; }
     if (name === "i64") { return "int64"; }
     if (name === "u8") { return "uint8"; }
     if (name === "u16") { return "uint16"; }
     if (name === "u32") { return "uint32"; }
+    if (name === "u128") { return "uint128"; }
     if (name === "u64") { return "uint64"; }
     return "";
 }

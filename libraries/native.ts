@@ -48,7 +48,7 @@ function substitute(name: string, keys: string[], values: string[]): string {
 function scalarArgument(name: string): boolean {
     return name === "char" || name === "boolean" || name === "int8" || name === "uint8" ||
         name === "int16" || name === "uint16" || name === "int32" || name === "uint32" ||
-        name === "int64" || name === "uint64" || name === "float16" || name === "bfloat16" ||
+        name === "int128" || name === "uint128" || name === "int64" || name === "uint64" || name === "float16" || name === "bfloat16" ||
         name === "float32" || name === "float64";
 }
 

@@ -284,7 +284,7 @@ function constant(item: mut<Item>, forms: Forms, row: uint32): void {
     if (!suffix.isEmpty && literal.endsWith(suffix)) { literal = literal.split(suffix)[0]; }
     if (!value.error.isEmpty) { item.reason = value.error; return; }
     if (j.field(row, "is_mutable") === "true") { item.reason = "mutable static requires a native contract"; return; }
-    if (!literal.isEmpty && (int64.parse(literal) !== null || uint64.parse(literal) !== null || literal === "true" || literal === "false")) {
+    if (!literal.isEmpty && (int128.parse(literal) !== null || uint128.parse(literal) !== null || literal === "true" || literal === "false")) {
         item.text = "export const " + item.name + ": " + value.text + " = " + literal + ";";
         return;
     }

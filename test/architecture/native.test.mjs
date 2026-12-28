@@ -8,6 +8,14 @@ const shared = new URL("../test/architecture/native-files.mjs", import.meta.reso
 const { checkNativeFiles } = await import(shared.href);
 
 const approved = [
+    ["runtime/numbers/number.rs", 96, "f9fffd7faa10227e79708c6a7b94c4e6733193c151f9223630c2a73894b32254",
+        "LLD 2 §14. Core A-2536 approves checked 128-bit arithmetic and float bounds."],
+    ["runtime/numbers/number_text.rs", 340, "6163490b7fe2686fef2a244fe5ef587cf331824fbba3d58d584f1d9fefe454d4",
+        "LLD 2 §14. Core A-2536 approves direct parsing at full signed and unsigned width."],
+    ["runtime/numbers/small.rs", 176, "ac84550b11c9ebbced8b25ab722a6c0dfc70de03620e8e13b6b24639f9ebb4ac",
+        "LLD 2 §14. Core A-2536 approves one rounding from an exact unsigned magnitude."],
+    ["runtime/storage/unknown.rs", 152, "bd432ba265be0ac272d4b11d2964fd85494e43ceeb5a76fa0482f689bc921d7a",
+        "LLD 2 §14. Core A-2536 approves full unsigned values and exact numeric recovery."],
     ["runtime/lib.rs", 104, "d9ec5625cd437400367cfe9d5292532bf67b75802f1f1786bdd838bdb31b90eb",
         "LLD 2 §14. Core A-2536 approves the scoped worker module beside the mutex."],
     ["runtime/sharing/scope.rs", 79, "dc2f02e23a5e5cce2c315cba1f0eaad1fdb99260e03686e17db305bd75c36265",
@@ -38,9 +46,6 @@ const remaining = [
     ["runtime/collections/map.rs", 567, "721c0d1436ba59e3b02ea76c13c03aedb64ebd0e4ae05c4574d017a0968c6d11"],
     ["runtime/collections/slice.rs", 130, "69118889389c981c6f915e391fc9edfa2d583492a0c9974776727eac8927c3a0"],
     ["runtime/fault.rs", 138, "a8ab2d7b0e914d131535d528015b6b10367895a3a1db431c4bbcd27742aa1fb3"],
-    ["runtime/numbers/number.rs", 94, "75793a6f7275581dd7e8dd0ac369b1c2f7baf8243214cdad25ca6c85c4b304fc"],
-    ["runtime/numbers/number_text.rs", 340, "5b3be5a44c85071c80b3dd4f898c21f67b95640eac6365228f0d42b4929ca278"],
-    ["runtime/numbers/small.rs", 168, "350713701195f76a727a31ec49b1e689c4fffd380f76091557648bd14e8fde46"],
     ["runtime/sharing/atomic.rs", 47, "d2793abcb921b2a102536e60be4e95c6babc7a42cb6d1dc1d5a4423256c6e5ec"],
     ["runtime/sharing/block.rs", 67, "47500ebeaab797a59abf67f5dba5b7fbb4e74dd291e1af560deff0df6e7ff950"],
     ["runtime/sharing/count.rs", 63, "f17a5737b1976d3303892518a5a606d4f3be192a728839b56842711540a944b2"],
@@ -50,7 +55,6 @@ const remaining = [
     ["runtime/storage/guard.rs", 143, "1fbe311a5d188a76c6a828eb7f1915c892c766e4359af4d1721353e0936a5c73"],
     ["runtime/storage/place.rs", 67, "9d3f444e11b4cda15c74e163a380509e1593d3803beaf748f3379001dd9d9ff0"],
     ["runtime/storage/space.rs", 229, "7076c0e95bb5d9eb47ea3305f1c6a4f72b6286c464a5719f3d98ac6f88b033e6"],
-    ["runtime/storage/unknown.rs", 140, "490aedb53f0b9a49b224f8ecab7d3bc70141c3d6884b18d10d0f9351f00ba1d6"],
     ["runtime/text/needle.rs", 74, "9d162a04dd340aca1a413d75844c76bc25614132b6650de8c0a7b362625f9388"],
     ["runtime/text/pattern.rs", 267, "6bac89b4adc5ad5a35611b9e7de826bd5cef6475bff1b0e049102508ab48f905"],
     ["runtime/text/pattern_create.rs", 40, "20c145d026e6e67fbab78ca833514d2b596af69ec700c6e28e6700f9ee264603"],

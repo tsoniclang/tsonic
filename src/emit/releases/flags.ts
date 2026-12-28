@@ -7,7 +7,7 @@ import { type borrow, move, type mut, type uint32 } from "@platform/core";
 import type { Projection } from "@program/targets/control/releases";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, Variable } from "../../tree/expression.js";
-import { Literal } from "../../tree/literal.js";
+import { smallLiteral } from "../../tree/literal.js";
 import { Assign, Branch, Declare, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { Parameter, Type } from "../../tree/type.js";
@@ -41,7 +41,7 @@ export class Flags {
     }
 
     private set(tree: mut<Tree>, flag: FlagId, value: boolean): Id<Statement> {
-        const literal = tree.expressions.add(new Literal(new Type("bool", null, null, null), 0, value ? 1 : 0));
+        const literal = tree.expressions.add(smallLiteral(new Type("bool", null, null, null), value ? 1 : 0));
         return tree.addStatement(new Assign(this.names.at(flag.position), literal));
     }
 

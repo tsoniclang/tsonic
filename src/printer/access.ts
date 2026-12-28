@@ -147,7 +147,7 @@ export function groupedElement(out: mut<Writer>, tree: Tree, run: Run<Expression
         const index = tree.expressions.at(item.index);
         if (!is<Literal>(index)) throw new Error("Missing checked index");
         if (j !== i) out.text(", ");
-        out.text(decimal(index.low));
+        out.text(decimal(index.bits.word3));
         out.text("usize");
     }
     out.text("]).expect(\"verified disjoint indices\"); ");

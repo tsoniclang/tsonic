@@ -113,7 +113,9 @@ export function convert(tree: mut<Tree>, row: Convert, value: Id<Expression>, pl
     let source = value;
     if (small(row.from)) source = tree.expressions.add(new Method(value, "to_f64"));
     if (small(row.to)) {
-        if (!floating(row.from)) source = tree.expressions.add(new Cast(value, signedInteger(row.from) ? "i64" : "u64"));
+        if (!floating(row.from) && widthOf(row.from) < 64) {
+            source = tree.expressions.add(new Cast(value, signedInteger(row.from) ? "i64" : "u64"));
+        }
         return invoke(tree, concat(to.name, "::from"), source, null);
     }
     if (!row.fails) return tree.expressions.add(new Cast(source, to.name));

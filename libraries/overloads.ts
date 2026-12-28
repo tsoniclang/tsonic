@@ -105,8 +105,8 @@ function signature(forms: Forms, sig: uint32): InputShape[] | null {
         const input = forms.argument(parameter(j, pair));
         const text = input.text;
         const plain = text === "string" || text === "boolean" || text === "int8" || text === "int16" ||
-            text === "int32" || text === "int64" || text === "uint8" || text === "uint16" || text === "uint32" ||
-            text === "uint64" || text === "float32" || text === "float64";
+            text === "int32" || text === "int64" || text === "int128" || text === "uint8" || text === "uint16" || text === "uint32" ||
+            text === "uint64" || text === "uint128" || text === "float32" || text === "float64";
         const primitive = j.field(parameter(j, pair), "primitive");
         const number = primitive === "i128" || primitive === "u128";
         inputs.add(new InputShape(input.error.isEmpty && plain ? text : null, number ? "number" : null));

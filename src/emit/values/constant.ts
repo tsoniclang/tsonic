@@ -22,7 +22,7 @@ import { nullable } from "../../layout/union.js";
 import { fieldName, identity } from "../../layout/class.js";
 import { scalarType } from "../../layout/shape.js";
 import { type Expression, Filled, Initializer, ObjectValue, Optional, TextValue, Vector } from "../../tree/expression.js";
-import { Literal } from "../../tree/literal.js";
+import { smallLiteral, Literal } from "../../tree/literal.js";
 import type { Tree } from "../../tree/tree.js";
 
 export function constant(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expression> | null {
@@ -37,7 +37,7 @@ export function constant(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expr
     if (!is<ScalarConstant>(row)) return null;
     const type = scalarType(row.value.kind);
     if (type === null) return null;
-    return tree.expressions.add(new Literal(type, row.value.bits.high, row.value.bits.low));
+    return tree.expressions.add(new Literal(type, row.value.bits));
 }
 
 function aggregate(tree: mut<Tree>, forms: Forms, row: AggregateConstant): Id<Expression> | null {
@@ -78,7 +78,7 @@ export function zeros(tree: mut<Tree>, forms: Forms, type: TypeId, row: FilledCo
         if (!kind.numeric() && !kind.same(kindChar) && !kind.same(kindBoolean)) return null;
         const scalar = scalarType(kind);
         if (scalar === null) return null;
-        return tree.expressions.add(new Literal(scalar, 0, 0));
+        return tree.expressions.add(smallLiteral(scalar, 0));
     }
     const count = program.types.size(program.types.extent(type));
     if (count === null) return null;

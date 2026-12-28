@@ -14,7 +14,7 @@ import type { Run } from "../../tree/run.js";
 import { kindChar, kindBoolean, kindIndex, kindList, kindUnion } from "@types/domains/domains";
 import { Binding } from "../../tree/binding.js";
 import { Address, Builtin, type Expression, TextValue } from "../../tree/expression.js";
-import { Literal } from "../../tree/literal.js";
+import { smallLiteral } from "../../tree/literal.js";
 import { Assign, Evaluate, Hold, Declare, Group, Grow, PrefixArm, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { Parameter, Type } from "../../tree/type.js";
@@ -174,7 +174,7 @@ export class Prefixes {
 }
 
 function mark(tree: mut<Tree>, marker: uint32, source: uint32): Id<Statement> {
-    const value = tree.expressions.add(new Literal(new Type("u32", null, null, null), 0, source));
+    const value = tree.expressions.add(smallLiteral(new Type("u32", null, null, null), source));
     return tree.addStatement(new Assign(new Id<Binding>(marker - 2), value));
 }
 

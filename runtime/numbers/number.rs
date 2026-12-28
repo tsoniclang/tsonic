@@ -26,7 +26,7 @@ macro_rules! integer {
             pub fn from_float(value: f64, place: &'static str) -> Result<$ty, Failure> {
                 let truncated = value.trunc();
                 let low = $ty::MIN as f64;
-                let high = ($ty::MAX as u128 + 1) as f64;
+                let high = ($ty::MAX as f64) + 1.0;
                 if truncated >= low && truncated < high { Ok(truncated as $ty) }
                 else { Err(fault::conversion(place)) }
             }
@@ -67,10 +67,12 @@ integer!(u8, u8);
 integer!(u16, u16);
 integer!(u32, u32);
 integer!(u64, u64);
+integer!(u128, u128);
 integer!(i8, u8);
 integer!(i16, u16);
 integer!(i32, u32);
 integer!(i64, u64);
+integer!(i128, u128);
 
 #[cfg(test)]
 mod tests {

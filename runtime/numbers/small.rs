@@ -1,23 +1,23 @@
 #![forbid(unsafe_code)]
 
 // Round magnitude * 2^power once. Width is the number of stored fraction bits.
-fn encode(sign: u16, magnitude: u64, power: i32, width: u32) -> u16 {
+fn encode(sign: u16, magnitude: u128, power: i32, width: u32) -> u16 {
     if magnitude == 0 { return sign; }
     let bias = (1i32 << (14 - width)) - 1;
-    let exponent = 63 - magnitude.leading_zeros() as i32 + power;
+    let exponent = 127 - magnitude.leading_zeros() as i32 + power;
     let infinity = 0x8000 - (1 << width);
     if exponent > bias { return sign | infinity; }
     let scale = exponent.max(1 - bias);
     let shift = scale - width as i32 - power;
     let rounded = if shift <= 0 {
         magnitude << -shift
-    } else if shift > 64 {
+    } else if shift > 128 {
         0
     } else {
         let head = magnitude.checked_shr(shift as u32).unwrap_or(0);
-        let half = 1u64 << (shift - 1);
+        let half = 1u128 << (shift - 1);
         let tail = magnitude & (half | (half - 1));
-        head + u64::from(tail > half || (tail == half && head & 1 != 0))
+        head + u128::from(tail > half || (tail == half && head & 1 != 0))
     };
     // Adding the implicit bit carries into the biased exponent, even at underflow.
     sign | (((scale + bias - 1) as u16) << width) + rounded as u16
@@ -32,7 +32,7 @@ fn narrow(value: f64, width: u32) -> u16 {
         return sign | (0x8000 - (1 << width)) | quiet;
     }
     if exponent == 0 { return sign; } // Even the largest f64 subnormal rounds to zero.
-    encode(sign, (bits & ((1 << 52) - 1)) | (1 << 52), exponent - 1075, width)
+    encode(sign, u128::from((bits & ((1 << 52) - 1)) | (1 << 52)), exponent - 1075, width)
 }
 
 fn widen(bits: u16, width: u32) -> f64 {
@@ -99,11 +99,19 @@ macro_rules! small {
         }
         impl From<u64> for $ty {
             #[inline]
-            fn from(value: u64) -> Self { Self(encode(0, value, 0, $width)) }
+            fn from(value: u64) -> Self { Self::from(u128::from(value)) }
         }
         impl From<i64> for $ty {
             #[inline]
-            fn from(value: i64) -> Self {
+            fn from(value: i64) -> Self { Self::from(i128::from(value)) }
+        }
+        impl From<u128> for $ty {
+            #[inline]
+            fn from(value: u128) -> Self { Self(encode(0, value, 0, $width)) }
+        }
+        impl From<i128> for $ty {
+            #[inline]
+            fn from(value: i128) -> Self {
                 Self(encode(if value < 0 { 0x8000 } else { 0 }, value.unsigned_abs(), 0, $width))
             }
         }

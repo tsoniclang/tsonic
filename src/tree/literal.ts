@@ -1,16 +1,19 @@
+import { NumericBits } from "@platform/bits";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Type } from "./type.js";
 
 export class Literal implements ImplicitlyCopyable {
     readonly type: Type;
-    readonly high: uint32;
-    readonly low: uint32;
+    readonly bits: NumericBits;
 
-    constructor(type: Type, high: uint32, low: uint32) {
+    constructor(type: Type, bits: NumericBits) {
         this.type = type;
-        this.high = high;
-        this.low = low;
+        this.bits = bits;
     }
+}
+
+export function smallLiteral(type: Type, value: uint32): Literal {
+    return new Literal(type, new NumericBits(0, 0, 0, value));
 }
 
 export class Character implements ImplicitlyCopyable {

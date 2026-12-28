@@ -51,7 +51,7 @@ export function nativeArgument(tree: mut<Tree>, forms: Forms, id: TypeId): Type 
     if (forms.program.types.kind(id).same(kindStaticValue)) {
         const value = forms.program.types.staticValue(id);
         if (!value.kind.same(kindUInt32)) return null;
-        return new Type(decimal(value.bits.low), null, null, null);
+        return new Type(decimal(value.bits.word3), null, null, null);
     }
     if (forms.program.types.kind(id).same(kindString)) return new Type("String", null, null, null);
     if (nativeOwner(forms.program, id)) return new Type(forms.layout.structs.path(id), null, null, null);

@@ -451,7 +451,7 @@ function branch(out: mut<Writer>, tree: Tree, row: Branch | Choice): void {
     }
     const test = tree.expressions.at(row.test);
     if (is<Literal>(test) && test.type.name === "bool") {
-        return block(out, tree, test.low === 0 ? row.no : row.yes);
+        return block(out, tree, test.bits.word3 === 0 ? row.no : row.yes);
     }
     const inverse = row.yes.count === 0 && row.no.count !== 0;
     if (inverse || !testedPattern(out, tree, row.test)) {
