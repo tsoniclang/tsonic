@@ -46,9 +46,12 @@ export function link(program: Program, order: OutputOrder, plan: Plan, options: 
         if (is<Id<TypeRow>>(key)) {
             const layout = program.classLayout(key);
             if (layout === null || layout.form.external === null) throw new Error("A selected native type needs its external id");
+            if (layout.form.runtime !== null) continue;
             files.type(new ExternalType(program, layout.form.external, layout), plan, options, output, at);
         } else if (is<Id<ExternalKey>>(key)) {
-            const site = new ExternalSite(program, program.external(key));
+            const external = program.external(key);
+            if (external.rules.effects.runtime !== null) continue;
+            const site = new ExternalSite(program, external);
             if (site.intrinsic) continue;
             const found = files.site(site, plan, output, at);
             if (found !== null) files.supply(found, key.position, options);

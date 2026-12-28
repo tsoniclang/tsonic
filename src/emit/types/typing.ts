@@ -1,6 +1,7 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { Error, is, type mut, type uint32 } from "@platform/core";
+import type { ClassLayout } from "@core/storage/layout";
+import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { type Kind, kindArray, kindAsyncSequence, kindAtomic, kindBoolean, kindCallable, kindGuard, kindInterface, kindList, kindMap, kindMutex,
     kindSequence, kindSet, kindShared, kindTask, kindVoid, kindWeak } from "@types/domains/domains";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
@@ -12,7 +13,7 @@ import { onlyArm } from "../../layout/union.js";
 import { runtimeAsyncSequence, runtimeBox, runtimeGuard, runtimeKeep, runtimeLoop, runtimeLocalAtomic, runtimeMutex, RuntimeName, runtimeOrderedMap, runtimePresent,
     runtimeShared, runtimeSpace, runtimeTask, runtimeUnionLoan, runtimeWeak, runtimeWhich, runtimeWideLoan } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
-import { Intrinsic, intrinsicArray, intrinsicChange, intrinsicList, intrinsicNoneType, intrinsicOptional, intrinsicPointer, intrinsicRead, intrinsicSpan,
+import { Intrinsic, intrinsicArray, intrinsicChange, intrinsicList, intrinsicNoneType, intrinsicOptional, intrinsicPointer, intrinsicUntracked, intrinsicRead, intrinsicSpan,
     intrinsicUInt8 } from "../../tree/intrinsic.js";
 import { Parameter, type Convention, conventionChange, conventionOwn, conventionPlace, conventionRead, CountName, originChange, originRead, SignatureInput,
     TruthName, Type, type TypeName } from "../../tree/type.js";
@@ -129,6 +130,13 @@ function made(link: mut<Link>, type: TypeId): Id<Type> {
     }
     if (ownStruct(link.program, type)) return structType(link, type);
     if (foreignClassName(link.program, type) !== null) {
+        const layout: borrow<ClassLayout | null> = link.program.classLayout(type);
+        if (layout !== null && (layout.form.runtime ?? "") === "pointer.Pointer") {
+            const element = link.program.types.argument(type, 0);
+            const target = valueType(link, element);
+            const from = link.plain(intrinsicUntracked);
+            return typeOf2(link, intrinsicPointer, target, from);
+        }
         const struct = link.names.functions.type(type.position);
         const binding = link.library(struct.module, struct.name);
         let inputs = new IdList<Type>();

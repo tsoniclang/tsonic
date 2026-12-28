@@ -68,6 +68,24 @@ export class FunctionLink implements ImplicitlyCopyable {
     }
 }
 
+// A checked operation has no companion file, native parameter list or conversions.
+export class RuntimeLink implements ImplicitlyCopyable {
+    readonly role: string;
+    readonly needs: Needs;
+
+    constructor(role: string, needs: Needs) {
+        this.role = role;
+        this.needs = needs;
+    }
+}
+
+function operation(role: string): RuntimeLink | null {
+    if (role === "target.linux" || role === "pointer.read" || role === "pointer.write" || role === "pointer.offset") {
+        return new RuntimeLink(role, nothing);
+    }
+    return null;
+}
+
 // The struct behind a class without bodies.
 export class TypeLink implements ImplicitlyCopyable {
     readonly module: string;
@@ -218,7 +236,7 @@ export class Edge implements ImplicitlyCopyable {
 
 // The link of each external function that the output uses.
 export class FunctionLinks {
-    private rows: List<FunctionLink>;
+    private rows: List<FunctionLink | RuntimeLink>;
     // By external function: the position of its row plus one.
     private positions: Uint32Vector;
     private conversions: Uint32Vector;
@@ -232,7 +250,7 @@ export class FunctionLinks {
     private written: PairIndex;
 
     constructor(program: Program, supplied: SuppliedLinks) {
-        this.rows = createList<FunctionLink>();
+        this.rows = createList<FunctionLink | RuntimeLink>();
         this.positions = zeros(program.externals());
         this.conversions = new Uint32Vector(0xffff_ffff);
         for (let position: uint32 = 0; position < supplied.conversions.count(); position += 1) this.conversions.append(supplied.conversions.at(position));
@@ -245,9 +263,10 @@ export class FunctionLinks {
         this.written = new PairIndex();
     }
 
-    add(this: mut<FunctionLinks>, id: ExternalId, link: FunctionLink): void {
+    add(this: mut<FunctionLinks>, id: ExternalId, link: FunctionLink | RuntimeLink): void {
         appendRow(this.rows, link);
         this.positions.replace(id.position, rowCount(this.rows));
+        if (is<RuntimeLink>(link)) return;
         const state = link.needs.state;
         if (state !== null) this.states.intern(concat(concat(link.module, "."), state));
     }
@@ -307,12 +326,39 @@ export class FunctionLinks {
         return position === null ? null : rowAt(this.edges, position).name;
     }
 
+    selectType(this: mut<FunctionLinks>, program: Program, supplied: SuppliedLinks, key: TypeId): string | null {
+        const layout: borrow<ClassLayout | null> = program.classLayout(key);
+        if (layout === null || layout.form.external === null) throw new Error("A selected native type needs its external id");
+        const link = supplied.typeOf(layout.form.external);
+        const role = layout.form.runtime;
+        if (role !== null) {
+            if (link !== null) return concat("Two links for ", role);
+            if (role === "pointer.Pointer") return null;
+            return concat("No Mojo runtime type for ", role);
+        }
+        if (link === null) return concat("No link for ", layout.form.external);
+        this.addType(key.position, link);
+        return null;
+    }
+
     addType(this: mut<FunctionLinks>, type: uint32, link: TypeLink): void {
         appendRow(this.types, link);
         this.classes.replace(type, rowCount(this.types));
     }
 
+    needs(id: ExternalId): Needs {
+        const row = this.binding(id);
+        if (is<RuntimeLink>(row)) return row.needs;
+        return row.needs;
+    }
+
     at(id: ExternalId): FunctionLink {
+        const row = this.binding(id);
+        if (is<RuntimeLink>(row)) throw new Error("A runtime operation has no native callee");
+        return row;
+    }
+
+    binding(id: ExternalId): FunctionLink | RuntimeLink {
         const position = this.positions.at(id.position);
         if (position === 0) throw new Error("An external function that was not found before");
         return rowAt(this.rows, position - 1);
@@ -346,9 +392,9 @@ export class FunctionLinks {
         for (let position: uint32 = 0; position < this.positions.count(); position += 1) {
             const row = this.positions.at(position);
             if (row === 0) continue;
-            const link = rowAt(this.rows, row - 1);
-            if (link.needs.looped || link.needs.state !== null) result.looped.replace(position, 1);
-            if (!link.needs.raises) result.nonraising.replace(position, 1);
+            const needs = this.needs(new Id<ExternalKey>(position));
+            if (needs.looped || needs.state !== null) result.looped.replace(position, 1);
+            if (!needs.raises) result.nonraising.replace(position, 1);
         }
         return move(result);
     }
@@ -363,11 +409,8 @@ export function selectLinks(program: Program, order: OutputOrder, supplied: Supp
         const use = rowAt(order.selection.demand, order.providers.at(i));
         const key = use.subject;
         if (is<Id<TypeRow>>(key)) {
-            const layout: borrow<ClassLayout | null> = program.classLayout(key);
-            if (layout === null || layout.form.external === null) throw new Error("A selected native type needs its external id");
-            const link = supplied.typeOf(layout.form.external);
-            if (link === null) return new Refusal("MOJO_LINK", concat("No link for ", layout.form.external), siteOf(program, use.origin));
-            result.addType(key.position, link);
+            const problem = result.selectType(program, supplied, key);
+            if (problem !== null) return new Refusal("MOJO_LINK", problem, siteOf(program, use.origin));
             continue;
         }
         const position = next;
@@ -375,6 +418,14 @@ export function selectLinks(program: Program, order: OutputOrder, supplied: Supp
         const id: Id<ExternalKey> = order.externals.at(position);
         const rules = program.external(id).rules.id;
         const found = supply.at(position);
+        const role = program.external(id).rules.effects.runtime;
+        if (role !== null) {
+            if (found !== null) return new Refusal("MOJO_LINK", concat("Two links for ", role), siteOf(program, use.origin));
+            const selected = operation(role);
+            if (selected === null) return new Refusal("MOJO_LINK", concat("No Mojo runtime operation for ", role), siteOf(program, use.origin));
+            result.add(id, selected);
+            continue;
+        }
         if (found === null) return new Refusal("MOJO_LINK", concat("No link for ", rules), siteOf(program, use.origin));
         if (supply.repeated(position)) return new Refusal("MOJO_LINK", concat("Two links for ", rules), siteOf(program, use.origin));
         if (program.types.kind(program.external(id).signature.result).same(kindAsyncSequence)) {

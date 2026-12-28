@@ -9,7 +9,7 @@ import type { Program } from "@program/rows/program";
 import { kindNever, kindSlice, kindVoid } from "@types/domains/domains";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { plainType } from "../../layout/shape.js";
-import type { Edge } from "../../selection/links.js";
+import { type Edge, RuntimeLink } from "../../selection/links.js";
 import { memberName, releaseName } from "../../layout/view.js";
 import { concat } from "../../platform/format.js";
 import { runtimeFailure, runtimeKnown, runtimeKnownview, runtimeNoobject, runtimeTakeobject, runtimeUnreached } from "../../runtime/catalog.js";
@@ -117,7 +117,7 @@ class Dispatch {
         const target = row.target;
         let inside = new IdList<Statement>();
         inside.append(this.link.tree.addStatement(gives.same(givesValue) ? new Return(value) : new Evaluate(value, true)));
-        if (is<Id<ExternalKey>>(target) && this.link.names.functions.at(target).needs.raises) {
+        if (is<Id<ExternalKey>>(target) && this.link.names.functions.needs(target).raises) {
             const place = foreignPlace(this.link, target);
             const statement = caught(this.link, move(inside), place);
             inside = new IdList<Statement>();
@@ -173,7 +173,8 @@ class Dispatch {
 
 // Where a call through a value is said to be: the name of the function, because the value does not know who calls it.
 function foreignPlace(link: mut<Link>, id: ExternalId): ExpressionId {
-    const row = link.names.functions.at(id);
+    const row = link.names.functions.binding(id);
+    if (is<RuntimeLink>(row)) return text(link.tree, row.role);
     return text(link.tree, concat(concat(row.module, "."), row.name));
 }
 

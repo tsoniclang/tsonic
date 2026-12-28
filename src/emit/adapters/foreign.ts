@@ -1,11 +1,11 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
-import { type mut, type uint32 } from "@platform/core";
+import { is, type mut, type uint32 } from "@platform/core";
 import { kindSequence, numeric } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { runtimeAnswers, runtimeFromnative, runtimeState } from "../../runtime/catalog.js";
-import { convertInt, convertNothing, convertUInt, type FunctionLink } from "../../selection/links.js";
+import { convertInt, convertNothing, convertUInt, type FunctionLink, RuntimeLink } from "../../selection/links.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, Invoke, Member, Specialize } from "../../tree/expression.js";
 import { intrinsicInt, intrinsicStringSpan, intrinsicUInt } from "../../tree/intrinsic.js";
@@ -17,6 +17,8 @@ import { type ExpressionId, integer, invoke, invoke1, invoke2, load, method0, re
 import { literal } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { valueType } from "../types/typing.js";
+
+import { runtimeExpression } from "./runtime.js";
 
 // `Int(value)`, or the value itself.
 export function converted(link: mut<Link>, conversion: uint32, value: ExpressionId, type: TypeId): ExpressionId {
@@ -109,6 +111,8 @@ function calling(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, giv
 // The call, with its result as the program has it: a task for a result that comes later, `Int64(…)` for an `Int`. `place` is where
 // it stands in the source.
 export function foreignCall(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, given: IdList<Expression>, place: ExpressionId): ExpressionId {
+    const binding = link.names.functions.binding(id);
+    if (is<RuntimeLink>(binding)) return runtimeExpression(link, id, binding.role, given);
     const value = calling(link, loop, id, given);
     const number = link.names.frames.answer(id);
     if (number !== null && loop !== null) {
