@@ -50,4 +50,3 @@ export function readFileSync(path: string): Uint8Array;
 export function chmodSync(path: string, mode: number): void;
 export function lutimesSync(path: string, atime: number, mtime: number): void;
 export function utimesSync(path: string, atime: number, mtime: number): void;
-export function readdirSync(path: string, options: NamesOptions): string[];

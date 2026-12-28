@@ -22,4 +22,3 @@ export function readFile(path: string): Promise<Uint8Array>;
 export function chmod(path: string, mode: number): Promise<void>;
 export function lutimes(path: string, atime: number, mtime: number): Promise<void>;
 export function utimes(path: string, atime: number, mtime: number): Promise<void>;
-export function readdir(path: string, options: NamesOptions): Promise<string[]>;
