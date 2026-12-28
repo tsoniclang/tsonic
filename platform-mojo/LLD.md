@@ -253,3 +253,27 @@ operation would change the observation under concurrent use.
 Check short reads, EOF, an empty buffer, WouldBlock, a failed adoption,
 close during a read, slot reuse, positioned reads leaving the cursor
 alone and a file renamed before it is read.
+
+### 9.1. The selected operations
+
+Pin `@tsonic/service` at 0.3.0. This package supplies `service:io` and
+`service:descriptor`. The platform is the only layer that distinguishes
+the service token from a local file. The io.endpoint constructor adopts
+the complete payload union. io.acquire holds a lease, io.file returns
+its borrowed payload and io.descriptor lends a live number for the call.
+The registration records borrowed standard descriptors separately from
+transferred file ownership. Neither is manufactured from a service slot.
+
+A read or write acquires once. Narrow the borrowed payload under that
+lease. Call the service's ordinary read or write with its own Endpoint
+for the remote arm. For a local arm, lend the descriptor to readAt or
+writeAt with the explicit offset. A sequential read takes a mutable
+local RawFileDescriptor value without adopting the number again. A
+sequential write uses writeSome. Pass the whole caller range through
+each branch. Never repeat a partial operation. The empty read returns
+zero before any system call. Preserve output count, zero, null and
+native errors, including WouldBlock and BrokenPipe.
+
+A wait set uses service:io.waitReady and retains every source until it
+returns or fails. Preserve input order, including repeated entries, and
+the original deadline. No wait on one subset followed by another.
