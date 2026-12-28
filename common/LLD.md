@@ -1927,5 +1927,7 @@ The wait operation borrows the lock separately from its wait set.
 
 The raw allocation operations `header` and `value` lend through the
 receiver into the result. Their stated live-allocation conditions still
-apply. A private constructor on a provider-only handle does not expose
-a callable allocator. Only the provider can supply the handle.
+apply. Omit constructors from external classes that only the provider
+can create. Part 14 rejects construction with CALL05 when there is no
+constructor. A private declaration would require an actual native
+allocator and its contract.
