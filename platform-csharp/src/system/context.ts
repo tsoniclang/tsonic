@@ -1,9 +1,17 @@
 import { Environment } from "System";
 import { Directory } from "System.IO";
+import { SafeFileHandle } from "Microsoft.Win32.SafeHandles";
+import { adoptParent as verifyParent } from "service:transfer";
+import { Endpoint } from "../io";
+import { adopt } from "../transfer";
 
 export function workingFolder(): string { return Directory.GetCurrentDirectory(); }
 
-export { adoptParent } from "service:system/context";
+export function adoptParent(parent: int32, fd: int32): Endpoint | null {
+    const channel = verifyParent(parent, fd);
+    if (channel === null) return null;
+    return adopt(new SafeFileHandle(int64(channel), true));
+}
 
 export function environment(): string[] {
     const table = Environment.GetEnvironmentVariables();
