@@ -29,9 +29,10 @@ the real-time Unix clock or the one stable monotonic clock. Reject a
 fraction outside 0 through 999999999 and an out-of-range signed result.
 For negative seconds, combine the fraction with the preceding second
 before subtraction so the minimum representable result is valid.
-In `src/diagnostics.ts` read structured frames in stack order. Exclude
-the capture frame, preserve available file and line, remove line breaks
-and return only one entry per frame. A formatted backtrace is insufficient.
+In `src/diagnostics.ts` use the executing target's forced backtrace.
+Return the complete native display text as a single string. Formatting
+and placement in a console record belong to the caller. Do not send a
+stack query to a different process or a service.
 
 ## 3. Program and process
 
@@ -83,3 +84,63 @@ and executable independently, repeated environment keys, embedded equals,
 invalid paths, CPU allowance, process and thread counters, terminal size
 absence and restoration, both system query paths and IPv6 scope against
 the host. A missing binding remains a failed check.
+
+## 6. Files and open owners
+
+`src/fs.ts` owns the typed filesystem operations. A path operation uses
+the supplied path once. Use std::fs for metadata (follow or link), link
+target, file and empty directory removal, hard link, single rename and
+anchored remove_dir_all on the supported Unix systems. No retry by
+copying. Use the Unix standard extensions for symlink, chown or lchown,
+directory mode and file permissions. A negative owner field denotes the
+unchanged component. Use the open file directly for stat, mode, truncate
+and sync. Do not reopen it by path.
+
+Preserve the exact eight words of metadata including signed seconds and
+device and inode bits. Directory listing acquires the OS entry name
+and its type from the same entry. Use 1, 2, 4, 6, 8, 10 and 12 for
+FIFO, character device, directory, block device, file, link and socket.
+Use zero for other file kinds. Reject invalid UTF-8 before returning a
+link or a listing. Move parallel names and kinds out together.
+
+A system permissions query needs OS access, including ACLs. Setting both
+file times uses one OS operation with the caller's follow flag, preserving
+each seconds and nanoseconds pair. For either current-time sentinel
+sample once at millisecond resolution before applying both times. Keep
+the exact filesystem count and type words. No substitute using owner bits,
+a reopened file, a metadata test or a recursive walk by path.
+
+Configure OpenOptions from independent read, write, create, truncate,
+append, exclusive and synchronized bits. Apply the requested mode at
+creation, before umask. Only the synchronized case needs O_SYNC.
+Move the resulting file directly into its endpoint. Failures leave no
+published endpoint. Keep the std::io::Error on the error path.
+
+## 7. Endpoint lifetime
+
+The addressable type of `src/io.ts` is one ordinary library identity
+handle. Copying it keeps the same retirement state. Acquire a short
+claim on the open owner under its lock before a system operation. Drop
+the lock before any blocking work. Close removes the owner under the same
+lock, retires registrations and disallows new acquisitions. Outstanding
+claims keep the owner alive. The last claim releases an owned descriptor,
+never a borrowed standard descriptor. No operation turns an external
+number into an owner. Readiness and reference state stay at the executor.
+
+Read and write attempt one transfer. Use explicit-offset operations for
+positioned I/O, retaining the shared position. Preserve short transfers,
+end of file and the two error kinds for the common caller. Do not turn
+every failure into a retry. A synchronous multi-port poll holds claims
+through the final check, retries interruption against the same monotonic
+deadline and returns all indices including hangup and error conditions.
+
+## 8. File and endpoint checks
+
+Compare positive and negative timestamps and identity from a path, its
+link and an open file after rename. Verify exclusive creation against an
+existing target, write alone without truncation, no-follow changes, and
+recursive removal under replacement. Check invalid names without partial
+publication. Exercise positioned I/O beside the sequential cursor, two
+copies racing close, one retired registration beside a new descriptor,
+unaffected standard streams, empty and short transfers, interrupted waits
+and multiple ready ports in input order.
