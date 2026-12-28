@@ -210,7 +210,7 @@ A union of two or more different numeric or Boolean types uses a Mojo `Variant`.
 
 Use the exact native type of the arm, including the width of a literal, on construction. Select with `isa[T]()` and access with `[T]` on the same payload. A multi-arm test evaluates its source once. Reading a scalar union by loan gives the value. Rebuild a different union by selecting the shared alternatives and constructing the destination with each possible payload. Evaluate a call or removal only once, including inside a conditional. A conversion that follows a narrowing may read only the alternatives allowed by the shared conversion. The last remaining alternative needs no test.
 
-A host to device projection reads the same native alternatives before encoding the device form. No change to a device layout or to an explicitly declared native boundary. Types with coincident representations need distinct typed carriers before this rule can apply to them. Check both orders, a changing producer, a list removal, adding and removing absence, and an ordinary scalar use with no erased import.
+A device capture retains this type when its alternatives need no projection. Section 19 covers coincident representations. Keep explicitly declared native boundaries unchanged. Check both orders, a changing producer, a list removal, adding and removing absence, and an ordinary scalar use with no erased import.
 
 ## 16. Shared native providers (21)
 
@@ -227,3 +227,11 @@ Nested handlers at the same block depth share the outer declaration list. A bran
 Ask shared part 24 §5, `chain(program, code, nesting, choice)`, before writing the alternatives. The proof owns equality, order, distinctness, stability and the right to omit intermediate observations. Use the initial checked comparison's nonliteral operand once, on either side of an integer literal. Keep ordinary control on a missing proof, a noninteger label, an already selected branch, a device specialization or a resume point. The target must not infer a chain by scanning completed statements.
 
 For each supplied branch use its original choice, yes edge and body. Retain the last no edge and the whole remaining block as the default. Preserve the original starts, exits and ends. A branch carrying a pending value assigns the same typed result binding before it exits. Empty cases have their usual statement block. The tree records a subject expression, an ordered run of literal and block pairs and a default. The printer spells this decision without inspecting conditions. Check ordinary and reversed operands, duplicates, a changing subject and an effect in the default.
+
+## 19. Scalar alternatives with the same representation (2)
+
+Use section 15 for every tagged union of scalars. Mojo selects a `Variant` alternative by its type. In `Index<2> | uint32 | Index<4>`, the three values all use `UInt32`. Keep the plain number. Give each index its own named struct with a single `value` field. Two distinct entry types with native type `Int` need the same distinction. Without a collision keep the plain scalar. An index outside such a union still has its ordinary native type.
+
+Select this representation from the full set of alternatives in each union. Reserve source names before naming these structs. Share each required struct across modules and unions. Construct it at insertion and read its field after selection. Widening reads with the source type and constructs with the destination type, including when only one side needs the distinction. Never select by numeric value. Ordinary device captures of scalars keep the same typed payload after unpacking.
+
+Check equal values in distinct alternatives, both directions of conversion after narrowing, absence, reuse of one index in two unions and a spelling already used by a public type.

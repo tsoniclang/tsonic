@@ -37,6 +37,7 @@ How each closed type is represented in Mojo. `layout` decides it once for the wh
 | `Slice<T>` | `Span[T, wildcard]` | `Span[T, origin]` |
 | `Map<K, V>`, `Set<K>` | `OrderedMap[K, V]` and `OrderedMap[K, Present]` | `Dict[K, V]`, `Set[K]` |
 | `T \| null` | `Optional` of the stored arm, including its box if required | the same |
+| tagged scalar unions | a struct with a single typed `Variant` payload | the same |
 | other unions | a struct with words and a tag | `Variant` |
 | function | dispatch number and environment pointer. A read loan copies both fields. | a closure parameter or the same |
 | interface | dispatch number and object pointer. Add an element count if the interface can hold a slice. A read loan copies these fields. | a trait parameter or the same |
@@ -82,7 +83,7 @@ For like word layouts copy only the occupied representation, through equal-lengt
 
 **Absence.** `Optional[T]` keeps absence inside the value for `String`, `List`, `Span` and pointers, so `string | null` has 24 bytes like `string`. `int32 | null` has 8 bytes. `null` inside `null` cannot exist in Tsonic. `Unknown | null` is an `Optional` of the struct for `Unknown`, so the two empty states stay apart.
 
-**Scalar alternatives.** [Lowering §15](../lowering.md#15-host-unions-of-distinct-scalar-types-2) gives the host form. Store a single native `Variant` and retain the type of each alternative through testing, reading and widening. The managed storage and release rules below do not apply to it. The enclosing value supplies implicit copying.
+**Scalar alternatives.** [Lowering §15](../lowering.md#15-host-unions-of-distinct-scalar-types-2) gives the host form. Store a single native `Variant` and retain the type of each alternative through testing, reading and widening. The managed storage and release rules below do not apply to it. The enclosing value supplies implicit copying. [Lowering §19](../lowering.md#19-scalar-alternatives-with-the-same-representation-2) distinguishes coincident scalar types. `layout/union` decides which alternatives need a field. `selection/structs` names one shared struct per such type after public names. Use the index extent in its name. `emit/values/choice` uses the same alternative type for the payload list, insertion, test and selection.
 
 **Other unions.**
 
@@ -112,7 +113,7 @@ For like word layouts copy only the occupied representation, through equal-lengt
 **Copying after a test.** A `Copy` can name the whole union although `is` has excluded some arms. The tag and the form of the whole union stay.
 
 - A copy is permitted only for the arms that remain after the test. A class with a loan for change has no copy. The checked program has already excluded these arms before the copy runs. A tag contradicting that proof is an internal error. No fallback to the original owner is permitted.
-- For an owned union, copy the words and tag once. An unboxed arm whose value consists of its bits and has no planned release needs no test. Layout propagates this property through all fields in place, including nested tagged unions. The additional restrictions on constants in section 11 do not apply to an ordinary copy. If all arms are like this, Mojo supplies the whole `Copyable` copy. A union of scalars needs the implicit convention. Mojo cannot synthesize an implicit copy of `Array[UInt64, N]`, so write only those two assignments for this convention. Otherwise replace the active payload in the new words with its own copy whenever it needs one. The raw words are storage and never a second owner. Loans for reading stay loans, including a loan of a list. An owned `Shared` gets one more owner.
+- For an owned union, copy the words and tag once. An unboxed arm whose value consists of its bits and has no planned release needs no test. Layout propagates this property through all fields in place, including nested tagged unions. The additional restrictions on constants in section 11 do not apply to an ordinary copy. If all arms are like this, Mojo supplies the whole `Copyable` copy. Otherwise replace the active payload in the new words with its own copy whenever it needs one. The raw words are storage and never a second owner. Loans for reading stay loans, including a loan of a list. An owned `Shared` gets one more owner.
 - A loan carries a number or a pointer in place of the owned words. Read the active arm only. From a pointer to a value consisting of bits, copy exactly its size, including for a value smaller than one word. Use the copy of the arm for other owned values.
 - For an `Optional` the test comes first, and absence touches no payload.
 
