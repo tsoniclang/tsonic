@@ -51,26 +51,12 @@ Applications use [`common:threads`](../common/README.md#running-work-on-another-
 
 Use the bounded input contracts of shared part 14 section 4 and the
 execution rules of part 9 sections 6 and 7. The public library imports
-the following declarations from `platform:threads`. Use ordinary native
-module and export bindings. The JavaScript provider surface is
-`@tsonic/javascript/threads`. Use `binds` on each native
-declaration to name an explicit import from `./native/threads.js`.
-Keep the native source in its own folder to avoid colliding with
-`threads.ts` under shared part 13 rule N1. Resolve members by their
-checked declaring type. The writer checks parameter bounds.
+declarations from `platform:threads`. Keep the fresh callback on `scope`,
+the receiver region on the owned job of `Group.spawn` and the exclusive
+guard on `Condition<T>.wait`. Neither the factory nor the two notification
+methods retains the mutex payload. Group has no constructor or copy right.
+Condition grants Sendable and Shareable independently of T.
 
-| Declaration | Contract |
-| --- | --- |
-| `scope` | Invoke the body once with a fresh loan of Group. Keep no reference. |
-| `Group.spawn` | Transfer an owned job into that receiver's region. The target refuses this handoff. |
-| `condition<T>` | Read the mutex without retention and return a distinct owner. |
-| `Condition<T>.wait` | Require exclusive use of the live guard. The target refuses this wait. |
-| `Condition<T>.signal`, `signalAll` | Read the condition without retention and return void. |
-
-Group has no constructor or copy right. Condition grants Sendable and
-Shareable independently of T because it has no access to the payload.
-The runtime executes the body synchronously. Selection refuses a reached
-launch or wait before emission. No accepted program registers a waiter.
-Both notifications therefore complete without changing the mutex.
-Exercise these operations through common:threads in JavaScript LLD 05
-section 10.
+These declarations have no implementation on JavaScript. Omit the native
+binding and runtime role. A reached demand gives `JS_PROVIDER`. An unused
+declaration is valid. Follow JavaScript LLD 05 section 10.
