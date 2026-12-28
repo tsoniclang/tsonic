@@ -1,3 +1,4 @@
+import { access, statfs_, utimensat } from "./system/worker";
 import {
     metadata, symlink_metadata, Metadata, read_link, read_dir, FileType,
     remove_file, remove_dir, remove_dir_all, hard_link, rename as renamePath, DirBuilder,
@@ -7,7 +8,7 @@ import { chown, lchown, symlink } from "std::os::unix::fs";
 import { CString } from "std::ffi";
 import { Error as IoError } from "std::io";
 import { zeroed } from "std::mem";
-import { access, statfs, statfs_, timespec, utimensat, AT_FDCWD, AT_SYMLINK_NOFOLLOW, O_SYNC } from "libc";
+import { statfs, timespec, AT_FDCWD, AT_SYMLINK_NOFOLLOW, O_SYNC } from "libc";
 import { adopt, file as leasedFile, Endpoint } from "./io";
 import { now } from "./clock";
 
@@ -151,7 +152,7 @@ export function changeTimes(path: string, times: int64[4], follow: boolean): voi
     const sample: int64 = sampled ? now(true) : 0;
     const pair: timespec[2] = [fileTime(times[0], times[1], sample), fileTime(times[2], times[3], sample)];
     const flags = follow ? 0 : AT_SYMLINK_NOFOLLOW;
-    if (unsafe(() => utimensat(AT_FDCWD, name, pair, flags)) < 0) throw IoError.last_os_error();
+    if (unsafe(() => utimensat(AT_FDCWD, name, pair.slice(0), flags)) < 0) throw IoError.last_os_error();
 }
 
 export function fileSystemNumbers(path: string): int64[7] {

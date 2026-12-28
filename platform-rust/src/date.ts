@@ -1,4 +1,5 @@
-import { localtime_r, strftime, tm } from "libc";
+import { localtime_r, strftime } from "./system/worker";
+import { tm } from "libc";
 import { CString } from "std::ffi";
 import { Error as IoError } from "std::io";
 import { zeroed } from "std::mem";

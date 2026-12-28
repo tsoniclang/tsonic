@@ -1,0 +1,152 @@
+{
+    "localtime_r": {
+        "foreign": {"module": "libc", "name": "localtime_r"},
+        "thread": "any", "fails": false, "reenters": true,
+        "requires": {"text": "Keep the input second and separate writable record live, use the result only with that record and keep the zone environment stable."},
+        "inputs": [{"escapes": "no"}, {"writes": ["replace", "none"], "escapes": "no"}]
+    },
+    "strftime": {
+        "foreign": {"module": "libc", "name": "strftime"},
+        "thread": "any", "fails": false, "reenters": true,
+        "requires": {"text": "Keep the zone and locale stable, pass the live local time and terminated zone format and bound the output by the writable buffer."},
+        "inputs": [{"writes": ["contents", "none"], "escapes": "no"}, {}, {"escapes": "no"}, {"escapes": "no"}]
+    },
+    "read": {
+        "foreign": {"module": "libc", "name": "read"},
+        "thread": "any", "fails": false, "reenters": true,
+        "requires": {"text": "Hold the descriptor open and grant exclusive access to at least count bytes through the call."},
+        "inputs": [{}, {"writes": ["contents", "none"], "escapes": "no"}, {}]
+    },
+    "pread": {
+        "foreign": {"module": "libc", "name": "pread"},
+        "thread": "any", "fails": false, "reenters": true,
+        "requires": {"text": "Hold the descriptor open at the given offset and grant exclusive access to at least count bytes through the call."},
+        "inputs": [{}, {"writes": ["contents", "none"], "escapes": "no"}, {}, {}]
+    },
+    "write": {
+        "foreign": {"module": "libc", "name": "write"},
+        "thread": "any", "fails": false, "reenters": true,
+        "requires": {"text": "Hold the descriptor open and keep at least count initialized bytes stable until return."},
+        "inputs": [{}, {"escapes": "no"}, {}]
+    },
+    "pwrite": {
+        "foreign": {"module": "libc", "name": "pwrite"},
+        "thread": "any", "fails": false, "reenters": true,
+        "requires": {"text": "Hold the descriptor open at the given offset and keep at least count initialized bytes stable until return."},
+        "inputs": [{}, {"escapes": "no"}, {}, {}]
+    },
+    "access": {
+        "foreign": {"module": "libc", "name": "access"},
+        "thread": "any", "fails": false, "reenters": true,
+        "requires": {"text": "Keep a terminated path live and pass a valid access mask."},
+        "inputs": [{"escapes": "no"}, {}]
+    },
+    "utimensat": {
+        "foreign": {"module": "libc", "name": "utimensat"},
+        "thread": "any", "fails": false, "reenters": true,
+        "requires": {"text": "Keep the terminated path and two initialized timestamps live and pass the working directory marker with supported link flags."},
+        "inputs": [{}, {"escapes": "no"}, {"escapes": "no"}, {}]
+    },
+    "statfs_": {
+        "foreign": {"module": "libc", "name": "statfs"},
+        "thread": "any", "fails": false, "reenters": true,
+        "requires": {"text": "Keep the terminated path live and provide a separate writable filesystem record."},
+        "inputs": [{"escapes": "no"}, {"writes": ["replace", "none"], "escapes": "no"}]
+    },
+    "getaddrinfo": {
+        "foreign": {"module": "libc", "name": "getaddrinfo"},
+        "thread": "any", "fails": false, "reenters": true,
+        "requires": {"text": "Keep both terminated names, initialized hints and exclusive result cell live with stable resolver inputs and release the original successful result once."},
+        "inputs": [{"escapes": "no"}, {"escapes": "no"}, {"escapes": "no"}, {"writes": ["replace", "none"], "escapes": "no"}]
+    },
+    "freeaddrinfo": {
+        "foreign": {"module": "libc", "name": "freeaddrinfo"},
+        "thread": "any", "fails": false, "reenters": true,
+        "requires": {"text": "Release only the original successful resolver list once after all uses end."},
+        "inputs": [{"escapes": "no"}]
+    },
+    "getnameinfo": {
+        "foreign": {"module": "libc", "name": "getnameinfo"},
+        "thread": "any", "fails": false, "reenters": true,
+        "requires": {"text": "Keep the initialized socket address live for its stated length and give separate writable host and service buffers of the stated sizes with stable resolver inputs."},
+        "inputs": [{"escapes": "no"}, {}, {"writes": ["contents", "none"], "escapes": "no"}, {}, {"writes": ["contents", "none"], "escapes": "no"}, {}, {}]
+    },
+    "getuid": {
+        "foreign": {"module": "libc", "name": "getuid"},
+        "thread": "any", "fails": false, "reenters": true,
+        "requires": {"text": "Read the real user identifier without assuming identity stays fixed after the call."},
+        "inputs": []
+    },
+    "geteuid": {
+        "foreign": {"module": "libc", "name": "geteuid"},
+        "thread": "any", "fails": false, "reenters": true,
+        "requires": {"text": "Read the effective user identifier without assuming identity stays fixed after the call."},
+        "inputs": []
+    },
+    "getgid": {
+        "foreign": {"module": "libc", "name": "getgid"},
+        "thread": "any", "fails": false, "reenters": true,
+        "requires": {"text": "Read the real group identifier without assuming identity stays fixed after the call."},
+        "inputs": []
+    },
+    "getegid": {
+        "foreign": {"module": "libc", "name": "getegid"},
+        "thread": "any", "fails": false, "reenters": true,
+        "requires": {"text": "Read the effective group identifier without assuming identity stays fixed after the call."},
+        "inputs": []
+    },
+    "getgroups": {
+        "foreign": {"module": "libc", "name": "getgroups"},
+        "thread": "any", "fails": false, "reenters": true,
+        "requires": {"text": "Query with zero or supply exclusive storage for the requested number of group identifiers."},
+        "inputs": [{}, {"writes": ["contents", "none"], "escapes": "no"}]
+    },
+    "getrusage": {
+        "foreign": {"module": "libc", "name": "getrusage"},
+        "thread": "any", "fails": false, "reenters": true,
+        "requires": {"text": "Request a supported process or thread measurement with a writable usage record."},
+        "inputs": [{}, {"writes": ["replace", "none"], "escapes": "no"}]
+    },
+    "isatty": {
+        "foreign": {"module": "libc", "name": "isatty"},
+        "thread": "any", "fails": false, "reenters": true,
+        "requires": {"text": "Hold the borrowed descriptor open for the query."},
+        "inputs": [{}]
+    },
+    "ioctl": {
+        "foreign": {"module": "libc", "name": "ioctl"},
+        "thread": "any", "fails": false, "reenters": true,
+        "requires": {"text": "Pass TIOCGWINSZ on the live terminal descriptor with exclusive access to one writable winsize."},
+        "inputs": [{}, {}, {"escapes": "no", "writes": ["replace", "none"]}]
+    },
+    "uname": {
+        "foreign": {"module": "libc", "name": "uname"},
+        "thread": "any", "fails": false, "reenters": true,
+        "requires": {"text": "Give exclusive access to one writable system name record."},
+        "inputs": [{"writes": ["replace", "none"], "escapes": "no"}]
+    },
+    "getpwuid_r": {
+        "foreign": {"module": "libc", "name": "getpwuid_r"},
+        "thread": "any", "fails": false, "reenters": true,
+        "requires": {"text": "Supply separate writable record, byte buffer of the stated size and result cell and consume the returned fields before the backing storage ends."},
+        "inputs": [{}, {"writes": ["replace", "none"], "escapes": "no"}, {"writes": ["contents", "none"], "escapes": "no"}, {}, {"writes": ["replace", "none"], "escapes": "no"}]
+    },
+    "getifaddrs": {
+        "foreign": {"module": "libc", "name": "getifaddrs"},
+        "thread": "any", "fails": false, "reenters": true,
+        "requires": {"text": "Supply a writable head cell and keep the original successful list alive until its single release."},
+        "inputs": [{"writes": ["replace", "none"], "escapes": "no"}]
+    },
+    "freeifaddrs": {
+        "foreign": {"module": "libc", "name": "freeifaddrs"},
+        "thread": "any", "fails": false, "reenters": true,
+        "requires": {"text": "Release the original successful interface list once after the last access to its data."},
+        "inputs": [{"escapes": "no"}]
+    },
+    "waitpid": {
+        "foreign": {"module": "libc", "name": "waitpid"},
+        "thread": "any", "fails": false, "reenters": true,
+        "requires": {"text": "Use the owned child id with one writable status slot and one reaper for that child."},
+        "inputs": [{}, {"writes": ["contents", "none"], "escapes": "no"}, {}]
+    }
+}

@@ -1,7 +1,8 @@
+import { isatty, ioctl } from "../system/worker";
 import { Error as IoError } from "std::io";
 import { zeroed } from "std::mem";
 import {
-    isatty, ioctl, winsize, TIOCGWINSZ, termios, tcgetattr, tcsetattr, cfmakeraw, TCSANOW,
+    winsize, TIOCGWINSZ, termios, tcgetattr, tcsetattr, cfmakeraw, TCSANOW,
     VMIN, VTIME, EINTR, ENOTTY, EBADF, EINVAL
 } from "libc";
 import { slot } from "../loop";

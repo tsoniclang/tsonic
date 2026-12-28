@@ -1,8 +1,9 @@
+import { getpwuid_r } from "./worker";
 import { CStr, CString } from "std::ffi";
 import { Error as IoError } from "std::io";
 import { zeroed } from "std::mem";
 import { address, Pointer } from "../pointers";
-import { getpwuid_r, getpwnam_r, getgrnam_r, passwd, group, ERANGE, ENOENT } from "libc";
+import { getpwnam_r, getgrnam_r, passwd, group, ERANGE, ENOENT } from "libc";
 
 export type Account = { username: string, uid: int64, gid: int64, shell: string | null, home: string };
 

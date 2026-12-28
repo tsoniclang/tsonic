@@ -1,18 +1,20 @@
+import { waitpid } from "../system/worker";
 import { File } from "std::fs";
 import { Error as IoError, pipe } from "std::io";
 import { zeroed } from "std::mem";
 import { Builder } from "std::thread";
 import {
-    waitpid, kill, EINTR, ECHILD, ESRCH, WNOHANG, WIFEXITED, WEXITSTATUS, WIFSIGNALED, WTERMSIG,
+    kill, EINTR, ECHILD, ESRCH, WNOHANG, WIFEXITED, WEXITSTATUS, WIFSIGNALED, WTERMSIG,
     syscall, SYS_pidfd_open, kqueue, kevent, fcntl, F_SETFD, FD_CLOEXEC,
     EVFILT_PROC, EV_ADD, EV_ONESHOT, NOTE_EXIT
 } from "libc";
 import { linux, damaged } from "../system/host";
 import { adopt, Endpoint } from "../io";
 import { OwnedFd } from "std::os::fd";
-import { Plan, start } from "./spawn";
+import { start } from "./spawn";
+import { Plan, Request, channelLease, request } from "./plan";
 
-export { Plan } from "./spawn";
+export type { Plan } from "./plan";
 
 export type Launch = {
     handle: Handle, pid: int32, exit: Endpoint,
@@ -154,15 +156,34 @@ function adoptOptional(file: owned<File | null>): Endpoint | null {
     return adopt(move(file));
 }
 
-export function startChild(plan: owned<Plan>): Launch {
-    let result = start(plan);
-    const pid = result.pid;
+export type Files = {
+    pid: int32, exit: File, input: File | null, output: File | null, error: File | null
+};
+export type Ports = {
+    pid: int32, exit: Endpoint, input: Endpoint | null, output: Endpoint | null, error: Endpoint | null
+};
+
+export function startFiles(plan: Request): { handle: Handle, files: Files } {
+    const { pid, input, output, error } = start(plan);
     let child = new Child(pid);
-    const exit = adopt(monitor(pid, child));
-    const input = adoptOptional(replace(result.input, null));
-    const output = adoptOptional(replace(result.output, null));
-    const error = adoptOptional(replace(result.error, null));
-    return { handle: new Handle(move(child)), pid, exit, input, output, error };
+    const exit = monitor(pid, child);
+    const files: Files = { pid, exit: move(exit), input: move(input), output: move(output), error: move(error) };
+    return { handle: new Handle(move(child)), files: move(files) };
+}
+
+export function endpoints(files: owned<Files>): Ports {
+    const { pid, exit, input, output, error } = move(files);
+    return {
+        pid, exit: adopt(move(exit)), input: adoptOptional(move(input)),
+        output: adoptOptional(move(output)), error: adoptOptional(move(error))
+    };
+}
+
+export function startChild(plan: owned<Plan>): Launch {
+    const lease = channelLease(plan);
+    const { handle, files } = startFiles(request(move(plan), lease));
+    const { pid, exit, input, output, error } = endpoints(move(files));
+    return { handle: move(handle), pid, exit, input, output, error };
 }
 
 export function signalChild(handle: Handle, number: int32): boolean { return handle.signal(number); }
