@@ -26,8 +26,7 @@ export class ExecutorDemand {
     constructor(program: Program, selection: Selection, constants: Uint32Vector, externals: Uint32Vector) {
         this.selected = selection;
         const driver = selection.driver;
-        const previous = driver.executor === null && driver.start === null
-            && driver.suspend === null && driver.uncaught === null;
+        const previous = driver.executor === null && driver.start === null && driver.uncaught === null;
         this.runtime = previous ? new RuntimeCalls(program, selection, constants, externals) : null;
     }
 

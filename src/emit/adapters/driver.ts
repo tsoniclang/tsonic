@@ -17,15 +17,14 @@ export function callerExecutor(required: boolean, caller: ExpressionId | null): 
     return caller;
 }
 
-// Driver entries are external ids, including the two executor seeds. Only
-// the old provider path still carries implementation-specific loop state.
+// Both suspension overloads carry the same checked effect. Uncaught
+// also handles an escaping failure without an ordinary caller.
 export function externalExecutor(link: Link, id: ExternalId): boolean | null {
     const driver = link.layout.selected.driver;
-    const suspend = driver.suspend;
     const uncaught = driver.uncaught;
     const host = driver.host;
     const claim = driver.claim;
-    const seed = (suspend !== null && suspend.same(id)) || (uncaught !== null && uncaught.same(id));
+    const seed = uncaught !== null && uncaught.same(id);
     const report = (host !== null && host.same(id)) || (claim !== null && claim.same(id));
     const required = seed || link.program.external(id).rules.effects.needsExecutor;
     if (!report && !required && link.layout.executor.previous()) return null;

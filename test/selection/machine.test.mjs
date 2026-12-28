@@ -3,17 +3,21 @@ import test from "node:test";
 import { compileClient } from "@tsonic/host/build";
 import { target } from "../../scripts/target.mjs";
 
+const { limits } = await import(new URL("../test/cases/read.mjs", import.meta.resolve("@tsonic/host/build")));
 const api = await compileClient("test/selection/machine.ts", {
     contracts: target.contracts, roots: ["src/index.ts"], hostRoots: ["src/index.ts", "test/program/machine.tsonic.ts"]
 });
 
 function checked(text, library) {
     const project = api.createProject(!library);
+    api.limitSource(project, limits.modules, limits.bytes, limits.nodes, limits.diagnostics);
+    api.limitAnalysis(project, limits.depth, limits.work, limits.instances);
+    api.limitEvaluation(project, limits.evaluationSteps, limits.evaluationFrames, limits.evaluationBytes);
     api.addModule(project, "app", "main", Buffer.from(text));
     api.nameModule(project, "main.ts", "main.ts", "main.ts");
     api.addRoot(project, "app", "main");
     const result = api.checkSource(project);
-    if (result.program === null) throw Error(JSON.stringify(result.diagnostics ?? result.issue));
+    if (result.program === null) throw Error(JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
     return result.program;
 }
 
