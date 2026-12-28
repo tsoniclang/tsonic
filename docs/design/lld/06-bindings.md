@@ -445,3 +445,19 @@ effects at the adapter. The declaration keeps its own contract and the
 reader link of the selected static or instance method. SDK ownership
 carriers use their actual type parameter, including in the result of a
 generic factory. Do not turn its payload into an optional CLR handle.
+
+### Pointer signatures of isolated native methods
+
+Register the installed common pointer provider and refer to its
+`pointer.Pointer` role only in modules with a pointer signature. Keep
+the native element type in the reader's signature. Do not introduce a
+second class or match a pointer against an integer. For a selected
+static operation over scalar words and pointers, validate the exact
+parameter sequence and result against the closed declaration. Emit
+a typed call in the isolated compilation. Its public entry uses
+native-sized addresses. Cast to the original element pointers only
+there. Keep the C# method name and all types bound to the inspected
+signature. Pin each managed input for the duration of the call and
+release earlier pins if a later preparation fails. Recovered physical
+addresses have no managed owner. Refuse signatures that would lose an
+origin required by the result.
