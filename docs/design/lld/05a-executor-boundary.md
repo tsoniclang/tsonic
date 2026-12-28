@@ -14,19 +14,19 @@ open, change, sleep, wake and close on its driver. Leave the descriptor
 table and private channel in the driver. Do not repeat these decisions in
 the C# queue. A generation change still submits both directions together.
 
-The five driver calls alone cannot hide the policy. Change takes tokens
-already assigned by its caller. Sleep receives no ready count and returns
-tokens, with no continuation or failure recipient. The checked projection
-needs the common policy as its entry, including registration and detach.
-Do not reinterpret driver keys or forge an extra target call. Agree the
-entry types with the shared owner before replacing a driver call.
+Use loop.slot for one broker per executor. ready acquires its lease
+and uses task.suspend. Registration transfers the owned resume to a
+ticket. Detach removes that ticket once and ends the lease. The five
+driver calls stay below the broker. No new completion primitive or
+interpretation of driver keys is needed. The owner calls poll with its
+deadline outside the queue monitor. Remove answered tickets under the
+broker guard, then release it before invoking the collected resumes.
+Suspension posts the actual delivery. Other threads receive the wake
+handle alone. Quiesce wake calls before closing. A failed update retires
+the set before propagating failure.
 
-The common owner needs a means to return a ticket to registration, end
-it from detach, receive the timeout and ready batch depth at wait and
-complete the collected tickets before any resumption. Wake gets only the
-writer and no table lock. Shutdown retires the whole set before giving up
-the leases. End or cancel a ticket exactly once. On a failed update retire
-the set before propagating failure. No callback may run under a table lock.
+Keep the proposed dynamic reference predicate pending owner approval.
+No ordinary suspension is to gain a second liveness rule by inference.
 
 ## 2. CLR scheduling and resource lifetime
 
