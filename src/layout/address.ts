@@ -10,10 +10,12 @@ import { fieldAt, ownStruct } from "./class.js";
 // The array supplying a view must stay managed. Its elements, in contrast,
 // must contain exactly the bytes described by Plain, including fixed fields.
 export class Addressed {
+    readonly origin: string;
     readonly elements: Set<uint32>;
     readonly inline: Set<uint32>;
 
     constructor(program: Program, selected: Selection) {
+        let ranges = false;
         let elements = new Set<uint32>();
         let pending: TypeId[] = [];
         for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
@@ -21,9 +23,14 @@ export class Addressed {
             const key = item.subject;
             if (item.reason !== "External" || !is<Id<ExternalKey>>(key)) continue;
             const row = program.external(key);
-            if ((row.rules.effects.runtime ?? "") !== "pointer.address") continue;
-            const element = program.types.argument(row.signature.result, 0);
-            if (elements.add(element.position)) pending.add(element);
+            const role = row.rules.effects.runtime;
+            if (role === "pointer.address") {
+                const element = program.types.argument(row.signature.result, 0);
+                if (elements.add(element.position)) pending.add(element);
+            } else if (role === "pointer.view" || role === "pointer.edit") {
+                ranges = true;
+                pending.add(program.types.argument(row.signature.result, 0));
+            }
         }
         let inline = new Set<uint32>();
         for (let i: uint32 = 0; i < pending.count; i += 1) {
@@ -35,6 +42,7 @@ export class Addressed {
             if (fields === null) continue;
             for (let j: uint32 = 0; j < fields.count; j += 1) pending.add(fieldAt(program, type, j).type);
         }
+        this.origin = elements.count === 0 ? "" : ranges ? "Memory" : "Pin";
         this.elements = move(elements);
         this.inline = move(inline);
     }

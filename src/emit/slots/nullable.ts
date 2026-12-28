@@ -4,7 +4,7 @@ import { optionalPayload } from "@program/types/type-contents";
 import type { TypeId } from "@types/rows/type-rows";
 import { armType } from "../../layout/shape.js";
 import type { Shapes } from "../../layout/size.js";
-import { ArmTest, Aggregate, DefaultValue, Invoke, Reference, type Expression, type Operand } from "../../tree/expression.js";
+import { ArmTest, Aggregate, DefaultValue, Invoke, Reference, type Expression, type Operand, type Member } from "../../tree/expression.js";
 import type { Routine } from "../../tree/routine.js";
 import { Assign, If, Return, Wait, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
@@ -22,6 +22,14 @@ function whole(value: Expression): boolean {
     return is<Reference>(value) && !value.constant && value.fields.count === 0 &&
         !value.address && !value.retain && !value.take &&
         value.arm === null && value.materialize === null;
+}
+
+function payload(value: Reference): boolean {
+    if (value.take || value.retain || value.address || value.lend || value.arm !== null || value.materialize !== null) return false;
+    const fields: borrow<Member[]> = value.fields;
+    if (fields.count === 2) return fields[0].name === "Data" && fields[1].name === "a";
+    return fields.count === 1 && fields[0].name === "payload" &&
+        fields[0].armType !== null && fields[0].armType.scalar;
 }
 
 // A borrowed scalar read loses its location only if every use is a
@@ -132,9 +140,7 @@ class Choices {
                 allow.add(value.slot);
                 allow.add(target.slot);
                 this.join(base + target.slot, base + value.slot);
-            } else if (value.fields.count === 1 && value.fields[0].name === "payload" &&
-                    value.fields[0].armType !== null && value.fields[0].armType.scalar &&
-                    !value.take && !value.retain && !value.address && !value.lend) allow.add(value.slot);
+            } else if (payload(value)) allow.add(value.slot);
         } else if (is<ArmTest>(value)) condition(value, allow);
     }
 

@@ -1,11 +1,11 @@
-// LLD 10 §6. This pins both the isolated build action and the complete
-// six-operation projection. No program or provider can add a template.
+// LLD 10 §§6–7. This pins both the isolated build action and the complete
+// primitive and range projection. No program or provider can add a template.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 const printer = "src/printer/pointer.ts";
 const digests = new Map([
-    [printer, "fa860e6054990cbb13ed18d2d8550ab648625570bd29eddc656b7e83570a9064"],
+    [printer, "3dc5d600e7a3cd5c08d63bf7056e8ae538577f27610ebfac08affcf454d75b58"],
     ["command/raw.ts", "78f1384d2d927133287cc250714c4bb554dd50ee191f054c2eaf8421f010e614"]
 ]);
 
@@ -26,7 +26,17 @@ export function rawUnit(source) {
     const prefix = header + JSON.parse(envelope[1]);
     const suffix = JSON.parse(envelope[2]);
     if (!source.startsWith(prefix) || !source.endsWith(suffix)) return false;
-    const methods = source.slice(prefix.length, -suffix.length).split("\n");
+    const groups = [...template.matchAll(/function raw(?:Region|Origin|Window)\(\): string \{\s+return `([^`]+)`;/g)].map(match => match[1]);
+    if (groups.length !== 3) return false;
+    const body = source.slice(prefix.length, -suffix.length);
+    const at = body.indexOf(groups[0]);
+    if (at >= 0) {
+        const range = body.slice(at);
+        if (range !== groups[0] && range !== groups.join("\n")) return false;
+        if (at === 0) return true;
+        if (body[at - 1] !== "\n") return false;
+    }
+    const methods = (at < 0 ? body : body.slice(0, at - 1)).split("\n");
     let previous = -1;
     for (const line of methods) {
         const index = choices.indexOf(line);

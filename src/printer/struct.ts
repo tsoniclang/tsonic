@@ -1,9 +1,10 @@
+import type { Addressed } from "../layout/address.js";
 import { addressType } from "./pointer.js";
 import { attributes } from "./attribute.js";
 import { typeName } from "./types.js";
 import type { Struct } from "../tree/item.js";
 
-export function printTypes(declarations: Struct[], widths: Set<uint32>, rawAddress: boolean, views: boolean, compare: boolean): string {
+export function printTypes(declarations: Struct[], widths: Set<uint32>, rawAddress: boolean, views: Addressed, compare: boolean): string {
     let lines: string[] = ["#pragma warning disable CS0649"];
     if (rawAddress) addressType(lines, views, compare);
     for (const width of widths) {

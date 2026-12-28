@@ -235,6 +235,7 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
         : is<Join>(operation) ? joinText(frame.plan.shapes, rows, operation, frame.plan.prefixes.skipFirst.has(id.position))
         : transfer(frame.plan.shapes, frame.plan.code, id, operation, frame.plan.placement.copies);
     if (result === null) return internal(is<Call>(operation) ? "call target or arguments" : "operation or place representation", siteOf(program, row.origin));
+    if (is<Call>(operation)) frame.plan.placement.supply(result);
     bindRead(result, routine);
     emitValue(frame.plan, id, routine, move(result));
     return null;

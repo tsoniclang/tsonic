@@ -48,7 +48,8 @@ function failureTags(program: Program, kind: TypeId, code: TypeId, row: mut<Adap
 }
 
 function supports(key: string): boolean {
-    return key === "pointer.address" || key === "pointer.cast" || key === "pointer.heapAllocate" || key === "pointer.freeBlock"
+    return key === "memory.list" || key === "memory.array" || key === "pointer.view" || key === "pointer.edit"
+        || key === "pointer.address" || key === "pointer.cast" || key === "pointer.heapAllocate" || key === "pointer.freeBlock"
         || key === "pointer.copyPrefix" || key === "pointer.offset" || key === "pointer.read" || key === "pointer.write"
         || key === "io.adopt" || key === "io.acquire" || key === "io.file" || key === "io.standard"
         || key === "io.close" || key === "io.descriptor"
@@ -69,6 +70,11 @@ export function runtimeAdapter(program: Program, layout: mut<Layout>, row: Exter
     if (output === null || output.address || output.indirect) return null;
     const returned = resultType(output, signature.content.read(), signature.content.owned());
     let result = new Transport(returned, output, 0, output.keyword);
+    if (key === "memory.array") {
+        const size = program.types.size(program.types.extent(signature.result));
+        if (size === null) return null;
+        result.extent = size;
+    }
     if (key === "task.spawn") {
         const payload = program.types.argument(signature.result, 0);
         const part = program.types.kind(payload).same(kindNever) ? new Type("void") : layout.select(program, payload);
@@ -77,7 +83,7 @@ export function runtimeAdapter(program: Program, layout: mut<Layout>, row: Exter
     }
     let adapter = new Adapter(id, key, result, effects.mayFail, effects.executionMayFail);
     adapter.access = "runtime";
-    if (key.startsWith("pointer.")) adapter.managedPointer = layout.shapes.table.addressed.elements.count !== 0;
+    if (key.startsWith("pointer.")) adapter.pointerOrigin = layout.shapes.table.addressed.origin;
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
         const input = program.input(program.at(signature.inputs, i));
         const type = layout.select(program, input.type);

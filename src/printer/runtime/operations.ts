@@ -85,6 +85,11 @@ function hostFailure(lines: mut<string[]>, row: Adapter): void {
 }
 
 function body(lines: mut<string[]>, row: Adapter): void {
+    if (row.name === "memory.list" || row.name === "memory.array") {
+        const size = row.name === "memory.list" ? "a0" : `${row.result.extent}U`;
+        lines.add(`        return ${row.result.type.keyword}.Create(${size});`);
+        return;
+    }
     if (row.name.startsWith("io.")) return printEndpoint(lines, row);
     if (row.name.startsWith("pointer.")) return printPointer(lines, row);
     if (row.name === "failure.host") return hostFailure(lines, row);

@@ -1,6 +1,7 @@
+import type { Addressed } from "../layout/address.js";
 import type { Adapter, PlainRow } from "../tree/binding.js";
 
-// The standalone compilation has no application input. Only these six
+// The standalone compilation has no application input. Only these
 // closed templates can reach the raw primitive output.
 export function rawSource(adapters: Adapter[], layouts: PlainRow[], compare: boolean): string {
     let roles = new Set<string>();
@@ -26,28 +27,124 @@ export function rawSource(adapters: Adapter[], layouts: PlainRow[], compare: boo
     if (roles.has("pointer.address") && (compare || read || write || roles.has("pointer.copyPrefix"))) {
         methods.add("    public static nint Address(global::System.Buffers.MemoryHandle pin) => (nint)pin.Pointer;");
     }
+    if (roles.has("pointer.view") || roles.has("pointer.edit")) {
+        methods.add(rawRegion());
+        if (roles.has("pointer.address")) {
+            methods.add(rawOrigin());
+            methods.add(rawWindow());
+        }
+    }
     if (methods.count === 0) return "";
     return "namespace Tsonic.Generated;\npublic static unsafe class RawStorage\n{\n" + methods.join("\n") + "\n}\n";
 }
 
-// A managed origin is a method group over the exact Memory<T> view.
-// Only an actual use obtains an interior address. A raw heap address
-// needs no pin and has a zero base in this calculation.
+// LLD 10 §7. These complete templates are pinned along with the leaf
+// primitives. Only the allocator owns the allocation.
+function rawRegion(): string {
+    return `    public static global::System.Memory<T> View<T>(nint at, int count, nuint stride, uint alignment) where T : unmanaged
+    {
+        if (count == 0) return default;
+        if (count < 0 || at == 0 || (nuint)sizeof(T) != stride || (nuint)at % alignment != 0)
+            throw new global::System.ArgumentOutOfRangeException();
+        _ = checked(at + (nint)count * sizeof(T));
+        return new Region<T>(at, count).Memory;
+    }
+
+    private sealed class Region<T>(nint at, int count) : global::System.Buffers.MemoryManager<T> where T : unmanaged
+    {
+        public override global::System.Span<T> GetSpan() => new((void*)at, count);
+        public override global::System.Buffers.MemoryHandle Pin(int elementIndex = 0)
+        {
+            if ((uint)elementIndex > (uint)count) throw new global::System.ArgumentOutOfRangeException();
+            return new((void*)checked(at + (nint)elementIndex * sizeof(T)));
+        }
+        public override void Unpin() {}
+        protected override void Dispose(bool disposing) {}
+    }`;
+}
+
+// Each pin has its own lease. Copies of MemoryHandle share that lease.
+function rawOrigin(): string {
+    return `    public abstract class Origin
+    {
+        public abstract global::System.Buffers.MemoryHandle Pin();
+        internal abstract global::System.Span<byte> Bytes();
+
+        internal global::System.Buffers.MemoryHandle Hold(nint offset)
+        {
+            var handle = Pin();
+            try { return new Lease(handle).At(offset); }
+            catch { handle.Dispose(); throw; }
+        }
+
+        private sealed class Lease(global::System.Buffers.MemoryHandle handle) : global::System.Buffers.IPinnable
+        {
+            private int released;
+            internal global::System.Buffers.MemoryHandle At(nint offset) =>
+                new((void*)checked((nint)handle.Pointer + offset), default, this);
+            public global::System.Buffers.MemoryHandle Pin(int elementIndex) => throw new global::System.NotSupportedException();
+            public void Unpin()
+            {
+                if (global::System.Threading.Interlocked.Exchange(ref released, 1) == 0) handle.Dispose();
+            }
+        }
+    }
+
+    public sealed class Managed<S>(global::System.Memory<S> memory) : Origin where S : unmanaged
+    {
+        public override global::System.Buffers.MemoryHandle Pin() => memory.Pin();
+        internal override global::System.Span<byte> Bytes() =>
+            global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(memory.Span);
+    }`;
+}
+
+function rawWindow(): string {
+    return `    public static global::System.Memory<T> View<T>(nint at, int count, nuint stride, uint alignment, Origin? source) where T : unmanaged
+    {
+        if (source is null) return View<T>(at, count, stride, alignment);
+        if (count == 0) return default;
+        int start = checked((int)at);
+        if (count < 0 || start < 0 || (nuint)sizeof(T) != stride || (uint)start % alignment != 0)
+            throw new global::System.ArgumentOutOfRangeException();
+        int size = checked(count * sizeof(T));
+        if (checked(start + size) > source.Bytes().Length) throw new global::System.ArgumentOutOfRangeException();
+        return new Window<T>(source, start, size).Memory;
+    }
+
+    private sealed class Window<T>(Origin source, int start, int size) : global::System.Buffers.MemoryManager<T> where T : unmanaged
+    {
+        public override global::System.Span<T> GetSpan() =>
+            global::System.Runtime.InteropServices.MemoryMarshal.Cast<byte,T>(source.Bytes().Slice(start, size));
+        public override global::System.Buffers.MemoryHandle Pin(int elementIndex = 0)
+        {
+            if ((uint)elementIndex > (uint)(size / sizeof(T))) throw new global::System.ArgumentOutOfRangeException();
+            return source.Hold(checked(start + elementIndex * sizeof(T)));
+        }
+        public override void Unpin() {}
+        protected override void Dispose(bool disposing) {}
+    }`;
+}
+
 function pin(lines: mut<string[]>, operand: string, index: uint32): void {
-    lines.add(`        using var pin${index} = ${operand}Pin?.Invoke() ?? default;`);
+    lines.add(`        using var pin${index} = ${operand}Pin();`);
 }
 
 function location(operand: string, index: uint32): string {
     return `checked(RawStorage.Address(pin${index}) + ${operand}Address)`;
 }
 
-export function addressType(lines: mut<string[]>, views: boolean, compare: boolean): void {
-    const pinType = "global::System.Func<global::System.Buffers.MemoryHandle>?";
+export function addressType(lines: mut<string[]>, access: Addressed, compare: boolean): void {
+    const views = access.elements.count !== 0;
+    const pinType = access.origin === "Memory" ? "RawStorage.Origin?" : "global::System.Func<global::System.Buffers.MemoryHandle>?";
     const input = views ? `, ${pinType} pin = null` : "";
     lines.add(`internal readonly struct RawAddress<T>(global::System.IntPtr address${input})`);
     lines.add("{");
     lines.add("    internal readonly global::System.IntPtr Address = address;");
-    if (views) lines.add(`    internal readonly ${pinType} Pin = pin;`);
+    if (views) {
+        lines.add(`    internal readonly ${pinType} Source = pin;`);
+        const acquire = access.origin === "Memory" ? "Pin" : "Invoke";
+        lines.add(`    internal global::System.Buffers.MemoryHandle Pin() => Source?.${acquire}() ?? default;`);
+    }
     if (!views) lines.add("    internal bool Same(RawAddress<T> other) => Address == other.Address;");
     else if (compare) {
         lines.add("    internal bool Same(RawAddress<T> other)");
@@ -62,16 +159,26 @@ export function addressType(lines: mut<string[]>, views: boolean, compare: boole
 
 export function printPointer(lines: mut<string[]>, row: Adapter): void {
     if (row.name === "pointer.address") {
-        lines.add("        return new(0, a0.Range().Pin);");
+        if (row.pointerOrigin === "Memory") {
+            const element = row.inputs[0].type.viewItem;
+            lines.add(`        return new(0, new RawStorage.Managed<${element}>(a0.Range()));`);
+        } else lines.add("        return new(0, a0.Range().Pin);");
         return;
     }
-    const origin = row.managedPointer ? ", a0.Pin" : "";
+    const origin = !row.pointerOrigin.isEmpty ? ", a0.Source" : "";
     if (row.name === "pointer.cast") {
         lines.add(`        return new(a0.Address${origin});`);
         return;
     }
     const layout = `RawLayouts.L${row.values[0]}`;
-    if (row.name === "pointer.heapAllocate") {
+    if (row.name === "pointer.view" || row.name === "pointer.edit") {
+        const count = row.name === "pointer.view" ? "a1" : "a2";
+        const at = row.name === "pointer.view" ? "a0.Address" : `checked(a0.Address + (nint)a1 * (nint)${layout}.Stride)`;
+        const result = row.result.type;
+        lines.add(`        if (${count} == 0) return default;`);
+        lines.add(`        var range = RawStorage.View<${result.viewItem}>(${at}, checked((int)${count}), ${layout}.Stride, ${layout}.Alignment${origin});`);
+        lines.add(`        return ${result.keyword}.Restore(range);`);
+    } else if (row.name === "pointer.heapAllocate") {
         lines.add("        if (a0 == 0) return default;");
         lines.add(`        try { return new(RawStorage.Allocate(checked(a0 * ${layout}.Stride))); }`);
         lines.add('        catch (global::System.OverflowException) { throw new Fault("Allocation size overflow"); }');
@@ -80,19 +187,19 @@ export function printPointer(lines: mut<string[]>, row: Adapter): void {
         lines.add("        if (a1 != 0) RawStorage.Free(a0.Address);");
     } else if (row.name === "pointer.copyPrefix") {
         lines.add("        if (a2 == 0) return;");
-        if (row.managedPointer) {
+        if (!row.pointerOrigin.isEmpty) {
             pin(lines, "a0.", 0);
             pin(lines, "a1.", 1);
         }
-        const source = row.managedPointer ? location("a1.", 1) : "a1.Address";
-        const target = row.managedPointer ? location("a0.", 0) : "a0.Address";
+        const source = !row.pointerOrigin.isEmpty ? location("a1.", 1) : "a1.Address";
+        const target = !row.pointerOrigin.isEmpty ? location("a0.", 0) : "a0.Address";
         lines.add(`        RawStorage.Copy(${source}, ${target}, checked(a2 * ${layout}.Stride));`);
     } else if (row.name === "pointer.offset") {
         lines.add("        if (a1 == 0) return a0;");
         lines.add(`        return new(checked(a0.Address + (nint)a1 * (nint)${layout}.Stride)${origin});`);
     } else if (row.name === "pointer.read" || row.name === "pointer.write") {
-        if (row.managedPointer) pin(lines, "a0.", 0);
-        const at = row.managedPointer ? location("a0.", 0) : "a0.Address";
+        if (!row.pointerOrigin.isEmpty) pin(lines, "a0.", 0);
+        const at = !row.pointerOrigin.isEmpty ? location("a0.", 0) : "a0.Address";
         if (row.name === "pointer.read") lines.add(`        return ${layout}.Read(${at});`);
         else lines.add(`        ${layout}.Write(${at}, a1);`);
     } else throw new Error("Missing pointer projection");

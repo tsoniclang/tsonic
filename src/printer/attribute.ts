@@ -95,7 +95,7 @@ export function attributes(rows: Attribute[], position: uint32 | null): string {
 // division is exact, then convert once to the requested width.
 function scalar(value: Literal): string {
     const name = value.type.keyword;
-    if (name !== "float" && name !== "double") return numberText(value);
+    if (name !== "float" && name !== "double") return numberText(value, null);
     const single = name === "float";
     const top = single ? value.low : value.high;
     const sign = top >= 2147483648 ? "-" : "";

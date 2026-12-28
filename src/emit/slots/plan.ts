@@ -4,7 +4,11 @@ import { wholeSlot } from "@core/bodies/fillers";
 import { Call } from "@core/operations/call";
 import { Compare, Not, Test } from "@core/operations/compute";
 import type { OperationId } from "@core/operations/operation";
-import { Copy, Write } from "@core/operations/transfer";
+import type { InstanceKey } from "@core/storage/key";
+import { wholeBacking } from "@program/targets/control/storage";
+import { Invoke, Reference, type Operand } from "../../tree/expression.js";
+import type { Assign } from "../../tree/statement.js";
+import { Borrow, Copy, Write } from "@core/operations/transfer";
 import { isLocal, isResult, isTemporary, type Slot } from "@core/storage/slot";
 import { Id } from "@base/identity/id";
 import { Choose, Protect } from "@core/operations/control";
@@ -119,6 +123,7 @@ function firstStore(code: Verified, id: OperationId): boolean {
 // Only a granted, single-use operand may move. Keep the identity of the
 // consumer even when several branch scopes have the same source spelling.
 class Placement {
+    owners: Map<uint32, uint32>;
     copies: Map<uint32, PlaceId>;
     inside: Set<uint32>;
     tests: Map<uint32, OperationId>;
@@ -126,6 +131,7 @@ class Placement {
     stores: Set<uint32>;
 
     constructor(code: Verified, nesting: Nesting, row: mut<Routine>, outline: Outline) {
+        this.owners = new Map<uint32, uint32>();
         this.copies = new Map<uint32, PlaceId>();
         this.inside = new Set<uint32>();
         this.tests = new Map<uint32, OperationId>();
@@ -133,9 +139,47 @@ class Placement {
         this.stores = new Set<uint32>();
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const op = code.body.row(id).operation;
+            if (is<Call>(op) && is<Id<InstanceKey>>(op.target) && row.outcome === null)
+                this.grants(code, nesting, id, row);
             if (is<Compare | Not>(op)) this.inputs(code, nesting, id, row);
             if (is<Choose>(op)) this.choose(code, nesting, id, row, outline);
             if (is<Write>(op) && row.outcome === null) this.store(code, nesting, id, row);
+        }
+    }
+
+    // Only the exact grant published for this single use can disappear.
+    // A widened payload may have no enclosing owner of the delivered type.
+    private grants(this: mut<Placement>, code: Verified, nesting: Nesting, id: OperationId, row: mut<Routine>): void {
+        const uses = code.uses(id);
+        for (let i: uint32 = 0; i < uses.count; i += 1) {
+            const use = code.use(code.at(uses, i));
+            const input = use.subject;
+            if (!is<Id<Slot>>(input) || row.slots[input.position].optional.isEmpty) continue;
+            if (!isTemporary(code.body.slot(input)) || !code.body.slot(input).content.read()) continue;
+            const at = nesting.at(new Site(id, use.order));
+            if (at === null || !at.here || code.fails(at.producer)) continue;
+            const source = code.body.row(at.producer).operation;
+            if (!is<Borrow>(source) || !source.result.same(input)) continue;
+            const original = wholeBacking(code, use);
+            if (original === null) continue;
+            const owner = wholeSlot(code.body, original);
+            if (owner === null || row.slots[owner.position].optional.isEmpty) continue;
+            this.owners.set(input.position, owner.position);
+            this.inside.add(at.producer.position);
+            row.omitted.add(input.position);
+        }
+    }
+
+    supply(item: mut<Assign>): void {
+        if (this.owners.count === 0 || !is<Invoke>(item.value)) return;
+        for (let i: uint32 = 0; i < item.value.arguments.count; i += 1) {
+            const arg: borrow<Operand> = item.value.arguments[i];
+            if (!is<Reference>(arg) || arg.constant) continue;
+            const slot = this.owners.get(arg.slot);
+            if (slot === null) continue;
+            let owner = new Reference(slot);
+            owner.lend = true;
+            item.value.arguments[i] = move(owner);
         }
     }
 

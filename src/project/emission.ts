@@ -156,8 +156,7 @@ function writeTypes(project: mut<CSharpProject>, layout: Layout, types: Struct[]
     const loans = unionLoans(types);
     if (!loans.isEmpty) project.files.add(new CSharpFile("generated/UnionLoans.cs", loans));
     if (!layout.rawAddress && types.count === 0 && layout.widths.count === 0) return;
-    const views = layout.shapes.table.addressed.elements.count !== 0;
-    const source = printTypes(types, layout.widths, layout.rawAddress, views, compare);
+    const source = printTypes(types, layout.widths, layout.rawAddress, layout.shapes.table.addressed, compare);
     const header = programScope(project.runtime.count !== 0);
     project.files.add(new CSharpFile("generated/Types0.cs", header + source));
 }

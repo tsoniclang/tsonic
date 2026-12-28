@@ -62,7 +62,8 @@ test("closed pointer operations preserve physical values and isolate the compile
     assert.match(compile(cwd, 1), /CS0227/);
 });
 
-const declarations = `export declare class Pointer<T extends Plain> implements ImplicitlyCopyable {
+const declarations = `import { Plain, ImplicitlyCopyable } from "lang:capabilities";
+export declare class Pointer<T extends Plain> implements ImplicitlyCopyable {
     cast<U extends Plain>(): Pointer<U>;
     offset(delta: int64): Pointer<T>;
     read(): T;
@@ -70,6 +71,8 @@ const declarations = `export declare class Pointer<T extends Plain> implements I
 }
 
 export declare function address<T extends Plain>(source: mut<Slice<T>>): Pointer<T>;
+export declare function prefix<T extends Plain>(first: Pointer<T>, count: uint32): borrow<Slice<T>, first>;
+export declare function tail<T extends Plain>(first: mut<Pointer<T>>, start: uint32, count: uint32): mut<Slice<T>, first>;
 export declare function readAddress<T extends Plain>(source: Slice<T>): Pointer<T>;
 export declare function heapAllocate<T extends Plain>(count: uint32): Pointer<T>;
 export declare function freeBlock<T extends Plain>(first: Pointer<T>, count: uint32): void;
@@ -79,6 +82,8 @@ const addressRole = {runtime:"pointer.address", types:[{takes:"any"}], fails:fal
     requires:{text:"Keep the source stationary and live, and respect its bounds and permissions."}};
 const roles = {
     address: {...addressRole, inputs:[{escapes:"no",writes:["none","none"]}]},
+    prefix: {...addressRole, runtime:"pointer.view", inputs:[{escapes:"result"},{}]},
+    tail: {...addressRole, runtime:"pointer.edit", inputs:[{escapes:"result",writes:["none","none"]},{},{}]},
     readAddress: {...addressRole, inputs:[{escapes:"no"}]},
     "Pointer": {"runtime": "pointer.Pointer", "category": "handle", "identity": true, "sendable": false, "shareable": false, "types": [{"takes": "any"}]},
     "heapAllocate": {"runtime": "pointer.heapAllocate", "types": [{"takes": "any"}], "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
@@ -186,4 +191,34 @@ export function main(): void {
 }`);
     assert.equal(existsSync(join(cwd, "out/csharp/generated/RawStorage.cs")), false);
     assert.equal(existsSync(join(cwd, "out/csharp/Tsonic.targets")), false);
+});
+
+test("a managed pointer range aliases its original slice across a collection", () => {
+    const cwd = program(`import { address, prefix, tail } from "./pointers";
+import { GC } from "System";
+import { unsafe } from "lang:unsafe";
+export function main(): void {
+    let items: uint32[] = [4, 5, 6, 7, 8, 9];
+    const base = unsafe(() => address<uint32>(items.slice(1, 5)));
+    let next = unsafe(() => base.offset(1));
+    {
+        let part: mut<Slice<uint32>> = unsafe(() => tail<uint32>(next, 1, 2));
+        part[0] = 20;
+        GC.Collect();
+        part[1] = 22;
+        const other = unsafe(() => address<uint32>(part));
+        if (unsafe(() => other.read()) !== 20) throw new Error("pin");
+    }
+    const range = unsafe(() => prefix<uint32>(next, 3));
+    GC.Collect();
+    if (range[0] !== 6 || range[1] + range[2] !== 42 ||
+        items[3] !== 20 || items[4] !== 22 || items[5] !== 9) throw new Error("alias");
+}`, true);
+    const name = "generated/RawStorage.cs";
+    const raw = readFileSync(join(cwd, "out/csharp", name), "utf8");
+    inspectOutput(name, raw);
+    assert.match(raw, /class Window<T>/);
+    assert.throws(() => inspectOutput(name, raw.replace("start, size)", "0, size)")), /forbidden/);
+    compile(cwd, 0);
+    execFileSync("dotnet", ["bin/Release/net11.0/Example.dll"], {cwd, timeout: 30000});
 });

@@ -27,7 +27,7 @@ export function operand(symbols: Symbols, value: Operand): string {
         }
         return `new ${value.type.keyword} { ${items.join(", ")} }`;
     }
-    if (!is<Reference>(value)) return numberText(value);
+    if (!is<Reference>(value)) return numberText(value, symbols);
     if (value.lend) return `${symbols.support("UnionLoan")}.From(${retainedPlace(symbols, value)})`;
     if (value.arm !== null && !value.scalarArm) return `${symbols.support("UnionLoan")}.Of(${value.arm}U, ${retainedPlace(symbols, value)})`;
     const base = value.constant ? symbols.constants.get(value.slot) ?? `M0.C${value.slot}.Storage` : symbols.slots[value.slot];
@@ -166,7 +166,7 @@ export function expression(symbols: Symbols, value: Expression, site: string): s
         if (value.type.view) return `${symbols.support("Binding")}.Range(${value.armIndex}U, ${source})`;
         if (!value.own) return `${symbols.support("Binding")}.Borrow(${value.armIndex}U, loan${value.source})`;
         const argument = value.type.storage() ? source + ".Take()" : source;
-        return binding(value.local, value.armIndex, typeName(value.type), `S${value.concrete}`, argument);
+        return binding(symbols, value.local, value.armIndex, `${symbols.spelling(typeName(value.type))}, S${value.concrete}`, argument);
     }
     if (is<Environment>(value)) return environment(symbols, value);
     if (is<CreateHandle>(value)) {
@@ -212,7 +212,7 @@ export function expression(symbols: Symbols, value: Expression, site: string): s
     if (is<Cast>(value)) return castExpression(symbols, value);
     if (is<DefaultValue>(value)) return "default";
     if (is<Reference>(value)) return operand(symbols, value);
-    if (is<Literal>(value)) return numberText(value);
+    if (is<Literal>(value)) return numberText(value, symbols);
     if (is<Negated>(value)) return "!" + operand(symbols, value.value);
     if (is<Binary>(value)) return binaryExpression(symbols, value, site);
     if (is<Invoke>(value)) return invocation(symbols, value, "F");
@@ -355,15 +355,15 @@ function environment(symbols: Symbols, value: Environment): string {
     const data = `new E${value.method} { ${fields.join(", ")} }`;
     if (value.stack) return data;
     const type = `E${value.method}`;
-    if (value.releases) return binding(value.local, value.method, type, type, data);
+    if (value.releases) return binding(symbols, value.local, value.method, `${type}, ${type}`, data);
     const local = value.local;
     const slot = local === null ? "" : `ref storage${local}, `;
     return `${symbols.support("Binding")}.Capture(${value.method}U, ${slot}${data})`;
 }
 
-function binding(local: uint32 | null, target: uint32, type: string, action: string, data: string): string {
-    if (local === null) return `global::Tsonic.Runtime.Binding.Box<${type}, ${action}>(${target}U, ${data})`;
-    return `global::Tsonic.Runtime.Binding.Local<${type}, ${action}>(${target}U, ref storage${local}, ${data})`;
+function binding(symbols: Symbols, local: uint32 | null, target: uint32, types: string, data: string): string {
+    if (local === null) return `${symbols.support("Binding")}.Box<${types}>(${target}U, ${data})`;
+    return `${symbols.support("Binding")}.Local<${types}>(${target}U, ref storage${local}, ${data})`;
 }
 
 function collection(symbols: Symbols, value: CollectionCall, site: string): string {
