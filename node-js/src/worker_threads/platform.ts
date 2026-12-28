@@ -1,3 +1,4 @@
+import { isMainThread as main, threadId as current } from "worker_threads";
 import { int32From } from "common:numbers/exact";
 import type { EnvironmentEntry } from "../process/environment";
 import {
@@ -5,13 +6,13 @@ import {
     HostEnvironmentEntry,
     HostPortPair_Object,
     HostWorkerArguments,
+    HostPayload,
     HostWorkerCreateOptions,
     HostWorkerLimits_Object,
     HostWorkerStart_Object,
     channelPost as jsChannelPost,
     createMessageChannel as jsCreateMessageChannel,
     createWorker as jsCreateWorker,
-    currentThreadId as jsCurrentThreadId,
     onWorkerExit as jsOnWorkerExit,
     portPostMessage as jsPortPostMessage,
     postWorkerMessage as jsPostWorkerMessage,
@@ -20,11 +21,11 @@ import {
     workerThreadId as jsWorkerThreadId
 } from "./platform-host.js";
 export {
+    HostPayload,
     channelClose,
     channelIsClosed,
     channelName,
     createBroadcastChannel,
-    mainThread,
     onChannelMessage,
     onChannelMessageError,
     onPortClose,
@@ -57,10 +58,7 @@ export function createWorker(filename: string, options: WorkerCreateOptions, exe
     const inputs = new HostWorkerArguments();
     if (execArgv !== null) inputs.setExecArgv(execArgv);
     if (argv !== null) inputs.setArgv(argv);
-    if (workerData !== null) {
-        if (is<string>(workerData)) inputs.setData(workerData);
-        else inputs.setData(workerData);
-    }
+    if (workerData !== null) inputs.setData(payload(workerData));
     return readWorkerStart(jsCreateWorker(filename, sendWorkerCreateOptions(options), inputs));
 }
 export async function terminateWorker(handle: WorkerHandle): Task<int32> {
@@ -68,8 +66,7 @@ export async function terminateWorker(handle: WorkerHandle): Task<int32> {
     return int32From(result);
 }
 export function postWorkerMessage(handle: WorkerHandle, data: string | uint8[], transferPort: MessagePortHandle | null): void {
-    if (is<string>(data)) jsPostWorkerMessage(handle, data, transferPort);
-    else jsPostWorkerMessage(handle, data, transferPort);
+    jsPostWorkerMessage(handle, payload(data), transferPort);
 }
 
 export function onWorkerExit(handle: WorkerHandle, listener: owned<(code: int32) => void>): origins<() => void, listener> {
@@ -84,21 +81,21 @@ export function workerResourceLimits(handle: WorkerHandle): WorkerLimits {
     return readWorkerLimits(jsWorkerResourceLimits(handle));
 }
 
+export function mainThread(): boolean { return main; }
+
 export function currentThreadId(): int32 {
-    return int32From(jsCurrentThreadId());
+    return int32From(current);
 }
 
 export function createMessageChannel(): PortPair {
     return readPortPair(jsCreateMessageChannel());
 }
 export function portPostMessage(handle: MessagePortHandle, data: string | uint8[], transferPort: MessagePortHandle | null): void {
-    if (is<string>(data)) jsPortPostMessage(handle, data, transferPort);
-    else jsPortPostMessage(handle, data, transferPort);
+    jsPortPostMessage(handle, payload(data), transferPort);
 }
 
 export function channelPost(handle: BroadcastChannelHandle, data: string | uint8[]): void {
-    if (is<string>(data)) jsChannelPost(handle, data);
-    else jsChannelPost(handle, data);
+    jsChannelPost(handle, payload(data));
 }
 
 function sendEnvironmentEntry(item: EnvironmentEntry): HostEnvironmentEntry {
@@ -162,4 +159,9 @@ function readPortPair(item: HostPortPair_Object): PortPair {
         port1: item.port1(),
         port2: item.port2()
     };
+}
+
+function payload(value: string | uint8[]): HostPayload {
+    if (is<string>(value)) return new HostPayload(value);
+    return new HostPayload(null, value);
 }

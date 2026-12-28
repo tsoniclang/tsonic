@@ -14,16 +14,19 @@ export class PerformanceObserver {
     disconnect(): void;
     takeRecords(): PerformanceEntry[];
 }
+export interface DetailOptions { detail: string }
+export interface Utilization { utilization: number; active: number; idle: number }
 export class Performance {
     readonly timeOrigin: number;
     now(): number;
-    mark(name: string): PerformanceMark;
+    mark(name: string, options?: DetailOptions): PerformanceMark;
     measure(name: string): PerformanceMeasure;
     clearMarks(name?: string): void;
     clearMeasures(name?: string): void;
     getEntries(): PerformanceEntry[];
-    getEntriesByName(name: string): PerformanceEntry[];
-    eventLoopUtilization(): { idle: number; active: number; utilization: number };
+    getEntriesByName(name: string, type?: string): PerformanceEntry[];
+    getEntriesByType(type: string): PerformanceEntry[];
+    eventLoopUtilization(previous?: Utilization): Utilization;
 }
 export class IntervalHistogram {
     enable(): boolean;

@@ -18,4 +18,5 @@ export function duplexStream(socket) {
     return socket;
 }
 
-export function outgoing(message) { return message; }
+function outgoing(message) { return message; }
+export { outgoing as outgoingRequest, outgoing as outgoingResponse };

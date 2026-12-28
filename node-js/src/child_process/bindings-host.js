@@ -6,6 +6,7 @@ function optionsFor(options) {
     for (const key of ["cwd", "shell", "timeout", "maxBuffer", "killSignal", "windowsHide", "windowsVerbatimArguments", "detached"]) {
         if (options[key] !== null) result[key] = options[key];
     }
+    if (options.shellPath !== null) result.shell = options.shellPath;
     if (options.env !== null) {
         result.env = Object.create(null);
         for (const { name, value } of options.env.entries) result.env[name] = value;

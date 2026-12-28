@@ -7,7 +7,6 @@ import {
     fileURLToPathNative,
     formatLegacyNative as jsFormatLegacyNative,
     paramsEntriesNative as jsParamsEntriesNative,
-    paramsToStringNative,
     parseLegacyNative as jsParseLegacyNative
 } from "./url/host.js";
 import type { Address } from "common:url/endpoint";
@@ -103,7 +102,7 @@ export class URLSearchParams implements Copyable {
     }
 
     toString(): string {
-        return paramsToStringNative(this.native);
+        return this.native.toString();
     }
 
     keys(): string[] {

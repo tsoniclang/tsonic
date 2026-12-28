@@ -1,26 +1,23 @@
+import { NamesOptions } from "fs";
 import { int64From } from "common:numbers/exact";
 import {
     HostCopySettings,
-    HostEntryRecord_Object,
     HostStatFsRecord_Object,
-    HostStatRecord_Object,
-    appendBytesNative,
-    chmodNative as jsChmodNative,
     cpNative as jsCpNative,
     globOptionsNative as jsGlobOptionsNative,
     mkdirNative,
-    readBytesNative,
     readTextNative,
-    readdirEntriesNative as jsReaddirEntriesNative,
-    readdirNamesNative,
+    directoryRecords,
     statNative as jsStatNative,
-    statfsNative as jsStatfsNative,
-    utimesNative,
-    writeBytesNative
+    statfsNative as jsStatfsNative
 } from "./fs/host.js";
 import { toDirents, validateLength, validateMode, validatePosition } from "./fs/from-node";
 import { CopySettings, copySettings, validateTextEncoding, validateTime } from "./fs/options";
 import {
+    chmodSync as nodeChmodSync,
+    lutimesSync as nodeLutimesSync,
+    utimesSync as nodeUtimesSync,
+    readFileSync as nodeReadFileSync,
     accessSync as nodeAccessSync,
     appendFileSync as nodeAppendFileSync,
     chownSync as nodeChownSync,
@@ -47,12 +44,10 @@ import {
     RmOptions as NodeRmOptions
 } from "fs";
 import {
+    toDirent,
     toStatFs,
     toStats,
-    toStatsRecord,
-    type EntryRecord,
-    type StatFsRecord,
-    type StatRecord
+    type StatFsRecord
 } from "./fs/from-node";
 import { FileHandleHandle } from "./fs/handles";
 import {
@@ -84,23 +79,12 @@ export { Dirent, StatFs, Stats, WatchEvent } from "./fs/stats";
 export { createReadStream, createWriteStream } from "./fs/streams";
 export { FSWatcher, watch } from "./fs/watcher";
 
-function statNative(path: string, follow: boolean, throwIfNoEntry: boolean): StatRecord | null {
-    return readStatRecordOrNull(jsStatNative(path, follow, throwIfNoEntry));
-}
-
-function readdirEntriesNative(path: string, recursive: boolean): EntryRecord[] {
-    return readEntryRecordList(jsReaddirEntriesNative(path, recursive));
-}
 function statfsNative(path: string): StatFsRecord {
     return readStatFsRecord(jsStatfsNative(path));
 }
 function globOptionsNative(pattern: string, cwd: string | null, exclude: string[] | null): string[] {
     if (exclude === null) return jsGlobOptionsNative(pattern, cwd);
     return jsGlobOptionsNative(pattern, cwd, exclude);
-}
-
-function chmodNative(path: string, mode: uint32): void {
-    jsChmodNative(path, float64(mode));
 }
 
 function cpNative(from: string, to: string, settings: CopySettings): void {
@@ -139,7 +123,7 @@ export class FileHandle {
 
     async stat(): Task<Stats> {
         const found = await this.handle.statAsync();
-        return toStatsRecord(found);
+        return toStats(found);
     }
 
     async truncate(length: int64): Task<void> {
@@ -190,13 +174,13 @@ export function accessSync(path: string, mode: uint32): void {
     nodeAccessSync(path, float64(mode));
 }
 
-export function appendFileSync(path: string, data: string): void { nodeAppendFileSync(path, data); }
+export function appendFileSync(path: string, data: string): void { nodeAppendFileSync(path, data.toBytes()); }
 
-export function appendFileSync(path: string, data: Slice<uint8>): void { appendBytesNative(path, data); }
+export function appendFileSync(path: string, data: Slice<uint8>): void { nodeAppendFileSync(path, data); }
 
 export function chmodSync(path: string, mode: uint32): void {
     validateMode(mode);
-    chmodNative(path, mode);
+    nodeChmodSync(path, float64(mode));
 }
 
 export function chownSync(path: string, uid: int32, gid: int32): void {
@@ -235,17 +219,17 @@ export function lstatSync(path: string): Stats { return toStats(nodeLstatSync(pa
 
 export function lstatSync(path: string, options: StatOptions): Stats | null {
     const throwIfNoEntry = options.throwIfNoEntry ?? true;
-    const snapshot = statNative(path, false, throwIfNoEntry);
+    const snapshot = jsStatNative(path, false, throwIfNoEntry);
     if (snapshot === null) {
         return null;
     }
-    return toStatsRecord(snapshot);
+    return toStats(snapshot);
 }
 
 export function lutimesSync(path: string, atimeSeconds: float64, mtimeSeconds: float64): void {
     validateTime(atimeSeconds);
     validateTime(mtimeSeconds);
-    utimesNative(path, false, atimeSeconds, mtimeSeconds);
+    nodeLutimesSync(path, atimeSeconds, mtimeSeconds);
 }
 
 export function mkdirSync(path: string): void { nodeMkdirSync(path); }
@@ -274,7 +258,7 @@ export function opendirSync(path: string): Sequence<Dirent> {
     return direntSequence(copy(path));
 }
 
-export function readFileSync(path: string): uint8[] { return readBytesNative(path); }
+export function readFileSync(path: string): uint8[] { return nodeReadFileSync(path); }
 
 export function readFileSync(path: string, encoding: string): string {
     validateTextEncoding(encoding);
@@ -290,11 +274,11 @@ export function readSync(
 }
 
 export function readdirEntriesSync(path: string): Dirent[] {
-    return toDirents(readdirEntriesNative(path, false));
+    return toDirents(directoryRecords(path, false));
 }
 
 export function readdirEntriesSync(path: string, options: ReadDirectoryEntriesOptions): Dirent[] {
-    return toDirents(readdirEntriesNative(path, options.recursive ?? false));
+    return toDirents(directoryRecords(path, options.recursive ?? false));
 }
 
 export function readdirSync(path: string): string[] { return nodeReaddirSync(path); }
@@ -302,7 +286,7 @@ export function readdirSync(path: string): string[] { return nodeReaddirSync(pat
 export function readdirSync(path: string, options: ReadDirectoryOptions): string[] {
     const recursive = options.recursive ?? false;
     if (recursive) {
-        return readdirNamesNative(path, true);
+        return nodeReaddirSync(path, new NamesOptions(true));
     }
     return nodeReaddirSync(path);
 }
@@ -328,11 +312,11 @@ export function statSync(path: string): Stats { return toStats(nodeStatSync(path
 
 export function statSync(path: string, options: StatOptions): Stats | null {
     const throwIfNoEntry = options.throwIfNoEntry ?? true;
-    const snapshot = statNative(path, true, throwIfNoEntry);
+    const snapshot = jsStatNative(path, true, throwIfNoEntry);
     if (snapshot === null) {
         return null;
     }
-    return toStatsRecord(snapshot);
+    return toStats(snapshot);
 }
 
 export function statfsSync(path: string): StatFs {
@@ -342,19 +326,10 @@ export function statfsSync(path: string): StatFs {
 export function symlinkSync(target: string, path: string): void { nodeSymlinkSync(target, path); }
 
 export function symlinkSync(target: string, path: string, type: string): void {
-    if (type === "file") {
-        nodeSymlinkSync(target, path, "file");
-        return;
+    if (type !== "file" && type !== "dir" && type !== "junction") {
+        throw new Error("ERR_INVALID_ARG_VALUE: The symlink type must be file, dir or junction");
     }
-    if (type === "dir") {
-        nodeSymlinkSync(target, path, "dir");
-        return;
-    }
-    if (type === "junction") {
-        nodeSymlinkSync(target, path, "junction");
-        return;
-    }
-    throw new Error("ERR_INVALID_ARG_VALUE: The symlink type must be file, dir or junction");
+    nodeSymlinkSync(target, path, type);
 }
 
 export function truncateSync(path: string, length: int64): void {
@@ -367,12 +342,12 @@ export function unlinkSync(path: string): void { nodeUnlinkSync(path); }
 export function utimesSync(path: string, atimeSeconds: float64, mtimeSeconds: float64): void {
     validateTime(atimeSeconds);
     validateTime(mtimeSeconds);
-    utimesNative(path, true, atimeSeconds, mtimeSeconds);
+    nodeUtimesSync(path, atimeSeconds, mtimeSeconds);
 }
 
-export function writeFileSync(path: string, data: string): void { nodeWriteFileSync(path, data); }
+export function writeFileSync(path: string, data: string): void { nodeWriteFileSync(path, data.toBytes()); }
 
-export function writeFileSync(path: string, data: Slice<uint8>): void { writeBytesNative(path, data); }
+export function writeFileSync(path: string, data: Slice<uint8>): void { nodeWriteFileSync(path, data); }
 
 export function writeSync(
     file: FileHandle,
@@ -396,13 +371,7 @@ function* direntSequence(path: owned<string>): Sequence<Dirent> {
         while (true) {
             const entry = directory.readSync();
             if (entry === null) break;
-            const name = entry.name();
-            if (!is<string>(name)) throw new Error("ERR_INVALID_ARG_TYPE: A UTF-8 directory entry must have a text name");
-            yield new Dirent(
-                name, entry.parentPath(), entry.isFile(), entry.isDirectory(),
-                entry.isSymbolicLink(), entry.isFIFO(), entry.isSocket(),
-                entry.isBlockDevice(), entry.isCharacterDevice()
-            );
+            yield toDirent(entry);
         }
     } finally {
         directory.closeSync();
@@ -411,42 +380,6 @@ function* direntSequence(path: owned<string>): Sequence<Dirent> {
 
 function openWithFlags(path: string, flags: string, hasMode: boolean, mode: uint32): FileHandle {
     return new FileHandle(FileHandleHandle.open(path, flags, hasMode, mode));
-}
-
-function readStatRecord(item: HostStatRecord_Object): StatRecord {
-    return {
-        size: item.size(),
-        mtimeMs: item.mtimeMs(),
-        file: item.file(),
-        folder: item.folder(),
-        link: item.link()
-    };
-}
-
-function readStatRecordOrNull(item: HostStatRecord_Object | null): StatRecord | null {
-    if (item === null) return null;
-    return readStatRecord(item);
-}
-
-function readEntryRecord(item: HostEntryRecord_Object): EntryRecord {
-    return {
-        name: item.name(),
-        parentPath: item.parentPath(),
-        file: item.file(),
-        folder: item.folder(),
-        link: item.link(),
-        fifo: item.fifo(),
-        socket: item.socket(),
-        blockDevice: item.blockDevice(),
-        characterDevice: item.characterDevice()
-    };
-}
-
-function readEntryRecordList(items: HostEntryRecord_Object[]): EntryRecord[] {
-    let result: EntryRecord[] = [];
-    result.reserve(items.count);
-    for (const item of items) result.add(readEntryRecord(item));
-    return move(result);
 }
 
 function readStatFsRecord(item: HostStatFsRecord_Object): StatFsRecord {

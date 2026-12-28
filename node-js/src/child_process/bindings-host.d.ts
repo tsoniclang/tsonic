@@ -17,7 +17,8 @@ export interface HostNativeOptions {
     stdout: string | null;
     stderr: string | null;
     detached: boolean | null;
-    shell: boolean | string | null;
+    shell: boolean | null;
+    shellPath: string | null;
     timeout: number | null;
     maxBuffer: number | null;
     killSignal: string | null;

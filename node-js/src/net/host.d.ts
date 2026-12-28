@@ -34,9 +34,6 @@ export declare function serverAddressFields(server: NodeServer): HostAddressFiel
 export declare function socketRemoteFields(socket: NodeSocket): HostAddressFields | null;
 export declare function socketLocalFields(socket: NodeSocket): HostAddressFields | null;
 export declare function socketIsConnected(socket: NodeSocket): boolean;
-export declare function socketIsDestroyed(socket: NodeSocket): boolean;
-export declare function socketBytesRead(socket: NodeSocket): number;
-export declare function socketBytesWritten(socket: NodeSocket): number;
 export declare function socketStream(socket: NodeSocket): NativeStream;
 export declare function writeSocketBytes(socket: NodeSocket, data: Uint8Array): Promise<void>;
 export declare function writeSocketString(socket: NodeSocket, data: string): Promise<void>;
@@ -55,5 +52,5 @@ export declare function guardServer(server: NodeServer): void;
 export declare function guardConnections(server: NodeServer): void;
 export declare function emitServerError(server: NodeServer, error: Error): void;
 export declare function emitSocketError(socket: NodeSocket, error: Error): void;
-export declare function destroySocket(socket: NodeSocket): void;
 export declare function resetSocket(socket: NodeSocket): void;
+export declare function listenPath(server: NodeServer, path: string): void;

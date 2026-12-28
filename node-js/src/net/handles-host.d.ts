@@ -20,6 +20,6 @@ export declare class BlockListHandle {
     addAddress(address: string, type: string): void;
     addSubnet(network: string, prefixLength: number, type: string): void;
     addRange(start: string, end: string, type: string): void;
+    readonly rules: string[];
     check(address: string, type: string): boolean;
 }
-export declare function blockRules(handle: BlockListHandle): string[];

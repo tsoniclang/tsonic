@@ -116,7 +116,3 @@ export function createStream(method, options, hasDictionary, dictionary) {
         throw coded(error);
     }
 }
-
-export function crc32Native(data, value) {
-    return zlib.crc32(data, value);
-}

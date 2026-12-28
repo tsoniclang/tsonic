@@ -3,9 +3,7 @@ import {
     MessageChannel,
     BroadcastChannel,
     MessagePort,
-    isMainThread,
     parentPort,
-    threadId,
     workerData
 } from "worker_threads";
 import { getEventListeners } from "events";
@@ -36,9 +34,16 @@ function cloneInput(data) {
         ? new Uint8Array(data) : data;
 }
 
+export class HostPayload {
+    constructor(text, bytes = null) {
+        this.text = text;
+        this.bytes = bytes;
+    }
+}
+
 function send(target, input, transfer) {
     try {
-        const data = cloneInput(input);
+        const data = cloneInput(input.text ?? input.bytes);
         if (transfer === null) {
             target.postMessage(data);
             return;
@@ -54,12 +59,12 @@ function send(target, input, transfer) {
 }
 
 function message(target, data) {
-    if (typeof data === "string") return data;
+    if (typeof data === "string") return new HostPayload(data);
     if (!(data instanceof Uint8Array)) return null;
     // Node already cloned the payload. A second owner needs independent storage.
     const count = typeof target.listenerCount === "function"
         ? target.listenerCount("message") : getEventListeners(target, "message").length;
-    return count === 1 ? data : new Uint8Array(data);
+    return new HostPayload(null, count === 1 ? data : new Uint8Array(data));
 }
 
 function optionsFor(options, execArgv, argv, workerData) {
@@ -153,12 +158,10 @@ export function workerResourceLimits(handle) {
     };
 }
 
-export function mainThread() { return isMainThread; }
-export function currentThreadId() { return threadId; }
 export function parentPortHandle() { return parentPort === null ? null : endpoint(parentPort); }
 export function workerDataPayload() {
-    if (typeof workerData === "string") return workerData;
-    return workerData instanceof Uint8Array ? new Uint8Array(workerData) : null;
+    if (typeof workerData === "string") return new HostPayload(workerData);
+    return workerData instanceof Uint8Array ? new HostPayload(null, new Uint8Array(workerData)) : null;
 }
 
 export function createMessageChannel() {
@@ -244,5 +247,5 @@ export class HostWorkerArguments {
     data = null;
     setExecArgv(items) { this.execArgv = items; }
     setArgv(items) { this.argv = items; }
-    setData(data) { this.data = data; }
+    setData(data) { this.data = data.text ?? data.bytes; }
 }

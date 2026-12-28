@@ -7,7 +7,7 @@ import {
     setServerMaxConnections as jsSetServerMaxConnections,
     socketLocalFields as jsSocketLocalFields, socketRemoteFields as jsSocketRemoteFields
 } from "./host.js";
-import { BlockListHandle as HostBlockListHandle, blockRules as jsBlockRules } from "./handles-host.js";
+import { BlockListHandle as HostBlockListHandle } from "./handles-host.js";
 export { ServerHandle, SocketHandle } from "./handles-host.js";
 import type { ListenerGroup } from "../events/transport";
 import type { Server as NodeServer, Socket as NodeSocket } from "net";
@@ -39,7 +39,7 @@ export class BlockListHandle implements ImplicitlyCopyable {
 }
 
 export function blockRules(handle: BlockListHandle): string[] {
-    return jsBlockRules(handle.value());
+    return handle.value().rules();
 }
 
 type ConnectFields = {

@@ -73,7 +73,6 @@ export declare class NodeAnyRecord {
     private constructor();
     private readonly identity: never;
 }
-export declare function setOrder(order: string): void;
 export declare function lookupOneNative(hostname: string, family: number, hints: number | null, verbatim: boolean | null, order: string | null): Promise<NodeLookupAddress>;
 export declare function lookupAllNative(hostname: string, family: number, hints: number | null, verbatim: boolean | null, order: string | null): Promise<NodeLookupAddress[]>;
 export declare function lookupServiceNative(address: string, port: number): Promise<HostLookupServiceFields>;

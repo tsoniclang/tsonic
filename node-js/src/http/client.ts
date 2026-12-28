@@ -36,7 +36,7 @@ import {
     emitRequestError,
     createRequestNative,
     requestUrlNative,
-    outgoing,
+    outgoingRequest as outgoing,
     sendBytes,
     sendText,
     endOutgoing,

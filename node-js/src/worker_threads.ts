@@ -1,4 +1,3 @@
-import { ownedBytes } from "common:collections/bytes";
 import { EventSubscription } from "./events";
 import { readableFromBorrowedNative, writableFromNative } from "./stream/platform";
 import type { Readable, Writable } from "./stream";
@@ -13,7 +12,7 @@ import { prepareWorkerOptions, resourceLimitsFromValues, ResourceLimits, WorkerO
 export { ResourceLimits, WorkerOptions } from "./worker_threads/options";
 
 import {
-    createWorker, terminateWorker, postWorkerMessage, onWorkerMessage,
+    HostPayload, createWorker, terminateWorker, postWorkerMessage, onWorkerMessage,
     onWorkerMessageError, onWorkerError, onWorkerExit, onWorkerOnline,
     workerRef, workerUnref, workerThreadId, workerResourceLimits,
     workerThreadName, mainThread, currentThreadId, parentPortHandle,
@@ -211,7 +210,7 @@ export class BroadcastChannel {
         listener: owned<(message: owned<string | uint8[]>) => void>
     ): origins<EventSubscription, listener> {
         const callback = move(listener);
-        const remove = onChannelMessage(this.handle, move((value: string | uint8[]): void => {
+        const remove = onChannelMessage(this.handle, move((value: HostPayload): void => {
             callback(ownedMessage(value));
         }));
         return new EventSubscription(move(remove));
@@ -242,7 +241,9 @@ export function parentPort(): MessagePort | null {
 }
 
 export function workerData(): string | uint8[] | null {
-    return workerDataPayload();
+    const payload = workerDataPayload();
+    if (payload === null) return null;
+    return ownedMessage(payload);
 }
 
 function portsFromHandles(handles: MessagePortHandle[]): MessagePort[] {
@@ -254,16 +255,19 @@ function portsFromHandles(handles: MessagePortHandle[]): MessagePort[] {
     return move(ports);
 }
 
-function ownedMessage(value: string | uint8[]): string | uint8[] {
-    if (is<string>(value)) return value;
-    return ownedBytes(value);
+function ownedMessage(value: HostPayload): string | uint8[] {
+    const text = value.text();
+    if (text !== null) return text;
+    const bytes = value.bytes();
+    if (bytes === null) throw new Error("ERR_INVALID_ARG_TYPE: Missing message payload");
+    return move(bytes);
 }
 
 function messageSink(
     handler: owned<(message: owned<string | uint8[]>, ports: owned<MessagePort[]>) => void>
-): origins<(message: string | uint8[], ports: MessagePortHandle[]) => void, handler> {
+): origins<(message: HostPayload, ports: MessagePortHandle[]) => void, handler> {
     const callback = move(handler);
-    return move((message: string | uint8[], handles: MessagePortHandle[]): void => {
+    return move((message: HostPayload, handles: MessagePortHandle[]): void => {
         const ports = portsFromHandles(handles);
         callback(ownedMessage(message), move(ports));
     });

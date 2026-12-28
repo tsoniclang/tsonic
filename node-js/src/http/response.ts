@@ -18,7 +18,7 @@ import {
     setResponseStatusCode,
     guardResponse,
     destroyResponse,
-    outgoing,
+    outgoingResponse as outgoing,
     sendBytes,
     sendText,
     endOutgoing,

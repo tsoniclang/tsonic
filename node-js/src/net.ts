@@ -1,10 +1,10 @@
 import {
-    closeServer, connectPathNode, connectSocketPathNode, destroySocket, emitServerError,
+    closeServer, connectPathNode, connectSocketPathNode, listenPath, emitServerError,
     emitSocketError, endSocket, finishedSocket, guardConnections, guardServer, observeServer,
     observeSocket, onConnection, onServerClose, onServerError, onServerListening, onSocketClose,
     onSocketConnect, onSocketDrain, onSocketError, onSocketTimeout, resetSocket,
-    serverMaxConnections, socketBytesRead, socketBytesWritten, socketIsConnected,
-    socketIsDestroyed, socketStream, waitConnect, waitListening, writeSocketBytes,
+    serverMaxConnections, socketIsConnected,
+    socketStream, waitConnect, waitListening, writeSocketBytes,
     writeSocketString
 } from "./net/host.js";
 import { CloseWait } from "./net/closed";
@@ -132,7 +132,7 @@ export class Server {
             throw new Error("ERR_SERVER_ALREADY_LISTEN: Listen method has been called more than once without closing");
         }
         const native = handle.native();
-        native.listen(path);
+        listenPath(native, path);
         await waitListening(native);
     }
 
@@ -221,7 +221,7 @@ export class Socket implements ReadableSource, WritableSink, StreamStage, Stream
 
     resetAndDestroy(): void {
         const native = this.handle.native();
-        if (socketIsDestroyed(native)) {
+        if (native.destroyed()) {
             return;
         }
         resetSocket(native);
@@ -246,11 +246,11 @@ export class Socket implements ReadableSource, WritableSink, StreamStage, Stream
     }
 
     isConnected(): boolean { return socketIsConnected(this.handle.native()); }
-    isDestroyed(): boolean { return socketIsDestroyed(this.handle.native()); }
+    isDestroyed(): boolean { return this.handle.native().destroyed(); }
     remoteAddress(): AddressInfo | null { return addressInfo(socketRemoteFields(this.handle.native())); }
     localAddress(): AddressInfo | null { return addressInfo(socketLocalFields(this.handle.native())); }
-    bytesRead(): int64 { return int64(socketBytesRead(this.handle.native())); }
-    bytesWritten(): int64 { return int64(socketBytesWritten(this.handle.native())); }
+    bytesRead(): int64 { return int64(this.handle.native().bytesRead()); }
+    bytesWritten(): int64 { return int64(this.handle.native().bytesWritten()); }
     ref(): void {
         const native = this.handle.native();
         native.ref();
@@ -548,4 +548,8 @@ export function getDefaultAutoSelectFamilyAttemptTimeout(): uint32 {
 export function setDefaultAutoSelectFamilyAttemptTimeout(milliseconds: uint32): void {
     if (milliseconds < 1) throw new Error("ERR_OUT_OF_RANGE: The autoSelectFamilyAttemptTimeout must be at least 1");
     nodeSetDefaultAutoSelectFamilyAttemptTimeout(float64(milliseconds));
+}
+
+function destroySocket(socket: NodeSocket): void {
+    if (!socket.destroyed()) socket.destroy();
 }

@@ -35,20 +35,9 @@ export function http2Stream(stream) {
     return stream;
 }
 
-export function closeStreamWithCode(stream, code) {
-    if (!stream.closed && !stream.destroyed) stream.close(code);
-}
-
-export function setStreamTimeout(stream, milliseconds) {
-    stream.setTimeout(milliseconds);
-}
-
 export function streamId(stream) {
     return stream.id ?? 0;
 }
-
-export function streamClosed(stream) { return stream.closed === true; }
-export function streamDestroyed(stream) { return stream.destroyed === true; }
 
 export function onStreamResponse(stream, sink) { return subscribe(stream, "response", sink, (call, headers) => call(headersToArrays(headers))); }
 export function onStreamTrailers(stream, sink) { return subscribe(stream, "trailers", sink, (call, trailers) => call(headersToArrays(trailers))); }

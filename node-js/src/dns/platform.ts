@@ -1,3 +1,4 @@
+export { setDefaultResultOrder as setOrder } from "dns/promises";
 import {
     HostAnyAddressFields_Object,
     HostAnyMxFields_Object,
@@ -46,7 +47,6 @@ export {
     getServersNative,
     resolverSetLocalAddressNative,
     resolverSetServersNative,
-    setOrder,
     setServersNative
 } from "./platform-host.js";
 import type {

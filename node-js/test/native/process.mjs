@@ -4,7 +4,7 @@ import { isMainThread, parentPort, workerData } from "node:worker_threads";
 import { onBeforeExitNative, onUncaughtNative, onOutputResize, onUnhandledNative, onWarningNative } from "../../src/process/host.js";
 import { killProcess, onInputError, onOutputDrain, onOutputError, setUserId, writeUmask } from "../../src/process/native-host.js";
 import { spawnProcess } from "../../src/child_process/bindings-host.js";
-import { createBroadcastChannel, channelClose, channelPost, createMessageChannel, createWorker, postWorkerMessage,
+import { HostPayload, createBroadcastChannel, channelClose, channelPost, createMessageChannel, createWorker, postWorkerMessage,
     onChannelMessage, onPortMessage, onWorkerMessage, parentPortHandle, portPostMessage, workerDataPayload,
     onChannelMessageError, onPortMessageError, onWorkerMessageError, portClose } from "../../src/worker_threads/platform-host.js";
 
@@ -53,7 +53,7 @@ if (isMainThread) {
 
     const child = spawnProcess(process.execPath, ["--version"], {
         cwd: null, env: null, stdin: "ignore", stdout: "ignore", stderr: "ignore",
-        shell: null, timeout: null, maxBuffer: null, killSignal: null,
+        shell: null, shellPath: null, timeout: null, maxBuffer: null, killSignal: null,
         windowsHide: null, windowsVerbatimArguments: null, detached: null
     });
     await once(child.child, "spawn");
@@ -65,7 +65,8 @@ if (isMainThread) {
         maxOldGenerationSizeMb: null, maxYoungGenerationSizeMb: null, codeRangeSizeMb: null, stackSizeMb: null,
     }, { execArgv: null, argv: null, data: bytes });
     const received = [];
-    const stop = onWorkerMessage(handle, (data, ports) => {
+    const stop = onWorkerMessage(handle, (payload, ports) => {
+        const data = payload.text ?? payload.bytes;
         if (typeof data === "string") received.push(data);
         else {
             checkBytes(data);
@@ -74,14 +75,14 @@ if (isMainThread) {
         assert.equal(ports.length, 1);
         portClose(ports[0]);
     });
-    postWorkerMessage(handle, bytes, null);
+    postWorkerMessage(handle, new HostPayload(null, bytes), null);
     handle.worker.postMessage("start");
     const exited = once(handle.worker, "exit");
     const { port1, port2 } = createMessageChannel();
     const broadcast = createBroadcastChannel("message-errors-" + process.pid);
     const subscriber = createBroadcastChannel(broadcast.channel.name);
     const delivery = once(subscriber.channel, "message");
-    channelPost(broadcast, bytes);
+    channelPost(broadcast, new HostPayload(null, bytes));
     const [event] = await delivery;
     checkBytes(event.data);
     channelClose(subscriber);
@@ -93,12 +94,12 @@ if (isMainThread) {
     port1.port.emit("messageerror", new Error("port"));
     broadcast.channel.dispatchEvent(new MessageEvent("messageerror", { data: new Error("broadcast") }));
     detach.forEach(close => close());
-    assert.throws(() => portPostMessage(port1, "self", port1), /transfer|clone/i);
+    assert.throws(() => portPostMessage(port1, new HostPayload("self"), port1), /transfer|clone/i);
     const input = [];
     const observers = [
-        onPortMessage(port1, data => { input.push(data); portClose(port1); }),
+        onPortMessage(port1, data => { input.push(data.text); portClose(port1); }),
         onPortMessage(port1, () => assert.fail("closed port")),
-        onChannelMessage(broadcast, data => { input.push(data); channelClose(broadcast); }),
+        onChannelMessage(broadcast, data => { input.push(data.text); channelClose(broadcast); }),
         onChannelMessage(broadcast, () => assert.fail("closed channel"))
     ];
     for (const target of [port1.port, broadcast.channel]) {
@@ -115,22 +116,23 @@ if (isMainThread) {
 } else {
     assert.throws(() => writeUmask(0), /^Error: ERR_WORKER_UNSUPPORTED_OPERATION:/);
     checkBytes(workerData);
-    const copy = workerDataPayload();
+    const copy = workerDataPayload().bytes;
     copy[0] = 99;
-    assert.deepEqual(workerDataPayload(), new Uint8Array([1, 2, 3]));
+    assert.deepEqual(workerDataPayload().bytes, new Uint8Array([1, 2, 3]));
     const port = parentPortHandle();
-    const remove = onPortMessage(port, value => {
+    const remove = onPortMessage(port, payload => {
+        const value = payload.text ?? payload.bytes;
         if (typeof value !== "string") {
             checkBytes(value);
             const pair = createMessageChannel();
-            portPostMessage(port, bytes, pair.port1);
+            portPostMessage(port, new HostPayload(null, bytes), pair.port1);
             portClose(pair.port2);
             return;
         }
         assert.equal(value, "start");
         parentPort.postMessage(42);
         const { port1, port2 } = createMessageChannel();
-        portPostMessage(port, "connected", port1);
+        portPostMessage(port, new HostPayload("connected"), port1);
         assert.equal(port1.closed, true);
         portClose(port2);
         remove();

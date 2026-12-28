@@ -5,9 +5,13 @@ export function setDefaultAutoSelectFamilyAttemptTimeout(value: number): void;
 export class Server {
     protected constructor();
     listen(port: number, host?: string): this;
-    listen(path: string): this;
+
 }
 export class Socket {
+    readonly destroyed: boolean;
+    readonly bytesRead: number;
+    readonly bytesWritten: number;
+    destroy(): this;
     protected constructor();
     ref(): this;
     unref(): this;

@@ -2,10 +2,6 @@ import dns from "dns/promises";
 
 export class NodeAnyRecord {}
 
-export function setOrder(order) {
-    dns.setDefaultResultOrder(order);
-}
-
 // Node DNS errors put the code after query text; the library contract puts it first.
 function coded(error) {
     return new Error(error.code + ": " + error.message);
