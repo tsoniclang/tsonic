@@ -107,3 +107,46 @@ export function main(): void {
     assert.notEqual(result.status, 0);
     assert.match(result.output, /main\.ts.*CLR operator op_LeftShift cannot be called as a C# method/);
 });
+
+test("an explicit raw file is checked and compiled separately from ordinary source", () => {
+    const main = `import { Counter } from "./left/tools.cs";
+import { attr, native } from "lang:attributes";
+import { unsafe } from "lang:unsafe";
+attr(native({ binds: Counter.Next, thread: "program", requires: { text: "Supply a value below the maximum." } }),
+    { n: native({ escapes: "no" }) });
+declare function next(n: int32): int32;
+export function main(): void {
+    if (unsafe(() => next(41)) !== 42) throw new Error("raw result");
+}`;
+    const cwd = project(main);
+    const native = join(cwd, "src/left/tools.cs");
+    const ordinary = join(cwd, "src/right/tools.cs");
+    const source = `public static class Counter {
+    public static unsafe int Next(int n) { int* p = &n; return *p + 1; }
+}`;
+    writeFileSync(native, source);
+    writeFileSync(ordinary, 'public class Plain { public const string Text = "unsafe"; }');
+    const result = build(cwd);
+    assert.equal(result.status, 0, result.output);
+    const target = join(cwd, "out/csharp/Tsonic.targets");
+    const compile = () => spawnSync("dotnet", ["build", "--disable-build-servers", "--no-restore",
+        "-p:AllowUnsafeBlocks=false", "-p:CustomAfterMicrosoftCommonTargets=" + target],
+        { cwd, timeout: 60000, encoding: "utf8" });
+    const built = compile();
+    assert.equal(built.status, 0, built.stdout + built.stderr);
+    execFileSync("dotnet", ["bin/Debug/net11.0/Example.dll"], {cwd, timeout: 15000});
+    writeFileSync(native, source + "\n");
+    const changed = compile();
+    assert.equal(changed.status, 1);
+    assert.match(changed.stdout + changed.stderr, /Changed generated storage operations or raw file/);
+    writeFileSync(native, source);
+    writeFileSync(join(cwd, "src/main.ts"), main.replace('{ text: "Supply a value below the maximum." }', '"nothing"'));
+    const unguarded = build(cwd);
+    assert.equal(unguarded.status, 1);
+    assert.match(unguarded.output, /CSHARP_LINK|EXTERNAL02/);
+    writeFileSync(join(cwd, "src/main.ts"), main);
+    writeFileSync(native, source.replace("int* p", "Plain example = new Plain(); int* p"));
+    const cycle = build(cwd);
+    assert.equal(cycle.status, 1);
+    assert.match(cycle.output, /cannot depend on types from the consuming application/);
+});

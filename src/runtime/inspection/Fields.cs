@@ -56,29 +56,59 @@ internal sealed class Fields(SemanticModel model, int position)
     static void Sources(string[] request)
     {
         var app = new Scope(request[0]);
-        var trees = app.Files.Select(path => app.Add(File.ReadAllText(path), path)).ToArray();
-        var refs = request.Skip(1).Select(path => (MetadataReference)MetadataReference.CreateFromFile(path)).ToList();
+        var imports = JsonSerializer.Deserialize<string[]>(request[1]).ToHashSet(StringComparer.Ordinal);
+        var trees = new List<SyntaxTree>();
+        var raw = new Dictionary<SyntaxTree, string>();
+        foreach (var path in app.Files)
+        {
+            var bytes = File.ReadAllBytes(path);
+            using var text = new StreamReader(new MemoryStream(bytes));
+            var tree = app.Add(text.ReadToEnd(), path);
+            trees.Add(tree);
+            if (imports.Contains(path) && tree.GetRoot().DescendantTokens().Any(t => t.IsKind(SyntaxKind.UnsafeKeyword)))
+                raw.Add(tree, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)));
+        }
+        var refs = request.Skip(2).Select(path => (MetadataReference)MetadataReference.CreateFromFile(path)).ToList();
         var program = app.Compile(new(), refs);
         program = program.WithOptions(program.Options.WithDeterministic(true));
-        using var image = new MemoryStream();
-        var result = program.Emit(Stream.Null, metadataPEStream: image,
-            options: new Microsoft.CodeAnalysis.Emit.EmitOptions(includePrivateMembers: false));
-        if (!result.Success)
+        CSharpCompilation isolated = null;
+        string rawImage = "";
+        if (raw.Count != 0)
         {
-            Console.WriteLine("error");
-            foreach (var error in result.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error))
-                Console.WriteLine(error);
-            return;
+            var stamp = System.Text.Encoding.UTF8.GetBytes(string.Join("\n", raw.Values));
+            var name = "Tsonic.Raw." + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(stamp));
+            isolated = program.RemoveSyntaxTrees(trees.Where(t => !raw.ContainsKey(t)))
+                .WithAssemblyName(name).WithOptions(program.Options.WithAllowUnsafe(true));
+            rawImage = Image(isolated, true);
+            if (rawImage == null) return;
+            program = program.RemoveSyntaxTrees(raw.Keys).AddReferences(isolated.ToMetadataReference());
         }
-        Console.WriteLine(Convert.ToHexString(image.ToArray()));
+        var image = Image(program, false);
+        if (image == null) return;
+        Console.WriteLine(image);
+        Console.WriteLine(rawImage);
         foreach (var tree in trees)
         {
-            var model = program.GetSemanticModel(tree);
+            var selected = raw.TryGetValue(tree, out var digest) ? isolated : program;
+            var model = selected.GetSemanticModel(tree);
             var types = tree.GetRoot().DescendantNodes(n => n is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax or TypeDeclarationSyntax)
                 .Where(n => n is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax)
                 .Select(node => model.GetDeclaredSymbol(node)).OfType<INamedTypeSymbol>();
-            Console.WriteLine(string.Join("\t", types.Select(PublicName).Where(name => name != null).Distinct()));
+            Console.WriteLine(digest + "\t" + string.Join("\t", types.Select(PublicName).Where(name => name != null).Distinct()));
         }
+    }
+
+    static string Image(CSharpCompilation program, bool raw)
+    {
+        using var image = new MemoryStream();
+        var result = program.Emit(Stream.Null, metadataPEStream: image,
+            options: new Microsoft.CodeAnalysis.Emit.EmitOptions(includePrivateMembers: false));
+        if (result.Success) return Convert.ToHexString(image.ToArray());
+        Console.WriteLine("error");
+        if (raw) Console.WriteLine("An isolated raw source cannot depend on types from the consuming application.");
+        foreach (var error in result.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error))
+            Console.WriteLine(error);
+        return null;
     }
 
     static string PublicName(INamedTypeSymbol type)

@@ -91,6 +91,7 @@ public static class Wide {
 }`);
     writeFileSync(join(cwd, "src/main.ts"), `import { Wide } from "./Wide.cs";
 import { int128, uint128 } from "lang:numbers";
+import { checked } from "lang:arithmetic";
 import { attr, native } from "lang:attributes";
 attr(native({binds: Wide.Bits, thread: "any", requires: "nothing"}), {n: native({escapes: "no"})});
 declare function bits(n: int128): uint128;

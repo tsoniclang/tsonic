@@ -91,6 +91,9 @@ export function buildAdapters(program: Program, layout: mut<Layout>, names: Outp
             continue;
         }
         const link: borrow<Supplier> = names.suppliers[supplier];
+        if (link.raw && external.rules.effects.condition === null) {
+            return new Refusal("CSHARP_LINK", "A raw C# operation requires an explicit caller condition.", binding.site);
+        }
         const adapter = plainAdapter(program, layout, external, key.position, link);
         if (adapter === null) {
             const position = external.overload === 0 ? "" : ` (overload ${external.overload})`;

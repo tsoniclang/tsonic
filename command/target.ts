@@ -3,7 +3,7 @@ import { Reports } from "../src/selection/runtime/reports";
 import type { BrokerPlan } from "@program/targets/selection/wait";
 import { BrokerEntries } from "../src/selection/runtime/executor";
 import { internalCode } from "../src/selection/diagnostic";
-import { rawDigest } from "./raw";
+import { rawDigest, type RawSources } from "./raw";
 import { manifestText } from "./manifest";
 import type { InputBytes } from "@platform/input";
 import type { Program } from "@program/rows/program";
@@ -102,8 +102,9 @@ export class CSharp implements Target {
         if (project === null) return;
         const digest = rawDigest(project);
         const extra: borrow<string[]> = this.references.sources.extra;
-        const targets = extra.count !== 0 || options.names.images.count !== 0 || digest !== null;
-        if (targets) imageTargets(options.names.images, digest, extra, plan, output);
+        const raw: borrow<RawSources> = this.references.sources.raw;
+        const targets = raw.files.count !== 0 || extra.count !== 0 || options.names.images.count !== 0 || digest !== null;
+        if (targets) imageTargets(options.names.images, digest, raw, extra, plan, output);
         write(project, this.references, output, targets ? join(plan.output, "Tsonic.targets") : null);
     }
 

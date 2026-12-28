@@ -12,16 +12,18 @@ export class Assembly {
     readonly path: string;
     readonly framework: boolean;
     readonly project: boolean;
+    readonly raw: boolean;
     readonly memorySafetyV2: boolean;
     readonly content: string;
     readonly doc: Document;
     readonly members: Members;
     readonly attrs: Attributes;
     readonly aliases: Map<string, string>;
-    constructor(path: string, trusted: boolean, project: boolean, data: owned<uint8[]>) {
+    constructor(path: string, trusted: boolean, project: boolean, raw: boolean, data: owned<uint8[]>) {
         this.path = path;
         this.framework = trusted;
         this.project = project;
+        this.raw = raw;
         this.content = content(data);
         let doc = new Document(move(data));
         this.id = assembly(doc, 0);
@@ -67,21 +69,21 @@ export class Assemblies {
     }
 
     add(this: mut<Assemblies>, path: string, trusted: boolean): Stamp {
-        try { return this.register(path, trusted, false, image(path, this.remaining)); }
+        try { return this.register(path, trusted, false, false, image(path, this.remaining)); }
         catch (error) { throw new Error(path + ": " + error.message); }
     }
 
-    source(this: mut<Assemblies>, project: string, data: owned<uint8[]>): void {
-        this.register(project, false, true, move(data));
+    source(this: mut<Assemblies>, project: string, raw: boolean, data: owned<uint8[]>): void {
+        this.register(project, false, true, raw, move(data));
     }
 
-    private register(this: mut<Assemblies>, path: string, trusted: boolean, project: boolean, data: owned<uint8[]>): Stamp {
+    private register(this: mut<Assemblies>, path: string, trusted: boolean, project: boolean, raw: boolean, data: owned<uint8[]>): Stamp {
         if (data.count > this.remaining) throw new Error("Assembly image exceeds byte limit");
         this.remaining -= data.count;
-        let row = new Assembly(path, trusted, project, move(data));
+        let row = new Assembly(path, trusted, project, raw, move(data));
         for (const other of this.rows) {
             if (row.id !== other.id) continue;
-            if (row.content !== other.content || project !== other.project) throw new Error("Conflicts with " + other.path);
+            if (row.content !== other.content || project !== other.project || raw !== other.raw) throw new Error("Conflicts with " + other.path);
             return new Stamp(other.id, other.content);
         }
         if (row.doc.count(2) > this.work) throw new Error("Type index exceeds work limit");

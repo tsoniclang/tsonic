@@ -1,8 +1,9 @@
+import { typeName } from "./types.js";
 import type { Addressed } from "../layout/address.js";
 import type { Adapter, PlainRow } from "../tree/binding.js";
 
-// The standalone compilation has no application input. Only these
-// closed templates can reach the raw primitive output.
+// Part 6 §21 keeps the native pointer signature in the isolated unit.
+// Application methods use only addresses and managed origins.
 export function rawSource(adapters: Adapter[], layouts: PlainRow[], compare: boolean): string {
     let roles = new Set<string>();
     for (const row of adapters) if (row.access === "runtime") roles.add(row.name);
@@ -24,9 +25,12 @@ export function rawSource(adapters: Adapter[], layouts: PlainRow[], compare: boo
     }
     if (read) methods.add("    public static T Load<T>(nint address) where T : unmanaged => *(T*)address;");
     if (write) methods.add("    public static void Store<T>(nint address, T value) where T : unmanaged => *(T*)address = value;");
-    if (roles.has("pointer.address") && (compare || read || write || roles.has("pointer.copyPrefix"))) {
+    let native = false;
+    for (const row of adapters) if (row.access === "raw") native = true;
+    if (roles.has("pointer.address") && (compare || read || write || native || roles.has("pointer.copyPrefix"))) {
         methods.add("    public static nint Address(global::System.Buffers.MemoryHandle pin) => (nint)pin.Pointer;");
     }
+    for (const row of adapters) if (row.access === "raw") methods.add(rawBridge(row));
     if (roles.has("pointer.view") || roles.has("pointer.edit")) {
         methods.add(rawRegion());
         if (roles.has("pointer.address")) {
@@ -203,4 +207,43 @@ export function printPointer(lines: mut<string[]>, row: Adapter): void {
         if (row.name === "pointer.read") lines.add(`        return ${layout}.Read(${at});`);
         else lines.add(`        ${layout}.Write(${at}, a1);`);
     } else throw new Error("Missing pointer projection");
+}
+
+function rawBridge(row: Adapter): string {
+    let parameters: string[] = [];
+    let inputs: string[] = [];
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        const value = row.inputs[i];
+        const scalar = value.scalar.keyword;
+        parameters.add((value.conversion === "Pointer" ? "nint" : scalar) + ` a${i}`);
+        inputs.add(value.conversion === "Pointer" ? `(${scalar}*)a${i}` : `a${i}`);
+    }
+    const output = row.result.conversion === "Pointer" ? "nint" : row.result.scalar.keyword;
+    const cast = row.result.conversion === "Pointer" ? "(nint)" : "";
+    return `    public static ${output} Call${row.id}(${parameters.join(", ")}) => ${cast}${row.name}(${inputs.join(", ")});`;
+}
+
+export function printRawCall(lines: mut<string[]>, row: Adapter): void {
+    let parameters: string[] = [];
+    let inputs: string[] = [];
+    let pins: string[] = [];
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        const value = row.inputs[i];
+        parameters.add(`${value.mode}${typeName(value.type)} a${i}`);
+        const operand = `a${i}.`;
+        if (value.conversion !== "Pointer") inputs.add(`a${i}`);
+        else if (row.pointerOrigin.isEmpty) inputs.add(operand + "Address");
+        else {
+            pin(pins, operand, i);
+            inputs.add(location(operand, i));
+        }
+    }
+    const output = typeName(row.result.type);
+    lines.add(`    private static ${output} N${row.id}(${parameters.join(", ")})`);
+    lines.add("    {");
+    for (const line of pins) lines.add(line);
+    const call = `RawStorage.Call${row.id}(${inputs.join(", ")})`;
+    const expression = row.result.conversion === "Pointer" ? `new(${call})` : call;
+    lines.add("        " + (output === "void" ? "" : "return ") + expression + ";");
+    lines.add("    }");
 }

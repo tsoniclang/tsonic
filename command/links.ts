@@ -35,6 +35,17 @@ function references(lib: Library, declared: mut<Set<string>>, answer: mut<Answer
     }
 }
 
+function pointerRole(lib: Library, answer: mut<Answer>): void {
+    for (const row of lib.items) {
+        let needed = row.link.result === "Pointer";
+        for (const part of row.link.conversions) if (part === "Pointer") needed = true;
+        if (needed) {
+            answer.referRole("Pointer", "pointer.Pointer");
+            return;
+        }
+    }
+}
+
 export function publish(modules: Library[], answer: mut<Answer>): void {
     let declared = new Set<string>();
     for (const lib of modules) {
@@ -44,6 +55,7 @@ export function publish(modules: Library[], answer: mut<Answer>): void {
     let published = new Set<string>();
     for (const lib of modules) {
         answer.module(assemblyInstance, lib.module, lib.module, lib.content);
+        pointerRole(lib, answer);
         for (const row of lib.references) if (row.type) answer.refer(row.name, row.id);
         let writing = true;
         for (const row of lib.items) {

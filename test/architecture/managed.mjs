@@ -34,7 +34,7 @@ const lease = [
 ];
 
 function template(path, rows, source = readFileSync(path, "utf8")) {
-    if (path === "command/raw.ts" || path === "src/printer/pointer.ts") {
+    if (path === "command/raw.ts" || path === "src/printer/pointer.ts" || path === "src/runtime/inspection/Fields.cs") {
         if (!rawTemplate(path, source)) rows.push(path + " altered raw projection");
         return;
     }
@@ -199,6 +199,10 @@ function testInput(key,text) {
     if (!key.startsWith("backend/test/")) return false;
     if (/^assert\.(?:match|doesNotMatch|throws)\(/.test(text)) return true;
     if (/\bunsafe\(\(\) =>/.test(text) && !names.test(text)) return true;
+    if (key === "backend/test/command/source-import.test.mjs") return [
+        "public static unsafe int Next(int n) { int* p = &n; return *p + 1; }",
+        `writeFileSync(ordinary, 'public class Plain { public const string Text = "unsafe"; }');`
+    ].includes(text);
     if (key !== "backend/test/libraries/libraries.test.mjs") return false;
     return [
         "<TargetFramework>net11.0</TargetFramework><AllowUnsafeBlocks>true</AllowUnsafeBlocks>",

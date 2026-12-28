@@ -11,6 +11,17 @@ import { Form, project, scalar, annotated } from "./forms";
 import { operation } from "./guarantees";
 import { callback, delegate } from "./callbacks";
 
+// Pointer syntax is admitted only from the inspector's separate compilation.
+function pointerForm(type: Type): Form {
+    if (type.reference || type.args.count !== 1) throw new Error("Expected a single scalar pointer");
+    const part: borrow<Type> = type.args[0];
+    const name = scalar(part.name);
+    if (part.reference || part.args.count !== 0 || name.isEmpty || name === "string" || name === "void" ||
+        name === "Unknown" || part.name === "System.Char" || part.name === "System.IntPtr" ||
+        part.name === "System.UIntPtr") throw new Error("Unsupported pointer element " + part.name);
+    return new Form("Pointer<" + name + ">", "Pointer", false);
+}
+
 export function parameter(doc: Document, method: uint32, slot: uint32): uint32 {
     const end = doc.limit(6, method, 5, 8);
     for (let n = doc.get(6, method, 5); n < end; n += 1) {
@@ -126,7 +137,7 @@ export class Parameters {
             return;
         }
         references(item.link, type, scope.names);
-        const form = annotated(type, output, flagsOfType, false, scope.names);
+        const form = source.raw && type.name === "*" ? pointerForm(type) : annotated(type, output, flagsOfType, false, scope.names);
         if (output) {
             if (name.isEmpty || name === "returned") { throw new Error("Ambiguous out name"); }
             this.variableOut = type.parameter;
@@ -222,6 +233,7 @@ function requireStaticUse(source: Assembly, method: uint32, name: string): void 
 // A capability's payload is the checked closed type, not an object whose
 // nullability can be changed by nullable metadata on a type parameter.
 function resultForm(scope: Scope, type: Type, flags: mut<Nulls>): Form {
+    if (scope.source.raw && type.name === "*") return pointerForm(type);
     if (!scope.source.project || type.reference || type.value || (type.definition & 3) !== 0 ||
         !providerOwner(scope.source.doc, type.definition >> 2)) return annotated(type, true, flags, true, scope.names);
     if (flags.next() !== 1) throw new Error("A provider owner must have a non-null return guarantee");
@@ -244,7 +256,7 @@ export function methodItem(scope: Scope, owner: string, method: uint32, sig: Sig
     const defaults = params.omitted;
     item.link.defaults = defaults;
     item.rank = defaults === 0 ? 0 : 2;
-    const generic = genericParameters(source.doc, method, sig.generic);
+    const generic = genericParameters(source, method, sig.generic);
     let native: string[] = [];
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
         native.add(sig.inputs[i].native());
@@ -255,7 +267,7 @@ export function methodItem(scope: Scope, owner: string, method: uint32, sig: Sig
     references(item.link, sig.result, scope.names);
     let flags = annotations(source, method, row);
     const result = resultForm(scope, sig.result, flags);
-    if (result.conversion === "owner") {
+    if (result.conversion === "owner" || generic.contains(" extends Plain")) {
         for (let i: uint32 = 0; i < sig.generic; i += 1) item.facts.add(new Fact("type", i, "takes", "any", ""));
     }
     item.link.signature = `${sig.convention}/${sig.generic}(${native.join(",")}):${sig.result.native()}`;
@@ -267,6 +279,9 @@ export function methodItem(scope: Scope, owner: string, method: uint32, sig: Sig
     }
     params.expand(item, sig, scope.names);
     item.link.result = result.conversion;
+    if (generic === "<M0 extends Plain>" && sig.inputs.count === 0 && result.conversion === "direct") {
+        item.link.result = "LayoutQuery";
+    }
     item.link.waits = result.conversion.startsWith("await(");
     let text = result.text;
     if (params.outputs.count > 0) item.rank += 1;
@@ -316,16 +331,21 @@ function receiverOf(item: mut<Item>, scope: Scope, empty: boolean): string {
     return receiver;
 }
 
-function genericParameters(doc: Document, method: uint32, count: uint32): string {
+function genericParameters(source: Assembly, method: uint32, count: uint32): string {
+    const doc: borrow<Document> = source.doc;
     if (count === 0) { return ""; }
     let names: string[] = [];
     for (let row: uint32 = 1; row <= doc.count(42); row += 1) {
         if (doc.get(42, row, 2) !== method * 2 + 1) { continue; }
-        if (doc.get(42, row, 1) !== 0) { throw new Error("Special generic constraint"); }
+        const flags = doc.get(42, row, 1);
+        const plain = source.project && flags === 24 && source.attrs.has(row * 32 + 19, "System.Runtime.CompilerServices.IsUnmanagedAttribute");
+        if (flags !== 0 && !plain) throw new Error("Special generic constraint");
+        let constraints: uint32 = 0;
         for (let i: uint32 = 1; i <= doc.count(44); i += 1) {
-            if (doc.get(44, i, 0) === row) { throw new Error("Generic constraint requires a closed proof"); }
+            if (doc.get(44, i, 0) === row) constraints += 1;
         }
-        names.add(`M${doc.get(42, row, 0)}`);
+        if (constraints !== (plain ? 1 : 0)) throw new Error("Generic constraint requires a closed proof");
+        names.add(`M${doc.get(42, row, 0)}` + (plain ? " extends Plain" : ""));
     }
     if (names.count !== count) { throw new Error("Invalid generic arity"); }
     return "<" + names.join(", ") + ">";

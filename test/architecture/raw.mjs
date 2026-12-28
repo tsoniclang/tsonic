@@ -5,8 +5,9 @@ import { readFileSync } from "node:fs";
 
 const printer = "src/printer/pointer.ts";
 const digests = new Map([
-    [printer, "3dc5d600e7a3cd5c08d63bf7056e8ae538577f27610ebfac08affcf454d75b58"],
-    ["command/raw.ts", "78f1384d2d927133287cc250714c4bb554dd50ee191f054c2eaf8421f010e614"]
+    ["src/runtime/inspection/Fields.cs", "41340f2c844e23d3a20c913ebdc1ea6848fb98899e7934cc1eab4ae6c431783e"],
+    [printer, "ddefb890c67bf5bf1190fa061697fb6848f01c531ecdc2fe827c0ded807c89ba"],
+    ["command/raw.ts", "3245d8fa79b25c1d72b21c3af91f65647fe4ded38f71e8e60e786790a264e814"]
 ]);
 
 export function rawTemplate(path, source) {
@@ -37,11 +38,38 @@ export function rawUnit(source) {
         if (body[at - 1] !== "\n") return false;
     }
     const methods = (at < 0 ? body : body.slice(0, at - 1)).split("\n");
+    const bridges = new Set();
     let previous = -1;
     for (const line of methods) {
         const index = choices.indexOf(line);
-        if (index <= previous) return false;
+        if (index === -1) {
+            if (!bridge(line, bridges)) return false;
+            continue;
+        }
+        if (bridges.size || index <= previous) return false;
         previous = index;
     }
-    return previous >= 0;
+    return previous >= 0 || bridges.size !== 0;
+}
+
+// A bridge contains exactly one call. Only an address can be cast and
+// every argument must occur once in its declared position.
+const scalar = /^(?:bool|s?byte|u?short|u?int|u?long|float|double|global::System\.(?:Int128|UInt128|Half))$/;
+function bridge(line, seen) {
+    const row = /^    public static (\S+) Call(\d+)\(([^()]*)\) => (\(nint\))?global::((?:@[\p{ID_Start}_][\p{ID_Continue}]*\.)+@[\p{ID_Start}_][\p{ID_Continue}]*)\((.*)\);$/u.exec(line);
+    if (!row || seen.has(row[2])) return false;
+    const [, result, id, parameters, cast, , values] = row;
+    seen.add(id);
+    if (result !== "nint" && result !== "void" && !scalar.test(result)) return false;
+    if ((result === "nint") !== Boolean(cast)) return false;
+    const args = values ? values.split(", ") : [];
+    const fields = parameters ? parameters.split(", ") : [];
+    if (args.length !== fields.length || (!cast && !fields.some(f => f.startsWith("nint ")))) return false;
+    return fields.every((field, i) => {
+        const [type, name] = field.split(" ");
+        if (field !== type + " a" + i) return false;
+        if (type !== "nint") return scalar.test(type) && args[i] === name;
+        const pointer = /^\((\S+)\*\)(a\d+)$/.exec(args[i]);
+        return pointer && scalar.test(pointer[1]) && pointer[2] === name;
+    });
 }

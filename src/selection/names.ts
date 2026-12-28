@@ -23,6 +23,7 @@ export class Supplier {
     access: string;
     instance: boolean;
     exclusive: boolean;
+    raw: boolean;
     serialCallbacks: boolean;
     owner: string;
     omitted: uint32;
@@ -42,6 +43,7 @@ export class Supplier {
         this.access = "method";
         this.instance = false;
         this.exclusive = false;
+        this.raw = false;
         this.serialCallbacks = false;
         this.owner = "";
         this.omitted = 0;

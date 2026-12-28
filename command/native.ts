@@ -33,6 +33,7 @@ export function assemblySupplier(row: Item, id: string): Supplier {
     const name = create ? "" : qualified(member);
     const supported = name !== null && (array || create || link.method !== 0 || link.field !== 0);
     let supplier = new Supplier(id, name ?? "", link.assembly, link.signature, supported);
+    supplier.raw = link.raw;
     supplier.instance = link.instance;
     supplier.exclusive = link.exclusive;
     if (link.result.startsWith("tuple(") && link.outputs.count === 0) supplier.tuple = tupleFields();

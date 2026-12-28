@@ -1,3 +1,4 @@
+import { printRawCall } from "./pointer.js";
 import type { Symbols } from "./types.js";
 import { type Adapter, Transport } from "../tree/binding.js";
 import { printForeign } from "./foreign.js";
@@ -259,6 +260,7 @@ function callResult(symbols: Symbols, row: Adapter, call: string): string {
 }
 
 export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): void {
+    if (row.access === "raw") return printRawCall(lines, row);
     if (row.access === "foreign") return printForeign(lines, row);
     if (row.access === "runtime") {
         printRuntime(lines, row);

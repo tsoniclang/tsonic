@@ -29,6 +29,7 @@ export class Link {
     waits: boolean;
     instance: boolean;
     exclusive: boolean;
+    raw: boolean;
     defaults: uint32;
     constructor(assembly: string, owner: string, name: string, method: uint32) {
         this.assembly = assembly;
@@ -46,6 +47,7 @@ export class Link {
         this.waits = false;
         this.instance = false;
         this.exclusive = false;
+        this.raw = false;
         this.defaults = 0;
     }
 }

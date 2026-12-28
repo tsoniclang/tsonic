@@ -20,6 +20,7 @@ function uncheckedOwner(owner: string): boolean {
 
 // The CLR signature includes hidden out parameters and omitted defaults.
 export function noCondition(source: Assembly, owner: string, parent: uint32, result: Type, inputs: Type[]): boolean {
+    if (source.raw) return false;
     if (source.attrs.has(parent, "System.Diagnostics.CodeAnalysis.RequiresUnsafeAttribute")) return false;
     if (source.project) {
         if ((parent & 31) === 0 && (source.doc.get(6, parent >> 5, 2) & 8192) !== 0) return false;
@@ -34,7 +35,7 @@ export function noCondition(source: Assembly, owner: string, parent: uint32, res
 
 export function operation(item: mut<Item>, source: Assembly, result: Type, inputs: Type[]): void {
     const link: borrow<Link> = item.link;
-    if (link.access === "field" && !link.instance && link.field !== 0 && inputs.count === 0 &&
+    if (!source.raw && link.access === "field" && !link.instance && link.field !== 0 && inputs.count === 0 &&
         (source.doc.get(4, link.field, 0) & 80) === 80 && result.name === link.owner &&
         base(source.doc, source.members.names.get(link.owner) ?? 0) === "System.Enum") {
         item.whole("thread", "any");
@@ -52,6 +53,10 @@ export function operation(item: mut<Item>, source: Assembly, result: Type, input
         item.whole("reenters", "yes");
     }
     const parent = item.link.field === 0 ? item.link.method * 32 : item.link.field * 32 + 1;
+    if (source.raw) {
+        item.link.raw = true;
+        return;
+    }
     if (noCondition(source, item.link.owner, parent, result, inputs)) {
         item.whole("requires", "nothing");
     } else {
