@@ -118,13 +118,25 @@ export class Item {
         this.facts.add(new Fact("whole", 0, name, value, ""));
     }
 
+    // Only concrete std file operations over borrowed data. In particular
+    // an unclosed AsRef implementation could call back into the program.
+    private closedFileOperation(): boolean {
+        if (!this.id.startsWith("std#") || !this.path.startsWith("std::fs::")) return false;
+        if (this.link.unsafe || this.link.waits || this.link.receiver || this.link.parameters.count !== 0) return false;
+        if (this.link.inputs.count === 0 || this.link.conversions.count !== this.link.inputs.count + 1) return false;
+        for (let i: uint32 = 0; i < this.link.inputs.count; i += 1) {
+            const text = this.link.inputs[i];
+            const conversion = this.link.conversions[i];
+            if (text === "string" && conversion === "str") continue;
+            if (text === "Slice<uint8>" && conversion === "&") continue;
+            return false;
+        }
+        return true;
+    }
+
     operation(this: mut<Item>, fails: boolean): void {
         this.whole("fails", fails ? "yes" : "no");
-        // The std operation with str arguments cannot invoke user AsRef code.
-        const rename = this.path === "std::fs::rename" && this.id.startsWith("std#") && fails
-            && !this.link.unsafe && !this.link.waits && this.link.result === "void"
-            && this.link.conversions.count === 3 && this.link.conversions[0] === "str" && this.link.conversions[1] === "str";
-        this.whole("reenters", rename ? "no" : "yes");
+        this.whole("reenters", this.closedFileOperation() ? "no" : "yes");
         this.whole("thread", this.link.unsafe ? "program" : "any");
         if (!this.link.unsafe) { this.whole("requires", "nothing"); }
     }
