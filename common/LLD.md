@@ -1573,7 +1573,11 @@ entry unchanged to `src/main.ts`. Install its imported library packages.
 When a record names companion files, copy only the selected target's files
 under their indicated names in `src`. Select the corresponding SDK or
 crate references as in the target's other applications. A passed program
-must exit successfully with empty output. A diagnostic must be reported
+must exit successfully with empty output unless the record specifies
+exact stdout. In slot-release the two final releases share an atomic
+counter. Only the second writes one line through the standard output
+stream. This checks both releases after the caller has returned without
+opening a new slot during shutdown. A diagnostic must be reported
 at compilation. Check any required hint as well. Only a missing JavaScript
 provider changes the expected result to JS_PROVIDER. Never simulate a
 thread, raw memory or a native layout to make the test pass.
