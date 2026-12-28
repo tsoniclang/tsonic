@@ -1729,5 +1729,19 @@ A device kernel retains its separate by-value ABI.
   worker independently. Close takes the same queue but discards its
   orders after their waiters retire.
 
+  In runtime/async/pool.mojo a claim takes one order, leaving an empty
+  slot. When the empty prefix is at least as long as the live suffix,
+  move each remaining order once, in order, into the empty prefix.
+  Shorten the list to the live count and reset the head. The source
+  and destination ranges are disjoint. Only empty slots are discarded
+  under the lock. A claim returns its order to the worker for execution
+  after unlock. Each moved or discarded slot costs at most constant
+  work per preceding claim on average. List length stays below twice
+  the pending count when nonempty. Capacity follows peak demand.
+
+  In the runtime loop case keep two orders pending during a long
+  sequence of claims and submissions. Check storage, execution order
+  and single retirement of the remaining orders on refusal and close.
+
 Exercise two reservations refused in succession, the changed forms,
 thread contracts and the installed modules in the same run.
