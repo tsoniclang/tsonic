@@ -31,6 +31,7 @@
                 "name": "data",
                 "type": "Slice<uint8>",
                 "mode": "mut",
+                "writes": ["contents", "none"],
                 "escapes": false
             }
         ],

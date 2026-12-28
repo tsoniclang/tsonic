@@ -347,7 +347,7 @@ All groups follow Evidence of demand. A design describing a possible primitive a
 
 The common child plan owns executable, arguments, environment, directory, pipe modes and detached state. Submit it once to startChild. Return a successful Launch or raise the native startup failure. Bind only pipe transfer, close, raw read, write, async readiness for one channel or exit, sync wait for a mask, actual signal and reaping. The shared ChildIO adapter projects these operations and the existing clock. Input close and unread stream release use the appropriate raw close. Keep failure, status, limit and kill flags on the shared child. A raw read or write never retains its range. A host wait or launch failure remains a failure. A cancelled subscription retires even when the native operation has already completed.
 
-Use the executor environment for local set and unset. Read the initial environment from system/context. Combine real and effective user and group queries in identityNumber. Get home from accountDetails and system identifiers from kernelSnapshot. Keep OS architecture distinct from process architecture. On Linux use the file provider for procfs and the auxiliary vector for page size and clock ticks. Use direct system observations on Darwin. Keep addressLimit and actual resource usage at the platform. Do not synthesize managed allocation or CPU counters. Keep the process exit code in its executor and the worker's greeting and single transfer policy in common. Provide checked peer acquisition and lifetime only at the host.
+Use the executor environment for local set and unset. Read the initial environment from system/context. A native environment map may collapse duplicate names and choose its own enumeration order. Keep later executor changes isolated. Combine real and effective user and group queries in identityNumber. Get home from accountDetails and system identifiers from kernelSnapshot. Keep OS architecture distinct from process architecture. On Linux use the file provider for procfs and the auxiliary vector for page size and clock ticks. Use direct system observations on Darwin. Keep addressLimit and actual resource usage at the platform. Do not synthesize managed allocation or CPU counters. Keep the process exit code in its executor and the worker's greeting and single transfer policy in common. Provide checked peer acquisition and lifetime only at the host.
 
 ### Network primitives
 
@@ -545,7 +545,7 @@ Use read(port, data: mut<Slice<uint8>>, position): uint32 | null.
 An empty destination returns zero without a system call. That zero conveys
 no end-of-input observation. For a nonempty request return null on retry,
 zero on stream end and otherwise the exact count written. Preserve the
-offset for positioned operations. Write only the returned prefix. Validate
+offset for positioned operations. State writes ["contents", "none"] on the destination. Write only the returned prefix. Validate
 the count against the supplied capacity before observation. Never retain a
 slice, resize its owner or overwrite its suffix. Failure cannot expose
 uninitialized bytes. Shared code maps a typed WouldBlock to retry.
