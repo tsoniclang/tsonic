@@ -1,6 +1,6 @@
 import { concat } from "../platform/format.js";
 import { Error, type mut, type uint32 } from "@platform/core";
-import type { RuntimeOperation } from "../tree/expression.js";
+import type { ProcessSlot, RuntimeOperation } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { binding } from "./names.js";
@@ -109,4 +109,25 @@ export function runtimeExpression(out: mut<Writer>, tree: Tree, row: RuntimeOper
     else if (row.key === "diagnostics.stack") out.text("tsonic_runtime::Text::from(std::backtrace::Backtrace::force_capture().to_string())");
     else if (row.key === "pointer.heapAllocate" || row.key === "pointer.freeBlock") allocation(out, tree, row);
     else address(out, tree, row);
+}
+
+export function processStart(out: mut<Writer>, tree: Tree, row: ProcessSlot): void {
+    out.text("{ static OWNER: std::sync::OnceLock<");
+    printType(out, tree, row.owner);
+    out.text("> = std::sync::OnceLock::new(); ");
+    out.text("static GATE: std::sync::Mutex<()> = std::sync::Mutex::new(()); ");
+    out.text("std::thread_local! { static ACTIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; } ");
+    out.text("let result = if let Some(owner) = OWNER.get() { Ok(owner.clone()) } else if ACTIVE.get() { ");
+    out.text("Err(tsonic_runtime::Failure::new(\"Recursive process slot initialization\".into(), ");
+    quote(out, row.site);
+    out.text(")) } else { let _gate = GATE.lock().unwrap(); ");
+    out.text("if let Some(owner) = OWNER.get() { Ok(owner.clone()) } else { ACTIVE.set(true); let attempt = ");
+}
+
+export function processEnd(out: mut<Writer>, tree: Tree, row: ProcessSlot): void {
+    out.text("; ACTIVE.set(false); attempt.map(|value| OWNER.get_or_init(|| ");
+    out.text(row.allocate);
+    out.text("(value)).clone()) } }; tsonic_runtime::TryRelease::try_release(");
+    out.text(binding(tree, row.factory));
+    out.text(")?; result? }");
 }

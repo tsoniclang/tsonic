@@ -6,7 +6,7 @@ import { Json } from "./json";
 import { Fact, Item, Library, Reference } from "./links";
 import { ioError, standardMembers } from "./standard";
 import { overload } from "./overloads";
-import { nativePath, parameter, spelling } from "./signatures";
+import { nativePath, parameter, scalar, spelling } from "./signatures";
 
 function implementsTrait(doc: Document, row: uint32, trait: string): string {
     const j: borrow<Json> = doc.json;
@@ -97,6 +97,34 @@ function members(lib: mut<Library>, doc: Document, homes: Homes, owner: Home, ty
         let member = pending.pop();
         if (member !== null) { lib.add(move(member)); }
     }
+}
+
+// A Copy handle may still hide a loan. Inspect every declared field,
+// including those outside the requested set of member names.
+function plainRecord(forms: Forms, inner: uint32): boolean {
+    const j: borrow<Json> = forms.doc.json;
+    const record = j.get(j.get(inner, "kind"), "plain");
+    if (j.field(record, "has_stripped_fields") !== "false") return false;
+    if (j.first(j.get(j.get(inner, "generics"), "params")) !== 0) return false;
+    for (const id of j.children(j.get(record, "fields"))) {
+        const row = forms.doc.item(j.text(id));
+        if (j.field(row, "visibility") !== "public" || !plainField(forms, forms.doc.inner(row))) return false;
+    }
+    return true;
+}
+
+function plainField(forms: Forms, type: uint32): boolean {
+    const j: borrow<Json> = forms.doc.json;
+    const row = j.first(type);
+    const kind = j.key(row);
+    if (kind === "primitive") return !scalar(j.text(row)).isEmpty;
+    if (kind === "array") return uint32.parse(j.field(row, "len")) !== null && plainField(forms, j.get(row, "type"));
+    if (kind !== "resolved_path") return false;
+    const id = j.field(row, "id");
+    const alias = forms.doc.primitive(id, forms.homes.aliases);
+    if (!alias.isEmpty) return !scalar(alias).isEmpty;
+    const inner = forms.doc.inner(forms.doc.item(id));
+    return j.key(inner) === "struct" && implementsTrait(forms.doc, inner, "core::marker::Copy") === "yes" && plainRecord(forms, inner);
 }
 
 function fields(lib: mut<Library>, forms: Forms, home: Home, type: string, copy: boolean): void {
@@ -222,6 +250,7 @@ function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home):
     item.equality = implementsTrait(doc, inner, "core::cmp::PartialEq") === "yes";
     item.requiresTypes(forms.bounds.dependencies);
     item.text = "export declare class " + name + forms.bounds.declaration + (copy ? " implements ImplicitlyCopyable" : "");
+    if (copy && plainRecord(forms, inner)) item.text += ", Plain";
     if (ioError(lib, doc, home)) item.whole("nativeError", "yes");
     item.whole("category", copy ? "value" : "owner");
     if (!copy) { item.whole("release", "platform"); }

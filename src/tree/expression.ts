@@ -292,7 +292,22 @@ export class RuntimeOperation implements ImplicitlyCopyable {
     }
 }
 
-export type Expression = RuntimeOperation | VerifiedAccess | Detached | Callback | Converted | Tuple | NativeField | Lent | Global | Adapt | Rewrite | PatternValue | Launch | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | NativeResult | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | Character | TextValue | AtomicMethod | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export class ProcessSlot implements ImplicitlyCopyable {
+    readonly owner: Type;
+    readonly factory: Id<Binding>;
+    readonly call: Id<Expression>;
+    readonly allocate: string;
+    readonly site: string;
+    constructor(owner: Type, factory: Id<Binding>, call: Id<Expression>, allocate: string, site: string) {
+        this.owner = owner;
+        this.factory = factory;
+        this.call = call;
+        this.allocate = allocate;
+        this.site = site;
+    }
+}
+
+export type Expression = ProcessSlot | RuntimeOperation | VerifiedAccess | Detached | Callback | Converted | Tuple | NativeField | Lent | Global | Adapt | Rewrite | PatternValue | Launch | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | NativeResult | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | Character | TextValue | AtomicMethod | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
 
 export class Adapt implements ImplicitlyCopyable {
     readonly value: Id<Expression>;

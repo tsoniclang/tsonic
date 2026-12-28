@@ -26,6 +26,7 @@ export class Tree {
     initializers: Rows<Initializer>;
     types: Rows<Type>;
     typeIndex: PairIndex;
+    processSlots: PairIndex;
     parameters: Rows<Parameter>;
     private statements: Rows<Statement>;
     items: Rows<Item>;
@@ -203,6 +204,7 @@ export class Tree {
         this.expressions = new Rows<Expression>();
         this.types = new Rows<Type>();
         this.typeIndex = new PairIndex();
+        this.processSlots = new PairIndex();
         this.parameters = new Rows<Parameter>();
         this.statements = new Rows<Statement>();
         this.items = new Rows<Item>();

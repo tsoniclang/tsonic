@@ -86,3 +86,26 @@ test("a closed renamed pointer method uses the element and the receiver address"
     assert.match(source, /\.read\(\)/);
     assert.match(source, /\.write\(value\)/);
 });
+
+test("two declarations of process.slot share one published owner per closed payload", () => {
+    const signature = name => "export declare function " + name + "<T extends Sendable & Shareable>(factory: owned<() => T>): Shared<T>;";
+    const facts = { ...total, runtime: "process.slot", fails: true, reenters: true, types: [{ takes: "any" }],
+        callsThroughResult: "none", inputs: [{ calls: ["during"], accepts: "passes", keeps: false }] };
+    const edge = unit("slots", signature("one") + signature("two"), { one: facts, two: facts });
+    const { program, options } = checked(edge, `import { one, two } from "./slots";
+        type Alias = int32;
+        function create(): int32 { return 42; }
+        function other(): uint32 { return 7; }
+        export function read(): int32 {
+            const a = one<int32>(create);
+            const b = two<Alias>(create);
+            const c = one<uint32>(other);
+            return a.value + b.value + int32(c.value);
+        }`);
+    const result = api.emitRust(program, options);
+    assert.equal(result.diagnostic, null);
+    const root = result.project.files.find(row => row.path === "lib.rs").text;
+    assert.equal(root.match(/static OWNER: std::sync::OnceLock/g)?.length, 2);
+    assert.equal(root.match(/TryRelease::try_release/g)?.length, 2);
+    assert.match(root, /ACTIVE\.get\(\).*GATE\.lock\(\).*ACTIVE\.set\(true\).*ACTIVE\.set\(false\).*OWNER\.get_or_init/s);
+});

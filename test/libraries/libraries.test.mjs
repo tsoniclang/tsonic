@@ -312,6 +312,7 @@ function checkClass(reader: Reader, item: Item): void {
         if (trait === "core::clone::Clone") clone = true;
     }
     if (!copy || !clone) throw new Error("missing native traits");
+    if (!item.text.contains("ImplicitlyCopyable, Plain")) throw new Error("missing complete native record evidence " + item.text);
     if (row.fields.count !== 1 || row.fields[0].source !== "type_" || row.fields[0].native !== "type") {
         throw new Error("lost raw field spelling");
     }
