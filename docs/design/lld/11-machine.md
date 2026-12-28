@@ -133,6 +133,17 @@ storage rules for described classes. Use absent only with proof that the
 representation holds no such content. Method parameters have no class
 storage edge.
 
+A result under way keeps a pending edge through delivery or disposal.
+Use the task conversion of part 6 for direct results. For a completion
+source, inspect the public instance result property even when its
+getter was not selected for a call. Mark the class positions occurring
+in that property's task payload as pending. Use the actual signature,
+including nested arguments. A static factory, indexed lookup, method
+parameter or void completion supplies no such edge. Neither a name
+resembling a job nor a list of completion classes establishes this
+contract. For other delivery protocols the author must describe the
+pending positions. Storage facts grant neither Send nor Sync.
+
 The S1 selection supplies the driver and executor demand. Use the
 selected instance's BodyList position for body demand and the checked
 external effect for native calls. An empty driver selects no additional
