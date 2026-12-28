@@ -92,6 +92,7 @@ No flags pass through. Only inspection of imported types may run platform tools.
 | Function of `Target` | Here |
 | --- | --- |
 | `name`, `program`, `ending` | `rust`, `tsonic-rust` with its version, `.rs` |
+| `providerSuffix` | Return `native` for the shared editor paths to `@tsonic/node-native` and `@tsonic/globals-native`. The target name and first module suffix stay `rust` and `.rust`. |
 | `input` | the bytes of a source, through `libraries/bytes`, without transcoding the file |
 | `configure` | the fields of section 2 |
 | `installed` | the shared npm reader resolves Tsonic dependencies from each importing folder. Use the selected package identity, version, content and folder. The Rust reader looks up native dependencies only. |
