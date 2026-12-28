@@ -39,8 +39,6 @@ export const intrinsicAtomicsExchange = new Intrinsic("Atomics", "exchange");
 export const intrinsicAtomicsAdd = new Intrinsic("Atomics", "add");
 export const intrinsicAtomicsCompareExchange = new Intrinsic("Atomics", "compareExchange");
 export const intrinsicAtomicsStore = new Intrinsic("Atomics", "store");
-export const intrinsicMap = new Intrinsic("Map", null);
-export const intrinsicSet = new Intrinsic("Set", null);
 export const intrinsicError = new Intrinsic("Error", null);
 
 // The names that no binding may take, because generated code reaches the global by them.
@@ -49,5 +47,5 @@ export function intrinsicRoot(name: string): boolean {
         || name === "Float16Array" || name === "Uint8Array" || name === "Int16Array" || name === "Uint16Array" || name === "Int32Array"
         || name === "Uint32Array" || name === "BigInt64Array"
         || name === "BigUint64Array" || name === "Atomics"
-        || name === "Error" || name === "Map" || name === "Set";
+        || name === "Error";
 }

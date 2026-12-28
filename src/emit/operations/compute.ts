@@ -1,4 +1,4 @@
-import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Not, Test, through, Unary } from "@core/operations/compute";
+import { Arithmetic, Bound, Compare, type Compute, Convert, Not, Test, through, Unary } from "@core/operations/compute";
 import { Id } from "@base/identity/id";
 import type { OperationId } from "@core/operations/operation";
 import type { Operand, Place } from "@core/storage/place";
@@ -7,17 +7,16 @@ import type { TypeId } from "@types/rows/type-rows";
 import { resultOf } from "@core/bodies/inputs";
 import { typeAfter } from "../../layout/model/place.js";
 import { UnionShape, ViewShape } from "../../layout/model/shape.js";
-import { compareIdentity, PlainSubject, positions } from "@types/domains/operators";
+import { compareIdentity, PlainSubject } from "@types/domains/operators";
 import { Error, is, type mut, type uint32 } from "@platform/core";
-import { runtimeBounds, runtimeForeign } from "../../runtime/catalog.js";
+import { runtimeBounds } from "../../runtime/catalog.js";
 import { Reference, Unary as Negation } from "../../tree/expression.js";
 import { TruthLiteral } from "../../tree/literal.js";
-import { operatorGreater, operatorGreaterEqual, operatorNot, operatorNotEqual, operatorOr } from "../../tree/operator.js";
+import { operatorGreater, operatorGreaterEqual, operatorNot, operatorOr } from "../../tree/operator.js";
 import { Evaluate } from "../../tree/statement.js";
 import { binary, type ExpressionId, member, unary } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Homes } from "../slots/homes.js";
-import { findEntry } from "./map.js";
 import { arithmetic, convert, relation, single } from "../values/number.js";
 import { operand, placeValue, Stored } from "../values/place.js";
 import { give } from "../slots/result.js";
@@ -87,24 +86,8 @@ export function compute(frame: mut<Frame>, source: Source, homes: Homes, id: Ope
     if (result !== null) give(frame, source, homes, result, new Stored(value, null));
 }
 
-// Two positions by their numbers, if their texts are equal.
-function positionOrder(frame: mut<Frame>, source: Source, id: OperationId, operation: Compare): ExpressionId {
-    const first = operand(frame, source, operation.left);
-    const second = operand(frame, source, operation.right);
-    const left = frame.keep(first, null);
-    const right = frame.keep(second, null);
-    const one = member(frame.link.tree, left, "text");
-    const other = member(frame.link.tree, right, "text");
-    const differs = binary(frame.link.tree, operatorNotEqual, one, other);
-    frame.fault(differs, runtimeForeign, faultSite(source, id, "Compare"));
-    const start = member(frame.link.tree, left, "at");
-    const end = member(frame.link.tree, right, "at");
-    return binary(frame.link.tree, relation(operation.relation), start, end);
-}
-
 function valueOf(frame: mut<Frame>, source: Source, id: OperationId,
     operation: Compute): ExpressionId {
-    if (is<Find>(operation)) return findEntry(frame, source, id, operation);
     if (is<Arithmetic>(operation)) {
         const left = operand(frame, source, operation.left);
         const right = operand(frame, source, operation.right);
@@ -116,7 +99,6 @@ function valueOf(frame: mut<Frame>, source: Source, id: OperationId,
         return single(frame, operation, value, operation.fails ? faultSite(source, id, operation.operator.label) : null);
     }
     if (is<Compare>(operation)) {
-        if (positions(operation.subject)) return positionOrder(frame, source, id, operation);
         const left = compared(frame, source, operation, operation.left);
         const right = compared(frame, source, operation, operation.right);
         return binary(frame.link.tree, relation(operation.relation), left, right);
@@ -131,10 +113,6 @@ function valueOf(frame: mut<Frame>, source: Source, id: OperationId,
         const value = operand(frame, source, operation.operand);
         return convert(frame, operation, value, operation.fails ? faultSite(source, id, "Convert") : null);
     }
-    if (is<Test>(operation)) {
-        if (!source.presence(id)) return test(frame, source, operation);
-        const found = placeValue(frame, source, operation.place);
-        return unary(frame.link.tree, operatorNot, found);
-    }
+    if (is<Test>(operation)) return test(frame, source, operation);
     throw new Error("Expected a closed value operation");
 }

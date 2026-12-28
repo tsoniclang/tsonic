@@ -21,8 +21,6 @@ export function exchange(data, start, count, first, second, operation, site, fro
 // An array with the elements of the part. It is the array itself if the part has all of them.
 export function elementsOf({ data, start, count }) { return count === data.length ? data : data.slice(start, start + count); }
 
-export function joinPart(part, separator) { return elementsOf(part).join(separator); }
-
 export function removeItem(list, index, ...site) {
     if (index >= list.length) bounds(...site);
     return list.splice(index, 1)[0];

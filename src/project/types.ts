@@ -12,11 +12,11 @@ import { libraryAsyncSequence, librarySequence, libraryTask } from "@names/decla
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { ModuleId } from "@source/project";
-import { kindError, kindFloat16, kindMatch, kindNever, kindPosition, kindRecord, kindRegExp, kindVoid } from "@types/domains/domains";
+import { kindError, kindFloat16, kindNever, kindRecord, kindVoid } from "@types/domains/domains";
 import { ClassType, InterfaceType, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
-import { ArrayShape, formObject, FunctionShape, ListShape, MapShape, NumberShape, ObjectShape, PlainShape, replaceable,
-    ResourceShape, SliceShape, UnionShape, ViewShape, wide } from "../layout/model/shape.js";
+import { ArrayShape, formObject, FunctionShape, ListShape, NumberShape, ObjectShape, PlainShape, replaceable, ResourceShape,
+    SliceShape, UnionShape, ViewShape, wide } from "../layout/model/shape.js";
 import { concat, decimal } from "../platform/format.js";
 import { aliasName, memberName, quote } from "../printer/words.js";
 import { Writer } from "../printer/writer.js";
@@ -165,7 +165,7 @@ export class PublicTypes {
             }
             return false;
         }
-        return is<ObjectShape | ArrayShape | ListShape | MapShape | SliceShape | FunctionShape | ResourceShape>(shape);
+        return is<ObjectShape | ArrayShape | ListShape | SliceShape | FunctionShape | ResourceShape>(shape);
     }
 
     expand(d: mut<Declaration>, type: TypeId): void {
@@ -200,9 +200,6 @@ export class PublicTypes {
         if (kind.same(kindVoid)) d.out.text("void");
         else if (kind.same(kindNever)) d.out.text("never");
         else if (kind.same(kindError)) d.out.text("globalThis.Error");
-        else if (kind.same(kindPosition)) d.out.text("{ readonly text: string; readonly at: number }");
-        else if (kind.same(kindRegExp)) d.out.text("globalThis.RegExp");
-        else if (kind.same(kindMatch)) d.out.text("globalThis.RegExpExecArray");
         else if (kind.same(kindRecord)) this.record(d, type);
         else if (!this.layout.shapes.closed(type)) throw new Error("Missing layout for a selected type");
         else this.closed(d, type);
@@ -226,7 +223,6 @@ export class PublicTypes {
             }
         } else if (is<FunctionShape>(shape)) this.callback(d, type);
         else if (is<ViewShape>(shape)) this.view(d, type);
-        else if (is<MapShape>(shape)) this.map(d, type, shape);
         else if (is<ResourceShape>(shape)) this.resource(d, shape);
         else if (is<ArrayShape>(shape)) {
             if (shape.half) d.out.text("globalThis.Float16Array");
@@ -282,21 +278,6 @@ export class PublicTypes {
             d.out.text("; ");
         }
         d.out.text("}");
-    }
-
-    private map(d: mut<Declaration>, type: TypeId, shape: MapShape): void {
-        const key = this.program.types.argument(type, 0);
-        const value = shape.value;
-        d.out.text(value === null ? "globalThis.Set<" : "globalThis.Map<");
-        this.write(d, key);
-        if (value !== null) {
-            d.out.text(", { key: ");
-            this.write(d, key);
-            d.out.text("; value: ");
-            this.write(d, value);
-            d.out.text(" }");
-        }
-        d.out.text(">");
     }
 
     private resource(d: mut<Declaration>, shape: ResourceShape): void {

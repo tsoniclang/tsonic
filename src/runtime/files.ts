@@ -10,12 +10,7 @@ export class RuntimeFiles {
 
     use(this: mut<RuntimeFiles>, file: RuntimeFile): void {
         this.names.intern(file.name);
-        this.follow(file.needs);
-        this.follow(file.also);
-    }
-
-    private follow(this: mut<RuntimeFiles>, first: string | null): void {
-        let needs = first;
+        let needs = file.needs;
         while (needs !== null) {
             this.names.intern(needs);
             needs = needsOf(needs);

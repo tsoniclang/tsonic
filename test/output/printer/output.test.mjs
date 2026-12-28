@@ -162,7 +162,7 @@ test("a program starts with main, and one that gives a task ends with it", () =>
         first + maps + load + "await main();\n");
     api.useRuntime(waiting);
     const names = Array.from({ length: api.runtimeCount(waiting) }, (_, position) => api.runtimeName(waiting, position));
-    assert.deepEqual(names, ["mutex.mjs", "fault.mjs", "shared.mjs"]);
+    assert.deepEqual(names, ["slice.mjs", "fault.mjs", "block.mjs"]);
 });
 
 test("a thousand conditional values print in order along the false arm", () => {

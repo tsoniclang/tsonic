@@ -5,7 +5,7 @@ import { wholeSlot } from "@core/bodies/fillers";
 import type { Verified } from "@core/bodies/verified";
 import type { Body } from "@core/bodies/body";
 import { Begin, Complete } from "@core/operations/build";
-import { BuiltInTarget, Call } from "@core/operations/call";
+import { Call } from "@core/operations/call";
 import { Compare } from "@core/operations/compute";
 import { type Operand, type Place, type PlaceId, SharedStep, TargetStep } from "@core/storage/place";
 import type { Slot, SlotId } from "@core/storage/slot";
@@ -14,23 +14,20 @@ import { Borrow, Write } from "@core/operations/transfer";
 import type { Program } from "@program/rows/program";
 import { MachineTarget } from "@core/operations/machine";
 import { changesElements } from "./loans/place.js";
-import { familyMap } from "@types/builtins/operations";
 import { compareIdentity, PlainSubject } from "@types/domains/operators";
-import { mutablePassing } from "@types/rows/type-rows";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import type { Selection } from "@program/targets/selection/selection";
-import type { SharedOwners } from "@program/targets/shared-owners";
 import { replaces } from "./model/input.js";
 import { written } from "@program/rows/order";
 import { rootType, stepAt, storageDepth, typeAfter } from "./model/place.js";
-import { ArrayShape, ObjectShape, HandleShape, ListShape, MapShape, ResourceShape, type Shape, type Shapes, SliceShape, ViewShape } from "./model/shape.js";
+import { ArrayShape, ObjectShape, HandleShape, ListShape, ResourceShape, type Shape, type Shapes, SliceShape, ViewShape } from "./model/shape.js";
 
 // Finds the types whose objects never change after they are complete. Two owners can share such an object, also with code
 // outside the program, which may change only what the declared types let it change.
 export class FixedTypes {
     private changed: Uint32Vector;
 
-    constructor(program: Program, shapes: Shapes, selected: Selection, owners: SharedOwners) {
+    constructor(program: Program, shapes: Shapes, selected: Selection) {
         const count = program.types.count();
         this.changed = zeros(count);
         for (let i: uint32 = 0; i < count; i += 1) {
@@ -40,7 +37,7 @@ export class FixedTypes {
             // A foreign implementation can retain a mutable value in either
             // direction. Owners also includes the concrete types behind views.
             if (is<ResourceShape | ViewShape>(shape) ||
-                ((selected.outside.crosses(type) || owners.reached(type)) && open(program, shape))) this.changed.replace(i, 1);
+                (selected.outside.crosses(type) && open(program, shape))) this.changed.replace(i, 1);
         }
         for (let i: uint32 = 0; i < selected.bodies.count; i += 1) {
             if (selected.index.body(i)) this.body(program, shapes, selected.bodies.code(program, i), selected.bodies.form(program, i).receiver);
@@ -82,15 +79,9 @@ export class FixedTypes {
         }
     }
 
-    // A list and a map are changed by their operations, and an array by a part for change.
     private call(this: mut<FixedTypes>, call: Call): void {
         const target = call.target;
-        if (is<MachineTarget>(target)) {
-            if (changesElements(target.operation)) this.changed.replace(target.type.position, 1);
-            return;
-        }
-        if (!is<BuiltInTarget>(target) || !target.operation.family.same(familyMap)) return;
-        if (target.operation.inputs.at(0).same(mutablePassing)) this.changed.replace(target.type.position, 1);
+        if (is<MachineTarget>(target) && changesElements(target.operation)) this.changed.replace(target.type.position, 1);
     }
 
     // The halves are loans of the elements.
@@ -132,7 +123,7 @@ export class FixedTypes {
 
 // Whether outside code may change an object of this type itself. Resources and views count as changed everywhere.
 function open(program: Program, shape: Shape): boolean {
-    if (is<ArrayShape | ListShape | MapShape | SliceShape>(shape)) return true;
+    if (is<ArrayShape | ListShape | SliceShape>(shape)) return true;
     if (!is<ObjectShape>(shape)) return false;
     const fields = shape.fields;
     for (let position: uint32 = 0; position < fields.count; position += 1) {

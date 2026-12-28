@@ -10,7 +10,6 @@ import { is, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/selection/selection";
-import type { SharedOwners } from "@program/targets/shared-owners";
 import type { TypeId } from "@types/rows/type-rows";
 import type { ObjectInputs } from "./loans/forms.js";
 import { concat, decimal } from "../platform/format.js";
@@ -31,7 +30,7 @@ export class Classes {
     private next: Uint32Vector;
     private suffix: Uint32Vector;
 
-    constructor(program: Program, selected: Selection, owners: SharedOwners, inputs: ObjectInputs, releasing: Releasing) {
+    constructor(program: Program, selected: Selection, inputs: ObjectInputs, releasing: Releasing) {
         const count = program.instances();
         this.constructors = zeros(program.types.count());
         this.deliveries = zeros(program.types.count());
@@ -65,7 +64,7 @@ export class Classes {
                     continue;
                 }
                 const shown = program.classLayout(type);
-                if (shown === null || shown.form.category !== null || owners.reached(type) || selected.outside.crosses(type)) continue;
+                if (shown === null || shown.form.category !== null || selected.outside.crosses(type)) continue;
                 for (let k: uint32 = 0; k < shown.fields.count; k += 1) {
                     if (program.field(program.at(shown.fields, k)).name === "constructor") plain.replace(type.position, 1);
                 }

@@ -1,83 +1,4 @@
-import { Buffer } from "node:buffer";
 import { expandBFloat, packBFloat, roundBFloat } from "./round.mjs";
-import { separator as noSeparator } from "./fault.mjs";
-
-// The order of the characters. It differs from the order of the units only between U+E000 to U+FFFF and what is above.
-export function compareText(a, b) {
-    if (a === b) return 0;
-    const count = Math.min(a.length, b.length);
-    for (let index = 0; index < count; index += 1) {
-        const first = a.charCodeAt(index), second = b.charCodeAt(index);
-        if (first === second) continue;
-        // Halves of a pair come behind everything else.
-        const one = first >= 0xe000 ? first - 0x800 : first >= 0xd800 ? first + 0x2000 : first;
-        const two = second >= 0xe000 ? second - 0x800 : second >= 0xd800 ? second + 0x2000 : second;
-        return one < two ? -1 : 1;
-    }
-    return a.length < b.length ? -1 : 1;
-}
-
-export function countCharacters(text) {
-    let count = text.length;
-    for (let index = 0; index < text.length; index += 1) if ((text.charCodeAt(index) & 0xfc00) === 0xdc00) count -= 1;
-    return count;
-}
-
-export function countBytes(text) {
-    if (text.length >= 16) return Buffer.byteLength(text);
-    let count = text.length;
-    for (let index = 0; index < text.length; index += 1) {
-        const unit = text.charCodeAt(index);
-        // Each half of a pair counts two of its four bytes.
-        if (unit >= 0x80) count += unit >= 0x800 && (unit & 0xf800) !== 0xd800 ? 2 : 1;
-    }
-    return count;
-}
-
-// The property White_Space of Unicode. The `trim` of JavaScript takes U+FEFF away too, and leaves U+0085.
-function isSpace(unit) {
-    return unit === 0x20 || (unit >= 0x09 && unit <= 0x0d) || (unit >= 0x85 && (unit === 0x85 || unit === 0xa0 || unit === 0x1680
-        || (unit >= 0x2000 && unit <= 0x200a) || unit === 0x2028 || unit === 0x2029 || unit === 0x202f || unit === 0x205f || unit === 0x3000));
-}
-
-export function trimText(text) {
-    let start = 0, end = text.length;
-    while (start < end && isSpace(text.charCodeAt(start))) start += 1;
-    while (end > start && isSpace(text.charCodeAt(end - 1))) end -= 1;
-    return text.slice(start, end);
-}
-
-export function splitText(text, separator, operation, site, start, end) {
-    if (separator === "") noSeparator(operation, site, start, end);
-    return text.split(separator);
-}
-
-// In a text for `replaceAll` a dollar sign has a meaning, and in the result of a function it has none.
-export function replaceText(text, separator, other, operation, site, start, end) {
-    if (separator === "") noSeparator(operation, site, start, end);
-    return text.replaceAll(separator, () => other);
-}
-
-const encoder = new TextEncoder(), decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-
-// A list of uint8 with the text in UTF-8.
-export function encodeText(text) {
-    const data = encoder.encode(text);
-    return { data, count: data.length };
-}
-
-// The text of a part of bytes, or null if they are not valid UTF-8.
-export function decodeText({ data, start, count }) {
-    try {
-        return decoder.decode(data.subarray(start, start + count));
-    } catch (error) {
-        if (error instanceof TypeError) return null;
-        throw error;
-    }
-}
-
-export function textOfCode(code) { return code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) ? null : String.fromCodePoint(code); }
-
 export function showDouble(value) { return value === 0 && 1 / value < 0 ? "-0" : String(value); }
 
 const half = new Float16Array(1), halfWord = new Uint16Array(half.buffer);
@@ -142,32 +63,11 @@ function showExactly(value, uneven, read) {
     }
 }
 
-// `low` and `high` are the limits of a type with up to 32 bits.
-export function readInteger(text, low, high) {
-    if (!/^[+-]?[0-9]+$/.test(text)) return null;
-    const value = Number(text);
-    return value < low || value > high ? null : value + 0;
-}
-
-// The same for 64 and 128 bits, with limits and result as bigint.
-export function readWide(text, low, high) {
-    const found = /^([+-]?)0*([0-9]+)$/.exec(text);
-    if (found === null || found[2].length > 39) return null;
-    const value = found[1] === "-" ? -BigInt(found[2]) : BigInt(found[2]);
-    return value < low || value > high ? null : value;
-}
-
 const decimal = /^([+-]?)([0-9]+)(?:\.([0-9]+))?(?:[eE]([+-]?[0-9]+))?$/;
 
-export function readDouble(text) {
-    if (!decimal.test(text)) return null;
-    const value = Number(text);
-    return Number.isFinite(value) ? value : null;
-}
-
-export function readSingle(text) { return rounded(text, Math.fround, step, 3.4028234663852886e38, 2 ** 128); }
-export function readHalf(text) { return rounded(text, Math.f16round, stepHalf, 65504, 65536); }
-export function readBFloat(text) { return rounded(text, roundBFloat, stepBFloat, expandBFloat(0x7f7f), 2 ** 128); }
+function readSingle(text) { return rounded(text, Math.fround, step, 3.4028234663852886e38, 2 ** 128); }
+function readHalf(text) { return rounded(text, Math.f16round, stepHalf, 65504, 65536); }
+function readBFloat(text) { return rounded(text, roundBFloat, stepBFloat, expandBFloat(0x7f7f), 2 ** 128); }
 
 function stepHalf(value, by) {
     half[0] = value;

@@ -32,12 +32,6 @@ test("a list of bytes shows only what it contains, and a part of a part counts f
     `);
 });
 
-test("an entry that is missing is not one with an empty value", () => {
-    const output = compile({ "main.ts": cases["map-missing-entry"].source }, { names: ["found"] });
-    exercise(output, 'assert.deepEqual(["empty", "text", "none"].map(api.found), ["empty", "a", "missing"]);');
-    assert.doesNotMatch(text(output, output.manifest.exports[0].module), /undefined/);
-});
-
 test("resize fills just the added range, keeps completed copies and releases from the end", () => {
     const list = [];
     resizeList(list, 3, 0, null, null);
@@ -236,16 +230,20 @@ test("a second read of the prefix and a different destination retain all ordinar
     }
 });
 
-test("pop checks length before removal and preserves a present Unknown containing null", async () => {
+test("pop checks length before removal and preserves a present record containing null", async () => {
     const { api } = await run(`
         export function last(input: owned<int32[]>): int32 | null {
             let xs = move(input);
             return xs.pop();
         }
+        class Record {
+            value: int32 | null;
+            constructor() { this.value = null; }
+        }
         export function present(): boolean {
-            let xs: Unknown[] = [Unknown.from(null)];
+            let xs: Record[] = [new Record()];
             const first = xs.pop();
-            return first !== null && first.isAbsent() && xs.pop() === null;
+            return first !== null && first.value === null && xs.pop() === null;
         }
     `);
     let removals = 0;

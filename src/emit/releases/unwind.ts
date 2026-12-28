@@ -2,13 +2,13 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { FieldPart } from "@core/storage/layout";
 import { machineFree } from "../../runtime/catalog.js";
-import { libraryBlock, libraryUnsafeCell, libraryAsyncSequence, libraryGuard, libraryMutex, librarySequence, libraryShared, libraryTask } from "@names/declarations/standard";
+import { libraryBlock, libraryUnsafeCell, libraryAsyncSequence, librarySequence, libraryTask } from "@names/declarations/standard";
 import type { TypeId } from "@types/rows/type-rows";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
-import { ArrayShape, FunctionShape, ListShape, MapShape, HandleShape, ObjectShape, ResourceShape, UnionShape, ViewShape } from "../../layout/model/shape.js";
+import { ArrayShape, FunctionShape, ListShape, HandleShape, ObjectShape, ResourceShape, UnionShape, ViewShape } from "../../layout/model/shape.js";
 import { stepName } from "../../layout/model/view.js";
-import { runtimeClearMap, runtimeCutList, runtimeSpreadMap, runtimeUnwind } from "../../runtime/catalog.js";
+import { runtimeCutList, runtimeUnwind } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { Element, type Expression } from "../../tree/expression.js";
 import { keywordEmpty, keywordNull } from "../../tree/literal.js";
@@ -20,9 +20,7 @@ import type { Tree } from "../../tree/tree.js";
 import type { Closed } from "../frame/closed.js";
 import { binary, type ExpressionId, integer, invoke, list, member, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { locked, unlock } from "../values/lock.js";
 import { Chain, cleanupOf, method, released, releaser } from "./release.js";
-import { leave } from "../values/shared.js";
 import { active } from "../values/union.js";
 import { viewed } from "../values/view.js";
 
@@ -225,35 +223,9 @@ function releaseSequence(link: mut<Link>, types: Closed, whole: Part, element: T
     return work === null ? releaseElements(link, types, element, whole.value) : stepElements(link, whole.type, element, whole.value, work);
 }
 
-// clearMap(map, release): the values from the last to the first, also after an error.
-export function emptied(link: mut<Link>, types: Closed, shape: MapShape, value: ExpressionId): ExpressionId {
-    const inside = shape.value;
-    if (inside === null) throw new Error("A set has nothing to release");
-    let inputs = new IdList<Expression>();
-    inputs.append(value);
-    inputs.append(releaser(link, types.program, types.layout, inside));
-    return link.invoke(runtimeClearMap, inputs);
-}
-
-// spreadMap(map, step, work): the last value goes on top of the remaining work for this map.
-function stepMap(link: mut<Link>, shape: MapShape, value: ExpressionId, work: ExpressionId): IdList<Statement> {
-    const inside = shape.value;
-    if (inside === null) throw new Error("A set has nothing to release");
-    let inputs = new IdList<Expression>();
-    inputs.append(value);
-    inputs.append(stepOf(link, inside));
-    inputs.append(work);
-    const all = link.invoke(runtimeSpreadMap, inputs);
-    return one(link.tree, new Evaluate(all));
-}
-
 function releaseResource(link: mut<Link>, types: Closed, type: TypeId, value: ExpressionId, work: ExpressionId | null): IdList<Statement> {
     const shape = types.layout.shapes.at(type);
     if (!is<ResourceShape>(shape)) throw new Error("Expected a resource");
-    if (shape.library.same(libraryGuard)) {
-        const end = unlock(link, types.layout, type, value);
-        return one(link.tree, new Evaluate(end));
-    }
     const payload = shape.payload;
     if (shape.library.same(libraryBlock)) {
         const free = link.invoke1(machineFree, value);
@@ -264,25 +236,13 @@ function releaseResource(link: mut<Link>, types: Closed, type: TypeId, value: Ex
         const call = releaseInside(link, types, type, new Part(payload, value), work);
         return one(link.tree, new Evaluate(call));
     }
-    if (shape.library.same(libraryMutex) && payload !== null) {
-        const inside = locked(link, types.layout, type, value);
-        const call = releaseInside(link, types, type, new Part(payload, inside), work);
-        return one(link.tree, new Evaluate(call));
-    }
     if (shape.library.same(librarySequence) || shape.library.same(libraryAsyncSequence) || shape.library.same(libraryTask)) {
         const call = released(link, types.program, types.layout, type, value);
         return one(link.tree, new Evaluate(call));
     }
-    if (!shape.library.same(libraryShared)) throw new Error("A resource without a release");
-    const last = leave(link, types.layout, type, value);
-    if (payload === null || !types.layout.releasing.has(payload)) return one(link.tree, new Evaluate(last));
-    const inside = member(link.tree, value, "value");
-    const call = releaseInside(link, types, type, new Part(payload, inside), work);
-    const row = when(link.tree, last, call);
-    return one(link.tree, row);
+    throw new Error("A resource without a release");
 }
 
-// What a `Shared` or a `Mutex` contains.
 function releaseInside(link: mut<Link>, types: Closed, owner: TypeId, part: Part, work: ExpressionId | null): ExpressionId {
     if (work === null || !returns(types, owner, part.type)) return released(link, types.program, types.layout, part.type, part.value);
     const step = stepOf(link, part.type);
@@ -316,11 +276,6 @@ function statementsOf(link: mut<Link>, types: Closed, type: TypeId, value: Expre
     if (is<UnionShape>(shape)) return releaseUnion(link, types, type, value, work);
     if (is<ArrayShape>(shape)) return releaseSequence(link, types, new Part(type, value), shape.element, work);
     if (is<ListShape>(shape)) return releaseSequence(link, types, new Part(type, value), shape.element, work);
-    if (is<MapShape>(shape)) {
-        if (work !== null) return stepMap(link, shape, value, work);
-        const all = emptied(link, types, shape, value);
-        return one(link.tree, new Evaluate(all));
-    }
     if (is<ResourceShape>(shape)) return releaseResource(link, types, type, value, work);
     if (!is<ViewShape>(shape) && !is<FunctionShape>(shape)) throw new Error("A type without a release");
     return releaseHidden(link, types, type, value, work);

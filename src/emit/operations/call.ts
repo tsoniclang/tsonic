@@ -13,30 +13,22 @@ import { BuiltInTarget, type Call, SlotTarget, type Target, ValueTarget } from "
 import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import type { OperationId } from "@core/operations/operation";
 import type { Taken } from "@core/storage/place";
-import { type BuiltIn, builtAtomic, builtAtomicExchange, builtFetchAdd, builtCompareExchange, builtErrorText, builtLoad, builtLock, builtMap, builtMatch, builtTest, builtMutex,
-    builtSet, builtShared, builtStore, builtUpgrade, builtWeaken, familyMap, familyText } from "@types/builtins/operations";
-import { atomicValues, badOrder } from "@types/builtins/orders";
+import { builtErrorText } from "@types/builtins/operations";
 import type { Types } from "@types/formation/formation";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import { rowCount } from "@platform/list";
 import { returnsPlace, takesPlace } from "../../layout/loans/forms.js";
 import type { CallSignature } from "@core/storage/signature";
-import { ListShape, MapShape, replaceable } from "../../layout/model/shape.js";
+import { ListShape, replaceable } from "../../layout/model/shape.js";
 import { Element, type Expression, Sequence, Spread } from "../../tree/expression.js";
 import { create, type ExpressionId, invoke, list, member, nothing, reference } from "../frame/expression.js";
 import type { Growth } from "./growth.js";
 import type { Frame } from "../frame/frame.js";
 import type { Homes } from "../slots/homes.js";
-import { atomicUpdate, compareExchange, createAtomic, createMutex, loadAtomic, lock, storeAtomic } from "../values/lock.js";
-import { mapCall, newMap } from "./map.js";
-import { patternCall } from "../values/pattern.js";
 import { takenType } from "../../layout/model/place.js";
 import { Address, behind, content, incoming, Stored } from "../values/place.js";
 import { assign, give } from "../slots/result.js";
-import { share, upgrade } from "../values/shared.js";
 import type { Source } from "../frame/source.js";
-import { reusesText, textCall } from "../values/text.js";
-import { unknownCall } from "../values/unknown.js";
 import { memberName } from "../../layout/model/view.js";
 import { receiver } from "../values/view.js";
 
@@ -44,12 +36,6 @@ import { receiver } from "../values/view.js";
 export function reusesInput(source: Source, operation: Call): boolean {
     const target = operation.target;
     if (is<MachineTarget>(target)) return true;
-    if (is<BuiltInTarget>(target)) {
-        // A position is looked for in the text that is searched.
-        if (target.operation.same(builtTest)) return true;
-        if (target.operation.same(builtMatch)) return operation.inputs.count === 3;
-        return reusesText(target.operation);
-    }
     if (!is<SlotTarget>(target)) return false;
     const type = takenType(source.program, source.code.body, inputAt(source, operation, 0));
     return source.layout.classes.delivery(type) === null;
@@ -180,30 +166,10 @@ function operands(frame: mut<Frame>, source: Source, operation: Call): IdList<Ex
     return move(inputs);
 }
 
-function builtIn(frame: mut<Frame>, source: Source, id: OperationId, operation: Call, target: BuiltInTarget, used: boolean): ExpressionId | null {
-    const wanted: BuiltIn = target.operation;
-    if (atomicValues(wanted) !== null) {
-        const order = target.orders;
-        if (target.pending !== null || order === null || (order.failure !== null) !== wanted.same(builtCompareExchange)
-            || badOrder(wanted, order.success, order.failure, 0) !== null) throw new Error("Invalid closed atomic orders");
-    }
-    if (wanted.same(builtMap) || wanted.same(builtSet)) return newMap(frame, source, target.type);
-    let inputs = operands(frame, source, operation);
-    const first = inputs.at(0);
-    if (wanted.family.same(familyMap) || is<MapShape>(source.layout.shapes.at(target.type))) return mapCall(frame, source, operation, target, inputs, used);
-    if (wanted.family.same(familyText)) return textCall(frame, source, id, target, inputs);
-    if (wanted.same(builtShared)) return share(frame.link, source.layout, target.type, first);
-    if (wanted.same(builtUpgrade)) return upgrade(frame.link, source.layout, target.type, first);
-    if (wanted.same(builtAtomic)) return createAtomic(frame.link, source.layout, target.type, first);
-    if (wanted.same(builtMutex)) return createMutex(frame.link, source.layout, target.type, first);
-    if (wanted.same(builtErrorText)) return member(frame.link.tree, first, "message");
-    if (wanted.same(builtWeaken)) return first;
-    if (wanted.same(builtLoad)) return loadAtomic(frame.link, source.layout, target.type, first);
-    if (wanted.same(builtAtomicExchange) || wanted.same(builtFetchAdd)) return atomicUpdate(frame, source.layout, target, inputs);
-    if (wanted.same(builtCompareExchange)) return compareExchange(frame, source.layout, target.type, inputs);
-    if (wanted.same(builtStore)) return storeAtomic(frame.link, source.layout, target.type, first, inputs.at(1));
-    if (wanted.same(builtLock)) return lock(frame, source, id, target.type, first);
-    return unknownCall(frame, source, target, first) ?? patternCall(frame, source, id, target, inputs);
+function errorMessage(frame: mut<Frame>, source: Source, operation: Call, target: BuiltInTarget): ExpressionId {
+    if (!target.operation.same(builtErrorText)) throw new Error("Expected an error message");
+    const error = behind(frame, source, inputAt(source, operation, 0));
+    return member(frame.link.tree, error, "message");
 }
 
 // const old = this.count; this.count = 0;
@@ -273,7 +239,7 @@ export function call(frame: mut<Frame>, source: Source, homes: Homes, id: Operat
     }
     const result = operation.result;
     const used = result !== null && homes.read(result);
-    const value = is<BuiltInTarget>(target) ? builtIn(frame, source, id, operation, target, used) : invocation(frame, source, operation);
+    const value = is<BuiltInTarget>(target) ? errorMessage(frame, source, operation, target) : invocation(frame, source, operation);
     if (value === null) return;
     if (result === null || !used) {
         frame.effect(value);

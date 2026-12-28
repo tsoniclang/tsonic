@@ -7,7 +7,8 @@ import type { Block } from "@core/storage/block";
 import { type Build, ClosureBuild } from "@core/operations/build";
 import { Call } from "@core/operations/call";
 import type { Compute } from "@core/operations/compute";
-import { Advance, Background, Element as Position, Entry, Produce, Scalar, BreakExit, Choose, ContinueExit, type Control, Leave, Loop, Protect, ReturnExit, Scope, Start } from "@core/operations/control";
+import { Advance, Background, Element as Position, Produce, Scalar, BreakExit, Choose, ContinueExit, type Control, Leave, Loop,
+    Protect, ReturnExit, Scope, Start } from "@core/operations/control";
 import { type EdgeWay, wayEnded, wayNo, wayYes } from "@core/bodies/edge";
 import { rootScope, type ScopeId } from "@core/storage/marks";
 import type { Operation, OperationId } from "@core/operations/operation";
@@ -34,9 +35,8 @@ import { compute } from "./operations/compute.js";
 import { afterTest, countedStep, doWhile, headTest, Loops, repeat, separated, stepValue, unitCounter } from "./control/control.js";
 import type { Projection } from "@program/targets/control/releases";
 import { operatorAdd, operatorLess, operatorNot } from "../tree/operator.js";
-import type { Expression } from "../tree/expression.js";
-import { ListShape, MapShape, SliceShape } from "../layout/model/shape.js";
-import { unary, binary, invokeMember, type ExpressionId, integer, member, object, reference } from "./frame/expression.js";
+import { ListShape, SliceShape } from "../layout/model/shape.js";
+import { unary, binary, type ExpressionId, integer, member, object, reference } from "./frame/expression.js";
 import { Frame } from "./frame/frame.js";
 import type { Homes } from "./slots/homes.js";
 import { takeApart } from "./operations/parts.js";
@@ -283,15 +283,9 @@ class Writer {
             return;
         }
         const binding = this.frame.link.tree.bindings.add(new Binding("item"));
-        let iterable = source;
-        if (is<Entry>(item)) {
-            const shape = this.source.layout.shapes.at(this.source.slot(operation.source).type);
-            if (is<MapShape>(shape) && shape.value !== null) iterable = invokeMember(this.frame.link.tree, source, "values", new IdList<Expression>());
-        }
-        this.iteration = new Constant(binding, iterable);
+        this.iteration = new Constant(binding, source);
         const value = reference(this.frame.link.tree, binding);
-        if (is<Entry>(item)) give(this.frame, this.source, this.homes, item.at, new Stored(value, null));
-        else if (is<Produce>(item)) give(this.frame, this.source, this.homes, item.value, new Stored(value, null));
+        if (is<Produce>(item)) give(this.frame, this.source, this.homes, item.value, new Stored(value, null));
     }
 
     // The body of a closure has a frame of its own and uses the variables of this one.

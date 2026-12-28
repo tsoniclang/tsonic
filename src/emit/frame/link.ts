@@ -105,8 +105,6 @@ export class Link {
     private copies: Known;
     private releases: Known;
     private steps: Known;
-    private loads: Known;
-    private stores: Known;
     private views: Known;
     private values: Known;
     // By binding: is it never assigned again.
@@ -142,8 +140,6 @@ export class Link {
         this.copies = new Known();
         this.releases = new Known();
         this.steps = new Known();
-        this.loads = new Known();
-        this.stores = new Known();
         this.views = new Known();
         this.values = new Known();
         this.unassigned = new Uint32Vector(0xffff_ffff);
@@ -377,23 +373,6 @@ export class Link {
         return binding;
     }
 
-    // The function that reads a value of the type from shared memory.
-    load(this: mut<Link>, type: TypeId): Id<Binding> {
-        const known = this.loads.at(type.position);
-        if (known !== null) return known;
-        const binding = this.declare("load");
-        this.loads.request(type.position, binding, this.current);
-        return binding;
-    }
-
-    store(this: mut<Link>, type: TypeId): Id<Binding> {
-        const known = this.stores.at(type.position);
-        if (known !== null) return known;
-        const binding = this.declare("store");
-        this.stores.request(type.position, binding, this.current);
-        return binding;
-    }
-
     // The constructor of the interface values of a class.
     view(this: mut<Link>, id: DeliveryId, name: string): Id<Binding> {
         const known = this.views.at(id.position);
@@ -457,14 +436,6 @@ export class Link {
     }
     nextCopy(this: mut<Link>): TypeId | null {
         const next = this.copies.next();
-        return this.startType(next);
-    }
-    nextLoad(this: mut<Link>): TypeId | null {
-        const next = this.loads.next();
-        return this.startType(next);
-    }
-    nextStore(this: mut<Link>): TypeId | null {
-        const next = this.stores.next();
         return this.startType(next);
     }
     nextExternal(this: mut<Link>): ExternalId | null {

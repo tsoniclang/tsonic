@@ -9,7 +9,6 @@ import type { OperationId } from "@core/operations/operation";
 import type { Taken } from "@core/storage/place";
 import type { Carrier } from "@types/rows/carrier";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
-import { wayAcross } from "../../layout/counts.js";
 import { takenType } from "../../layout/model/place.js";
 import { ListShape } from "../../layout/model/shape.js";
 import type { RuntimeFunction } from "../../runtime/catalog.js";
@@ -21,7 +20,7 @@ import { faultSite, type Source } from "../frame/source.js";
 import { releaser } from "../releases/release.js";
 import type { Homes } from "../slots/homes.js";
 import { give } from "../slots/result.js";
-import { atomicArray } from "../values/lock.js";
+import { atomicArray } from "../values/word.js";
 import { Address, behind, content, incoming, Stored } from "../values/place.js";
 import { countOf, sliceOf, Whole } from "../values/slice.js";
 import { inUnion } from "../values/union.js";
@@ -78,7 +77,7 @@ function carrierCall(frame: mut<Frame>, source: Source, call: Call, target: Mach
     const op = target.operation;
     if (is<Storage>(op)) return block(frame, source, call, target, carrier);
     const kind = source.program.types.kind(carrier.element);
-    const across = is<Atomic>(op) && source.layout.threads.at(target.type).same(wayAcross);
+    const across = is<Atomic>(op) && source.layout.worker;
     const helper = instruction(target, carrier, kind, call.inputs.count, across);
     if (is<Interior>(op)) {
         if (!is<Enclose>(op.action) && !is<Open>(op.action)) return addressed(frame, source, call, helper, true);

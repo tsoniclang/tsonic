@@ -13,7 +13,7 @@ import { Anonymous, ArrayBuild, Arrow, Assign, Binary, Choice, Create, Element, 
     Reference, Sequence, Unary, YieldValue, type Expression } from "../../src/tree/expression.js";
 import { intrinsicArray, intrinsicImul } from "../../src/tree/intrinsic.js";
 import { FloatLiteral, IntegerLiteral, keywordEmpty, keywordNull, keywordThis, TextLiteral, TruthLiteral, WideLiteral } from "../../src/tree/literal.js";
-import { runtimeBounds, runtimeLock, runtimeShare } from "../../src/runtime/catalog.js";
+import { runtimeBounds, runtimeExchange, machineAllocate } from "../../src/runtime/catalog.js";
 import { Mark } from "../../src/tree/mark.js";
 import { ConstantItem, Export, FunctionItem, Import, Reexport, StartItem } from "../../src/tree/module.js";
 import { type BinaryOperator, type UnaryOperator, operatorAdd, operatorSubtract, operatorMultiply, operatorDivide,
@@ -310,9 +310,9 @@ export function start(entry: string, name: string, waits: boolean): Project {
     return move(made);
 }
 export function useRuntime(project: mut<Project>): void {
-    project.runtime.use(runtimeLock.file);
+    project.runtime.use(runtimeExchange.file);
     project.runtime.use(runtimeBounds.file);
-    project.runtime.use(runtimeShare.file);
+    project.runtime.use(machineAllocate.file);
 }
 export function filePath(project: Project, position: uint32): string { return rowAt(project.files, position).path; }
 export function fileText(project: Project, position: uint32): string { return rowAt(project.files, position).text; }

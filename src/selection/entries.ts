@@ -8,10 +8,10 @@ import type { Program } from "@program/rows/program";
 import { textOfType } from "@program/types/type-text";
 import type { Selection } from "@program/targets/selection/selection";
 import { ArgumentPart, ArmPart, DeliveryPart, FieldPart, type TypeContents, type TypeEdge } from "@program/types/type-contents";
-import { kindArray, kindList, kindMap, kindRecord, kindTask, kindUnion, produces } from "@types/domains/domains";
+import { kindArray, kindList, kindRecord, kindTask, kindUnion, produces } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
-import { ArrayShape, FunctionShape, ListShape, MapShape, ObjectShape, ResourceShape, type Shape, SliceShape, UnionShape } from "../layout/model/shape.js";
+import { ArrayShape, FunctionShape, ListShape, ObjectShape, ResourceShape, type Shape, SliceShape, UnionShape } from "../layout/model/shape.js";
 import { concat } from "../platform/format.js";
 import { codeExport } from "./diagnostic.js";
 
@@ -57,10 +57,7 @@ class Visible {
         if (is<ArrayShape>(shape)) this.add(shape.element);
         else if (is<ListShape>(shape)) this.add(shape.element);
         else if (is<SliceShape>(shape)) this.add(shape.element);
-        else if (is<MapShape>(shape)) {
-            const value = shape.value;
-            if (value !== null) this.add(value);
-        } else if (is<ResourceShape>(shape) && produces(program.types.kind(type))) {
+        else if (is<ResourceShape>(shape) && produces(program.types.kind(type))) {
             const payload = shape.payload;
             if (payload !== null) this.add(payload);
         } else this.several(program, type, shape);
@@ -123,7 +120,6 @@ function component(program: Program, owner: TypeId, part: TypeEdge): string | nu
     if (is<ArmPart>(path)) return textOfType(program, part.type);
     if (is<ArgumentPart>(path)) {
         if (kind.same(kindList) || kind.same(kindArray)) return "element";
-        if (kind.same(kindMap) && path.position === 1) return "value";
     }
     if (is<FieldPart>(path) && kind.same(kindRecord)) {
         return concat("field:", program.types.fieldName(owner, path.position));
@@ -170,7 +166,7 @@ export class Receivers {
         }
         const kind = this.program.types.kind(type);
         if (!produces(kind) && !kind.same(kindList) && !kind.same(kindArray)
-            && !kind.same(kindMap) && !kind.same(kindRecord) && !kind.same(kindUnion)) return type;
+            && !kind.same(kindRecord) && !kind.same(kindUnion)) return type;
         for (let at = contents.first(type); at !== 0; at = contents.next(at)) {
             const part = contents.edge(at);
             const name = component(this.program, type, part);

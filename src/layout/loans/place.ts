@@ -3,7 +3,7 @@ import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Body } from "@core/bodies/body";
 import { ClosureBuild } from "@core/operations/build";
-import { BuiltInTarget, Call } from "@core/operations/call";
+import { Call } from "@core/operations/call";
 import { resultOf } from "@core/bodies/inputs";
 import { useTake, type Verified } from "@core/bodies/verified";
 import { inputSlot } from "../model/input.js";
@@ -31,7 +31,7 @@ function receiver(rows: Body, operation: Operation): SlotId | null {
     const target = operation.target;
     if (is<MachineTarget>(target)) {
         if (!is<ReplaceValue>(target.operation) && !changesElements(target.operation)) return null;
-    } else if (!is<BuiltInTarget>(target) || !target.operation.inputs.at(0).mutable()) return null;
+    } else return null;
     const loan = rows.taken(rows.at(operation.inputs, 0));
     if (!is<Id<Slot>>(loan)) throw new Error("Expected a loan");
     return loan;
