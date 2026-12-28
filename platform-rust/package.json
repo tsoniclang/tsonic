@@ -11,10 +11,12 @@
     },
     "files": [
         "src",
+        "native",
         "Cargo.toml",
         "Cargo.lock",
         "tsonic.json"
     ],
+    "dependencies": { "@tsonic/rust": "0.3.0" },
     "scripts": {
         "check:native": "node ../test/architecture/native-files.test.mjs",
         "prepublishOnly": "node ../test/architecture/native-files.test.mjs --publish"

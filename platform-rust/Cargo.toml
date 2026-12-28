@@ -8,3 +8,4 @@ path = "src/native.rs"
 
 [dependencies]
 libc = "0.2"
+tsonic_runtime = { path = "node_modules/@tsonic/rust/runtime" }
