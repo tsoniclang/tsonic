@@ -1,24 +1,4 @@
 {
-    "terminalSize": {
-        "inputs": [{"name": "fd", "type": "int32", "mode": "read", "escapes": false}],
-        "result": "uint32 | null",
-        "fails": true,
-        "reenters": false,
-        "thread": "any",
-        "requires": "nothing",
-        "reason": "Query the terminal window in one observation, columns in the low half and rows in the high half, or null if unavailable.",
-        "demand": "common/src/process/terminal.ts#dimensions"
-    },
-    "isTerminal": {
-        "inputs": [{"name": "fd", "type": "int32", "mode": "read", "escapes": false}],
-        "result": "boolean",
-        "fails": false,
-        "reenters": false,
-        "thread": "any",
-        "requires": "nothing",
-        "reason": "Query whether an arbitrary descriptor currently identifies a terminal.",
-        "demand": "common/src/process/terminal.ts#terminal"
-    },
     "rawMode": {
         "inputs": [{"name": "enabled", "type": "boolean | null", "mode": "read", "escapes": false}],
         "result": "boolean",
@@ -28,5 +8,15 @@
         "requires": "nothing",
         "reason": "Observe terminal raw mode on null or apply it to stdin, restoring the original attributes on disable and shutdown.",
         "demand": "common/src/process/terminal.ts#rawMode"
+    },
+    "terminal": {
+        "inputs": [{"name": "fd", "type": "int32", "mode": "read", "escapes": false}],
+        "result": "Terminal | null",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Query terminal identity, returning null for a nonterminal. A terminal can lack a size. A known size packs columns in the low half and rows in the high half.",
+        "demand": "common/src/process/terminal.ts#terminal"
     }
 }

@@ -29,17 +29,6 @@ function output(fd: int32, text: string): void {
 export function writeOut(text: string): void { output(1, text); }
 export function writeError(text: string): void { output(2, text); }
 
-function dimension(fd: int32, columns: boolean): float64 | null {
-    const size = terminalSize(fd);
-    if (size === null) return null;
-    return float64(columns ? size & 65535 : size >> 16);
-}
-
-export function stdoutColumns(): float64 | null { return dimension(1, true); }
-export function stdoutRows(): float64 | null { return dimension(1, false); }
-export function stderrColumns(): float64 | null { return dimension(2, true); }
-export function stderrRows(): float64 | null { return dimension(2, false); }
-
 export function signalSupported(signal: string, child: boolean): boolean {
     return signals().get(child ? signal.upper() : signal) !== null;
 }

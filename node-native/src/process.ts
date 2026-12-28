@@ -1,5 +1,5 @@
 import { mainProgramThread, names as environmentNames, change } from "common:process/current";
-import { cpuNumbers, resourceNumbers, processAge, memoryNumbers, memoryLimit, availableBytes } from "common:process/observations";
+import { cpuNumbers, resourceNumbers, processAge, residentBytes, memoryLimit, availableBytes } from "common:process/observations";
 export {
     argv, pid, ppid, execPath, chdir, title, setTitle, hrtime, abort,
     getuid, geteuid, getgid, getegid, getgroups, setuid, seteuid, setgid, setegid,
@@ -16,8 +16,8 @@ import { eventOwner, endingListener, failureListener, warningListener, removal }
 import { queueWarning } from "./events/warning";
 export { ReadStream, WriteStream } from "./process/streams";
 import { arch as architecture, platform as systemPlatform } from "./os";
-import { CpuUsage, MemoryUsage, ResourceUsage, WarningOptions } from "./process/values";
-export { CpuUsage, MemoryUsage, ResourceUsage, WarningOptions } from "./process/values";
+import { CpuUsage, ResourceUsage, WarningOptions } from "./process/values";
+export { CpuUsage, ResourceUsage, WarningOptions } from "./process/values";
 
 export function stdin(): ReadStream { return new ReadStream(new ReadStreamHandle()); }
 
@@ -72,9 +72,9 @@ export function release(): string { return "node"; }
 export function execArgv(): string[] { return []; }
 export function arch(): string { return architecture(); }
 export function uptime(): float64 { return processAge(); }
-export function memoryUsage(): MemoryUsage {
-    const values = memoryNumbers();
-    return new MemoryUsage(values[0], values[1], values[2], values[3], values[4]);
+export class memoryUsage {
+    private constructor() {}
+    static rss(): int64 { return residentBytes(); }
 }
 
 function times(thread: boolean, user: int64, system: int64): CpuUsage {

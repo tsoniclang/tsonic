@@ -65,28 +65,6 @@ export class ResourceUsage {
     }
 }
 
-export class MemoryUsage {
-    readonly rss: int64;
-    readonly heapTotal: int64;
-    readonly heapUsed: int64;
-    readonly external: int64;
-    readonly arrayBuffers: int64;
-
-    constructor(
-        rss: int64,
-        heapTotal: int64,
-        heapUsed: int64,
-        external: int64,
-        arrayBuffers: int64
-    ) {
-        this.rss = rss;
-        this.heapTotal = heapTotal;
-        this.heapUsed = heapUsed;
-        this.external = external;
-        this.arrayBuffers = arrayBuffers;
-    }
-}
-
 export class CpuUsage {
     readonly user: int64;
     readonly system: int64;

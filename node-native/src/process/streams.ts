@@ -1,3 +1,4 @@
+import { terminalSize } from "common:process/terminal";
 import { Readable } from "../stream/readable";
 import { Writable } from "../stream/writable";
 import { ReadableSource, WritableSink, StreamCompletion } from "../stream/contracts";
@@ -15,10 +16,6 @@ import {
     stderrStream,
     stdoutIsTTY,
     stderrIsTTY,
-    stdoutColumns,
-    stdoutRows,
-    stderrColumns,
-    stderrRows,
     stdinIsTTY,
     stdinIsRaw,
     setStdinRawMode,
@@ -50,20 +47,6 @@ class OutputSink implements WritableSink {
     write(data: owned<uint8[]>): Task<void> { return writeNative(this.port, move(data)); }
     async end(): Task<void> { closeNative(this.port); }
     close(): void { closeNative(this.port); }
-}
-
-function nullableUint32(value: float64 | null): uint32 | null {
-    if (value === null) {
-        return null;
-    }
-    if (!(value >= 0.0 && value <= 4294967295.0)) {
-        return null;
-    }
-    const converted = uint32(value);
-    if (float64(converted) !== value) {
-        return null;
-    }
-    return converted;
 }
 
 export class WindowSize implements ImplicitlyCopyable {
@@ -107,17 +90,13 @@ export class WriteStream implements WritableSink, StreamCompletion {
     }
 
     columns(): uint32 | null {
-        if (this.error) {
-            return nullableUint32(stderrColumns());
-        }
-        return nullableUint32(stdoutColumns());
+        const size = terminalSize(this.error ? 2 : 1);
+        return size === null ? null : size & 65535;
     }
 
     rows(): uint32 | null {
-        if (this.error) {
-            return nullableUint32(stderrRows());
-        }
-        return nullableUint32(stdoutRows());
+        const size = terminalSize(this.error ? 2 : 1);
+        return size === null ? null : size >> 16;
     }
 
     private terminal(): boolean {
@@ -126,11 +105,9 @@ export class WriteStream implements WritableSink, StreamCompletion {
     }
 
     getWindowSize(): WindowSize {
-        if (this.terminal()) {
-            const columns = this.columns();
-            const rows = this.rows();
-            if (columns !== null && rows !== null) return new WindowSize(columns, rows);
-        }
+        if (this.isClosed()) throw new Error("ERR_INVALID_STATE: The output stream is closed");
+        const size = terminalSize(this.error ? 2 : 1);
+        if (size !== null) return new WindowSize(size & 65535, size >> 16);
         throw new Error("ERR_TTY_INIT_FAILED: The output has no terminal dimensions");
     }
 

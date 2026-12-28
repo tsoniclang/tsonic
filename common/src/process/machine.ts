@@ -1,28 +1,57 @@
 import { linux } from "platform:system/host";
-import { nativeSystemMemory, nativeUptime, nativeLoads } from "platform:os";
+import { now } from "platform:clock";
+import { systemQuery, vmPages, MachineQuery, Capacity, BootTime, Load } from "platform:os";
 import { kernelText } from "./files";
 import { memory, uptime, loads } from "./procfs";
 
-function bytes(total: boolean): int64 {
-    const size = linux() ? memory(kernelText("/proc/meminfo"), total) : nativeSystemMemory(total);
-    if (size < 0) throw new Error("ERR_OUT_OF_RANGE: Negative memory observation");
-    return size;
+function invalid(): never { throw new Error("Invalid system observation"); }
+
+function checkedAdd(left: int64, right: int64): int64 {
+    if (left < 0 || right < 0 || left > 9223372036854775807 - right) invalid();
+    return left + right;
 }
 
-export function freeMemory(): int64 { return bytes(false); }
-export function totalMemory(): int64 { return bytes(true); }
+function physical(reclaim: boolean): int64 {
+    if (linux()) return memory(kernelText("/proc/meminfo"), false);
+    const info = vmPages();
+    let count = info.free;
+    if (reclaim) count = checkedAdd(checkedAdd(count, info.inactive), info.purgeable);
+    if (count < 0 || info.size <= 0 || count > 9223372036854775807 / info.size) invalid();
+    return count * info.size;
+}
 
-function nonnegative(value: float64): float64 {
-    if (!(value >= 0.0 && value < 1.0 / 0.0)) throw new Error("Invalid system observation");
-    return value;
+export function freeMemory(): int64 { return physical(false); }
+export function availablePhysical(): int64 { return physical(true); }
+
+export function totalMemory(): int64 {
+    if (linux()) return memory(kernelText("/proc/meminfo"), true);
+    const data = systemQuery(MachineQuery.Capacity);
+    if (!is<Capacity>(data) || data.bytes < 0) invalid();
+    return data.bytes;
+}
+
+export function elapsed(epochMicros: int64): float64 {
+    if (epochMicros < 0) invalid();
+    const current = now(true) / 1000;
+    if (current <= epochMicros) return 0.0;
+    return float64(current - epochMicros) / 1000000.0;
 }
 
 export function systemUptime(): float64 {
-    return linux() ? uptime(kernelText("/proc/uptime")) : nonnegative(nativeUptime());
+    if (linux()) return uptime(kernelText("/proc/uptime"));
+    const data = systemQuery(MachineQuery.BootTime);
+    if (!is<BootTime>(data)) invalid();
+    return elapsed(data.epochMicros);
+}
+
+function average(value: int64, scale: int64): float64 {
+    if (value < 0 || scale <= 0) invalid();
+    return float64(value) / float64(scale);
 }
 
 export function loadAverages(): float64[] {
     if (linux()) return loads(kernelText("/proc/loadavg"));
-    const values = nativeLoads();
-    return [nonnegative(values[0]), nonnegative(values[1]), nonnegative(values[2])];
+    const data = systemQuery(MachineQuery.Load);
+    if (!is<Load>(data)) invalid();
+    return [average(data.one, data.scale), average(data.five, data.scale), average(data.fifteen, data.scale)];
 }

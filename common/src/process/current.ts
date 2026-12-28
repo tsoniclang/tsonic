@@ -1,9 +1,10 @@
 import {
     programArguments, processNumber, identityNumber, groupNumbers, initialThread,
-    executablePath, changeDirectory, environmentNames, setVariable, currentTitle,
-    updateTitle, abortProgram, signalProcess, fileMask, accountNumber,
+    executablePath, changeDirectory, environmentNames, setVariable,
+    abortProgram, signalProcess, fileMask, accountNumber,
     accountName, setNumber, setSupplementary, initializeGroups
 } from "platform:process";
+import { slot } from "platform:loop";
 import { now } from "platform:clock";
 import { usable, validateEnvironmentValue } from "./context";
 import { workerIdentity } from "./greeting";
@@ -18,8 +19,29 @@ export function pid(): int32 { return processNumber(false); }
 export function ppid(): int32 { return processNumber(true); }
 export function execPath(): string { return executablePath(); }
 export function chdir(directory: string): void { changeDirectory(directory); }
-export function title(): string { return currentTitle(); }
-export function setTitle(title: string): void { updateTitle(title); }
+class Title {
+    readonly text: Mutex<string>;
+    constructor(text: string) { this.text = new Mutex<string>(text); }
+}
+
+function initialTitle(): Title {
+    const args = programArguments();
+    return new Title(args.count === 0 ? "" : args[0]);
+}
+
+export function title(): string {
+    const state = slot<Title>(initialTitle);
+    using guard = state.value.text.lock();
+    return guard.value;
+}
+
+export function setTitle(title: string): void {
+    if (title.contains("\x00")) throw new Error("ERR_INVALID_ARG_VALUE: Null byte in process title");
+    const state = slot<Title>(initialTitle);
+    using guard = state.value.text.lock();
+    guard.value = title;
+}
+
 export function hrtime(): int64 { return now(false); }
 
 export function names(): string[] { return environmentNames(); }

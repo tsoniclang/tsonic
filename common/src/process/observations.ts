@@ -1,12 +1,10 @@
-import {
-    cpuNumbers as cpu, resourceNumbers as resources, runtimeMemory, addressLimit,
-    nativeMemory, nativeAge, clockTicks, pageSize
-} from "platform:process";
+import { resourceNumbers as resources, addressLimit, taskSnapshot } from "platform:process";
+import { clockTicks, pageSize } from "./auxiliary";
 import { linux } from "platform:system/host";
 import { kernelText, optionalText } from "./files";
 import { age, pages } from "./procfs";
 import { minimum, hierarchy } from "./memory";
-import { freeMemory, systemUptime } from "./machine";
+import { availablePhysical, elapsed, systemUptime } from "./machine";
 
 function count(value: int64): int64 {
     if (value < 0) throw new Error("Negative process counter");
@@ -14,35 +12,32 @@ function count(value: int64): int64 {
 }
 
 export function cpuNumbers(thread: boolean): int64[2] {
-    const values = cpu(thread);
-    return [count(values[0]), count(values[1])];
+    const values = resources(thread);
+    return [count(values.user), count(values.system)];
 }
 
 export function resourceNumbers(): int64[16] {
-    const values = resources();
-    for (const value of values) count(value);
-    return move(values);
+    const values = resources(false);
+    const rest = values.counters;
+    if (rest === null) throw new Error("Missing process resource counters");
+    for (const value of rest) count(value);
+    return [count(values.user), count(values.system), rest[0], rest[1], rest[2], rest[3], rest[4],
+        rest[5], rest[6], rest[7], rest[8], rest[9], rest[10], rest[11], rest[12], rest[13]];
 }
 
 export function processAge(): float64 {
-    if (!linux()) {
-        const seconds = nativeAge();
-        if (!(seconds >= 0.0 && seconds < 1.0 / 0.0)) throw new Error("Invalid process age");
-        return seconds;
-    }
+    if (!linux()) return elapsed(taskSnapshot().epochMicros);
     const stat = kernelText("/proc/self/stat");
     return age(stat, systemUptime(), clockTicks());
 }
 
 function footprint(resident: boolean): int64 {
-    if (!linux()) return count(nativeMemory(resident));
-    return pages(kernelText("/proc/self/statm"), pageSize(), resident);
+    if (linux()) return pages(kernelText("/proc/self/statm"), pageSize(), resident);
+    const data = taskSnapshot();
+    return count(resident ? data.resident : data.virtual);
 }
 
-export function memoryNumbers(): int64[5] {
-    const data = runtimeMemory();
-    return [footprint(true), count(data[0]), count(data[1]), count(data[2]), count(data[3])];
-}
+export function residentBytes(): int64 { return footprint(true); }
 
 function controller(remaining: boolean): int64 | null {
     if (!linux()) return null;
@@ -66,6 +61,6 @@ export function memoryLimit(): int64 {
 
 export function availableBytes(): int64 {
     const headroom = minimum(address(true), controller(true));
-    const free = freeMemory();
+    const free = availablePhysical();
     return headroom !== null && headroom < free ? headroom : free;
 }

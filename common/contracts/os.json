@@ -1,32 +1,22 @@
 {
-    "nativeSystemMemory": {
-        "inputs": [{"name": "total", "type": "boolean", "mode": "read", "escapes": false}],
-        "result": "int64",
+    "systemQuery": {
+        "inputs": [{"name": "query", "type": "MachineQuery", "mode": "read", "escapes": false}],
+        "result": "Capacity | BootTime | Load",
         "fails": true,
         "reenters": false,
         "thread": "any",
         "requires": "nothing",
-        "reason": "Observe Darwin physical memory total or available bytes without procfs.",
-        "demand": "common/src/process/machine.ts#nativeSystemMemory"
+        "reason": "Read one typed Darwin sysctl observation for physical byte capacity, boot epoch in microseconds or three fixed-point loads and their scale.",
+        "demand": "common/src/process/machine.ts#systemQuery"
     },
-    "nativeUptime": {
+    "vmPages": {
         "inputs": [],
-        "result": "float64",
+        "result": "VmPages",
         "fails": true,
         "reenters": false,
         "thread": "any",
         "requires": "nothing",
-        "reason": "Observe Darwin uptime in seconds from the host boot clock.",
-        "demand": "common/src/process/machine.ts#nativeUptime"
-    },
-    "nativeLoads": {
-        "inputs": [],
-        "result": "float64[3]",
-        "fails": true,
-        "reenters": false,
-        "thread": "any",
-        "requires": "nothing",
-        "reason": "Observe the Darwin load averages in one, five and fifteen minute order.",
-        "demand": "common/src/process/machine.ts#nativeLoads"
+        "reason": "Read the Darwin VM free, inactive and purgeable page counts and actual page size.",
+        "demand": "common/src/process/machine.ts#vmPages"
     }
 }
