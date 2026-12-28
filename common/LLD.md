@@ -1048,3 +1048,15 @@ the program failure provider. Calling offer must reach the same
 registry without requesting that provider again. Keep cycle detection
 intact. Check a registration followed by a failure through offer, an
 unhandled failure and a program without a registration.
+
+#### Listener entry before the transport lock
+
+For a shared mutex over List<F>, List.appendLocked takes the handler
+by move. Make the shared entry with id zero before taking the lock.
+Keep one reference outside the guard. Admit a copy under the guard so
+a failing lock or exhausted id releases the callback after unlocking.
+Ordinary append and locked append use the same private admission.
+Only it allocates a local id, sets it on the pending entry and publishes
+it. A caller cannot resubmit a live entry. Transport and stream waits
+use this path. Keep detach weak and preserve registration order. Check
+an owned callback, a lock failure and removal during delivery.
