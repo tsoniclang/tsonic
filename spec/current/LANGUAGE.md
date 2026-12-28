@@ -141,7 +141,7 @@ list or claim one of its roles.
 | `lang:sequences` | `Sequence`, `AsyncSequence`, `Index`, `Indexed` |
 | `lang:text` | `RegExp`, `Match`, `Position` |
 | `lang:arithmetic` | `checked`, `operators` with the members `add`, `subtract`, `multiply`, `divide`, `remainder` |
-| `lang:threads` | `Mutex`, `Atomic` |
+| `lang:threads` | `Mutex`, `Atomic`, `Condition` |
 | `lang:unsafe` | `unsafe`, `Unsafe` |
 | [`lang:attributes`](lld/target-access/27-attributes.md) | `attr`, `inline`, `align`, `cname`, `deprecated`, `native` |
 | `lang:comptime` | `comptime`, `typefn`, `has`, `code` |
@@ -562,6 +562,33 @@ this class. All the conditions of that claim must hold. They govern only
 the capability. `Wrapper<Local, int32>` remains a legal type when `Local`
 cannot be sent. Conditions are allowed only inside `Unsafe` in a class
 claim. The compiler never infers a weaker condition from the fields.
+
+### Waiting for a predicate
+
+A [condition](lld/09-concurrency.md#predicate-waits) belongs to one mutex.
+Each call to `condition()` creates a distinct wait set. Hold the guard
+when testing the predicate. A wait returns with that guard locked again,
+possibly before the predicate is true. Use a loop.
+
+```ts
+import { Mutex, Condition } from "lang:threads";
+
+type State = { ready: boolean };
+function receive(state: Mutex<State>, changed: Condition<State>): void {
+    using g = state.lock();
+    while (!g.value.ready) { changed.wait(g); }
+}
+function publish(state: Mutex<State>, changed: Condition<State>): void {
+    using g = state.lock();
+    g.value.ready = true;
+    changed.signalAll();
+}
+```
+
+Create `const changed = state.condition();` once for both participants.
+`signal()` wakes one current waiter. `signalAll()` wakes all current waiters.
+Neither stores a notification for a later wait. A guard from another mutex
+fails before unlock. No loan into the protected value may span a wait.
 
 ### Return boundaries
 

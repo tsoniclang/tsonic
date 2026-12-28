@@ -541,6 +541,51 @@ A guard is a slot that is released at the end of its block. Its payload is stora
 
 While a guard lives, a change or a move of the mutex is LOAN02 at the change, with the declaration of the guard. It is not reported at the end of the block, because the release is certain. LOCK02 is at the declaration of the second guard, with that of the first: the loan of the new guard has one entry, and a guard that is held has the same region as its only entry. A copy of a Shared still reaches the same payload. Keep a known mutex identity through this copy and field projections, including field zero. In `function f(m: Shared<Mutex<int32>>): void { const q = copy(m); using a = m.value.lock(); using b = q.value.lock(); }` the second lock is LOCK02. Where equality is uncertain, check at run time and fail only on actual reentry.
 
+### Predicate waits
+
+`Mutex<T>.condition(): Condition<T>` creates a fresh empty wait set tied
+to the mutex identity. Several predicates on one mutex can use separate
+sets. The condition is an owned synchronization object, usable by read
+loan or through `Shared`. It can be sent and shared. It has no public
+constructor, no access to T, and holds neither a payload loan nor an
+owner of T. Preserve the binding through a move of the mutex. A recycled
+address cannot identify a previous mutex. Use stable identity only where
+required. A mutex without a condition needs no extra wait set.
+
+`Condition<T>.wait(g): void` is synchronous. Its only argument is the live
+local guard of a `Mutex<T>` in this body. This is the sole extra use of
+the guard name. Check the exact type, then check the actual mutex identity
+while the guard is still held. A wrong identity fails with the guard held.
+Evaluate the condition once before the argument. Refuse a non-guard or
+a guard from a different body with LOCK01 and a type mismatch with BODY02.
+Check an exclusive use of the whole guard payload, including implicit
+uses by cleanup. A surviving loan at the call is LOAN02. Invalidate
+narrowing and value facts under the payload on both continuations.
+
+Publish writes, register as a waiter and release the mutex atomically
+with respect to a notifier acquiring that mutex. A signal after registration
+and before the actual park must be observed. Sleep without polling. On
+wake, including spurious wake, remove the registration, reacquire the same
+mutex and refresh its payload before executing any continuation. Repeat
+an interrupted native wait or reacquire before propagating its failure.
+Do not run user code while unlocked. Retain the guard's original single
+unlock obligation throughout. A wait cannot suspend a task, transfer a
+guard, release another lock or permit recursive locking.
+
+`signal(): void` chooses at most one registered waiter, exactly one if
+there is one. `signalAll(): void` selects all waiters registered at the
+notification. Neither transfers the lock. A program changes the predicate
+under the mutex and rechecks after each wait. Keep the set alive through
+the last operation. The condition can outlive the mutex without granting
+access to dead storage.
+
+Exercise two conditions on one lock, notification at the release boundary,
+a late waiter, competing waiters, payload replacement, a mismatched guard
+caught while holding its original lock and one final unlock on every exit.
+Reject a live payload borrow and stale narrowing. JavaScript refuses
+a reached wait without a synchronous wait provider at target selection
+(`JS_PROVIDER`). Unused declarations need no provider.
+
 ## 8. External operations
 
 Read the [contract of part 14](14-descriptions.md#4-facts). Keep the receiver distinct from the numbered inputs. The two changes, retention, callbacks and any condition apply to the indicated place.

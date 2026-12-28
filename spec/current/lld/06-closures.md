@@ -123,6 +123,21 @@ After the body, `typing/closures/captures` makes one expression in the outer bod
 
 **`move(arrow)`** gives the arrow an owned capture for every place. A place whose type is copied implicitly (`supportsCopy`) is copied by a `Transfer` that does not move. This asks only that it can be read. If the arrow changes the capture, the declared place must not go through a loan (ARROW02 at the place, with the declaration of the name). A loan in a parameter or field counts. Borrowing by an enclosing arrow leaves the rights of the declaration unchanged. Every other place is taken by a `Move`. It needs an owner that may be moved: MOVE01's condition, but with ARROW02 at the place and the declaration of the name. A place below a name must not go through a loan, a readonly field or an element. If a field is taken, the object has a hole like after any move of a field.
 
+**Moving a field below a release hook.** For a moving arrow, including a
+consuming arrow, first classify the requested transfer. If it would take
+a field below a value with its own `@drop`, stop at the outermost such
+owner along the owned path. Do this before merging overlapping captures.
+Move that owner once. Keep the rest of the path as a projection inside
+the body. A read of `other.log.value` can therefore take `other` into the
+arrow without leaving its release hook a hole. A later use of `other` is
+a use after move. Do not enlarge a read loan or an implicit copy that
+leaves the owner intact. Never cross a loan to obtain an owner.
+
+Use the actual capture type for thread checks and cleanup on invocation,
+failure, discarded jobs and uncalled arrows. With no enclosing hook, an
+independently movable field leaves its siblings available. Test both
+forms and repeated access to two fields below the same hook.
+
 **A value that has to be finished cannot be taken**, because a closure has no point where somebody finishes it. Only the instance knows this for every type, for example for `W<T>` with a field `T`. So it is a rule of `verify/obligations/unfinished` at the `ClosureBuild`: each owned capture whose type names a class that has to be finished is ARROW02 at the use that decided its access, with the declaration of the name. `Capture` has the origin of this use. If the place is itself a capture of the arrow around it, that arrow has the finding and this one has none.
 
 **After each repeatable call the captures are whole again.** On every edge out of the root scope of a repeatable arrow, a captured value that was moved out must have been replaced, also if an error leaves. Otherwise it is ARROW02 at the exit or at the failing operation, with the declaration. At the end of the body the exit is the closing brace. This is a rule of `verify/checks/ownership`, for the captured slots with an owned content that did not already make the arrow wrong. The slot of such a capture outlives the body: nothing releases it at the end of a call. It has its duty as any slot, so a write in the arrow releases the value that was there.

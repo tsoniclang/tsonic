@@ -331,6 +331,7 @@ At the first failing check create an owned Error with the exact message below. T
 | Shift count at least the width | `The shift count is out of range` |
 | Checked integer arithmetic or integer conversion | `The result does not fit the type` |
 | Lock reentry by its owner | `The lock is already held` |
+| Condition and guard belong to different mutexes | `The condition belongs to another mutex` |
 | Position from another text | `The position belongs to another text` |
 | End before start under the operation’s checks below | `The end is before the start` |
 | Empty split separator or empty search text for replace-all | `The separator is empty` |
@@ -453,6 +454,13 @@ For a constructor, complete the object at delivery after finalizers. If construc
 | `ExternalId` | the external operation |
 | `BuiltInTarget` | operation from the following table and the closed type it operates on. For replace value use the declared type of the place. The optional `view` gives verification the known type of the value being replaced. |
 
+A [predicate wait](../09-concurrency.md#predicate-waits) is a `Call` with
+`BuiltInTarget`. The `Condition` type carries its closed payload type in the
+ordinary type arguments. Verify equal payload types, the existing guard
+place and exclusive access. Keep the guard initialized on both edges.
+Revalidate the exact mutex identity at runtime unless statically proved.
+A writer must never infer the binding from the payload type.
+
 ### Steps of built-in calls
 
 | Constant | Inputs taken at call entry | Work in order after entry | Failure or special control |
@@ -469,6 +477,10 @@ For a constructor, complete the object at delivery after finalizers. If construc
 | `builtStore` | read atomic, own scalar | Change only its synchronized contents. Put scalar. | none |
 | `builtCompareExchange` | read atomic, own expected, own desired | Give the old scalar. Put desired exactly on equality with expected, in the same atomic step. | none |
 | `builtLock` | read mutex | Exclude a repeated lock on the same known payload. Acquire the lock. Lend its protected access through the guard. Give guard with one unlock due. | failed on acquisition error, without guard or unlock |
+| `builtCondition` | read mutex | Give a fresh condition bound to that lock identity. | none |
+| `builtWait` | read condition, exclusive reborrow of guard | Check identity, release and wait atomically, reacquire and refresh the whole payload. Keep the same guard slot and unlock action. | failed with the guard locked |
+| `builtSignal` | read condition | Notify one waiter. | none |
+| `builtSignalAll` | read condition | Notify every current waiter. | none |
 | `builtCount` | read collection | Read live count. Give the number. | none |
 | `builtAdd` | edit list, own item | Change length and any relocated storage. Put item at old length. | none |
 | `builtInsert` | edit list, own index, own item | The preceding Through Bound has admitted the position including the end. Change the suffix, shift it up, put the item and increase count. | the preceding check can fail before handoff. Exceeding the maximum representable count during growth is a platform limit. |
@@ -985,7 +997,7 @@ A copied id, position or `Run` still refers to the same program.
 | class | yes if it is `Copyable` or `ImplicitlyCopyable`. The check of the declaration has looked at the fields: a loan for reading can be in such a class, a loan for change cannot |
 | record, union | yes if each field or member has a copy. A program can still copy the active member of a union without one, after a test has excluded the others. The place then has the type that is left |
 | `Shared`, `Weak` | yes: a further owner or a further observer |
-| array, slice, view, list, map, set, function, interface value, `Mutex`, `Atomic`, `Guard`, task, sequence, `Error` | no |
+| array, slice, view, list, map, set, function, interface value, `Mutex`, `Condition`, `Atomic`, `Guard`, task, sequence, `Error` | no |
 
 EndKind is NoEnd for an implicitly copyable value such as string, Storage for a plain end that only returns storage, and Cleanup for a language end, including a possible effect through a payload. The cleanup query supplies this distinction. A Release has plain=true exactly for Storage. NoEnd has no Release. The permission to copy explicitly does not decide any of these cases.
 Layouts cover every class, interface and record reached through slots, places, signatures, declarations, other layouts and cleanup. For each closed application, ordinary or external, `program/types/layouts` includes the owner and each type argument in order before expanding components. This applies even when neither the signature nor the body mentions the argument. Type demand alone imposes no end. This includes types used only by an old end on a replacement path. The applicable duty supplies the type. A primitive needs no layout.
