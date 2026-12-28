@@ -217,3 +217,33 @@ falls through. Never classify by exception text or retain thread-local
 last errors. The typed inspection result requires the shared nominal
 kind mapping from the service reader. Until supplied, construction
 does not prove inspection.
+
+## 19. Local endpoint and lease
+
+Bind checked roles on nominal handle and platform owner declarations.
+The handle contains one managed reference to a registration. Identity is
+that reference. The lease is a platform owner with deterministic Dispose.
+Do not use a file descriptor as identity. The program carries neither
+an integer registry key nor a second copy of the underlying resource.
+
+Prove the endpoint payload at binding time. Match the initialized
+constructor parameter to the result lent by every reachable file
+projection via its acquiring method and lease type. Reject a different
+nominal type or a different closed union even when their CLR carriers
+are identical. A standard endpoint requires an arm for SafeFileHandle
+when its projection is reached. Accept the exact framework Socket and
+SafeFileHandle declarations, separately or together. Do not infer a
+platform contract from a source name, an interface or IDisposable.
+A service resource requires its own proved release and readiness
+operations. Reject an arm whose operations have not been established.
+
+Adopt the managed handle once. Retain a single cell for the life of
+the resource. Project a direct loan to that cell or a UnionLoan with
+the selected source arm. A standard endpoint wraps descriptor 0, 1
+or 2 with ownsHandle false. Reject all other numbers. Acquire under
+the registration lock while open. Closing seals admission and retires
+pending waits. Existing leases can still borrow. Dispose the resource
+exactly once after the last lease, outside the lock, even when release
+throws. A lease cannot release twice. A later close has no effect.
+The ordinary generated owner cleanup covers a failed or cancelled use.
+A descriptor projection must preserve its lease for the entire use.
