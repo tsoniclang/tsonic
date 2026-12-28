@@ -1,12 +1,10 @@
 import { EventSubscription } from "./events";
 import { Headers } from "./http/headers";
 import { AddressInfo } from "./net";
-import { ServerHandle, buildServer, buildSecureServer, connectTask } from "./http2/server";
+import { ServerHandle, buildServer, connectTask } from "./http2/server";
 import {
     ClientSessionOptions,
-    SecureServerOptions,
     ServerOptions,
-    validateSecureServerOptions,
     validateServerOptions
 } from "./http2/options";
 import { ClientHttp2Session, ServerHttp2Session } from "./http2/sessions";
@@ -15,7 +13,6 @@ import { ServerHttp2Stream } from "./http2/streams";
 export {
     Settings,
     ServerOptions,
-    SecureServerOptions,
     ClientSessionOptions,
     ClientSessionRequestOptions
 } from "./http2/options";
@@ -82,74 +79,9 @@ export class Server {
     }
 }
 
-export class SecureServer {
-    private readonly server: Server;
-
-    constructor(handle: owned<ServerHandle>) {
-        this.server = new Server(move(handle));
-    }
-
-    listen(port: uint32, host: string): Task<AddressInfo> {
-        return this.server.listen(port, host);
-    }
-
-    listen(port: uint32): Task<AddressInfo> {
-        return this.server.listen(port);
-    }
-
-    address(): AddressInfo | null {
-        return this.server.address();
-    }
-    closed(): Task<void> { return this.server.closed(); }
-
-    close(): Task<void> {
-        return this.server.close();
-    }
-    setTimeout(milliseconds: uint32): void {
-        this.server.setTimeout(milliseconds);
-    }
-
-    onSession(
-        handler: owned<(session: owned<ServerHttp2Session>) => Task<void>>
-    ): origins<EventSubscription, handler> {
-        return this.server.onSession(move(handler));
-    }
-
-    onStream(
-        handler: owned<(stream: owned<ServerHttp2Stream>, headers: owned<Headers>) => Task<void>>
-    ): origins<EventSubscription, handler> {
-        return this.server.onStream(move(handler));
-    }
-
-    onSessionError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler> {
-        return this.server.onSessionError(move(handler));
-    }
-
-    onError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler> {
-        return this.server.onError(move(handler));
-    }
-
-    onTimeout(handler: owned<() => void>): origins<EventSubscription, handler> {
-        return this.server.onTimeout(move(handler));
-    }
-
-    onListening(handler: owned<() => void>): origins<EventSubscription, handler> {
-        return this.server.onListening(move(handler));
-    }
-
-    onClose(handler: owned<() => void>): origins<EventSubscription, handler> {
-        return this.server.onClose(move(handler));
-    }
-}
-
 function serverOf(options: ServerOptions): Server {
     validateServerOptions(options);
     return new Server(buildServer(options));
-}
-
-function secureServerOf(options: owned<SecureServerOptions>): SecureServer {
-    validateSecureServerOptions(options);
-    return new SecureServer(buildSecureServer(move(options)));
 }
 
 export function createServer(
@@ -175,19 +107,6 @@ export function createServer(
 
 export function createServer(): Server {
     return serverOf(new ServerOptions());
-}
-
-export function createSecureServer(
-    options: owned<SecureServerOptions>,
-    onSession: owned<(session: owned<ServerHttp2Session>) => Task<void>>
-): SecureServer {
-    const server = secureServerOf(move(options));
-    server.onSession(move(onSession));
-    return move(server);
-}
-
-export function createSecureServer(options: owned<SecureServerOptions>): SecureServer {
-    return secureServerOf(move(options));
 }
 
 export function connect(authority: string, options: ClientSessionOptions): Task<ClientHttp2Session> {

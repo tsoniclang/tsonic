@@ -26,7 +26,7 @@ export function nativeFormFromPublic(form: FormData): NativeFormData {
 
 function blobOf(value: Blob | File): NativeBlob {
     let target = new FetchInput<NativeBlob>();
-    if (is<File>(value)) value.prepare(target);
+    if (is<File>(value)) value.blob().prepare(target);
     else value.prepare(target);
     return target.get();
 }

@@ -120,6 +120,7 @@ try {
     assert.equal(opaque.redirected, true);
     await assert.rejects(run(base + "/second", { mode: "no-cors" }), refused);
     await assert.rejects(run(base + "/repeat", { mode: "no-cors", redirect: "manual" }), /fetch failed/);
+    await assert.rejects(run(base + "/repeat", { mode: "no-cors", redirect: "error" }), /fetch failed/);
     const hidden = await run(base + "/hide", { referrer: base + "/a", referrerPolicy: "unsafe-url" });
     assert.equal(await hidden.response.text(), "absent");
 

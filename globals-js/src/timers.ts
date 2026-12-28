@@ -12,7 +12,7 @@ declare function nativeRef(timer: NativeTimer): void;
 declare function nativeUnref(timer: NativeTimer): void;
 declare function nativeCancelled(timer: NativeTimer): boolean;
 
-export class Timer implements ImplicitlyCopyable {
+export class Timer implements Copyable {
     private readonly handle: NativeTimer;
 
     constructor(handle: NativeTimer) {

@@ -34,16 +34,6 @@ if (Boolean(driver) !== Boolean(process.env.TSONIC_PROVIDER)) throw new Error("S
 const clients = !parts.length && !platform ? [] : null;
 const runClient = driver ? (await import(pathToFileURL(resolve(driver)))).runClient : runJavaScript;
 
-// Every provider builds and runs every client. SslStream does not expose
-// the OpenSSL callbacks, ticket keys or configuration queries below.
-const csharp = JSON.parse(readFileSync(join(provider, "package.json"), "utf8")).name === "@tsonic/node-csharp";
-const unsupported = new Map([
-    ["tls/callback.ts", "alpnCallback"], ["tls/selector.ts", "alpnCallback"],
-    ["tls/release.ts", "alpnCallback"], ["https/handshake.ts", "alpnCallback"],
-    ["tls/tickets.ts", "getTicketKeys"], ["https/tickets.ts", "getTicketKeys"],
-    ["tls/signatures.ts", "sigalgs"], ["tls/ciphers.ts", "getCiphers"]
-]);
-
 function run([program, ...inputs], cwd) {
     return new Promise(done => execFile(program, inputs, { cwd, timeout: 60000 }, (error, output, errors) => {
         done({ ok: error === null, output, code: error === null ? 0 : error.code, signal: error?.signal, errors });
@@ -110,25 +100,8 @@ async function check(name, folder, endpoint) {
         writeFileSync(join(folder, "src/main.ts"), program);
     } else copyFileSync(join(cases, name), join(folder, "src/main.ts"));
     if (name.startsWith("child_process/")) copyFileSync(join(root, "test/platform/echo.mjs"), join(folder, "echo.mjs"));
-    if (name.startsWith("tls/") || name.startsWith("https/") || name.startsWith("http2/secure")) {
-        // Ephemeral identity confined to this case's temporary directory.
-        const extra = name === "tls/tail.ts" ? [] : ["-addext", "subjectAltName=DNS:localhost"];
-        const identity = await run(["openssl", "req", "-x509", "-newkey", "ec",
-            "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1",
-            "-subj", "/CN=localhost", ...extra,
-            "-keyout", "loopback.key", "-out", "loopback.crt"], folder);
-        if (!identity.ok) return "Cannot create local TLS test identity. " + identity.errors;
-    }
     const { ok, code, output, errors, command } = await runClient(folder, provider);
     if (!ok) return output + errors + "exit " + code;
-    const macTls13 = process.platform === "darwin" && name === "tls/negotiation.ts";
-    if (csharp && (unsupported.has(name) || name === "tls/lists.ts" || macTls13)) {
-        const expected = macTls13 ? "ERR_TLS_INVALID_PROTOCOL_VERSION: TLS 1.3 is unavailable with this macOS TLS provider" :
-            name === "tls/lists.ts" ? "ERR_SSL_NO_CIPHER_MATCH:" :
-            "ERR_TLS_UNSUPPORTED_OPTION: " + unsupported.get(name) + " is unavailable with SslStream";
-        return code === 1 && errors.includes(expected) ? null :
-            "Expected exit 1 with " + expected + ", received " + code + "\n" + errors;
-    }
     const wanted = generated?.expected ?? readFileSync(join(cases, name.replace(/ts$/, "out")), "utf8");
     if (code !== (generated?.code ?? 0)) return output + errors + "exit " + code;
     const extra = await repeat(name, folder, command, wanted);

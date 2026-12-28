@@ -23,5 +23,8 @@
     "check:native": "node test/architecture/native-files.test.mjs",
     "prepublishOnly": "node test/architecture/native-files.test.mjs --publish",
     "test": "node test/architecture/native-files.test.mjs && node test/architecture/structure.mjs && node test/architecture/api/scope.mjs && node test/native/callbacks.mjs && node test/support/run.mjs --platform && node test/native/streams.mjs && node test/native/process.mjs && node test/native/network.mjs && node test/native/http.mjs && node test/support/run.mjs"
+  },
+  "dependencies": {
+    "@tsonic/common": "0.3.0"
   }
 }

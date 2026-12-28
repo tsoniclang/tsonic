@@ -1,16 +1,12 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { createSocket } from "node:dgram";
 import { once } from "node:events";
 import { createServer as createHttpServer } from "node:http";
 import { createServer as createH2Server, connect as connectH2 } from "node:http2";
 import { createServer, Socket } from "node:net";
-import { TLSSocket, connect as connectTls, createServer as createTlsServer } from "node:tls";
-import { guardServer as guardTls, guardSecureConnections, getTicketKeysNode, setTicketKeysNode } from "../../src/tls.mjs";
-import { buildServerOptions } from "../../src/tls/context.mjs";
 import { ServerHandle } from "../../src/net/handles.mjs";
 import { guardConnections } from "../../src/net.mjs";
-import { guardServer as guardH2, guardSecureServer } from "../../src/http2/server.mjs";
+import { guardServer as guardH2, connectNode } from "../../src/http2/server.mjs";
 import { remoteSettings, onSessionGoaway, sendPing } from "../../src/http2/session.mjs";
 import {
     additionalHeaders, closeStreamWithCode, respond, streamId, onStreamResponse
@@ -22,53 +18,12 @@ import { closeSession, guardSession, onSessionTimeout, onSessionError } from "..
 import { closeServer, listenServer, connectSocketPathNode, endSocket, finishedSocket, onSocketDrain, waitConnect, waitListening,
     writeSocketString } from "../../src/net.mjs";
 import { onStreamTimeout, onStreamError } from "../../src/http2/channel.mjs";
-import { socketAuthorized, socketAlpnProtocol, socketServername, peerCertificate,
-    socketCipherName, socketProtocol, waitSecureConnect } from "../../src/tls.mjs";
 
-async function handshake(server, options, session) {
-    const client = connectTls({ ...options, host: "127.0.0.1", port: server.address().port, servername: "localhost", session });
-    let ticket;
-    client.once("session", value => { ticket = value; });
-    try {
-        await once(client, "secureConnect");
-        assert.equal(client.isSessionReused(), session !== undefined);
-        const end = once(client, "end");
-        client.resume();
-        await end;
-        return ticket;
-    } finally {
-        client.destroy();
-    }
+for (const scheme of ["https", "wss", "HTTPS"]) {
+    assert.throws(() => connectNode(scheme + "://localhost:1", null, null), /^Error: ERR_TLS_UNAVAILABLE: TLS is not part of the library$/);
 }
-
-const pem = execFileSync("openssl", ["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
-    "-nodes", "-days", "1", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost", "-keyout", "-", "-out", "-"],
-    { timeout: 5000, stdio: ["ignore", "pipe", "pipe"] });
-for (const version of ["TLSv1.2", "TLSv1.3"]) {
-    const limits = { minVersion: version, maxVersion: version };
-    const create = () => createTlsServer({ ...limits, key: pem, cert: pem }, socket => socket.end("done"));
-    const first = create(), second = create();
-    await listenServer(first, 0, "127.0.0.1");
-    try {
-        await listenServer(second, 0, "127.0.0.1");
-        try {
-            const client = { ...limits, ca: pem };
-            const ticket = await handshake(first, client);
-            assert.ok(ticket?.length);
-            const keys = getTicketKeysNode(first);
-            assert.equal(keys.length, 48);
-            setTicketKeysNode(second, keys);
-            keys.fill(0);
-            assert.deepEqual(getTicketKeysNode(first), getTicketKeysNode(second));
-            assert.notDeepEqual(getTicketKeysNode(second), keys);
-            await handshake(second, client, ticket);
-        } finally {
-            await closeServer(second);
-        }
-    } finally {
-        await closeServer(first);
-    }
-}
+assert.throws(() => connectNode("ftp://localhost", null, null), /^Error: ERR_INVALID_PROTOCOL:/);
+assert.throws(() => connectNode("invalid", null, null), /^Error: ERR_INVALID_URL:/);
 
 const premature = /^Error: ERR_STREAM_PREMATURE_CLOSE:/;
 const failure = Object.assign(new Error("reset"), { code: "ECONNRESET" });
@@ -111,11 +66,6 @@ const completed = finishedSocket(broken);
 broken.destroy(failure);
 await assert.rejects(completed, /^Error: ECONNRESET: reset$/);
 assert.equal(broken.listenerCount("error"), 0);
-
-const tls = new TLSSocket();
-const secure = waitSecureConnect(tls);
-tls.destroy();
-await assert.rejects(secure, premature);
 
 const server = createServer(socket => socket.destroy());
 server.listen(0, "127.0.0.1");
@@ -176,16 +126,12 @@ for (const error of [null, failure]) {
     await assert.rejects(endSocket(target), expected);
     assert.equal(target.listenerCount("connect"), 0);
     assert.equal(target.listenerCount("finish"), 0);
-    const secureTarget = new TLSSocket();
-    secureTarget.on("error", () => {});
-    secureTarget.destroy(error);
-    await assert.rejects(waitSecureConnect(secureTarget), expected);
 }
 
 // Node saves the stream error before dispatching either event. A close
 // during teardown must preserve that error and clean up the registration.
-for (const operation of [waitConnect, waitSecureConnect, endSocket, writeSocketString]) {
-    const target = operation === waitSecureConnect ? new TLSSocket() : new Socket();
+for (const operation of [waitConnect, endSocket, writeSocketString]) {
+    const target = new Socket();
     target.on("error", () => {});
     if (operation === waitConnect) connectSocketPathNode(target, "./absent-test-listener.sock");
     else target.cork();
@@ -194,7 +140,6 @@ for (const operation of [waitConnect, waitSecureConnect, endSocket, writeSocketS
     target.emit("close");
     await assert.rejects(result, /^Error: ECONNRESET: reset$/);
     assert.equal(target.listenerCount("finish"), 0);
-    assert.equal(target.listenerCount("secureConnect"), 0);
 }
 
 const listener = createServer(peer => peer.resume());
@@ -227,22 +172,11 @@ try {
     await closeSocket(udp);
 }
 
-{
-    const early = new TLSSocket();
-    assert.equal(socketAuthorized(early), null);
-    assert.equal(socketAlpnProtocol(early), null);
-    assert.equal(socketServername(early), null);
-    assert.equal(peerCertificate(early), null);
-    early.destroy();
-    assert.equal(socketCipherName(early), null);
-    assert.equal(socketProtocol(early), null);
-}
-
 function listenCounts(server) {
     return ["listening", "error", "close"].map(name => server.listenerCount(name));
 }
 
-for (const create of [createServer, createTlsServer, createHttpServer, createH2Server]) {
+for (const create of [createServer, createHttpServer, createH2Server]) {
     for (const event of ["error", "close"]) {
         const server = create();
         const counts = listenCounts(server);
@@ -304,52 +238,6 @@ for (const create of [createServer, createTlsServer, createHttpServer, createH2S
         client.destroy();
         await closeServer(tcp);
     }
-}
-
-{
-    const secure = createTlsServer();
-    guardTls(secure);
-    guardSecureConnections(secure);
-    const accepted = new TLSSocket();
-    secure.emit("secureConnection", accepted);
-    assert(accepted.destroyed);
-    for (const guard of [guardTls, guardSecureServer]) {
-        const target = createTlsServer();
-        guard(target);
-        const rejected = new TLSSocket();
-        const errors = [];
-        target.on("error", error => errors.push(error.message));
-        target.emit("tlsClientError", failure, rejected);
-        assert(rejected.destroyed);
-        assert.deepEqual(errors, ["ECONNRESET: reset"]);
-        if (guard === guardTls) {
-            target.on("error", () => { throw new Error("listener failure"); });
-            const another = new TLSSocket();
-            target.emit("tlsClientError", failure, another);
-            assert(another.destroyed);
-            assert.deepEqual(errors, ["ECONNRESET: reset", "ECONNRESET: reset"]);
-        }
-    }
-    const options = buildServerOptions({}, name => {
-            if (name === "invalid") throw failure;
-            return null;
-        }, name => {
-            assert.equal(name, "");
-            return null;
-        }
-    );
-    let calls = 0;
-    options.SNICallback("default", (error, context) => {
-        assert.equal(error, null);
-        assert.equal(context, undefined);
-        calls++;
-    });
-    options.SNICallback("invalid", error => {
-        assert.equal(error.message, "ECONNRESET: reset");
-        calls++;
-    });
-    assert.equal(calls, 2);
-    assert.equal(options.ALPNCallback({ protocols: ["h2"] }), undefined);
 }
 
 {

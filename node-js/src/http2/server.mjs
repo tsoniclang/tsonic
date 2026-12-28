@@ -2,12 +2,10 @@ import { subscribeFailure } from "../events/transport.mjs";
 export { observeSource as observeServer } from "../events/transport.mjs";
 import {
     createServer as nodeCreateServer,
-    createSecureServer as nodeCreateSecureServer,
     connect as nodeConnect
 } from "http2";
 import { finishOnce, coded, premature, subscribe } from "../events/transport.mjs";
 import { headersToArrays } from "../http/base-native.mjs";
-import { withServerCallbacks, buildServerOptions, buildContextOptions } from "../tls/context.mjs";
 
 export {
     emitServerError,
@@ -31,20 +29,15 @@ export function createServerNode(settings, peers) {
     return nodeCreateServer(configure({}, settings, peers));
 }
 
-export function createSecureServerNode(fields, alpnProtocols, sniResolver, settings, peers) {
-    return withServerCallbacks(sniResolver, null, sni => {
-        const options = buildServerOptions({ ...fields, alpnProtocols }, sni, null);
-        return nodeCreateSecureServer(configure(options, settings, peers));
-    });
-}
 
-export function connectNode(authority, fields, settings, peers) {
-    const { rejectUnauthorized, servername } = fields;
+export function connectNode(authority, settings, peers) {
     try {
-        const options = buildContextOptions(fields, null);
-        if (rejectUnauthorized !== null) options.rejectUnauthorized = rejectUnauthorized;
-        if (servername !== null) options.servername = servername;
-        return nodeConnect(authority, configure(options, settings, peers));
+        const url = new URL(authority);
+        if (url.protocol === "https:" || url.protocol === "wss:") {
+            throw new Error("ERR_TLS_UNAVAILABLE: TLS is not part of the library");
+        }
+        if (url.protocol !== "http:") throw new Error("ERR_INVALID_PROTOCOL: HTTP/2 requires HTTP");
+        return nodeConnect(url, configure({}, settings, peers));
     } catch (error) { throw coded(error); }
 }
 
@@ -96,13 +89,6 @@ export function guardServer(server) {
         if (server.listenerCount("stream") === 1) {
             stream.close();
         }
-    });
-}
-
-export function guardSecureServer(server) {
-    server.on("tlsClientError", (error, socket) => {
-        if (socket && !socket.destroyed) socket.destroy();
-        server.emit("error", coded(error));
     });
 }
 

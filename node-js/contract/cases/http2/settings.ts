@@ -1,7 +1,6 @@
 import {
     Settings,
     ServerOptions,
-    SecureServerOptions,
     ClientSessionOptions,
     ClientSessionRequestOptions
 } from "node:http2";
@@ -31,26 +30,7 @@ function checkDefaults(): void {
     const server = new ServerOptions();
     require(server.settings === null, "ServerOptions.settings default");
     require(server.peerMaxConcurrentStreams === null, "ServerOptions.peerMaxConcurrentStreams default");
-    const secure = new SecureServerOptions("local-key", "local-cert");
-    require(secure.key === "local-key", "SecureServerOptions.key default");
-    require(secure.cert === "local-cert", "SecureServerOptions.cert default");
-    require(secure.ca === null, "SecureServerOptions.ca default");
-    require(secure.passphrase === null, "SecureServerOptions.passphrase default");
-    require(secure.minVersion === null, "SecureServerOptions.minVersion default");
-    require(secure.maxVersion === null, "SecureServerOptions.maxVersion default");
-    require(secure.alpnProtocols === null, "SecureServerOptions.alpnProtocols default");
-    require(secure.sniCallback === null, "SecureServerOptions.sniCallback default");
-    require(secure.settings === null, "SecureServerOptions.settings default");
-    require(secure.peerMaxConcurrentStreams === null, "SecureServerOptions.peerMaxConcurrentStreams default");
     const client = new ClientSessionOptions();
-    require(client.ca === null, "ClientSessionOptions.ca default");
-    require(client.cert === null, "ClientSessionOptions.cert default");
-    require(client.key === null, "ClientSessionOptions.key default");
-    require(client.passphrase === null, "ClientSessionOptions.passphrase default");
-    require(client.rejectUnauthorized === null, "ClientSessionOptions.rejectUnauthorized default");
-    require(client.servername === null, "ClientSessionOptions.servername default");
-    require(client.minVersion === null, "ClientSessionOptions.minVersion default");
-    require(client.maxVersion === null, "ClientSessionOptions.maxVersion default");
     require(client.settings === null, "ClientSessionOptions.settings default");
     require(client.peerMaxConcurrentStreams === null, "ClientSessionOptions.peerMaxConcurrentStreams default");
     const request = new ClientSessionRequestOptions();
@@ -77,26 +57,11 @@ export function main(): void {
     server.settings = move(serverSettings);
     require((server.peerMaxConcurrentStreams ?? 0) === 4294967295, "ServerOptions.peerMaxConcurrentStreams update");
     checkFrame(server.settings, 16384, "ServerOptions");
-    let secure = new SecureServerOptions("local-key", "local-cert");
-    secure.ca = "local-ca";
-    secure.minVersion = "TLSv1.2";
-    secure.peerMaxConcurrentStreams = 4294967295;
-    let secureSettings = new Settings();
-    secureSettings.maxFrameSize = 16777215;
-    secure.settings = move(secureSettings);
-    require((secure.ca ?? "") === "local-ca", "SecureServerOptions.ca update");
-    require((secure.minVersion ?? "") === "TLSv1.2", "SecureServerOptions.minVersion update");
-    require((secure.peerMaxConcurrentStreams ?? 0) === 4294967295, "SecureServerOptions.peerMaxConcurrentStreams update");
-    checkFrame(secure.settings, 16777215, "SecureServerOptions");
     let client = new ClientSessionOptions();
-    client.ca = "local-ca";
-    client.rejectUnauthorized = true;
     client.peerMaxConcurrentStreams = 4294967295;
     let clientSettings = new Settings();
     clientSettings.maxFrameSize = 16384;
     client.settings = move(clientSettings);
-    require((client.ca ?? "") === "local-ca", "ClientSessionOptions.ca update");
-    require((client.rejectUnauthorized ?? false), "ClientSessionOptions.rejectUnauthorized update");
     require((client.peerMaxConcurrentStreams ?? 0) === 4294967295, "ClientSessionOptions.peerMaxConcurrentStreams update");
     checkFrame(client.settings, 16384, "ClientSessionOptions");
     let request = new ClientSessionRequestOptions();

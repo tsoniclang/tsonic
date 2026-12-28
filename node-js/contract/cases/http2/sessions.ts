@@ -1,6 +1,5 @@
-import { createServer, createSecureServer, connect, ServerHttp2Session, ClientSessionOptions, ServerOptions, SecureServerOptions, Settings } from "node:http2";
+import { createServer, connect, ServerHttp2Session, ClientSessionOptions, ServerOptions, Settings } from "node:http2";
 import { EventEmitter, once } from "node:events";
-import { readFileSync } from "node:fs";
 import { stdout } from "node:process";
 
 function fault(error: Error): void { throw new Error(error.message); }
@@ -36,13 +35,9 @@ async function serve(session: owned<ServerHttp2Session>): Task<void> {
     if (!gone.value.load()) throw new Error("session close");
 }
 
-async function exchange(authority: string, certificate: string | null): Task<void> {
+async function exchange(authority: string): Task<void> {
     let options = new ClientSessionOptions();
     options.rejectUnauthorized = true;
-    if (certificate !== null) {
-        options.ca = certificate;
-        options.servername = "localhost";
-    }
     let settings = new Settings();
     settings.maxConcurrentStreams = 9;
     options.settings = move(settings);
@@ -91,46 +86,18 @@ async function plain(): Task<void> {
     const bound = await server.listen(0, "127.0.0.1");
     const address = server.address();
     if (address === null || address.port !== bound.port || address.address !== "127.0.0.1") throw new Error("address");
-    await exchange(`http://127.0.0.1:${bound.port}`, null);
-    await server.close();
-}
-
-async function secure(): Task<void> {
-    const cert = readFileSync("loopback.crt", "utf8");
-    let config = new SecureServerOptions(readFileSync("loopback.key", "utf8"), cert);
-    let settings = new Settings();
-    settings.maxConcurrentStreams = 17;
-    config.settings = move(settings);
-    const server = createSecureServer(move(config), serve);
-    const badPort = server.listen(65536);
-    try {
-        await move(badPort);
-        throw new Error("invalid port accepted");
-    } catch (error) {
-        if (!error.message.startsWith("ERR_SOCKET_BAD_PORT:")) throw move(error);
-    }
-    server.onListening(listening);
-    server.onSessionError(fault);
-    server.onError(fault);
-    server.onTimeout(timeout);
-    server.onClose(closed);
-    server.onSession(observe);
-    server.setTimeout(0);
-    const bound = await server.listen(0, "127.0.0.1");
-    const address = server.address();
-    if (address === null || address.port !== bound.port || address.address !== "127.0.0.1") throw new Error("secure address");
-    await exchange(`https://127.0.0.1:${bound.port}`, cert);
+    await exchange(`http://127.0.0.1:${bound.port}`);
     await server.close();
 }
 
 export async function main(): Task<void> {
-    try { createSecureServer(new SecureServerOptions("bad", "bad")); throw new Error("malformed credentials"); }
-    catch (error) { if (!error.message.startsWith("ERR_OSSL_PEM_NO_START_LINE:")) throw move(error); }
+    const excluded = connect("https://127.0.0.1:1");
+    try { await move(excluded); throw new Error("secure transport accepted"); }
+    catch (error) { if (!error.message.startsWith("ERR_TLS_UNAVAILABLE:")) throw move(error); }
     const invalid = connect("invalid");
     try { await move(invalid); throw new Error("malformed authority"); }
     catch (error) { if (!error.message.startsWith("ERR_INVALID_URL:")) throw move(error); }
     await plain();
-    await secure();
     const signal = new Shared<EventEmitter<boolean>>(new EventEmitter<boolean>());
     const done = once(signal.value, "destroyed");
     const post = copy(signal);

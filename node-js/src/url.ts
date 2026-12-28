@@ -1,3 +1,4 @@
+import type { Address } from "common:url/endpoint";
 import {
     domainToASCII as nodeDomainToASCII,
     domainToUnicode as nodeDomainToUnicode,
@@ -113,7 +114,7 @@ export class URLSearchParams implements Copyable {
     }
 }
 
-export class URL implements Copyable {
+export class URL implements Address, Copyable {
     private readonly native: NodeURL;
 
     constructor(input: string) {

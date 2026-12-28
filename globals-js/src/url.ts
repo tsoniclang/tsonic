@@ -1,3 +1,4 @@
+import type { Address } from "common:url/endpoint";
 // Owns URL, URLSearchParams and URLSearchParamsEntry over the platform globals.
 import type { NativeURL, NativeURLSearchParams } from "./url/handles";
 
@@ -61,7 +62,7 @@ declare function nativeSearchParamsKeys(params: NativeURLSearchParams): string[]
 declare function nativeSearchParamsValues(params: NativeURLSearchParams): string[];
 declare function nativeSearchParamsToString(params: NativeURLSearchParams): string;
 
-export class URL {
+export class URL implements Address {
     private readonly handle: NativeURL;
     private parameters: URLSearchParams;
 

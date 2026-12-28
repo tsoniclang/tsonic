@@ -1,6 +1,3 @@
-import { checkVersion } from "../tls/options";
-import type { SecureContext } from "../tls";
-
 export class Settings {
     headerTableSize: uint32 | null;
     enablePush: boolean | null;
@@ -29,53 +26,11 @@ export class ServerOptions {
     }
 }
 
-export class SecureServerOptions {
-    key: string;
-    cert: string;
-    ca: string | null;
-    passphrase: string | null;
-    minVersion: string | null;
-    maxVersion: string | null;
-    alpnProtocols: string[] | null;
-    sniCallback: ((servername: string) => SecureContext | null) | null;
-    settings: Settings | null;
-    peerMaxConcurrentStreams: uint32 | null;
-
-    constructor(key: owned<string>, cert: owned<string>) {
-        this.key = key;
-        this.cert = cert;
-        this.ca = null;
-        this.passphrase = null;
-        this.minVersion = null;
-        this.maxVersion = null;
-        this.alpnProtocols = null;
-        this.sniCallback = null;
-        this.settings = null;
-        this.peerMaxConcurrentStreams = null;
-    }
-}
-
 export class ClientSessionOptions {
-    ca: string | null;
-    cert: string | null;
-    key: string | null;
-    passphrase: string | null;
-    rejectUnauthorized: boolean | null;
-    servername: string | null;
-    minVersion: string | null;
-    maxVersion: string | null;
     settings: Settings | null;
     peerMaxConcurrentStreams: uint32 | null;
 
     constructor() {
-        this.ca = null;
-        this.cert = null;
-        this.key = null;
-        this.passphrase = null;
-        this.rejectUnauthorized = null;
-        this.servername = null;
-        this.minVersion = null;
-        this.maxVersion = null;
         this.settings = null;
         this.peerMaxConcurrentStreams = null;
     }
@@ -149,14 +104,6 @@ export function validateServerOptions(options: ServerOptions): void {
     validateSettings(options.settings);
 }
 
-export function validateSecureServerOptions(options: SecureServerOptions): void {
-    validateSettings(options.settings);
-    checkVersion(options.minVersion, "minVersion");
-    checkVersion(options.maxVersion, "maxVersion");
-}
-
 export function validateClientSessionOptions(options: ClientSessionOptions): void {
     validateSettings(options.settings);
-    checkVersion(options.minVersion, "minVersion");
-    checkVersion(options.maxVersion, "maxVersion");
 }
