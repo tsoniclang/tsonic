@@ -172,3 +172,41 @@ export function main(): void {
     }, []);
     assert.deepEqual(result, { code: 0, output: "0\n2\n4\n3\n1\n", errors: "" });
 });
+
+test("clearing saved shared handlers follows the selected suppliers of their environments", () => {
+    for (const failing of [false, true]) {
+        const { project, diagnostic } = emit(`
+type Handler = () => int32;
+function* values(): Sequence<int32> {
+    try { yield 1; } finally { throw new Error("end"); }
+}
+class Mark {
+    value: int32;
+    pending: Sequence<int32>;
+    constructor() { this.value = 3; this.pending = values(); }
+}
+class Entry {
+    readonly handler: Handler;
+    constructor(handler: owned<Handler>) { this.handler = move(handler); }
+}
+class List {
+    private saved: Shared<Shared<Entry>[]> | null;
+    constructor(handler: owned<Handler>) {
+        this.saved = new Shared<Shared<Entry>[]>([new Shared<Entry>(new Entry(move(handler)))]);
+    }
+    clear(this: mut<List>): void { this.saved = null; }
+}
+function plain(): int32 { return 3; }
+export function run(): void {
+    ${failing ? "const mark = new Mark();" : ""}
+    let list = new List(${failing ? "move((): int32 => mark.value)" : "plain"});
+    list.clear();
+}`);
+        assert.equal(diagnostic, null);
+        const text = project.files.filter(x => x.path.includes("tsonic_program/")).map(x => x.text).join("\n");
+        const method = text.match(/fn clear\([^\n]*\)[^{]*\{[\s\S]*?\n    \}/);
+        assert.ok(method, text);
+        assert.equal(method[0].includes("Result<"), failing, method[0]);
+        assert.equal(method[0].includes("return Err(error)"), failing, method[0]);
+    }
+});

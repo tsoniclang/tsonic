@@ -466,3 +466,20 @@ the resolved absolute file or null for a library. Keep the independent
 Target.ending() entry for existing providers until their cutover. Neither
 entry authorizes a search by stem. Check both against the shared command
 interface when building the installed Rust command.
+
+## 13. Missing package modules
+
+In command/describe.ts a request left after shared module resolution
+may still name a package namespace. A single colon separating a prefix
+from a module path cannot name a Cargo crate. Keep that request out of
+the documentation queue. Answer missing at its original position with
+the full specifier and the absence of a Rust file. Shared owns the site
+and the installation lookup. Do not search a parent folder for a crate
+or propose fetching dependencies of the package that made the import.
+Continue to read Rust paths with double colons through the ordinary
+crate reader, including its errors for missing locked dependencies.
+
+In test/command/host-graph.test.mjs import through an installed package
+with no Cargo manifest. Its source re-exports a missing platform module.
+Check the full module name and absence of Cargo repair advice. The
+ordinary Rust imports in the same fixture must still resolve.
