@@ -278,6 +278,8 @@ Use a loop that takes the next owned link before the current allocation ends. Fo
         head = node.next.take();
     }
 
+For one owned recursive field in a homogeneous group with only bitwise siblings, read the group and ownership edges from the shared contents. A boxed optional link to the same type becomes a loop replacing the current owner with the extracted block contents. A list of that same type uses a stack of owning iterators. Push the children after the hook. Take the next child from the back of the top iterator and pop exhausted iterators. Keep the iterator until its last child has ended. Never clone a link or enqueue an address. Keep the last recorded failure across all iterations. A type or recursive wrapper directly required by an erased closure or interface step still needs the corresponding adapter. Do not remove a required adapter.
+
 Invoke hooks with the complete value present before separating children. Follow the checked order for release and any residual storage. Use a typed iterator for list, array and map suffixes. Never recurse through native Drop on a deep owner.
 ## 10. What the platform releases by itself
 
