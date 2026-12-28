@@ -338,3 +338,36 @@ A proved owned arm already uses its field directly with no second tag
 test. Even stableArm cannot justify caching its mutable contents.
 Use the routine name resolver also for callable literals, boxing and
 local capture helpers. Keep explicit names where an import is hidden.
+
+### Packed value classes
+
+The shared compiler admits packing only on a Plain value class. A record
+has no packing identity. Read the placement by the closed TypeId with
+`program.packed(type)`. A missing placement on a reached packed class
+is an error. Never replay the cap calculation in the writer. The layout
+belongs to every use of that class, including a nested field, a closed
+generic application and an array element.
+
+Emit one managed value struct with explicit layout. Use the checked
+size including tail padding and the checked alignment. Assign FieldOffset
+by logical field identity, taking the offset from the placement. Preserve
+the physical sequence supplied by the planner. Do not place a generated
+owner, tag, padding field with observable state, auto-property or managed
+array reference in those bytes. A fixed array requires inline storage.
+Keep the enclosing alignment independent of the cap. When the CLR would
+give weaker aggregate alignment, use an overlapping private scalar at
+zero only to supply alignment. It has no logical field and is never read
+or written. Refuse an unrepresentable placement at its source before
+printing, including a size or offset outside CLR limits, an unsupported
+base alignment or an incompatible nested representation.
+
+Read and store a field by value even at an odd offset. Form a loan only
+where the shared projection proof covers that actual base, displacement
+and any varying stride. Keep the original address for a permitted loan.
+No temporary stands in for a field. Field initializers, calls, moves
+and finalization retain their checked order. Padding has no semantic
+value. Plain pointer operations use the same offsets, stride and alignment
+as the managed struct. Move the complete unmanaged packed value at its
+proven base instead of forming an aligned pointer to an unaligned leaf.
+Test an odd uint32 field at cap one, a second cap, outer alignment with
+tail padding, array strides and a permitted loan of an aligned field.
