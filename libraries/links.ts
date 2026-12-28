@@ -190,11 +190,12 @@ export class Omission {
 }
 
 export class Reference {
-    readonly module: string;
+    // No request is needed when the defining item is already selected.
+    readonly module: string | null;
     readonly name: string;
     readonly id: string;
     readonly exported: boolean;
-    constructor(module: string, name: string, id: string, exported: boolean) {
+    constructor(module: string | null, name: string, id: string, exported: boolean) {
         this.module = module;
         this.name = name;
         this.id = id;

@@ -420,6 +420,17 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
 }
 
 function importedTypes(lib: mut<Library>, doc: Document, homes: Homes, types: Set<string>, written: mut<Set<string>>): void {
+    for (const entry of lib.standards) {
+        if (!types.has(entry.key)) continue;
+        const parts = entry.key.split("::");
+        const name = spelling(parts[parts.count - 1]);
+        if (!written.add(name)) {
+            lib.code = "RUST_LINK";
+            lib.error = "Ambiguous type " + name + " in " + lib.module;
+            return;
+        }
+        lib.references.add(new Reference(null, name, entry.value, false));
+    }
     for (let i: uint32 = 0; i < lib.forwards.count; i += 1) {
         if (types.has(lib.forwards[i].exposed)) lib.forwards[i].local = true;
     }

@@ -121,7 +121,10 @@ class Sources {
         for (let i = first; i < this.queue.count; i += 1) {
             const lib: borrow<Library | null> = this.queue[i].library;
             if (lib === null) continue;
-            for (const row of lib.references) dependencies.add({ module: row.module, name: row.name });
+            for (const row of lib.references) {
+                const path = row.module;
+                if (path !== null) dependencies.add({ module: path, name: row.name });
+            }
             for (const row of lib.forwards) dependencies.add({ module: row.module, name: row.target });
         }
         for (const row of dependencies) this.ask(folder, row.module, row.name);
@@ -196,7 +199,10 @@ class Sources {
                 continue;
             }
             if (known === null) this.known.set(key, i);
-            for (const row of lib.references) this.ask(folder, row.module, row.name);
+            for (const row of lib.references) {
+                const path = row.module;
+                if (path !== null) this.ask(folder, path, row.name);
+            }
             for (const row of lib.forwards) this.ask(folder, row.module, row.target);
             this.queue[i].library = move(lib);
         }
@@ -243,7 +249,7 @@ class Sources {
             }
             for (const item of lib.items) {
                 for (const path of item.dependencies) {
-                    const id = lib.instance + "::" + path;
+                    const id = lib.standards.get(path) ?? (lib.instance + "::" + path);
                     if (!users.has(id)) users.set(id, []);
                     users[id].add(item.id);
                 }
