@@ -1646,6 +1646,9 @@ spelling and a privileged version of a public operation play no role.
   Acquire a new count before publishing a handle. The implicit weak
   count survives the entire last strong end, even on failure. An upgrade
   races by conditional increment, never by loading a payload first.
+  The counts stay outside the slot's UnsafeCell. Strong readers inspect
+  the slot. The zero transition excludes readers before exclusive access.
+  A private ticket identifies a counted claim within each family.
   Admit transfer and shared reads for Arc only under both payload proofs.
   cell.ts limits raw access to a read of Copy data or one exchange.
   End displaced contents beyond that access.
@@ -1654,6 +1657,9 @@ spelling and a privileged version of a public operation play no role.
   scalar and each integer limb, selects a bucket and resolves collisions
   by key equality. Reserve before publication. Keep the ordered slots
   in typed storage. Relocate only live entries and retain their order.
+  The optional lookup, replace and remove restrict the receiver payload
+  to NonNull. All required operations also accept nullable values.
+  collections/hash.ts supplies scalar mixing for both index files.
   Unlink before cleanup. On replacement install the incoming value even
   when the displaced value fails to end. On clear or final end visit all
   live values then their respective keys, newest entry first. Keep the
