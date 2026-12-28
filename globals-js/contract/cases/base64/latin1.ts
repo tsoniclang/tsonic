@@ -8,5 +8,9 @@ export function main(): void {
     try { btoa("Ā"); }
     catch (error) { invalid = error.message.startsWith("ERR_INVALID_CHARACTER:"); }
     if (!invalid) throw new Error("outside Latin-1");
+    invalid = false;
+    try { atob("AA="); }
+    catch (error) { invalid = error.message.startsWith("ERR_INVALID_CHARACTER:"); }
+    if (!invalid || atob("/w") !== "ÿ") throw new Error("padding");
     console.log("base64 ok");
 }
