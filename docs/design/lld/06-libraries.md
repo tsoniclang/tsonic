@@ -628,7 +628,8 @@ A reached failure.claim needs the same checked report factory as a
 constructed error, including when the only source is an index fault.
 Install the factory once before the operation. An unused declaration
 adds no report to a program. Bind the checked key in the runtime catalog.
-Read the original report under the exclusive input. Return false if
+Use the ordinary base and key of a mutable argument. Read the original
+report once from that location. Return false if
 already offered. Otherwise set offered and return true. No allocation,
 callback, replacement or change to place or detail. Returning to a
 catch or crossing an await keeps that same mark. An unrelated error
