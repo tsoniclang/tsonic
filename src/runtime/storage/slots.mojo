@@ -148,10 +148,9 @@ def slideslots[T: Movable](mut block: Slots[T], to: UInt32, start: UInt32, count
 struct Interior[T: Movable](Movable, Deinitable where conforms_to(T, Deinitable)):
     var value: Self.T
 
-
-@always_inline
-def opencell[T: Movable](var cell: Interior[T]) -> T:
-    return cell.value^
+    @always_inline
+    def opencell(deinit self) -> Self.T:
+        return self.value^
 
 
 @always_inline
@@ -172,7 +171,7 @@ def inspectcell[T: Movable](ref cell: Interior[T]) -> Pointer[T, Read]:
 
 # std.atomic operates on Scalar. Keep pointers typed instead of round-tripping
 # them through integer addresses. Every access goes through this same gate.
-struct AddressWord[T: ImplicitlyCopyable & Deinitable & EqualityComparable](Movable):
+struct AddressWord[T: ImplicitlyCopyable & Deinitable & Equatable](Movable):
     var busy: Atomic[UInt8]
     var value: Self.T
 
@@ -194,7 +193,7 @@ struct AddressWord[T: ImplicitlyCopyable & Deinitable & EqualityComparable](Mova
 
 
 @always_inline
-def addressload[T: ImplicitlyCopyable & Deinitable & EqualityComparable](ref cell: AddressWord[T]) -> T:
+def addressload[T: ImplicitlyCopyable & Deinitable & Equatable](ref cell: AddressWord[T]) -> T:
     cell.enter()
     var old = cell.value
     cell.leave()
@@ -202,7 +201,7 @@ def addressload[T: ImplicitlyCopyable & Deinitable & EqualityComparable](ref cel
 
 
 @always_inline
-def addressexchange[T: ImplicitlyCopyable & Deinitable & EqualityComparable](
+def addressexchange[T: ImplicitlyCopyable & Deinitable & Equatable](
     ref cell: AddressWord[T], value: T
 ) -> T:
     cell.enter()
@@ -213,12 +212,12 @@ def addressexchange[T: ImplicitlyCopyable & Deinitable & EqualityComparable](
 
 
 @always_inline
-def addressstore[T: ImplicitlyCopyable & Deinitable & EqualityComparable](ref cell: AddressWord[T], value: T):
+def addressstore[T: ImplicitlyCopyable & Deinitable & Equatable](ref cell: AddressWord[T], value: T):
     _ = addressexchange(cell, value)
 
 
 @always_inline
-def addresscompare[T: ImplicitlyCopyable & Deinitable & EqualityComparable](
+def addresscompare[T: ImplicitlyCopyable & Deinitable & Equatable](
     ref cell: AddressWord[T], expected: T, desired: T
 ) -> T:
     cell.enter()

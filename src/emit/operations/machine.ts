@@ -7,10 +7,10 @@ import type { OperationId } from "@core/operations/operation";
 import { Error, is, type mut } from "@platform/core";
 import type { Carrier } from "@types/rows/carrier";
 import { type RuntimeName, runtimeAccesscell, runtimeCheckedscalar, runtimeEditslot, runtimeEndvalue,
-    runtimeExclusivecell, runtimeExchangeplace, runtimeFromnative, runtimeInspectcell, runtimeMakefailure, runtimeOpencell,
+    runtimeExclusivecell, runtimeExchangeplace, runtimeFromnative, runtimeInspectcell, runtimeMakefailure,
     runtimePutslot, runtimeReadslot, runtimeSlideslots, runtimeSlotcount, runtimeTakeslot, runtimeTransferslots } from "../../runtime/catalog.js";
 import { runtimeCall, runtimeCall2 } from "../adapters/apply.js";
-import { type ExpressionId, invoke1, typeValue } from "../frame/expression.js";
+import { type ExpressionId, invoke1, method0, typeValue } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { released } from "../releases/ending.js";
@@ -42,10 +42,9 @@ export function storageName(row: Storage): RuntimeName {
 
 export function interiorName(row: Interior): RuntimeName {
     const action = row.action;
-    if (is<Open>(action)) return runtimeOpencell;
     if (is<Exclusive>(action)) return runtimeExclusivecell;
     if (is<Inspect>(action)) return runtimeInspectcell;
-    if (is<Enclose>(action)) throw new Error("Enclose uses the closed cell constructor");
+    if (is<Enclose>(action) || is<Open>(action)) throw new Error("Expected an interior projection");
     return runtimeAccesscell;
 }
 
@@ -86,6 +85,10 @@ export function machineCall(frame: mut<Frame>, source: Source, id: OperationId, 
         if (is<Storage>(row)) return storage(frame, source, id, call, row, carrier);
         if (is<Atomic>(row)) return wordCall(frame, source, call, row, carrier, target.type);
         if (is<Enclose>(row.action)) return construct(frame, source, call, target);
+        if (is<Open>(row.action)) {
+            const cell = input(frame, source, call, 0);
+            return method0(frame.link.tree, cell, "opencell");
+        }
         return plainCall(frame, source, id, call, interiorName(row));
     }
     if (is<ListAction>(row)) return machineList(frame, source, id, call, row);

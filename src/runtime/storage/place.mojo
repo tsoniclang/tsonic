@@ -59,17 +59,17 @@ comptime _order[code: Int] = (
 
 
 @always_inline
-def atomicload[order: Int, //, dtype: DType](cell: Atomic[Scalar[dtype]]) -> Scalar[dtype]:
+def atomicload[dtype: DType, //, order: Int](cell: Atomic[Scalar[dtype]]) -> Scalar[dtype]:
     return cell.load[ordering=_order[order]]()
 
 
 @always_inline
-def atomicstore[order: Int, //, dtype: DType](ref cell: Atomic[Scalar[dtype]], next: Scalar[dtype]):
+def atomicstore[dtype: DType, //, order: Int](ref cell: Atomic[Scalar[dtype]], next: Scalar[dtype]):
     lendstate(cell)[].store[ordering=_order[order]](next)
 
 
 @always_inline
-def atomiccompare[success: Int, failure: Int, //, dtype: DType](
+def atomiccompare[dtype: DType, //, success: Int, failure: Int](
     ref cell: Atomic[Scalar[dtype]], var expected: Scalar[dtype], desired: Scalar[dtype]
 ) -> Scalar[dtype]:
     # Strong CAS leaves expected unchanged on success and replaces it on mismatch.
@@ -80,7 +80,7 @@ def atomiccompare[success: Int, failure: Int, //, dtype: DType](
 
 
 @always_inline
-def atomicexchange[order: Int, //, dtype: DType](
+def atomicexchange[dtype: DType, //, order: Int](
     ref cell: Atomic[Scalar[dtype]], desired: Scalar[dtype]
 ) -> Scalar[dtype]:
     var observed = cell.load[ordering=Ordering.relaxed]()
@@ -92,23 +92,23 @@ def atomicexchange[order: Int, //, dtype: DType](
 
 
 @always_inline
-def atomicadd[order: Int, //, dtype: DType](ref cell: Atomic[Scalar[dtype]], delta: Scalar[dtype]) -> Scalar[dtype]:
+def atomicadd[dtype: DType, //, order: Int](ref cell: Atomic[Scalar[dtype]], delta: Scalar[dtype]) -> Scalar[dtype]:
     return lendstate(cell)[].fetch_add[ordering=_order[order]](delta)
 
 
 # The closed exposure decision permits ordinary access only on these cells.
 @always_inline
-def atomicload[order: Int, //, dtype: DType](cell: LocalAtomic[Scalar[dtype]]) -> Scalar[dtype]:
+def atomicload[dtype: DType, //, order: Int](cell: LocalAtomic[Scalar[dtype]]) -> Scalar[dtype]:
     return cell.load()
 
 
 @always_inline
-def atomicstore[order: Int, //, dtype: DType](ref cell: LocalAtomic[Scalar[dtype]], next: Scalar[dtype]):
+def atomicstore[dtype: DType, //, order: Int](ref cell: LocalAtomic[Scalar[dtype]], next: Scalar[dtype]):
     lendstate(cell)[].store(next)
 
 
 @always_inline
-def atomiccompare[success: Int, failure: Int, //, dtype: DType](
+def atomiccompare[dtype: DType, //, success: Int, failure: Int](
     ref cell: LocalAtomic[Scalar[dtype]], expected: Scalar[dtype], desired: Scalar[dtype]
 ) -> Scalar[dtype]:
     var observed = cell.load()
@@ -118,7 +118,7 @@ def atomiccompare[success: Int, failure: Int, //, dtype: DType](
 
 
 @always_inline
-def atomicexchange[order: Int, //, dtype: DType](
+def atomicexchange[dtype: DType, //, order: Int](
     ref cell: LocalAtomic[Scalar[dtype]], desired: Scalar[dtype]
 ) -> Scalar[dtype]:
     var observed = cell.load()
@@ -127,7 +127,7 @@ def atomicexchange[order: Int, //, dtype: DType](
 
 
 @always_inline
-def atomicadd[order: Int, //, dtype: DType](
+def atomicadd[dtype: DType, //, order: Int](
     ref cell: LocalAtomic[Scalar[dtype]], delta: Scalar[dtype]
 ) -> Scalar[dtype]:
     var observed = cell.load()

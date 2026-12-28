@@ -165,8 +165,8 @@ function nextElement(frame: mut<Frame>, action: ListAction, fill: ExpressionId):
     const binding = frame.link.instance(clone);
     const callee = reference(frame.link.tree, binding);
     let inputs = new IdList<Expression>();
-    const layout = frame.link.layout;
-    const loop = callerExecutor(layout.selected.needsExecutor(layout.bodies.instance(clone)), frame.loop);
+    const body = frame.link.layout.bodies.instance(clone);
+    const loop = callerExecutor(frame.link.layout.selected.needsExecutor(body), frame.loop);
     if (loop !== null) inputs.append(loop);
     inputs.append(fill);
     return invoke(frame.link.tree, callee, inputs);

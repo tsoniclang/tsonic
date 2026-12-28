@@ -10,7 +10,7 @@ import { ownStruct } from "../../layout/class.js";
 import { insideOf } from "../../layout/step.js";
 import { dispatched } from "../../layout/union.js";
 import { concat, decimal } from "../../platform/format.js";
-import { runtimeOpencell, runtimeEndvalue, runtimeFailure, type RuntimeName, runtimePlanned, runtimeReleasearray, runtimeReleaselist, runtimeReleasemap, runtimeReleasemaybe,
+import { runtimeEndvalue, runtimeFailure, type RuntimeName, runtimePlanned, runtimeReleasearray, runtimeReleaselist, runtimeReleasemap, runtimeReleasemaybe,
     runtimeReleaseshared, runtimeValueas } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, receiver } from "../../tree/expression.js";
@@ -84,7 +84,7 @@ function releaseCall(link: mut<Link>, type: TypeId, value: ExpressionId, loop: E
     const carrier = link.program.types.carrier(type);
     if (carrier !== null) {
         if (!is<UnsafeCell>(carrier.kind)) return runtimeCall(link, runtimeEndvalue, value);
-        const item = runtimeCall(link, runtimeOpencell, value);
+        const item = method0(link.tree, value, "opencell");
         if (!link.layout.releasing.has(carrier.element)) return runtimeCall(link, runtimeEndvalue, item);
         return releaseCall(link, carrier.element, item, loop, field);
     }

@@ -225,7 +225,7 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
 }
 
 function application(program: Program, layout: Layout, names: OutputNames, main: MojoExport, steps: boolean, retires: boolean): MojoFile {
-    const selection = layout.selected;
+    const selection: borrow<Selection> = layout.selected;
     const entry = applicationEntry(selection.driver, rowAt(selection.entries, 0).instance);
     const instance = program.instance(entry);
     const index = layout.bodies.instance(entry);

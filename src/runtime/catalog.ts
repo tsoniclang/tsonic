@@ -377,7 +377,6 @@ export const runtimeEditslot = new RuntimeName(slotsFile, "editslot", false);
 export const runtimeTakeslot = new RuntimeName(slotsFile, "takeslot", false);
 export const runtimeTransferslots = new RuntimeName(slotsFile, "transferslots", false);
 export const runtimeSlideslots = new RuntimeName(slotsFile, "slideslots", false);
-export const runtimeOpencell = new RuntimeName(slotsFile, "opencell", false);
 export const runtimeExclusivecell = new RuntimeName(slotsFile, "exclusivecell", false);
 export const runtimeAccesscell = new RuntimeName(slotsFile, "accesscell", false);
 export const runtimeInspectcell = new RuntimeName(slotsFile, "inspectcell", false);
