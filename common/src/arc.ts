@@ -48,7 +48,7 @@ export class Arc<T> implements Clone, Unsafe<Send, Send<T>, Sync<T>>, Unsafe<Syn
     }
 
     ptrEq(other: Arc<T>): boolean {
-        return this.claim.address.ptrEq(other.claim.address);
+        return this.claim.address === other.claim.address;
     }
 
     downgrade(): Weak<T> {

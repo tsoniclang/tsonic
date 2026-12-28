@@ -48,7 +48,7 @@ export class Rc<T> implements Clone, ThreadBound {
     }
 
     ptrEq(other: Rc<T>): boolean {
-        return this.claim.address.ptrEq(other.claim.address);
+        return this.claim.address === other.claim.address;
     }
 
     downgrade(): Weak<T> {

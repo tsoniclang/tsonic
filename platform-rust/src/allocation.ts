@@ -14,7 +14,6 @@ attr(native({ binds: NativeAllocation, category: "handle", identity: true, types
         requires: { text: "Keep the header live and unchanged throughout the loan." } }),
     value: native({ receiver: { escapes: "result" }, thread: "any", fails: false, reenters: false,
         requires: { text: "Keep the initialized payload live and unchanged throughout the loan." } }),
-    ptrEq: native({ binds: NativeAllocation.ptr_eq, thread: "any", requires: "nothing", fails: false, reenters: false }),
     take: native({ thread: "any", fails: false, reenters: false,
         requires: { text: "Take the live payload exactly once after its last loan. Leave the header live." } }),
     release: native({ thread: "any", fails: false, reenters: false,
@@ -25,7 +24,6 @@ export declare class Allocation<H, T> implements Copy,
     constructor(header: owned<H>, value: owned<T>);
     header(): borrow<H, this>;
     value(): borrow<T, this>;
-    ptrEq(other: Allocation<H, T>): boolean;
     take(): T;
     release(): H;
 }

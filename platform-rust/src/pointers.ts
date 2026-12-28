@@ -1,5 +1,4 @@
 import {
-    Pointer as NativePointer,
     read_address as nativeReadAddress,
     address as nativeAddress,
     heap_allocate as nativeHeapAllocate,
@@ -12,7 +11,7 @@ import { attr, native } from "lang:attributes";
 import { ThreadBound } from "lang:capabilities";
 import { Copy, Plain } from "lang:capabilities";
 
-attr(native({ binds: NativePointer, category: "handle", identity: true, types: [{ takes: "any", storage: "absent" }] }), {
+attr(native({ runtime: "pointer.Pointer", category: "handle", identity: true, types: [{ takes: "any", storage: "absent" }] }), {
     cast: native({ runtime: "pointer.cast", types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: "nothing" }),
     offset: native({ runtime: "pointer.offset", fails: false, reenters: false, thread: "any", requires: { text: "Use a representable element displacement within one live allocation or one element past its end." } }),
     read: native({ runtime: "pointer.read", fails: false, reenters: false, thread: "any", requires: { text: "Read one aligned, live, initialized element without conflicting access." } }),
