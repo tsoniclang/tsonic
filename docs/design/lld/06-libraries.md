@@ -598,3 +598,36 @@ Preserve optional text presence independently of its value, including empty text
 
 ## Platform services
 Apply [HLD §9](../HLD.md#9-dependencies). A proposed entry needs the exact symbol, argument widths, extent, encoding, limits, ownership, lifetime proof and matching release. Preserve cleanup and writebacks on both exits. Neither a package nor its caller may pin a buffer or use an unchecked access.
+
+## 13. Types reached through another signature
+
+When the project asks for member names, close the imported types over
+their checked signature dependencies. On each newly reached CLR type
+provide those instance members, including inherited members, under the
+same assembly and type identity as an explicit import. Charge the normal
+budget, reject the same unsupported signatures, and visit each identity
+once. Names reached this way do not become exports of the original
+namespace. Process references from members of these types in turn.
+For example File.Open returns a FileStream whose inherited Dispose and
+own SetLength must resolve without an independent FileStream import.
+Do not enumerate the entire surface of dependencies for an empty request.
+
+The array head with owner System.Array and its typed get, set, length
+and toList operations has one identity, including when named explicitly
+as ClrArray in System. Bind the same head for references in all modules.
+Prefer direct handle passage where identity matters. Additionally, for
+a by-value, non-null vector parameter with a direct primitive element,
+offer an owned list input at the identical native signature. Transfer
+its elements to one fresh managed array at the boundary. Keep the
+ordinary handle overload. No writeback, borrowed list, returned loan,
+ref parameter, nested array, platform object or implicit shared owner
+may use this form. Check the complete signature and overload ambiguity
+rules for each form. Native code may retain the transferred array.
+
+A concrete enum with a supported integral value__ field has one
+additional value constructor with exactly that field's width and sign.
+Keep the field private. Derive the conversion and signature from the
+selected enum definition and issue an integral-to-enum conversion
+to that exact native type. Do not introduce conversions between enums,
+infer a numeric base from the first constant, or narrow a wider input.
+A named constant still uses the selected metadata field directly.
