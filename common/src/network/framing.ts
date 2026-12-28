@@ -179,6 +179,8 @@ export class Decoder {
         }
     }
 
+    informational(): boolean { return this.state === startLine; }
+
     head(this: mut<Decoder>): Head | null {
         this.check();
         try {

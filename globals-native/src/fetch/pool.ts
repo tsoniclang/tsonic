@@ -1,6 +1,5 @@
-import { fetchPool } from "platform:fetch/pool";
 import type { Connection } from "common:network/connection";
-import { checkout as take, store as save } from "../network/pool";
+import { checkout as take, store as save, fetchPool } from "common:network/pool";
 
 export function checkout(key: string): Connection | null { return take(fetchPool(), key); }
 

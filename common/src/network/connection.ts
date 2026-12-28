@@ -44,21 +44,21 @@ class Channel {
     }
 
     start(): void {
-        this.check();
         using guard = this.state.lock();
+        this.check();
         if (guard.value.opening) throw new Error("ERR_SOCKET_ALREADY_BOUND: Connection already started");
         guard.value.opening = true;
     }
 
     attach(socket: Port): void {
-        this.check();
         using guard = this.state.lock();
+        this.check();
         guard.value.socket = socket;
     }
 
     ready(): void {
-        this.check();
         using guard = this.state.lock();
+        this.check();
         guard.value.ready = true;
     }
 
@@ -73,8 +73,8 @@ class Channel {
     }
 
     transport(): Port {
-        this.check();
         using guard = this.state.lock();
+        this.check();
         const socket = guard.value.socket;
         if (!guard.value.ready || socket === null) throw new Error("ENOTCONN: Connection is not ready");
         return socket;
@@ -86,25 +86,33 @@ class Channel {
         return socketIdle(this.transport());
     }
 
-    private remove(): Port | null {
+    forget(socket: Port): boolean {
         using guard = this.state.lock();
-        guard.value.ready = false;
-        return replace(guard.value.socket, null);
+        if (guard.value.socket !== socket) return false;
+        guard.value.socket = null;
+        return true;
     }
 
-    forget(socket: Port): void {
-        using guard = this.state.lock();
-        if (guard.value.socket === socket) guard.value.socket = null;
-    }
-
-    release(dispose: boolean): void {
-        if (this.closed.value.compareExchange(false, true)) return;
-        const socket = this.remove();
-        if (dispose && socket !== null) closeSocket(socket);
+    release(): Port | null {
+        let socket: Port | null = null;
+        {
+            using guard = this.state.lock();
+            if (this.closed.value.load()) return null;
+            this.closed.value.store(true);
+            guard.value.ready = false;
+            socket = replace(guard.value.socket, null);
+        }
         this.changed.wake();
+        return socket;
     }
 
-    abort(): void { this.release(true); }
+    abort(): void {
+        const socket = this.release();
+        if (socket !== null) closeSocket(socket);
+    }
+
+    @drop
+    dispose(this: mut<Channel>): void { this.abort(); }
 }
 
 async function attempt(
@@ -112,8 +120,10 @@ async function attempt(
 ): Task<Port | null> {
     const socket = openSocket(address.family, false);
     let connected = false;
+    let attached = false;
     try {
         channel.value.attach(socket);
+        attached = true;
         if (local !== null) bindSocket(socket, local);
         const pending = connectTo(socket, address);
         if (limit === null) await move(pending);
@@ -121,10 +131,7 @@ async function attempt(
         connected = true;
         return socket;
     } finally {
-        if (!connected) {
-            channel.value.forget(socket);
-            closeSocket(socket);
-        }
+        if (!connected && (!attached || channel.value.forget(socket))) closeSocket(socket);
     }
 }
 
@@ -232,7 +239,7 @@ async function end(channel: owned<Shared<Channel>>): Task<void> {
 
 async function drain(channel: owned<Shared<Channel>>): Task<void> {
     const socket = channel.value.transport();
-    shutdown(channel);
+    if (!channel.value.retired.value.load()) shutdown(channel);
     const ticket = channel.value.reader.join();
     try {
         const wait = channel.value.reader.wait(ticket);
@@ -297,9 +304,7 @@ export class Connection implements Copyable {
             this.abort();
             return null;
         }
-        const socket = this.socket();
-        this.channel.value.release(false);
-        return socket;
+        return this.channel.value.release();
     }
 
     static restore(socket: Port): Connection {

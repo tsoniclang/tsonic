@@ -1,7 +1,6 @@
 import { Connection } from "common:network/connection";
 import { Port, configure, NoDelay, KeepAlive } from "common:network/socket";
-import { makeRoom } from "../network/context";
-import { checkout, store } from "../network/pool";
+import { checkout, store, makeRoom } from "common:network/pool";
 import { Waiters } from "../streams/wait";
 import { NativeAgent, idlePool, globalPool, newAgent, track, untrack, generation } from "./pool";
 import type { AgentOptions } from "../http";

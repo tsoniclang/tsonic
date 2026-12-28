@@ -70,16 +70,6 @@
         "reason": "Ask the system for the bound address or connected peer, including assigned ephemeral ports.",
         "demand": "common/src/network/socket.ts#name"
     },
-    "idle": {
-        "inputs": [{"name": "port", "type": "Endpoint", "mode": "read", "escapes": false}],
-        "result": "boolean",
-        "fails": false,
-        "reenters": false,
-        "thread": "program",
-        "requires": "nothing",
-        "reason": "Pool reuse needs a non-consuming immediate probe for data, EOF or error, distinct from waiting.",
-        "demand": "common/src/network/socket.ts#idle"
-    },
     "halfClose": {
         "inputs": [{"name": "port", "type": "Endpoint", "mode": "read", "escapes": false}],
         "result": "void",
