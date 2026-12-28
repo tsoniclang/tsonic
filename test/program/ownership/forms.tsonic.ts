@@ -33,9 +33,8 @@ import type { Node } from "../../../src/syntax/nodes/node.js";
 import { opAdd, opNegate } from "../../../src/syntax/tokens/operators.js";
 import { type BuiltIn, builtCharCode, builtCode8, builtCode16, builtShared, builtAtomic, builtMutex, builtErrorText, builtWeaken,
     builtUpgrade, builtLoad, builtStore, builtCompareExchange, builtLock, builtCount, builtAdd, builtInsert, builtPop, builtRemove,
-    builtExchange, builtClear, builtReserve, builtResize, builtPart, builtPartToChange, builtRegExp, builtTest, builtMatch, builtMatches,
-    builtMatchText, builtMatchStart, builtMatchEnd, builtGroup, builtGroupStart, builtGroupEnd, builtNamed, builtNamedStart,
-    builtNamedEnd, builtUnknown, builtAsText, builtAsTruth, builtAsNumber, builtIsAbsent, builtReplaceValue } from "../../../src/types/builtins/operations.js";
+    builtExchange, builtClear, builtReserve, builtResize, builtPart, builtPartToChange, builtUnknown, builtAsText, builtAsTruth,
+    builtAsNumber, builtIsAbsent, builtReplaceValue } from "../../../src/types/builtins/operations.js";
 import { convertingTo, modeWrapping, NumericOperation, relationLess } from "../../../src/types/domains/operators.js";
 import { mutablePassing, ownedPassing, type PassingMode, readPassing, type TypeRow } from "../../../src/types/rows/type-rows.js";
 
@@ -213,24 +212,6 @@ function group2(): boolean {
     return builtin(builtPartToChange, mutablePassing, null, null)
         && builtin(builtPartToChange, mutablePassing, ownedPassing, null)
         && builtin(builtPartToChange, mutablePassing, ownedPassing, ownedPassing)
-        && builtin(builtRegExp, readPassing, null, null)
-        && builtin(builtRegExp, readPassing, readPassing, null)
-        && builtin(builtTest, readPassing, readPassing, null)
-        && builtin(builtMatch, readPassing, readPassing, null)
-        && builtin(builtMatch, readPassing, readPassing, readPassing)
-        && builtin(builtMatches, readPassing, readPassing, null)
-        && builtin(builtMatchText, readPassing, null, null)
-        && builtin(builtMatchStart, readPassing, null, null)
-        && builtin(builtMatchEnd, readPassing, null, null)
-        && builtin(builtGroup, readPassing, ownedPassing, null);
-}
-
-function group3(): boolean {
-    return builtin(builtGroupStart, readPassing, ownedPassing, null)
-        && builtin(builtGroupEnd, readPassing, ownedPassing, null)
-        && builtin(builtNamed, readPassing, readPassing, null)
-        && builtin(builtNamedStart, readPassing, readPassing, null)
-        && builtin(builtNamedEnd, readPassing, readPassing, null)
         && builtin(builtUnknown, ownedPassing, null, null)
         && builtin(builtAsText, readPassing, null, null)
         && builtin(builtAsTruth, readPassing, null, null)
@@ -243,7 +224,7 @@ function group3(): boolean {
 }
 
 export function builtInForms(): boolean {
-    return group1() && group2() && group3();
+    return group1() && group2();
 }
 
 export function bodyReaders(): boolean {

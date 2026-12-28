@@ -34,27 +34,26 @@ allow("base/text/text-index", `TextIndex`);
 allow("platform/bits", `NumericBits`);
 allow("platform/text", `unitWidth width16 usesUtf16 length16 width8 hasScalar SourceText`);
 allow("patterns/characters", `decimal identifierStart identifierPart`);
-allow("patterns/pattern", `PatternFlags PatternText PatternMistake`);
 allow("names/declarations/standard", `NumericDomain domainInt8 domainInt16 domainInt32 domainInt64 domainInt128 domainUInt8 domainUInt16 domainUInt32 domainUInt64 domainUInt128
     domainFloat16 domainBFloat16 domainFloat32 domainFloat64 numericTypes domainAt Library libraryArray libraryList
     librarySlice libraryIndex libraryShared libraryWeak libraryAtomic libraryMutex libraryGuard libraryTask
-    librarySequence libraryAsyncSequence libraryError libraryPosition libraryRegExp
-    libraryMatch libraryUnknown standardTypes libraryAt PlainCapability plainStorage ThreadCapability sendable
+    librarySequence libraryAsyncSequence libraryError
+    libraryUnknown standardTypes libraryAt PlainCapability plainStorage ThreadCapability sendable
     shareable TransferCapability copyable implicitlyCopyable`);
 allow("types/domains/domains", `Kind kindChar kindInt8 kindInt16 kindInt32 kindInt64 kindInt128 kindUInt8 kindUInt16 kindUInt32 kindUInt64 kindUInt128 kindFloat16 kindBFloat16
     kindFloat32 kindFloat64 kindArray kindList kindSlice kindIndex kindShared kindWeak kindAtomic kindMutex
-    kindGuard kindTask kindSequence kindAsyncSequence kindError kindPosition kindRegExp kindMatch
+    kindGuard kindTask kindSequence kindAsyncSequence kindError
     kindUnknown kindBoolean kindString kindNever kindAbsence kindVoid kindStaticValue kindCallable
     kindUnion kindRecord kindNominal kindInterface numeric labelOf lengthVaries hasElements grows steps
     produces insideAt scalarDomain libraryKind atomicDomain convertPreserve convertIntegerModulo convertRoundInteger
     convertTruncateOrFault convertRoundFloat floating conversionRule ConversionRule`);
 allow("types/domains/integers", "whole");
 allow("types/domains/numbers", `widthOf signedInteger within fractionOf biasOf widen16 narrow16 floatBits encodeLiteral numberIn`);
-allow("types/domains/operators", `faultOverflow faultZeroDivisor faultShiftRange faultConversionRange faultBounds faultForeign faultOrder
-    faultThrow faultReentry faultGroup modeExact modeWrapping modeChecked modeIEEE policy
+allow("types/domains/operators", `faultOverflow faultZeroDivisor faultShiftRange faultConversionRange faultBounds faultOrder
+    faultThrow faultReentry modeExact modeWrapping modeChecked modeIEEE policy
     NumericOperation platformPower NumericConversion convertingTo relationEqual relationNotEqual relationLess
-    relationLessEqual relationGreater relationGreaterEqual compareTruth compareText compareIdentity compareExternal comparePosition
-    CompareSubject positions orderOf Fault ArithmeticPolicy PlainSubject Relation`);
+    relationLessEqual relationGreater relationGreaterEqual compareTruth compareText compareIdentity compareExternal
+    CompareSubject orderOf Fault ArithmeticPolicy PlainSubject Relation`);
 allow("types/domains/value", `Scalar zeroBits truth`);
 allow("types/builtins/orders", "AtomicOrders MemoryOrder Order relaxed acquire release acquireRelease sequential");
 allow("types/builtins/operations", `Family Inputs familyList familyText familyPlace builtShared builtAtomic builtMutex builtErrorText
@@ -62,12 +61,11 @@ allow("types/builtins/operations", `Family Inputs familyList familyText familyPl
     builtPop builtRemove builtExchange builtClear builtReserve builtResize builtPart
     builtPartToChange builtHalves builtHalvesToChange
     builtCharacter builtCharCode builtCode8 builtCode16
-    builtRegExp builtTest builtMatch builtMatches
-    builtMatchText builtMatchStart builtMatchEnd builtGroup builtGroupStart builtGroupEnd builtNamed builtNamedStart
-    builtNamedEnd builtUnknown builtAsText builtAsTruth builtAsNumber builtIsAbsent builtReplaceValue ElementUse
+
+    builtUnknown builtAsText builtAsTruth builtAsNumber builtIsAbsent builtReplaceValue ElementUse
     BuiltIn`);
 allow("core/storage/block", `Block`);
-allow("core/storage/constant", `StaticConstant ScalarConstant TextConstant PatternConstant AbsentConstant AggregateConstant ChangedElement FilledConstant
+allow("core/storage/constant", `StaticConstant ScalarConstant TextConstant AbsentConstant AggregateConstant ChangedElement FilledConstant
     CallableConstant Constant ConstantId`);
 allow("core/storage/delivery", `Delivery`);
 allow("core/storage/key", `InstanceKey ClosureKey DeliveryKey ExternalKey ModuleConstantKey InstanceId ClosureId BodyId DeliveryId

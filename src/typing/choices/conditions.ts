@@ -8,8 +8,8 @@ import { Error, is, type ImplicitlyCopyable, type mut } from "../../platform/cor
 import { Binary, Conditional } from "../../syntax/nodes/expression.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { Part } from "../../syntax/nodes/parts.js";
-import { kindChar, kindArray, kindBoolean, kindNever, kindPosition, kindString, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
-import { compareExternal, compareIdentity, comparePosition, compareText, compareTruth, type CompareSubject, type PlainSubject } from "../../types/domains/operators.js";
+import { kindChar, kindArray, kindBoolean, kindNever, kindString, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
+import { compareExternal, compareIdentity, compareText, compareTruth, type CompareSubject, type PlainSubject } from "../../types/domains/operators.js";
 import { accepts, joinAbsence } from "../../types/relations/relations.js";
 import { ClassType, ownedPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { Context } from "../context/context.js";
@@ -29,7 +29,6 @@ export function condition(context: Context, operand: TypedExpression, reports: m
     invalidOperand(context, operand, term(context, context.headers.types().existingPrimitive(kindBoolean)), null, reports);
     return false;
 }
-
 
 // The two arms as the choice holds them.
 export class Join implements ImplicitlyCopyable {
@@ -154,7 +153,7 @@ export function equality(context: Context, left: TypedExpression, right: TypedEx
     const comparison = classComparison(context, type);
     const open = types.openNumbers(type) !== null;
     if (first.same(kindChar) && second.same(kindChar)) return domainUInt32;
-    if (comparison === null && !open && domain === null && !subject.same(kindBoolean) && !subject.same(kindString) && !subject.same(kindPosition)
+    if (comparison === null && !open && domain === null && !subject.same(kindBoolean) && !subject.same(kindString)
         && !subject.same(kindNever)) {
         return invalidOperand(context, left, "Scalar", null, reports);
     }
@@ -164,6 +163,5 @@ export function equality(context: Context, left: TypedExpression, right: TypedEx
     if (domain !== null) return domain;
     if (open) return type;
     if (comparison !== null) return comparison;
-    if (subject.same(kindPosition)) return comparePosition;
     return subject.same(kindString) ? compareText : compareTruth;
 }

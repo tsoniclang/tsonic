@@ -7,7 +7,7 @@ import type { Reports } from "../../diagnostics/reports.js";
 import { CoreDeclaration } from "../../names/declarations/core.js";
 import { type DeclarationId, spelling } from "../../names/declarations/declaration.js";
 import { parameters, typeParameterCount } from "../../names/bindings/inputs.js";
-import { libraryError, libraryRegExp } from "../../names/declarations/standard.js";
+import { libraryError } from "../../names/declarations/standard.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { Family } from "../../names/declarations/symbol.js";
 import { Error, is, type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
@@ -365,7 +365,6 @@ export class Invocation implements ImplicitlyCopyable {
             return null;
         }
         if (is<CoreDeclaration>(value) && value.denotes(libraryError)) return this.error(context, target, reports);
-        if (is<CoreDeclaration>(value) && value.denotes(libraryRegExp)) return this.pattern(context, target, reports);
         if (is<CoreDeclaration>(value) && creates(value)) return this.resource(context, target, value, reports);
         const source = classNamed(context, value);
         if (source === null) {
@@ -396,13 +395,6 @@ export class Invocation implements ImplicitlyCopyable {
         if (!constructorArity(syntax, target, 0, reports)) return null;
         if (!this.arity(syntax, target, 1, reports)) return null;
         return NewError.select(context);
-    }
-
-    private pattern(context: mut<Context>, target: NodeId, reports: mut<Reports>): ResourceUse | null {
-        const syntax = context.bindings.syntax();
-        if (!constructorArity(syntax, target, 0, reports)) return null;
-        // The flags can be left out.
-        return this.arity(syntax, target, this.count() === 2 ? 2 : 1, reports) ? ResourceUse.pattern(context) : null;
     }
 
     private resource(context: mut<Context>, target: NodeId, value: CoreDeclaration, reports: mut<Reports>): ResourceUse | null {

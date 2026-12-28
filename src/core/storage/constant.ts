@@ -1,5 +1,4 @@
 import type { Id } from "../../base/identity/id.js";
-import type { PatternText } from "../../patterns/pattern.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import type { OpenNumber } from "../../types/builtins/open-numbers.js";
@@ -33,16 +32,6 @@ export class TextConstant implements ImplicitlyCopyable {
     readonly value: string;
 
     constructor(value: string) { this.value = value; }
-}
-
-export class PatternConstant implements ImplicitlyCopyable {
-    readonly type: TypeId;
-    readonly value: PatternText;
-
-    constructor(type: TypeId, value: PatternText) {
-        this.type = type;
-        this.value = value;
-    }
 }
 
 export class AbsentConstant implements ImplicitlyCopyable {
@@ -94,7 +83,7 @@ export class CallableConstant implements ImplicitlyCopyable {
     }
 }
 
-export type Constant = StaticConstant | OpenNumber | ScalarConstant | TextConstant | PatternConstant | AbsentConstant
+export type Constant = StaticConstant | OpenNumber | ScalarConstant | TextConstant | AbsentConstant
     | AggregateConstant | FilledConstant | CallableConstant;
 export type ConstantId = Id<Constant>;
 
@@ -104,7 +93,6 @@ export function storedType(row: Constant): TypeId | null {
     if (is<TextConstant>(row)) return null;
     if (is<StaticConstant>(row)) return row.type;
     if (is<ScalarConstant>(row)) return row.type;
-    if (is<PatternConstant>(row)) return row.type;
     if (is<AbsentConstant>(row)) return row.type;
     if (is<AggregateConstant>(row)) return row.type;
     if (is<FilledConstant>(row)) return row.type;

@@ -7,8 +7,8 @@ import { domainInt8, domainInt16, domainInt32, domainInt64, domainInt128, domain
     Primitive, libraryBlock, libraryUnsafeCell, libraryWord, primAllocate, primCapacity, primPut, primRead, primEdit, primTake, primEnd,
     primTransfer, primSlide, primFree, primEnclose, primOpen, primExclusive, primAccess, primInspect, primInit, primLoad, primStore,
     primExchange, primCompareExchange, primFetchAdd, libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence,
-    libraryAsyncSequence, libraryError, libraryPosition, libraryRegExp, libraryMatch, libraryUnknown, NumericDomain, Library,
-    ThreadCapability, TransferCapability, PlainCapability, plainStorage, sendable, shareable, copyable, implicitlyCopyable } from "./standard.js";
+    libraryAsyncSequence, libraryError, libraryUnknown, NumericDomain, Library, ThreadCapability, TransferCapability, PlainCapability,
+    plainStorage, sendable, shareable, copyable, implicitlyCopyable } from "./standard.js";
 
 class Operation implements ImplicitlyCopyable {
     readonly name: string;
@@ -251,10 +251,7 @@ export class CoreCatalog {
         this.declare(librarySequence, "lang:sequences");
         this.declare(libraryAsyncSequence, "lang:sequences");
         this.declare(libraryError, "lang:basics");
-        this.declare(libraryPosition, "lang:text");
-        this.declare(libraryRegExp, "lang:text");
         this.declare(libraryUnknown, "lang:interop");
-        this.declare(libraryMatch, "lang:text");
         this.declare(character, "lang:basics");
         this.declare(sendable, "lang:capabilities");
         this.declare(shareable, "lang:capabilities");

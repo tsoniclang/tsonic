@@ -11,7 +11,7 @@ import { Advance, Await, Background, Choose, Element, Leave, Protect, Start, Thr
 import type { Operation, OperationId } from "../../core/operations/operation.js";
 import { Borrow, Copy, Move, Write } from "../../core/operations/transfer.js";
 import { Block } from "../../core/storage/block.js";
-import { AbsentConstant, AggregateConstant, FilledConstant, PatternConstant, ScalarConstant, StaticConstant, TextConstant } from "../../core/storage/constant.js";
+import { AbsentConstant, AggregateConstant, FilledConstant, ScalarConstant, StaticConstant, TextConstant } from "../../core/storage/constant.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import { issueKERNEL01, issueKERNEL02, issueKERNEL06 } from "../../diagnostics/codes.js";
 import { chargePublication, chargeSpecialization } from "../../diagnostics/dimensions.js";
@@ -149,8 +149,7 @@ class Inspection {
             const constant = this.program.rows.constants.at(this.operands.values.at(i));
             if (is<TextConstant>(constant)) {
                 if (!literal) return false;
-            } else if (is<PatternConstant>(constant)) return false;
-            else {
+            } else {
                 const type = is<ScalarConstant>(constant) ? constant.type : is<AggregateConstant>(constant) ? constant.type
                     : is<AbsentConstant>(constant) ? constant.type : is<FilledConstant>(constant) ? constant.type
                     : is<StaticConstant>(constant) ? constant.type : null;

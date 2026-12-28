@@ -3,17 +3,16 @@ import type { Operand } from "../../core/storage/place.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import { Id } from "../../base/identity/id.js";
-import { domainUInt32, type NumericDomain } from "../../names/declarations/standard.js";
+import { type NumericDomain } from "../../names/declarations/standard.js";
 import { Error, is, type mut, type uint32 } from "../../platform/core.js";
 import { NumericBits } from "../../platform/bits.js";
-import { orderOf, compareIdentity, compareText, type Fault, faultBounds, faultForeign, PlainSubject, positions, relationEqual,
-    relationNotEqual } from "../../types/domains/operators.js";
+import { orderOf, compareIdentity, compareText, type Fault, faultBounds, PlainSubject, relationEqual, relationNotEqual } from "../../types/domains/operators.js";
 import { Scalar, truth } from "../../types/domains/value.js";
 import { isUnion } from "../state/constants.js";
 import { armAt, give, resolve, scalarAt, valueAt } from "../state/location.js";
 import type { Machine } from "../state/machine.js";
 import type { Source } from "../state/source.js";
-import { CellPlace, type ObjectId, ObjectMark, plainCell, PositionValue, ShownValue, TextValue, type Value } from "../state/value.js";
+import { CellPlace, type ObjectId, ObjectMark, plainCell, ShownValue, TextValue, type Value } from "../state/value.js";
 
 // `fails` is what the body says about the operation. A fault that it excludes is a mistake of the compiler.
 function number(machine: mut<Machine>, slot: SlotId, domain: NumericDomain, bits: NumericBits | null, fails: boolean): Fault | null {
@@ -60,21 +59,6 @@ function objectOf(machine: Machine, value: Value): ObjectId {
 function text(value: Value): string {
     if (!is<TextValue>(value)) throw new Error("Expected a text");
     return value.text;
-}
-
-// The texts have to be equal. Then the offsets say everything.
-function places(machine: mut<Machine>, source: Source, code: Verified, operation: Compare): Fault | null {
-    const left = valueAt(machine, source, code, operation.left);
-    const right = valueAt(machine, source, code, operation.right);
-    if (!is<PositionValue>(left) || !is<PositionValue>(right)) throw new Error("Expected two positions");
-    if (left.text !== right.text) return faultForeign;
-    const relation = operation.relation;
-    if (relation.same(relationEqual)) return answer(machine, operation.result, left.offset === right.offset);
-    if (relation.same(relationNotEqual)) return answer(machine, operation.result, left.offset !== right.offset);
-    const first = new NumericBits(0, 0, 0, left.offset);
-    const second = new NumericBits(0, 0, 0, right.offset);
-    const holds = machine.calculation.compare(orderOf(relation), domainUInt32, first, second);
-    return answer(machine, operation.result, holds);
 }
 
 function equal(machine: Machine, source: Source, code: Verified, subject: PlainSubject, operation: Compare): boolean {
@@ -133,7 +117,6 @@ export function compute(machine: mut<Machine>, source: Source, code: Verified, o
     if (is<OpenCompute>(operation)) throw new Error("Evaluation of a template");
     if (is<Bound>(operation)) return bound(machine, source, code, operation);
     if (is<Compare>(operation)) {
-        if (positions(operation.subject)) return places(machine, source, code, operation);
         const same = compare(machine, source, code, operation);
         return answer(machine, operation.result, same);
     }

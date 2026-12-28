@@ -1,8 +1,7 @@
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
-import { AbsentConstant, AggregateConstant, ChangedElement, type Constant, type ConstantId, FilledConstant,
-    ScalarConstant, TextConstant, PatternConstant } from "../../core/storage/constant.js";
+import { AbsentConstant, AggregateConstant, ChangedElement, type Constant, type ConstantId, FilledConstant, ScalarConstant, TextConstant } from "../../core/storage/constant.js";
 import type { Field } from "../../core/storage/layout.js";
 import type { Run } from "../../core/storage/run.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
@@ -15,7 +14,7 @@ import { isUnion, zeroOf } from "../state/constants.js";
 import type { Memory } from "../state/memory.js";
 import { type Produced, Prohibited, Refused } from "../state/outcome.js";
 import type { ConstantRows } from "../state/source.js";
-import { type Cell, type ObjectId, ObjectMark, plainCell, TextValue, PatternValue } from "../state/value.js";
+import { type Cell, type ObjectId, ObjectMark, plainCell, TextValue } from "../state/value.js";
 
 class Visit implements ImplicitlyCopyable {
     readonly cell: Cell;
@@ -165,10 +164,6 @@ class Storing {
         }
         if (is<TextValue>(value)) {
             this.done.append(rows.addConstant(new TextConstant(value.text)));
-            return true;
-        }
-        if (is<PatternValue>(value)) {
-            this.done.append(rows.addConstant(new PatternConstant(visit.type, value.pattern)));
             return true;
         }
         return is<Id<ObjectMark>>(value) && this.object(rows, memory, value, visit.type);

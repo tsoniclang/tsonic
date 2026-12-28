@@ -53,7 +53,6 @@ class Effect implements ImplicitlyCopyable {
 
 const harmless = new Effect(0, false, false, noElements);
 const fallible = new Effect(1, false, false, noElements);
-const fallibleFromThree = new Effect(3, false, false, noElements);
 const storing = new Effect(0, true, false, noElements);
 const lending = new Effect(2, false, true, noElements);
 const adding = new Effect(0, false, false, addElements);
@@ -93,7 +92,6 @@ class Family implements ImplicitlyCopyable {
 const familyResource = new Family("resource");
 export const familyList = new Family("list");
 export const familyText = new Family("text");
-const familyPattern = new Family("pattern");
 const familyUnknown = new Family("unknown");
 export const familyPlace = new Family("place");
 
@@ -182,22 +180,6 @@ export const builtCharacter = new BuiltIn("character", familyText, given, fallib
 export const builtCharCode = new BuiltIn("char code", familyText, reading, harmless);
 export const builtCode8 = new BuiltIn("code8", familyText, reading, fallible);
 export const builtCode16 = new BuiltIn("code16", familyText, reading, fallible);
-// A second input is the flags.
-export const builtRegExp = new BuiltIn("create RegExp", familyPattern, reading, fallible);
-export const builtTest = new BuiltIn("test", familyPattern, reading, harmless);
-// With a third input the search begins there, as in a text.
-export const builtMatch = new BuiltIn("match", familyPattern, reading, fallibleFromThree);
-export const builtMatches = new BuiltIn("matches", familyPattern, reading, harmless);
-export const builtMatchText = new BuiltIn("match text", familyPattern, reading, harmless);
-export const builtMatchStart = new BuiltIn("match start", familyPattern, reading, harmless);
-export const builtMatchEnd = new BuiltIn("match end", familyPattern, reading, harmless);
-// A group by its number, and by its name.
-export const builtGroup = new BuiltIn("group", familyPattern, readingValue, fallible);
-export const builtGroupStart = new BuiltIn("group start", familyPattern, readingValue, fallible);
-export const builtGroupEnd = new BuiltIn("group end", familyPattern, readingValue, fallible);
-export const builtNamed = new BuiltIn("named group", familyPattern, reading, fallible);
-export const builtNamedStart = new BuiltIn("named group start", familyPattern, reading, fallible);
-export const builtNamedEnd = new BuiltIn("named group end", familyPattern, reading, fallible);
 
 // A value goes into an `Unknown`. The type of the call is the type of the value.
 export const builtUnknown = new BuiltIn("create Unknown", familyUnknown, given, harmless);

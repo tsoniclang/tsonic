@@ -4,7 +4,7 @@ import { builtCompareExchange } from "../types/builtins/operations.js";
 import { Id } from "../base/identity/id.js";
 import { PairIndex } from "../base/identity/pair-index.js";
 import { BuiltInTarget, EvaluationTarget, RequirementTarget, type Target, ValueTarget } from "../core/operations/call.js";
-import { AbsentConstant, CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant, TextConstant, PatternConstant } from "../core/storage/constant.js";
+import { AbsentConstant, CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant, TextConstant } from "../core/storage/constant.js";
 import { type BodyId, type ClosureId, ClosureKey, type DeliveryId, DeliveryKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey, type ModuleConstantId, ModuleConstantKey } from "../core/storage/key.js";
 import type { Operand, Taken } from "../core/storage/place.js";
 import type { NumericBits } from "../platform/bits.js";
@@ -232,7 +232,6 @@ export class Relocation {
             return new ScalarConstant(type, row.value(types.numericDomain(type)));
         }
         if (is<TextConstant>(row)) return row;
-        if (is<PatternConstant>(row)) return new PatternConstant(this.type(row.type), row.value);
         if (is<ScalarConstant>(row)) return new ScalarConstant(this.type(row.type), row.value);
         if (is<AbsentConstant>(row)) return new AbsentConstant(this.type(row.type));
         if (is<CallableConstant>(row)) {

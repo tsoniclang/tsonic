@@ -1,14 +1,13 @@
 import { atomicInteger, atomicValues } from "../../types/builtins/orders.js";
 import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
-import { kindChar, type Kind, kindArray, kindAtomic, kindError, kindList, kindMutex, kindRegExp, kindMatch, kindShared, kindUnknown,
-    kindWeak, lengthVaries, hasElements } from "../../types/domains/domains.js";
+import { kindChar, type Kind, kindArray, kindAtomic, kindError, kindList, kindMutex, kindShared, kindUnknown, kindWeak, lengthVaries,
+    hasElements } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { allowed } from "../../types/relations/keys.js";
 import { type BuiltIn, builtAdd, builtInsert, builtClear, builtCharCode, builtCode8, builtCode16, builtCount, builtErrorText,
     builtAtomicExchange, builtFetchAdd, builtCompareExchange, builtLoad, builtLock, builtPop, builtRemove, builtReserve, builtResize,
-    builtStore, builtExchange, builtUpgrade, builtWeaken, builtPart, builtHalves, builtTest, builtMatch, builtMatches, builtMatchText,
-    builtMatchStart, builtMatchEnd, builtGroup, builtGroupStart, builtGroupEnd, builtNamed, builtNamedStart, builtNamedEnd,
-    builtAsNumber, builtAsText, builtAsTruth, builtIsAbsent } from "../../types/builtins/operations.js";
+    builtStore, builtExchange, builtUpgrade, builtWeaken, builtPart, builtHalves, builtAsNumber, builtAsText, builtAsTruth,
+    builtIsAbsent } from "../../types/builtins/operations.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 
 // A type as a member of a library type sees it.
@@ -31,9 +30,6 @@ export const shapeCode8 = new Shape("code8");
 export const shapeCode16 = new Shape("code16");
 export const shapeTruth = new Shape("truth");
 export const shapeText = new Shape("text");
-export const shapePosition = new Shape("position");
-export const shapeMatch = new Shape("match");
-export const shapeMatches = new Shape("matches");
 // A part of the receiver.
 export const shapeSlice = new Shape("slice");
 export const shapeOwner = new Shape("owner");
@@ -56,8 +52,6 @@ const count = new Result(shapeCount, false);
 const truth = new Result(shapeTruth, false);
 const text = new Result(shapeText, false);
 const maybeText = new Result(shapeText, true);
-const place = new Result(shapePosition, false);
-const maybePlace = new Result(shapePosition, true);
 
 // How often a member is given something.
 class Takes implements ImplicitlyCopyable {
@@ -77,7 +71,6 @@ const element = new Takes(1, shapeInside, null);
 const twoElements = new Takes(2, shapeInside, shapeInside);
 const number = new Takes(1, shapeCount, null);
 const inserting = new Takes(2, shapeCount, shapeInside);
-const texts = new Takes(1, shapeText, null);
 
 // An operation and what it is given.
 export class Form implements ImplicitlyCopyable {
@@ -104,25 +97,19 @@ export class Form implements ImplicitlyCopyable {
 // A member of a type of the language.
 export class Offer implements ImplicitlyCopyable {
     readonly form: Form;
-    // The same member for other types of the inputs. All have as many inputs, and the same result.
-    readonly other: Form | null;
     // A property is read without a call.
     readonly property: boolean;
     readonly result: Result;
 
-    constructor(form: Form, other: Form | null, property: boolean, result: Result) {
+    constructor(form: Form, property: boolean, result: Result) {
         this.form = form;
-        this.other = other;
         this.property = property;
         this.result = result;
     }
 }
 
-function method(operation: BuiltIn, takes: Takes, result: Result): Offer { return new Offer(new Form(operation, takes), null, false, result); }
-function property(operation: BuiltIn, result: Result): Offer { return new Offer(new Form(operation, none), null, true, result); }
-
-// The type of what is written decides which one it is.
-function either(form: Form, other: Form, result: Result): Offer { return new Offer(form, other, false, result); }
+function method(operation: BuiltIn, takes: Takes, result: Result): Offer { return new Offer(new Form(operation, takes), false, result); }
+function property(operation: BuiltIn, result: Result): Offer { return new Offer(new Form(operation, none), true, result); }
 
 function ofList(name: string): Offer | null {
     if (name === "push") return method(builtAdd, element, nothing);
@@ -143,26 +130,6 @@ function ofElements(types: Types, type: TypeId, name: string): Offer | null {
     if (name === "len") return method(builtCount, none, count);
     if (!lengthVaries(kind)) return null;
     return kind.same(kindList) ? ofList(name) : null;
-}
-
-function ofPattern(name: string): Offer | null {
-    if (name === "test") return method(builtTest, texts, truth);
-    if (name === "find") return method(builtMatch, new Takes(1, shapeText, shapePosition), new Result(shapeMatch, true));
-    return name === "findAll" ? method(builtMatches, texts, new Result(shapeMatches, false)) : null;
-}
-
-// A group has a number, and some have a name.
-function ofGroup(byNumber: BuiltIn, byName: BuiltIn, result: Result): Offer {
-    return either(new Form(byNumber, number), new Form(byName, texts), result);
-}
-
-function ofMatch(name: string): Offer | null {
-    if (name === "text") return property(builtMatchText, text);
-    if (name === "start") return property(builtMatchStart, place);
-    if (name === "end") return property(builtMatchEnd, place);
-    if (name === "group") return ofGroup(builtGroup, builtNamed, maybeText);
-    if (name === "groupStart") return ofGroup(builtGroupStart, builtNamedStart, maybePlace);
-    return name === "groupEnd" ? ofGroup(builtGroupEnd, builtNamedEnd, maybePlace) : null;
 }
 
 function ofUnknown(name: string): Offer | null {
@@ -193,8 +160,6 @@ function named(types: Types, type: TypeId, name: string): Offer | null {
         if (name === "code16") return property(builtCode16, new Result(shapeCode16, false));
         return null;
     }
-    if (kind.same(kindRegExp)) return ofPattern(name);
-    if (kind.same(kindMatch)) return ofMatch(name);
     if (kind.same(kindUnknown)) return ofUnknown(name);
     if (hasElements(kind)) return ofElements(types, type, name);
     if (kind.same(kindAtomic) && name === "fetchAdd") {
