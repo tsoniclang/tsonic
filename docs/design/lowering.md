@@ -964,6 +964,34 @@ away. Never silently discard that end. Check a hit with a different
 factory, independent nominal types, recursive initialization, retry
 after a failure and an owner still present after a wait.
 
+### 22.4. A stored owner with its own last-owner action
+
+A slot takes one claim. When Mojo can release that claim itself,
+keep §22.3 unchanged. For a claim with a planned end, generate a
+movable slot value for the closed type. Its single field is the
+ordinary checked Optional of the shared owner. Carry the payload
+origins as in §32.3.1. The executor holds an Optional of this slot.
+Absence means unused. A slot with no owner is the initialization
+marker. A slot with an owner is ready.
+
+Install the marker before invoking the factory. Replace the whole
+marker with the completed slot only after the fresh owner exists.
+On failure remove the marker. Neither operation assigns over an
+unreleased owner. Read the owner through the checked field and use
+the same shared copy as a direct hit. A structurally identical
+nominal type has a separate slot and last-owner action.
+
+For §32.2 the generated destructor takes the owner if present and
+runs its existing nonthrowing end. Consume the empty field through
+the native checked empty operation. This uses the executor's
+ordinary block destruction order. An end that can fail or requires
+the executor must instead run before the executor goes away, as
+§22.3 requires. Never substitute the nonthrowing form for it.
+
+Check a throwing first factory, retry, reuse and final release with
+an observable nonthrowing drop. Check the installed terminal token
+and repeat the §22.3 cases with an ordinary payload.
+
 ### 33.2. A function returning an element of one input
 
 For a direct call granting a loan across a wait, inspect the support
