@@ -196,7 +196,8 @@ Only Bound uses its own acknowledgement when printing a guard.
 
 ### Fixed arrays in source providers
 
-A source supplier uses the closed element array at the managed boundary.
+A source supplier uses the closed element array or a synchronous span
+over the actual inline row at the managed boundary.
 Pass extent information from the selected type, including zero. Check
 the supplied count before adoption. Preserve mutation on an actual
 loan. Use an explicit independent copy for value semantics where

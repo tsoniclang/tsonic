@@ -27,7 +27,7 @@ An ordinary program compiles without AllowUnsafeBlocks. The selected runtime, ge
 | Primitive.Float64 | `x:float64` | `double x` | binary64 | — | .NET type |
 | Primitive.Boolean | `x:boolean` | `bool x` | Primitive.Boolean | — | true or false |
 | Primitive.String | `s+="x"` | `string s` | no lent range, repeated append or retained interior | `Text` over string or private buffer | `s+=x` on a growing chain needs geometric growth. A lent range shares backing. |
-| Library.Array | `a:int32[3]` | `int[] a=new int[3]` | closed extent | clone on checked independent copy | `b=a` followed by `b[0]=1` must leave a alone on copy |
+| Library.Array | `a:int32[3]` | `V3<int> a=default` with InlineArray(3) | 1–256 places and no escaping projection | managed array for a large, recursive or retained row. Clone on independent copy | `b=a` followed by `b[0]=1` must leave a alone on copy |
 | Library.List | `a:Row[]` | `Row[] a` | no length or capacity operation in its storage group. Element writes are fine. | `List<Row>` for growth with value access. Otherwise array and count. | `a[i].points++` on a List indexer fails for a struct. List has no safe span projection under the safety rules. |
 | Library.Slice | `a.slice(i,j)` | `ReadOnlySpan<int>` | local range | `ReadOnlyMemory<int>` or typed owner and limits | `await f()` between bind and use cannot retain a span |
 | Library.Index | `Index.from<3>(i)` | `uint i` | checked static bound | — | project only after successful construction |
@@ -59,7 +59,7 @@ An ordinary program compiles without AllowUnsafeBlocks. The selected runtime, ge
 
 ### How storage is selected
 
-An assignment to an element never requires growth. Use arrays for fixed extent and for a list whose group never changes length or requests extra capacity. An empty list can use `Array.Empty<T>()`. A growing list whose elements are only read or replaced by value can use `List<T>`. A group that grows and also lends an element, lends a range, projects a mutable struct field or needs a retained element uses a managed array and count. Never copy a list to simulate an alias.
+An assignment to an element never requires growth. Use the fixed-extent rule of [part 2 §5](lld/02-values.md#5-fixed-arrays) for T[N]. Use an array for a list whose group never changes length or requests extra capacity. An empty list can use `Array.Empty<T>()`. A growing list whose elements are only read or replaced by value can use `List<T>`. A group that grows and also lends an element, lends a range, projects a mutable struct field or needs a retained element uses a managed array and count. Never copy a list to simulate an alias.
 
 A read argument whose interval ends within the call takes `ReadOnlySpan<T>`. An element-only mutable argument takes `Span<T>`. Arrays and counted arrays expose both directly. `List<T>` cannot without a copy or CollectionsMarshal, which is forbidden. A call needing either span therefore rules out List for a growable actual. Pass a retained range as Memory or a typed owner and evaluated offsets. Keep direct list parameters for resize operations. Ref-like arguments cannot be stored in an async frame.
 

@@ -147,12 +147,26 @@ same layout in every module, access and provider conversion. A copied
 public `int[]` is a checked boundary conversion even when the internal
 backing has the same CLR array type. A type parameter for a closed
 extent carries its constant directly. Never infer extent from byte sizes.
-A by-value inline provider conversion uses the closed width and a safe
-element loop. The array remains the sole backing in ordinary code.
+A by-value provider conversion uses the closed width and a safe
+element loop. Pass a compatible inline row by span for a synchronous
+loan. Never copy a writable input to simulate a span.
 Part 10 covers empty claims and unfilled payload bytes.
 
 * `T[N]` has a closed unsigned extent carried by the generated type.
-  Store elements in a managed T array. A zero extent has no element.
+  A positive extent uses one generated `[InlineArray(N)] struct VN<T>`
+  for the width. Use the same closed form for parameters, results,
+  locals, fields and nested rows. Index the actual variable with the
+  built-in indexer and use its span conversion for a call. Never return
+  a ref to the receiver of a struct instance method. Plain row copies
+  are value copies. Where an element has its own copy or end duty,
+  apply that policy per live element in the order of part 3.
+  Choose the layout once under §12. Count the full product of extents
+  and element places, including repeated nested rows. A recursive edge,
+  a row exceeding the remaining 256-place budget or a projected place
+  kept beyond its frame uses a managed array with the same checked
+  extent. Unknown retention uses that general form. Preserve this choice
+  through every member of a representation group. A zero extent has
+  no element and no InlineArray attribute.
   Keep one owner and track the live range during construction and
   unpacking. Nested rows have independent storage. The first extent is
   outermost. Use ArrayFill and the closed zero rules, including absence.
@@ -444,8 +458,8 @@ Use the CLR's field layout and typed access. For explicit alignment
 see part 10. Reject unresolved physical cycles as compiler defects.
 A managed link cuts inline recursion. Budget 256 inline places per
 closed product. Count repeated fields independently. Sum all inline
-arms and a tag for unions. Stop at references, loan descriptors, arrays
-and independently backed children. Compute bottom up on an explicit
+arms and a tag for unions. Stop at references, loan descriptors, managed arrays
+and independently backed children. Count inline arrays under §5. Compute bottom up on an explicit
 stack. Cap sums above budget. A product exceeding it uses an ordinary
 managed object with typed fields. Use a managed link for a large arm or
 payload group to bound a union. Keep field attributes on the declared
