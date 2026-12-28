@@ -344,11 +344,21 @@ diagnostics and fragments. The language checker owns all semantic judgments.
 
 The two command source sets use the same shared inventory and logical
 module names. The bootstrap set uses the shared declarations and JavaScript
-provider. The native set substitutes the modules in platform/ and the
-backend byte and formatting modules before imports are made relative.
-The package builder keeps external declarations beside their rules and
-implementation. The check-only bridge in scripts/build.mjs lets the JS
-host resolve the private numeric declarations without a C# compiler.
+provider. The native set selects the modules in platform/ and
+platform/backend/ before imports are made relative. It uses no private
+same-stem declarations, links or rules. Import wide.cs and assets.cs
+by path. Preserve the public nested type identity across the numeric
+catalog. Use BitConverter directly to pack and unpack both widths.
+Use AppContext.BaseDirectory and System.IO for assets and the version.
+The JavaScript bootstrap retains its own distinct host sources.
+
+Use the existing SDK image and process reader through checked public
+methods. Convert CLR arrays at its boundary. Pass only complete inputs,
+preserve order and do not convert a borrowed buffer to a writable alias.
+Use BigInteger through the existing wide operations. An operator such
+as left shift has no directly callable op_LeftShift method in C#.
+Check signed and unsigned extension, negative zero, a single subnormal,
+and a byte array on both sides of the reader.
 
 Use language lists, maps, Unicode positions, UTF-8 decoding and checked
 width conversion for the portable operations. Position offsets are UTF-16
@@ -366,8 +376,9 @@ For the JavaScript bootstrap, set `TSONIC_CSHARP_RUNTIME` to a prepared
 runtime tree including the pattern reader and SDK inspector. Resolve a relative
 override once from the command working directory. Without it the development
 command reads the source runtime and refuses operations needing a missing reader. Check the native source set separately with
-`node scripts/build.mjs check --platform`. This checks the catalog's
-signatures. Generation comparison must still check every source and the
+`node scripts/build.mjs check --platform` with TSONIC_CSHARP_COMMAND
+pointing at the built bootstrap. Assemble and restore the command
+project and check its actual catalog through the C# target. Generation comparison must still check every source and the
 manifest, and the common cases must compare diagnostics.
 
 Set `TSONIC_CSHARP_INSTALL` to a fresh native installation for the

@@ -237,7 +237,6 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
       setup.ts
       target.ts
     libraries/
-      tool.cs
       tool.ts
       tool.rules.json
       tool.mjs
@@ -279,12 +278,12 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
       signatures.ts
     platform/
       backend/
+        assets.ts
         bytes.ts
         format.ts
+        tool.ts
       choice.ts
       core.ts
-      ieee.cs
-      ieee.rules.json
       ieee.ts
       input.ts
       list.ts
@@ -293,7 +292,6 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
       unicode.ts
       utf8.ts
       wide.cs
-      wide.rules.json
       wide.ts
       words.ts
     scripts/
