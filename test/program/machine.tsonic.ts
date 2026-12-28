@@ -1,4 +1,5 @@
 import { Id } from "../../src/base/identity/id.js";
+import { IdList } from "../../src/base/identity/list.js";
 import {
     MachineTarget, ReplaceValue, validMachineShape, validWord,
     Storage, Allocate, Capacity, Put, Read, Edit, Take, End, Transfer, Slide, Free,
@@ -16,9 +17,33 @@ import { is, move, type owned, type uint32 } from "../../src/platform/core.js";
 import { Driver, validDriverIds } from "../../src/program/rows/driver.js";
 import { AboveMinimum, None, Required, Residual, Stated, Unknown, validEvidence } from "../../src/source/conditions.js";
 import { MemoryOrder, acquire, acquireRelease, relaxed, release, sequential } from "../../src/types/builtins/orders.js";
-import { kindBoolean, kindInt32, kindString } from "../../src/types/domains/domains.js";
+import { kindBlock, kindBoolean, kindInt32, kindList, kindString, kindUnsafeCell, kindWord } from "../../src/types/domains/domains.js";
+import { Types } from "../../src/types/formation/formation.js";
 import { Block, Carrier, UnsafeCell, Word } from "../../src/types/rows/carrier.js";
 import { mutablePassing, ownedPassing, ParameterList, readPassing, type TypeId, type TypeRow } from "../../src/types/rows/type-rows.js";
+
+export function internedCarriers(): boolean {
+    let types = new Types();
+    const item = types.primitive(kindInt32);
+    let args = new IdList<TypeRow>();
+    args.append(item);
+    const block = types.library(kindBlock, args);
+    const cell = types.library(kindUnsafeCell, args);
+    const word = types.library(kindWord, args);
+    const list = types.library(kindList, args);
+    if (!block.same(types.library(kindBlock, args)) || types.carrier(item) !== null || types.carrier(list) !== null) return false;
+    const storage = types.carrier(block);
+    const interior = types.carrier(cell);
+    const atomic = types.carrier(word);
+    if (storage === null || !is<Block>(storage.kind) || !storage.element.same(item)) return false;
+    if (interior === null || !is<UnsafeCell>(interior.kind) || !interior.element.same(item)) return false;
+    if (atomic === null || !is<Word>(atomic.kind) || !atomic.element.same(item)) return false;
+    let nested = new IdList<TypeRow>();
+    nested.append(cell);
+    const container = types.library(kindBlock, nested);
+    const shape = types.carrier(container);
+    return shape !== null && is<Block>(shape.kind) && shape.element.same(cell) && types.argument(container, 0).same(cell);
+}
 
 // Local closed type table for the calls below. No source lookup or wrapper names.
 // All compound types have int32 elements. optionalInt32 is int32 | null.

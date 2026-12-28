@@ -267,7 +267,7 @@ const fields = new Map([
     ["Supply", words("at repeated")],
     ["Suppliers", words("carriesJob resolve")],
     ["PackedPlacement", words("type cap count at field alignment size stride")],
-    ["Types", words(`binding staticValue at count open applied argument arguments typeKind kind element extent parameterCount parameterAccess parameterType resultType
+    ["Types", words(`binding staticValue at count open carrier applied argument arguments typeKind kind element extent parameterCount parameterAccess parameterType resultType
         resultBinding resultBindingId name fixed length alternative alternativeCount argumentCount fieldName member memberCount size`)]
 ]);
 

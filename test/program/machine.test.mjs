@@ -5,6 +5,10 @@ import { compileClient } from "./build.mjs";
 let client;
 before(async () => { client = await compileClient("test/program/machine.tsonic.ts"); });
 
+test("closed carrier identities preserve their exact element through ordinary type interning", () => {
+    assert.equal(client.internedCarriers(), true);
+});
+
 const names = [
     "Allocate", "Capacity", "Put", "Read", "Edit", "Take", "End", "Transfer", "Slide", "Free",
     "Enclose", "Open", "Exclusive", "Access", "Inspect",

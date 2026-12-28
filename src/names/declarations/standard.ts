@@ -89,7 +89,10 @@ export const libraryRegExp = new Library(30);
 export const libraryMatch = new Library(31);
 // A value of a library whose type the library does not say.
 export const libraryUnknown = new Library(32);
-export const standardTypes: uint32 = 33;
+export const libraryBlock = new Library(33);
+export const libraryUnsafeCell = new Library(34);
+export const libraryWord = new Library(35);
+export const standardTypes: uint32 = 36;
 
 export function libraryAt(position: uint32): Library {
     if (position < numericTypes || position >= standardTypes) throw new Error("Expected a library type");
@@ -127,6 +130,9 @@ function libraryInfo(family: Library): LibraryInfo {
     if (family.same(libraryRegExp)) return new LibraryInfo("RegExp", true, 0);
     if (family.same(libraryMatch)) return new LibraryInfo("Match", false, 0);
     if (family.same(libraryUnknown)) return new LibraryInfo("Unknown", false, 0);
+    if (family.same(libraryBlock)) return new LibraryInfo("Block", false, 1);
+    if (family.same(libraryUnsafeCell)) return new LibraryInfo("UnsafeCell", false, 1);
+    if (family.same(libraryWord)) return new LibraryInfo("Word", false, 1);
     throw new Error("Expected a library type");
 }
 

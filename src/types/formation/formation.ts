@@ -14,6 +14,7 @@ import type { NodeId } from "../../syntax/nodes/node.js";
 import { TypeBounds } from "./bounds.js";
 import { kindChar, kindAbsence, kindBoolean, kindIndex, kindArray, kindInterface, kindNever, kindNominal, kindStaticValue, kindString,
     kindUInt32, kindVoid, kindWildcard, type Kind, numeric, kindEntry, kindUnion } from "../domains/domains.js";
+import { Carrier, carrierKind } from "../rows/carrier.js";
 import { Calculations, Environments, type Environment } from "../rows/environments.js";
 import { ScalarSet } from "../builtins/open-numbers.js";
 import { OriginLayouts, ResultBindings, type ResultBinding, type ResultBindingId } from "../rows/origins.js";
@@ -110,7 +111,6 @@ export class Types {
         return domain;
     }
     openNumbers(type: TypeId): ScalarSet | null { return this.kind(type).numeric() ? null : this.numbers(type); }
-
     arbitrary(type: TypeId): boolean { return this.bounds.arbitrary(this.at(type)); }
 
     declareSelf(this: mut<Types>, contract: DeclarationId): TypeId {
@@ -133,23 +133,19 @@ export class Types {
 
     resultBindingId(id: TypeId): ResultBindingId { return this.signature(id).binding; }
     resultBinding(id: owned<TypeId>): borrow<ResultBinding> { return this.binding(this.resultBindingId(id)); }
-
     hasBinding(id: ResultBindingId): boolean { return this.bindings.has(id); }
     binding(id: owned<ResultBindingId>): borrow<ResultBinding> { return this.bindings.at(id); }
     ownedBinding(): ResultBindingId { return this.bindings.owned; }
-
     internBinding(this: mut<Types>, binding: owned<ResultBinding>): ResultBindingId {
         return this.bindings.intern(move(binding));
     }
     resultType(id: TypeId): TypeId { return this.signature(id).result; }
     domain(id: TypeId): uint32 { return this.signature(id).inputs.domain; }
     parameterCount(id: TypeId): uint32 { return this.signature(id).inputs.count; }
-
     hasNonReadInput(id: TypeId): boolean {
         const passing = this.signature(id).passing;
         return passing.hasMutable || passing.hasOwned;
     }
-
     input(id: TypeId, position: uint32): Input { return this.sequences.input(this.signature(id), position); }
     parameterAccess(id: TypeId, position: uint32): PassingMode { return this.input(id, position).access; }
     parameterType(id: TypeId, position: uint32): TypeId { return this.input(id, position).type; }
@@ -394,6 +390,11 @@ export class Types {
         return this.rows.add(new TypeRow(new LibraryType(family, range), range.open, range.patterned, null));
     }
 
+    carrier(type: TypeId): Carrier | null {
+        const kind = carrierKind(this.kind(type));
+        return kind === null ? null : new Carrier(kind, this.argument(type, 0));
+    }
+
     extent(type: TypeId): TypeId {
         const kind = this.kind(type);
         if (!kind.same(kindArray) && !kind.same(kindIndex)) throw new Error("Not a collection");
@@ -494,7 +495,6 @@ export class Types {
     }
 
     argumentCount(id: TypeId): uint32 { return this.actuals(id).count; }
-
     argument(id: TypeId | TypeRange, position: uint32): TypeId {
         const range = is<TypeRange>(id) ? id : this.actuals(id);
         return this.sequences.argument(range, position);

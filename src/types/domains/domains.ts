@@ -6,6 +6,7 @@ import { domainInt8, domainInt16, domainInt32, domainInt64, domainInt128, domain
     domainUInt64, domainUInt128, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, libraryArray, libraryIndex, libraryList, librarySlice, libraryShared, libraryWeak,
     libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence, libraryAsyncSequence,
     libraryError, libraryPosition, libraryRegExp, libraryMatch, libraryUnknown, libraryMap, librarySet, NumericDomain,
+    libraryBlock, libraryUnsafeCell, libraryWord,
     domainAt, libraryAt, numericTypes, standardTypes, Library } from "../../names/declarations/standard.js";
 
 class Builtin implements ImplicitlyCopyable {
@@ -67,6 +68,9 @@ export const kindPosition = new Kind(libraryPosition);
 export const kindRegExp = new Kind(libraryRegExp);
 export const kindMatch = new Kind(libraryMatch);
 export const kindUnknown = new Kind(libraryUnknown);
+export const kindBlock = new Kind(libraryBlock);
+export const kindUnsafeCell = new Kind(libraryUnsafeCell);
+export const kindWord = new Kind(libraryWord);
 
 export const kindBoolean = new Kind(new Builtin(0));
 export const kindString = new Kind(new Builtin(1));

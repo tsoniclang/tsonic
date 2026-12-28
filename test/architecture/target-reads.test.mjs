@@ -123,6 +123,8 @@ test("layout reads closed type arguments, integer spelling and a known external 
         import { externalOfTarget, type ValueTarget } from "@core/operations/call";
         function layout(p: Program, t: TypeId, call: ValueTarget, bits, domain) {
             if (p.types.open(t)) return null;
+            const storage = p.types.carrier(t);
+            if (storage !== null) return storage.element;
             if (p.types.applied(t)) return p.types.argumentCount(t);
             const id = externalOfTarget(call);
             if (id !== null) return id.position;
