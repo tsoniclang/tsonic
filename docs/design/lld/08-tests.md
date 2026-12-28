@@ -595,3 +595,6 @@ copies and extra calls even in that file. All other templates, providers
 and emitted files are subject to the full name check. The name check
 does not prove lifetime. Check that acquisition fails after close and
 that both file and socket survive through the last admitted lease.
+
+Run one installed batch across the affected library modules. Include nested cleanup catches, worker calls,
+runtime names and the embedded reader. Share runtime declarations per profile and isolate each case's sites and products.
