@@ -43,6 +43,30 @@ the slice conversion and compare the outputs outside the measured calls.
 
 ## Thread operations
 
-`src/threads.ts` and its rules provide the dedicated handle, start and
+`src/threads.ts` provides the dedicated handle, start and
 join declared in the [shared contract](../common/LLD-tasks.md#writer-contract).
 Applications use [`common:threads`](../common/README.md#running-work-on-another-thread). JavaScript accepts the declarations. The writer refuses a reachable spawn, join or pooled handoff at selection.
+
+### Scoped jobs and conditions
+
+Use the bounded input contracts of shared part 14 section 4 and the
+execution rules of part 9 sections 6 and 7. The public library imports
+the following declarations from `platform:threads`. Use ordinary native
+module and export bindings. The JavaScript provider surface is
+`@tsonic/javascript/threads`. The writer checks parameter bounds.
+
+| Declaration | Contract |
+| --- | --- |
+| `scope` | Invoke the body once with a fresh loan of Group. Keep no reference. |
+| `Group.spawn` | Transfer an owned job into that receiver's region. The target refuses this handoff. |
+| `condition<T>` | Read the mutex without retention and return a distinct owner. |
+| `Condition<T>.wait` | Require exclusive use of the live guard. The target refuses this wait. |
+| `Condition<T>.signal`, `signalAll` | Read the condition without retention and return void. |
+
+Group has no constructor or copy right. Condition grants Sendable and
+Shareable independently of T because it has no access to the payload.
+The runtime executes the body synchronously. Selection refuses a reached
+launch or wait before emission. No accepted program registers a waiter.
+Both notifications therefore complete without changing the mutex.
+Exercise these operations through common:threads in JavaScript LLD 05
+section 10.
