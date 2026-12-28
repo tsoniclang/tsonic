@@ -399,7 +399,7 @@ function productName(shapes: Shapes, id: TypeId, taken: mut<Set<string>>): strin
 
 // Zero-arity declarations and unqualified platform types used in the
 // generated namespace. A product also occurs inside Payload and Fields.
-const productScope = " M0 Start Data Messages ExportCalls NativeSymbols Payload Storage Fields " +
+const productScope = " M0 Start Data Messages ExportCalls NativeSymbols Payload Storage Fields ProcessCells InstalledWait DescriptorWait LocalEndpoint Slots " +
     "Arrays Background Binding BorrowedRange Bounds Capacity Closed Count ErrorValue Events Fault FixedViews Flow Foreign Frame Gate " +
     "Hit Host ListOps Loan Loop Managed ManagedArrays MapRead Number NumberText Owner Pattern PatternData PatternProgram PatternSets " +
     "Pending PendingAction Place Position ReferenceHandles SmallFloat Text TextArrays TextKey Uncaught Unicode UnionLoan Unit " +

@@ -8,14 +8,35 @@ function callback(row: Adapter, index: uint32): string {
     return `D${id}`;
 }
 
+function sharePolicy(row: Adapter): string {
+    const type = row.result.type;
+    return type.retained ? `StoredItems<${type.keyword}>` : `PlainItems<${type.keyword}>`;
+}
+
+export function processCells(rows: Adapter[]): string {
+    let lines: string[] = ["namespace Tsonic.Generated;", "internal static class ProcessCells", "{"];
+    let seen = new Set<uint32>();
+    for (const row of rows) {
+        if (row.access !== "runtime" || row.name !== "process.slot") continue;
+        const id = row.values[0];
+        if (!seen.add(id)) continue;
+        const cell = `ProcessSlot<${row.result.type.keyword}, ${sharePolicy(row)}>`;
+        lines.add(`    internal static readonly ${cell} S${id} = new();`);
+    }
+    lines.add("}");
+    return lines.join("\n") + "\n";
+}
+
 function slot(lines: mut<string[]>, row: Adapter): void {
     const result = row.result.type;
     const output = result.keyword;
-    const policy = result.retained ? `StoredItems<${output}>` : `PlainItems<${output}>`;
+    const policy = sharePolicy(row);
     const create = `${callback(row, 0)}(a0)`;
     const make = result.retained ? `${output}.Create(${create}, ${result.cross})` : `new ${output}(${create})`;
     lines.add("        try {");
-    lines.add(`            return Loop.Current.Slots.Get<${output}, ${policy}>(${row.values[0]}U, () => ${make});`);
+    const id = row.values[0];
+    const call = row.name === "process.slot" ? `ProcessCells.S${id}.Get(` : `Loop.Current.Slots.Get<${output}, ${policy}>(${id}U, `;
+    lines.add(`            return ${call}() => ${make});`);
     lines.add("        } finally { a0.End(); }");
 }
 
@@ -55,7 +76,7 @@ function body(lines: mut<string[]>, row: Adapter): void {
         lines.add("        global::System.Environment.FailFast(Text.Export(a0));");
         return;
     }
-    if (row.name === "loop.slot") return slot(lines, row);
+    if (row.name === "loop.slot" || row.name === "process.slot") return slot(lines, row);
     if (row.name === "task.microtask") return microtask(lines, row);
     if (row.name === "task.suspend") return suspend(lines, row);
     if (row.name === "task.spawn") {

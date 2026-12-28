@@ -1,3 +1,4 @@
+import { processCells } from "../printer/runtime.js";
 import { installedWait } from "../printer/executor.js";
 import { retained } from "../emit/slots/retained.js";
 import { foreignCalls } from "../printer/foreign.js";
@@ -128,6 +129,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (used.managed || used.numbers || used.mutex || used.tables || used.text || used.collections) project.files.add(messages());
     const main = selection.main;
     let symbols = new Symbols(tree, types);
+    if (used.processSlots) project.files.add(new CSharpFile("generated/ProcessCells.cs", processCells(tree.adapters)));
     if (used.readiness) {
         const wait = options.wait;
         if (wait === null) return refused(internal("selected executor wait", null));

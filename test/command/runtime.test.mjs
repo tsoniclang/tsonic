@@ -201,3 +201,49 @@ export async function main(): Task<void> {
     assert.match(moduleSource(cwd), /Events\.Ready\(/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore", "--disable-build-servers"], {cwd, timeout: 60000});
 });
+
+test("process slots share by closed type across aliases and workers and retry failed factories", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "process slot "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "package.json"), '{"private":true}');
+    writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
+    const slot = {...rules.current, thread: "any", runtime: "process.slot"};
+    const spawn = {...wait, thread: "any", runtime: "task.spawn", types: [{takes: "any"}, {takes: "any"}],
+        inputs: [{keeps: true}, {keeps: true, calls: ["during", "later", "foreign"], accepts: "native"}]};
+    writeFileSync(join(cwd, "src/lib.rules.json"), JSON.stringify({keep: slot, other: slot, spawn}));
+    writeFileSync(join(cwd, "src/lib.ts"), `
+export declare function keep<T extends Sendable & Shareable>(create: owned<() => T>): Shared<T>;
+export declare function other<T extends Sendable & Shareable>(create: owned<() => T>): Shared<T>;
+export declare function spawn<I extends Sendable, T extends Sendable>(
+    input: owned<I>, action: owned<(input: owned<I>) => T>
+): Task<T>;`);
+    writeFileSync(join(cwd, "src/main.ts"), `
+import { keep, other, spawn } from "./lib";
+class State { readonly n: int32; constructor(n: int32) { this.n = n; } }
+class Peer { readonly n: int32; constructor(n: int32) { this.n = n; } }
+function fail(): State { throw new Error("failed"); }
+function recurse(): State { const nested = keep<State>(fail); return new State(nested.value.n); }
+function attempt(): boolean {
+    try { keep<State>(recurse); }
+    catch (e) { return e.message === "Recursive process slot creation"; }
+    return false;
+}
+function worker(value: owned<int32>): int32 { return other<State>(fail).value.n + value; }
+export async function main(): Task<void> {
+    if (!attempt()) throw new Error("recursion");
+    let failed = false;
+    try { other<State>(fail); }
+    catch (e) { failed = e.message === "failed"; }
+    if (!failed) throw new Error("failure");
+    const state = keep<State>(() => new State(17));
+    const peer = keep<Peer>(() => new Peer(25));
+    if (state.value.n + peer.value.n !== 42) throw new Error("identity");
+    const result = await spawn<int32, int32>(5, worker);
+    if (result !== 22 || other<State>(fail).value.n !== 17) throw new Error("worker");
+}`);
+    const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
+    execFileSync(process.execPath, [entry, "build"], {cwd, timeout: 60000});
+    assert.match(moduleSource(cwd), /ProcessCells\.S\d+\.Get/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 60000});
+});

@@ -50,7 +50,7 @@ function failureTags(program: Program, kind: TypeId, code: TypeId, row: mut<Adap
 function supports(key: string): boolean {
     return key === "io.adopt" || key === "io.acquire" || key === "io.file" || key === "io.standard"
         || key === "io.ready" || key === "io.close" || key === "io.reference" || key === "io.descriptor" || key === "failure.host" || key === "failure.damaged"
-        || key === "diagnostics.stack" || key === "loop.idle" || key === "loop.slot"
+        || key === "diagnostics.stack" || key === "loop.idle" || key === "loop.slot" || key === "process.slot"
         || key === "timer.start" || key === "task.background" || key === "task.microtask"
         || key === "task.suspend" || key === "task.uncaught" || key === "task.spawn" || key === "target.linux";
 }
@@ -86,7 +86,7 @@ export function runtimeAdapter(program: Program, layout: mut<Layout>, row: Exter
         const code = program.input(program.at(signature.inputs, 1)).type;
         if (!failureTags(program, kind, code, adapter)) return null;
     }
-    if (key === "loop.slot") adapter.values.add(program.types.argument(signature.result, 0).position);
+    if (key === "loop.slot" || key === "process.slot") adapter.values.add(program.types.argument(signature.result, 0).position);
     if (key === "task.background") adapter.delegates.add(action(signature.result.position, "global::System.Action"));
     return move(adapter);
 }
