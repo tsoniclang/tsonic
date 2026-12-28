@@ -109,6 +109,14 @@ module map. A new file never gets a row in this table.
 | patterns/property-names | The same, their names | S6 |
 | names/declarations/ast-source | Private declarations of the graph | S6 |
 
+Outside of `src` these leave as well. Their rows in
+[part 21](../21-command.md) end with the same cut.
+
+| File | What it holds | Cut |
+| --- | --- | --- |
+| command/project/rules | The reader of `<name>.rules.json` | S8 |
+| test/cost/clock.rules.json | A description in the old form | S8 |
+
 ### S1. Source admission and native facts
 
 * `source/facts`, `source/external`, `source/items`, `source/project`
@@ -324,6 +332,30 @@ Keep an element clone edge independent of the release edge.
   cuts. Provide the writers with a single commit and the corresponding
   fixtures for [the interface](../program/writers.md). No target
   implementation depends on a private intermediate representation.
+
+### S8. What is left of older forms
+
+S8 begins when S6 has taken out the library types. It adds nothing.
+
+* A native declaration is described only by `attr(native({ … }))`
+  ([part 14](../14-descriptions.md)). Delete `command/project/rules`, its
+  calls in `project/collect` and `output/report`, its settings, the lines
+  in `command/contract` and `scripts/handbook-native`, and the public calls
+  of the frontend that only this reader uses. Change the test packages and
+  the handbook pages that still show such a file. A `.rules.json` file has
+  no meaning: nothing looks for it.
+* `lang:` declares exactly the 80 names of the
+  [language](../../LANGUAGE.md). Delete the operations `checked` and `copy`
+  with their typing, rows and diagnostics. Checked arithmetic that answers
+  or throws is a function of `common:checked`.
+* Delete each diagnostic that no rule of the specification raises.
+* The tests of the structure compare in both directions: the names of
+  `lang:` with the language page, the diagnostics with the specification,
+  and the files with these tables. A name, a code or a file without a row
+  fails, and so does a row without one.
+* Search the result for every term in the
+  [removal list](package-gates.md). Each hit is removed or is an ordinary
+  word. Shared is complete only after this search.
 
 ## Closing the self build
 

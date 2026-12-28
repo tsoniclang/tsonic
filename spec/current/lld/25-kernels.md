@@ -9,7 +9,7 @@ build the host program without starting a kernel. See [Target support](#target-s
 | File | Owns | Leaves to others |
 | --- | --- | --- |
 | `src/source/facts.ts`, `external.ts` | statements of a provider and the checked rules | names and implementation of libraries |
-| `bootstrap/sources.mjs` (module list), `bootstrap/statements.mjs`, `command/project/rules.ts` | reading the same fields from a native description | checking the signature |
+| `bootstrap/sources.mjs` (module list), `bootstrap/statements.mjs` | reading the same fields from a native description | checking the signature |
 | `src/signatures/headers/applied.ts`, `src/core/storage/layout.ts`, `src/program/types/layouts.ts` | preserve the checked device facts on applications and class layouts | inferring facts from a native name |
 | `src/signatures/inputs/external.ts`, `types/categories.ts` | application of the facts to operations and types | use of the function at a call |
 | `src/core/bodies/inputs.ts` | the place behind a read of its root slot, separate from reads of element indices | interpreting a device field |
