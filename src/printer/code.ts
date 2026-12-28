@@ -229,8 +229,9 @@ function nativeResult(out: mut<Writer>, tree: Tree, row: NativeResult): void {
     expression(out, tree, row.value);
     if (row.error === "none") return;
     if (row.error !== "failure") {
-        out.text(".map_err(|error| tsonic_runtime::fault::from_native(");
-        if (row.error === "display") out.text("error");
+        const io = row.error === "io" && out.report;
+        out.text(io ? ".map_err(|error| crate::ts0_io(" : ".map_err(|error| tsonic_runtime::fault::from_native(");
+        if (row.error === "display" || row.error === "io") out.text("error");
         else if (row.error === "debug") out.text("format_args!(\"{:?}\", error)");
         else out.text("std::any::type_name_of_val(&error)");
         out.text(", ");

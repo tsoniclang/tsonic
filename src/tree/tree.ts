@@ -1,5 +1,6 @@
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { PairIndex } from "@base/identity/pair-index";
+import type { Fault } from "./report.js";
 import type { Mark } from "./attribute.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -16,6 +17,7 @@ import type { Parameter, Type } from "./type.js";
 
 // One output module. Its items are printed in the order in which they were added.
 export class Tree {
+    fault: Fault | null;
     publicNames: Rows<PublicName>;
     getters: Rows<string>;
     attributes: Rows<Mark>;
@@ -178,6 +180,7 @@ export class Tree {
     }
 
     constructor() {
+        this.fault = null;
         this.requests = new Rows<Request>();
         this.relay = null;
         this.active = new Uint32Vector(0xffff_ffff);

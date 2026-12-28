@@ -67,6 +67,8 @@ panic = "unwind"
     const manifest = await json(join(project, "out/rust/manifest.json"));
     if (manifest.start !== "lib.rs" || manifest.exports.length !== 1 || manifest.exports[0].symbol !== symbol)
         throw Error("Missing the selected Rust service export " + symbol);
+    if (!manifest.files.includes("fault.rs")) throw Error("Missing checked host failure report");
+    await copyFile(join(project, "out/rust/fault.rs"), join(packages, "rust/runtime/fault.rs"));
     run("cargo", ["build", "--offline", "--locked", "--release", "--lib"], project);
     const library = join(output, "libtsonic_host.a");
     await copyFile(join(project, "target/release/libtsonic_host.a"), library);

@@ -239,8 +239,8 @@ export class Forms {
         if (side === "result" && (name === "core::io::error::Result" || name === "std::io::error::Result") && args.count === 1) {
             let io = this.read(args[0], "result");
             if (io.immediate !== "none" || (!io.waits && io.failure !== "none")) return missing("Nested Result has two failure paths. Return one Result from a Rust wrapper that combines the errors.");
-            if (io.waits) io.immediate = "display";
-            else io.failure = "display";
+            if (io.waits) io.immediate = "io";
+            else io.failure = "io";
             return move(io);
         }
         if (side === "result" && name === "core::result::Result" && args.count === 2) {
@@ -361,7 +361,8 @@ export class Forms {
         const j: borrow<Json> = this.doc.json;
         const path = j.get(type, "resolved_path");
         const name = nativePath(this.doc, path);
-        if (name === "std::io::error::Error" || name === "alloc::string::String") { return "display"; }
+        if (name === "std::io::error::Error" || name === "std::io::Error") return "io";
+        if (name === "alloc::string::String") return "display";
         const item = this.doc.item(j.field(path, "id"));
         let mode = "name";
         for (const id of j.children(j.get(this.doc.inner(item), "impls"))) {

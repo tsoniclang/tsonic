@@ -5,18 +5,20 @@ import { TextIndex } from "@base/text/text-index";
 import { appendRow, createList, rowAt, rowCount } from "@platform/list";
 import { scalarAt, findUnits, sliceUnits, startsAt, unitLength } from "@platform/strings";
 import { concat, decimal } from "../platform/format.js";
-import { is, type mut, type uint32 } from "@platform/core";
+import type { Fault } from "../tree/report.js";
+import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import { enumeration } from "./enum.js";
 import { attributes, exportName } from "./attributes.js";
 import { quote } from "./words.js";
 import { expression, taskResult } from "./code.js";
-import { type Boundary, SliceView, NativeAlias, LoanEnum, StaticValue, Notice, Pattern, Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
+import { type Item, type Boundary, SliceView, NativeAlias, LoanEnum, StaticValue, Notice, Pattern, Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
 import { type Routine, walkOnly, bothEntries } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
 import { sliceView, structure, trait } from "./struct.js";
 import { arrowType, printType } from "./types.js";
 import { block, parameter } from "./statement.js";
 import { Writer } from "./writer.js";
+import { ioFactory } from "./report.js";
 
 function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     if (row.effects.yields && !row.effects.waits && row.effects.entries === walkOnly) return walker(out, tree, row);
@@ -138,11 +140,26 @@ function argumentsOf(out: mut<Writer>, tree: Tree, row: Routine): void {
     out.text(")");
 }
 
+function provided(out: mut<Writer>, tree: Tree, item: Item): boolean {
+    const fault: borrow<Fault | null> = tree.fault;
+    if (fault === null || !is<Struct | Enumeration>(item)) return false;
+    const name = is<Struct>(item) ? item.name : item.name;
+    if (!fault.supplies(name)) return false;
+    out.text("#[allow(unused_imports)] pub use tsonic_runtime::fault::");
+    out.text(name);
+    out.text(";\n");
+    return true;
+}
+
 export function printModule(tree: Tree, publicTypes: Tree | null): string {
     let out = new Writer();
-    if (publicTypes !== null) prelude(out, tree, publicTypes);
+    if (publicTypes !== null) {
+        out.report = publicTypes.fault !== null;
+        prelude(out, tree, publicTypes);
+    }
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
+        if (provided(out, tree, item)) continue;
         if (is<StaticValue>(item)) storage(out, tree, item);
         else if (is<Notice>(item)) {
             out.text("// deprecated ");
@@ -193,7 +210,11 @@ export function printModule(tree: Tree, publicTypes: Tree | null): string {
         else routine(out, tree, item);
         out.line();
     }
-    if (publicTypes !== null) scope(out, tree, "");
+    if (publicTypes !== null) {
+        scope(out, tree, "");
+        const fault: borrow<Fault | null> = publicTypes.fault;
+        if (fault !== null) out.text(ioFactory(fault));
+    }
     return out.finish();
 }
 

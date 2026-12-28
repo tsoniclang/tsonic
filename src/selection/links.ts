@@ -59,7 +59,7 @@ function functionPath(text: string): boolean {
 }
 
 function errorMode(mode: string): boolean {
-    return mode === "none" || mode === "failure" || mode === "debug" || mode === "name" || mode === "display";
+    return mode === "none" || mode === "failure" || mode === "debug" || mode === "name" || mode === "io" || mode === "display";
 }
 
 export class Providers {

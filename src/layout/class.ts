@@ -33,7 +33,14 @@ export function localField(position: uint32): string { return concat("field", de
 
 export function fieldName(program: Program, names: List<FieldName>, type: TypeId, position: uint32): string {
     const layout: borrow<ClassLayout | null> = program.classLayout(type);
-    if (layout === null || layout.form.external === null) return localField(position);
+    if (layout === null) return localField(position);
+    if (layout.form.external === null) {
+        if (position === 2 && rowCount(names) !== 0) {
+            const first = rowAt(names, 0);
+            if (first.source === "offered" && first.owner === structPath(type)) return first.native;
+        }
+        return localField(position);
+    }
     const field = program.field(program.at(layout.fields, position));
     for (let i: uint32 = 0; i < rowCount(names); i += 1) {
         const name = rowAt(names, i);

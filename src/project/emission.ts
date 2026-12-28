@@ -7,7 +7,10 @@ import type { Entry } from "@program/rows/boundary";
 import { StaticValue, type Export } from "../tree/item.js";
 import { printType } from "../printer/types.js";
 import { Writer } from "../printer/writer.js";
-import type { FieldName } from "../layout/class.js";
+import { FieldName, structPath } from "../layout/class.js";
+import type { Report } from "../selection/report.js";
+import { faultOf } from "./report.js";
+import { printFault } from "../printer/report.js";
 import { checkArguments } from "../selection/arguments.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
@@ -75,10 +78,10 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     const attributes = plan(program, selection, options);
     if (is<Refusal>(attributes)) return refused(attributes);
     const context = new EntryContext(program, options.test, options.loops);
-    let layout = new Layout(program, move(attributes), context, selection, fieldsOf(options));
+    let layout = new Layout(program, move(attributes), context, selection, fieldsOf(options, output.report));
     const bound = checkArguments(program, layout, providers, structs, options.bounds);
     if (bound !== null) return refused(bound);
-    const types = emitTypes(program, layout, structs);
+    let types = emitTypes(program, layout, structs);
     if (is<Refusal>(types)) return refused(types);
     recordLazy(layout, types);
     const selected = modules(program, layout.selection);
@@ -86,6 +89,14 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     let paths = createList<string>();
     let manifest = new RustManifest(program.main !== null, move(paths), createList<RustExport>());
     let root = new Tree();
+    const report = output.report;
+    if (report !== null) {
+        const fault = faultOf(program, layout, report);
+        if (fault === null) return refused(new Refusal("RUST_LINK", "Incompatible native failure detail", null));
+        appendRow(files, new RustFile("fault.rs", printFault(fault), "", root, root));
+        appendRow(manifest.files, "fault.rs");
+        types.fault = move(fault);
+    }
     notices(root, program, layout);
     for (let i: uint32 = 0; i < providers.externals.count(); i += 1) {
         const reason = foreign(root, new Forms(program, layout), providers.externals.at(i), options.links, rowAt(links, i));
@@ -130,8 +141,9 @@ function recordLazy(layout: mut<Layout>, types: Tree): void {
     }
 }
 
-function fieldsOf(options: RustOptions): List<FieldName> {
+function fieldsOf(options: RustOptions, report: Report | null): List<FieldName> {
     let fields = createList<FieldName>();
+    if (report !== null) appendRow(fields, new FieldName(structPath(report.type), "offered", "offered"));
     for (let i: uint32 = 0; i < rowCount(options.fields); i += 1) {
         const field = rowAt(options.fields, i);
         appendRow(fields, field);

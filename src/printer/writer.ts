@@ -7,11 +7,13 @@ export class Writer {
     depth: uint32;
     surface: boolean;
     direct: boolean;
+    report: boolean;
 
     constructor() {
         this.pieces = createText();
         this.surface = false;
         this.direct = false;
+        this.report = false;
         this.depth = 0;
     }
 
