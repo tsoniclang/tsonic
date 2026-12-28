@@ -8,7 +8,7 @@ import { Form, direct, missing, argumentsOf, associated, nativePath, onType, pro
 
 function converted(name: string, child: Form): string { return name + "(" + child.conversion + ")"; }
 
-function primitive(name: string, side: string): Form {
+export function primitive(name: string, side: string): Form {
     const simple = scalar(name);
     if (!simple.isEmpty) { return direct(simple, true); }
     if (name === "usize") { return new Form("uint64", "usize"); }

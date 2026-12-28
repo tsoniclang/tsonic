@@ -7,8 +7,10 @@ export class Home {
     readonly module: string;
     readonly name: string;
     readonly path: string;
+    primitiveAlias: string;
     constructor(item: uint32, module: string, name: string) {
         this.item = item;
+        this.primitiveAlias = "";
         this.module = module;
         this.name = name;
         this.path = module + "::" + name;
@@ -166,7 +168,15 @@ export class Homes {
             if (kind === "struct" || kind === "enum" || kind === "type_alias" || kind === "trait") {
                 this.nominal.add(module + "::" + name);
             }
-            this.entries.add(new Home(item, module, name));
+            let home = new Home(item, module, name);
+            if (item === 0 && j.key(inner) === "use") {
+                const id = j.field(inner, "id");
+                if (doc.kind(id) === "type_alias") {
+                    home.primitiveAlias = doc.canonical(id);
+                    this.nominal.add(home.path);
+                }
+            }
+            this.entries.add(move(home));
         }
     }
 }

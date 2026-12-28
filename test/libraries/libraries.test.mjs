@@ -191,7 +191,7 @@ test("application probe reads only selected native files and leaves the manifest
 const client = `
 import { Reader } from "./describe";
 import { Declaration, compare, closeLink } from "./native";
-import { Link, Item, Library } from "./links";
+import { Link, Item, Library, InputShape } from "./links";
 function compareStandard(reader: mut<Reader>): string {
     const requested: string[] = ["read_to_string", "rename"];
     const fs = reader.select(".", "std::fs", requested);
@@ -325,7 +325,31 @@ function checkClass(reader: Reader, item: Item): void {
     }
 }
 
+function checkConversions(reader: mut<Reader>): void {
+    const names: string[] = ["Ipv4Addr", "Ipv6Addr"];
+    const net = reader.select(".", "core::net", names);
+    if (!net.error.isEmpty) throw new Error(net.error);
+    let count = 0;
+    let octets = false;
+    let wide = false;
+    for (const item of net.items) {
+        if (item.name === "to_string" && item.owner.endsWith("::Ipv4Addr")) {
+            if (item.link.conversions.join(",") !== "&,string" || !item.link.receiver ||
+                !item.link.path.endsWith(" as std::string::ToString>::to_string")) throw new Error("Display");
+            count += 1;
+        }
+        if (item.name === "from" && item.owner.endsWith("::Ipv6Addr") && item.text.contains("uint8[16]")) octets = true;
+    }
+    for (const omission of net.omissions) {
+        if (!omission.owner.endsWith("::Ipv6Addr") || omission.name !== "from") continue;
+        const signature: borrow<InputShape[] | null> = omission.signature;
+        if (signature !== null && signature.count === 1 && (signature[0].kind ?? "") === "number") wide = true;
+    }
+    if (count !== 1 || !octets || !wide) throw new Error("missing address conversions");
+}
+
 function checkMarkers(reader: mut<Reader>): void {
+    checkConversions(reader);
     const attributes: string[] = ["cold", "must_use"];
     const core = reader.select(".", "core", attributes);
     if (!core.error.isEmpty) { throw new Error(core.error); }

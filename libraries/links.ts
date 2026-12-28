@@ -83,6 +83,16 @@ export class Link {
     }
 }
 
+export class InputShape implements ImplicitlyCopyable {
+    readonly text: string | null;
+    readonly kind: string | null;
+
+    constructor(text: string | null, kind: string | null) {
+        this.text = text;
+        this.kind = kind;
+    }
+}
+
 export class Item {
     readonly id: string;
     readonly name: string;
@@ -98,7 +108,7 @@ export class Item {
     facts: Fact[];
     link: Link;
     reason: string;
-    signature: string[] | null;
+    signature: InputShape[] | null;
 
     constructor(instance: string, name: string, path: string, owner: string) {
         this.id = instance + "::" + path;
@@ -160,13 +170,13 @@ export class Omission {
     readonly owner: string;
     readonly name: string;
     readonly reason: string;
-    readonly signature: string[] | null;
+    readonly signature: InputShape[] | null;
     constructor(row: Item) {
-        const shape: borrow<string[] | null> = row.signature;
+        const shape: borrow<InputShape[] | null> = row.signature;
         if (shape === null) this.signature = null;
         else {
-            let inputs: string[] = [];
-            for (const text of shape) inputs.add(text);
+            let inputs: InputShape[] = [];
+            for (const input of shape) inputs.add(input);
             this.signature = move(inputs);
         }
         this.id = row.id;

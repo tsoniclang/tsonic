@@ -1,4 +1,4 @@
-import { Fact, Item } from "./links";
+import { Fact, InputShape, Item } from "./links";
 import { Forms, inputText } from "./forms";
 import { Json } from "./json";
 import { Form, nameOf, parameter, spelling } from "./signatures";
@@ -71,10 +71,10 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, origin: string): st
 }
 
 // Retain a conservative call shape even if the return or a bound has no form.
-function signature(forms: Forms, sig: uint32): string[] | null {
+function signature(forms: Forms, sig: uint32): InputShape[] | null {
     const j: borrow<Json> = forms.doc.json;
     if (j.field(sig, "is_c_variadic") === "true") return null;
-    let inputs: string[] = [];
+    let inputs: InputShape[] = [];
     for (const pair of j.children(j.get(sig, "inputs"))) {
         if (j.text(j.first(pair)) === "self") continue;
         const input = forms.read(parameter(j, pair), "input");
@@ -82,7 +82,9 @@ function signature(forms: Forms, sig: uint32): string[] | null {
         const plain = text === "string" || text === "boolean" || text === "int8" || text === "int16" ||
             text === "int32" || text === "int64" || text === "uint8" || text === "uint16" || text === "uint32" ||
             text === "uint64" || text === "float32" || text === "float64";
-        inputs.add(input.error.isEmpty && plain ? text : "");
+        const primitive = j.field(parameter(j, pair), "primitive");
+        const number = primitive === "i128" || primitive === "u128";
+        inputs.add(new InputShape(input.error.isEmpty && plain ? text : null, number ? "number" : null));
     }
     return move(inputs);
 }
