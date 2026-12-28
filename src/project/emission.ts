@@ -103,7 +103,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (issue !== null) return refused(issue);
     let used = new Runtime();
     used.include(tree, types);
-    if (layout.hosted.count !== 0) used.tasks = true;
+    if (selection.main !== null || layout.hosted.count !== 0) used.tasks = true;
     if (layout.widths.has(0)) used.collections = true;
     publicRuntime(exports, used);
     if (selection.main === null && used.text) used.boundary = true;
@@ -119,7 +119,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (used.literals.count !== 0 || used.patterns.count !== 0) project.files.add(new CSharpFile("generated/Data0.cs", textData(used.literals, used.patterns)));
     if (used.managed || used.numbers || used.mutex || used.tables || used.text || used.collections) project.files.add(messages());
     const main = selection.main;
-    if (main !== null) project.files.add(startModule(main, layout.hosted.has(main), selection.waits));
+    if (main !== null) project.files.add(startModule(main, selection.waits));
     const parts = printModule(tree, needsFault(used), used.reader);
     for (const part of parts) {
         if (part.lines.count === 0) continue;

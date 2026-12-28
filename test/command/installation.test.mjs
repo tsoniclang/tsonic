@@ -198,3 +198,118 @@ public static class probe {
     execFileSync(process.execPath,[resolve(process.env.TSONIC_CSHARP_COMMAND),"build"],{cwd,timeout:60000});
     execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd,timeout:60000});
 });
+
+function loopProject(source, exports) {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp loop "));
+    application(cwd);
+    const put = (file, text) => writeFileSync(join(cwd, file), text);
+    mkdirSync(join(cwd, "src"));
+    put("src/main.ts", source);
+    const config = exports
+        ? {targets:{csharp:{exports:{"src/main.ts":exports}}}}
+        : {main:"src/main.ts", targets:["csharp"]};
+    put("tsonic.json", JSON.stringify(config));
+    if (exports) put("package.json", JSON.stringify({name:"probe",version:"1.0.0"}));
+    function build(status = 0) {
+        const result = spawnSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"],
+            {cwd, encoding:"utf8", timeout:60000});
+        if (result.error) throw result.error;
+        const output = result.stdout + result.stderr;
+        assert.equal(result.status, status, output);
+        if (status) return output;
+        return JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json"), "utf8"));
+    }
+    function run(status = 0) {
+        execFileSync("dotnet", ["build", "Example.csproj", "-c", "Release"], {cwd, timeout:90000});
+        const result = spawnSync("dotnet", ["bin/Release/net11.0/Example.dll"], {cwd, encoding:"utf8", timeout:30000});
+        if (result.error) throw result.error;
+        assert.equal(result.status, status, result.stdout + result.stderr);
+        return result;
+    }
+    return {put, build, run};
+}
+
+function postSource(project, space = "") {
+    project.put("src/Observer.ts", "export declare function observe(): void;");
+    project.put("src/Observer.rules.json", JSON.stringify({
+        observe:{thread:"program",requires:"nothing",fails:false,inputs:[]}
+    }));
+    project.put("src/Observer.cs", `using System;
+using System.Threading;
+${space}
+public static class Observer {
+    public static void observe() {
+        Console.WriteLine("entered");
+        SynchronizationContext.Current!.Post(_ => Console.WriteLine("posted"), null);
+    }
+}`);
+}
+
+test("a synchronous application drains a post without a task", () => {
+    const app = loopProject('import { observe } from "./Observer"; export function main(): void { observe(); }');
+    postSource(app);
+    app.build();
+    assert.equal(app.run().stdout, "entered\nposted\n");
+});
+
+test("a synchronous uncaught error exits with the program status and message", () => {
+    const app = loopProject('export function main(): void { throw new Error("synchronous failure"); }');
+    app.build();
+    assert.equal(app.run(1).stderr, "Error: synchronous failure\n");
+});
+
+test("a synchronous source link requires the library loop before entry, even under another context", () => {
+    const project = loopProject(`import { observe } from "./Observer";
+function indirect(): void { observe(); }
+export function run(): void { indirect(); }
+export function pure(): int32 { return 17; }`, ["run","pure"]);
+    postSource(project, "namespace probe;");
+    const {host, exports} = project.build();
+    assert.ok(host);
+    const owner = exports.find(row => row.name === "run").type;
+    project.put("Client.cs", `using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Api = ${owner};
+class Queue : SynchronizationContext {
+    readonly System.Collections.Generic.Queue<Action> pending = new();
+    public override void Post(SendOrPostCallback callback, object? state) => pending.Enqueue(() => callback(state));
+    static void Reject() {
+        try { Api.run(); }
+        catch (InvalidOperationException e) when (e.Message.Contains("Host.Run")) { return; }
+        throw new Exception("unguarded export");
+    }
+    static void Main() {
+        if (Api.pure() != 17) throw new Exception("pure");
+        Reject();
+        var queue = new Queue();
+        SetSynchronizationContext(queue);
+        Reject();
+        ${host}.Run(() => {
+            var owner = Current;
+            SetSynchronizationContext(queue);
+            try { Reject(); }
+            finally { SetSynchronizationContext(owner); }
+            Api.run();
+            return Task.CompletedTask;
+        });
+        if (Current != queue || queue.pending.Count != 0) throw new Exception("foreign loop");
+    }
+}`);
+    assert.equal(project.run().stdout, "entered\nposted\n");
+});
+
+test("a C export may reach an any-thread source operation but cannot require the program thread", () => {
+    const project = loopProject(`import { get } from "./Provider";
+attr(cname("read_number"));
+export function read(): int32 { return get(); }`, ["read"]);
+    project.put("src/Provider.ts", "export declare function get(): int32;");
+    project.put("src/Provider.cs", "namespace probe; public static class Provider { public static int get() => 1; }");
+    const rule = thread => project.put("src/Provider.rules.json", JSON.stringify({
+        get:{thread,requires:"nothing",fails:false,inputs:[]}
+    }));
+    rule("program");
+    assert.match(project.build(1), /CSHARP_ATTRIBUTE.*cname/);
+    rule("any");
+    assert.equal(project.build().host, null);
+});

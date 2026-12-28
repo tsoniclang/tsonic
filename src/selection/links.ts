@@ -96,9 +96,10 @@ export function buildAdapters(program: Program, layout: mut<Layout>, names: Outp
                 return new Refusal("CSHARP_LINK", `${external.name} needs failsclose for disposal of an unclaimed owner.`, binding.site);
             }
         }
-        if (link.dispatcher) requests.replace(key.position, 1);
+        if (link.signature === null && !external.rules.effects.independent) requests.replace(key.position, 1);
         result.add(move(adapter));
     }
+    if (program.main !== null) return move(result);
     const selected: borrow<Selection> = layout.shapes.selected;
     const callers = new Callers(program, selected);
     const tasks = callers.startsTask();

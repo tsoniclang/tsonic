@@ -53,7 +53,6 @@ export function supplySerialSource(program: Program, options: mut<CSharpOptions>
         const index = options.names.suppliers.count;
         supply(options.names, row, path, owner + ".cs", sourceMember(program, row, member));
         options.names.suppliers[index].serialCallbacks = true;
-        options.names.suppliers[index].dispatcher = true;
         return;
     }
     invalidRange("Unknown external ID");

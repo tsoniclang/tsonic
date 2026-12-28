@@ -119,7 +119,7 @@ function method(output: mut<Output>, row: Publication, hosted: boolean, notice: 
     output.api.add(`    ${notice}public static ${result} @${row.native}(${plan.publicInputs.join(", ")}) => Encoded_Program.ExportCalls.${target}(${plan.forward.join(", ")});`);
     output.calls.add(`    internal static ${prefix}${result} ${target}(${plan.inputs.join(", ")})`);
     output.calls.add("    {");
-    if (hosted) output.calls.add("        _ = Loop.Current;");
+    if (hosted) output.calls.add("        Loop.Current.CheckContext();");
     for (const lease of plan.leases) output.calls.add(lease);
     for (const local of plan.locals) output.calls.add(local);
     if (plan.pins.count !== 0) {

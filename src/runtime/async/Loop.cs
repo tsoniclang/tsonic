@@ -131,7 +131,12 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
     }
 
     [ThreadStatic] private static Loop? current;
-    internal new static Loop Current => current ?? throw new InvalidOperationException("Dispatcher required");
+    internal new static Loop Current => current ?? throw new InvalidOperationException("Call this entry inside Host.Run");
+    internal void CheckContext()
+    {
+        if (SynchronizationContext.Current != this)
+            throw new InvalidOperationException("Restore the Host.Run synchronization context before calling this entry");
+    }
     internal readonly Events Events = new();
     internal readonly Dictionary<Flow, Action> Publications = new();
     internal readonly HashSet<Flow> Background = new();
