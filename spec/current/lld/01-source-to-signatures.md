@@ -132,6 +132,8 @@ Order findings by the span shown in the source, then by their span inside any ge
 | syntax/tokens/escapes | Escape decoding and first invalid range | accepting an invalid name |
 | syntax/tokens/numbers | Radix digits, separators, fractions and exponents | rounding |
 | syntax/tokens/punctuation | Punctuation and contextual angle splitting | expression precedence |
+| syntax/tokens/characters (not written yet) | Which characters begin a name or stand in one | the table |
+| syntax/tokens/name-rows (not written yet) | The table of these characters, written by `scripts/letters.mjs` | deciding |
 | syntax/tokens/scan | `Scanner` with current token, its start and end, trivia line break, the number of open braces and restorable cursor | grammar recovery |
 | syntax/grammar/grammar | Keyword, reserved name, binding and member rules, expected and unsupported diagnostics | selecting a declaration |
 | syntax/grammar/left-out | What to write instead of a form of TypeScript that the language does not have. The expected token, the production and the token there decide | what follows, and names |
