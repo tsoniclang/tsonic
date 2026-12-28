@@ -11,6 +11,10 @@ constant directly. Its type selects the overload.
 | `thread` | All calls on one live native thread, including successive pool jobs. | When that thread exits. Reusing its system number starts a new slot. |
 | `executor` | Calls on the program thread for the same executor instance. | After that executor finishes its callbacks and cleanup. |
 
+A thread slot refuses a state whose release can fail or requires an
+executor. Use `executor` for that state so cleanup can run before the
+executor shuts down.
+
 ## Look up a setting twice
 
 ```ts
