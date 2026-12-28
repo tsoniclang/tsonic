@@ -27,7 +27,7 @@ import { BodyList } from "../rows/body-list.js";
 import { type CaptureField, type FeatureGuard, KernelAccess, type KernelPlan } from "../rows/kernel-checks.js";
 import type { Program } from "../rows/program.js";
 import { transferred } from "./features.js";
-import { argument } from "./functions.js";
+import { argument } from "../rows/function-source.js";
 
 // A device call, with the feature choices and the argument bindings of this path.
 export class Visit implements ImplicitlyCopyable {

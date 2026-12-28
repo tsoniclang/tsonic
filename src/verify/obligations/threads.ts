@@ -5,12 +5,13 @@ import { OrderedPositions } from "../../base/order/order.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { BodyRows } from "../../core/bodies/body.js";
+import { functionOrigin } from "../../core/bodies/fillers.js";
 import { ClosureBuild } from "../../core/operations/build.js";
 import { BuiltInTarget, Call, EvaluationTarget, ValueTarget } from "../../core/operations/call.js";
 import { type BodyId, type ExternalId, ExternalKey, InstanceKey } from "../../core/storage/key.js";
 import { OperationRow } from "../../core/operations/operation.js";
 import type { Taken } from "../../core/storage/place.js";
-import { Slot, type SlotId } from "../../core/storage/slot.js";
+import { CaptureSlot, Slot, type SlotId } from "../../core/storage/slot.js";
 import { issueSEND01 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -82,6 +83,7 @@ export class Threads {
     private callees: IdList<Runner>;
     private calls: PairIndex;
     private needs: List<Need>;
+    private captures: PairIndex;
 
     constructor() {
         this.rows = new PairIndex();
@@ -90,7 +92,13 @@ export class Threads {
         this.callees = new IdList<Runner>();
         this.calls = new PairIndex();
         this.needs = createList<Need>();
+        this.captures = new PairIndex();
     }
+
+    // Program search has independently demanded every supplier of this owned capture.
+    transferred(this: mut<Threads>, owner: uint32, position: uint32): void { this.captures.insert(owner, position, 0); }
+
+    proved(owner: Owner, position: uint32): boolean { return this.captures.lookup(owner.number, position) !== null; }
 
     private runner(this: mut<Threads>, owner: Owner): RunnerId {
         const next = rowCount(this.reasons);
@@ -227,6 +235,14 @@ class Reader {
         return true;
     }
 
+    private transferred(slot: SlotId): boolean {
+        const rows: borrow<BodyRows> = this.course.body.rows;
+        const source = functionOrigin(rows, this.suppliers.fillers, slot);
+        if (!is<Id<Slot>>(source)) return false;
+        const role = rows.slots.at(source).role;
+        return is<CaptureSlot>(role) && this.threads.proved(this.owner, role.position);
+    }
+
     // A value that is called. Whether it is known to be an external operation.
     private value(this: mut<Reader>, callee: Taken, site: Span): boolean {
         const source = is<Id<Slot>>(callee) ? this.suppliers.of(callee) : callee;
@@ -236,11 +252,12 @@ class Reader {
         }
         const body = source === null || is<EvaluationTarget>(source) ? null : this.course.evidence.supplied(source);
         if (body !== null) return this.runs(body, site);
+        if (is<Id<Slot>>(callee) && this.transferred(callee)) return false;
         this.threads.tie(this.owner, site);
         return false;
     }
 
-    // The functions that an external operation gets. It calls them on this thread, and releases those that it owns.
+    // Include calls and releases on this thread. A foreign transfer also requires an independent worker proof.
     private deliver(this: mut<Reader>, records: Records, row: Call, site: Span): void {
         for (let position: uint32 = 0; position < row.inputs.count; position += 1) {
             const input = inputOf(this.course.body, row, position);
@@ -302,8 +319,9 @@ class Reader {
             const row: Slot = this.course.body.rows.slots.at(id);
             if (!row.content.owned() || this.released.insert(id.position, 0, 0) !== null) continue;
             const source = this.course.evidence.conceals(row.type) ? this.suppliers.of(id) : null;
-            if (source === null) this.type(records, row.type, id);
-            else if (is<ClosureBuild>(source)) captured(this.course, source, pending);
+            if (source === null) {
+                if (!this.course.evidence.conceals(row.type) || !this.transferred(id)) this.type(records, row.type, id);
+            } else if (is<ClosureBuild>(source)) captured(this.course, source, pending);
         }
     }
 }

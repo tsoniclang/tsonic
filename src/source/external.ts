@@ -27,8 +27,10 @@ export class CallRule implements ImplicitlyCopyable {
     readonly refusal: string | null;
 
     readonly kernel: boolean;
+    readonly foreign: boolean;
 
-    constructor(stated: boolean, later: boolean, overlapping: boolean, refusal: string | null, kernel: boolean) {
+    constructor(stated: boolean, later: boolean, overlapping: boolean, refusal: string | null, kernel: boolean, foreign: boolean) {
+        this.foreign = foreign;
         this.kernel = kernel;
         this.stated = stated;
         this.later = later;
@@ -186,7 +188,7 @@ export class InputRules {
             const row: PlaceRule = rowAt(this.places, index);
             if (row.number === number) return row.calls;
         }
-        return new CallRule(false, false, false, "nothing says how a function that its result gets is called", false);
+        return new CallRule(false, false, false, "nothing says how a function that its result gets is called", false, false);
     }
 
     copied(): InputRules {
@@ -242,9 +244,12 @@ export class ExternalRules {
 
     parameter(slot: owned<uint32>): borrow<ParameterRule> { return rowAt(this.inputs.parameters, slot); }
 
-    // Some input takes only certain values, which a function type cannot say.
+    // A function type cannot state a value restriction or a transfer to another thread.
     limited(): boolean {
-        for (let slot: uint32 = 0; slot < this.parameterCount(); slot += 1) if (rowAt(this.inputs.parameters, slot).limited()) return true;
+        for (let slot: uint32 = 0; slot < this.parameterCount(); slot += 1) {
+            const rule = this.parameter(slot);
+            if (rule.limited() || rule.calls.foreign) return true;
+        }
         return false;
     }
 }

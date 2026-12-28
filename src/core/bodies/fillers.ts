@@ -4,11 +4,13 @@ import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 import { type Body, bodyRows, type BodyRows } from "./body.js";
 import { type InputRun, partSlots, resultOf } from "./inputs.js";
-import type { Operation, OperationRow } from "../operations/operation.js";
+import type { Operation, OperationId, OperationRow } from "../operations/operation.js";
 import type { Parts } from "../operations/parts.js";
-import { type Place, type PlaceId, type Step, TargetStep } from "../storage/place.js";
+import { type Place, type PlaceId, type PlaceRoot, type Step, type Taken, TargetStep } from "../storage/place.js";
 import { CaptureSlot, InputSlot, isTemporary, type Slot, type SlotId } from "../storage/slot.js";
-import { Borrow, Write } from "../operations/transfer.js";
+import type { ModuleConstantId } from "../storage/key.js";
+import { ClosureBuild, Widen } from "../operations/build.js";
+import { Borrow, Copy, Move, Write } from "../operations/transfer.js";
 
 const initial: uint32 = 0xffff_fffe;
 const several: uint32 = 0xffff_ffff;
@@ -141,4 +143,30 @@ export class Fillers {
         }
         places.append(at);
     }
+}
+
+function fromPlace(rows: BodyRows, place: PlaceId): PlaceRoot | null {
+    const row = rows.places.at(place);
+    if (row.steps.count === 1) return behind(rows, place);
+    if (row.steps.count !== 0) return null;
+    return row.root;
+}
+
+// Follow only whole values with a unique supplier. Leave constants and original slots for the caller to resolve.
+export function functionOrigin(rows: BodyRows, fillers: Fillers, value: Taken): Taken | ModuleConstantId | OperationId | null {
+    let at: Taken | ModuleConstantId | null = value;
+    for (let step: uint32 = 0; at !== null && step <= rows.slots.count(); step += 1) {
+        if (!is<Id<Slot>>(at)) return at;
+        const source = fillers.source(at);
+        if (source === null) return fillers.original(at) ? at : null;
+        const op = rows.operations.at(source).operation;
+        if (is<ClosureBuild>(op)) return source;
+        if (is<Write>(op)) at = op.value;
+        else if (is<Widen>(op)) at = op.value;
+        else if (is<Borrow>(op)) at = fromPlace(rows, op.place);
+        else if (is<Move>(op)) at = fromPlace(rows, op.place);
+        else if (is<Copy>(op)) at = fromPlace(rows, op.place);
+        else return null;
+    }
+    return null;
 }

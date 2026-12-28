@@ -1,4 +1,5 @@
-import { type InstanceId, InstanceKey } from "../../core/storage/key.js";
+import { type BodyId, type ClosureId, type InstanceId, InstanceKey } from "../../core/storage/key.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
 import { Id } from "../../base/identity/id.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { ThreadClaim } from "../../signatures/types/threads.js";
@@ -6,7 +7,7 @@ import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/c
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Span } from "../../source/span.js";
-import { instanceOwner } from "../../verify/places/demands.js";
+import { closureOwner, instanceOwner } from "../../verify/places/demands.js";
 import type { Threads } from "../../verify/obligations/threads.js";
 import type { Demand } from "../applications/demand.js";
 import { reliedMethods } from "../targets/reliances.js";
@@ -38,9 +39,9 @@ class Tie implements ImplicitlyCopyable {
 // The body must be able to run in any thread.
 class Want implements ImplicitlyCopyable {
     readonly site: Span;
-    readonly body: InstanceId;
+    readonly body: BodyId;
 
-    constructor(site: Span, body: InstanceId) {
+    constructor(site: Span, body: BodyId) {
         this.site = site;
         this.body = body;
     }
@@ -52,6 +53,7 @@ export class Bonds {
     private links: List<Link>;
     private ties: List<Tie>;
     private wants: List<Want>;
+    private captures: PairIndex;
     // The number of the claims that have been answered.
     claimed: uint32;
 
@@ -59,6 +61,7 @@ export class Bonds {
         this.links = createList<Link>();
         this.ties = createList<Tie>();
         this.wants = createList<Want>();
+        this.captures = new PairIndex();
         this.claimed = 0;
     }
 
@@ -81,10 +84,18 @@ export class Bonds {
         return true;
     }
 
+    captured(this: mut<Bonds>, arrow: ClosureId, position: uint32): void {
+        this.captures.insert(closureOwner(arrow).number, position, 0);
+    }
+
+    worker(this: mut<Bonds>, site: Span, body: BodyId): void {
+        appendRow(this.wants, new Want(site, body));
+    }
+
     private want(this: mut<Bonds>, headers: Headers, demand: mut<Demand>, site: Span, key: InstanceKey, reports: mut<Reports>): boolean {
         const body = this.target(headers, demand, key, reports);
         if (body === null) return false;
-        appendRow(this.wants, new Want(site, body));
+        this.worker(site, body);
         return true;
     }
 
@@ -95,7 +106,7 @@ export class Bonds {
             for (let i: uint32 = 0; i < methods.count(); i += 1) {
                 const body = demand.reserveDefinition(headers, methods.at(i), reports);
                 if (body === null) return false;
-                appendRow(this.wants, new Want(claim.site, body));
+                this.worker(claim.site, body);
             }
             return true;
         }
@@ -120,6 +131,9 @@ export class Bonds {
     }
 
     apply(threads: mut<Threads>): void {
+        for (let i: uint32 = 0; i < this.captures.count(); i += 1) {
+            threads.transferred(this.captures.leftAt(i), this.captures.rightAt(i));
+        }
         for (let i: uint32 = 0; i < rowCount(this.ties); i += 1) {
             const tie = rowAt(this.ties, i);
             threads.tie(instanceOwner(tie.body), tie.reason);

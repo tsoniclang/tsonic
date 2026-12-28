@@ -26,7 +26,7 @@ import { FeatureTest, KernelPlan } from "../rows/kernel-checks.js";
 import { Operands } from "../rows/operands.js";
 import type { Program } from "../rows/program.js";
 import { DeviceTypes, inspectChoices, nativeFeatures } from "./features.js";
-import { argument } from "./functions.js";
+import { argument } from "../rows/function-source.js";
 import { StorageInput, traceStorage, Visits } from "./storage.js";
 import { uniform } from "./uniformity.js";
 

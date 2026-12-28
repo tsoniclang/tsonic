@@ -92,7 +92,7 @@ export class Conformance {
                 if (values.get(pair.candidate, slot) === null || values.get(pair.required, slot) !== null
                     || types.bounds.shape(pair.required, slot) !== null
                     || types.bounds.plainBound(pair.required, slot)
-                    || types.bounds.transferBound(pair.required, slot) !== null || types.bounds.threadConstrained(pair.required, slot)
+                    || types.bounds.transferBound(pair.required, slot) !== null || types.bounds.threadBound(pair.required, slot, shareable)
                     || contracts.groupIndex(types.parameter(pair.required, slot)) !== null) continue;
                 if (!reports.report(Finding.plain(issueIMPL02, site, syntax.span(definitionName(syntax, definition))))) return false;
                 break;

@@ -29,6 +29,7 @@ import { direct, Facts, Pending } from "../applications/pending.js";
 import { Expansion } from "../applications/instantiate.js";
 import { checkRefused } from "../templates/remaining.js";
 import { Templates } from "../templates/templates.js";
+import { Workers } from "./workers.js";
 
 // The function, then its arrows in the order of their numbers.
 function deliver(bindings: Bindings, facts: Facts, target: Selected, code: owned<GroupCode>, rows: mut<ProgramRows>): void {
@@ -224,7 +225,9 @@ export class Bodies {
         if (!this.drain(headers, demand, rows.constants, reports)) return false;
         this.pending.published = demand.close();
         demand.publish(headers, rows);
-        return true;
+        if (reports.hasErrors()) return true;
+        let workers = new Workers(headers, this.bonds, reports);
+        return workers.prove(this.pending, rows, demand.bindings.syntax());
     }
 
     collect(this: mut<Bodies>, bindings: Bindings, headers: mut<Headers>, demand: mut<Demand>,
@@ -266,6 +269,7 @@ export class Bodies {
         const groups = new Groups(facts, effects);
         let demands = new Demands();
         let threads = new Threads();
+        this.bonds.apply(threads);
         for (let i: uint32 = 0; i < demand.count(); i += 1) {
             const open = this.pending.take(i);
             if (open === null) continue;
@@ -277,7 +281,6 @@ export class Bodies {
             deliver(bindings, facts, target, move(code), rows);
         }
         groups.convert(rows.constants, demands);
-        this.bonds.apply(threads);
         // Whether a cleanup method lets an error out can depend on a value of the evaluation, so only the program says it.
         const last = this.templates.sources.settled;
         for (let i: uint32 = 0; i < demand.count(); i += 1) if (last && !contained(demand, new Id<InstanceKey>(i), effects, reports)) return false;

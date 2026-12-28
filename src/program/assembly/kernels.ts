@@ -20,7 +20,8 @@ import type { BodyList } from "../rows/body-list.js";
 import type { Entry } from "../rows/boundary.js";
 import { type FixedFunction, KernelInstance, KernelLaunch, Kernels } from "../rows/kernels.js";
 import type { Program } from "../rows/program.js";
-import { argument, buildAt, calleeBody, collectCaptures, dynamicFunction, Functions, functionSource, KernelBody, KernelSource, KernelWork, separateHosts } from "./functions.js";
+import { argument, buildAt, functionSource } from "../rows/function-source.js";
+import { calleeBody, collectCaptures, dynamicFunction, Functions, KernelBody, KernelSource, KernelWork, separateHosts } from "./functions.js";
 
 function kernelInputs(program: Program): PairIndex {
     let inputs = new PairIndex();
@@ -94,7 +95,7 @@ class Demands {
     private require(this: mut<Demands>, here: KernelBody, work: mut<KernelWork>, value: Taken, seen: mut<PairIndex>,
         origin: Origin): boolean {
         const rows: borrow<BodyRows> = here.source.bodies.code(here.source.program, here.owner).body.rows;
-        const source = functionSource(here.source.program, rows, here.fillers, value);
+        const source = functionSource(here.source.program.rows, rows, here.fillers, value);
         if (is<Id<InstanceKey>>(source)) return true;
         if (is<Id<Slot>>(source)) {
             const role = rows.slots.at(source).role;

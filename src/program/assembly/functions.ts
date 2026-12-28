@@ -5,24 +5,24 @@ import { Graph } from "../../base/order/graph.js";
 import { Inputs } from "../../core/bodies/inputs.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import type { BodyRows } from "../../core/bodies/body.js";
-import { behind, filled, Fillers } from "../../core/bodies/fillers.js";
-import { ClosureBuild, Widen } from "../../core/operations/build.js";
+import { filled, Fillers } from "../../core/bodies/fillers.js";
+import { ClosureBuild } from "../../core/operations/build.js";
 import { bodyOfTarget, Call, externalOfTarget, ValueTarget } from "../../core/operations/call.js";
-import type { OperationId, OperationRow } from "../../core/operations/operation.js";
-import { Borrow, Copy, Move, Write } from "../../core/operations/transfer.js";
+import type { OperationRow } from "../../core/operations/operation.js";
 import { CallableConstant } from "../../core/storage/constant.js";
-import type { DeliveryKey, InstanceId, InstanceKey } from "../../core/storage/key.js";
+import type { DeliveryKey, InstanceKey } from "../../core/storage/key.js";
 import type { Origin } from "../../core/storage/origin.js";
-import type { PlaceId, Taken } from "../../core/storage/place.js";
+import type { Taken } from "../../core/storage/place.js";
 import type { Slot, SlotId } from "../../core/storage/slot.js";
 import { issueKERNEL03 } from "../../diagnostics/codes.js";
 import { chargePublication, chargeSpecialization } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type borrow, Error, is, type mut, type origins, type uint32 } from "../../platform/core.js";
+import { type borrow, is, type mut, type origins, type uint32 } from "../../platform/core.js";
 import { appendRow, rowAt, rowCount } from "../../platform/list.js";
 import { kindCallable } from "../../types/domains/domains.js";
+import { argument, buildAt, functionSource } from "../rows/function-source.js";
 import { BodyList, SlotSpace } from "../rows/body-list.js";
 import { FixedFunction, KernelBinding, KernelCapture, type KernelLaunch, type Kernels } from "../rows/kernels.js";
 import type { Entry } from "../rows/boundary.js";
@@ -78,50 +78,6 @@ export function calleeBody(bodies: BodyList, call: Call): uint32 | null {
     return is<Id<InstanceKey>>(target) ? bodies.instance(target) : bodies.closure(target);
 }
 
-export function argument(rows: BodyRows, call: Call, position: uint32): Taken {
-    return rows.taken.at(rows.pool.at(call.inputs, position));
-}
-
-// A function input or capture, a closure build or a named function. A field of a run-time object is not fixed.
-export type FunctionSource = SlotId | OperationId | InstanceId;
-
-function fromPlace(program: Program, rows: BodyRows, place: PlaceId): Taken | null {
-    const row = rows.places.at(place);
-    if (row.steps.count === 1) return behind(rows, place);
-    if (row.steps.count !== 0) return null;
-    const root = row.root;
-    return is<Id<Slot>>(root) ? root : program.rows.moduleConstants.at(root).value;
-}
-
-export function functionSource(program: Program, rows: BodyRows, fillers: Fillers, value: Taken): FunctionSource | null {
-    let at: Taken | null = value;
-    for (let step: uint32 = 0; at !== null && step <= rows.slots.count(); step += 1) {
-        if (!is<Id<Slot>>(at)) {
-            const constant = program.rows.constants.at(at);
-            if (!is<CallableConstant>(constant)) return null;
-            const target = constant.target;
-            return is<Id<InstanceKey>>(target) ? target : null;
-        }
-        const source = fillers.source(at);
-        if (source === null) return fillers.original(at) ? at : null;
-        const op = rows.operations.at(source).operation;
-        if (is<ClosureBuild>(op)) return source;
-        if (is<Write>(op)) at = op.value;
-        else if (is<Widen>(op)) at = op.value;
-        else if (is<Borrow>(op)) at = fromPlace(program, rows, op.place);
-        else if (is<Move>(op)) at = fromPlace(program, rows, op.place);
-        else if (is<Copy>(op)) at = fromPlace(program, rows, op.place);
-        else return null;
-    }
-    return null;
-}
-
-export function buildAt(rows: BodyRows, id: OperationId): ClosureBuild {
-    const operation = rows.operations.at(id).operation;
-    if (!is<ClosureBuild>(operation)) throw new Error("Expected the build of a kernel function");
-    return operation;
-}
-
 export function dynamicFunction(bindings: Bindings, origin: Origin, reports: mut<Reports>): void {
     reports.report(Finding.plain(issueKERNEL03, bindings.syntax().span(origin.node), null));
 }
@@ -160,7 +116,7 @@ export class Functions {
     resolve(this: mut<Functions>, here: KernelBody, work: mut<KernelWork>, value: Taken, site: Origin,
         depth: uint32): uint32 | null {
         const rows: borrow<BodyRows> = here.source.bodies.code(here.source.program, here.owner).body.rows;
-        const source = functionSource(here.source.program, rows, here.fillers, value);
+        const source = functionSource(here.source.program.rows, rows, here.fillers, value);
         if (is<Id<InstanceKey>>(source)) return this.intern(work.kernels, new FixedFunction(source.position, 0, source.position, null));
         if (is<Id<Slot>>(source)) {
             const fixed = work.kernels.fixed(here.environment, source);

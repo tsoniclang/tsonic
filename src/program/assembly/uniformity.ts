@@ -25,7 +25,7 @@ import { compareSpans, type Span } from "../../source/span.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { kindNominal, kindSlice } from "../../types/domains/domains.js";
-import { argument } from "./functions.js";
+import { argument } from "../rows/function-source.js";
 import type { Visits } from "./storage.js";
 
 // Each visit has an entry, a result and one node per slot. Each operation has

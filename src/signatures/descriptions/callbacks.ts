@@ -14,7 +14,7 @@ import { categoryHandle } from "../../source/facts.js";
 import type { Span } from "../../source/span.js";
 import { Routine } from "../../syntax/nodes/declaration.js";
 import { kindApplication, kindCallable, kindInterface, kindMutex, kindNominal, kindRecord, kindSelf, kindUnion, kindVariable,
-    kindWildcard, produces } from "../../types/domains/domains.js";
+    kindVoid, kindWildcard, produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { ResultMode } from "../../types/rows/origins.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
@@ -287,8 +287,30 @@ export function carriesWork(bindings: Bindings, headers: Headers, result: TypeId
     return search.resultWork(headers, bindings, result, site, reports);
 }
 
+// The declaration fixes what crosses. Program search proves which bodies and captures actually cross.
+function foreignRefusal(bindings: Bindings, headers: Headers, value: Value, reports: mut<Reports>): string | null {
+    const types = headers.types();
+    const signature = value.type;
+    if (!value.access.value() || !types.kind(signature).same(kindCallable)) {
+        return "a call on another thread requires an owned function as the input itself";
+    }
+    for (let i: uint32 = 0; i < types.parameterCount(signature); i += 1) {
+        if (!types.parameterAccess(signature, i).owned()
+            || !headers.sendable(bindings.syntax(), types.parameterType(signature, i), reports, value.site)) {
+            return "a function called on another thread requires owned Sendable inputs";
+        }
+    }
+    const result = types.resultType(signature);
+    if (!types.resultBinding(signature).access.value()
+        || (!types.kind(result).same(kindVoid) && !headers.sendable(bindings.syntax(), result, reports, value.site))) {
+        return "a function called on another thread requires an owned Sendable result or void";
+    }
+    return null;
+}
+
 // Why the operation cannot get the functions that it can get through an input with this type, or null.
 export function refusedInput(bindings: Bindings, headers: Headers, value: Value, rule: CallRule, reports: mut<Reports>): string | null {
+    if (rule.foreign) return foreignRefusal(bindings, headers, value, reports);
     let search = new Search();
     return search.input(headers, bindings, value, reports) ? search.answer.refusal(rule) : null;
 }
@@ -335,7 +357,7 @@ class Check {
         if (!search.input(headers, bindings, value, reports)) return false;
         if (!fits(headers.types(), value, rule, search.answer)
             && !reports.report(Finding.plain(issueEXTERNAL02, value.site, this.site))) return false;
-        this.reason = this.reason ?? search.answer.refusal(rule);
+        this.reason = this.reason ?? (rule.foreign ? foreignRefusal(bindings, headers, value, reports) : search.answer.refusal(rule));
         return true;
     }
 

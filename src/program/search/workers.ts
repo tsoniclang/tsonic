@@ -1,0 +1,266 @@
+// Part 9 §6. Prove the actual operation at each transfer before thread obligations are solved.
+import { Id } from "../../base/identity/id.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
+import { Graph } from "../../base/order/graph.js";
+import type { BodyRows } from "../../core/bodies/body.js";
+import { Fillers } from "../../core/bodies/fillers.js";
+import { ClosureBuild } from "../../core/operations/build.js";
+import { bodyOfTarget, Call, externalOfTarget } from "../../core/operations/call.js";
+import type { OperationId, OperationRow } from "../../core/operations/operation.js";
+import { CallableConstant, type Constant } from "../../core/storage/constant.js";
+import type { DeliveryKey, ExternalKey, InstanceKey } from "../../core/storage/key.js";
+import type { Taken } from "../../core/storage/place.js";
+import { CaptureSlot, InputSlot, type Slot } from "../../core/storage/slot.js";
+import { issueSEND01 } from "../../diagnostics/codes.js";
+import { chargePublication } from "../../diagnostics/dimensions.js";
+import { Finding } from "../../diagnostics/finding.js";
+import type { Reports } from "../../diagnostics/reports.js";
+import { sendable } from "../../names/declarations/standard.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
+import type { Headers } from "../../signatures/contracts/completed.js";
+import { ThreadClaim } from "../../signatures/types/threads.js";
+import type { Span } from "../../source/span.js";
+import type { Syntax } from "../../syntax/tree/tree.js";
+import { kindCallable, kindVoid } from "../../types/domains/domains.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
+import type { Pending } from "../applications/pending.js";
+import type { Entry } from "../rows/boundary.js";
+import { argument, buildAt, functionSource } from "../rows/function-source.js";
+import type { ProgramRows } from "../rows/program.js";
+import type { Bonds } from "../templates/bonds.js";
+
+// An instance and the position of the body inside it. The function itself is at zero.
+class Owner implements ImplicitlyCopyable {
+    readonly group: uint32;
+    readonly position: uint32;
+
+    constructor(group: uint32, position: uint32) {
+        this.group = group;
+        this.position = position;
+    }
+}
+
+class Site implements ImplicitlyCopyable {
+    readonly owner: Owner;
+    readonly operation: OperationId;
+
+    constructor(owner: Owner, operation: OperationId) {
+        this.owner = owner;
+        this.operation = operation;
+    }
+}
+
+class Supply implements ImplicitlyCopyable {
+    readonly owner: Owner;
+    readonly value: Taken;
+    readonly transfer: Span;
+
+    constructor(owner: Owner, value: Taken, transfer: Span) {
+        this.owner = owner;
+        this.value = value;
+        this.transfer = transfer;
+    }
+}
+
+function code(pending: Pending, owner: Owner): borrow<BodyRows, pending> {
+    const group = rowAt(pending.groups, owner.group);
+    if (group === null) throw new Error("Missing a published caller");
+    return rowAt(group.bodies, owner.position).rows;
+}
+
+// An exported routine or one called through a value or an interface can have callers outside the direct edges.
+class Callers {
+    unknown: PairIndex;
+    incoming: Graph;
+    sites: List<Site>;
+    builds: PairIndex;
+
+    constructor(rows: ProgramRows, count: uint32) {
+        this.incoming = new Graph(count);
+        this.sites = createList<Site>();
+        this.builds = new PairIndex();
+        this.unknown = new PairIndex();
+        for (let i: uint32 = 0; i < rows.entries.count(); i += 1) {
+            this.unknown.insert(rows.entries.at(new Id<Entry>(i)).instance.position, 0, 0);
+        }
+        for (let i: uint32 = 0; i < rows.deliveries.count(); i += 1) {
+            const methods = rows.deliveries.at(new Id<DeliveryKey>(i)).functions;
+            for (let j: uint32 = 0; j < methods.count; j += 1) this.unknown.insert(rows.pool.at(methods, j).position, 0, 0);
+        }
+        for (let i: uint32 = 0; i < rows.constants.count(); i += 1) {
+            const value = rows.constants.at(new Id<Constant>(i));
+            if (!is<CallableConstant>(value)) continue;
+            const target = value.target;
+            if (is<Id<InstanceKey>>(target)) this.unknown.insert(target.position, 0, 0);
+        }
+    }
+
+    add(this: mut<Callers>, site: Site, target: uint32): void {
+        this.incoming.connect(target, rowCount(this.sites));
+        appendRow(this.sites, site);
+    }
+
+    build(this: mut<Callers>, site: Site, action: ClosureBuild): void {
+        this.builds.insert(action.body.position, 0, rowCount(this.sites));
+        appendRow(this.sites, site);
+    }
+}
+
+// One work list for the closed program. Each forwarded input needs every incoming value, even in a recursive group.
+export class Workers {
+    private headers: mut<Headers, headers>;
+    private bonds: mut<Bonds, bonds>;
+    private reports: mut<Reports, reports>;
+    private supplies: List<Supply>;
+    private inputs: PairIndex;
+    private arrows: PairIndex;
+    private functions: PairIndex;
+
+    constructor(headers: mut<Headers>, bonds: mut<Bonds>, reports: mut<Reports>) {
+        this.headers = headers;
+        this.bonds = bonds;
+        this.reports = reports;
+        this.supplies = createList<Supply>();
+        this.inputs = new PairIndex();
+        this.arrows = new PairIndex();
+        this.functions = new PairIndex();
+    }
+
+    private refuse(this: mut<Workers>, transfer: Span, related: Span | null): boolean {
+        this.reports.report(Finding.plain(issueSEND01, transfer, related));
+        return false;
+    }
+
+    // Admission has checked the modes and the type bounds. Ask for the methods and releases of the closed types.
+    private signature(this: mut<Workers>, type: TypeId, site: Span): void {
+        const count = this.headers.types().parameterCount(type);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const input = this.headers.types().parameterType(type, i);
+            appendRow(this.headers.claims, new ThreadClaim(site, input, sendable));
+        }
+        const result = this.headers.types().resultType(type);
+        if (!this.headers.types().kind(result).same(kindVoid)) appendRow(this.headers.claims, new ThreadClaim(site, result, sendable));
+    }
+
+    private index(this: mut<Workers>, pending: Pending, rows: ProgramRows, syntax: Syntax, callers: mut<Callers>): boolean {
+        for (let i: uint32 = 0; i < pending.published; i += 1) {
+            const group = rowAt(pending.groups, i);
+            if (group === null) continue;
+            for (let j: uint32 = 0; j < rowCount(group.bodies); j += 1) {
+                const owner = new Owner(i, j);
+                const body: borrow<BodyRows> = rowAt(group.bodies, j).rows;
+                if (body.operations.count() === 0) continue;
+                const first = body.operations.at(new Id<OperationRow>(0)).origin;
+                if (!this.reports.admitWork(chargePublication, body.operations.count(), syntax.span(first.node))) return false;
+                for (let k: uint32 = 0; k < body.operations.count(); k += 1) {
+                    const id = new Id<OperationRow>(k);
+                    const row = body.operations.at(id);
+                    const op = row.operation;
+                    if (is<ClosureBuild>(op)) callers.build(new Site(owner, id), op);
+                    if (!is<Call>(op)) continue;
+                    const target = bodyOfTarget(op.target);
+                    if (is<Id<InstanceKey>>(target)) callers.add(new Site(owner, id), target.position);
+                    const native = externalOfTarget(op.target);
+                    if (native === null) continue;
+                    const external = rows.externals.at(native);
+                    for (let n: uint32 = 0; n < op.inputs.count; n += 1) {
+                        if (!external.rules.input(n).calls.foreign) continue;
+                        const site = syntax.span(row.origin.node);
+                        const type = rows.inputs.at(rows.pool.at(external.signature.inputs, n)).type;
+                        this.signature(type, site);
+                        appendRow(this.supplies, new Supply(owner, argument(body, op, n), site));
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    private forward(this: mut<Workers>, pending: Pending, callers: Callers, supply: Supply, position: uint32): boolean {
+        const owner = supply.owner;
+        const group = owner.group;
+        if (owner.position !== 0 || callers.unknown.lookup(group, 0) !== null || callers.incoming.first(group) === 0) {
+            return this.refuse(supply.transfer, null);
+        }
+        if (this.inputs.insert(group, position, 0) !== null) return true;
+        for (let edge = callers.incoming.first(group); edge !== 0; edge = callers.incoming.next(edge)) {
+            const site: Site = rowAt(callers.sites, callers.incoming.target(edge));
+            const body = code(pending, site.owner);
+            const op = body.operations.at(site.operation).operation;
+            if (!is<Call>(op)) throw new Error("Expected the supplying call");
+            appendRow(this.supplies, new Supply(site.owner, argument(body, op, position), supply.transfer));
+        }
+        return true;
+    }
+
+    private captured(this: mut<Workers>, pending: Pending, callers: Callers, supply: Supply, position: uint32): boolean {
+        if (supply.owner.position === 0) return this.refuse(supply.transfer, null);
+        const arrow = pending.firsts.at(supply.owner.group) + supply.owner.position - 1;
+        const index = callers.builds.lookup(arrow, 0);
+        if (index === null) return this.refuse(supply.transfer, null);
+        const site: Site = rowAt(callers.sites, index);
+        const body = code(pending, site.owner);
+        const build = buildAt(body, site.operation);
+        const capture = body.captures.at(body.pool.at(build.captures, position));
+        if (!body.slots.at(capture.value).content.owned()) return this.refuse(supply.transfer, null);
+        appendRow(this.supplies, new Supply(site.owner, capture.value, supply.transfer));
+        return true;
+    }
+
+    private closure(this: mut<Workers>, syntax: Syntax, supply: Supply, body: BodyRows, build: ClosureBuild): boolean {
+        if (this.arrows.insert(build.body.position, 0, 0) !== null) return true;
+        this.bonds.worker(supply.transfer, build.body);
+        for (let i: uint32 = 0; i < build.captures.count; i += 1) {
+            const capture = body.captures.at(body.pool.at(build.captures, i));
+            const site = syntax.span(capture.use.node);
+            const slot = body.slots.at(capture.value);
+            if (!slot.content.owned()) return this.refuse(supply.transfer, site);
+            if (this.headers.types().kind(slot.type).same(kindCallable)) {
+                this.bonds.captured(build.body, i);
+                appendRow(this.supplies, new Supply(supply.owner, capture.value, supply.transfer));
+                continue;
+            }
+            if (!this.headers.sendable(syntax, slot.type, this.reports, site)) return this.refuse(supply.transfer, site);
+            appendRow(this.headers.claims, new ThreadClaim(site, slot.type, sendable));
+        }
+        return true;
+    }
+
+    private check(this: mut<Workers>, pending: Pending, rows: ProgramRows, syntax: Syntax, callers: Callers, supply: Supply): boolean {
+        const body = code(pending, supply.owner);
+        if (!this.reports.admitWork(chargePublication, 1 + body.operations.count() + body.slots.count(), supply.transfer)) return false;
+        const fillers = new Fillers(body);
+        const source = functionSource(rows, body, fillers, supply.value);
+        if (is<Id<InstanceKey>>(source)) {
+            if (this.functions.insert(source.position, 0, 0) === null) this.bonds.worker(supply.transfer, source);
+            return true;
+        }
+        if (is<Id<OperationRow>>(source)) return this.closure(syntax, supply, body, buildAt(body, source));
+        if (is<Id<Slot>>(source)) {
+            const role = body.slots.at(source).role;
+            if (is<InputSlot>(role) && !rows.runtimeSource(new Id<InstanceKey>(supply.owner.group))) {
+                return this.forward(pending, callers, supply, role.position);
+            }
+            if (is<CaptureSlot>(role)) return this.captured(pending, callers, supply, role.position);
+        }
+        return this.refuse(supply.transfer, null);
+    }
+
+    prove(this: mut<Workers>, pending: Pending, rows: ProgramRows, syntax: Syntax): boolean {
+        for (let i: uint32 = 0; i < rows.externals.count(); i += 1) {
+            const external = rows.externals.at(new Id<ExternalKey>(i));
+            for (let j: uint32 = 0; j < external.rules.parameterCount(); j += 1) {
+                if (!external.rules.parameter(j).calls.foreign) continue;
+                let callers = new Callers(rows, pending.published);
+                if (!this.index(pending, rows, syntax, callers)) return false;
+                for (let n: uint32 = 0; n < rowCount(this.supplies); n += 1) {
+                    const supply: Supply = rowAt(this.supplies, n);
+                    if (!this.check(pending, rows, syntax, callers, supply)) return false;
+                }
+                return true;
+            }
+        }
+        return true;
+    }
+}

@@ -148,16 +148,21 @@ class Stated {
     }
 
     // Without a statement the functions of the input can be called at any time and on every thread.
-    called(): CallRule {
+    called(input: boolean): CallRule {
         const calls = this.calls;
         const accepts = this.accepts;
-        if (calls !== null && !calls.during && !calls.later) return new CallRule(true, false, false, null, false);
+        if (calls !== null && !calls.during && !calls.later) return new CallRule(true, false, false, null, false, false);
         const stated = calls !== null || accepts !== null;
-        if (calls === null) return new CallRule(stated, false, false, "nothing says when and where it calls a function that it gets: calls is missing", false);
-        if (calls.foreign) return new CallRule(true, calls.later, calls.overlapping, "a function that is called on another thread is not supported yet", false);
-        if (accepts !== null && accepts.kernel) return new CallRule(true, false, false, null, true);
+        if (calls === null) return new CallRule(stated, false, false, "nothing says when and where it calls a function that it gets: calls is missing", false, false);
+        if (calls.foreign) {
+            const native = accepts !== null && accepts.errors && !accepts.passes && !accepts.kernel;
+            const allowed = input && native && !calls.repeated && !calls.overlapping;
+            const reason = allowed ? null : "a call on another thread requires a single owned input with native failure handling";
+            return new CallRule(true, calls.later, calls.overlapping, reason, false, allowed);
+        }
+        if (accepts !== null && accepts.kernel) return new CallRule(true, false, false, null, true, false);
         const errors = accepts !== null && accepts.errors;
-        return new CallRule(true, calls.later, calls.overlapping, errors ? null : "a function that must not fail is not supported yet", false);
+        return new CallRule(true, calls.later, calls.overlapping, errors ? null : "a function that must not fail is not supported yet", false, false);
     }
 }
 
@@ -278,7 +283,7 @@ function rule(types: Types, input: Input, stated: owned<Stated>): ParameterRule 
     if (!input.fails && writes.error.changes()) return null;
     const retained = access.owned() && (stated.keeps ?? true) && (stated.accepts === null || !stated.accepts.kernel);
     const condition = stated.requires === null ? null : stated.requires.condition;
-    const called = stated.called();
+    const called = stated.called(true);
     const every = rowCount(stated.values) === 0;
     const empty = createList<AllowedValue>();
     const values = move(stated.values);
@@ -316,7 +321,7 @@ function placeRules(item: Item, reports: mut<Reports>, site: Span): List<PlaceRu
             reports.report(Finding.plain(issueEXTERNAL02, site, null));
             return null;
         }
-        appendRow(rules, new PlaceRule(row.position, stated.called()));
+        appendRow(rules, new PlaceRule(row.position, stated.called(false)));
     }
     return move(rules);
 }

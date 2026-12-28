@@ -24,6 +24,8 @@ import { Application, type ConstructorUse } from "../inputs/kinds.js";
 function permitsThread(bounds: ThreadBounds, bound: Variable, claim: ThreadClaim,
     claims: mut<List<ThreadClaim>>, reports: mut<Reports>): boolean {
     if (!bounds.types.bounds.threadBound(bound.declaration, bound.position, claim.capability)) return true;
+    // No result travels for void. A use in a value position is checked separately.
+    if (claim.capability.send && bounds.types.kind(claim.type).same(kindVoid)) return true;
     if (!bounds.supports(claim, reports)) return false;
     appendRow(claims, claim);
     return true;
@@ -130,17 +132,18 @@ export class Applications {
             for (let slot = application.first(); slot < count; slot += 1) {
                 const transfer = types.bounds.transferBound(owner, slot);
                 const group = claims.groupIndex(types.parameter(owner, slot));
-                if (transfer === null && group === null && !types.bounds.plainBound(owner, slot)
-                    && !types.bounds.threadConstrained(owner, slot)) continue;
+                const needsValue = transfer !== null || group !== null || types.bounds.plainBound(owner, slot)
+                    || types.bounds.threadBound(owner, slot, shareable);
+                if (!needsValue && !types.bounds.threadBound(owner, slot, sendable)) continue;
                 const binder = syntax.child(parameters, slot);
                 const site = syntax.span(application.site(syntax, slot));
                 const actual = actuals.at(slot);
                 if (types.kind(actual).same(kindWildcard)) continue;
-                if (types.kind(actual).same(kindVariable)) formation.substitutions.requirements().value(types, actual, inputPosition, reports, site);
+                if (needsValue && types.kind(actual).same(kindVariable)) formation.substitutions.requirements().value(types, actual, inputPosition, reports, site);
                 const bounds = new ThreadBounds(syntax, types, formation.annotations);
                 const input = new ThreadInput(actual, site);
                 const parameter = new Variable(owner, slot, false);
-                if (types.kind(actual).same(kindVoid) || !permitsValue(types, parameter, actual, reports, site)
+                if ((needsValue && types.kind(actual).same(kindVoid)) || !permitsValue(types, parameter, actual, reports, site)
                     || !permitsThreads(bounds, parameter, input, this.found, reports)) {
                     if (reports.stopped() || !reports.report(Finding.plain(issueBOUND01, site, syntax.span(binder)))) return false;
                     continue;
