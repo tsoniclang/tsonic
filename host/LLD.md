@@ -11,7 +11,7 @@ before writing output. An unrestricted library may omit this setting.
 Ticket operations and the two failure intrinsics are independent of the
 producer and usable from any thread. Keep this fact in the generator
 configuration. The foreign projection copies each binding's thread into
-its rules. It never infers a restriction from a module or operation name.
+its native attribute. It never infers a restriction from a module or operation name.
 The service selection owns the correspondence to its checked contracts.
 Exercise both restrictions, including a call through an installed reader
 from a worker which must be refused before linking.
@@ -83,7 +83,7 @@ Direct optional scalars use one fixed span for the checked tag, maximum payload 
 A fresh file can cross only through an explicitly declared same-process transfer. Preserve close-on-exec. Check the fixed transfer record before accepting it. The original owner closes on every path until the handoff. The receiving guard then closes on failed adoption or passes sole responsibility to the adopted owner. No replay or second close. A borrowed descriptor carries a call-lifetime lease and never creates another owner. Ordinary service resources keep their typed slot and turn until retirement. Never infer transfer from an integer field. Between a successful status and adoption by the consumer only stop (failure.damaged) may leave, never an ordinary error.
 ## Package and archive isolation
 
-Stage one package per selected library and version. The generated source and rules serve all configured consumers. Preserve the selected module paths under src. Keep only target-specific numeric bit conversion in the target's own input. The owning provider prefix and package name are ordinary supplied configuration. Archive locations are package-relative and one per system. Keep their construction in one place.
+Stage one package per selected library and version. The generated source carries native attributes for all configured consumers. Preserve the selected module paths under src. Keep only target-specific numeric bit conversion in the target's own input. The owning provider prefix and package name are ordinary supplied configuration. Archive locations are package-relative and one per system. Keep their construction in one place.
 
 Keep the archive’s externally defined symbols to the checked public entry set for this package version. Partial-link its Rust objects together first, including the runtime and its standard library. Localize every other definition inside that unit before archiving. For ELF use a relocatable link and the object tool’s keep-global-symbols list. For Mach-O use a relocatable link and localize private definitions using the exact prefixed export list. Check the resulting definitions against the list and refuse a missing, additional or duplicate symbol. Check that unresolved Rust implementation symbols cannot bind to another archive. Leave actual operating system imports external. Never send a Rust allocation to a different archive for release. A ticket belongs to the matching package and version.
 

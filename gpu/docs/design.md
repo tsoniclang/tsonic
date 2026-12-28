@@ -95,7 +95,7 @@ Use one validation path for the resulting and explicit grids.
 declares `accepts: kernel` and `calls: [during, repeated]`. The writer
 can reconstruct each extent by multiplying the two validated axes.
 Use the checked `gpu.launch` fact for that bodyless declaration.
-Use `gpu.at` on the device value At in `device.rules.json`. Keep all
+Use `gpu.at` on the device value At in `common/src/gpu/device.ts`. Keep all
 existing device roles on members and validate the nominal identities.
 Every library can declare these roles. The two triple fields of Grid
 and the three unsigned coordinates of Triple are ordinary immutable
@@ -198,7 +198,7 @@ permitted. See the memory, ordering and test cases below.
 ### 3.1 Shared host modules and device requests
 
 Use one implementation in common/src/gpu. Move shape, launch, device and
-native with the declarations and rules that give At and run their checked
+native with the attributed declarations that give At and run their checked
 roles. Leave the numeric formats and algorithm implementations at the
 package surface. Pin common at the same version as the SIMD package.
 No package path chooses a launch, an intrinsic or a layout.

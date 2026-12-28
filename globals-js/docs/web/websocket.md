@@ -95,12 +95,12 @@ and end on return or failure. Other registrations end at removal or
 through the close cleanup, including listeners never called. A listener
 detaching itself retains its captures until it returns.
 
-**JavaScript implementation.** `websocket.mjs` calls the standard global
+**JavaScript implementation.** `websocket/host.js` calls the standard global
 `WebSocket` only inside the wrapper. It sets binary message handling so binary
 frames are copied to bytes and returns one native removal token per listener.
 The token is passed through the internal `src/subscriptions/handle.ts` handle so
 every listener returns the shared pure Tsonic `EventSubscription`.
-`websocket.rules.json` states retained callbacks are owned, called later,
+The reader uses `websocket/host.d.ts`. Retained callbacks are owned and called later,
 repeatedly, possibly never after an error, on the program thread, serialized
 and with native uncaught error handling. Tsonic checks the ready state immediately before sending.
 The program thread cannot dispatch an event between that check and

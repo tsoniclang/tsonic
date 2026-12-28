@@ -32,7 +32,7 @@ For a public service with an internal handle, the factory owns validation, resou
 
 ## Package identity
 
-Each provider has one tsonic.json with its colon prefix, targets csharp, rust and mojo, and one internal list. Each module has one ets source and at most one rules file. Use ordinary resolution under parts 13, 14 and 16. Reject duplicates, dangling imports and public access to internal names. A binding available on just one platform belongs to its private single-target package. Normalize a directory page and parallel lists at the typed binding before handing records to the common filesystem logic. Keep the same checked signature, effects, origins, threading and failure contract on every target.
+Each provider has one tsonic.json with its colon prefix, targets csharp, rust and mojo, and one internal list. Each selected module has one source with its [native contracts](LLD-language-inputs.md#native-contracts-on-declarations) on declarations. Use ordinary resolution under parts 13, 14 and 16. Reject duplicates, dangling imports and public access to internal names. A binding available on just one platform belongs to its private single-target package. Normalize a directory page and parallel lists at the typed binding before handing records to the common filesystem logic. Keep the same checked signature, effects, origins, threading and failure contract on every target.
 
 For migration compare each relative path as bytes across three pinned release trees per provider. Record equal, different, absent and excluded paths separately. Check all 331 equal sources (38,103 lines) and 86 equal rules. Import each equal source and rule once, except dedicated TLS and HTTPS modules. Do not import target-specific source, native code or generated files. Check the destination against each input before edits. Review each difference individually. Record the import revision so this one-time comparison does not constrain later development. Keep publication disabled through the transition.
 
@@ -1136,14 +1136,14 @@ on both sides of delivery and failed registration.
 
 #### Task entry on the common executor
 
-Keep both suspend overloads and background with their checked rules
+Keep both suspend overloads and background with their checked attributes
 in tasks/subscription. Every common:tasks entry re-exports them.
 On Rust and Mojo re-export microtask and uncaught from executor/loop.
 They enqueue an owned action or offer the original error on this
 executor. Even a synchronous main calling only microtask needs the
 loop to drain it. Select the exact operations by the executor binding.
 Declare microtask and uncaught directly in tasks.ts for JavaScript
-and C#. Put their rules beside them. A re-export in the default file
+and C#. Put the contract on each declaration. A re-export in the default file
 would require all targets to use that exact declaration under part 13 §4.
 Do not expose loop internals through the public entry. Check a lone
 microtask, a thrown callback and the subscription cases on both paths.
@@ -1208,8 +1208,7 @@ Node import for a direct call. A missing host shape goes in a JavaScript
 module beside its matching declaration. Each module page lists both
 files. A root module uses its subject's host.js. A private file uses
 its own name followed by -host.js. Import the relative path with the
-extension. No companion search, ambient declaration or rule file
-selects these calls. Retire the old paths in the same change.
+extension. Only the explicit import selects these calls. Retire the old paths in the same change.
 
 Keep policy, public signatures, iteration and cleanup in Tsonic.
 The host owns opaque identities, dynamic option shapes and the original
@@ -1275,8 +1274,7 @@ until the caller takes it. The caller cannot advance the producer
 while an item is outstanding. At cancellation settle the current call,
 release the callback and stop the producer, including its loop cleanup.
 Do not add an iterator type to the declaration reader. Use the same
-byte stream operations in fetch and in streams. No implicit companion
-or rules file selects an iterator.
+byte stream operations in fetch and in streams. Only explicit bindings select an iterator.
 
 Close starts synchronously. The generator cannot suspend on the
 closing edge (language LLD 09, Closing twice). Detach the iterator

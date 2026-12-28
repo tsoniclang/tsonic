@@ -4,7 +4,7 @@
 
 [Storage and addresses](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/30-memory.md)
 defines the two constructors, the element bound and the conditions on use.
-Keep the public signatures and conditions in src/index.ts and src/index.rules.json.
+Keep the public signatures and conditions on the declarations in `src/index.ts`.
 Only Plain elements are admitted. The caller must write every element before
 reading, copying, exposing or relocating unwritten storage. An empty list or
 fixed array is valid. A failed fill must release the allocation without
@@ -14,8 +14,8 @@ visiting unwritten elements.
 
 The public unfilled<T>(count) calls common:memory.listMemory<T>(count).
 The public unfilledArray<T,N>() calls common:memory.arrayMemory<T,N>().
-Declare only these two bindings in common/src/memory.ts and their facts in
-memory.rules.json beside it. Both execute on the calling thread, retain
+Declare only these two bindings and their native attributes in
+`common/src/memory.ts`. Both execute on the calling thread, retain
 nothing and invoke no callbacks. A list construction can fail. Fixed
 construction has the failure contract of an ordinary fixed array.
 

@@ -58,8 +58,7 @@ operand directly to zero, never negate a signed minimum.
 
 Under part 16 §5 and part 29 the public index re-exports Vector and
 Mask from `common:simd`. The same definitions serve the whole-number
-functions. The six obligations follow the methods to
-`common/src/simd.rules.json`. Declare the packed type and the five
+functions. The native attributes state all six obligations. Declare the packed type and the five
 operations once in `common/src/simd.ts` alongside the consumers. They
 have no separate platform contract or system implementation. The compiler checks the
 same declaration facts and closed signature for any library. No writer

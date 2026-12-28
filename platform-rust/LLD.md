@@ -1092,7 +1092,7 @@ Use ordinary imports from libc in each calling module under parts 13,
 14 and 16. Select the installed function and its types together. Keep
 the call in unsafe when it has a residual condition. The caller answers
 for that thread, storage, count, lifetime and all documented conditions.
-Do not attach a local declaration or a rules file to an installed name.
+Do not attach a second declaration or contract to an installed name.
 One Rust operation can run on any thread. Transfer, sharing and lifetime
 checks on the actual arguments and results still apply.
 
@@ -1220,6 +1220,6 @@ and memory checks on a real Mac remain open.
 
 ## Thread operations
 
-`src/threads.ts` and its rules provide the dedicated handle, start and
+The attributed declarations in `src/threads.ts` provide the dedicated handle, start and
 join declared in the [shared contract](../common/LLD-tasks.md#writer-contract).
 Applications use [`common:threads`](../common/README.md#running-work-on-another-thread). The writer uses Rust's thread builder for each dedicated start. A pooled job runs on the executor worker pool.

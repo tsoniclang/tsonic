@@ -93,8 +93,8 @@ export function workerData(): string | uint8[] | null;
 
 ### JavaScript implementation
 
-The JavaScript adapter is `src/worker_threads/platform.ts` with a native
-file and rules beside it. The public module imports these functions.
+The JavaScript adapter is `src/worker_threads/platform.ts` with an explicit
+import of `platform-host.js` described by `platform-host.d.ts`. The public module imports these functions.
 Pin the public wrappers, worker options and records on the other target.
 Keep the private handle declarations with their provider. Use `argv()[1]`
 for a test that launches another invocation of the same entry. The V8

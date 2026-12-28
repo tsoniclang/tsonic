@@ -34,7 +34,7 @@ and multiple ready ports in input order.
 ## 9. Declaring the I/O roles
 
 Use ordinary declarations with runtime keys on the type and operations
-in `src/io.rules.json`. Every library may declare these roles. Check
+on the declarations in `src/io.ts`. Every library may declare these roles. Check
 the complete nominal types, modes and effects with the same rules.
 A spelling, path, package or prefix never selects an operation.
 

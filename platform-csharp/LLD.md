@@ -519,6 +519,6 @@ is required. See common LLD-crypto §6 for the lock and drop rules.
 
 ## Thread operations
 
-`src/threads.ts` and its rules provide the dedicated handle, start and
+The attributed declarations in `src/threads.ts` provide the dedicated handle, start and
 join declared in the [shared contract](../common/LLD-tasks.md#writer-contract).
 Applications use [`common:threads`](../common/README.md#running-work-on-another-thread). The writer uses a new `System.Threading.Thread` for each dedicated start. A pooled job runs on the executor worker pool.

@@ -65,3 +65,25 @@ Native reader omissions are diagnosed at the import or use. Do not replace
 missing evidence with handwritten effect promises or new unsafe calls.
 Check the batch with the shared compiler. Execution on each target requires
 its reader and support for characters in its writer.
+
+## Native contracts on declarations
+
+Apply part 14 §4 to every library, including the sources made by the
+host generator. Supply each authored fact once with `attr(native(...))`
+on the declaration. Select a class member by name and signature where
+needed. Put input facts under the parameter name and keep the position
+of every byte count. State transfer capabilities on the class.
+For example, `idle` has the role `loop.idle`, runs on the program thread,
+can fail and cannot reenter.
+
+A bodyless operation needs a checked role, a resolved binding, an archive
+symbol or a reader that knows the native item. Shared signatures replaced
+on all targets must agree with each selected implementation. An imported
+JavaScript module keeps its ordinary declaration input. Never infer an
+operation from a nearby file. Keep the independent inventory of required
+platform capabilities separate from the declarations that provide them.
+
+Generate one source module per wire group. Apply the same thread,
+retention, failure and span checks to installed code and generated
+clients. Stage and check the source bytes directly. Do not inject extra
+facts during a test or restore missing metadata when packaging.

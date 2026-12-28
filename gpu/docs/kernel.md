@@ -49,8 +49,8 @@ CDNA3 and CDNA4.
 
 ## Reading and writing
 
-`src/device.ts` declares positions, access and synchronization, with
-`src/device.rules.json` giving the role of each device operation. The
+`common/src/gpu/device.ts` declares positions, access and synchronization.
+Its native attributes give each device operation its role. The
 compiler checks uses of the same buffer and the launch compares captured
 views before submission. A buffer argument to a device operation reaches
 Mojo as `View[T]`, a pointer to the allocation in global device memory

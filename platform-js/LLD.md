@@ -43,7 +43,7 @@ the slice conversion and compare the outputs outside the measured calls.
 
 ## Thread operations
 
-`src/threads.ts` and its rules provide the dedicated handle, start and
+The attributed declarations in `src/threads.ts` provide the dedicated handle, start and
 join declared in the [shared contract](../common/LLD-tasks.md#writer-contract).
 Applications use [`common:threads`](../common/README.md#running-work-on-another-thread). JavaScript accepts the declarations. The writer refuses a reachable spawn, join or pooled handoff at selection.
 

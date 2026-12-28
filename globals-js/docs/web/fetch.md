@@ -332,10 +332,9 @@ decoded representation of a clone, including zero bytes, once. Leave the
 original readable. Use the platform hash implementation. A mismatch fails
 before the response escapes.
 
-**JavaScript implementation.** `fetch.mjs` implements the native operations
-using the platform globals and `fetch/platform.mjs`. The explicit host declaration
-describes `nativeFetch` only. The bridges under `fetch/` re-export their
-own operations from `fetch.mjs`. Each has a matching rules file.
+**JavaScript implementation.** `fetch/host.js` uses the platform globals.
+The reader takes `nativeFetch` from `fetch/host.d.ts`. The bridges under
+`fetch/` name their own host modules with explicit imports.
 
 | Module under `src/fetch` | Responsibility |
 | --- | --- |

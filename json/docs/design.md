@@ -58,7 +58,7 @@ and their companions.
 
 A file has at most 600 lines, preferably 500. A folder has at most 20
 units, preferably 15. Count a file and companions such as `x.ts`,
-`x.rules.json`, `x.mjs` and `x.out` once. Subfolders do not count.
+`x.mjs` and `x.out` once. Subfolders do not count.
 Group three or more names starting with the same word under that word.
 Divide by subject. Only test tools use `support`. The names `internal`,
 `misc`, `common` and `helpers` give no subject. Tests belong below

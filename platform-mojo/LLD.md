@@ -183,7 +183,7 @@ allocation can fail.
 | Pointer.read | Read one complete aligned live initialized element including aggregates. |
 | Pointer.write | Capture the whole input before the write. Initialize a complete element without reading old storage. |
 
-Declare the boundary and obligations in `src/pointers.ts` and its rules.
+Declare the boundary and obligations on the declarations in `src/pointers.ts`.
 The ordinary module reader cannot expose an untracked address today.
 Mojo 1.3.0 `std/memory/alloc.mojo` lines 325–344 and 928–955 separate
 a movable allocation from the untracked pointer. A retained span would
@@ -405,6 +405,6 @@ build provides a guarantee on timing.
 
 ## Thread operations
 
-`src/threads.ts` and its rules provide the dedicated handle, start and
+The attributed declarations in `src/threads.ts` provide the dedicated handle, start and
 join declared in the [shared contract](../common/LLD-tasks.md#writer-contract).
 Applications use [`common:threads`](../common/README.md#running-work-on-another-thread). The writer uses the Mojo runtime’s common pthread entry for each dedicated start. A pooled job runs on the executor worker pool.

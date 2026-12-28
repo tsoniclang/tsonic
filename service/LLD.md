@@ -52,7 +52,7 @@ the selection and compile a restricted worker call beside a permitted one.
 
 Track the selection, staging code, package manifest and documentation.
 The package file list in order is `src`, `tsonic.json`, `lib/linux` and
-`lib/macos`. Ignore generated sources and adjacent rules, platform settings
+`lib/macos`. Ignore generated sources, platform settings
 and native artifacts. A development trial can stage one system outside the
 repository. It cannot supply a release.
 

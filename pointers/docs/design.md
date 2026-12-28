@@ -9,7 +9,7 @@ represent the required address and lifetime contract.
 
 `src/index.ts` exposes Pointer, Allocator, Heap, AllocatedList and AllocatedBox.
 The public `pointer` function calls `address` under the caller condition
-in `src/index.rules.json`. Export the allocator and containers from
+on its declaration in `src/index.ts`. Export the allocator and containers from
 `common/src/pointers.ts`, where their bodies call the selected machine
 operations directly. Keep the conditions on release and construction
 beside those bodies. The address provider owns the method conditions. The list and box each
@@ -30,7 +30,7 @@ The only operations that need the compiler's slice layout are the private
 bindings in `common/src/pointers.ts`. Use runtime roles
 `pointer.address`, `pointer.view` and `pointer.edit`. Require the
 exact closed modes, results, origins and conditions in
-`pointers.rules.json`. Any package can use the same checked roles.
+the native attributes on those declarations. Any package can use the same checked roles.
 No public spelling selects a binding.
 
 * `address(source)` takes a mutable slice, leaves it unchanged and
