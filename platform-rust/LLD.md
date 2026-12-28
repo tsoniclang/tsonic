@@ -455,15 +455,15 @@ The writer needs target-only imports and the direct native error return.
 
 ## P2. Local worker channels and rights
 
-Use libc socketpair in worker_threads/native.ts. UnixStream::pair
-returns two owned fields. Moving either out leaves a hole at cleanup
-under ownership §3. Copying descriptors just to split the tuple adds
-two unnecessary duplicate and close pairs. Instead use an initialized
-two-integer output, then adopt both newly created descriptors into
-Files before any fallible setup. Set SOCK_NONBLOCK and SOCK_CLOEXEC
-at creation on Linux. Set close-on-exec and nonblocking on Darwin
-before publication. Move the Files once into endpoints as in §9. Packet contains count and handles. Common owns
-framing, the sent offset and the right to transfer each endpoint.
+Use UnixStream.pair in worker_threads/native.ts. Destructure the entire
+pair into two owners before moving either one. Set each nonblocking
+with set_nonblocking(true). Both owners start close-on-exec. Move each
+through OwnedFd into File and then once into its endpoint under §9.
+No duplicate, raw adoption or partial tuple survives. Both ends close
+on failed setup. The borrowed descriptor passed in an SCM_RIGHTS message
+has a different lifetime. Keep its actual owner live through sendmsg.
+Packet contains count and handles. Common owns framing, the sent
+offset and the right to transfer each endpoint.
 
 A sendmsg uses one iovec over the given byte slice. Acquire a lease on
 the port and on every endpoint in order before constructing SCM_RIGHTS.
@@ -741,8 +741,10 @@ ends live, including on restore failure. Convert an owned stream
 through OwnedFd to File for the unchanged lease projection. No raw
 adoption, fcntl or changes to thread evidence for that work.
 
-Use as_fd and BorrowedFd.try_clone_to_owned for live child pipe loans.
-Clone a channel from the leased File. Keep low duplicate descriptors
+For a child pipe destructure both owners. Convert each through OwnedFd
+to File without a duplicate. Give the child side to Stdio. Return the
+parent side. For the exit marker retain the reader and drop its writer.
+Use as_fd and BorrowedFd.try_clone_to_owned on the leased channel File. Keep low duplicate descriptors
 alive temporarily until the one passed to pre_exec is above 3.
 Otherwise dup2(3, 3) would leave close-on-exec set. Keep the ordinary
 pipe for child stdio. Its nonblocking parent still needs fcntl where
@@ -852,3 +854,16 @@ excludes group and other permissions but may allow owner bits blocked
 by a stricter mask. Keep both calls adjacent with no allocation or
 fallible work between them. Check concurrent reads and replacements
 in isolation. Check the native macOS operation on that host.
+
+### S2.8. Standard calls and borrowed numbers
+
+Use safe standard functions on actual owners. The shared I/O entry
+points also accept borrowed standard descriptors. io.file fails for
+that case. A borrowed integer in §15 has no owner to lend as File.
+Do not adopt, duplicate, reopen or buffer one to obtain a method.
+Keep read, write, pread, pwrite and fstat there. The owned filesystem
+entry already uses File.metadata. Keep the direct termios, address,
+readiness, signal and process calls where standard methods do not
+preserve all flags, status, selector, extent or concurrency rules.
+Report each remaining worker use for independent thread evidence.
+Check the pair, descriptor flags, ownership and EOF with a child pipe.
