@@ -11,6 +11,7 @@ namespace Tsonic.Generated;
 internal sealed class Events
 {
     private readonly Queue<Action> ready = new();
+    private readonly Queue<Action> microtasks = new();
     private bool stopped;
     private bool ending;
     private int operations;
@@ -55,6 +56,16 @@ internal sealed class Events
         }
     }
 
+    internal void Microtask(Action callback)
+    {
+        lock (ready)
+        {
+            if (stopped || ending) throw new Fault("Dispatcher ended");
+            microtasks.Enqueue(callback);
+            Monitor.Pulse(ready);
+        }
+    }
+
     internal bool Next(bool required = true)
     {
         Action resume;
@@ -63,6 +74,11 @@ internal sealed class Events
             if (required || operations != 0) batch = -1;
             while (true)
             {
+                if (microtasks.Count != 0)
+                {
+                    resume = microtasks.Dequeue();
+                    break;
+                }
                 if (!required && operations == 0)
                 {
                     // Capture pending reports once. A repeating source cannot
@@ -71,12 +87,15 @@ internal sealed class Events
                     if (batch == 0) return false;
                     --batch;
                 }
-                if (ready.Count != 0) break;
+                if (ready.Count != 0)
+                {
+                    resume = ready.Dequeue();
+                    break;
+                }
                 long start = Stopwatch.GetTimestamp();
                 Monitor.Wait(ready);
                 Interlocked.Add(ref waited, Stopwatch.GetTimestamp() - start);
             }
-            resume = ready.Dequeue();
         }
         resume();
         return true;
@@ -85,6 +104,7 @@ internal sealed class Events
     internal void Finish()
     {
         lock (ready) stopped = true;
+        while (microtasks.TryDequeue(out var run)) run();
         while (ready.TryDequeue(out var resume)) resume();
     }
 }

@@ -1,5 +1,6 @@
 import type { Symbols } from "./types.js";
 import { type Adapter, Transport } from "../tree/binding.js";
+import { printRuntime } from "./runtime.js";
 import { typeName } from "./types.js";
 
 export function converted(input: Transport, name: string): string {
@@ -221,6 +222,10 @@ function callResult(symbols: Symbols, row: Adapter, call: string): string {
 }
 
 export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): void {
+    if (row.access === "runtime") {
+        printRuntime(lines, row);
+        return;
+    }
     let signature: string[] = [];
     let inputs: string[] = [];
     let cleanup: string[] = [];

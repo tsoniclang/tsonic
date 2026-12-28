@@ -1,0 +1,71 @@
+import type { Adapter } from "../tree/binding.js";
+import { typeName } from "./types.js";
+
+function callback(row: Adapter, index: uint32): string {
+    const id = row.inputs[index].callback;
+    if (id === null) throw new Error("Missing checked runtime callback");
+    return `D${id}`;
+}
+
+function slot(lines: mut<string[]>, row: Adapter): void {
+    const result = row.result.type;
+    const output = result.keyword;
+    const policy = result.retained ? `StoredItems<${output}>` : `PlainItems<${output}>`;
+    const create = `${callback(row, 0)}(a0)`;
+    const make = result.retained ? `${output}.Create(${create}, ${result.cross})` : `new ${output}(${create})`;
+    lines.add("        try {");
+    lines.add(`            return Loop.Current.Slots.Get<${output}, ${policy}>(${row.values[0]}U, () => ${make});`);
+    lines.add("        } finally { a0.End(); }");
+}
+
+function suspend(lines: mut<string[]>, row: Adapter): void {
+    const action = row.delegates[0].type;
+    const error = `value.Tag == 0 ? null : value.Data.a${row.values[0]}.Exception`;
+    lines.add("        return Registration.Start(resume => {");
+    lines.add(`            var signal = new ${action}(value => resume(${error}));`);
+    lines.add(`            try { ${callback(row, 0)}(a0, Binding.Import(signal)); }`);
+    lines.add("            finally { a0.End(); }");
+    lines.add("        }, () => {");
+    lines.add(`            try { ${callback(row, 1)}(a1); }`);
+    lines.add("            finally { a1.End(); }");
+    lines.add("        });");
+}
+
+function microtask(lines: mut<string[]>, row: Adapter): void {
+    lines.add("        try {");
+    lines.add("            Loop.Current.Events.Microtask(() => {");
+    lines.add(`                try { ${callback(row, 0)}(a0); }`);
+    lines.add("                finally { a0.End(); }");
+    lines.add("            });");
+    lines.add("        } catch { a0.End(); throw; }");
+}
+
+function body(lines: mut<string[]>, row: Adapter): void {
+    if (row.name === "loop.slot") return slot(lines, row);
+    if (row.name === "task.microtask") return microtask(lines, row);
+    if (row.name === "task.suspend") return suspend(lines, row);
+    if (row.name === "task.spawn") {
+        lines.add(`        return ${row.result.type.keyword}.Spawn(() => {`);
+        lines.add(`            try { return ${callback(row, 1)}(a1, a0); }`);
+        lines.add("            finally { a1.End(); }");
+        lines.add("        });");
+    } else if (row.name === "task.background") lines.add("        return Binding.Import(a0.StartBackground());");
+    else if (row.name === "task.uncaught") lines.add("        Loop.Current.Report(a0.Exception);");
+    else if (row.name === "timer.start") lines.add("        return Alarm.Start(a0, a1);");
+    else if (row.name === "loop.idle") lines.add("        return Loop.Current.Events.IdleNanoseconds();");
+    else if (row.name === "diagnostics.stack") lines.add("        return Text.Import(global::System.Environment.StackTrace);");
+    else if (row.name === "target.linux") lines.add("        return global::System.OperatingSystem.IsLinux();");
+    else throw new Error("Missing runtime projection");
+}
+
+export function printRuntime(lines: mut<string[]>, row: Adapter): void {
+    let parameters: string[] = [];
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        const input = row.inputs[i];
+        parameters.add(`${input.mode}${typeName(input.type)} a${i}`);
+    }
+    lines.add(`    private static ${typeName(row.result.type)} N${row.id}(${parameters.join(", ")})`);
+    lines.add("    {");
+    body(lines, row);
+    lines.add("    }");
+}

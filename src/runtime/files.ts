@@ -59,6 +59,8 @@ export function runtimeFiles(used: Runtime): string[] {
 }
 
 function tasks(used: Runtime, files: mut<string[]>): void {
+    if (used.registrations) files.add("async/Registration.cs");
+    if (used.alarms) files.add("async/Alarm.cs");
     if (used.imports) {
         files.add("async/Imports.cs");
         files.add("async/Native.cs");
@@ -70,6 +72,7 @@ function tasks(used: Runtime, files: mut<string[]>): void {
     if (used.tasks) {
         files.add("async/Closed.cs");
         files.add("async/Events.cs");
+        files.add("async/Slots.cs");
         files.add("async/Loop.cs");
         files.add("async/Wait.cs");
         files.add("async/Outcome.cs");

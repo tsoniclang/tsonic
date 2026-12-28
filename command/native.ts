@@ -99,8 +99,9 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
         const need = rowAt(selected.demand, i);
         const key = need.subject;
         if (need.reason !== "External" || !is<Id<ExternalKey>>(key)) continue;
-        hasExternal = true;
         const row = program.external(key);
+        if (row.rules.effects.runtime !== null) continue;
+        hasExternal = true;
         const owner = row.application.owner;
         if (!row.rules.described && owner !== null) checks.named.add(owner.position);
         if (row.rules.described || !known.add(row.rules.id)) continue;
@@ -125,7 +126,7 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
         const row: borrow<ClassLayout | null> = program.classLayout(type);
         if (row === null) continue;
         const external = row.form.external;
-        if (external === null || names.declarations.has(external)) continue;
+        if (row.form.runtime !== null || external === null || names.declarations.has(external)) continue;
         checks.types.add(type);
         const id = program.site(row.origin).module;
         if (names.owners.has(id.position)) continue;

@@ -15,13 +15,14 @@ import { Refusal, siteOf, type SourceSite } from "@program/targets/refusal";
 import type { OutputNames, Supplier } from "./names.js";
 import type { Layout } from "../layout/layout.js";
 import { Adapter } from "../tree/binding.js";
+import { runtimeAdapter } from "./runtime.js";
 import { plainAdapter } from "./native.js";
 
 export class Link {
     readonly key: Id<ExternalKey>;
-    readonly supplier: uint32;
+    readonly supplier: uint32 | null;
     readonly site: SourceSite;
-    constructor(key: Id<ExternalKey>, supplier: uint32, site: SourceSite) {
+    constructor(key: Id<ExternalKey>, supplier: uint32 | null, site: SourceSite) {
         this.site = site;
         this.key = key;
         this.supplier = supplier;
@@ -65,6 +66,10 @@ export function selectLinks(program: Program, selected: Selection, names: Output
         const external = program.external(key);
         const found = supply.at(i);
         const at = siteOf(program, rowAt(origins, i));
+        if (external.rules.effects.runtime !== null) {
+            result.add(new Link(key, null, at));
+            continue;
+        }
         if (found === null) return new Refusal("CSHARP_LINK", `No supplier for ${external.rules.id}. Add a matching supplier.`, at);
         if (supply.repeated(i)) return new Refusal("CSHARP_LINK", `Multiple suppliers for ${external.rules.id}. Remove duplicate suppliers.`, at);
         result.add(new Link(key, found, at));
@@ -78,7 +83,15 @@ export function buildAdapters(program: Program, layout: mut<Layout>, names: Outp
     for (const binding of bindings) {
         const key = binding.key;
         const external = program.external(key);
-        const link: borrow<Supplier> = names.suppliers[binding.supplier];
+        const supplier = binding.supplier;
+        if (supplier === null) {
+            const runtime = runtimeAdapter(program, layout, external, key.position);
+            if (runtime === null) return new Refusal("CSHARP_LINK", "No checked C# binding for runtime operation " + (external.rules.effects.runtime ?? ""), binding.site);
+            if (!external.rules.effects.independent) requests.replace(key.position, 1);
+            result.add(move(runtime));
+            continue;
+        }
+        const link: borrow<Supplier> = names.suppliers[supplier];
         const adapter = plainAdapter(program, layout, external, key.position, link);
         if (adapter === null) {
             const position = external.overload === 0 ? "" : ` (overload ${external.overload})`;

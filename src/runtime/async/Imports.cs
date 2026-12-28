@@ -24,6 +24,27 @@ internal sealed class Imported<T, Policy> : Execution<T, Policy>
 
 internal partial struct Job<T, Policy> where T : struct where Policy : struct, ReleaseItem<T>
 {
+    internal static Job<T, Policy> Spawn(Func<T> run)
+    {
+        static T Work(Func<T> operation)
+        {
+            T result = default;
+            bool owned = false;
+            try
+            {
+                Loop.Run(() => { result = operation(); owned = true; });
+                return result;
+            }
+            catch
+            {
+                if (owned) Policy.End(ref result);
+                throw;
+            }
+        }
+        var task = Task.Run(() => Work(run));
+        return Import(task, static value => value, true, static value => Policy.End(ref value));
+    }
+
     internal static Job<T, Policy> Import<U>(Task<U> operation, Func<U, T> convert, bool fails, Action<U>? dispose = null)
     {
         var frame = new Imported<T, Policy>();

@@ -46,7 +46,7 @@ export function callbacks(groups: mut<string[][]>, tree: Tree): void {
     let ids = new Set<uint32>();
     for (const adapter of tree.adapters) for (const slot of adapter.inputs) {
         const id = slot.callback;
-        if (id !== null) ids.add(id);
+        if (id !== null && adapter.access !== "runtime") ids.add(id);
     }
     let emitted = new Set<uint32>();
     for (const adapter of tree.adapters) for (const call of adapter.delegates) {

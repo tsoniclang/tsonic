@@ -145,7 +145,7 @@ export class FieldChecks {
         for (let i: uint32 = 0; i < project.bindings.count; i += 1) {
             const binding: borrow<Link> = project.bindings[i];
             const row = program.external(binding.key);
-            if (row.rules.described) continue;
+            if (row.rules.described || row.rules.effects.runtime !== null) continue;
             this.rows.add(contract(project.adapters[i]));
             this.sites.add(binding.site);
             this.labels.add(row.name);
