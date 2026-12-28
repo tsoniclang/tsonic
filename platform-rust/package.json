@@ -11,6 +11,8 @@
     },
     "files": [
         "src",
+        "Cargo.toml",
+        "Cargo.lock",
         "tsonic.json"
     ],
     "scripts": {

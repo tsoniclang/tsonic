@@ -4,7 +4,7 @@ import { OwnedFd } from "std::os::fd";
 import { UnixStream } from "std::os::unix::net";
 import { processSlot } from "../loop";
 import { EBUSY, EINTR, EAGAIN, EWOULDBLOCK, sigaction } from "libc";
-import { install, restore } from "../signal";
+import { install, restore } from "../native";
 
 class Channel {
     readonly ends: { first: UnixStream, second: UnixStream };

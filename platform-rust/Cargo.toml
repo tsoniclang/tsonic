@@ -1,0 +1,10 @@
+[package]
+name = "platform_rust"
+version = "0.3.0"
+edition = "2024"
+
+[lib]
+path = "src/native.rs"
+
+[dependencies]
+libc = "0.2"
