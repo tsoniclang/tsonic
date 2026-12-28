@@ -223,3 +223,12 @@ when the worker is forwarded by a parameter, a capture or a widening.
 The ordinary binding already carries the evaluated environment and
 selects the actual target at invocation. Do not synthesize a closure,
 replay its captures or add a second dispatch at the forwarding site.
+
+### Evidence for bounded and atomic forms
+
+A bounded adapter requires the complete method signature and, on an
+instance call, a resolved owner matching the reader's declaration. A
+missing identity cannot match. Apply the managed address restriction
+only to a payload explicitly identified as the pointer runtime class.
+The atomic helper pass borrows each assigned expression. The routine
+retains the expression for emission.
