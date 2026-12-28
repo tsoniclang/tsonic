@@ -1,4 +1,4 @@
-import { characterCount, contains, fromCode, isEmpty, split, startsWith } from "common:text";
+import { characterCount, contains, fromCode, isEmpty, parseUint32, split, startsWith } from "common:text";
 import { Copy } from "lang:capabilities";
 
 export class IPv6Address implements Copy {
@@ -55,7 +55,7 @@ export function parseIPv4(text: string): uint32 | null {
                 return null;
             }
         }
-        const octet = uint32.parse(part);
+        const octet = parseUint32(part);
         if (octet === null || octet > 255) {
             return null;
         }
