@@ -46,3 +46,7 @@ Enforce this direction in repository checks. Begin the transition with an empty 
 ## Compression
 
 One incremental implementation in common supplies Node buffers, tasks and transforms, web transforms and response decoding. Providers choose public options, the framing and the treatment of trailing bytes. Common owns the cursor, checksums, limits, progress checks and the algorithms shared by those uses. Hold at most the current input and one output chunk in the driver. Stream queues and backpressure remain with the stream owners. Whole-buffer callers collect chunks explicitly. See LLD-compression.md.
+
+## Performance observations
+
+Use one clock origin and timeline per executor for js:performance and node:perf_hooks. Common owns record selection, observation and sampling. Providers own their public options, result classes and error delivery. Only the executor knows how long it was idle. See LLD-performance.md.
