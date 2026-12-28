@@ -11,6 +11,7 @@ Include every installation path and resolved package folder in the ordered set.
 | `target` | the class that implements `Target`: which file answers which question | the answers |
 | `describe` | the versions of Rust, the edition and the runtime; the rows of the reader as calls of `Answer` | reading a crate |
 | `links` | the rows of the reader and the functions of native files as links of the backend | which functions are reached |
+| `requests` | declared platform module functions, their exact projections and retained reader identities | deciding which declarations to admit |
 | `manifest` | order and content of the Rust fields | JSON quoting and lists |
 | `build` | the line for `cargo` that `build` prints | running it |
 | `project` | verify the selected Cargo target and its output path | Cargo profile settings |
@@ -403,3 +404,50 @@ Read the selected use by request number. Only a selected use gives
 `selection/exports.ts` and `project/emission.ts` a call to emit.
 This request is independent of a failure factory request at the
 same site. No name lookup, additional driver root or second counter.
+
+## 11. A declaration for a platform module function
+
+Shared part 14 owns admission and the declaration's written guarantees.
+In command/links.ts before selection pass all published module requests
+to command/requests.ts, including unused requests. Use the package
+folder of the declaring module and the installed Rust reader. Share
+one lookup for each folder and module. Apply the ordinary crate
+identity, re-exports, safety obligations and type projections. Neither
+the spelling of a function in the declaration nor a generated name
+for a collision in the type namespace is its name in Rust.
+
+For each requested Rust name consider only actual free functions.
+Compare the checked callable type with the projected inputs in order,
+including their access, the result and its loan providers by position.
+Use libraries/native.ts for signature comparison and closing the
+projection. Require the same reader identities for nominal types and
+the checked role for a pointer, including inside slices, options and
+type arguments. A class of the right spelling is insufficient. A
+native operation that can fail needs a declared failure exit. An
+unsafe operation needs a written premise, independent of its thread
+rule. Do not infer new guarantees for other imports from this row.
+
+Match a generic declaration by corresponding parameter slots. Require
+the same arity and proof of each native obligation over the full
+declared domain. Compare the projections with those parameters still
+open. For a concrete declaration a parameter may be determined by an
+exact input or result type. Require consistent substitutions, check
+bounds after substitution and compare the closed signature. An
+undetermined parameter, unproved bound, incompatible conversion or
+second matching projection fails the link. No sample instantiation,
+implicit coercion or trial compilation.
+
+Keep the one resolved reader item with the declaration origin and
+rules identity. At a reached instance close this item with the checked
+actuals and use the same link and argument conversions as an ordinary
+import. A concrete declaration for a variadic address already fixes
+its storage through the exclusive input. In emit/adapters/foreign.ts
+it needs no Rust type argument, as for the generic address projection.
+Never collect an adjacent native file for a module request. Leave
+archive linkage and adjacent files for other declarations unchanged.
+
+Exercise a renamed call, an unused mismatch, a missing safety premise,
+a same-named local type, a generic projection and a concrete variadic
+address in test/command/host-graph.test.mjs. Check a function sharing
+its name with a record, distinct address and slice projections and a
+request from an installed package.
