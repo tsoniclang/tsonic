@@ -191,3 +191,17 @@ Count objects per Rc, Arc, Mutex and atomic counter as well as elapsed time.
 Use the paired costs of package gates §3 before retirement. Each moved
 class needs its own median ratio at most 1.10 or explicit review of
 the regression. Fixture results alone establish no speed claim.
+
+## Platform service fixtures
+
+The compiler owns the executable check of the platform assembly. Keep
+Services.cs under test/runtime. Build it with the actual package sources
+selected by TSONIC_LIBRARIES and the compiler's bounded callback types in
+the existing runtime probe. This exercises internal joins and slot retirement
+without adding test entry points or native test files to the package.
+
+Hold four background workers in their first jobs. Queue more work and
+release one worker to observe FIFO order and thread slot reuse without
+an intermediate end. For shared part 9, fail both workers and the scope
+body. Observe both joins and the first registered worker's failure after
+all three bodies end.
