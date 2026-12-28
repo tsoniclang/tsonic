@@ -444,8 +444,9 @@ Cell.get and the three Map methods that distinguish a missing value.
 
 Expand load, store, exchange and integer fetchAdd over exactly the
 [domains of part 26](../26-public-contracts.md#6-atomic-operations).
-Expand fence over all except Relaxed. Expand compareExchange in three
-families, one per permitted failure set, for nine explicit pairs, five
+Expand fence over all except Relaxed. Expand compareExchange over all
+five success orders and the three load orders for failure, chosen
+independently: fifteen explicit pairs, five
 success-only and one zero-order overload. Omit both orders for SeqCst.
 Omit failure to take the read component of success. Release gives Relaxed,
 AcqRel gives Acquire, all others keep their order. A tag alias fixes the
