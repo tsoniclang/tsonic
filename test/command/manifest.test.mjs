@@ -132,8 +132,9 @@ test("version, help and package creation need neither a Cargo project nor tools"
         assert.match(readFileSync(join(root, "src/main.ts"), "utf8"), /export function main/);
         const config = JSON.parse(readFileSync(join(root, "tsconfig.json"), "utf8"));
         assert.deepEqual(config.compilerOptions.types, ["tsonic"]);
-        assert.deepEqual(config.compilerOptions.paths["node:*"], ["./node_modules/@tsonic/node-native/types/*"]);
-        assert.deepEqual(config.compilerOptions.paths["js:*"], ["./node_modules/@tsonic/globals-native/types/*"]);
+        assert.deepEqual(config.compilerOptions.paths, {
+            "*": ["./node_modules/*/types/index.d.ts", "./node_modules/*/src/index.ts"]
+        });
         assert.deepEqual(config.compilerOptions.moduleSuffixes, [".rust", ""]);
     }
 });
