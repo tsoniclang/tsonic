@@ -1211,3 +1211,17 @@ explicit operations in transport-host.js. The HTTP agent options
 live in Tsonic. Only Node creates the agent. Console label maps
 keep full counts and timestamps. The package file lists include
 local Node declarations and each delivered declaration must be used.
+
+### Lists and callbacks at JavaScript imports
+
+A callback receives a loan of the converted list. When the public
+listener consumes bytes, give it an independent list from
+`common:collections/bytes`. Forward the loan directly when the listener
+only reads. Preserve the text arm of a message. Move the callback into
+the closure that keeps it. A drop hook must handle a failing close, even
+for a host function intended to be quiet.
+
+Use distinct input and result records when both cross a list boundary.
+A result carries a host identity. An input names just its fields.
+Opaque handles have private identity so that a byte list cannot satisfy
+an empty structural type. The private identity has no emitted field.

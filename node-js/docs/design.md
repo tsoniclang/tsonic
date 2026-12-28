@@ -411,22 +411,13 @@ from the checked client. Other declarations require client uses. The
 closed bodies establish reachability. Ordinary, limit and error cases
 still have to run.
 
-Run the provider's installed `test/platform/numbers.ts` with `--platform`.
-Also run `test/platform/stream-limits.ts` with the Node preload
-`test/platform/stream-limits.mjs` in its own process. Set both default
-high-water marks to 4294967296 before the client starts. The installed
-getter must fail with ERR_OUT_OF_RANGE. Set and read 4294967295 through
-the public functions for both modes. This moves the two checks from
-the former native functions to the installed implementation.
-
-The same option runs two generated supplementary suffix comparisons in
-`test/platform/paths.mjs`. On both path syntaxes JavaScript uses Node's
-UTF-16 control and Mojo applies its UTF-8 length rule. The shared path
-clients still cover all paths and all suffixes with common units. Each
-platform case must pass. Keep JavaScript-specific limits on file positions, modes,
-random and derived lengths, and the Node overflow warning on that side.
-Require its output and warning checks separately. No platform-only
-client receives common declaration credit.
+Run the installed numbers and stream-limits clients with `--platform`.
+For stream-limits, preload `test/platform/stream-limits.mjs` in its own process.
+Set both high-water marks to 4294967296. Require ERR_OUT_OF_RANGE, then set
+and read 4294967295 through both public modes. Check generated suffixes for
+both paths with Node UTF-16 and Mojo UTF-8 rules. Keep the shared suffix cases.
+Require file position, mode, random and derived length checks, the Node
+overflow warning and platform output independently. No platform-only client receives common declaration credit.
 
 Once per full provider run, `test/support/run.mjs` supplies the exact client
 sources, including generated programs, to the test reader in
