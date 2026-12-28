@@ -8,6 +8,7 @@ import {
     F_SETFD, FD_CLOEXEC, F_GETFL, F_SETFL, O_NONBLOCK, SO_NOSIGPIPE, SHUT_WR,
     EAGAIN, EWOULDBLOCK, EINPROGRESS, EALREADY, SOL_SOCKET, SO_SNDBUF, SO_RCVBUF, SO_ERROR, MSG_NOSIGNAL
 } from "libc";
+import { address } from "../pointers";
 import { Endpoint, Lease } from "../io";
 import { linux } from "../system/host";
 import { Address, Packet, Option } from "./types";
@@ -150,12 +151,13 @@ export function receive(port: Endpoint, data: mut<Slice<uint8>>): Packet | null 
     let storage = emptyStorage(storageSize());
     const output = socketAddress(storage);
     let payload = unsafe(() => zeroed<iovec>());
-    payload.iov_base = data.slice(0);
+    payload.iov_base = unsafe(() => address<uint8>(data.slice(0)));
     payload.iov_len = uint64(capacity);
+    let vector: iovec[1] = [move(payload)];
     let message = unsafe(() => zeroed<msghdr>());
     message.msg_name = output.cast<uint8>();
     message.msg_namelen = storageSize();
-    message.msg_iov = payload;
+    message.msg_iov = unsafe(() => address<iovec>(vector.slice(0)));
     message.msg_iovlen = 1;
     const count = unsafe(() => recvmsg(fd, message, 0));
     if (count < 0) {
