@@ -70,14 +70,14 @@ Each declaration has no body. There is no second scheduler.
 | loop.slot | One Shared<T> per closed nominal T and executor. Call the owned factory only during first creation. Reject recursive initialization and roll back on failure. Never invoke a callback through the returned state. |
 | loop.idle | Count actual time spent waiting in the same monotonic nanoseconds as the executor. Never add overlapping waits. |
 | timer.start | Start one referenced or unreferenced alarm. Zero still yields. Closing cancels it. |
-| diagnostics.stack | Return a list of frame strings in caller order starting at the nearest caller. Exclude the capture itself. Common formats the lines. |
+| diagnostics.stack | Return the complete native stack display in one string. An empty display is valid. |
 | io.endpoint | One opaque shared identity, with revocation and outstanding registration lifetime under part 16. |
 | io.ready | Wait for one direction. Closing cancels the interest. Stale turns cannot deliver a result. |
 | io.reference | Change only whether the interest keeps the executor alive. |
 
 Use the processor's own stack. A backtrace of the Rust service would
 observe the wrong execution. The optional trace on a Mojo Error also
-does not supply the requested caller frames for every build.
+is available only in some builds. Preserve the entire available text.
 
 Service endpoints carry a slot and a turn. Only an outstanding poll
 registration may borrow their descriptor. The generated provider owns
