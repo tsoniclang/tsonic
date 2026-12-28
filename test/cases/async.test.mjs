@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { compile, exercise, run, text } from "../support/project.mjs";
-import { examples } from "../support/run-text.mjs";
 import { foreign } from "../support/foreign.mjs";
 import { traced } from "../support/trace.mjs";
 
@@ -182,6 +181,7 @@ function reports(output, expected) {
 }
 
 test("a forwarded background task reports each failure exactly once", async () => {
+    const { examples } = await import("../support/run-text.mjs");
     const cases = await examples("concurrency/async/background");
     const programs = Object.entries(cases).filter(([name]) => name.startsWith("forward-"));
     assert.equal(programs.length, 6);
