@@ -233,3 +233,27 @@ Check a unary and a binary floating-point method, distinct widths, the
 ordinary module of constants and the platform math functions through
 release Cargo. Preserve the ordinary omission rule where a scalar or a
 method has no exact form.
+
+## 12. Loans carried by a returned type parameter
+
+Shared parts 5 and 14 require the sources of a value result and its
+escape facts to agree, even before the arguments of its type are
+known. A returned type parameter may carry a loan. Success inside
+Result and presence inside Option preserve that parameter. A returned
+reference keeps the origin from its own lifetime.
+
+In libraries/signatures.ts and libraries/forms.ts keep the identity of
+the returned parameter at translation. In libraries/overloads.ts collect
+the direct inputs of that parameter and the borrowed receiver when the
+parameter belongs to its owner. Use the same ordered set for the
+result annotation and for escapes to the result. State the sources
+explicitly when several inputs could supply a loan. A different type
+parameter supplies no evidence, even if both close to the same type.
+Keep the normal ownership facts. Do not add a runtime loan or a
+conversion.
+
+Check an insertion returning an optional previous value. Its receiver
+and incoming value can supply the value parameter, its key cannot.
+Check the declaration, the facts and a concrete call with different key
+and value types. Keep the existing direct return and explicit lifetime
+cases.
