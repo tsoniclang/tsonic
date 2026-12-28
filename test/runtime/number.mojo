@@ -2,7 +2,7 @@
 from std.memory import bitcast
 from std.sys import exit
 from tsonic_runtime.number_text import textof16, parsenumber
-from tsonic_runtime.number import (toBfloat, toHalf, bfloatBits, halfBits, remainder16)
+from tsonic_runtime.number import (_binary_remainder, toBfloat, toHalf, bfloatBits, halfBits, remainder16)
 from std.math import copysign, isnan
 from std.sys.info import bit_width_of
 from std.utils.numerics import inf, nan
@@ -176,11 +176,34 @@ def edges(mut r: Report):
     r.expect("binary infinite", remainder32(Float32(3), infinity32) == 3)
 
 
+def checkrest(mut r: Report, x: Float64, y: Float64):
+    var actual = remainder64(x, y)
+    var exact = _binary_remainder[.uint64, 52, 11](x, y)
+    r.expect("binary64 residue", bitcast[.uint64](actual) == bitcast[.uint64](exact) or (isnan(actual) and isnan(exact)))
+
+
+def quotients(mut r: Report):
+    # 1 / 0.1 rounds up to 10 even though the exact quotient is below 10.
+    checkrest(r, 1, 0.1)
+    checkrest(r, -1, -0.1)
+    checkrest(r, 9007199254740991.0, 1)
+    checkrest(r, 9007199254740992.0, 1)
+    var seed = UInt64(88172645463325252)
+    for _ in range(16384):
+        seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17
+        var x = bitcast[.float64](seed)
+        seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17
+        checkrest(r, x, bitcast[.float64](seed))
+        checkrest(r, x, x / 11.0)
+        checkrest(r, x, x / 9007199254740991.0)
+
+
 def main():
     var r = Report()
     small[.float16](r)
     small[.bfloat16](r)
     edges(r)
+    quotients(r)
     all[DType.int8](r); all[DType.int16](r); all[DType.int32](r); all[DType.int64](r)
     all[DType.uint8](r); all[DType.uint16](r); all[DType.uint32](r); all[DType.uint64](r)
     r.expect("float remainder", remainder64(5.5, -2.0) == 1.5 and remainder64(-5.5, 2.0) == -1.5 and remainder32(5.5, -2.0) == 1.5)

@@ -3,7 +3,7 @@
 
 from std.bit import count_leading_zeros
 from std.memory import bitcast
-from std.math import trunc
+from std.math import copysign, fma, trunc
 from std.sys import is_gpu
 from std.sys.info import bit_width_of
 from std.utils.numerics import inf, nan
@@ -104,6 +104,18 @@ def remainder32(left: Float32, right: Float32) -> Float32:
 
 @always_inline
 def remainder64(left: Float64, right: Float64) -> Float64:
+    comptime if not is_gpu():
+        var a = abs(left)
+        var b = abs(right)
+        if a < b:
+            return left
+        # The quotient can round to the next integer, but cannot skip
+        # an integer below 2^53. One fused subtraction detects that case.
+        if b != 0 and a < infinity64:
+            var q = a / b
+            if q < 9007199254740992.0:
+                var rest = fma(-trunc(q), b, a)
+                return copysign(rest + b if rest < 0 else rest, left)
     return _binary_remainder[.uint64, 52, 11](left, right)
 
 
