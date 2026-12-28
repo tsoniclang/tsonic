@@ -281,7 +281,12 @@ No service supplier is linked until the reader and checked shapes exist.
 * Use the same generated modules for process identity and signal operations,
   Unix resources, credentials, terminal attributes,
   zone, metadata and path operations identified in §§4 and 7. Keep the
-  local ProcessId branch. Create symbolic links directly with
+  local ProcessId branch. Accept the common signalSource error classifier
+  as a synchronous, nonescaping second input. Send only the signal number
+  to service:process. The implementation of the subscription classifies
+  its own native errors. Never pass a callback over the wire, invoke it
+  again after translation or retain it with the returned Endpoint.
+  Create symbolic links directly with
   File.CreateSymbolicLink(path, target). Use File.CreateHardLink for hard links.
   Bind target.linux by its checked zero-input boolean role. Both portable
   IL branches remain. OperatingSystem.IsLinux supplies the decision.
