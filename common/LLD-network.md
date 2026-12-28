@@ -168,8 +168,13 @@ close after unlocking. Discarding a failed attempt must clear that specific
 endpoint. Never close a replacement. The guarded take of the endpoint is
 the only transfer to close or to pool storage. On a failed connection
 attempt close the still-local endpoint or the one removed from the
-channel, never a previously retired one. Drop of the last channel closes
-a remaining endpoint. Drain after a prior send shutdown leaves the send
+channel, never a previously retired one. A detached endpoint stays with
+the releasing call until the wake succeeds. On wake failure, close the
+detached endpoint before propagating the failure. Report a second error
+from that close through common:tasks.uncaught. Drop of the last channel
+closes a remaining endpoint. A drop reports an error through uncaught
+because it has no caller to receive one. Explicit close and abort still
+propagate errors to the caller. Drain after a prior send shutdown leaves the send
 side closed. Wake the next queued operation after releasing its guard. The idle pool keeps one owned entry
 per detached endpoint and its key, ordered by return time. Checkout takes
 the last matching entry, then checks pending data and errors without a
@@ -229,7 +234,8 @@ overall. Reserve room for active connections by removing the oldest idle
 entries until the sum fits. Avoid overflow in the sum.
 
 Each detached entry owns its endpoint until taken. Its drop closes any
-untaken endpoint. Keep the mutable retirement list outside the guard.
+untaken endpoint. Report a close error through common:tasks.uncaught
+after detaching the endpoint. Keep the mutable retirement list outside the guard.
 Move removed entries into it under the guard and release the guard before
 dropping the entries, including on clear and on early return. On checkout
 clear the detached entry's socket only after restoring the connection.
