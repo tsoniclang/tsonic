@@ -204,6 +204,15 @@ consumer without an intermediate Result. In a cursor only the step itself
 has the required result of an optional item. No separate iterator helper
 lives in the runtime.
 
+In the layout, associate each native iterator conversion with the checked
+external. Use the same traversal grant as for a program maker and infer
+the holder types. A native iterator has no program frame. Keep the concrete
+producer returned by the selected adapter until the loop or its checked
+end. Emit the stored and concrete adapter forms only as used. A function
+value still uses the stored form. The printer of native calls writes the
+Rust iterator steps, with the item expression supplied by the expression
+printer.
+
 Guard native destruction on every exit. Close a live iterator once on
 abandonment, even unopened. A failed step or exhaustion consumes the
 iterator without a second close. Keep the consumer outside the native
