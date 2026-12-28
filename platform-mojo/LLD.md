@@ -126,16 +126,12 @@ Never use a calendar timestamp to measure a wait.
 
 ## 6. Shared tree traversal and complete file results
 
-Use `common:fs/copy.copyTree` and its typed `CopyOperations`. In
-`src/fs/copy.ts` implement only the filesystem operations of that
-interface. `src/fs.ts` supplies the blocking calls and passes the
-owned policy to the traversal. A file identity is the ordered pair
-of device and inode. The stored mode supplies kind and permissions.
-Pass access seconds and nanoseconds before modification seconds and
-nanoseconds to `CopyEntry`. Keep the caller's path components when
-forming an absolute spelling. Resolve links only for the operation
-that asks for a canonical name. Reapply requested timestamps and
-permissions to the copied file. No second traversal belongs here.
+The shared client supplies the operations to `common:fs/tree`. Keep all
+policy, traversal and conversion to a CopyEntry there. Provide a single
+`int64[8]` observation in the order specified by the [shared layout](../common/LLD.md#file-delivery-and-stat-layout).
+Keep both device and inode bits intact. Do not convert either identity through
+a floating-point value. Keep the same result type on the optional path.
+The client handles all task forms through its common worker submission.
 
 Use the [service result rules](../host/LLD.md#5-complete-results).
 Reject incomplete bytes, lengths beyond the remaining bytes, invalid
@@ -146,3 +142,8 @@ proves it fits. Build names and kinds from the same entry. Transfer
 the two lists once to `common:fs/types.DirectoryPage`. For a stored
 link the entire payload is its text. Never normalize or add a zero.
 Keep task submission above the blocking provider in the shared client.
+
+In `test/file-results.ts` exercise two entries in order, a multibyte
+name, an empty page, a short header, a name longer than the payload,
+a length that does not fit a list, an unknown kind byte and malformed
+text. Perform the status check before selecting either result reader.
