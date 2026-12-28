@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdir
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { commandResult, commandsForInputs } from "./cli.mjs";
+import { commandResult, commandsForInputs, supplyRuntime } from "./cli.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { symlink } from "node:fs/promises";
@@ -232,9 +232,10 @@ test("a feature change invalidates the crate answer for check and build", async 
     }
 });
 
-test("an acknowledged unsafe call remains on the program thread", async () => {
+test("an unsafe Rust import keeps its thread premise and a written declaration keeps its thread fact", async () => {
     for (const cmd of await commandsForInputs()) {
         const { root, write } = inspectionProject("thread");
+        supplyRuntime(root);
         const source = "/// # Safety\n/// Call on the main thread.\npub unsafe fn restricted() {}";
         write("math/src/lib.rs", "pub fn twice(n:i32)->i32 { n*2 }\n" + source);
         commandResult(cmd, root, "check", 0);
@@ -247,8 +248,8 @@ test("an acknowledged unsafe call remains on the program thread", async () => {
         assert.match(readFileSync(join(root, "out/rust/main.rs"), "utf8"), /mod ts0_native_external_/);
         write("src/main.ts", 'import { restricted } from "calc"; export function main(): void { restricted(); }');
         assert.match(commandResult(cmd, root, "check", 1), /Call on the main thread/);
-        function transfer(body) {
-            write("src/main.ts", 'import { twice, restricted } from "calc";' +
+        function transfer(body, path = "calc") {
+            write("src/main.ts", 'import { twice } from "calc"; import { restricted } from "' + path + '";' +
                 'class Work { @drop end(this: mut<Work>): void { ' + body + ' } }' +
                 'function send<T extends Sendable>(job: owned<T>): T { return move(job); }' +
                 'export function main(): void { const job = send<Work>(new Work()); }');
@@ -256,7 +257,7 @@ test("an acknowledged unsafe call remains on the program thread", async () => {
         transfer("twice(2);");
         commandResult(cmd, root, "check", 0);
         transfer("unsafe(() => restricted());");
-        assert.match(commandResult(cmd, root, "check", 1), /SEND01/);
+        commandResult(cmd, root, "check", 0);
 
         call("./local");
         write("src/local.ts", "export declare function restricted(): void;");
@@ -266,6 +267,8 @@ test("an acknowledged unsafe call remains on the program thread", async () => {
         write("src/local.rs", source);
         commandResult(cmd, root, "build", 0);
         assert.match(readFileSync(join(root, "out/rust/main.rs"), "utf8"), /mod ts0_native_external_/);
+        transfer("unsafe(() => restricted());", "./local");
+        assert.match(commandResult(cmd, root, "check", 1), /SEND01/);
     }
 });
 
