@@ -1,4 +1,5 @@
-import { EventLoopUtilization, IntervalHistogram, monitorEventLoopDelay, performance } from "node:perf_hooks";
+import { eventLoopUtilization } from "node:perf_hooks";
+import { EventLoopUtilization, IntervalHistogram, monitorEventLoopDelay } from "node:perf_hooks";
 import { setTimeout } from "node:timers/promises";
 import { stdout } from "node:process";
 
@@ -33,13 +34,13 @@ export async function main(): Task<void> {
         attempts += 1;
     }
     if (loop.max() <= 0.0 || !validDelay(loop)) throw new Error("delay sample");
-    const start = performance().eventLoopUtilization();
+    const start = eventLoopUtilization();
     if (!validUtilization(start)) throw new Error("util start");
     let idleObserved = false;
     attempts = 0;
     while (!idleObserved && attempts < 200) {
         await setTimeout(8);
-        const delta = performance().eventLoopUtilization(start);
+        const delta = eventLoopUtilization(start);
         if (!validUtilization(delta)) throw new Error("util interval");
         if (delta.idle > 0.0) idleObserved = true;
         attempts += 1;

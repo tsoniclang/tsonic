@@ -1,4 +1,5 @@
-import { URL, URLSearchParams, URLSearchParamsEntry, console } from "js:globals";
+import { URL, URLSearchParams, URLSearchParamsEntry } from "js:url";
+import { console } from "js:console";
 
 function checkURL(): void {
     const url = new URL("https://user:pass@example.com:8080/dir/page?b=2&a=1#frag");

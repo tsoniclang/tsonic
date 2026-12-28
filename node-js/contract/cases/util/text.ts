@@ -1,4 +1,7 @@
-import { TextDecoder, stripVTControlCharacters } from "node:util";
+import { TextDecodeOptions } from "js:text";
+import { TextDecoderOptions } from "js:text";
+import { TextDecoder } from "js:text";
+import { stripVTControlCharacters } from "node:util";
 import { stdout } from "node:process";
 
 function expectCode(run: () => void, prefix: string, label: string): void {
@@ -15,8 +18,8 @@ function expectCode(run: () => void, prefix: string, label: string): void {
 }
 
 export function main(): void {
-    let spaced = new TextDecoder(" UTF8 ", null, null);
-    let japanese = new TextDecoder("shift_jis", null, null);
+    let spaced = new TextDecoder(" UTF8 ");
+    let japanese = new TextDecoder("shift_jis");
     const letter: uint8[] = [130, 160];
     if (spaced.encoding !== "utf-8" || japanese.encoding !== "shift_jis" || japanese.decode(letter) !== "あ") {
         throw new Error("platform labels");
@@ -29,16 +32,16 @@ export function main(): void {
     if (osc !== "ab") throw new Error("osc");
     stdout().write(osc + "\n");
 
-    let decoder = new TextDecoder("utf-8", true, false);
+    let decoder = new TextDecoder("utf-8", fatalOptions());
     if (decoder.encoding !== "utf-8" || !decoder.fatal || decoder.ignoreBOM) {
         throw new Error("decoder options");
     }
     const first: uint8[] = [0xe2];
     const second: uint8[] = [0x82];
     const third: uint8[] = [0xac];
-    const a = decoder.decode(first, true);
-    const b = decoder.decode(second, true);
-    const c = decoder.decode(third, false);
+    const a = decoder.decode(first, chunkOptions());
+    const b = decoder.decode(second, chunkOptions());
+    const c = decoder.decode(third);
     if (a !== "" || b !== "" || c !== "€") throw new Error("chunked decode");
     stdout().write(c + "\n");
 
@@ -58,14 +61,26 @@ export function main(): void {
 
 
     expectCode(() => {
-        let bad = new TextDecoder("bogus", false, false);
+        let bad = new TextDecoder("bogus");
         if (bad.encoding === "") throw new Error("unreachable");
-    }, "ERR_ENCODING_NOT_SUPPORTED:", "unknown-label");
+    }, "ERR_INVALID_ARG_VALUE:", "unknown-label");
 
     expectCode(() => {
-        let strict = new TextDecoder("utf-8", true, false);
+        let strict = new TextDecoder("utf-8", fatalOptions());
         const invalid: uint8[] = [0xff];
-        strict.decode(invalid, false);
+        strict.decode(invalid);
     },
-        "ERR_ENCODING_INVALID_ENCODED_DATA:", "fatal");
+        "ERR_ENCODING_INVALID:", "fatal");
+}
+
+function fatalOptions(): TextDecoderOptions {
+    let options = new TextDecoderOptions();
+    options.fatal = true;
+    return move(options);
+}
+
+function chunkOptions(): TextDecodeOptions {
+    let options = new TextDecodeOptions();
+    options.stream = true;
+    return move(options);
 }

@@ -1,4 +1,6 @@
-import { AbortController, console, ReadableStream } from "js:globals";
+import { AbortController } from "js:abort";
+import { console } from "js:console";
+import { ReadableStream } from "js:streams";
 
 export async function main(): Task<void> {
     let controller = new AbortController();

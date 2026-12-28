@@ -1,4 +1,5 @@
-import { URL, URLSearchParams, LegacyUrl, parse, format, domainToASCII, domainToUnicode, fileURLToPath, pathToFileURL } from "node:url";
+import { URL, URLSearchParams } from "js:url";
+import { LegacyUrl, parse, format, domainToASCII, domainToUnicode, fileURLToPath, pathToFileURL } from "node:url";
 import { stdout } from "node:process";
 
 export function main(): void {

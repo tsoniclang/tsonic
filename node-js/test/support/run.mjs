@@ -43,7 +43,9 @@ function run([program, ...inputs], cwd) {
 async function runJavaScript(folder, provider, name) {
     mkdirSync(join(folder, "node_modules/@tsonic"), { recursive: true });
     symlinkSync(root, join(folder, "node_modules", library), "dir");
-    writeFileSync(join(folder, "package.json"), JSON.stringify({ private: true, type: "module", dependencies: { [library]: "*" } }));
+    const globals = "@tsonic/globals-js";
+    symlinkSync(resolve(root, "../globals-js"), join(folder, "node_modules", globals), "dir");
+    writeFileSync(join(folder, "package.json"), JSON.stringify({ private: true, type: "module", dependencies: { [library]: "*", [globals]: "*" } }));
     writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
     const built = await run(compiler, folder);
     if (!built.ok) return { ...built, code: "build" };

@@ -1,5 +1,7 @@
+import { TextDecodeOptions } from "js:text";
 import { Buffer } from "node:buffer";
-import { FormatOptions, inspect, ParseArgsOption, ParseArgsOptionsConfig, ParseArgsResult, TextDecoder } from "node:util";
+import { FormatOptions, inspect, ParseArgsOption, ParseArgsOptionsConfig, ParseArgsResult } from "node:util";
+import { TextDecoder } from "js:text";
 import { stdout } from "node:process";
 
 function check(condition: boolean, label: string): void {
@@ -12,18 +14,18 @@ function expectAt(items: Slice<string>, index: uint32, expected: string, label: 
 }
 
 function decoderChecks(): void {
-    let decoder = new TextDecoder(null, null, null);
+    let decoder = new TextDecoder();
     check(decoder.encoding === "utf-8", "decoder.encoding");
     check(decoder.fatal === false, "decoder.fatal");
     check(decoder.ignoreBOM === false, "decoder.ignoreBOM");
     check(decoder.decode() === "", "decoder.empty");
     const hi: uint8[] = [104, 105];
     check(decoder.decode(hi) === "hi", "decoder.bytes");
-    let streaming = new TextDecoder("utf-8", null, null);
+    let streaming = new TextDecoder("utf-8");
     const head: uint8[] = [226, 130];
     const tail: uint8[] = [172];
-    check(streaming.decode(head, true) === "", "decoder.stream.head");
-    check(streaming.decode(tail, false) === "€", "decoder.stream.tail");
+    check(streaming.decode(head, chunkOptions()) === "", "decoder.stream.head");
+    check(streaming.decode(tail) === "€", "decoder.stream.tail");
 }
 
 function equalityChecks(): void {
@@ -85,4 +87,10 @@ export function main(): void {
     formatChecks();
     parseChecks();
     stdout().write("util records ok\n");
+}
+
+function chunkOptions(): TextDecodeOptions {
+    let options = new TextDecodeOptions();
+    options.stream = true;
+    return move(options);
 }

@@ -1,4 +1,7 @@
-import { atob, btoa, console, decodeURI, encodeURI, escape, isFinite, isNaN, parseFloat, parseInt, unescape } from "js:globals";
+import { atob, btoa } from "js:base64";
+import { console } from "js:console";
+import { decodeURI, encodeURI, escape, unescape } from "js:uri";
+import { isFinite, isNaN, parseFloat, parseInt } from "js:number";
 
 function invalidScalar(text: string): void {
     try { unescape(text); }

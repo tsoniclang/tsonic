@@ -1,4 +1,6 @@
-import { WebSocket, WebSocketCloseEvent, console, ReadableStream, ReadableStreamSource, ReadableStreamDefaultController } from "js:globals";
+import { WebSocket, WebSocketCloseEvent } from "js:websocket";
+import { console } from "js:console";
+import { ReadableStream, ReadableStreamSource, ReadableStreamDefaultController } from "js:streams";
 
 function send(endpoint: string, coded: boolean, channel: ReadableStreamDefaultController): void {
     const finished = copy(channel);

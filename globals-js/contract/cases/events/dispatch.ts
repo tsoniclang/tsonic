@@ -1,4 +1,6 @@
-import { Event, EventInit, EventTarget, AddEventListenerOptions, AbortController, EventSubscription, console } from "js:globals";
+import { Event, EventInit, EventTarget, AddEventListenerOptions, EventSubscription } from "js:events";
+import { AbortController } from "js:abort";
+import { console } from "js:console";
 
 function released(): EventSubscription {
     let target = new EventTarget();

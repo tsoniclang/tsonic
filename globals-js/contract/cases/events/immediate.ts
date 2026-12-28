@@ -1,5 +1,6 @@
 import { Atomic } from "lang:threads";
-import { console, Event, EventInit, EventTarget } from "js:globals";
+import { console } from "js:console";
+import { Event, EventInit, EventTarget } from "js:events";
 
 export function main(): void {
     let target = new EventTarget();

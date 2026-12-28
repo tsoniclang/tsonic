@@ -1,5 +1,6 @@
 import { Atomic } from "lang:threads";
-import { console, ReadableStream, ReadableStreamSource, ReadableStreamDefaultController, TransformStream, StreamStrategy } from "js:globals";
+import { console } from "js:console";
+import { ReadableStream, ReadableStreamSource, ReadableStreamDefaultController, TransformStream, StreamStrategy } from "js:streams";
 
 export async function main(): Task<void> {
     const seen = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));

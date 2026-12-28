@@ -1,42 +1,40 @@
 import { Atomic } from "lang:threads";
-import { MarkOptions, MeasureOptions, PerformanceObserver, PerformanceObserverEntryList, PerformanceObserverOptions, performance } from "node:perf_hooks";
+import { PerformanceMarkOptions, PerformanceMeasureOptions, PerformanceObserver, PerformanceObserverEntryList, PerformanceObserverInit, performance } from "js:performance";
 import { setTimeout } from "node:timers/promises";
 import { stdout } from "node:process";
 
 function clearOwnEntries(): void {
-    const perf = performance();
-    perf.clearMarks("hx-history-mark-detail");
-    perf.clearMarks("hx-history-rec-mark");
-    perf.clearMarks("hx-history-silent-mark");
-    perf.clearMeasures("hx-history-tie-a");
-    perf.clearMeasures("hx-history-tie-b");
-    perf.clearMeasures("hx-history-measure-detail");
-    perf.clearMeasures("hx-history-rec-measure");
+    performance.clearMarks("hx-history-mark-detail");
+    performance.clearMarks("hx-history-rec-mark");
+    performance.clearMarks("hx-history-silent-mark");
+    performance.clearMeasures("hx-history-tie-a");
+    performance.clearMeasures("hx-history-tie-b");
+    performance.clearMeasures("hx-history-measure-detail");
+    performance.clearMeasures("hx-history-rec-measure");
 }
 
 function testTimeline(): void {
     clearOwnEntries();
-    const perf = performance();
     const tieStart = 1000000000000.0;
-    let markOptions = new MarkOptions();
+    let markOptions = new PerformanceMarkOptions();
     markOptions.detail = "timeline-mark-detail";
-    perf.mark("hx-history-mark-detail", markOptions);
-    let measureOptions = new MeasureOptions();
+    performance.mark("hx-history-mark-detail", markOptions);
+    let measureOptions = new PerformanceMeasureOptions();
     measureOptions.start = tieStart;
     measureOptions.end = tieStart + 1.0;
-    perf.measure("hx-history-tie-a", measureOptions);
+    performance.measure("hx-history-tie-a", measureOptions);
     measureOptions.end = tieStart + 2.0;
-    perf.measure("hx-history-tie-b", measureOptions);
+    performance.measure("hx-history-tie-b", measureOptions);
     measureOptions.start = tieStart + 10.0;
     measureOptions.end = tieStart + 15.0;
     measureOptions.detail = "timeline-measure-detail";
-    perf.measure("hx-history-measure-detail", measureOptions);
-    const snapshot = perf.getEntries();
+    performance.measure("hx-history-measure-detail", measureOptions);
+    const snapshot = performance.getEntries();
     clearOwnEntries();
-    if (perf.getEntriesByName("hx-history-mark-detail", "mark").count !== 0 ||
-        perf.getEntriesByName("hx-history-tie-a", "measure").count !== 0 ||
-        perf.getEntriesByName("hx-history-tie-b", "measure").count !== 0 ||
-        perf.getEntriesByName("hx-history-measure-detail", "measure").count !== 0) {
+    if (performance.getEntriesByName("hx-history-mark-detail", "mark").count !== 0 ||
+        performance.getEntriesByName("hx-history-tie-a", "measure").count !== 0 ||
+        performance.getEntriesByName("hx-history-tie-b", "measure").count !== 0 ||
+        performance.getEntriesByName("hx-history-measure-detail", "measure").count !== 0) {
         throw new Error("own entries clear");
     }
     let previous = -1.0;
@@ -67,21 +65,20 @@ function testTimeline(): void {
 
 function testTakeRecords(): void {
     clearOwnEntries();
-    const perf = performance();
-    const observer = new PerformanceObserver(move((list: PerformanceObserverEntryList): void => {
+    let observer = new PerformanceObserver(move((list: PerformanceObserverEntryList): void => {
         const entries = list.getEntries();
         if (entries.count === 0) throw new Error("empty takeRecords callback");
         throw new Error("unexpected takeRecords callback");
     }));
-    observer.observe(new PerformanceObserverOptions(["mark", "measure"]));
-    let markOptions = new MarkOptions();
+    observer.observe(observation(["mark", "measure"]));
+    let markOptions = new PerformanceMarkOptions();
     markOptions.detail = "records-mark-detail";
-    perf.mark("hx-history-rec-mark", markOptions);
-    let measureOptions = new MeasureOptions();
+    performance.mark("hx-history-rec-mark", markOptions);
+    let measureOptions = new PerformanceMeasureOptions();
     measureOptions.start = 40.0;
     measureOptions.end = 45.0;
     measureOptions.detail = "records-measure-detail";
-    perf.measure("hx-history-rec-measure", measureOptions);
+    performance.measure("hx-history-rec-measure", measureOptions);
     const records = observer.takeRecords();
     if (observer.takeRecords().count !== 0) throw new Error("takeRecords once");
     observer.disconnect();
@@ -103,14 +100,13 @@ function testTakeRecords(): void {
 
 async function testDisconnectSuppresses(): Task<void> {
     clearOwnEntries();
-    const perf = performance();
     const countBox = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
     const count = copy(countBox);
-    const observer = new PerformanceObserver(move((list: PerformanceObserverEntryList): void => {
+    let observer = new PerformanceObserver(move((list: PerformanceObserverEntryList): void => {
         count.value.store(count.value.load() + 1);
     }));
-    observer.observe(new PerformanceObserverOptions(["mark"]));
-    perf.mark("hx-history-silent-mark");
+    observer.observe(observation(["mark"]));
+    performance.mark("hx-history-silent-mark");
     observer.disconnect();
     const pause = setTimeout(8);
     await move(pause);
@@ -125,4 +121,10 @@ export async function main(): Task<void> {
     await move(suppression);
     clearOwnEntries();
     stdout().write("history ok\n");
+}
+
+function observation(types: owned<string[]>): PerformanceObserverInit {
+    let options = new PerformanceObserverInit();
+    options.entryTypes = move(types);
+    return move(options);
 }

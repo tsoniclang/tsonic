@@ -13,7 +13,7 @@ export function urlCases() {
         return `    if (field === "${field}") url.${method}(value);`;
     });
     const parseInputs = pairs.map(([text, base]) => [text, base === null ? "-" : "+" + base]);
-    const source = `import { URL, console } from "js:globals";
+    const source = `import { URL } from "js:url"; import { console } from "js:console";
 
 function parse(text: string, base: string | null): void {
     const url = base === null ? URL.parse(text) : URL.parse(text, base);

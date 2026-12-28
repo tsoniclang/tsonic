@@ -1,4 +1,5 @@
-import { console, ReadableStream } from "js:globals";
+import { console } from "js:console";
+import { ReadableStream } from "js:streams";
 
 export async function main(): Task<void> {
     const bytes: uint8[] = [5, 7];

@@ -1,4 +1,5 @@
-import { AbortSignal, console } from "js:globals";
+import { AbortSignal } from "js:abort";
+import { console } from "js:console";
 
 export function main(): void {
     let signal = AbortSignal.timeout(60000);

@@ -1,4 +1,6 @@
-import { IntervalHistogram, EventLoopUtilization, monitorEventLoopDelay, performance } from "node:perf_hooks";
+import { eventLoopUtilization } from "node:perf_hooks";
+import { IntervalHistogram, EventLoopUtilization, monitorEventLoopDelay } from "node:perf_hooks";
+import { performance } from "js:performance";
 import { stdout } from "node:process";
 
 function finite(value: float64): boolean {
@@ -19,19 +21,18 @@ function validDelay(loop: IntervalHistogram): boolean {
 }
 
 export function main(): void {
-    const perf = performance();
-    const before = perf.now();
-    const after = perf.now();
-    const origin = perf.timeOrigin();
+    const before = performance.now();
+    const after = performance.now();
+    const origin = performance.timeOrigin();
     if (!finite(before) || !finite(after) || after < before || !(origin > 0.0 && finite(origin))) {
         throw new Error("clock values");
     }
     stdout().write("clock\n");
 
-    const first = performance().eventLoopUtilization();
-    const interval = performance().eventLoopUtilization(first);
-    const methodInterval = perf.eventLoopUtilization(first);
-    const current = perf.eventLoopUtilization();
+    const first = eventLoopUtilization();
+    const interval = eventLoopUtilization(first);
+    const methodInterval = eventLoopUtilization(first);
+    const current = eventLoopUtilization();
     if (!validUtilization(first) || !validUtilization(interval) || !validUtilization(methodInterval) || !validUtilization(current)) {
         throw new Error("utilization values");
     }

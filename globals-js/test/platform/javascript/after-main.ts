@@ -1,4 +1,6 @@
-import { AbortSignal, console, setTimeout, setImmediate, queueMicrotask } from "js:globals";
+import { AbortSignal } from "js:abort";
+import { console } from "js:console";
+import { setTimeout, setImmediate, queueMicrotask } from "js:timers";
 
 export function main(): void {
     const zero = AbortSignal.timeout(0);

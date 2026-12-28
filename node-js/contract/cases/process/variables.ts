@@ -1,4 +1,4 @@
-import { env, environment, stdout } from "node:process";
+import { environment, stdout } from "node:process";
 
 function isInvalidValue(error: Error): boolean {
     return error.message.startsWith("ERR_INVALID_ARG_VALUE:");
@@ -7,7 +7,7 @@ function isInvalidValue(error: Error): boolean {
 export function main(): void {
     let invalidName = false;
     try {
-        env("TSONIC_INVALID_ENV\x00TAIL");
+        environment().get("TSONIC_INVALID_ENV\x00TAIL");
     } catch (error) {
         invalidName = isInvalidValue(error);
     }
@@ -20,7 +20,7 @@ export function main(): void {
         invalidValue = isInvalidValue(error);
     }
     if (!invalidValue) throw new Error("environment null value");
-    if (env("TSONIC_INVALID_ENV_TEST") !== null) throw new Error("environment set null value");
+    if (environment().get("TSONIC_INVALID_ENV_TEST") !== null) throw new Error("environment set null value");
 
     stdout().write("process-variables ok\n");
 }

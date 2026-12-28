@@ -1,5 +1,7 @@
 import { drop } from "lang:classes";
-import { setImmediate, ReadableStream, console } from "js:globals";
+import { setImmediate } from "js:timers";
+import { ReadableStream } from "js:streams";
+import { console } from "js:console";
 
 class Note {
     readonly name: string;

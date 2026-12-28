@@ -1,4 +1,5 @@
-import { URL, URLSearchParams, URLSearchParamsEntry, console } from "js:globals";
+import { URL, URLSearchParams, URLSearchParamsEntry } from "js:url";
+import { console } from "js:console";
 export function main(): void {
     let url = new URL("../here?a=0", "https://example.org/start/");
     url.searchParams().append("a", "two words");

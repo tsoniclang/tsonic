@@ -1,4 +1,5 @@
-import { TextDecoder, TextDecoderOptions, console } from "js:globals";
+import { TextDecoder, TextDecoderOptions } from "js:text";
+import { console } from "js:console";
 
 function expect(condition: boolean, message: string): void {
     if (!condition) {

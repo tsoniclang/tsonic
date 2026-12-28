@@ -1,4 +1,5 @@
-import { Date, console } from "js:globals";
+import { Date } from "js:date";
+import { console } from "js:console";
 export function main(): void {
     const now = new Date();
     if (now.getTime() < 0) throw new Error("clock");

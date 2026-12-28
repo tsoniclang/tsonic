@@ -1,4 +1,5 @@
-import { crypto, console } from "js:globals";
+import { crypto } from "js:crypto";
+import { console } from "js:console";
 
 function hexDigit(value: uint8): uint8 {
     if (value < 10) return 0x30 + value;

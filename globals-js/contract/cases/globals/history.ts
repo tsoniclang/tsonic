@@ -2,7 +2,7 @@ import { Copyable } from "lang:capabilities";
 import { Position } from "lang:text";
 
 // Undo and redo: values that go from one list to another, a borrow of the last one, and a union that is copied.
-import { console } from "js:globals";
+import { console } from "js:console";
 
 class Insert implements Copyable {
     readonly at: uint32;

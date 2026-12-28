@@ -1,7 +1,4 @@
-import { Atomic } from "lang:threads";
 import { createInterface as createReadline } from "node:readline";
-import { createInterface as createPromised } from "node:readline/promises";
-import { EventEmitter, once } from "node:events";
 import { PassThrough } from "node:stream";
 import { stdout } from "node:process";
 
@@ -19,22 +16,13 @@ export async function main(): Task<void> {
     const writer = copy(input);
     const output = new PassThrough();
     const queries = copy(output);
-    const calls = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const counter = copy(calls);
-    const events = new Shared<EventEmitter<string>>(new EventEmitter<string>());
-    const signal = copy(events);
     const iface = createReadline(move(input), move(output));
-    const answered = once(events.value, "answer");
-    iface.question("name? ", move((answer: string): void => {
-        const current = counter.value.load();
-        counter.value.store(current + 1);
-        signal.value.emit("answer", answer);
-    }));
+    const answered = iface.question("name? ");
     const firstQuery = await queries.read();
     expectBytes(firstQuery, "name? ");
     await writer.write("alice\n");
     const answer = await move(answered);
-    if (answer !== "alice" || calls.value.load() !== 1) throw new Error("callback answer");
+    if (answer !== "alice") throw new Error("first answer");
     let tailLines = iface.lines();
     await writer.write("tail\n");
     await writer.end();
@@ -45,18 +33,18 @@ export async function main(): Task<void> {
         break;
     }
     await writer.finished();
-    if (!sawTail || calls.value.load() !== 1) throw new Error("listener retained");
+    if (!sawTail) throw new Error("tail missing");
     iface.close();
     writer.close();
     queries.close();
-    stdout().write("callback " + answer + "\n");
-    stdout().write("listener removed\n");
+    stdout().write("first " + answer + "\n");
+    stdout().write("tail consumed\n");
 
     const input2 = new PassThrough();
     const writer2 = copy(input2);
     const output2 = new PassThrough();
     const queries2 = copy(output2);
-    const iface2 = createPromised(move(input2), move(output2));
+    const iface2 = createReadline(move(input2), move(output2));
     const pending = iface2.question("user? ");
     const secondQuery = await queries2.read();
     expectBytes(secondQuery, "user? ");

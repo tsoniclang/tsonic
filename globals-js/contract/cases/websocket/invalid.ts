@@ -1,4 +1,5 @@
-import { WebSocket, console } from "js:globals";
+import { WebSocket } from "js:websocket";
+import { console } from "js:console";
 export function main(): void {
     try { const socket = new WebSocket("invalid"); } catch (error) {
         if (error.message.startsWith("ERR_NOT_SUPPORTED:")) {

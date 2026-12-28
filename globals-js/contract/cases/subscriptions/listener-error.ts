@@ -1,4 +1,6 @@
-import { console, Event, EventTarget, ReadableStream } from "js:globals";
+import { console } from "js:console";
+import { Event, EventTarget } from "js:events";
+import { ReadableStream } from "js:streams";
 
 export async function main(): Task<void> {
     let target = new EventTarget();

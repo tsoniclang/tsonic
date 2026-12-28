@@ -1,6 +1,6 @@
 // Owns the math cases for min and max at their limits.
-import { Math } from "js:globals";
-import { console } from "js:globals";
+import { Math } from "js:math";
+import { console } from "js:console";
 
 export function main(): void {
     const inf = 1.0 / 0.0;

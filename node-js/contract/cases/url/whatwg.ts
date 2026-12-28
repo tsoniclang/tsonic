@@ -1,4 +1,5 @@
-import { URL, urlToHttpOptions } from "node:url";
+import { URL } from "js:url";
+import { urlToHttpOptions } from "node:url";
 import { stdout } from "node:process";
 
 function partsAndSetters(): void {

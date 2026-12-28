@@ -1,5 +1,7 @@
 import { Mutex } from "lang:threads";
-import { console, performance, PerformanceObserver, PerformanceObserverEntryList, PerformanceObserverInit, ReadableStream, ReadableStreamSource, ReadableStreamDefaultController } from "js:globals";
+import { console } from "js:console";
+import { performance, PerformanceObserver, PerformanceObserverEntryList, PerformanceObserverInit } from "js:performance";
+import { ReadableStream, ReadableStreamSource, ReadableStreamDefaultController } from "js:streams";
 
 function watch(done: ReadableStreamDefaultController): PerformanceObserver {
     const finish = copy(done);

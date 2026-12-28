@@ -1,6 +1,6 @@
 // Owns the math cases for roots, rounding, sign, trunc, floor and ceil.
-import { Math } from "js:globals";
-import { console } from "js:globals";
+import { Math } from "js:math";
+import { console } from "js:console";
 
 function isNegativeZero(x: float64): boolean {
     return x === 0.0 && 1.0 / x < 0.0;

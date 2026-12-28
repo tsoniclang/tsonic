@@ -1,4 +1,5 @@
-import { Math, Number, console } from "js:globals";
+import { Math, Number } from "js:math";
+import { console } from "js:console";
 
 function expectClose(actual: float64, expected: float64, tolerance: float64, message: string): void {
     let distance = actual - expected;

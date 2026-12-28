@@ -125,7 +125,7 @@ for (const section of page.split(/^## /m)) {
 const { internal = [] } = installed;
 const files = readdirSync(join(provider, "src"), { recursive: true })
     .filter(path => path.endsWith(".ts") && !path.endsWith(".d.ts")).map(path => path.replaceAll("\\", "/").slice(0, -3));
-assert.deepEqual(files.sort(), ["globals", ...internal, ...groups.keys()].sort(), "Public and private modules");
+assert.deepEqual(files.sort(), [...internal, ...groups.keys()].sort(), "Public and private modules");
 function compare(path, wanted) {
     const actual = publicRows(path).map(row => row.text);
     assert.equal(new Set(actual).size, actual.length, path + " duplicate signature");
@@ -133,14 +133,12 @@ function compare(path, wanted) {
     assert.deepEqual(actual.sort(), wanted.toSorted(), path + " exports and docs/scope.md");
 }
 for (const [path, wanted] of groups) compare(path, wanted);
-const globals = [...groups.values()].flat();
-compare("globals", globals);
-console.log(globals.length + " public signatures and members in js:globals");
+console.log([...groups.values()].flat().length + " public signatures and members");
 
 // Multiple names for one declaration share its test.
 export function checkUses(rows) {
     const declarations = new Map();
-    for (const row of publicRows("globals", root)) if (row.id !== null) declarations.set(row.id, row);
+    for (const row of [...groups.keys()].flatMap(path => publicRows(path, root))) if (row.id !== null) declarations.set(row.id, row);
     const used = new Set(rows.filter(row => row.instance === installed.name).map(row => key(row.module, row.start, row.slot)));
     const outstanding = new Map();
     let covered = 0;

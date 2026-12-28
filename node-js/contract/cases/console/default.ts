@@ -1,26 +1,27 @@
-import { log, dir, count, countReset, group, groupEnd, clear, timeEnd, Console, assert, debug, error, info, time, timeLog, trace, warn } from "node:console";
+import { Console } from "node:console";
 
 export async function main(): Task<void> {
-    await clear();
-    time("running");
-    await timeLog("running", "part %s", "one");
-    await timeEnd("running");
-    await assert(true, "silent");
-    await assert(false, "free %s", "a");
-    await warn("warn %s", "w");
-    await error("error %s", "e");
-    await trace("trace %s", "t");
-    await info("information %s", "x");
-    await debug("debug %s", "y");
+    const output = new Console(null);
+    await output.clear();
+    output.time("running");
+    await output.timeLog("running", "part %s", "one");
+    await output.timeEnd("running");
+    await output.assert(true, "silent");
+    await output.assert(false, "free %s", "a");
+    await output.warn("warn %s", "w");
+    await output.error("error %s", "e");
+    await output.trace("trace %s", "t");
+    await output.info("information %s", "x");
+    await output.debug("debug %s", "y");
 
-    await log("head %s", "a");
-    await group("block");
-    await count("x");
+    await output.log("head %s", "a");
+    await output.group("block");
+    await output.count("x");
     const single = new Console(null);
     await single.count("x");
-    await count("x");
-    countReset("x");
-    await dir("text");
-    await groupEnd();
-    await count("x");
+    await output.count("x");
+    output.countReset("x");
+    await output.dir("text");
+    await output.groupEnd();
+    await output.count("x");
 }

@@ -1,5 +1,4 @@
 import { createInterface as createReadline } from "node:readline";
-import { createInterface as createPromised } from "node:readline/promises";
 import { PassThrough } from "node:stream";
 import { stdout } from "node:process";
 
@@ -16,7 +15,7 @@ async function finishClosedChecks(): Task<void> {
     const eofInput = new PassThrough();
     const finishInput = copy(eofInput);
     const eofOutput = new PassThrough();
-    const eof = createPromised(move(eofInput), move(eofOutput));
+    const eof = createReadline(move(eofInput), move(eofOutput));
     const unanswered = eof.question("?");
     await finishInput.end();
     try {
@@ -52,7 +51,7 @@ async function finishClosedChecks(): Task<void> {
     const writer2 = copy(input2);
     const output2 = new PassThrough();
     const queries2 = copy(output2);
-    const promised = createPromised(move(input2), move(output2));
+    const promised = createReadline(move(input2), move(output2));
     const pending = promised.question("pending? ");
     const query = await queries2.read();
     expectBytes(query, "pending? ");

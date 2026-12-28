@@ -1,5 +1,7 @@
 import { Atomic } from "lang:threads";
-import { console, Response, ReadableStream, WritableStream, WritableStreamSink, WritableStreamDefaultController } from "js:globals";
+import { console } from "js:console";
+import { Response } from "js:fetch";
+import { ReadableStream, WritableStream, WritableStreamSink, WritableStreamDefaultController } from "js:streams";
 
 export async function main(): Task<void> {
     let response = new Response("test");

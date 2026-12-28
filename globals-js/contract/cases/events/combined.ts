@@ -1,5 +1,6 @@
 import { Atomic } from "lang:threads";
-import { AbortController, AbortSignal, console } from "js:globals";
+import { AbortController, AbortSignal } from "js:abort";
+import { console } from "js:console";
 
 function expect(condition: boolean, message: string): void {
     if (!condition) {

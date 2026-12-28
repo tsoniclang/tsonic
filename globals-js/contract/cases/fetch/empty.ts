@@ -1,4 +1,5 @@
-import { Blob, File, console } from "js:globals";
+import { Blob, File } from "js:fetch";
+import { console } from "js:console";
 
 export async function main(): Task<void> {
     const blob = new Blob("", "");

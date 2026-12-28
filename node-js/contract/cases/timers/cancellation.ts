@@ -1,5 +1,5 @@
 import { Atomic } from "lang:threads";
-import { clearImmediate, setImmediate as scheduleImmediate } from "node:timers";
+import { setImmediate as scheduleImmediate } from "js:timers";
 import {
     setImmediate as delayImmediate,
     setInterval as intervalTicks,
@@ -36,7 +36,7 @@ async function exerciseImmediate(): Task<void> {
     }));
     assert(cancelled.hasRef() === true);
     assert(cancelled.isClosed() === false);
-    clearImmediate(cancelled);
+    cancelled.cancel();
     assert(cancelled.isClosed() === true);
     assert(cancelled.hasRef() === false);
 
@@ -46,7 +46,7 @@ async function exerciseImmediate(): Task<void> {
     }));
     assert(closed.hasRef() === true);
     assert(closed.isClosed() === false);
-    closed.close();
+    closed.cancel();
     assert(closed.isClosed() === true);
     assert(closed.hasRef() === false);
 

@@ -1,4 +1,6 @@
-import { console, ReadableStream, WritableStream, WritableStreamSink, WritableStreamDefaultController, PipeToOptions, AbortSignal, AbortController } from "js:globals";
+import { console } from "js:console";
+import { ReadableStream, WritableStream, WritableStreamSink, WritableStreamDefaultController, PipeToOptions } from "js:streams";
+import { AbortSignal, AbortController } from "js:abort";
 
 export async function main(): Task<void> {
     let sink = new WritableStreamSink();

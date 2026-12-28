@@ -1,7 +1,7 @@
 import { drop } from "lang:classes";
 import { Mutex } from "lang:threads";
 import { EventEmitter, once } from "node:events";
-import { setInterval, setTimeout, Timeout } from "node:timers";
+import { setInterval, setTimeout, Timer } from "js:timers";
 import { stdout } from "node:process";
 
 class Finisher {
@@ -24,7 +24,7 @@ class Finisher {
 }
 
 class IntervalState {
-    timer: Timeout | null;
+    timer: Timer | null;
     constructor() { this.timer = null; }
 }
 
@@ -36,7 +36,7 @@ function interval(done: Shared<EventEmitter<string>>, last: boolean): void {
         {
             using lock = self.value.lock();
             if (lock.value.timer === null) throw new Error("missing interval");
-            lock.value.timer.close();
+            lock.value.timer.cancel();
         }
         if (last) {
             stdout().write("second interval\n");

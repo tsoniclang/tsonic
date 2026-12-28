@@ -46,6 +46,8 @@ export class Timer implements Copyable {
         nativeUnref(this.handle);
     }
 
+    isClosed(): boolean { return this.handle.isClosed(); }
+
     cancelled(): boolean {
         return this.handle.cancelled();
     }

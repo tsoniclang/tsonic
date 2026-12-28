@@ -1,4 +1,5 @@
-import { console, Response, RequestInit, Request, FormData } from "js:globals";
+import { console } from "js:console";
+import { Response, RequestInit, Request, FormData } from "js:fetch";
 
 export async function main(): Task<void> {
     let form = new FormData();

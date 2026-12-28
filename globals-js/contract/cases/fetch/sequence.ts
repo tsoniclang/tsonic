@@ -1,4 +1,6 @@
-import { console, Response, ReadableStream } from "js:globals";
+import { console } from "js:console";
+import { Response } from "js:fetch";
+import { ReadableStream } from "js:streams";
 
 export async function main(): Task<void> {
     let leased = new Response("parts");

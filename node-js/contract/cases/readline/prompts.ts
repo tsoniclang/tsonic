@@ -1,5 +1,4 @@
 import { createInterface as createReadline, ReadLineOptions } from "node:readline";
-import { createInterface as createPromised } from "node:readline/promises";
 import { PassThrough } from "node:stream";
 import { stdout } from "node:process";
 
@@ -70,7 +69,7 @@ async function checkPromised(): Task<void> {
     const writer = copy(input);
     const output = new PassThrough();
     const queries = copy(output);
-    const iface = createPromised(move(input), move(output));
+    const iface = createReadline(move(input), move(output));
     iface.setPrompt("pr> ");
     expectText(iface.getPrompt(), "pr> ");
     iface.prompt();

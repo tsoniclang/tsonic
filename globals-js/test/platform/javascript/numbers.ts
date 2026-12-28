@@ -1,4 +1,5 @@
-import { console, parseInt, parseFloat, isFinite, isNaN } from "js:globals";
+import { console } from "js:console";
+import { parseInt, parseFloat, isFinite, isNaN } from "js:number";
 
 export function main(): void {
     if ((parseInt(" -0x1f rest") ?? 0) !== -31 || (parseInt("11", 2) ?? 0) !== 3) throw new Error("parseInt");

@@ -1,4 +1,4 @@
-import { createInterface } from "node:readline/promises";
+import { createInterface } from "node:readline";
 import { ReadLineOptions } from "node:readline";
 import { PassThrough } from "node:stream";
 import { stdout } from "node:process";

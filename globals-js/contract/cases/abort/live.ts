@@ -1,4 +1,7 @@
-import { AbortSignal, console, ReadableStream, ReadableStreamDefaultController, ReadableStreamSource, setTimeout } from "js:globals";
+import { AbortSignal } from "js:abort";
+import { console } from "js:console";
+import { ReadableStream, ReadableStreamDefaultController, ReadableStreamSource } from "js:streams";
+import { setTimeout } from "js:timers";
 
 export async function main(): Task<void> {
     let signal = AbortSignal.timeout(5);

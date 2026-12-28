@@ -1,4 +1,7 @@
-import { AbortSignal, AbortController, console, setTimeout, ReadableStream, ReadableStreamSource, ReadableStreamDefaultController } from "js:globals";
+import { AbortSignal, AbortController } from "js:abort";
+import { console } from "js:console";
+import { setTimeout } from "js:timers";
+import { ReadableStream, ReadableStreamSource, ReadableStreamDefaultController } from "js:streams";
 
 function signalChecks(): void {
     let controller = new AbortController();

@@ -1,5 +1,5 @@
 import { atob, btoa } from "js:base64";
-import { console } from "js:globals";
+import { console } from "js:console";
 
 export function main(): void {
     if (btoa("") !== "" || atob(" \n") !== "") throw new Error("empty");

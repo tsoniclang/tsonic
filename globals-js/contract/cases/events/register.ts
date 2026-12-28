@@ -1,4 +1,5 @@
-import { AddEventListenerOptions, Event, EventTarget, console } from "js:globals";
+import { AddEventListenerOptions, Event, EventTarget } from "js:events";
+import { console } from "js:console";
 
 export function main(): void {
     let target = new EventTarget();

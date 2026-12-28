@@ -1,4 +1,4 @@
-import { Blob, Request, RequestInit, Response, fetch } from "js:globals";
+import { Blob, Request, RequestInit, Response, fetch } from "js:fetch";
 
 async function absent(): Task<void> {
     let request = new Request("data:,ok");

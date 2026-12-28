@@ -11,5 +11,6 @@ export class Timer implements Copyable {
     hasRef(): boolean { return this.handle.hasRef(); }
     ref(): void { this.handle.ref(); }
     unref(): void { this.handle.unref(); }
+    isClosed(): boolean { return this.handle.isClosed(); }
     cancelled(): boolean { return this.handle.cancelled(); }
 }

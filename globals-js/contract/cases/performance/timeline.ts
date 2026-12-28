@@ -1,4 +1,5 @@
-import { performance, PerformanceMarkOptions, PerformanceMeasureOptions, PerformanceObserver, PerformanceObserverEntryList, PerformanceObserverInit, console } from "js:globals";
+import { performance, PerformanceMarkOptions, PerformanceMeasureOptions, PerformanceObserver, PerformanceObserverEntryList, PerformanceObserverInit } from "js:performance";
+import { console } from "js:console";
 
 function intervals(): void {
     let mark = new PerformanceMarkOptions();

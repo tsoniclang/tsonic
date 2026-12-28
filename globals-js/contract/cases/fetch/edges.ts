@@ -1,7 +1,6 @@
-import {
-    AbortSignal, Blob, FormData, HeaderPair, Headers, Request, RequestInit, Response, ResponseInit,
-    console, fetch
-} from "js:globals";
+import { AbortSignal } from "js:abort";
+import { Blob, FormData, HeaderPair, Headers, Request, RequestInit, Response, ResponseInit, fetch } from "js:fetch";
+import { console } from "js:console";
 
 function invalid(run: () => void): void {
     try { run(); }

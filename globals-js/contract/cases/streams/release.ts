@@ -1,8 +1,7 @@
 import { drop } from "lang:classes";
-import {
-    ReadableStream, ReadableStreamSource, ReadableStreamDefaultController, ReadableStreamReadResult, StreamStrategy, setImmediate,
-    WritableStream, WritableStreamSink, TransformStream, TransformStreamTransformer, console
-} from "js:globals";
+import { ReadableStream, ReadableStreamSource, ReadableStreamDefaultController, ReadableStreamReadResult, StreamStrategy, WritableStream, WritableStreamSink, TransformStream, TransformStreamTransformer } from "js:streams";
+import { setImmediate } from "js:timers";
+import { console } from "js:console";
 
 class Note {
     readonly name: string;

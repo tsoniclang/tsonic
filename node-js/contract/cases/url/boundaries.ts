@@ -1,4 +1,4 @@
-import { URL } from "node:url";
+import { URL } from "js:url";
 import { stdout } from "node:process";
 
 function expect(input: string, expected: string): void {

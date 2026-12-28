@@ -1,4 +1,5 @@
-import { console, PerformanceEntry, PerformanceObserver, PerformanceObserverEntryList, PerformanceObserverInit } from "js:globals";
+import { console } from "js:console";
+import { PerformanceEntry, PerformanceObserver, PerformanceObserverEntryList, PerformanceObserverInit } from "js:performance";
 
 function assertEntry(
     entry: PerformanceEntry,

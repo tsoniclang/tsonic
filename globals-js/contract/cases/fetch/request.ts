@@ -1,4 +1,6 @@
-import { console, Request, Response, RequestInit, ResponseInit, FormData, URL, Blob, Headers } from "js:globals";
+import { console } from "js:console";
+import { Request, Response, RequestInit, ResponseInit, FormData, Blob, Headers } from "js:fetch";
+import { URL } from "js:url";
 function check(condition: boolean, message: string): void {
     if (!condition) throw new Error(message);
 }

@@ -1,4 +1,4 @@
-import { URLSearchParams } from "node:url";
+import { URLSearchParams } from "js:url";
 import { stdout } from "node:process";
 
 export function main(): void {

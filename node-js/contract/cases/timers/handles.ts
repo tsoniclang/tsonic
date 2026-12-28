@@ -1,5 +1,5 @@
 import { Atomic } from "lang:threads";
-import { setTimeout, setImmediate, setInterval, clearInterval, clearTimeout } from "node:timers";
+import { setTimeout, setImmediate, setInterval } from "js:timers";
 import { setTimeout as delay, setImmediate as turn } from "node:timers/promises";
 import { stdout } from "node:process";
 
@@ -10,11 +10,11 @@ export async function main(): Task<void> {
     timer.ref();
     if (!timer.hasRef()) throw new Error("ref");
     timer.refresh();
-    clearTimeout(timer);
-    timer.close();
+    timer.cancel();
+    timer.cancel();
     if (!timer.isClosed()) throw new Error("close");
     const repeat = setInterval((): void => { stdout().write("unexpected\n"); }, 100000);
-    clearInterval(repeat);
+    repeat.cancel();
     const next = setImmediate((): void => { stdout().write("immediate\n"); });
     await turn();
     if (!next.isClosed()) throw new Error("immediate");
@@ -26,7 +26,7 @@ export async function main(): Task<void> {
     timer.ref();
     timed.unref();
     if (!timer.isClosed() || !timed.isClosed() || timed.hasRef()) throw new Error("reopened");
-    next.close();
+    next.cancel();
     next.ref();
     next.unref();
     if (next.hasRef()) throw new Error("late ref");
@@ -35,7 +35,7 @@ export async function main(): Task<void> {
     const live = setInterval(move((): void => { observed.value.store(observed.value.load() + 1); }), 1);
     while (count.value.load() < 2) await delay(2);
     if (live.isClosed()) throw new Error("interval stopped");
-    live.close();
+    live.cancel();
     const last = count.value.load();
     await delay(4);
     if (count.value.load() !== last) throw new Error("interval leaked");

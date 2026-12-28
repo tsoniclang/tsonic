@@ -1,4 +1,6 @@
-import { WebSocket, console, WebSocketCloseEvent, ReadableStream } from "js:globals";
+import { WebSocket, WebSocketCloseEvent } from "js:websocket";
+import { console } from "js:console";
+import { ReadableStream } from "js:streams";
 
 export async function main(): Task<void> {
     const socket = new WebSocket("ws://127.0.0.1:0");

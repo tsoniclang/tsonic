@@ -1,4 +1,4 @@
-import { clear } from "node:console";
+import { Console } from "node:console";
 import { isatty, WindowSize } from "node:tty";
 import { stdin, stdout, stderr, ReadStream, WriteStream } from "node:process";
 
@@ -72,6 +72,7 @@ export async function main(): Task<void> {
     checkInput(stdin());
     checkOutput(stdout(), 1);
     checkOutput(stderr(), 2);
-    await clear();
+    const terminal = new Console(null);
+    await terminal.clear();
     stdout().write("terminal checks passed\n");
 }

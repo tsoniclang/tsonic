@@ -1,4 +1,6 @@
-import { WebSocket, WebSocketMessage, WebSocketCloseEvent, console, ReadableStream, ReadableStreamSource, ReadableStreamDefaultController } from "js:globals";
+import { WebSocket, WebSocketMessage, WebSocketCloseEvent } from "js:websocket";
+import { console } from "js:console";
+import { ReadableStream, ReadableStreamSource, ReadableStreamDefaultController } from "js:streams";
 
 function check(condition: boolean, message: string): void {
     if (!condition) throw new Error(message);

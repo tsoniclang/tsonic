@@ -1,4 +1,5 @@
-import { AbortController, console } from "js:globals";
+import { AbortController } from "js:abort";
+import { console } from "js:console";
 
 export function main(): void {
     let controller = new AbortController();

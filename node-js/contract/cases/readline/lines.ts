@@ -1,6 +1,5 @@
 import { Atomic } from "lang:threads";
 import { createInterface as createReadline } from "node:readline";
-import { createInterface as createPromised } from "node:readline/promises";
 import { PassThrough, ReadableSource } from "node:stream";
 import { stdout } from "node:process";
 
@@ -54,7 +53,7 @@ export async function main(): Task<void> {
 
     const promisedOut = new PassThrough();
     const promisedOutHandle = copy(promisedOut);
-    const promised = createPromised(new ChunkedSource(), move(promisedOut));
+    const promised = createReadline(new ChunkedSource(), move(promisedOut));
     stdout().write("promises\n");
     let promisedLines = promised.lines();
     for await (const line of move(promisedLines)) {

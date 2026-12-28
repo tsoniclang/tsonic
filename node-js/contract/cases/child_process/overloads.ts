@@ -4,7 +4,7 @@ import {
     exec, execSync, execFile, execFileBytes, execFileSync, execFileSyncBytes, spawn, spawnSync
 } from "node:child_process";
 import { EventEmitter, once } from "node:events";
-import { env, stdout } from "node:process";
+import { environment, stdout } from "node:process";
 
 function text(result: ExecResult, expected: string): void {
     if (result.stdout !== expected || result.stderr !== "" || (result.exitCode ?? -1) !== 0 || result.signal !== null) {
@@ -41,7 +41,7 @@ function synchronous(): void {
 async function lifecycle(): Task<void> {
     const record = new ChildExit(0, null);
     if ((record.exitCode ?? -1) !== 0 || record.signal !== null) throw new Error("exit record");
-    const child = spawn((env("TSONIC_TEST_NODE") ?? ""), new SpawnOptions());
+    const child = spawn((environment().get("TSONIC_TEST_NODE") ?? ""), new SpawnOptions());
     const opened = child.onSpawn((): void => { stdout().write("spawn\n"); });
     const failed = child.onError((error: Error): void => { throw new Error(error.message); });
     const events = new Shared<EventEmitter<boolean>>(new EventEmitter<boolean>());

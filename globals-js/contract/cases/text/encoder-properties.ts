@@ -1,4 +1,5 @@
-import { TextEncoder, TextEncodeIntoResult, TextDecoderOptions, console } from "js:globals";
+import { TextEncoder, TextEncodeIntoResult, TextDecoderOptions } from "js:text";
+import { console } from "js:console";
 
 export function main(): void {
     const encoder = new TextEncoder();

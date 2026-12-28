@@ -1,5 +1,5 @@
 import { decodeURI, encodeURI, escape, unescape } from "js:uri";
-import { console } from "js:globals";
+import { console } from "js:console";
 
 export function main(): void {
     const full = "https://example.org/a b?x=1#f";

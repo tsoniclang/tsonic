@@ -1,4 +1,6 @@
-import { TextEncoder, URLSearchParams, console } from "js:globals";
+import { TextEncoder } from "js:text";
+import { URLSearchParams } from "js:url";
+import { console } from "js:console";
 export function main(): void {
     const encoder = new TextEncoder();
     let target: uint8[] = [7, 8, 9, 10, 11, 12, 13];

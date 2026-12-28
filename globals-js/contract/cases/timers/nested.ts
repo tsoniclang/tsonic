@@ -1,6 +1,8 @@
 import { drop } from "lang:classes";
 import { Mutex } from "lang:threads";
-import { setTimeout, setInterval, queueMicrotask, Timer, ReadableStream, ReadableStreamSource, ReadableStreamDefaultController, console } from "js:globals";
+import { setTimeout, setInterval, queueMicrotask, Timer } from "js:timers";
+import { ReadableStream, ReadableStreamSource, ReadableStreamDefaultController } from "js:streams";
+import { console } from "js:console";
 
 class Dropper {
     readonly done: ReadableStreamDefaultController;

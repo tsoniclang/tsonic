@@ -1,4 +1,5 @@
-import { TextEncoder, console } from "js:globals";
+import { TextEncoder } from "js:text";
+import { console } from "js:console";
 export function main(): void {
     const encoder = new TextEncoder();
     let bytes: uint8[] = [99, 99, 99, 99, 99];

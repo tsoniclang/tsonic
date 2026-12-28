@@ -1,5 +1,6 @@
 import { drop } from "lang:classes";
-import { EventTarget, Event, AddEventListenerOptions, console } from "js:globals";
+import { EventTarget, Event, AddEventListenerOptions } from "js:events";
+import { console } from "js:console";
 
 class Note {
     readonly name: string;

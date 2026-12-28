@@ -1,4 +1,5 @@
-import { TextDecoder, TextDecoderOptions, TextDecodeOptions, console } from "js:globals";
+import { TextDecoder, TextDecoderOptions, TextDecodeOptions } from "js:text";
+import { console } from "js:console";
 export function main(): void {
     let decoder = new TextDecoder("utf-8");
     let options = new TextDecodeOptions();

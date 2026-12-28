@@ -1,5 +1,6 @@
 // A list with objects of several classes: methods that change them, a class that contains the others, and a function that makes one by its name.
-import { console, Math } from "js:globals";
+import { console } from "js:console";
+import { Math } from "js:math";
 
 interface Shape {
     area(): float64;

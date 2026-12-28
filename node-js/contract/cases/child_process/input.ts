@@ -1,5 +1,5 @@
 import { spawnSync, SpawnSyncOptions } from "node:child_process";
-import { env, stdout } from "node:process";
+import { environment, stdout } from "node:process";
 
 function expectBytes(actual: Slice<uint8>, expected: Slice<uint8>, label: string): void {
     if (actual.count !== expected.count) throw new Error(label + " count");
@@ -18,11 +18,11 @@ export function main(): void {
 
     options.shell = "";
     const args = ["ignored", "./echo.mjs", "hello", "end"];
-    const echoed = spawnSync((env("TSONIC_TEST_NODE") ?? ""), ["-e", "process.stdin.pipe(process.stdout)"], options);
+    const echoed = spawnSync((environment().get("TSONIC_TEST_NODE") ?? ""), ["-e", "process.stdin.pipe(process.stdout)"], options);
     if ((echoed.status ?? -1) !== 0) throw new Error("echo status");
     const expected: uint8[] = [65, 66];
     expectBytes(echoed.stdout, expected, "stdin");
-    const result = spawnSync((env("TSONIC_TEST_NODE") ?? ""), args.slice(1, 3), options);
+    const result = spawnSync((environment().get("TSONIC_TEST_NODE") ?? ""), args.slice(1, 3), options);
     const status = result.status;
     if ((status ?? -1) !== 0) throw new Error("status");
     expectBytes(result.stdout, helloBytes, "stdout");
@@ -32,7 +32,7 @@ export function main(): void {
     invalidOptions.stdin = "unsupported";
     let threwInvalid: boolean = false;
     try {
-        spawnSync((env("TSONIC_TEST_NODE") ?? ""), ["./echo.mjs", "hello"], invalidOptions);
+        spawnSync((environment().get("TSONIC_TEST_NODE") ?? ""), ["./echo.mjs", "hello"], invalidOptions);
     } catch (error) {
         threwInvalid = true;
         if (!error.message.startsWith("ERR_INVALID_ARG_VALUE:")) throw move(error);
@@ -41,7 +41,7 @@ export function main(): void {
 
     options.killSignal = "missing-signal";
     try {
-        spawnSync((env("TSONIC_TEST_NODE") ?? ""), ["--version"], options);
+        spawnSync((environment().get("TSONIC_TEST_NODE") ?? ""), ["--version"], options);
         throw new Error("unknown child signal");
     } catch (error) {
         if (!error.message.startsWith("ERR_UNKNOWN_SIGNAL:")) throw move(error);
@@ -52,7 +52,7 @@ export function main(): void {
     }
     let limit = new SpawnSyncOptions();
     limit.timeout = 200;
-    const stopped = spawnSync((env("TSONIC_TEST_NODE") ?? ""), ["-e", "setTimeout(() => {}, 30000)"], limit);
+    const stopped = spawnSync((environment().get("TSONIC_TEST_NODE") ?? ""), ["-e", "setTimeout(() => {}, 30000)"], limit);
     if ((stopped.signal ?? "") !== "SIGTERM" || stopped.errorCode !== null || stopped.status !== null) {
         throw new Error("timeout signal");
     }

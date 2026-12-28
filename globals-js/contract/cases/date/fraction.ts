@@ -1,4 +1,5 @@
-import { Date, console } from "js:globals";
+import { Date } from "js:date";
+import { console } from "js:console";
 
 function expectParse(text: string, expected: int64 | null): void {
     const actual = Date.parse(text);

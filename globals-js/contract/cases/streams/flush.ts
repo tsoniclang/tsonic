@@ -1,4 +1,5 @@
-import { console, TransformStream, TransformStreamTransformer, TransformStreamDefaultController, StreamStrategy } from "js:globals";
+import { console } from "js:console";
+import { TransformStream, TransformStreamTransformer, TransformStreamDefaultController, StreamStrategy } from "js:streams";
 function need(ok: boolean, msg: string): void { if (!ok) throw new Error(msg); }
 function bytesEqual(a: uint8[], b: uint8[]): boolean {
     if (a.count !== b.count) return false;

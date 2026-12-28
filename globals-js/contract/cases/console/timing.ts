@@ -1,4 +1,4 @@
-import { console } from "js:globals";
+import { console } from "js:console";
 
 export function main(): void {
     console.time();

@@ -1,4 +1,5 @@
-import { HttpUrlOptions, QueryEntry, URL, format, parse, urlToHttpOptions } from "node:url";
+import { HttpUrlOptions, format, parse, urlToHttpOptions } from "node:url";
+import { URLSearchParamsEntry, URL } from "js:url";
 import { stdout } from "node:process";
 
 function checkHttpOptions(): void {
@@ -33,10 +34,10 @@ export function main(): void {
     if ((options.auth ?? "") !== "user:pass") throw new Error("options auth");
     const noAuth = new HttpUrlOptions("http:", "plain.example.test", "80", "/health", null);
     if (noAuth.auth !== null || noAuth.protocol !== "http:" || noAuth.path !== "/health") throw new Error("options null auth");
-    const entry = new QueryEntry("tag", "blue");
+    const entry = new URLSearchParamsEntry("tag", "blue");
     if (entry.name !== "tag") throw new Error("entry name");
     if (entry.value !== "blue") throw new Error("entry value");
-    const other = new QueryEntry("mode", "fast");
+    const other = new URLSearchParamsEntry("mode", "fast");
     if (other.name !== "mode" || other.value !== "fast") throw new Error("other entry");
     stdout().write("url parts ok\n");
 }

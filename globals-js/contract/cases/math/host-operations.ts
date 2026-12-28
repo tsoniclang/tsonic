@@ -1,4 +1,6 @@
-import { Math, Number, console, isFinite, isNaN } from "js:globals";
+import { Math, Number } from "js:math";
+import { console } from "js:console";
+import { isFinite, isNaN } from "js:number";
 
 export function main(): void {
     if (int32(-1) * int32(2) !== -2 || Math.clz32(0) !== 32) throw new Error("integer math");

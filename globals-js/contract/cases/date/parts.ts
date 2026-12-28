@@ -1,6 +1,6 @@
 // Checks Date getters, UTC month handling and impossible dates.
-import { Date } from "js:globals";
-import { console } from "js:globals";
+import { Date } from "js:date";
+import { console } from "js:console";
 
 function showDate(milliseconds: int64 | null): string {
     if (milliseconds === null) return "null";

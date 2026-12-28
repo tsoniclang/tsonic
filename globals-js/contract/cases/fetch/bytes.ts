@@ -1,4 +1,5 @@
-import { Request, Response, RequestInit, console } from "js:globals";
+import { Request, Response, RequestInit } from "js:fetch";
+import { console } from "js:console";
 
 export async function main(): Task<void> {
     let input: uint8[] = [1, 2, 3];

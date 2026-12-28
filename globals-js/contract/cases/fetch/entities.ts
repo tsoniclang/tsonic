@@ -1,4 +1,5 @@
-import { Blob, File, Headers, HeaderPair, HeaderEntry, console } from "js:globals";
+import { Blob, File, Headers, HeaderPair, HeaderEntry } from "js:fetch";
+import { console } from "js:console";
 
 async function checkBlob(): Task<void> {
     const raw: uint8[] = [0, 127, 128, 255];

@@ -1,5 +1,5 @@
 import { isFinite, isNaN, parseInt, parseFloat } from "js:number";
-import { console } from "js:globals";
+import { console } from "js:console";
 
 export function main(): void {
     if (parseInt("") !== null) throw new Error("empty prefix");

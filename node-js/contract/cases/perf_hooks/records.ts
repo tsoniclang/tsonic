@@ -1,9 +1,5 @@
-import {
-    EventLoopUtilization,
-    PerformanceEntry,
-    PerformanceObserverEntryList,
-    PerformanceObserverOptions
-} from "node:perf_hooks";
+import { EventLoopUtilization } from "node:perf_hooks";
+import { PerformanceEntry, PerformanceObserverEntryList, PerformanceObserverInit } from "js:performance";
 import { stdout } from "node:process";
 
 function check(ok: boolean, message: string): void {
@@ -48,16 +44,24 @@ export function main(): void {
     requireTwoEntries(list.getEntries());
     check(list.getEntriesByType("mark").count === 1, "list type");
     check(list.getEntriesByName("beta", "measure").count === 1, "list name type");
-    check(list.getEntriesByName("beta", null).count === 1, "list name null");
+    check(list.getEntriesByName("beta").count === 1, "list name null");
     check(list.getEntriesByName("alpha", "measure").count === 0, "list miss");
 
-    let options = new PerformanceObserverOptions(["mark", "measure"]);
+    let options = observation(["mark", "measure"]);
     check(options.buffered === null, "buffered default");
-    hasBothTypes(options.entryTypes);
+    const types = options.entryTypes;
+    if (types === null) throw new Error("missing types");
+    hasBothTypes(types);
     options.buffered = true;
     check((options.buffered ?? false) === true, "buffered true");
     options.buffered = false;
     check((options.buffered ?? true) === false, "buffered false");
 
     stdout().write("perf records ok\n");
+}
+
+function observation(types: owned<string[]>): PerformanceObserverInit {
+    let options = new PerformanceObserverInit();
+    options.entryTypes = move(types);
+    return move(options);
 }

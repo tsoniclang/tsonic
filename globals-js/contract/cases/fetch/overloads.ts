@@ -1,4 +1,6 @@
-import { console, fetch, Request, RequestInit, Response, URL } from "js:globals";
+import { console } from "js:console";
+import { fetch, Request, RequestInit, Response } from "js:fetch";
+import { URL } from "js:url";
 
 async function check(response: owned<Response>, expected: string): Task<void> {
     if (!response.ok) throw new Error("ok");

@@ -1,5 +1,6 @@
 import { drop } from "lang:classes";
-import { AbortController, AbortSignal, console } from "js:globals";
+import { AbortController, AbortSignal } from "js:abort";
+import { console } from "js:console";
 
 class Note {
     readonly name: string;

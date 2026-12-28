@@ -1,13 +1,6 @@
-import {
-    setTimeout,
-    setInterval,
-    setImmediate,
-    queueMicrotask,
-    console,
-    ReadableStream,
-    ReadableStreamSource,
-    ReadableStreamDefaultController
-} from "js:globals";
+import { setTimeout, setInterval, setImmediate, queueMicrotask } from "js:timers";
+import { console } from "js:console";
+import { ReadableStream, ReadableStreamSource, ReadableStreamDefaultController } from "js:streams";
 export async function main(): Task<void> {
     const interval = setInterval((): void => { console.log("unexpected interval"); }, 0);
     interval.refresh();

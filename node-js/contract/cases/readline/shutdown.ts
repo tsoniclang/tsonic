@@ -1,5 +1,4 @@
 import { createInterface as createReadline, ReadLineOptions } from "node:readline";
-import { createInterface as createPromised } from "node:readline/promises";
 import { PassThrough } from "node:stream";
 import { stdout } from "node:process";
 
@@ -36,7 +35,7 @@ function shutdownPromise(streamFirst: boolean): void {
     const feeder3 = copy(input3);
     const output3 = new PassThrough();
     const queries3 = copy(output3);
-    const promiseIface = createPromised(move(input3), move(output3));
+    const promiseIface = createReadline(move(input3), move(output3));
     promiseIface.setPrompt("pr> ");
     if (promiseIface.getPrompt() !== "pr> ") throw new Error("promise prompt");
     promiseIface.prompt();

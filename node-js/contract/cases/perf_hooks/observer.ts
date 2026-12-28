@@ -1,6 +1,6 @@
 import { Atomic } from "lang:threads";
 import { EventEmitter, once } from "node:events";
-import { MarkOptions, MeasureOptions, PerformanceObserver, PerformanceObserverEntryList, PerformanceObserverOptions, performance } from "node:perf_hooks";
+import { PerformanceMarkOptions, PerformanceMeasureOptions, PerformanceObserver, PerformanceObserverEntryList, PerformanceObserverInit, performance } from "js:performance";
 import { stdout } from "node:process";
 
 function consumeObserverEntries(
@@ -30,8 +30,8 @@ function consumeObserverEntries(
         }
     }
     if (list.getEntriesByType("mark").count + list.getEntriesByType("measure").count !== entries.count ||
-        list.getEntriesByName("obs-span", "measure").count !== list.getEntriesByName("obs-span", null).count ||
-        list.getEntriesByName("absent", null).count !== 0) {
+        list.getEntriesByName("obs-span", "measure").count !== list.getEntriesByName("obs-span").count ||
+        list.getEntriesByName("absent").count !== 0) {
         throw new Error("observer queries");
     }
     const count = total.value.load() + entries.count;
@@ -40,31 +40,29 @@ function consumeObserverEntries(
 }
 
 function emitObserverMarks(): void {
-    const perf = performance();
-    let detail = new MarkOptions();
+    let detail = new PerformanceMarkOptions();
     detail.detail = "one";
-    perf.mark("obs-a", detail);
-    perf.mark("obs-b");
-    let measureOptions = new MeasureOptions();
+    performance.mark("obs-a", detail);
+    performance.mark("obs-b");
+    let measureOptions = new PerformanceMeasureOptions();
     measureOptions.start = 10.0;
     measureOptions.end = 15.0;
     measureOptions.detail = "fixed";
-    perf.measure("obs-span", measureOptions);
+    performance.measure("obs-span", measureOptions);
 }
 
 function verifySilentFilters(): void {
-    const perf = performance();
-    const silent = new PerformanceObserver(move((list: PerformanceObserverEntryList): void => {
+    let silent = new PerformanceObserver(move((list: PerformanceObserverEntryList): void => {
         throw new Error("unexpected observer callback");
     }));
-    silent.observe(new PerformanceObserverOptions([]));
-    perf.mark("ignored");
+    silent.observe(observation([]));
+    performance.mark("ignored");
     if (silent.takeRecords().count !== 0) throw new Error("empty types");
-    silent.observe(new PerformanceObserverOptions(["unavailable"]));
-    perf.mark("still ignored");
+    silent.observe(observation(["unavailable"]));
+    performance.mark("still ignored");
     if (silent.takeRecords().count !== 0) throw new Error("unknown type");
-    silent.observe(new PerformanceObserverOptions(["unavailable", "mark"]));
-    perf.mark("selected");
+    silent.observe(observation(["unavailable", "mark"]));
+    performance.mark("selected");
     const selected = silent.takeRecords();
     if (selected.count !== 1 || selected[0].name !== "selected") throw new Error("mixed types");
     stdout().write("filters\n");
@@ -72,9 +70,8 @@ function verifySilentFilters(): void {
 }
 
 export async function main(): Task<void> {
-    const perf = performance();
-    perf.clearMarks(null);
-    perf.clearMeasures(null);
+    performance.clearMarks();
+    performance.clearMeasures();
 
     const bus = new Shared<EventEmitter<string>>(new EventEmitter<string>());
     const observerLink = bus.weak();
@@ -84,7 +81,7 @@ export async function main(): Task<void> {
     const score = copy(scoreBox);
     const total = copy(totalBox);
 
-    const observer = new PerformanceObserver(move((list: PerformanceObserverEntryList): void => {
+    let observer = new PerformanceObserver(move((list: PerformanceObserverEntryList): void => {
         const count = consumeObserverEntries(list, score, total);
         if (count > 3) throw new Error("observer duplicate entries");
         if (count === 3) {
@@ -95,14 +92,14 @@ export async function main(): Task<void> {
         }
     }));
     const delivered = once(bus.value, "batch");
-    observer.observe(new PerformanceObserverOptions(["mark", "measure"]));
+    observer.observe(observation(["mark", "measure"]));
     emitObserverMarks();
     const ready = await move(delivered);
     if (ready !== "ready" || totalBox.value.load() !== 3) throw new Error("observer delivery");
     stdout().write("delivery\n");
     observer.disconnect();
     if (observer.takeRecords().count !== 0) throw new Error("disconnect records");
-    const sentinel = new PerformanceObserver(move((list: PerformanceObserverEntryList): void => {
+    let sentinel = new PerformanceObserver(move((list: PerformanceObserverEntryList): void => {
         const entries = list.getEntriesByType("mark");
         if (entries.count !== 1 || entries[0].name !== "after" || entries[0].detail !== null) {
             throw new Error("sentinel entries");
@@ -112,8 +109,8 @@ export async function main(): Task<void> {
         if (!live.value.emit("sentinel", "after")) throw new Error("sentinel waiter missing");
     }));
     const sentinelSignal = once(bus.value, "sentinel");
-    sentinel.observe(new PerformanceObserverOptions(["mark"]));
-    perf.mark("after");
+    sentinel.observe(observation(["mark"]));
+    performance.mark("after");
     const after = await move(sentinelSignal);
     if (after !== "after" || totalBox.value.load() !== 3 || observer.takeRecords().count !== 0) {
         throw new Error("disconnect suppression");
@@ -121,4 +118,10 @@ export async function main(): Task<void> {
     sentinel.disconnect();
     stdout().write("disconnect\n");
     verifySilentFilters();
+}
+
+function observation(types: owned<string[]>): PerformanceObserverInit {
+    let options = new PerformanceObserverInit();
+    options.entryTypes = move(types);
+    return move(options);
 }

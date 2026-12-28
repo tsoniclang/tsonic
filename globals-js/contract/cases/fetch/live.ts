@@ -1,5 +1,8 @@
 import { Mutex } from "lang:threads";
-import { console, fetch, RequestInit, AbortController, ReadableStreamDefaultReader, Response } from "js:globals";
+import { console } from "js:console";
+import { fetch, RequestInit, Response } from "js:fetch";
+import { AbortController } from "js:abort";
+import { ReadableStreamDefaultReader } from "js:streams";
 
 async function before(url: string): Task<void> {
     let controller = new AbortController();

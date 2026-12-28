@@ -1,5 +1,7 @@
 import { drop } from "lang:classes";
-import { setTimeout, ReadableStream, ReadableStreamSource, ReadableStreamDefaultController, console } from "js:globals";
+import { setTimeout } from "js:timers";
+import { ReadableStream, ReadableStreamSource, ReadableStreamDefaultController } from "js:streams";
+import { console } from "js:console";
 
 class Note {
     readonly name: string;

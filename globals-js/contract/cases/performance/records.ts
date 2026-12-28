@@ -1,4 +1,5 @@
-import { performance, PerformanceEntry, PerformanceMarkOptions, PerformanceMeasureOptions, console } from "js:globals";
+import { performance, PerformanceEntry, PerformanceMarkOptions, PerformanceMeasureOptions } from "js:performance";
+import { console } from "js:console";
 
 function checkEntryAndMark(markName: string, sampleName: string, sampleType: string): PerformanceMarkOptions {
     const sample = new PerformanceEntry(sampleName, sampleType, 3.5, 2.25);

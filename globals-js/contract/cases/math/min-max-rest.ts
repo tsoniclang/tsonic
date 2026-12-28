@@ -1,4 +1,5 @@
-import { Math, console } from "js:globals";
+import { Math } from "js:math";
+import { console } from "js:console";
 
 function check(...values: Slice<float64>): void {
     if (Math.min(...values) !== 1.0 || Math.max(...values) !== 2.0) throw new Error("bounds");

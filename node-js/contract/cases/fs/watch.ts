@@ -1,7 +1,7 @@
 import { watch, WatchEvent, WatchOptions, writeFileSync } from "node:fs";
 import { EventEmitter, once } from "node:events";
 import { platform, stdout } from "node:process";
-import { setInterval } from "node:timers";
+import { setInterval } from "js:timers";
 
 export async function main(): Task<void> {
     writeFileSync("events.txt", "begin");
@@ -22,7 +22,7 @@ export async function main(): Task<void> {
     const writer = platform() === "darwin" ? setInterval((): void => { writeFileSync("events.txt", "changed"); }, 50) : null;
     writeFileSync("events.txt", "changed");
     const event = await move(waiting);
-    if (writer !== null) writer.close();
+    if (writer !== null) writer.cancel();
     if (event !== "change" && event !== "rename") throw new Error("wrong event");
     watcher.close();
     watcher.close();
@@ -56,7 +56,7 @@ async function optionsChange(): Task<void> {
     const writer = platform() === "darwin" ? setInterval((): void => { writeFileSync("events.txt", "second"); }, 50) : null;
     writeFileSync("events.txt", "second");
     const eventType = await move(waiting);
-    if (writer !== null) writer.close();
+    if (writer !== null) writer.cancel();
     if (eventType !== "change") throw new Error("wrong eventType");
     watcher.close();
     if (!watcher.isClosed()) throw new Error("watcher still open");

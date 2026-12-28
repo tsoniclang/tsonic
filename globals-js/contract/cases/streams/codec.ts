@@ -1,4 +1,5 @@
-import { console, ReadableStream, CompressionStream, DecompressionStream } from "js:globals";
+import { console } from "js:console";
+import { ReadableStream, CompressionStream, DecompressionStream } from "js:streams";
 
 async function roundtrip(format: string): Task<void> {
     const data = "abc".toBytes();

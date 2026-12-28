@@ -1,4 +1,7 @@
-import { Headers, console, fetch, Request, RequestInit, AbortController, ReadableStreamDefaultReader } from "js:globals";
+import { Headers, fetch, Request, RequestInit } from "js:fetch";
+import { console } from "js:console";
+import { AbortController } from "js:abort";
+import { ReadableStreamDefaultReader } from "js:streams";
 
 async function retainedReader(): Task<ReadableStreamDefaultReader> {
     const input = new Request("data:text/plain,held");

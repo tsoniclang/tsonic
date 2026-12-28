@@ -1,16 +1,4 @@
-import {
-    deepStrictEqual,
-    doesNotMatch,
-    doesNotThrow,
-    fail,
-    ifError,
-    match,
-    notStrictEqual,
-    ok,
-    strictEqual,
-    throws,
-    throwsCode
-} from "node:assert";
+import { strictEqual, doesNotMatch, doesNotThrow, fail, ifError, match, notStrictEqual, ok, throws, throwsCode } from "node:assert";
 import { stdout } from "node:process";
 
 function noop(): void {
@@ -51,9 +39,9 @@ function checkBasic(): void {
 }
 
 function checkEquality(): void {
-    deepStrictEqual("same", "same");
-    deepStrictEqual("same", "same", "deep same");
-    expectThrow((): void => { deepStrictEqual("left", "right", "deep detail"); }, "ERR_ASSERTION: deep detail", "deepStrictEqual(string, message)");
+    strictEqual("same", "same");
+    strictEqual("same", "same", "deep same");
+    expectThrow((): void => { strictEqual("left", "right", "deep detail"); }, "ERR_ASSERTION: deep detail", "strictEqual(string, message)");
     strictEqual(7, 7);
     strictEqual("same", "same", "equal text");
     notStrictEqual("left", "right");
@@ -69,7 +57,7 @@ function checkEquality(): void {
 function checkBytes(): void {
     const left: uint8[] = [0, 255];
     const right: uint8[] = [0, 255];
-    deepStrictEqual(left, right, "deep bytes");
+    strictEqual(left, right, "deep bytes");
     strictEqual(left, right);
     strictEqual(left, right, "equal bytes");
     strictEqual(left, right);
@@ -106,12 +94,12 @@ function checkDiagnostics(): void {
     expectThrow((): void => {
         let left: uint8[] = [5];
         let right: uint8[] = [5, 1];
-        deepStrictEqual(left, right);
+        strictEqual(left, right);
     }, byteMessage, "bytes short");
     expectThrow((): void => {
         let left: uint8[] = [5, 9];
         let right: uint8[] = [5, 1];
-        deepStrictEqual(left, right);
+        strictEqual(left, right);
     }, byteMessage, "bytes differ");
     expectThrow((): void => {
         strictEqual(14, 18);

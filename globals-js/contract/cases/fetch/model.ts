@@ -1,4 +1,5 @@
-import { console, HeaderEntry, HeaderPair, Headers, RequestInit, ResponseInit, FormDataEntry } from "js:globals";
+import { console } from "js:console";
+import { HeaderEntry, HeaderPair, Headers, RequestInit, ResponseInit, FormDataEntry } from "js:fetch";
 
 function checkBytes(bytes: uint8[] | null): void {
     if (bytes === null) throw new Error("bytes null");

@@ -1,4 +1,5 @@
-import { Math, Number, console } from "js:globals";
+import { Math, Number } from "js:math";
+import { console } from "js:console";
 export function main(): void {
     if (Math.PI !== 3.141592653589793 || Math.E !== 2.718281828459045) throw new Error("math constants");
     if (Number.MIN_VALUE <= 0.0 || Number.MAX_VALUE < 1e308) throw new Error("range");

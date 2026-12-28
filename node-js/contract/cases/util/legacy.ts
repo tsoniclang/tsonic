@@ -1,16 +1,18 @@
-import { TextDecoder } from "node:util";
+import { TextDecodeOptions } from "js:text";
+import { TextDecoderOptions } from "js:text";
+import { TextDecoder } from "js:text";
 import { stdout } from "node:process";
 
 function checkSplit(label: string, canonical: string, input: Slice<uint8>, expected: string): void {
-    const probe = new TextDecoder(label, false, false);
+    const probe = new TextDecoder(label);
     if (probe.encoding !== canonical) {
         throw new Error("canonical encoding for " + label);
     }
     const count = input.count;
     for (let index: uint32 = 0; index <= count; index += 1) {
-        let decoder = new TextDecoder(label, false, false);
-        let actual = decoder.decode(input.slice(0, index), true);
-        actual += decoder.decode(input.slice(index), true);
+        let decoder = new TextDecoder(label);
+        let actual = decoder.decode(input.slice(0, index), chunkOptions());
+        actual += decoder.decode(input.slice(index), chunkOptions());
         actual += decoder.decode();
         if (actual !== expected) {
             throw new Error("split decode for " + label);
@@ -41,8 +43,8 @@ export function main(): void {
     checkSplit("iso-2022-jp", "iso-2022-jp", iso2022jp, "あ");
 
     const incomplete: uint8[] = [0x82];
-    let lenient = new TextDecoder("shift_jis", false, false);
-    const pending = lenient.decode(incomplete, true);
+    let lenient = new TextDecoder("shift_jis");
+    const pending = lenient.decode(incomplete, chunkOptions());
     if (pending !== "") {
         throw new Error("expected empty shift_jis stream decode");
     }
@@ -51,28 +53,40 @@ export function main(): void {
         throw new Error("expected U+FFFD at shift_jis flush");
     }
 
-    let fatal = new TextDecoder("shift_jis", true, false);
+    let fatal = new TextDecoder("shift_jis", fatalOptions());
     let threw = false;
     try {
-        const first = fatal.decode(incomplete, true);
+        const first = fatal.decode(incomplete, chunkOptions());
         if (first !== "") {
             throw new Error("expected empty fatal stream decode");
         }
         fatal.decode();
     } catch (error) {
-        if (!error.message.startsWith("ERR_ENCODING_INVALID_ENCODED_DATA:")) {
+        if (!error.message.startsWith("ERR_ENCODING_INVALID:")) {
             throw move(error);
         }
         threw = true;
     }
     if (!threw) {
-        throw new Error("expected ERR_ENCODING_INVALID_ENCODED_DATA");
+        throw new Error("expected ERR_ENCODING_INVALID");
     }
 
-    const valid = fatal.decode(shiftJis, false);
+    const valid = fatal.decode(shiftJis);
     if (valid !== "あ") {
         throw new Error("expected valid shift_jis after fatal error");
     }
 
     stdout().write("legacy labels ok\n");
+}
+
+function fatalOptions(): TextDecoderOptions {
+    let options = new TextDecoderOptions();
+    options.fatal = true;
+    return move(options);
+}
+
+function chunkOptions(): TextDecodeOptions {
+    let options = new TextDecodeOptions();
+    options.stream = true;
+    return move(options);
 }

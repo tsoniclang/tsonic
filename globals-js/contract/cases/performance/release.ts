@@ -1,5 +1,6 @@
 import { drop } from "lang:classes";
-import { PerformanceObserver, PerformanceObserverEntryList, PerformanceObserverInit, console } from "js:globals";
+import { PerformanceObserver, PerformanceObserverEntryList, PerformanceObserverInit } from "js:performance";
+import { console } from "js:console";
 
 class Note {
     readonly name: string;

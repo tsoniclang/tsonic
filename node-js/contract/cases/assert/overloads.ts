@@ -1,4 +1,4 @@
-import { match, throws, deepStrictEqual, ok, strictEqual, notStrictEqual } from "node:assert";
+import { match, throws, strictEqual, ok, notStrictEqual } from "node:assert";
 import { stdout } from "node:process";
 
 export function main(): void {
@@ -6,10 +6,10 @@ export function main(): void {
     strictEqual("text", "text");
     strictEqual(9, 9, "int32");
     const bytes: uint8[] = [0, 255];
-    deepStrictEqual(bytes, bytes);
+    strictEqual(bytes, bytes);
     strictEqual(3, 3);
     strictEqual("ok", "ok");
-    deepStrictEqual(bytes, bytes);
+    strictEqual(bytes, bytes);
     notStrictEqual("left", "right");
     match("abc", "^a.c$");
     throws((): void => { throw new Error("expected"); });

@@ -1,4 +1,4 @@
-import { TextDecoder } from "js:globals";
+import { TextDecoder } from "js:text";
 import { hrtime, stdout } from "node:process";
 import { readFileSync } from "node:fs";
 

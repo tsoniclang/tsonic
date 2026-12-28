@@ -1,4 +1,5 @@
-import { console, performance, PerformanceMarkOptions, PerformanceMeasureOptions, PerformanceObserver, PerformanceObserverEntryList, PerformanceObserverInit } from "js:globals";
+import { console } from "js:console";
+import { performance, PerformanceMarkOptions, PerformanceMeasureOptions, PerformanceObserver, PerformanceObserverEntryList, PerformanceObserverInit } from "js:performance";
 
 function newObserver(): PerformanceObserver {
     let observer = new PerformanceObserver(move((list: PerformanceObserverEntryList): void => {

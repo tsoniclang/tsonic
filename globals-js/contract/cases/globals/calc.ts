@@ -1,7 +1,7 @@
 import { Position } from "lang:text";
 
 // A parser with a tree of a union type: positions in a text, recursion that gives values back, and a `switch` over the members.
-import { console } from "js:globals";
+import { console } from "js:console";
 
 class Value { readonly n: float64; constructor(n: float64) { this.n = n; } }
 class Name { readonly text: string; constructor(text: string) { this.text = text; } }

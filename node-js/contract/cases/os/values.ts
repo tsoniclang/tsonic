@@ -1,4 +1,5 @@
-import { EOL, arch, availableParallelism, homedir, hostname, platform, tmpdir } from "node:os";
+import { EOL, availableParallelism, homedir, hostname, tmpdir } from "node:os";
+import { arch, platform } from "node:process";
 import { stdout } from "node:process";
 
 export function main(): void {

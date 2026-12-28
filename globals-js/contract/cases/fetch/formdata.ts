@@ -1,4 +1,5 @@
-import { console, Blob, File, FormData, FormDataEntry, Response } from "js:globals";
+import { console } from "js:console";
+import { Blob, File, FormData, FormDataEntry, Response } from "js:fetch";
 function expectText(value: string | null, expected: string): void {
     if (value === null || value !== expected) throw new Error("text");
 }

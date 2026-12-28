@@ -5,7 +5,7 @@ import { EventEmitter } from "node:events";
 import { readFileSync, writeFileSync, readdirSync, createReadStream, createWriteStream, ReadDirectoryOptions } from "node:fs";
 import { normalize } from "node:path";
 import { hrtime, stdout } from "node:process";
-import { URL } from "node:url";
+import { URL } from "js:url";
 import { gzipSync } from "node:zlib";
 
 async function stream(): Task<uint32> {
