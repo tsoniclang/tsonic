@@ -276,3 +276,11 @@ caller is the last. That caller requests restoration even if closing
 the endpoint failed. Forward the original number and the service
 failure unchanged. The service owns the saved disposition. A file
 lease keeps the file alive and has no authority over a signal.
+
+### 9.4. Hold the service's lease across a wait
+
+Re-export `Lease` and `Endpoint` from the same `service:io` module.
+The common broker keeps the value returned by `Endpoint.acquire`
+until detachment. Its type and last release belong to the service.
+The platform must not copy the registration, synthesize another
+lease type, or close the file when the waiter alone detaches.
