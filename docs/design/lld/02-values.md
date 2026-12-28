@@ -312,6 +312,39 @@ Use the std atomic of the selected integer width and sign or AtomicBool for trut
 Its planned release clears that number before the native guard unlocks.
 A failure on the reentrant path leaves the first guard untouched.
 
+**Bounded library operations.** The Rust provider in
+`platform-rust/src/threads.ts` declares the contracts of shared part 14
+§4. Select the same native module and export as for any checked external.
+A fresh callback receives a group valid only during this invocation.
+An owned job tied to the receiver must retain its borrowed referents
+through join. Rust needs the actual region on the token and the job.
+Only a proved worker environment crosses threads. Reserve before handoff,
+end a refused job, join in registration order on both exits and apply the
+first worker failure before ending the parent environment (shared part 9
+§6). An erased callable with an unbounded lifetime cannot stand for this
+interface.
+
+The runtime API in `runtime/sharing/mutex.rs` exposes the condition
+factory, wait and the two signals. No operation gives access to an
+unlocked guard. Each condition owns a separate std Condvar and the
+mutex's stable identity. Its invariant type parameter carries no payload.
+Use the declared spelling `signalAll` at the native method alone.
+A mutex starts with identity zero. At first binding reserve a nonzero
+64-bit number without wrap and install it by compare-exchange. Concurrent
+factories use the winner. Exhaustion with no installed identity fails.
+A move carries the number with the mutex. Identity comparisons need no
+publication of payload data. The lock publishes that data.
+
+Verify the identity with the guard still held. A mismatch leaves every
+field intact. Keep the original obligation in the guard. Take its
+MutexGuard from an Option and clear the owner marker. Condvar wait
+registers and releases the lock together. Recover a poisoned guard as on
+initial entry. Restore the guard and thread marker before returning.
+No callback runs in the gap. Final drop clears the marker only while
+holding the lock. Check independent wait sets on one mutex, mismatched
+guards, moves, notification during release and one eventual unlock
+after wake or failure.
+
 ## 10. Copies
 
 Use `copies(type)` for explicit capability and the actual Copy for each verified occurrence. The forms below implement that row.

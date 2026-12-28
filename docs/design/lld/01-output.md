@@ -169,7 +169,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         block.rs              a block with one owner
         atomic.rs             atomic integer and boolean storage
         count.rs              the two counts of a block with several owners
-        mutex.rs              lock and guard
+        mutex.rs              lock, guard and bound condition
         releases.rs           planned release of owners and collections
         shared.rs             Shared and Weak
         steps.rs              the stack of pending releases
@@ -466,7 +466,7 @@ Call the platform directly first. Write missing pure calculations once in ets. F
 | `sharing/atomic.rs` | Superseded by direct std types and operations for closed scalar widths. Remove with the handwritten runtime migration. |
 | `sharing/block.rs` | A recursive payload needs finite size and a consuming end. Box replaces hand-managed storage. |
 | `sharing/count.rs` | No independent count implementation is needed once Rc and Arc own all counts. |
-| `sharing/mutex.rs` | Recursive locking reports a failure before blocking. The last guard clears thread ownership before unlock. |
+| `sharing/mutex.rs` | The private native guard and ownership marker must change together on lock, predicate wait and final unlock. Only the mutex owner can perform that transfer. See part 2 §9. |
 | `sharing/releases.rs` | A Rust destructor cannot return a failure. Keep explicit end order and precedence for these duties. |
 | `sharing/shared.rs` | The last strong owner must run the checked hook after upgrades cease and report its error. |
 | `sharing/steps.rs` | Deep recursive ends need bounded native stack use and the last failure. Use typed owned work. |
