@@ -36,24 +36,9 @@ Protocols still use the units and formats specified by the protocol. For example
 
 ## 2. Module map
 
-A row names the sole owner of a decision. The folders contain its source
-files. Public entries stay at their import paths, including subpaths.
-Use ordinary Tsonic for portable work. For a host operation import the
-explicit relative JavaScript file and supply its ordinary TypeScript
-declaration beside it. Both files have the same module owner. For
-example, an import of `./codec.js` requires `codec.d.ts`. Check both
-directions of that pair and its imports. Count both as one unit. Check
-the declarations as TypeScript and the implementation as JavaScript.
-Neither file adds a public Tsonic entry. A missing declaration fails.
-The forms of a host call come from the JavaScript reader. Assume the
-call can fail and reenter on the program thread. Pass owned callbacks.
-Copies isolate selected array inputs and supply owned results. A
-declaration cannot promise writeback. Keep widths in Tsonic and check
-the range and the exact round trip before returning an integer from a
-host number. Preserve full 64-bit values without rounding.
-All other Tsonic source files appear in
-`tsonic.json` under `internal`. Every part lists the full paths it owns.
-The test column names installed clients, grouped by module.
+Each row owns one subject. Keep public entries at their listed paths. List other Tsonic modules in `tsonic.json` under `internal`. Each part lists all its files and installed clients.
+Use ordinary Tsonic first. Give host files a stem distinct from any Tsonic module. An explicit import of `./codec.js` requires `codec.d.ts`. Check both directions, both languages and imports. The pair has one owner, counts as one unit and adds no public Tsonic entry.
+Use the JavaScript reader. Allow failure and reentry on the program thread. Own callbacks. Copy array ranges in and results out. No implicit writeback. In Tsonic check range and exact round trip for incoming integers. Never round 64-bit values through a host number.
 
 | Layer | Module | Owns | May import | Folders | Public entries | Part | Tests |
 | --- | --- | --- | --- | --- | --- | --- | --- |

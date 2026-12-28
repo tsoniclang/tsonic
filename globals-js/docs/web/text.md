@@ -73,7 +73,7 @@ characters with `common:text/codecs.TextEncoder.encodeInto` directly into
 the caller's subrange. Convert its written byte count to a position with
 `at8`. Reject a split boundary. Use `offset16` for the read count of the
 local result. Test short and exact supplementary characters with guards.
-The explicit import of `./text.js` provides the host decoder and its error
+The explicit import of `./text/codec.js` provides the host decoder and its error
 mapping. Read the three properties on its handle. Keep that object for the
 stream. Copy the selected input only. A flush supplies no input.
 
@@ -103,4 +103,4 @@ suffix with a fresh options object.
 - `contract/cases/text/invalid.out`, `contract/cases/text/invalid.ts`
 - `contract/cases/text/range.out`, `contract/cases/text/range.ts`
 - `contract/cases/text/stream.out`, `contract/cases/text/stream.ts`
-- `src/text.js`, `src/text.d.ts`, `src/text.ts`
+- `src/text/codec.js`, `src/text/codec.d.ts`, `src/text.ts`
