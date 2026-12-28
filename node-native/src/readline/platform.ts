@@ -1,8 +1,8 @@
-import { Editor } from "platform:readline/platform";
+import { Editor } from "common:readline/editor";
 import { setImmediate } from "../timers";
 import { dispatch, uncaught } from "../events/transport";
 
-export { Editor } from "platform:readline/platform";
+export { Editor } from "common:readline/editor";
 
 export type EditorOptions = {
     prompt: string | null,
@@ -17,7 +17,7 @@ export function createEditor(options: EditorOptions): Editor {
     const delay = options.crlfDelay ?? 100;
     const editor = new Editor(options.prompt ?? "> ", options.terminal ?? false, delay, options.tabSize ?? 8);
     editor.history(options.historySize ?? 30, options.removeHistoryDuplicates ?? false);
-    return editor;
+    return move(editor);
 }
 
 export function invokeLater(callback: owned<(answer: string) => void>, answer: string): void {

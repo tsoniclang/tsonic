@@ -51,7 +51,7 @@ export class InterfaceHandle implements Copyable {
     query(query: string): void {
         this.input.value.reader.value.answer();
         if (this.isClosed()) return;
-        const editor = this.input.value.reader.value.editor;
+        const editor = copy(this.input.value.reader.value.editor);
         const prior = editor.getPrompt();
         editor.setPrompt(query);
         try {
