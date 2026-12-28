@@ -387,7 +387,9 @@ plan. No operation or type is identified by a source spelling.
   slot. Resume and end are the ordinary stored arrows of part 4 §6
   for this plan. Register them with the main and independent flags.
   Enter queues the frame and returns its ticket before its first turn.
-  Install the waker at that point. Setup failure leaves no active poll.
+  Install the waker at that point. Retain the slot until registration
+  succeeds. On setup failure close a remaining frame once, with a
+  failing end taking precedence. Never poll a completed frame again.
 - A normal turn takes the frame out before polling. Pending restores
   it and returns false. On delivery transfer the value to its typed
   consumer and return true. A consumer with no use for a value calls
@@ -446,8 +448,18 @@ including the final status and one diagnostic, in isolated processes.
 
 ## 15. Stored task and same-executor suspension
 
-For an installed application on the common loop use §13 for every
-independently started frame. The completion consumer receives the
+In an installed application, begin a stored task at Call as in §3.
+In printer/frame.ts pin the future once and poll immediately through
+ready waits. The caller still holds every loan needed by the prefix.
+Use an ordinary no-op waker for this poll. A pending result always
+gets a queued turn under §13, even if a wake happened during the
+prefix. That turn polls the same pin with its permanent wake right.
+Never borrow the closing context for the prefix. A ready result
+belongs to the task immediately, without a frame ticket. Waiting,
+closing and detaching must each take such a result once. Keep main
+and the delivery of a detached ready answer on their queued turns.
+
+For a pending task use §13. The completion consumer receives the
 whole Delivery. Main propagates an execution or close failure to run.
 A stored task publishes the outcome to its owner. For a pending wait
 keep just the owner's current waker. Take it after publishing the
@@ -498,3 +510,8 @@ Check both overloads, the selected private entries and the generated
 delivery in test/command/host-graph.test.mjs. Run the six common
 suspension inputs of part 9 on the installed application. Compare
 order, detach count, status and predicate failure with their traces.
+
+Exercise a stored task that registers a waiter before its caller
+signals it, and a completed task closed without waiting, in
+test/command/host-graph.test.mjs. Run the network turns contract and
+the stream pipeline whose prefix copies a borrowed handle.
