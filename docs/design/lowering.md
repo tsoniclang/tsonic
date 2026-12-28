@@ -145,7 +145,7 @@ An in-place check invokes its throwing fault helper once. For example `if (i >= 
 | Atomics, SharedArrayBuffer | User Shared, Atomic and Mutex. Compiler for crossing storage. | General raw buffer and full Atomics API missing. |
 | Worker | User via node:worker_threads | Separate heaps. Include delivery and startup cost. |
 | DataView | Compiler for shared payloads and numeric bits | General user view missing. Preserve endianness and range. |
-| structuredClone and transfer | User clone via js:globals copy and worker port transfer | General native clone and buffer transfer missing. Require explicit ownership and no surviving alias upon detachment. |
+| Worker port transfer | node:worker_threads | Require explicit ownership and no surviving alias upon detachment. |
 | WebAssembly | General binding missing | Separate module, memory and call boundary. SIMD library lanes alone give no instruction guarantee. |
 | Generators and callbacks | User and compiler | A retained pull iterator cannot become a push callback. |
 | await | User and compiler | Await of an already resolved promise still takes a microtask. |

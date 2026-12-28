@@ -361,6 +361,13 @@ Apply the same limits to the whole-program runner and the ordinary runner. A 16-
 
 ## 8. Whole programs
 
+Install the command package once above the replay projects so they can
+resolve its runtime through the same lookup as a checkout build. Read
+the entry module from the manifest. A failure provider may occupy the
+first module. Match the indexed scalar loop at its header and check its
+source position. In the consuming-input test, capture the whole owner so
+its end distinguishes a call from an ordinary end of the enclosing scope.
+
 Keep a project here only when it checks the JavaScript command, its clients or a JS representation. The common cases own portable questions. Give each project one current rule and one expected outcome. Check the rule against the design before changing an expectation. Never record an answer from the compiler under test.
 
 Each JSON file under `test/programs/corpus` contains these fields.
