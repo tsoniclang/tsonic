@@ -4,10 +4,10 @@ import {
     copyContentsTask, makeFolderTask, makeTemporaryTask, listFolderTask, renameEntryTask, makeLinkTask,
     removeFileTask, removeEntryTask, accessPathTask, changeModeTask, changeOwnerTask, changeTimesTask,
     makeHardLinkTask, readLinkTask, removeFolderTask, truncateFileTask, fileSystemNumbersTask, directoryTask
-} from "./tasks";
+} from "common:fs/tasks";
 import { copyPolicy } from "./copy";
 import { Walk } from "./walk";
-import { FileHandleHandle } from "./handle";
+import { FileHandleHandle } from "common:fs/handle";
 import { dirent, fileEncoding, toStats, validateLength } from "./from-native";
 import { CopyOptions, Dirent, FileHandle, GlobOptions, OpenOptions, MakeDirectoryOptions, ReadDirectoryEntriesOptions, ReadDirectoryOptions, RmOptions, StatFs, StatOptions, Stats } from "../fs";
 

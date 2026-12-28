@@ -1,23 +1,24 @@
 import { Listeners } from "../events/transport";
-import { NativeWatch, watchClose, watchClosed } from "./inotify";
+import type { Watch } from "common:fs/watch";
 import { WatchEvent } from "./stats";
 
 export class Source {
-    readonly watch: NativeWatch;
+    readonly watch: Watch;
     readonly changes: Listeners<(event: WatchEvent) => void>;
     readonly errors: Listeners<(error: Error) => void>;
 
-    constructor(watch: NativeWatch) {
-        this.watch = watch;
+    constructor(watch: owned<Watch>) {
+        this.watch = move(watch);
         this.changes = new Listeners<(event: WatchEvent) => void>();
         this.errors = new Listeners<(error: Error) => void>();
     }
 
     close(): void {
-        if (watchClosed(this.watch)) return;
-        watchClose(this.watch);
-        this.changes.clear();
-        this.errors.clear();
+        try { this.watch.close(); }
+        finally {
+            this.changes.clear();
+            this.errors.clear();
+        }
     }
 
     @drop
@@ -29,7 +30,7 @@ export class Source {
 export class FSWatcherHandle {
     readonly source: Shared<Source>;
 
-    constructor(watch: NativeWatch) {
-        this.source = new Shared<Source>(new Source(watch));
+    constructor(watch: owned<Watch>) {
+        this.source = new Shared<Source>(new Source(move(watch)));
     }
 }

@@ -2,13 +2,13 @@ import { EventSubscription } from "../events";
 import { emitUncaught, uncaught, watchSource } from "../events/transport";
 import { basename, resolve } from "../path";
 import { setImmediate } from "../timers/promises";
-import { NativeWatch, watchOpen, watchClose, watchClosed, watchReady, watchNext, watchName } from "./inotify";
+import { Watch, type Observation } from "common:fs/watch";
 import { WatchEvent } from "./stats";
 import { FSWatcherHandle, Source } from "./watch-handles";
 
-function open(path: string, recursive: boolean): NativeWatch {
+function open(path: string, recursive: boolean, persistent: boolean): Watch {
     const absolute = path.isEmpty ? "" : resolve(path);
-    return watchOpen(absolute, basename(absolute), recursive);
+    return new Watch(absolute, basename(absolute), recursive, persistent);
 }
 
 function deliver(owner: Weak<Source>, event: WatchEvent): void {
@@ -23,29 +23,24 @@ function deliver(owner: Weak<Source>, event: WatchEvent): void {
 
 function fail(owner: Weak<Source>, error: Error): void {
     const live = owner.upgrade();
-    if (live === null || watchClosed(live.value.watch)) return;
+    if (live === null || live.value.watch.closed()) return;
     try { emitUncaught(live.value.errors, error); }
     finally { live.value.close(); }
 }
 
-async function receive(owner: owned<Weak<Source>>, watch: NativeWatch): Task<void> {
+async function receive(owner: owned<Weak<Source>>, watch: owned<Watch>): Task<void> {
     let count: uint32 = 0;
-    while (!watchClosed(watch)) {
-        let kind: string | null = null;
-        try {
-            kind = watchNext(watch);
-            if (kind === null) {
-                count = 0;
-                await watchReady(watch);
-                continue;
-            }
-        } catch (error) {
+    while (!watch.closed()) {
+        let observation: Observation | null = null;
+        try { observation = await watch.next(); }
+        catch (error) {
             fail(owner, error);
             return;
         }
-        if (kind !== null) deliver(owner, new WatchEvent(kind, watchName(watch)));
+        if (observation === null || watch.closed()) return;
+        deliver(owner, new WatchEvent(observation.kind, observation.name));
         count += 1;
-        if (count === 32 && !watchClosed(watch)) {
+        if (count === 32 && !watch.closed()) {
             count = 0;
             await setImmediate();
         }
@@ -53,9 +48,9 @@ async function receive(owner: owned<Weak<Source>>, watch: NativeWatch): Task<voi
 }
 
 export function startWatchNative(path: string, persistent: boolean, recursive: boolean): FSWatcherHandle {
-    const watch = open(path, recursive);
-    const handle = new FSWatcherHandle(watch);
-    watchSource(receive(handle.source.weak(), watch));
+    const watch = open(path, recursive, persistent);
+    const handle = new FSWatcherHandle(copy(watch));
+    watchSource(receive(handle.source.weak(), move(watch)));
     return move(handle);
 }
 
@@ -64,7 +59,7 @@ export function closeWatchNative(handle: FSWatcherHandle): void {
 }
 
 export function closedWatchNative(handle: FSWatcherHandle): boolean {
-    return watchClosed(handle.source.value.watch);
+    return handle.source.value.watch.closed();
 }
 
 export function listenChanges(
@@ -84,12 +79,12 @@ export function listenErrors(
 export async function* watchEventSequence(
     path: owned<string>, persistent: owned<boolean>, recursive: owned<boolean>
 ): AsyncSequence<WatchEvent> {
-    const watch = open(path, recursive);
+    const watch = open(path, recursive, persistent);
     try {
-        while (!watchClosed(watch)) {
-            const kind = watchNext(watch);
-            if (kind === null) await watchReady(watch);
-            else yield new WatchEvent(kind, watchName(watch));
+        while (!watch.closed()) {
+            const event = await watch.next();
+            if (event === null) break;
+            yield new WatchEvent(event.kind, event.name);
         }
-    } finally { watchClose(watch); }
+    } finally { watch.close(); }
 }

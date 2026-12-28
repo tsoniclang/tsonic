@@ -1,14 +1,17 @@
 import { fileTimes } from "common:fs/times";
 import {
-    statNumbers, statOptional, pathExists, readBytes, writeBytes, writeText, copyContents,
-    makeFolder, makeTemporary, listFolder, fullPath, makeLink, removeFile, removeEntry, accessPath, changeMode,
-    changeOwner, changeTimes, makeHardLink, readLink, removeFolder, truncateFile, fileSystemNumbers,
-    directoryPage
-} from "platform:fs";
-import { cpNative, readText, renameEntry } from "./fs/operations";
+    statNumbers, readBytes, writeBytes, copyContents, readLink, removeFile, accessPath,
+    changeMode, changeOwner, changeTimes, removeFolder, truncateFile, fileSystemNumbers
+} from "common:fs/files";
+import {
+    statOptional, pathExists, writeText, makeFolder, makeTemporary, listFolder, makeLink, removeEntry,
+    makeHardLink, directoryPage, readText, renameEntry
+} from "common:fs/operations";
+import { fullPath } from "common:fs/paths";
+import { cpNative } from "common:fs/tree";
 import { copyPolicy } from "./fs/copy";
 import { Walk } from "./fs/walk";
-import { FileHandleHandle } from "./fs/handle";
+import { FileHandleHandle } from "common:fs/handle";
 import { dirent, fileEncoding, toStats, validateLength, validatePosition } from "./fs/from-native";
 import {
     CopyOptions, GlobOptions, MakeDirectoryOptions, OpenOptions, ReadDirectoryEntriesOptions, ReadDirectoryOptions,
@@ -264,11 +267,6 @@ export class FileHandle {
 
     isClosed(): boolean {
         return this.handle.isClosed();
-    }
-
-    @drop
-    release(this: mut<FileHandle>): void {
-        this.handle.closeQuietly();
     }
 }
 
