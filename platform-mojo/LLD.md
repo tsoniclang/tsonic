@@ -267,3 +267,12 @@ the number once to `service:process.signalSource` and return its
 format. Do not invoke, retain or reproduce it on Mojo. A failed open
 propagates the service error. The caller owns a successful endpoint
 and closes it through the same service.
+
+### 9.3. Release a signal registration
+
+Expose `service:process.releaseSignal(number: int32): void` through
+`platform:process`. The subscription count in common decides which
+caller is the last. That caller requests restoration even if closing
+the endpoint failed. Forward the original number and the service
+failure unchanged. The service owns the saved disposition. A file
+lease keeps the file alive and has no authority over a signal.
