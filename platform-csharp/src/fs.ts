@@ -1,5 +1,15 @@
-import { Directory, DirectoryInfo, File, FileAccess, FileInfo, FileMode } from "System.IO";
-import { decode } from "./fs/content";
+import { Directory, DirectoryInfo, File, FileAccess, FileInfo, FileMode, UnixFileMode } from "System.IO";
+import { DateTime } from "System";
+import { RandomNumberGenerator } from "System.Security.Cryptography";
+import { AlreadyExists, NotFound } from "common:failure";
+import { hostFailure } from "common:host-failure";
+import { decodeBytes } from "common:buffer";
+import type { DirectoryPage } from "common:fs/types";
+import {
+    statNumbers as readStatus, directoryPage as readDirectory, createDirectory,
+    changeOwner as setOwner, makeHardLink as linkFile, removeFile as unlink,
+    removeEntry as removePath
+} from "host:fs";
 
 export function rename(source: string, target: string): void {
     if (Directory.Exists(source)) {
@@ -27,7 +37,8 @@ export function readBytes(path: string): uint8[] {
 }
 
 export function readText(path: string, encoding: string): string {
-    return decode(File.ReadAllBytes(path), encoding);
+    const bytes = readBytes(path);
+    return decodeBytes(bytes, encoding);
 }
 
 export function writeBytes(path: string, data: Slice<uint8>, append: boolean): void {
@@ -36,6 +47,11 @@ export function writeBytes(path: string, data: Slice<uint8>, append: boolean): v
 }
 
 export function copyContents(source: string, target: string): void {
+    const from = statNumbers(source, true);
+    const to = statOptional(target, true, false);
+    if (to !== null && from[4] === to[4] && from[5] === to[5]) {
+        throw new Error("Source and destination refer to the same file");
+    }
     File.Copy(source, target, true);
 }
 
@@ -63,7 +79,7 @@ export function removeFolder(path: string): void {
 }
 
 export function truncateFile(path: string, length: int64): void {
-    const stream = File.Open(path, FileMode.Open, FileAccess.Write);
+    const stream = File.Open(path, FileMode.Open(), FileAccess.Write());
     try { stream.SetLength(length); }
     finally { stream.Dispose(); }
 }
@@ -106,4 +122,105 @@ export function fullPath(path: string): string {
         }
     }
     return resolved(prefix);
+}
+
+export function statNumbers(path: string, follow: boolean): int64[8] {
+    return readStatus(path, follow);
+}
+
+export function statOptional(path: string, follow: boolean, required: boolean): int64[8] | null {
+    try {
+        return statNumbers(path, follow);
+    } catch (error) {
+        const detail = hostFailure(error);
+        if (!required && detail !== null && is<NotFound>(detail.kind)) return null;
+        throw move(error);
+    }
+}
+
+export function directoryPage(path: string): DirectoryPage {
+    return readDirectory(path);
+}
+
+export function removeFile(path: string): void { unlink(path); }
+
+export function removeEntry(path: string, force: boolean, recursive: boolean): void {
+    removePath(path, force, recursive);
+}
+
+export function changeOwner(path: string, uid: int32, gid: int32, follow: boolean): void {
+    setOwner(path, uid, gid, follow);
+}
+
+export function makeHardLink(path: string, destination: string): void {
+    linkFile(path, destination);
+}
+
+export function changeMode(path: string, mode: uint32): void {
+    File.SetUnixFileMode(path, new UnixFileMode(int32(mode)));
+}
+
+function utc(seconds: float64): DateTime {
+    return DateTime.UnixEpoch().AddTicks(int64(seconds * 10000000));
+}
+
+export function changeTimes(path: string, atime: float64, mtime: float64, follow: boolean): void {
+    if (!follow) throw new Error("Setting times without following the final link is unavailable");
+    const access = utc(atime);
+    const write = utc(mtime);
+    File.SetLastAccessTimeUtc(path, access);
+    File.SetLastWriteTimeUtc(path, write);
+}
+
+function ensureDirectory(path: string): boolean {
+    try {
+        createDirectory(path);
+        return true;
+    } catch (error) {
+        const detail = hostFailure(error);
+        if (detail !== null && is<AlreadyExists>(detail.kind) && Directory.Exists(path)) return false;
+        throw move(error);
+    }
+}
+
+export function makeFolder(path: string, parents: boolean): string | null {
+    if (!parents || path.isEmpty) {
+        createDirectory(path);
+        return null;
+    }
+    let first: string | null = null;
+    let start = path.start;
+    while (true) {
+        const slash = path.find("/", start);
+        const end = slash ?? path.end;
+        if (start !== end) {
+            const folder = path.slice(path.start, end);
+            if (ensureDirectory(folder) && first === null) first = folder;
+        }
+        if (slash === null) return first;
+        start = slash.next() ?? path.end;
+    }
+}
+
+function suffix(): string {
+    let value = "";
+    for (let i: uint32 = 0; i < 6; i += 1) {
+        const digit = uint32(RandomNumberGenerator.GetInt32(62));
+        const code: uint32 = digit < 10 ? digit + 48 : digit < 36 ? digit + 55 : digit + 61;
+        value += string.fromCode(code) ?? "";
+    }
+    return value;
+}
+
+export function makeTemporary(prefix: string): string {
+    while (true) {
+        const path = prefix + suffix();
+        try {
+            createDirectory(path);
+            return path;
+        } catch (error) {
+            const detail = hostFailure(error);
+            if (detail === null || !is<AlreadyExists>(detail.kind)) throw move(error);
+        }
+    }
 }
