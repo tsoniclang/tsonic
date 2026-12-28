@@ -82,6 +82,24 @@ A function type used as a value has the same rule as a declaration. Once the fie
 
 ## 3. Select a call
 
+**Methods with a restricted receiver.** A method inside a generic class
+can name its class with fresh method parameters in the explicit receiver,
+for example `get<U extends Copy>(this: Cell<U>): U`. Match the receiver
+against the actual instantiation of the enclosing class before inferring
+other inputs. Bind U to that exact argument, with no conversion, widening
+or second choice from the expected result. Check the normal receiver
+rights and the method bounds in the trial. The body sees the specialized
+fields through that receiver. Keep the class bounds. An explicit argument
+must agree. A failed bound on the only matching method gives BOUND01 at
+use and does not restrict construction or other methods.
+
+`NonNull` from `lang:capabilities` excludes absence as a possible value,
+including an absent alternative of a union. Check a closed argument by
+its alternatives. Require evidence from the bounds of an open argument
+and check again after substitution. List operations that use null for a
+missing item and ordinary methods with that requirement use the same
+bound. A return of `U | null` alone imposes no such restriction.
+
 `Invocation.select` finds the callee. For an open call, `Apply.solving` collects the inputs and uses `choose` for a family or `only` for a partial call. Use the same path for a single declaration, an overload, a constructor and a declared operator. A built-in with its own grammar still uses the same operand checks. The expression spine schedules nested trials.
 
 1. Form the visible family. A private member belongs to it only inside of its class (`typing/collections/members`, `usable`). Look on both owners for a declared binary operator, visiting a shared declaration once. Reject a wrong runtime count first. Match explicit arguments to the binder count and sorts of each remaining candidate. A name can be a type for one candidate and a known value for another.

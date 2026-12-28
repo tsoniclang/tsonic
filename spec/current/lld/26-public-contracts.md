@@ -423,9 +423,9 @@ literal occurs, then report LINK07 at the slash.
 The `init` command writes both settings above and installs the dependency.
 Supply the project template's repair examples with its settings. For a
 missing slash binding show the complete `"slash"` line above. For a missing
-prelude name such as `Map` or the receiver in `text.trim()`, report LINK07
+automatically imported name such as `Map` or the receiver in `text.trim()`, report LINK07
 with the exact `"autoImport"` line or a valid named import from the
-configured prelude. Resolve suggestions against exported symbols without
+configured automatic import. Resolve suggestions against exported symbols without
 adding an implicit binding. Preserve user entries in a suggested edit.
 The diagnostic path grants no compiler meaning to these example names.
 No lookup of a local `RegExp`, platform default or installed package by convention.

@@ -44,6 +44,7 @@ Each row gives the guarantee that would be lost with an ordinary call.
 | Kernels | Specialize and check another execution domain including memory, uniformity and argument encoding. |
 | `bfloat16` | Context determines literal typing, with one rounding step and identical compile-time and target conversion. |
 | Selected native files | Select before looking up symbols and prove one portable header including private native state. |
+| `NonNull` | An explicit bound separates a missing element from a present null while leaving all other methods available. |
 | `MustNotSuspend` | Reject every live marked owner at suspension, including during cleanup. A lint cannot enforce this. |
 | Scalar units and unfilled memory | Check constant one-unit conversions early and prove fill before observation. |
 | Native effects | Even bodyless calls require checked retention, callback, thread, failure and safety contracts. |

@@ -22,6 +22,8 @@ Text, maps and sets share the rules below. See [target coverage](../../../docs/h
 | `a.trim()`, `a.toUppercase()`, `a.toLowercase()` | a text under the [text and pattern rules](details/library-results.md) |
 | `for (const c of text)` | each scalar as a `char` |
 | `char("a")` | One Unicode scalar. The argument must be a string literal with exactly one scalar. |
+| `char(code)` for a `uint32` | One scalar. Reject a known surrogate or value above U+10FFFF at its argument. Otherwise check dynamically with the conversion range failure of part 0. |
+| A character in a template or combined with text using `+` | Append the scalar once in evaluation order. |
 | `c.code` for a `char` | `uint32`, its scalar number |
 | `c.code8`, `c.code16` | `uint8` or `uint16`, one UTF-8 or UTF-16 unit. |
 | `parseInt32(a)`, and so for each number type | the number, or `null` |

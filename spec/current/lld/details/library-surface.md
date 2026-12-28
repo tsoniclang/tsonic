@@ -15,7 +15,7 @@ of `common:text`, `common:pattern`, `common:collections`, `common:index`,
 and the error message receiver from `common:failure`. Resolve text and pattern overloads
 in the same declaring module before re-export. Keep the order tags,
 raw functions, checked arithmetic, graph vocabulary, concurrency and
-explicit ownership families as named imports. Prelude modules use
+explicit ownership families as named imports. Automatic imports use
 explicit imports with a language-only profile to avoid a self edge.
 `lang:defaults` contains none of these package names.
 
@@ -126,6 +126,14 @@ and concatenation cannot express the required cost. A library call
 requiring compile-time evaluation uses its portable scalar body.
 Keep early `char` unit diagnostics in shared.
 
+`platform:text` supplies `unitLength(text)`, `scalarAt(text, offset)`,
+`sliceUnits(text, first, last)` and `scalarText(code)`. Counts and offsets
+are uint32 in native units. The scalar query returns a uint32 or null
+inside a character, at the end or beyond. The slice uses checked
+boundaries with an exclusive end. Scalar construction requires a valid
+code. The common body uses iteration during evaluation. `fromCode`
+checks the range before calling `char(code)` and gives null on failure.
+
 `common:pattern` exports `RegExp`, `Match` and the pure `literal`.
 `patterns/reader.ts` and `patterns/flags.ts` share the exact parser for
 the literal and constructor. Use `patterns/characters.ts`, `patterns/data.ts`,
@@ -141,6 +149,7 @@ type Problem = { flags: boolean, offset: uint32, reason: string };
 type Parsed = { value: RegExp, error: null } | { value: null, error: Problem };
 function literal(pattern: string, flags: string): Parsed;
 class RegExp implements Copy {
+    static compile(pattern: string, flags: string): Parsed;
     constructor(pattern: string);
     constructor(pattern: string, flags: string);
     test(text: string): boolean;
@@ -167,7 +176,11 @@ function split(this: string, pattern: RegExp): string[];
 ```
 
 One import name cannot denote unrelated free and receiver declarations.
-The prelude re-exports the text replacement group as `replace`. Import
+`literal` delegates to `RegExp.compile`. Only that class can construct a
+pattern from an already checked parse through its private constructor.
+The dynamic constructors reuse the same parse and throw on failure.
+
+`common:prelude` re-exports the text replacement group as `replace`. Import
 the whole-value exchange explicitly from `common:ownership` in files
 that need it. A client can alias either group. Keep the engine
 cursor per active search. Snapshot a match before invoking a callback.
@@ -197,12 +210,12 @@ class Map<K extends Key, V> {
     reserve(this: mut<Map<K,V>>, additional: uint32): void;
     clear(this: mut<Map<K,V>>): void;
     containsKey(key: K): boolean;
-    get(key: K): borrow<V | null, this>;
+    get<U extends NonNull>(this: Map<K,U>, key: K): borrow<U | null, this>;
     [operators.index](this: Map<K,V>, key: K): borrow<V, this>;
     [operators.indexMut](this: mut<Map<K,V>>, key: K): mut<V, this>;
     set(this: mut<Map<K,V>>, key: K, value: owned<V>): void;
-    replace(this: mut<Map<K,V>>, key: K, value: owned<V>): V | null;
-    remove(this: mut<Map<K,V>>, key: K): V | null;
+    replace<U extends NonNull>(this: mut<Map<K,U>>, key: K, value: owned<U>): U | null;
+    remove<U extends NonNull>(this: mut<Map<K,U>>, key: K): U | null;
     [operators.iterate](this: Map<K,V>): origins<Entries<K,V>, this>;
 }
 class Set<K extends Key> {
@@ -227,7 +240,10 @@ integer inputs. For integers select a width-specific body and mix each
 shifting. No shift by the width, narrowing before extraction, dynamic
 type switch or wrapper allocation. At run time use a process seed from the target's system randomness
 and a keyed hash for text. Keep the seed private and stable for the
-life of a table. Evaluation uses a fixed seed. Rebuild the bucket index
+life of a table. Each table stores its own seed. The common
+`collections/seed.ts` body supplies a fixed uint64 for evaluation.
+The selected platform body supplies the process seed. Use ordinary
+module selection, without a test for evaluation in the language. Rebuild the bucket index
 when materializing constant data in a different process. Order and
 observable results are independent of the seed. The chosen hash must be constant for
 equal keys in the same table. Compare keys after any hash match.
@@ -269,8 +285,26 @@ evidence and review.
 
 `common:rc` and `common:arc` have distinct nominal strong and weak
 types. In each listing substitute the matching family for R. Re-export
-neither Weak from the prelude. `ownership/counts.ts` owns the shared
-state transitions. `ownership/allocation.ts` owns the typed allocation.
+neither Weak from `common:prelude`. `ownership/counts.ts` owns the shared
+state transitions. `common:allocation` publicly re-exports `platform:allocation`.
+Its Copy handle identifies one stable allocation. A copy aliases the
+same allocation and never copies the stored T or its Block.
+
+```ts
+class Allocation<T> implements Copy {
+    constructor(value: owned<T>);
+    value(): borrow<T, this>;
+    ptrEq(other: Allocation<T>): boolean;
+    dispose(): void;
+}
+```
+
+`ptrEq` compares allocation identity. The value loan and disposal are
+raw. Keep the allocation live and unchanged for all outstanding loans.
+Dispose once after all access, ending the stored value and freeing the
+allocation even on a failing end. No handle may access it thereafter.
+Strong owners lend shared contents through `inspect` and keep the
+allocation alive until every such loan ends.
 
 ```ts
 class R<T> implements Clone {
@@ -317,7 +351,7 @@ set separate, allow spurious wakeups and store no signal for later use.
 ```ts
 class Cell<T> implements ThreadBound {
     constructor(value: owned<T>);
-    get(): T;
+    get<U extends Copy>(this: Cell<U>): U;
     replace(value: owned<T>): T;
     set(value: owned<T>): void;
 }
@@ -355,6 +389,11 @@ for those concrete overloads, one for each exact tag, with one overload
 for omission wherever stated. The union is no runtime parameter.
 
 ```ts
+type AtomicInteger = int8 | uint8 | int16 | uint16 | int32 | uint32 | int64 | uint64;
+class AcquireOrder implements Copy { private constructor(); }
+export type Acquire = AcquireOrder;
+export const Acquire: AcquireOrder;
+
 class Atomic<T> {
     constructor(v: T);
     load(): T;
@@ -363,14 +402,19 @@ class Atomic<T> {
     store(v: T, order: Release): void;
     exchange(v: T): T;
     exchange(v: T, order: SeqCst): T;
-    fetchAdd(v: T): T;
-    fetchAdd(v: T, order: Relaxed): T;
+    fetchAdd<U extends AtomicInteger>(this: Atomic<U>, v: U): U;
+    fetchAdd<U extends AtomicInteger>(this: Atomic<U>, v: U, order: Relaxed): U;
     compareExchange(expected: T, desired: T): T;
     compareExchange(expected: T, desired: T, success: AcqRel): T;
     compareExchange(expected: T, desired: T, success: AcqRel, failure: Acquire): T;
 }
 function fence(order: Acquire): void;
 ```
+
+Repeat the type alias and canonical value form for all five orders.
+Only the defining class constructs its one value. Use the
+[receiver rule](../05-generics.md#3-select-a-call) for fetchAdd,
+Cell.get and the three Map methods that distinguish a missing value.
 
 Expand load, store, exchange and integer fetchAdd over exactly the
 [domains of part 26](../26-public-contracts.md#6-atomic-operations).
@@ -481,6 +525,15 @@ function freeBlock<T extends Plain>(first: Pointer<T>, count: uint32): void;
 and optional host detail across rethrow. Terminal installation failure
 cannot be caught. A stack belongs to the calling execution.
 
+`platform:diagnostics` supplies message, hostFailure, damaged and stack
+with the types below and `claim(error: mut<Error>): boolean` for the
+single delivery of the payload. `platform:interop` supplies the opaque
+ThreadBound class Handle with a private constructor. Its explicit
+`clone(): Handle` retains the same host identity for a new owner. End
+each handle independently, releasing the host claim with the last one.
+Unknown delegates cloning to that operation. It grants no implicit copy
+or thread transfer.
+
 ```ts
 function message(this: Error): string;
 function hostFailure(e: Error): HostFailure | null;
@@ -504,7 +557,9 @@ compile-time execution of foreign objects.
 
 `common:ast` exports the signatures in [part 22](../22-ast.md#2-the-classes).
 Place the data declarations in `ast/types.ts`, `ast/functions.ts` and
-`ast/expressions.ts`. The graph view and its constructors remain confined
+`ast/expressions.ts`. Evaluation supplies a private opaque
+TypeReference token per closed type for equality within the graph.
+Never serialize its number. A Map uses the ordinary ClassType view. The graph view and its constructors remain confined
 to evaluation. The language owns only the `ast` request. A user data
 class with a similar name cannot request reflection. No writer or
 native file participates.

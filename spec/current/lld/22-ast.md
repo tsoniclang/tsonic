@@ -46,12 +46,11 @@ their lists. Their ordinary classes and records admit the same `is`,
         same(other: TypeReference): boolean;
     }
 
-    type TypeAst = BasicType | ListType | ArrayType | MapType | UnionType | RecordType | ClassType | LaterType;
+    type TypeAst = BasicType | ListType | ArrayType | UnionType | RecordType | ClassType | LaterType;
 
     @reference class BasicType { readonly name: string; }   // "boolean", "int8" … "float64", "string", "null"
     @reference class ListType { readonly element: TypeReference; }
     @reference class ArrayType { readonly element: TypeReference; readonly length: uint32; }
-    @reference class MapType { readonly key: TypeReference; readonly value: TypeReference; }
     @reference class UnionType { readonly members: TypeReference[]; readonly absent: boolean; }
     @reference class RecordType { readonly fields: FieldAst[]; }
     @reference class ClassType {
@@ -118,7 +117,7 @@ The list is closed, and holds for everything that a reference can lead to. `ast<
 | --- | --- |
 | `boolean`, all number types, `string`, `null` | yes |
 | `T[]`, `T[N]` with every length, also 0 | yes |
-| ordinary table class | ordinary class graph. The library supplies the MapType view for its own declaration and arguments. |
+| ordinary table class | ordinary ClassType graph, including its closed arguments. |
 | unions, records | yes |
 | a class of the program or of a Tsonic package, also one that is not exported, and with static arguments such as `Vec<3>` | yes |
 | a class with `@reference` | no: it is an identity, and a copy of its data would be another one |
@@ -265,7 +264,7 @@ are private reserved alternatives for future graph versions.
 
 ## 11. How it is made
 
-**Graph binding.** Bind the graph vocabulary of the selected prelude
+**Graph binding.** Bind the graph vocabulary of the selected automatic imports
 as a single typed result schema for `ast`. A unit with explicit imports
 can supply the same vocabulary. Require one coherent declaration family,
 including all node references, discriminants, modes, mutability and
@@ -283,7 +282,7 @@ So overloads, type arguments, templates and instances treat a call of them like 
 - **Whose AST.** `Demand.external` closes the call of `ast<T>()` in an instance, like every other one. For a function of the language it asks `signatures/descriptions/described` for the rows of `T` and of everything that `T` leads to. In the definition of a generic function an open `T` waits for the instance, and a closed one, as in `ast<User>()`, is checked there.
 - **Rows.** `types/rows/described` has a row for each class (the public fields, `construction` and the flags) and for each union (the members in their order, and `absent`). For the other kinds the table of the types says everything. The rows go with the program that an evaluation gets. `ast(reference)` finds them there, because every type that a reference leads to was followed before.
 - **Nodes.** `evaluate/control/call` gives a call of `ast` to `evaluate/operations/describe`. It builds the objects from the layout of the classes of the source of the language, by the names of the classes and the fields. The nodes are made again for each call, and each time they count in the account of the evaluation: the fields of the node, the elements of its lists and the length of its texts.
-- A `TypeReference` holds the number of the type in a private field. No text, no order and no result can come from it.
+- Evaluation gives each closed type one opaque local identity. A `TypeReference` holds it in a private field. No text, no order and no result can come from it.
 - Section 7 keeps both calls in evaluation. For the finished program, `program/assembly/validation` rejects any external declared in the source of the language. Only the two functions above have such declarations. The operand check in `verify/checks/coverage` rejects `Quoted` in every published body, including closures.
 - **Quotations.** `types/formation/quotations` has a row for each arrow of an `ast` parameter: its node, which is its place, the types of its parameters, and its terms. Terms are in left-to-right postorder. A term stands behind those that it reads, so nothing that goes through them needs recursion. The rows of a call belong to the body of the caller, and `DirectCall.quotes` says which they are. They are no arguments of the call. The rows with closed types stand in one table for the whole compilation ([part 23](23-code.md#6-the-place-of-an-ast-argument)), for the instances of the functions with such a parameter.
 - `Quoted { result, type, quotation: QuotationId }` reads an `ast` parameter. In a template the number is its position among the `ast` parameters of the function, and in an instance a row of that table. `evaluate/operations/describe` makes its objects in the same way, all of the arrow at once.

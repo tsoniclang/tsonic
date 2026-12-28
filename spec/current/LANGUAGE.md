@@ -135,7 +135,7 @@ list or claim one of its roles.
 | `lang:ownership` | `mut`, `owned`, `borrow`, `origins`, `move`, `clone`, `once` |
 | `lang:basics` | `char`, `is`, `Task`, `Error` |
 | `lang:collections` | `Slice` |
-| `lang:capabilities` | `Clone`, `Copy`, `Send`, `Sync`, `ThreadBound`, `Plain`, `MustNotSuspend` |
+| `lang:capabilities` | `Clone`, `Copy`, `Send`, `Sync`, `ThreadBound`, `Plain`, `MustNotSuspend`, `NonNull` |
 | `lang:classes` | `reference`, `drop`, `finish` |
 | `lang:sequences` | `Sequence`, `AsyncSequence` |
 | `lang:arithmetic` | `operators` with arithmetic and [public protocol keys](lld/26-public-contracts.md) |
@@ -144,11 +144,11 @@ list or claim one of its roles.
 | `lang:comptime` | `comptime`, `typefn`, `has`, `code` |
 | [`lang:ast`](lld/22-ast.md) | `ast` |
 | `lang:storage` | `Block`, `allocate`, `capacity`, `put`, `read`, `edit`, `take`, `end`, `transfer`, `slide`, `free`, `replace` |
-| `lang:cell` | `UnsafeCell`, `enclose`, `open`, `exclusive`, `access` |
+| `lang:cell` | `UnsafeCell`, `enclose`, `open`, `exclusive`, `access`, `inspect` |
 | `lang:atomic` | `Word`, `init`, `load`, `store`, `exchange`, `compareExchange`, `fetchAdd` |
 
-These are 53 retained declarations after renaming, one new marker
-and 23 new machine declarations, 77 in all.
+These are 53 retained declarations after renaming, one new marker,
+one new bound and 24 new machine declarations, 79 in all.
 `lang:defaults` re-exports numbers except `bfloat16`, ownership, basics
 and collections. `lang:all` re-exports the whole catalog. Neither creates
 an identity. Compiler exports exclude collection algorithms, pattern

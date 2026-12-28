@@ -13,13 +13,13 @@ Use three installations. First run the distributed packages. Second run
 [the renamed distribution](../16-our-libraries.md#5-common-source) with
 all transitive imports and metadata changed. Third, install an independently
 written package with different files, declarations, type layout, control
-flow, nominal identities, dependencies and prelude. It may import language
+flow, nominal identities, dependencies and automatic imports. It may import language
 declarations and the public provider interface. Neither the original
 library nor a copy may be resolvable in that third installation.
 Keep all compiler, generator, launcher and writer binaries identical.
 
 Run explicit imports with `autoImport: []`, then a project selecting the
-author's own prelude and slash factory. Repeat with aliases, re-exports,
+author's own automatic imports and slash factory. Repeat with aliases, re-exports,
 an explicit local shadow, an ambiguity and two different installed
 versions. One test puts unrelated declarations at the old import paths.
 They must acquire no behavior. Another removes the selected provider.

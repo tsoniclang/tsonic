@@ -62,12 +62,16 @@ test("every link between the pages leads to a page and a section that exist", ()
 });
 
 test("retired names occur on no page", () => {
+    // Only the exact public package specifier can contain the old standalone name.
+    const retired = line => gone.test(line.replace(/(?<![\w:/.-])common:prelude(?![\w:/.-])/g, ""));
     const gone = /tsonic\/(core|collections|resources)\b|\bprelude\b|\bFixedArray\b|\bFin\b/i;
     for (const name of ["tsonic/core", "tsonic/collections", "tsonic/resources", "prelude", "FixedArray", "Fin<N>"]) {
-        assert.ok(gone.test(name), name);
+        assert.ok(retired(name), name);
     }
+    assert.equal(retired("`common:prelude`"), false);
+    for (const line of ["common:prelude prelude", "other:prelude", "common:prelude/old", "xcommon:prelude"]) assert.ok(retired(line));
     const found = pages.flatMap(page => readFileSync(join(root, page), "utf8").split("\n")
-        .filter(line => gone.test(line)).map(line => `${page}: ${line.slice(0, 120)}`));
+        .filter(line => retired(line)).map(line => `${page}: ${line.slice(0, 120)}`));
     assert.deepEqual(found, []);
 });
 

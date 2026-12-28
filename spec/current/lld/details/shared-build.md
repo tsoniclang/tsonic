@@ -119,7 +119,7 @@ the producers and remove the superseded rows as their consumers move.
 
 * `names/declarations/core` and `names/declarations/language` own the
   catalog. `names/declarations/standard` and `names/resolution/resolve-names`
-  bind the prelude, aliases and receiver candidates. `project/input`,
+  bind automatic imports, aliases and receiver candidates. `project/input`,
   `project/project` and `index` publish the profile inputs under part 11.
   `program/assembly/compile` passes the resolved factory to typing.
 * `syntax/declarations/computed`, `syntax/declarations/members`,
@@ -133,7 +133,7 @@ the producers and remove the superseded rows as their consumers move.
   resolved capability edits to the host input of S0 when the binding
   changes. Introduce each newly admitted export with its checking and
   execution rules in the following cuts. Never publish a stub export.
-  Test a receiver alias, declaration precedence and a missing prelude.
+  Test a receiver alias, declaration precedence and a missing automatic import.
 
 ### S3. Scalar domains and checked calls
 
