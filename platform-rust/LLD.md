@@ -144,3 +144,30 @@ publication. Exercise positioned I/O beside the sequential cursor, two
 copies racing close, one retired registration beside a new descriptor,
 unaffected standard streams, empty and short transfers, interrupted waits
 and multiple ready ports in input order.
+
+## 9. Declaring the I/O roles
+
+Use ordinary declarations with runtime keys on the type and operations
+in `src/io.rules.json`. Every library may declare these roles. Check
+the complete nominal types, modes and effects with the same rules.
+A spelling, path, package or prefix never selects an operation.
+
+`io.endpoint` is an implicitly copied identity. Its Rust representation
+shares one registration via Arc. `io.adopt` moves a File into that
+registration. Sockets and pipes use the same owned File conversion.
+`io.standard` accepts 0, 1 or 2 and borrows the selected standard
+stream. `io.acquire` returns an owning `io.lease` or fails on a retired
+registration. The lease keeps a claim on the resource, independent of
+the guard protecting the registration. `io.file` returns a read loan
+of the File from that lease and fails on a borrowed standard stream.
+`io.descriptor` observes its number while the lease lives. Never retain
+the number beyond the last use of the lease.
+
+`io.close` takes the open value once, invalidates the registration
+and wakes its waiters as specified in §7. `io.ready` creates one
+cancellable interest in the requested direction. `io.reference`
+adjusts executor liveness for present and future interests. Both
+operations use the registration itself. Close and cancellation retire
+the corresponding interest before the last lease can disappear.
+Check a renamed declaration, a wrong role, an expired loan, a second
+close and two overlapping claims that outlive retirement.
