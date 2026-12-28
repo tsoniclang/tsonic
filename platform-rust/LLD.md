@@ -125,11 +125,9 @@ See [endpoint lifetime, checks and roles](descriptors.md#7-endpoint-lifetime) fo
 
 ## 10. Executor roles and system calls
 
-Bind `loop.slot` by the closed nominal payload type on the current
-executor. Initialize once, diagnose recursive creation, clear a failing
-initialization and release on shutdown. The callback runs only while
-creating. The result provides no callback to the executor. Bind
-`loop.idle` to cumulative waiting nanoseconds. Common owns alarms,
+The executor reserves storage through `platform:loop`. Common owns
+typed initialization, recursive creation checks and the waiting time
+reported by `common:tasks`. Common owns alarms,
 including zero-delay turns, cancellation and liveness.
 `diagnostics.stack` selects Rust's own display as in §2. Use the
 ordinary runtime facts, including later failure and cancellation
@@ -363,7 +361,7 @@ the pointer design. Check that the handle is neither Send nor Sync.
 ## W1. Filesystem notifications
 
 Use the ownership described in common/LLD.md, Filesystem watch ownership.
-In src/fs/watch.ts the public port owns the one nonblocking notification
+In common/src/fs/source.rust.ts the public port owns the one nonblocking notification
 descriptor. Keep the registration index behind a mutex in Watch. Hold a
 lease on the port throughout a poll. Open every descriptor into a File
 immediately. Finish initialization before publishing the port. A failed
@@ -438,8 +436,11 @@ and expose a readable EOF port with its saved status. A failure after
 a successful launch must transfer responsibility to a reaper before
 propagating. Never retry a successful launch.
 
-Serialize signaling and waitpid for this child only. The supplier is
-the sole reaper of its launched children. Check with WNOHANG before a
+In common/child_process/system.rust.ts serialize signaling and waitpid
+for this child only. Store the mutex directly in the handle. Keep
+command setup and the OS monitor in the provider. Pass each environment
+entry to the common splitter. During monitor setup let common record early
+completion before constructing an EOF port. Common is the sole reaper. Check with WNOHANG before a
 signal, save early status and never send after retirement. Keep the
 kernel child identity until collection. Return false on absence, raise
 other errors. Retry EINTR. Publish the actual exit code or the negative
@@ -608,9 +609,10 @@ retry, unwind or enter generated code in the handler. Use SA_RESTART,
 SA_ONSTACK and a full handler mask. Publish the writer with release
 ordering before sigaction. A failed syscall returns its OS error.
 
-In process.ts validate 0 < number < 128 before indexing or calling
-install. The OS rejects uncatchable numbers. In process/signals.ts
-serialize registration with a process slot and mutex. Keep
+In common/process/host.rust.ts validate 0 < number < 128 before indexing
+or calling install. The OS rejects uncatchable numbers. Serialize
+registration with a process slot and mutex. In process/signals.ts
+open, drain, install and restore the native stream pair on request. Keep
 one slot per number. Create a UnixStream pair on first use. Keep both ends
 nonblocking, close-on-exec and live until process exit. No write can
 reach a recycled descriptor. Reject a second owner with EBUSY.
@@ -658,7 +660,7 @@ order. Do not invent an account result when projection is unavailable.
 
 ### S2.2. Owned CString constructor
 
-The reader projects the Rust constructor as `new CString(value.toBytes())`.
+Give the Rust CString constructor the UTF-8 bytes of the native string.
 Use it for account and group names, file paths, host, service and zone
 names and sysctl keys. The constructor takes the owned UTF-8 list. Keep
 the resulting CString alive through each native use. An embedded zero
@@ -705,20 +707,23 @@ follow Rust 6C §4. Preserve OS failure before reading the output.
 
 ### S4.3. Process lifetime storage
 
-Use the process.slot runtime provision beside loop.slot. Initialize
+Use `slot(process, make)` from common:threads. Initialize
 one shared value per closed type for the process. Publish only a
 successful construction. Serialize initialization across executors.
 Do not release that reference on executor exit. A module-level runtime
 constructor is invalid. Use a private signal table type and a private
 Darwin host type so no other caller can select either slot by accident.
-The former owns the mutex and permanent stream ends. The latter keeps one
+The former owns the mutex and permanent stream ends. In
+common/os/host.rust.ts group interface names in encounter order. The
+provider reads addresses under the getifaddrs lease and asks for their
+group index. The private Darwin host type in that same module keeps one
 Mach host port for the VM snapshot and per-processor tick counts. Keep
 sysctl for physical memory, boot time, processor model and frequency.
 Verify runtime selection and the lifetime across two executors.
 
 #### Process slot bounds
 
-Require both Sendable and Shareable on T. A process slot can outlive
+Require both Send and Sync on T. A process slot can outlive
 its creator and lend the shared value to another thread. Initialize
 synchronously on the winning thread. Reject recursion on that thread
 before waiting. Drop a failed attempt and permit a later retry.
@@ -850,7 +855,7 @@ missing account, mismatch and the first and last possible terminator.
 
 ### S1.2. File creation mask
 
-Use one `slot(process, make)` mutex with a private payload type for the Tsonic
+In common/process/host.rust.ts use one process mutex with a private payload type for the Tsonic
 getter and setter. Hold it from before reading or replacing the mask
 through the final restore so a reader cannot lose another Tsonic
 caller's update. Linux reads /proc/self/status without mutation.
