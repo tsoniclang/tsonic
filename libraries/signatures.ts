@@ -121,3 +121,20 @@ export function projection(doc: Document, owner: uint32, row: uint32): uint32 {
     }
     return result;
 }
+
+// Rustdoc also indexes implementations on the trait's argument types.
+export function onType(doc: Document, implementation: uint32, item: uint32): boolean {
+    const j: borrow<Json> = doc.json;
+    const path = j.get(j.get(implementation, "for"), "resolved_path");
+    return path !== 0 && doc.item(j.field(path, "id")) === item;
+}
+
+export function qualifiedTrait(j: Json, trait: uint32, name: string): string {
+    if (name.isEmpty) return "";
+    let parameters: string[] = [];
+    const angle = j.get(j.get(trait, "args"), "angle_bracketed");
+    for (const arg of j.children(j.get(angle, "args"))) {
+        if (j.get(arg, "type") !== 0) parameters.add("_");
+    }
+    return parameters.count === 0 ? name : name + "<" + parameters.join(",") + ">";
+}

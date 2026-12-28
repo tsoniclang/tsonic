@@ -55,7 +55,23 @@ function functionPath(text: string): boolean {
     const trait = sliceUnits(text, split + 4, end);
     const member = sliceUnits(text, end + 3, unitLength(text));
     if (owner === null || trait === null || member === null || findUnits(member, ":", 0) !== null) return false;
-    return validPath(owner) && validPath(trait) && validPath(member);
+    return validPath(owner) && traitPath(trait) && validPath(member);
+}
+
+function traitPath(text: string): boolean {
+    const open = findUnits(text, "<", 0);
+    if (open === null) return validPath(text);
+    const path = sliceUnits(text, 0, open);
+    const last = unitLength(text) - 1;
+    if (path === null || !validPath(path) || open + 1 >= last) return false;
+    let argument = true;
+    for (let i = open + 1; i < last; i += 1) {
+        const c = scalarAt(text, i);
+        if (c === null || (argument ? c !== 95 : c !== 44)) return false;
+        argument = !argument;
+    }
+    const end = scalarAt(text, last);
+    return !argument && end !== null && end === 62;
 }
 
 export function errorMode(mode: string): boolean {

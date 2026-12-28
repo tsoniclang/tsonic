@@ -6,13 +6,13 @@ import { Json } from "./json";
 import { Fact, Item, Library, Reference } from "./links";
 import { ioError, standardMembers } from "./standard";
 import { overload } from "./overloads";
-import { nativePath, parameter, scalar, spelling } from "./signatures";
+import { argumentsOf, nativePath, onType, parameter, qualifiedTrait, scalar, spelling } from "./signatures";
 
-function implementsTrait(doc: Document, row: uint32, trait: string): string {
+function implementsTrait(doc: Document, owner: uint32, trait: string): string {
     const j: borrow<Json> = doc.json;
-    for (const id of j.children(j.get(row, "impls"))) {
+    for (const id of j.children(j.get(doc.inner(owner), "impls"))) {
         const impl = doc.inner(doc.item(j.text(id)));
-        if (nativePath(doc, j.get(impl, "trait")) !== trait) { continue; }
+        if (!onType(doc, impl, owner) || nativePath(doc, j.get(impl, "trait")) !== trait) { continue; }
         if (j.field(impl, "is_negative") === "true") { return "no"; }
         const generics = j.get(impl, "generics");
         if (j.first(j.get(generics, "where_predicates")) !== 0) { return "if"; }
@@ -24,18 +24,28 @@ function implementsTrait(doc: Document, row: uint32, trait: string): string {
     return "no";
 }
 
-function methods(doc: Document, homes: Homes, inner: uint32, traits: mut<Map<uint32, string>>): uint32[] {
+function availableTrait(doc: Document, homes: Homes, trait: uint32): boolean {
+    const j: borrow<Json> = doc.json;
+    if (!homes.available(nativePath(doc, trait))) return false;
+    for (const arg of argumentsOf(j, trait)) {
+        const path = j.get(arg, "resolved_path");
+        if (path !== 0 && !availableTrait(doc, homes, path)) return false;
+    }
+    return true;
+}
+
+function methods(doc: Document, homes: Homes, owner: uint32, traits: mut<Map<uint32, string>>): uint32[] {
     const j: borrow<Json> = doc.json;
     let rows: uint32[] = [];
-    for (const id of j.children(j.get(inner, "impls"))) {
+    for (const id of j.children(j.get(doc.inner(owner), "impls"))) {
         const impl = doc.inner(doc.item(j.text(id)));
         if (j.field(impl, "is_negative") === "true" || j.kind(j.get(impl, "blanket_impl")) !== "null") { continue; }
-        if (j.get(j.get(impl, "for"), "borrowed_ref") !== 0) { continue; }
+        if (!onType(doc, impl, owner)) { continue; }
         const trait = j.get(impl, "trait");
         const inherent = j.kind(trait) === "null";
         if (!inherent) {
             const path = nativePath(doc, trait);
-            if (path === "core::ops::drop::Drop" || !homes.available(path)) continue;
+            if (path === "core::ops::drop::Drop" || !availableTrait(doc, homes, trait)) continue;
         }
         for (const ref of j.children(j.get(impl, "items"))) {
             const row = doc.item(j.text(ref));
@@ -46,7 +56,7 @@ function methods(doc: Document, homes: Homes, inner: uint32, traits: mut<Map<uin
             if (!inherent) {
                 const target = doc.item(j.field(trait, "id"));
                 const path = target === 0 ? nativePath(doc, trait) : homes.paths.get(target) ?? "";
-                traits.set(row, path);
+                traits.set(row, qualifiedTrait(j, trait, path));
             }
             rows.add(row);
         }
@@ -57,7 +67,7 @@ function methods(doc: Document, homes: Homes, inner: uint32, traits: mut<Map<uin
 function members(lib: mut<Library>, doc: Document, homes: Homes, owner: Home, type: string): void {
     const j: borrow<Json> = doc.json;
     let traits = new Map<uint32, string>();
-    const list = methods(doc, homes, doc.inner(owner.item), traits);
+    const list = methods(doc, homes, owner.item, traits);
     let seen = new Set<string>();
     let repeated = new Set<string>();
     for (const row of list) {
@@ -124,7 +134,7 @@ function plainField(forms: Forms, type: uint32): boolean {
     const alias = forms.doc.primitive(id, forms.homes.aliases);
     if (!alias.isEmpty) return !scalar(alias).isEmpty;
     const inner = forms.doc.inner(forms.doc.item(id));
-    return j.key(inner) === "struct" && implementsTrait(forms.doc, inner, "core::marker::Copy") === "yes" && plainRecord(forms, inner);
+    return j.key(inner) === "struct" && implementsTrait(forms.doc, forms.doc.item(id), "core::marker::Copy") === "yes" && plainRecord(forms, inner);
 }
 
 function fields(lib: mut<Library>, forms: Forms, home: Home, type: string, copy: boolean): void {
@@ -235,7 +245,7 @@ function conditionalClone(doc: Document, owner: uint32): uint32[] {
     for (const id of j.children(j.get(doc.inner(owner), "impls"))) {
         const row = doc.inner(doc.item(j.text(id)));
         if (j.field(row, "is_negative") === "true" || j.kind(j.get(row, "blanket_impl")) !== "null") continue;
-        if (nativePath(doc, j.get(row, "trait")) === "core::clone::Clone") return cloneConditions(doc, row, owner);
+        if (onType(doc, row, owner) && nativePath(doc, j.get(row, "trait")) === "core::clone::Clone") return cloneConditions(doc, row, owner);
     }
     return [];
 }
@@ -244,23 +254,23 @@ function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home):
     const inner = doc.inner(home.item);
     const name = spelling(home.name);
     const forms = new Forms(doc, homes, inner, name, inner);
-    const copy = implementsTrait(doc, inner, "core::marker::Copy") === "yes";
+    const copy = implementsTrait(doc, home.item, "core::marker::Copy") === "yes";
     let item = new Item(lib.instance, name, home.path, "");
     item.type = true;
-    item.equality = implementsTrait(doc, inner, "core::cmp::PartialEq") === "yes";
+    item.equality = implementsTrait(doc, home.item, "core::cmp::PartialEq") === "yes";
     item.requiresTypes(forms.bounds.dependencies);
     item.text = "export declare class " + name + forms.bounds.declaration + (copy ? " implements ImplicitlyCopyable" : "");
     if (copy && plainRecord(forms, inner)) item.text += ", Plain";
     if (ioError(lib, doc, home)) item.whole("nativeError", "yes");
     item.whole("category", copy ? "value" : "owner");
     if (!copy) { item.whole("release", "platform"); }
-    const send = implementsTrait(doc, inner, "core::marker::Send");
-    const sync = implementsTrait(doc, inner, "core::marker::Sync");
+    const send = implementsTrait(doc, home.item, "core::marker::Send");
+    const sync = implementsTrait(doc, home.item, "core::marker::Sync");
     item.whole("sendable", send);
     item.whole("shareable", sync);
     if (item.equality) item.link.traits.add("core::cmp::PartialEq");
     if (copy) item.link.traits.add("core::marker::Copy");
-    if (copy || implementsTrait(doc, inner, "core::clone::Clone") === "yes") item.link.traits.add("core::clone::Clone");
+    if (copy || implementsTrait(doc, home.item, "core::clone::Clone") === "yes") item.link.traits.add("core::clone::Clone");
     else item.link.cloneOn = conditionalClone(doc, home.item);
     if (send === "yes") item.link.traits.add("core::marker::Send");
     if (sync === "yes") item.link.traits.add("core::marker::Sync");
@@ -519,7 +529,7 @@ function iterator(lib: mut<Library>, forms: Forms, home: Home, type: string): vo
     const inner = forms.doc.inner(home.item);
     for (const id of j.children(j.get(inner, "impls"))) {
         const impl = forms.doc.inner(forms.doc.item(j.text(id)));
-        if (family(forms.doc, j.get(impl, "trait")) !== "Iterator") { continue; }
+        if (!onType(forms.doc, impl, home.item) || family(forms.doc, j.get(impl, "trait")) !== "Iterator") { continue; }
         if (j.kind(j.get(impl, "blanket_impl")) !== "null" || j.field(impl, "is_negative") === "true") { continue; }
         for (const ref of j.children(j.get(impl, "items"))) {
             const row = forms.doc.item(j.text(ref));

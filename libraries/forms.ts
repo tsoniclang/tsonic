@@ -3,7 +3,7 @@ import { Document } from "./document";
 import { Homes } from "./homes";
 import { Loans } from "./lifetimes";
 import { Bounds, defaults, family, traitOf } from "./bounds";
-import { argumentsOf, associated, nativePath, projection, runtime, scalar, spelling } from "./signatures";
+import { argumentsOf, associated, nativePath, onType, projection, runtime, scalar, spelling } from "./signatures";
 
 export class Form {
     dependencies: string[];
@@ -264,7 +264,7 @@ export class Forms {
         for (const ref of j.children(j.get(inner, "impls"))) {
             const impl = this.doc.inner(this.doc.item(j.text(ref)));
             if (j.field(impl, "is_negative") === "true" || j.kind(j.get(impl, "blanket_impl")) !== "null") { continue; }
-            if (nativePath(this.doc, j.get(impl, "trait")) === "core::marker::Copy") { return true; }
+            if (onType(this.doc, impl, item) && nativePath(this.doc, j.get(impl, "trait")) === "core::marker::Copy") { return true; }
         }
         return false;
     }
