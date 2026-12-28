@@ -404,6 +404,12 @@ export function validateProgram(program: Program): boolean {
         program.types.kind(alias.type);
     }
     // The language declares ast for evaluation only. A user external can have the same spelling.
+    for (let i: uint32 = 0; i < program.moduleRequests(); i += 1) {
+        const request = program.moduleRequest(i);
+        if (!program.validOrigin(request.origin) || program.module(request.module).language()) return false;
+        if (request.rules.effects.foreignModule === null || request.rules.effects.foreign !== null) return false;
+        if (request.rules.effects.runtime !== null || request.signature.position >= program.types.count()) return false;
+    }
     for (let i: uint32 = 0; i < rows.externals.count(); i += 1) {
         const row = rows.externals.at(new Id<ExternalKey>(i));
         if (!program.validOrigin(row.origin) || !validSignature(program, row.signature)) return false;

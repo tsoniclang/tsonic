@@ -118,14 +118,24 @@ export class ForeignLink implements ImplicitlyCopyable {
     }
 }
 
+export class ModuleLink implements ImplicitlyCopyable {
+    readonly module: string;
+    readonly name: string;
+
+    constructor(module: string, name: string) {
+        this.module = module;
+        this.name = name;
+    }
+}
+
 export class OperationSupport implements ImplicitlyCopyable {
     readonly condition: string | null;
     readonly unsupported: string | null;
 
-    readonly foreign: ForeignLink | null;
+    readonly link: ForeignLink | ModuleLink | null;
 
-    constructor(condition: string | null, unsupported: string | null, foreign: ForeignLink | null) {
-        this.foreign = foreign;
+    constructor(condition: string | null, unsupported: string | null, link: ForeignLink | ModuleLink | null) {
+        this.link = link;
         this.condition = condition;
         this.unsupported = unsupported;
     }
@@ -161,12 +171,15 @@ export class OperationRule implements ImplicitlyCopyable {
     readonly device: DeviceOperation | null;
     readonly runtime: string | null;
     readonly foreign: ForeignLink | null;
+    readonly foreignModule: ModuleLink | null;
     readonly noResultCalls: boolean;
 
     constructor(failures: Failures, ends: boolean | null, independent: boolean, support: OperationSupport,
         device: DeviceOperation | null, runtime: string | null, noResultCalls: boolean) {
         this.runtime = runtime;
-        this.foreign = support.foreign;
+        const link = support.link;
+        this.foreign = is<ForeignLink>(link) ? link : null;
+        this.foreignModule = is<ModuleLink>(link) ? link : null;
         this.noResultCalls = noResultCalls;
         this.device = device;
         this.mayFail = failures.entry;
@@ -181,7 +194,9 @@ export class OperationRule implements ImplicitlyCopyable {
 
     applied(ends: boolean | null, reason: string | null, work: boolean): OperationRule {
         const failure = new Failures(this.mayFail, work && this.executionMayFail, work && this.closeMayFail);
-        return new OperationRule(failure, ends, this.independent, new OperationSupport(this.condition, reason, this.foreign), this.device, this.runtime, this.noResultCalls);
+        const link: ForeignLink | ModuleLink | null = this.foreign === null ? this.foreignModule : this.foreign;
+        const support = new OperationSupport(this.condition, reason, link);
+        return new OperationRule(failure, ends, this.independent, support, this.device, this.runtime, this.noResultCalls);
     }
 }
 

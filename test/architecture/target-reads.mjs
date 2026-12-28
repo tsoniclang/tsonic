@@ -94,7 +94,7 @@ allow("core/operations/transfer", `Move Copy Borrow Write Pin Unpin Transfer`);
 allow("core/operations/compute", `Arithmetic Unary Compare Not Convert Bound Test Find Compute`);
 allow("core/operations/call", `SlotTarget ValueTarget BuiltInTarget Target bodyOfTarget externalOfTarget Call elementUse`);
 allow("core/bodies/function", `ordinaryForm taskForm sequenceForm asyncSequenceForm Application Instance Closure BodyForm`);
-allow("program/rows/boundary", `Overload External ModuleConstant ExportedAlias Entry Module Site`);
+allow("program/rows/boundary", `Overload External ModuleRequest ModuleConstant ExportedAlias Entry Module Site`);
 allow("program/rows/attributes", `AttributeMember AttributeSubject AttributeArgument Attribute Inputs Attributes attrInline attrAlign attrCname
     attrDeprecated CoreMarker attrFunction attrClass attrRecord attrMethod attrField attrConstructor attrParameter
     AttributePlace`);
@@ -139,7 +139,7 @@ allow("program/types/type-text", "textOfType textOfInstance");
 allow("source/project", "ModuleId ModuleKey");
 allow("source/position", "Position");
 allow("source/span", "Span");
-allow("source/external", "ExternalUse ParameterRule Effects Passing CallRule DeviceClass DeviceOperation ForeignLink OperationSupport OperationRule PlaceRule InputRules RulesId ExternalRules");
+allow("source/external", "ExternalUse ParameterRule Effects Passing CallRule DeviceClass DeviceOperation ForeignLink ModuleLink OperationSupport OperationRule PlaceRule InputRules RulesId ExternalRules");
 allow("source/facts", `Write writesNothing writesContents writesWhole Subject subjectWhole subjectReceiver subjectInput subjectType
     subjectResult Fails Ends Reenters Keeps Escapes Accepts Writes CallTime calledNever calledDuring calledLater calledRepeated
     calledForeign calledOverlapping AboveMinimum Residual Condition Requires AnyThread ProgramThread InputThread ThreadFact Category
@@ -233,7 +233,7 @@ const fields = new Map([
     ["TypeContents", words(`first next edge reads changes containsLoan functions interfaces finish visible hookThrows throws group owned named exposure`)],
     ["DemandIndex", words("body entry external constant delivery release")],
     ["Program", words(`main at entry runtimeFunctions runtimeFunction runtimeSource alias attributes kernels aliases site position name types modules module instances instance closure closures entries
-        constant constants component value values delivery deliveries externals external input field fieldsOf classLayout recordLayout
+        constant constants component value values delivery deliveries moduleRequests moduleRequest externals external input field fieldsOf classLayout recordLayout
         interfaceLayout requirement requirementAt part cleanup copies sendable shareable`)],
     ["Verified", words(`body at block start route action release remaining replacement flag change exit proof closing waiting support
         livePlace frameRow delivery use prefixRow source starts boundaries answer arrival exits continuations replaced end flags fails effect reached completes nextReached

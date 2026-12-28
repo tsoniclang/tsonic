@@ -106,6 +106,28 @@ function failureProvider(command, folder) {
         }, true);
     });
 
+    test("platform function rules take one complete module pair without an archive", async () => {
+        const at = join(folder, "platform-function");
+        await write(at, {
+            "tsonic.json": JSON.stringify({ main: "src/main.ts", targets: ["x"] }),
+            "src/main.ts": sources["src/main.ts"].replace("./native", "./functions"),
+            "src/functions.ts": sources["src/native.ts"]
+        });
+        const run = async foreign => {
+            const half = { ...JSON.parse(rules("half")).half, foreign };
+            await write(at, { "src/functions.rules.json": JSON.stringify({ half }) });
+            return command(at, ["check"]);
+        };
+        const pair = { module: "std.math", name: "sqrt" };
+        const ok = await run(pair);
+        assert.equal(ok.code, 0, ok.errors);
+        for (const bad of [{ module: "std.math" }, { name: "sqrt" }, { ...pair, symbol: "sym", archive: "a" },
+            { ...pair, module: "" }, { ...pair, name: 3 }, { ...pair, extra: "bad" }]) {
+            const result = await run(bad);
+            assert.notEqual(result.code, 0, JSON.stringify(bad));
+            assert.match(result.errors, /functions\.rules\.json/);
+        }
+    });
     test("a private failure factory supplies checked kinds from the selected installation", async () => {
         const at = join(folder, "failure-provider");
         const first = "node_modules/compiler", second = first + "/node_modules/diagnostics";

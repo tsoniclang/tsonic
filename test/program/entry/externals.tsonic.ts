@@ -37,6 +37,24 @@ export function foreignLink(program: Program, field: uint32): string {
     if (link === null) return "";
     return field === 0 ? link.symbol : link.archive;
 }
+export function requestCount(program: Program): uint32 { return program.moduleRequests(); }
+export function moduleRequest(program: Program, index: uint32, field: uint32): string {
+    const row = program.moduleRequest(index);
+    const link = row.rules.effects.foreignModule;
+    if (link === null || row.rules.effects.foreign !== null) return "";
+    const input = program.types.parameterType(row.signature, 0);
+    const position = row.parameter(program.types, input);
+    const kind = position === null ? "fixed" : row.plain(program.types, position) ? "plain" : "type";
+    if (field === 0) return row.rules.id;
+    if (field === 1) return link.module;
+    if (field === 2) return link.name;
+    return field === 3 ? row.name : kind;
+}
+export function appliedModule(program: Program, index: uint32, field: uint32): string {
+    const link = at(program, index).rules.effects.foreignModule;
+    if (link === null) return "";
+    return field === 0 ? link.module : link.name;
+}
 export function countInput(program: Program, slot: uint32): uint32 | null {
     return at(program, 0).rules.parameter(slot).byteCount;
 }

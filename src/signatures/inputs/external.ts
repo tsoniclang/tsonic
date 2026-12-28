@@ -5,7 +5,7 @@ import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
-import { CallRule, DeviceOperation, ExternalRules, Failures, ForeignLink, InputRules, OperationRule, OperationSupport, ParameterRule, Passing, PlaceRule } from "../../source/external.js";
+import { CallRule, DeviceOperation, ExternalRules, Failures, ForeignLink, InputRules, ModuleLink, OperationRule, OperationSupport, ParameterRule, Passing, PlaceRule } from "../../source/external.js";
 import { AboveMinimum, Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, ByteCount, ForeignFact, calledDuring, calledForeign,
     calledLater, calledOverlapping, calledRepeated, CallTime, DeviceFact, Ends, Escapes, Fails, InputThread, Keeps, MarkerFact, NoResultCalls, ofClass, ProgramThread, Reenters, Requires, Residual, RuntimeRole, type Statement, type Subject,
     subjectInput, subjectReceiver, subjectResult, subjectType,
@@ -30,22 +30,34 @@ import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 class Link {
     symbol: string | null;
     archive: string | null;
+    module: string | null;
+    name: string | null;
 
     constructor() {
         this.symbol = null;
         this.archive = null;
+        this.module = null;
+        this.name = null;
     }
 
     learn(this: mut<Link>, fact: ForeignFact): void {
         if (fact.name === "foreignSymbol") this.symbol = fact.value;
-        else this.archive = fact.value;
+        else if (fact.name === "foreignArchive") this.archive = fact.value;
+        else if (fact.name === "foreignModule") this.module = fact.value;
+        else this.name = fact.value;
     }
 
-    stated(): boolean { return this.symbol !== null || this.archive !== null; }
+    stated(): boolean { return this.symbol !== null || this.archive !== null || this.module !== null || this.name !== null; }
 
-    checked(): ForeignLink | null {
+    checked(): ForeignLink | ModuleLink | null {
         const symbol = this.symbol;
         const archive = this.archive;
+        const module = this.module;
+        const name = this.name;
+        if (module !== null || name !== null) {
+            if (module === null || name === null || symbol !== null || archive !== null) return null;
+            return new ModuleLink(module, name);
+        }
         if (symbol === null || archive === null) return null;
         return new ForeignLink(symbol, archive);
     }
@@ -417,10 +429,10 @@ function scalar(type: Kind): boolean {
     return type.numeric() && !type.same(kindFloat16) && !type.same(kindBFloat16);
 }
 
-function foreignSignature(whole: Whole, head: ExternalHead, types: Types, arity: uint32): boolean {
+function archiveSignature(whole: Whole, head: ExternalHead, types: Types, arity: uint32): boolean {
     const result = types.kind(types.resultType(head.signature));
     const requires = whole.requires;
-    return !whole.device && whole.runtime === null && head.owner === null && head.receiver === null && arity === 0
+    return !whole.device && arity === 0
         && !whole.fails && whole.execution === null && whole.close === null && whole.independent !== null && whole.thread === null
         && !(whole.reenters ?? true) && requires !== null && is<Residual>(requires.condition)
         && (result.same(kindVoid) || scalar(result)) && types.resultBinding(head.signature).access.value();
@@ -467,7 +479,8 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
     const ends = types.open(result) ? whole.ends : !types.kind(result).same(kindNever);
     const arity = typeParameterCount(syntax, node);
     if (!placed(item, count, arity, head.receiver !== null) || requires === null || is<AboveMinimum>(requires.condition) || independent === null
-        || (whole.link.stated() && (link === null || !foreignSignature(whole, head, types, arity)))
+        || (whole.link.stated() && (link === null || whole.runtime !== null || head.owner !== null || head.receiver !== null))
+        || (is<ForeignLink>(link) && !archiveSignature(whole, head, types, arity))
         || !markerSignature(item, head, types, arity) || !deviceRule(whole, head, types, arity)
         || (whole.ends !== null && ends !== null && whole.ends !== ends)) {
         reports.report(Finding.plain(issueEXTERNAL02, site, null));
@@ -491,7 +504,7 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
         if (reports.stopped()) return null;
         const input = new Input(signature, slot, types.parameterAccess(signature, slot), whole.fails, plain);
         const calls = stated.calls;
-        const fits = linkedInput(types, input, stated, link !== null, is<Residual>(requires.condition));
+        const fits = linkedInput(types, input, stated, is<ForeignLink>(link), is<Residual>(requires.condition));
         const accepted = rule(types, input, move(stated));
         if (!fits || accepted === null || (whole.device && calls !== null && calls.later)
             || (whole.runtime !== null && (accepted.condition !== null || accepted.limited()

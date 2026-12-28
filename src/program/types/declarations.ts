@@ -11,12 +11,13 @@ import { Application, asyncSequenceForm, type BodyForm, Closure, constructorForm
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import { CallSignature, Definition, Input } from "../../core/storage/signature.js";
 import type { Verified } from "../../core/bodies/verified.js";
-import { spelling, type DeclarationId } from "../../names/declarations/declaration.js";
+import { type Declaration, spelling, type DeclarationId } from "../../names/declarations/declaration.js";
 import { codeName } from "../../names/declarations/language.js";
+import { typeParameterCount } from "../../names/bindings/inputs.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
-import type { CallableHeader } from "../../signatures/types/publication.js";
+import { CallableHeader } from "../../signatures/types/publication.js";
 import type { ModuleKey } from "../../source/project.js";
 import type { Arrows } from "../../lowering/expressions/closures.js";
 import { ComputedFunction } from "../../syntax/nodes/declaration.js";
@@ -24,7 +25,7 @@ import type { FunctionModifier } from "../../syntax/tokens/modifier.js";
 import { PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import type { Selected } from "../../typing/rows/targets.js";
 import { constructedType, selectedKey } from "../projection/applications.js";
-import { External, Overload } from "../rows/boundary.js";
+import { External, ModuleRequest, Overload } from "../rows/boundary.js";
 import type { ProgramRows } from "../rows/program.js";
 
 
@@ -126,6 +127,20 @@ export function declaredSignature(headers: Headers, type: TypeId, owner: TypeId 
     const mode = new PassingMode(types.resultBinding(type).access);
     const result = access === null && owner !== null ? owner : types.resultType(type);
     return new CallSignature(rows.pool.run(inputs), access !== null && owner !== null, result, mode, types.resultBindingId(type));
+}
+
+// Publication does not reserve an executable instance or select a target.
+export function publishRequests(bindings: Bindings, headers: Headers, rows: mut<ProgramRows>): void {
+    const syntax = bindings.syntax();
+    for (let i: uint32 = 0; i < bindings.count(); i += 1) {
+        const id = new Id<Declaration>(i);
+        const header = headers.at(id);
+        if (!is<CallableHeader>(header) || header.external === null) continue;
+        const rules = headers.rules(header.external);
+        if (rules.effects.foreignModule === null) continue;
+        const arity = typeParameterCount(syntax, bindings.definition(id));
+        rows.requests.add(new ModuleRequest(definition(bindings, id), id, arity, header.signature, rules.copied()));
+    }
 }
 
 export function publishExternal(bindings: Bindings, headers: Headers, key: InstanceKey, header: CallableHeader,

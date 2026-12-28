@@ -560,6 +560,43 @@ test("a program-thread archive entry cannot be reached by a Sendable method", ()
     }
 });
 
+test("module links expose checked declarations before demand and preserve identity on each application", () => {
+    const native = `export declare function root(value: float64): float64;
+        export declare function keep<T extends Plain>(value: T): T;`;
+    const foreign = { module: "std.math", name: "sqrt" };
+    const named = [
+        { name: "root", id: "math#0", facts: { ...whole, foreign, inputs: [{}] } },
+        { name: "keep", id: "math#1", facts: { ...whole, foreign: { ...foreign, name: "identity" },
+            types: [{ takes: "any" }], inputs: [{ escapes: "no" }] } }
+    ];
+    const unused = 'import { root, keep } from "./native.ts"; export function run(): void {}';
+    const calls = 'import { root, keep } from "./native.ts"; export function run(): void { keep<int32>(1); keep<float64>(1); }';
+    for (const entry of [unused, calls]) {
+        const program = compile(entry, { native, named });
+        assert.equal(api.requestCount(program), 2);
+        assert.deepEqual(range(2).map(i => range(5).map(j => api.moduleRequest(program, i, j)).join("/")),
+            ["math#0/std.math/sqrt/root/fixed", "math#1/std.math/identity/keep/plain"]);
+        assert.equal(api.externalCount(program), entry === unused ? 0 : 2);
+        for (let i = 0; i < api.externalCount(program); i++) {
+            assert.equal(api.externalLink(program, i), "math#1");
+            assert.deepEqual(range(2).map(j => api.appliedModule(program, i, j)), ["std.math", "identity"]);
+        }
+    }
+    const wrong = (change, issue) => compile(unused, { native,
+        named: [{ ...named[0], facts: { ...named[0].facts, ...change } }, named[1]], refused: [issue] });
+    for (const link of [{ module: "m" }, { name: "n" }, { ...foreign, name: "" }, { ...foreign, module: "" },
+        { ...foreign, symbol: "f" }, { ...foreign, extra: "x" }]) wrong({ foreign: link }, "IN10");
+    wrong({ foreign: { ...foreign, archive: "a", symbol: "f" } }, "EXTERNAL02");
+    wrong({ runtime: "failure.host" }, "EXTERNAL02");
+    const method = "export declare class A implements ImplicitlyCopyable { root(value: float64): float64; }";
+    for (const link of [undefined, foreign]) {
+        compile('import { A } from "./native.ts"; export function run(): void {}', { native: method, named: [
+            { name: "A", id: "A", facts: { category: "handle", identity: true } },
+            { name: "A.root", id: "f", facts: { ...whole, foreign: link, receiver: { escapes: "no" }, inputs: [{}] } }
+        ], refused: link ? ["EXTERNAL02"] : [] });
+    }
+});
+
 test("a foreign link preserves symbol, package archive key and count slots on the actual operation", () => {
     const native = "export declare function copy(input: Slice<uint8>, size: uint64, output: mut<Slice<uint8>>, capacity: uint64): uint32;";
     const entry = `import { copy } from "./native.ts";

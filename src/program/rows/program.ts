@@ -24,7 +24,7 @@ import type { Node } from "../../syntax/nodes/node.js";
 import { Descriptions } from "../../types/rows/described.js";
 import type { Types } from "../../types/formation/formation.js";
 import { explicitCopy, offersCopy } from "../../types/relations/relations.js";
-import { type Entry, type ExportedAlias, type External, type Module, type ModuleConstant, Site } from "./boundary.js";
+import { type Entry, type ExportedAlias, type External, type Module, type ModuleRequest, type ModuleConstant, Site } from "./boundary.js";
 
 // The rows of a program while it is put together. All lists have the order of the sources.
 export class ProgramRows {
@@ -34,6 +34,7 @@ export class ProgramRows {
     instances: Table<InstanceKey, Instance>;
     closures: Table<ClosureKey, Closure>;
     deliveries: Table<DeliveryKey, Delivery>;
+    requests: Arena<ModuleRequest>;
     externals: Table<ExternalKey, External>;
     moduleConstants: Table<ModuleConstantKey, ModuleConstant>;
     constants: Arena<Constant>;
@@ -73,6 +74,7 @@ export class ProgramRows {
         this.instances = new Table<InstanceKey, Instance>();
         this.closures = new Table<ClosureKey, Closure>();
         this.deliveries = new Table<DeliveryKey, Delivery>();
+        this.requests = new Arena<ModuleRequest>();
         this.externals = new Table<ExternalKey, External>();
         this.moduleConstants = new Table<ModuleConstantKey, ModuleConstant>();
         this.constants = new Arena<Constant>();
@@ -269,6 +271,8 @@ export class Program {
     alias(position: uint32): ExportedAlias { return this.rows.aliases.at(new Id<ExportedAlias>(position)); }
     instance(id: Id<InstanceKey>): borrow<Instance, this> { return this.rows.instances.at(id); }
     closure(id: Id<ClosureKey>): borrow<Closure, this> { return this.rows.closures.at(id); }
+    moduleRequests(): uint32 { return this.rows.requests.count(); }
+    moduleRequest(position: uint32): borrow<ModuleRequest, this> { return this.rows.requests.at(new Id<ModuleRequest>(position)); }
     external(id: Id<ExternalKey>): borrow<External, this> { return this.rows.externals.at(id); }
     delivery(id: Id<DeliveryKey>): Delivery { return this.rows.deliveries.at(id); }
     libraryRoot(id: ModuleId): boolean { return this.rows.libraryRoot(id); }

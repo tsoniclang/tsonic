@@ -120,13 +120,23 @@ function whole(project: mut<SourceProject>, row: mut<Fields>, id: string, uses: 
 function foreign(project: mut<SourceProject>, row: mut<Fields>, id: string, uses: Uses): void {
     let link = row.object("foreign");
     if (link === null) return;
-    const symbol = link.text("symbol");
-    const archive = link.text("archive");
-    if (symbol === null || archive === null) refuseAt(row, "foreign", "A foreign link needs archive and symbol.");
-    else if (!uses.archives.has(archive.text)) link.refuse(archive.at, `The package declares no archive named ${archive.text}.`);
-    else {
-        stateFact(project, id, "whole", 0, "foreignSymbol", symbol.text);
-        stateFact(project, id, "whole", 0, "foreignArchive", archive.text);
+    if (link.has("module") || link.has("name")) {
+        const module = link.text("module");
+        const name = link.text("name");
+        if (module === null || name === null) refuseAt(row, "foreign", "A platform function needs module and name.");
+        else {
+            stateFact(project, id, "whole", 0, "foreignModule", module.text);
+            stateFact(project, id, "whole", 0, "foreignName", name.text);
+        }
+    } else {
+        const symbol = link.text("symbol");
+        const archive = link.text("archive");
+        if (symbol === null || archive === null) refuseAt(row, "foreign", "A foreign link needs archive and symbol.");
+        else if (!uses.archives.has(archive.text)) link.refuse(archive.at, `The package declares no archive named ${archive.text}.`);
+        else {
+            stateFact(project, id, "whole", 0, "foreignSymbol", symbol.text);
+            stateFact(project, id, "whole", 0, "foreignArchive", archive.text);
+        }
     }
     link.finish();
     row.absorb(link);
