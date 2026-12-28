@@ -9,9 +9,7 @@ import type { Id } from "@base/identity/id";
 
 export class Variable implements ImplicitlyCopyable {
     readonly name: Id<Binding>;
-    constructor(name: Id<Binding>) {
-        this.name = name;
-    }
+    constructor(name: Id<Binding>) { this.name = name; }
 }
 
 export class Binary implements ImplicitlyCopyable {
