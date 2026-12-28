@@ -67,12 +67,14 @@ class Registry {
     listeners: List<Handler>;
     queue: Queue<Warning>;
     scheduled: boolean;
+    lastKey: int64;
     closed: boolean;
 
     constructor() {
         this.listeners = new List<Handler>();
         this.queue = new Queue<Warning>();
         this.scheduled = false;
+        this.lastKey = 0;
         this.closed = false;
     }
 }
@@ -140,6 +142,14 @@ export class Owner implements Copyable {
 
     signalListener(number: int32 | null, listener: owned<NumberListener>): Ticket {
         return this.add(number === null ? "disabled" : `signal/${number}`, number, move(listener), null);
+    }
+
+    privateKey(): int64 {
+        using guard = this.state.value.lock();
+        if (guard.value.closed) throw new Error("Event owner has ended");
+        if (guard.value.lastKey === 9223372036854775807) throw new Error("Private channel limit reached");
+        guard.value.lastKey += 1;
+        return guard.value.lastKey;
     }
 
     privateListener(key: int64, listener: owned<NumberListener>): Ticket {
