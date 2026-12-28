@@ -1,21 +1,45 @@
 import { close, ready, reference, type Endpoint } from "platform:io";
 import { uncaught } from "../tasks";
-import { watchOpen, watchNext } from "platform:fs/watch";
+import { Watch as Source, watchOpen, watchNext } from "platform:fs/watch";
 import { checkPath } from "./validate";
 
 export type Observation = { kind: string, name: string };
+type Poll = { port: Endpoint, event: Observation | null };
 
 class Registration {
-    readonly token: Endpoint;
-    readonly retired: Atomic<boolean>;
+    private readonly active: Mutex<Shared<Source> | null>;
 
-    constructor(token: Endpoint) {
-        this.token = token;
-        this.retired = new Atomic<boolean>(false);
+    constructor(source: owned<Source>) {
+        this.active = new Mutex<Shared<Source> | null>(new Shared<Source>(move(source)));
+    }
+
+    closed(): boolean {
+        using guard = this.active.lock();
+        return guard.value === null;
+    }
+
+    private claim(): Shared<Source> | null {
+        using guard = this.active.lock();
+        if (guard.value === null) return null;
+        return copy(guard.value);
+    }
+
+    poll(): Poll | null {
+        const source = this.claim();
+        if (source === null) return null;
+        const event = watchNext(source.value);
+        const port = source.value.port;
+        if (event === null) return { port, event: null };
+        return { port, event: { kind: event.kind, name: event.name } };
     }
 
     close(): void {
-        if (!this.retired.compareExchange(false, true)) close(this.token);
+        let source: Shared<Source> | null = null;
+        {
+            using guard = this.active.lock();
+            source = replace(guard.value, null);
+        }
+        if (source !== null) close(source.value.port);
     }
 
     @drop
@@ -29,24 +53,31 @@ export class Watch implements Copyable {
 
     constructor(path: string, name: string, recursive: boolean, persistent: boolean) {
         checkPath(path);
-        const token = watchOpen(path, name, recursive);
-        reference(token, persistent);
-        this.registration = new Shared<Registration>(new Registration(token));
+        const source = watchOpen(path, name, recursive);
+        try { reference(source.port, persistent); }
+        catch (error) {
+            close(source.port);
+            throw move(error);
+        }
+        this.registration = new Shared<Registration>(new Registration(move(source)));
     }
 
-    closed(): boolean { return this.registration.value.retired.load(); }
+    closed(): boolean { return this.registration.value.closed(); }
     close(): void { this.registration.value.close(); }
 
     async next(): Task<Observation | null> {
         const live = copy(this.registration);
-        while (!live.value.retired.load()) {
-            const event = watchNext(live.value.token);
-            if (event !== null) return { kind: event.kind, name: event.name };
-            try { await ready(live.value.token, false); }
-            catch (error) {
-                if (!live.value.retired.load()) throw move(error);
+        while (true) {
+            try {
+                const result = live.value.poll();
+                if (result === null || live.value.closed()) return null;
+                const event = result.event;
+                if (event !== null) return { kind: event.kind, name: event.name };
+                await ready(result.port, false);
+            } catch (error) {
+                if (live.value.closed()) return null;
+                throw move(error);
             }
         }
-        return null;
     }
 }

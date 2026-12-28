@@ -20,20 +20,21 @@
                 "escapes": false
             }
         ],
-        "result": "Endpoint",
+        "result": "Watch",
         "fails": true,
         "reenters": false,
         "thread": "any",
         "requires": "nothing",
         "reason": "Subscribe to the live filesystem change source as a nonblocking endpoint.",
         "demand": "common/src/fs/watch.ts#watchOpen",
-        "behavior": "Keep the basename for events without an OS name. Readiness includes events queued by the service. Close retires the registration and wakes a pending wait."
+        "behavior": "Use the supplied basename when no name is available. Keep the port readable while notifications remain. Closing retires registration and wakes a pending wait.",
+        "shape": "Watch owns the native registration and exposes readonly port: Endpoint."
     },
     "watchNext": {
         "inputs": [
             {
                 "name": "source",
-                "type": "Endpoint",
+                "type": "Watch",
                 "mode": "read",
                 "escapes": false
             }
