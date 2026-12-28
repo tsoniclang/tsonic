@@ -24,6 +24,12 @@ Use the pinned matching globals provider from the Node package. A native provide
 
 The node:readline Interface returns a Task from question. A single answer uses a Task where the callback would only return that answer. Preserve subscriptions that own repeated delivery, a distinct cancellation path or an earlier lifetime boundary. Keep the existing thread, worker and message transfer contracts. Keep the synchronous operation where suspension changes the caller's contract. Replacements apply to the JavaScript and native providers, scope lists, client programs and their expected results together.
 
+### Construction and handles
+
+A caller constructs WaitSet, NativeSession and NativePort directly. The wait set owns change, sleep, wake and close. Use its methods on that same owner. A named entry for checked failure construction is internal to the command. The writer selects the function and its report layout together.
+
+For a public service with an internal handle, the factory owns validation, resource acquisition and listener registration. Use createHash or createHmac for a hash handle, createInterface for a line reader, createSocket for a datagram socket and createServer for a TCP, HTTP or HTTP/2 server. File streams open a path. Compression factories choose the codec and allocate a transform. The signature lists identify provider construction separately so both providers still have to match.
+
 ## Package identity
 
 Each provider has one tsonic.json with its colon prefix, targets csharp, rust and mojo, and one internal list. Each module has one ets source and at most one rules file. Use ordinary resolution under parts 13, 14 and 16. Reject duplicates, dangling imports and public access to internal names. A binding available on just one platform belongs to its private single-target package. Normalize a directory page and parallel lists at the typed binding before handing records to the common filesystem logic. Keep the same checked signature, effects, origins, threading and failure contract on every target.
@@ -641,7 +647,7 @@ the returned generations before dispatch and owns the deadline.
 Use the existing descriptor.waitReady service and one registration
 table here. No native target owns another table.
 
-* open takes one nonblocking close-on-exec worker channelPair. Unwind
+* The WaitSet constructor takes one nonblocking close-on-exec worker channelPair. Unwind
   both ends on construction failure. Reserve poll row zero for its
   reader. Keep the reader lease during the single wait. The wake is
   private and its token is zero.
@@ -740,7 +746,7 @@ executor integration remain to be checked by their owners.
 
 Follow part 9 §6 and the owner protocol of A-2380. Put the private
 broker in common:executor/broker on the three native targets. It alone
-calls open, change, sleep, wake and close in executor/wait. The checked
+constructs a WaitSet and calls its change, sleep, wake and close methods. The checked
 executor entry points are as follows.
 
 * readyWhile(port: Endpoint, writing: boolean, referenced: owned<() => boolean>)
