@@ -441,8 +441,7 @@ identity uses the live thread, independent of managed task ids. Never infer
 * For the [ordered operations](05a-executor-boundary.md#ordered-atomic-access)
   use one StrongBox per cell. A ValueTuple carries its reference in
   struct-constrained storage. Use int for Boolean and integers through
-  32 bits, long for 64 bits, the native address for a raw pointer and
-  the full integer type for 128 bits. Copies of the handle refer to the
+  32 bits, long for 64 bits, and the native address for a raw pointer. Copies of the handle refer to the
   same word. No additional owner, counter or release.
 * An exposed mutex has a managed Lock and a typed payload in its cell.
   An unexposed one checks the owner locally. Check reentry before

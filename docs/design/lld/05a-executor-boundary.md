@@ -157,10 +157,8 @@ on mismatch. Perform the operation only after successful preparation.
   zero extend the sum before each attempted publication. A competing
   update supplies the next observed word. Do not repeat any operand.
   Use unchecked equal-width signed conversions for unsigned bits.
-* For 128 bits serialize operations on one common managed gate, with
-  full barriers around the access. Use the actual Int128 or UInt128
-  throughout. Do not split an operation or invoke user code under the
-  gate. Emit helpers only for reached forms.
+* The shared compiler refuses 128-bit payloads and recommends a Mutex
+  of the same integer type. There is no wide atomic cell in C#.
 * Exercise success, mismatch, same-value updates, operand failure,
   Boolean and address transport, narrow wrap followed by comparison,
   unsigned high bits and concurrent increments under checked arithmetic.
