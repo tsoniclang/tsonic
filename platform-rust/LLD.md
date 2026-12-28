@@ -794,7 +794,7 @@ Give Pointer<T> its checked pointer.cast operation under language part
 14. A read receiver changes only the element type to U extends Plain.
 Keep provenance, const restrictions and the original owner. No access
 or size proof follows from a cast. Bind pointer.address on a mutable
-slice in the platform for private callers. Do not import common from
+slice and separately on a read slice for private callers under §P4.5. Do not import common from
 platform. No new pointer identity, address arithmetic through integers,
 or native helper.
 
@@ -1074,3 +1074,15 @@ nonblocking errors, including ECHILD, visible to the live owner.
 
 Check interruption before completion, ECHILD in both modes, an
 unexpected result, a failed thread start and an unrelated wait error.
+
+### P4.5. Read address of the outgoing rights payload
+
+Declare readAddress<T extends Plain>(source: Slice<T>): Pointer<T>
+with pointer.address and a read input. Use it only on the nonempty
+outgoing payload of sendRights. Take the address of the actual first
+element of that view. Preserve its offset, length and owner. No write
+through the resulting pointer, a cast or an iovec. Keep the bytes
+stationary through sendmsg. No pointer is retained. The control words,
+vector storage and incoming payload still use mutable address.
+Check a nonzero slice offset, no data copy, a read-only sender and an
+exclusive receiver. Neither form can consume the slice.
