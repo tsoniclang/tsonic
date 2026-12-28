@@ -151,7 +151,7 @@ A native bound discharged by conversion, the error side of a converted Result an
 | `const` with a value of a scalar or a text | a constant | |
 | other `const`, `static` | a function that reads it | |
 | `Box<T>`, `Rc<T>`, `Arc<T>`, `Cow<T>` with a type of a crate inside | a class of this library with its own functions | none |
-| everything else: `dyn Trait` with a trait that has no form, raw pointers, generic associated types, a callable macro | left out, with this reason | |
+| everything else: `dyn Trait` with a trait that has no form, raw pointers without [checked facts](06a-foreign-calls.md), generic associated types, a callable macro | left out, with this reason | |
 
 **Classes.** A struct with only private fields is an `owner` with `release platform`. A struct that Rust can copy (`Copy`) is a `value`. If all of its fields are public, they are described. A struct with public fields that is not `Copy` is an `owner`, whose fields are read and written by functions that `foreign` writes in place.
 
