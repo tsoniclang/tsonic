@@ -1079,3 +1079,15 @@ claim. Closing after signal cannot dispatch twice. Exhaustion or failed
 registration leaves no alarm or claim. Keep the error of the failing
 operation. Test FIFO, microtasks, unreferenced shutdown, cancellation
 on both sides of delivery and failed registration.
+
+#### Task entry on the common executor
+
+Keep both suspend overloads and background with their checked rules
+in tasks/subscription. Every common:tasks entry re-exports them.
+On Rust and Mojo re-export microtask and uncaught from executor/loop.
+They enqueue an owned action or offer the original error on this
+executor. Even a synchronous main calling only microtask needs the
+loop to drain it. Select the exact operations by the executor binding.
+Keep the checked target operations for JavaScript and C# in tasks/host.
+Do not expose loop internals through the public entry. Check a lone
+microtask, a thrown callback and the subscription cases on both paths.
