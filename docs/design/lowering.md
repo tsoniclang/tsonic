@@ -1617,3 +1617,25 @@ Exercise the selected forms with ordinary calls and failures, both
 choices of a saved path with an empty unchosen list, the two modes
 of acknowledged access and the full set of 53 installed modules.
 Record a missing shared fact rather than accepting a weaker condition.
+
+### 36.1. The owner at a complete transfer
+
+The 19 installed failures all concern a list whose element carries a
+read origin. The cell's method has the origin of its receiver. The
+standalone work list accepts one closed type. These are different
+Mojo types. Select the typed cell for a container only when its whole
+end accepts the payload as stored. Where the container has a free
+origin and requires a closed step, keep the existing scheduled owner
+until the step can accept that origin. Apply this choice to weak and
+strong owners together. Never cast the origin to force the call.
+
+Mojo rejects field moves out of a local even when every field moves.
+For a checked complete unpack with ordinary destruction and no
+interior loans, give the declaring struct one consuming method if a
+field needs to move. The method takes `deinit self`. It fills one
+`out` parameter per field in layout order. Each field has exactly
+one destination. Reserve a fresh method name in the same scope as
+the user's methods and fields. The caller consumes the owner once,
+then gives the initialized locals to the checked destinations.
+Plain scalar reads and the separate plan for explicit ends stay as
+in §36. Only a complete unpack may call the consuming method.
