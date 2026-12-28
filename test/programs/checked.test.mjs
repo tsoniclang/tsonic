@@ -126,3 +126,22 @@ export function main():void {
     appendFileSync("trace","ok\\n");
 }`
 }));
+
+test("atomic claims preserve shared identity and integer widths", () => trace({
+    code:0,
+    trace:"ok\n",
+    source:`import { appendFileSync } from "node:fs";
+export function main(): void {
+    const top:uint64 = 18446744073709551615;
+    const owner = new Shared<Atomic<uint64>>(new Atomic<uint64>(top));
+    const second = copy(owner);
+    if (second.value.compareExchange(top,2) !== top || owner.value.load() !== 2) throw new Error("claim");
+    owner.value.store(top);
+    if (second.value.load() !== top) throw new Error("alias");
+    const wide = new Atomic<uint32>(4294967295);
+    if (wide.compareExchange(4294967295,0) !== 4294967295 || wide.load() !== 0) throw new Error("wide");
+    const small = new Atomic<int8>(-128);
+    if (small.compareExchange(-128,127) !== -128 || small.load() !== 127) throw new Error("small");
+    appendFileSync("trace","ok\\n");
+}`
+}));

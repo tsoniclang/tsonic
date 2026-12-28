@@ -1,7 +1,7 @@
 import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
 import type { SlotAccess } from "@program/reads/slot-access";
-import { Literal, Aggregate, ArmTest, Binary, Cast, CollectionCall, CreateHandle, Environment, type Expression, Invoke, MemberCall, Negated, NumericCall, OptionalElement, Reference, TextCall, View, Widening } from "../../tree/expression.js";
+import { Literal, Aggregate, ArmTest, Binary, Cast, CollectionCall, AtomicAccess, CreateHandle, Environment, type Expression, Invoke, MemberCall, Negated, NumericCall, OptionalElement, Reference, TextCall, View, Widening } from "../../tree/expression.js";
 import { Extend, BeginScan, Scan, RequestItem, Line, Assign, If, Park, Raise, ReleaseValue, Return, type Statement, closesBlock, opensBlock } from "../../tree/statement.js";
 import type { Routine, Variable } from "../../tree/routine.js";
 
@@ -20,6 +20,10 @@ function read(last: mut<Map<uint32, uint32>>, index: uint32, value: Expression):
     else if (is<View | OptionalElement>(value)) last.set(value.source, index);
     else if (is<Environment>(value)) {
         for (const capture of value.captures) last.set(capture.source, index);
+    } else if (is<AtomicAccess>(value)) {
+        read(last, index, value.receiver);
+        if (value.expected !== null) read(last, index, value.expected);
+        if (value.desired !== null) read(last, index, value.desired);
     } else if (is<Invoke | CollectionCall | TextCall | MemberCall>(value)) {
         if (is<MemberCall>(value)) read(last, index, value.receiver);
         if (is<CollectionCall>(value) && value.slot !== null) last.set(value.slot, index);

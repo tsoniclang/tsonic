@@ -1,7 +1,7 @@
 import { retainedPlace } from "./loan.js";
 import { type Symbols, typeName } from "./types.js";
 import type { Type } from "../tree/type.js";
-import { View, Environment, CreateHandle, type Member, MemberCall, PatternLiteral, TextLiteral, TextCall, OptionalElement, CollectionCall, ArmTest, Widening, Aggregate, Allocate, NumericCall, Cast, DefaultValue, Binary, type Expression, Invoke, Literal, Negated, type Operand, Reference } from "../tree/expression.js";
+import { View, Environment, CreateHandle, AtomicAccess, type Member, MemberCall, PatternLiteral, TextLiteral, TextCall, OptionalElement, CollectionCall, ArmTest, Widening, Aggregate, Allocate, NumericCall, Cast, DefaultValue, Binary, type Expression, Invoke, Literal, Negated, type Operand, Reference } from "../tree/expression.js";
 import { numberText } from "./numbers.js";
 
 export function operand(symbols: Symbols, value: Operand): string {
@@ -126,7 +126,37 @@ function listCall(source: string, method: string, args: string[]): string {
     return `ListOps.${name}(${source}, ${args.join(", ")})`;
 }
 
+function encode(domain: string, value: string): string {
+    if (domain === "bool") return `(${value} ? 1 : 0)`;
+    if (domain === "uint") return `unchecked((int)(${value}))`;
+    if (domain === "ulong") return `unchecked((long)(${value}))`;
+    return value;
+}
+
+function decode(domain: string, word: string): string {
+    if (domain === "bool") return `(${word} != 0)`;
+    if (domain === "int" || domain === "long") return word;
+    return `unchecked((${domain})(${word}))`;
+}
+
+function atomic(symbols: Symbols, access: AtomicAccess): string {
+    const api = "global::System.Threading.Interlocked";
+    const word = operand(symbols, access.receiver) + ".Item1.Value";
+    const domain = access.type.atomic;
+    const expected: borrow<Operand | null> = access.expected;
+    const desired: borrow<Operand | null> = access.desired;
+    if (desired === null) {
+        const load = access.type.cross ? `${api}.CompareExchange(ref ${word}, 0, 0)` : word;
+        return decode(domain, load);
+    }
+    const value = encode(domain, operand(symbols, desired));
+    if (expected === null) return access.type.cross ? `${api}.Exchange(ref ${word}, ${value})` : `${word} = ${value}`;
+    const comparand = encode(domain, operand(symbols, expected));
+    return decode(domain, `${api}.CompareExchange(ref ${word}, comparand: ${comparand}, value: ${value})`);
+}
+
 export function expression(symbols: Symbols, value: Expression, site: string): string {
+    if (is<AtomicAccess>(value)) return atomic(symbols, value);
     if (is<View>(value)) {
         const source = symbols.slots[value.source];
         if (value.type.view) return `Binding.Range(${value.armIndex}U, ${source})`;
@@ -137,6 +167,7 @@ export function expression(symbols: Symbols, value: Expression, site: string): s
     if (is<Environment>(value)) return environment(symbols, value);
     if (is<CreateHandle>(value)) {
         const input = operand(symbols, value.value);
+        if (!value.type.atomic.isEmpty) return `new ${value.type.keyword}(new(${encode(value.type.atomic, input)}))`;
         if (value.type.handle === "Shared" && !value.type.retained) return `new ${value.type.keyword}(${input})`;
         return `${value.type.keyword}.Create(${input}, ${value.type.cross ? "true" : "false"})`;
     }

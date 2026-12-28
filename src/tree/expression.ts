@@ -130,7 +130,7 @@ export class Allocate implements ImplicitlyCopyable {
     }
 }
 
-export type Expression = View | Environment | CreateHandle | MemberCall | TextCall | OptionalElement | CollectionCall | Widening | ArmTest | Allocate | NumericCall | Cast | DefaultValue | Operand | Binary | Negated | Invoke;
+export type Expression = View | Environment | CreateHandle | AtomicAccess | MemberCall | TextCall | OptionalElement | CollectionCall | Widening | ArmTest | Allocate | NumericCall | Cast | DefaultValue | Operand | Binary | Negated | Invoke;
 
 export class NumericCall {
     readonly method: NumericMethod;
@@ -275,6 +275,21 @@ export class TextCall {
         this.optional = null;
         this.method = method;
         this.arguments = [];
+    }
+}
+
+// A load has no replacement. A conditional exchange also has a comparand.
+export class AtomicAccess {
+    readonly receiver: Reference;
+    readonly type: Type;
+    expected: Operand | null;
+    desired: Operand | null;
+
+    constructor(receiver: owned<Reference>, type: Type) {
+        this.receiver = move(receiver);
+        this.type = type;
+        this.expected = null;
+        this.desired = null;
     }
 }
 

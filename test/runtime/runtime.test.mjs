@@ -238,9 +238,9 @@ class Probe
 }`);
 });
 
-test("last strong claim, atomic sharing and guard reentry", () => {
+test("last strong claim and guard reentry", () => {
     run(["storage/Allocation.cs", "collections/Items.cs", "sharing/Count.cs", "sharing/Block.cs", "sharing/Shared.cs",
-        "sharing/Mutex.cs", "sharing/Atomic.cs", "Fault.cs"], `using System;
+        "sharing/Mutex.cs", "Fault.cs"], `using System;
 namespace Tsonic.Generated;
 static class Messages { internal const string Reentry = "again"; }
 class Probe
@@ -249,13 +249,6 @@ class Probe
     {
         foreach (bool cross in new[] { false, true })
         {
-            var a = Atomic<ulong>.Create(ulong.MaxValue, cross);
-            var b = a.Copy();
-            if (b.Load() != ulong.MaxValue) throw new Exception();
-            b.Store(2);
-            b.End();
-            if (a.Load() != 2) throw new Exception();
-            a.End();
             var s = Shared<int, PlainItems<int>>.Create(9, cross);
             var weak = s.Weaken();
             var kept = weak.Upgrade().Value;

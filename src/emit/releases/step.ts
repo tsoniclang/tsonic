@@ -5,7 +5,7 @@ import { identity, fieldAt, fieldRun, ownStruct, platformOwner } from "../../lay
 import { tagged } from "../../layout/union.js";
 import type { Releasing } from "@program/targets/releasing";
 import { wide, nativeBlock, storage } from "../../layout/shape.js";
-import { ArmPart, type Field, Cleanup, FieldPart } from "@core/storage/layout";
+import { ArmPart, type Field, Cleanup, FieldPart, PayloadPart } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { armTag } from "../../layout/union.js";
@@ -118,7 +118,9 @@ export function expand(steps: Steps, type: TypeId, place: Reference, routine: mu
                 child.fields.add(fieldMember(type.position, part.position));
                 stepRelease(steps, part.type, child, routine, group);
             } else if (is<ArmPart>(part)) arm(steps, part.type, place, routine, group);
-            else throw new Error("Missing cleanup layout");
+            // A wrapper with any observable last-owner duty ended above.
+            // A plain Shared or Mutex has no countdown or payload action.
+            else if (!is<PayloadPart>(part)) throw new Error("Missing cleanup layout");
         }
     }
     if (is<Cleanup>(cleanup) || group !== null || !separate(steps.shapes, type)) physicalParts(steps, type, place, routine);

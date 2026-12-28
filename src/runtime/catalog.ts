@@ -27,7 +27,6 @@ export class Runtime {
     policies: boolean;
     bindings: boolean;
     shared: boolean;
-    atomic: boolean;
     mutex: boolean;
     letters: boolean;
     message: boolean;
@@ -69,7 +68,6 @@ export class Runtime {
         this.policies = false;
         this.bindings = false;
         this.shared = false;
-        this.atomic = false;
         this.mutex = false;
         this.letters = false;
         this.message = false;
@@ -115,8 +113,7 @@ export class Runtime {
         }
         if (type.keyword === "Text") this.text = true;
         const handle = type.handle !== "" ? type.handle : type.elementHandle;
-        if (handle !== "") this.shared = true;
-        if (handle === "Atomic") this.atomic = true;
+        if (handle !== "" && handle !== "Atomic") this.shared = true;
         if (handle === "Mutex" || handle === "Guard") this.mutex = true;
         if (type.table) this.tables = true;
         if (type.textElement) {

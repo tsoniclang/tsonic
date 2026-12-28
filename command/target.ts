@@ -34,6 +34,7 @@ export class CSharp implements Target {
     constructor() { this.references = new References(); this.classLibrary = false; }
 
     name(): string { return "csharp"; }
+    providerSuffix(): string { return "native"; }
     program(): string { return identity(); }
     ending(): string { return ".cs"; }
     input(content: owned<uint8[]>): InputBytes { return input(move(content)); }

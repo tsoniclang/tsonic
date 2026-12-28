@@ -23,6 +23,7 @@ export class Type implements ImplicitlyCopyable {
     smallElement: boolean;
     handle: string;
     cross: boolean;
+    atomic: string;
     table: boolean;
     textKey: boolean;
     retained: boolean;
@@ -41,6 +42,7 @@ export class Type implements ImplicitlyCopyable {
         this.policy = null;
         this.handle = "";
         this.cross = false;
+        this.atomic = "";
         this.table = false;
         this.textKey = false;
         this.retained = false;
