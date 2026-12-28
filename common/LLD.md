@@ -490,7 +490,7 @@ The global URL owns its record and lends out a mutable parameter object. The Nod
 
 #### Web compression cursor
 
-The copyable common:compression.Compression(format, decompress, members) owns synchronization. Move one copy into each callback. Transfer a fresh copy to each delivery task. Call put(owned bytes, finish) and pull next() through null. One chunk contains 1 to 16384 bytes. Preserve errors and the original stream pressure path. The response adapter only selects the format and member policy. No separate Brotli state in the provider.
+Convert public text to the closed Format of common:compression at the provider boundary. Select Gzip, Deflate or Raw for a public Web transform. A response can also select Brotli for br and Raw from a deflate header. Unsupported labels fail before cursor construction. Zstd has no public Web spelling here. The copyable common:compression.Compression(format, decompress, members) owns synchronization. Move one copy into each callback. Transfer a fresh copy to each delivery task. Call put(owned bytes, finish) and pull next() through null. One chunk contains 1 to 16384 bytes. Preserve errors and the original stream pressure path. The response adapter only selects the format and member policy. No separate Brotli state in the provider.
 
 
 ### File watch delivery
