@@ -3,11 +3,11 @@ import { Error as IoError, pipe } from "std::io";
 import { zeroed } from "std::mem";
 import { Builder } from "std::thread";
 import {
-    waitpid, kill, EINTR, ESRCH, WNOHANG, WIFEXITED, WEXITSTATUS, WIFSIGNALED, WTERMSIG,
+    waitpid, kill, EINTR, ECHILD, ESRCH, WNOHANG, WIFEXITED, WEXITSTATUS, WIFSIGNALED, WTERMSIG,
     syscall, SYS_pidfd_open, kqueue, kevent, fcntl, F_SETFD, FD_CLOEXEC,
     EVFILT_PROC, EV_ADD, EV_ONESHOT, NOTE_EXIT
 } from "libc";
-import { linux } from "../system/host";
+import { linux, damaged } from "../system/host";
 import { Endpoint } from "../io";
 import { OwnedFd } from "std::os::fd";
 import { Plan, start } from "./spawn";
@@ -24,18 +24,24 @@ function collect(pid: int32, blocking: boolean): int32 | null {
     let status: int32[1] = [0];
     while (true) {
         const result = unsafe(() => waitpid(pid, status.slice(0), flags));
-        if (result === 0) return null;
+        if (result === 0 && !blocking) return null;
         if (result < 0) {
             const error = IoError.last_os_error();
             const code = error.raw_os_error();
             if (code === null) throw move(error);
             if (code === EINTR) continue;
+            if (blocking && code === ECHILD) return null;
             throw move(error);
         }
         if (result !== pid) throw new Error("Unexpected child identity");
         if (WIFEXITED(status[0])) return WEXITSTATUS(status[0]);
         if (WIFSIGNALED(status[0])) return -WTERMSIG(status[0]);
     }
+}
+
+function reapAbandoned(pid: int32): void {
+    try { collect(pid, true); }
+    catch { damaged("Unable to reap an abandoned child. Its owner has already ended."); }
 }
 
 class Child {
@@ -79,9 +85,9 @@ class Child {
         if (this.status !== null) return;
         const pid = this.pid;
         try {
-            new Builder().spawn(() => { collect(pid, true); });
-        } catch (error) {
-            collect(pid, true);
+            new Builder().spawn(() => { reapAbandoned(pid); });
+        } catch {
+            reapAbandoned(pid);
         }
     }
 }
