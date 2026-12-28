@@ -273,7 +273,7 @@ the same rule as every other callback. Closing removes subscriptions.
 src/fs.ts
 src/fs/promises.ts
 src/fs/stats.ts, src/fs/options.ts   (portable classes)
-src/fs/from-node.ts, src/fs/from-node.mjs  (private host conversion)
+src/fs/from-node.ts  (private Stats and Dirent conversions)
 src/fs/host.js, src/fs/host.d.ts
 src/fs/promises-host.js, src/fs/promises-host.d.ts
 src/fs/watcher.ts, src/fs/watch.ts, src/fs/watch-host.js, src/fs/watch-host.d.ts
@@ -438,7 +438,7 @@ underlying iterator. Convert names and entry flags in Tsonic.
 - `contract/cases/fs/recursive-watch.out`, `contract/cases/fs/recursive-watch.ts`
 - `contract/cases/fs/watch.out`, `contract/cases/fs/watch.ts`
 - `src/fs/host.js`, `src/fs/host.d.ts`, `src/fs.ts`
-- `src/fs/from-node.mjs`, `src/fs/from-node.ts`
+- `src/fs/from-node.ts`
 - `src/fs/handles-host.js`, `src/fs/handles-host.d.ts`, `src/fs/handles.ts`
 - `src/fs/options.ts`
 - `src/fs/promises-host.js`, `src/fs/promises-host.d.ts`, `src/fs/promises.ts`
