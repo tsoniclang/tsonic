@@ -74,9 +74,12 @@ function take(lease: Lease): Endpoint | null {
     let storage = emptyStorage(storageSize());
     const output = socketAddress(storage);
     let length: uint32[1] = [storageSize()];
-    const accepted = linux()
-        ? unsafe(() => accept4(fd, output, length.slice(0), SOCK_NONBLOCK | SOCK_CLOEXEC))
-        : unsafe(() => takeSocket(fd, output, length.slice(0)));
+    let accepted: int32;
+    if (linux()) {
+        accepted = unsafe(() => accept4(fd, output, length.slice(0), SOCK_NONBLOCK | SOCK_CLOEXEC));
+    } else {
+        accepted = unsafe(() => takeSocket(fd, output, length.slice(0)));
+    }
     if (accepted >= 0) return publish(accepted);
     const error = IoError.last_os_error();
     if (blocked(error)) return null;
