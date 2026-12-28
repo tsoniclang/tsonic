@@ -94,25 +94,40 @@ export class Socket implements Copyable {
         if (phase === 0) throw new Error("ERR_INVALID_STATE: WebSocket is not open");
         if (phase !== 1) return;
         const frame = new Out(opcode, data);
-        using guard = this.state.value.lock();
-        guard.value.queued += frame.size;
-        if (opcode === 10) guard.value.pong = move(frame);
-        else guard.value.frames.add(move(frame));
+        {
+            using guard = this.state.value.lock();
+            const queued = checked(guard.value.queued + frame.size);
+            if (opcode === 10) guard.value.pong = move(frame);
+            else guard.value.frames.add(move(frame));
+            guard.value.queued = queued;
+        }
         this.output.wake();
     }
 
     close(code: int32, reason: string): void {
         const phase = this.phase();
         if (phase >= 2) return;
-        const connection = copy(this.connection);
-        using guard = this.state.value.lock();
-        guard.value.phase = 2;
-        guard.value.deadline = setTimeout(move((): void => { connection.abort(); }), 5000);
-        if (phase === 0) this.connection.abort();
-        else {
-            guard.value.frames.add(new Out(8, closeBytes(code, reason)));
-            this.output.wake();
+        if (phase === 0) {
+            {
+                using guard = this.state.value.lock();
+                guard.value.phase = 2;
+            }
+            this.connection.abort();
+            return;
         }
+        const frame = new Out(8, closeBytes(code, reason));
+        const connection = copy(this.connection);
+        const timer = setTimeout(move((): void => { connection.abort(); }), 5000);
+        try {
+            using guard = this.state.value.lock();
+            guard.value.frames.add(move(frame));
+            guard.value.deadline = move(timer);
+            guard.value.phase = 2;
+        } catch (error) {
+            clearTimeout(timer);
+            throw move(error);
+        }
+        this.output.wake();
     }
 
     take(): Out | null {
@@ -140,14 +155,19 @@ export class Socket implements Copyable {
     }
 
     private stop(): void {
-        using guard = this.state.value.lock();
-        guard.value.phase = 3;
-        clearTimeout(guard.value.deadline);
-        guard.value.deadline = null;
-        guard.value.pong = null;
-        guard.value.frames = [];
-        guard.value.queued = 0;
-        const owner = guard.value.owner;
+        let deadline: Timer | null = null;
+        let owner: Timer | null = null;
+        {
+            using guard = this.state.value.lock();
+            guard.value.phase = 3;
+            deadline = replace(guard.value.deadline, null);
+            owner = replace(guard.value.owner, null);
+            guard.value.pong = null;
+            guard.value.frames = [];
+            guard.value.cursor = 0;
+            guard.value.queued = 0;
+        }
+        clearTimeout(deadline);
         if (owner !== null) owner.cancel();
     }
 

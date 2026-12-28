@@ -1,12 +1,27 @@
-import { frame } from "platform:websocket/frames";
-import { crypto } from "../crypto";
+import { fillRandom } from "common:random";
 
 const messageLimit: uint64 = 134217728;
 
 export function masked(opcode: uint8, data: Slice<uint8>): uint8[] {
-    let key: uint8[] = [0, 0, 0, 0];
-    crypto.getRandomValues(key);
-    return frame(opcode, data, key);
+    const length = data.count;
+    if (opcode >= 8 && length > 125) throw new Error("Invalid WebSocket control frame");
+    const extra: uint32 = length <= 125 ? 0 : length <= 65535 ? 2 : 8;
+    if (length > 0xffff_ffff - 6 - extra) throw new Error("ERR_OUT_OF_RANGE: WebSocket frame is too large");
+    let key: uint8[4] = [0, 0, 0, 0];
+    fillRandom(key);
+    let bytes: uint8[] = [];
+    bytes.reserve(length + 6 + extra);
+    bytes.add(128 | opcode);
+    if (extra === 0) bytes.add(128 | uint8(length));
+    else {
+        bytes.add(extra === 2 ? 254 : 255);
+        for (let n = extra; n > 0; n -= 1) {
+            bytes.add(uint8((uint64(length) >> ((n - 1) * 8)) & 255));
+        }
+    }
+    for (const byte of key) bytes.add(byte);
+    for (let i: uint32 = 0; i < length; i += 1) bytes.add(data[i] ^ key[i & 3]);
+    return move(bytes);
 }
 
 export function closeBytes(code: int32, reason: string): uint8[] {
@@ -117,7 +132,7 @@ export class Decoder {
             this.remaining -= count;
             return this.remaining === 0;
         } else {
-            this.data = [...this.data, ...this.input.slice(this.offset, end)];
+            for (const byte of this.input.slice(this.offset, end)) this.data.add(byte);
         }
         this.offset = end;
         this.remaining -= count;
