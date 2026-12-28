@@ -111,7 +111,7 @@ function initialized(tree: mut<Tree>, target: Id<Expression>, value: Id<Expressi
     return new Initialize(row.value, tree.expressions.add(new Adapt(value, form)));
 }
 
-function written(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Write): Id<Expression> | null {
+export function written(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Write): Id<Expression> | null {
     const path = code.body.place(row.place);
     const root = path.root;
     const input = row.value;

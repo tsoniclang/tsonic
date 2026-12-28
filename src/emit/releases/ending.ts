@@ -18,13 +18,13 @@ import type { Program } from "@program/rows/program";
 import { type Projection, wholeEnd } from "@program/targets/control/releases";
 import type { Block } from "../../tree/block.js";
 import { fieldName, identity, structPath } from "../../layout/class.js";
-import { Address, Builtin, Detached, type Expression, Initializer, Method, ObjectValue, Variable } from "../../tree/expression.js";
-import { Branch, CatchError, Destroy, End, Endings, Hold, Initialize, Store, Evaluate, Finish, Return, type Statement, exitLoop, nextIteration } from "../../tree/statement.js";
+import { Address, Builtin, Detached, type Expression, Initializer, Method, ObjectValue } from "../../tree/expression.js";
+import { Branch, CatchError, Destroy, End, Endings, Hold, Initialize, Evaluate, Finish, Return, type Statement, exitLoop, nextIteration } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { failedEnd, fallsThrough } from "../control/control.js";
 import { Arms, save } from "../control/finalizer.js";
 import type { Frame } from "../frame/frame.js";
-import { transfer } from "../operations/transfer.js";
+import { transfer, written } from "../operations/transfer.js";
 import { taken } from "../slots/operand.js";
 import { detached } from "../slots/space.js";
 import { Access, place } from "../values/place.js";
@@ -355,16 +355,17 @@ export class Ending {
     private install(tree: mut<Tree>, work: Install, out: mut<IdList<Statement>>): void {
         const write = this.code.body.row(work.write).operation;
         if (!is<Write>(write)) throw new Error("Expected checked install");
-        const store = transfer(tree, this.frame, this.program, this.code, write);
-        if (store === null) throw new Error("Missing Rust installation");
-        if (is<Store>(store) && this.frame.uses.placedStore(this.program, this.code, work.write, write)) {
-            const place = tree.expressions.at(store.place);
+        if (this.frame.uses.placedStore(this.program, this.code, work.write, write)) {
             const root = this.code.body.place(write.place).root;
-            if (is<Variable>(place) && is<Id<Slot>>(root) && !this.frame.pending(this.code, root)) {
-                tree.substitute(place.name, store.value);
+            if (is<Id<Slot>>(root) && !this.frame.pending(this.code, root) && !tree.bindings.at(this.frame.name(root)).manual) {
+                const value = written(tree, this.frame, this.program, this.code, write);
+                if (value === null) throw new Error("Missing placed input");
+                tree.substitute(this.frame.name(root), value);
                 return;
             }
         }
+        const store = transfer(tree, this.frame, this.program, this.code, write);
+        if (store === null) throw new Error("Missing Rust installation");
         out.append(tree.addStatement(store));
     }
 
