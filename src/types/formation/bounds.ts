@@ -4,13 +4,25 @@ import { implicitlyCopyable, movable, sendable, shareable, type ThreadCapability
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import { NumberSet } from "../builtins/open-numbers.js";
 import { type TypeId, type TypeRow, Variable } from "../rows/type-rows.js";
-import { Error, is, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 
 // The position of the hidden parameter for every argument of `typefn<N>`. It has no bounds.
 const openEntry: uint32 = 0xffff_ffff;
 
+// The conditions of one trusted class claim. Positions refer to the declared type parameters.
+export class ThreadPromise {
+    private readonly conditions: PairIndex;
+
+    constructor(conditions: owned<PairIndex>) { this.conditions = move(conditions); }
+
+    count(): uint32 { return this.conditions.count(); }
+    parameter(index: uint32): uint32 { return this.conditions.leftAt(index); }
+    capability(index: uint32): ThreadCapability { return this.conditions.rightAt(index) === 1 ? sendable : shareable; }
+}
+
 export class TypeBounds {
+    private readonly absent: null;
     private kinds: PairIndex;
     private nonTypes: PairIndex;
     // The position of the hidden parameter for the first entry of `typefn<[A, B]>`.
@@ -18,6 +30,8 @@ export class TypeBounds {
     private staticDomains: PairIndex;
     private sends: PairIndex | null;
     private shares: PairIndex | null;
+    private trusted: PairIndex;
+    private promises: List<ThreadPromise>;
     private copyRights: PairIndex;
     private plain: PairIndex;
     private claims: List<TransferCapability>;
@@ -30,12 +44,15 @@ export class TypeBounds {
     private defaults: PairIndex;
 
     constructor() {
+        this.absent = null;
         this.kinds = new PairIndex();
         this.nonTypes = new PairIndex();
         this.entries = new PairIndex();
         this.staticDomains = new PairIndex();
         this.sends = null;
         this.shares = null;
+        this.trusted = new PairIndex();
+        this.promises = createList<ThreadPromise>();
         this.copyRights = new PairIndex();
         this.plain = new PairIndex();
         this.claims = createList<TransferCapability>();
@@ -138,6 +155,20 @@ export class TypeBounds {
     defaultType(owner: DeclarationId, slot: uint32): TypeId | null {
         const index = this.defaults.lookup(owner.position, slot);
         return index === null ? null : new Id<TypeRow>(index);
+    }
+
+    trust(this: mut<TypeBounds>, owner: DeclarationId, capability: ThreadCapability, conditions: owned<PairIndex>): void {
+        if (this.trusted.insert(owner.position, capability.send ? 1 : 0, rowCount(this.promises)) !== null) {
+            throw new Error("Duplicate thread promise");
+        }
+        appendRow(this.promises, new ThreadPromise(move(conditions)));
+    }
+
+    promise(owner: DeclarationId | null, capability: ThreadCapability): borrow<ThreadPromise | null, this> {
+        if (owner === null) return this.absent;
+        const index = this.trusted.lookup(owner.position, capability.send ? 1 : 0);
+        if (index === null) return this.absent;
+        return rowAt(this.promises, index);
     }
 
     declareThread(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, requirement: ThreadCapability): void {

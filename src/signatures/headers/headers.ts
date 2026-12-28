@@ -15,7 +15,7 @@ import { chargeDependency, chargeHeaders } from "../../diagnostics/dimensions.js
 import { issueSIG01 } from "../../diagnostics/codes.js";
 import { kindArray, kindList, kindSlice, kindVoid } from "../../types/domains/domains.js";
 import { parameters, takesRest } from "../../names/bindings/inputs.js";
-import { type ThreadClaim } from "../types/threads.js";
+import { ThreadBounds, type ThreadClaim } from "../types/threads.js";
 import { checkCallbacks } from "../descriptions/callbacks.js";
 import { checkClass, checkContents, ruleOf } from "../inputs/categories.js";
 import { contractOf, ExternalHead } from "../inputs/external.js";
@@ -427,7 +427,8 @@ export class HeaderTasks {
             && this.callbacks(bindings, reports);
         if (this.claims === null || this.members.storage.complete) throw new Error("Invalid header completion");
         const valid = verified && this.members.storage.declare(bindings, this.table, this.signatures.annotations, reports)
-            && checkCapabilities(bindings, this.table, this.signatures.annotations, this.claims, reports)
+            && checkCapabilities(bindings, new ThreadBounds(bindings.syntax(), this.table, this.signatures.annotations),
+                this.claims, this.claimed, reports)
             && this.signatures.substitutions.requirements().finishRequirements(this.table, reports);
         this.claims = null;
         return valid;

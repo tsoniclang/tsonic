@@ -41,7 +41,7 @@ test("language exports keep their identity through aliases, stars and namespaces
     const project = begin(source, [], { "n.ts": 'export * from "lang:numbers"; export { uint32 as Word } from "lang:numbers";' });
     assert.deepEqual(api.wantedModules(project).rows, []);
     check(project);
-    check(begin('import { Task as Job, Promise as Wait } from "lang:basics"; export function f(x: owned<Job<string>>): Wait<string> { return move(x); }'));
+    check(begin('import { Task as Job } from "lang:basics"; export function f(x: owned<Job<string>>): Task<string> { return move(x); }'));
     check(begin('import type { int32 as I } from "lang:numbers"; export function f(): I {return I(2);}', []), "LINK06");
     check(begin('import { Map } from "lang:missing";'), "LINK07");
     check(begin('import { Map } from "lang:text";'), "LINK03");
@@ -202,4 +202,103 @@ characters(false, {
   wrongKind:'export function a(c:char):boolean{return c<char("a").code;}',
   wrongLabel:'export function a(n:uint32):int32{switch(n){case char("a"):return 0;default:return 1;}}',
   oldLoop:'export function a(text:string):uint32{let n:uint32=0;for(const c of text)n+=c;return n;}',
+});
+
+test("class thread claims use the imported declaration and check every legal application", () => {
+    const imports = 'import { Sendable as S, Shareable as R } from "lang:capabilities"; import { Unsafe as Trust } from "lang:unsafe"; ';
+    const claim = (source, expected) => check(begin(imports + source + ' export function run(): void {}'), expected);
+    claim('class Job implements S, R { count:int32; constructor(){ this.count = 7; } }');
+    claim('class Local {} interface Unsafe<T> {} class Job implements Unsafe<Local> {}');
+    for (const capability of ["S", "R"]) {
+        const fields = '{ value:T; constructor(value:owned<T>) { this.value = move(value); } }';
+        claim(`class Box<T extends ${capability}> implements ${capability} ${fields}`);
+        claim(`class Box<T> implements ${capability} ${fields}`, "CAP03");
+        claim(`class Box<T> implements Trust<${capability}> ${fields}
+            function need<T extends ${capability}>(x:T):void {}
+            function local(x:Box<() => void>):void { need<Box<() => void>>(x); }`);
+        const view = '{ n:borrow<int32,x>; constructor(x:int32) { this.n=x; } }';
+        claim(`class View implements ${capability} ${view}`, "CAP03");
+        claim(`class View implements Trust<${capability}> ${view}`);
+        claim(`class Job implements ${capability}, Trust<${capability}> {}`, "BIND01");
+        claim(`class Job implements Trust<${capability}>, Trust<${capability}> {}`, "BIND01");
+    }
+    for (const invalid of ["Trust", "Trust<int32>", "Trust<S, R>", "Trust<Trust<S>>", "Trust<S<int32>>"]) {
+        claim(`class Job implements ${invalid} {}`, "CAP01");
+    }
+    claim("class Job implements Trust<S>, Trust<R> {}");
+    claim("function f(x: Trust<S>):void {}", "CAP01");
+    claim("function f<T extends Trust<S>>(x:T):void {}", "KIND01");
+});
+
+test("trusted claims are independent and stop exactly the promised method proof", () => {
+    const checkClass = (source, expected) => check(begin(source + " export function run():void {}", ["lang:all"]), expected);
+    const read = '{ report(write: () => void): void { write(); } }';
+    const send = 'function need<T extends Sendable>(x:T):void {}';
+    const share = 'function need<T extends Shareable>(x:T):void {}';
+    for (const c of ["Sendable", "Shareable"]) {
+        checkClass(`class Job implements ${c} ${read}`, "SEND01");
+        checkClass(`class Job<T> implements ${c} ${read}`, "SEND01");
+        const trusted = `class Job implements Unsafe<${c}> ${read}`;
+        const use = 'function use(x:Job):void { need<Job>(x); }';
+        checkClass(trusted + (c === "Sendable" ? send : share) + use);
+        checkClass(trusted + (c === "Sendable" ? share : send) + use, "SEND01");
+        checkClass(trusted + send + 'function use(x:Shared<Job>):void { need<Shared<Job>>(x); }', "SEND01");
+        const generic = `class Item<T> implements Unsafe<${c}> ${read}`;
+        checkClass(generic + (c === "Sendable" ? send : share)
+            + 'function use<T>(x:Item<T>):void { need<Item<T>>(x); }');
+    }
+    checkClass(`class Job implements Unsafe<Sendable> ${read} ${share}
+        function use(x:Mutex<Job>):void { need<Mutex<Job>>(x); }`);
+    checkClass(`class Job implements Unsafe<Shareable> ${read} ${send}
+        function use(x:Mutex<Job>):void { need<Mutex<Job>>(x); }`, "SEND01");
+    checkClass(`class Job implements Unsafe<Sendable>, Unsafe<Shareable> ${read} ${send}
+        function use(x:Shared<Job>):void { need<Shared<Job>>(x); }`);
+    checkClass(`class Job implements Unsafe<Sendable> { f: () => void; constructor(f:owned<() => void>){ this.f=move(f); } }
+        ${share} function use(x:Job):void { need<Job>(x); }`, "BOUND01");
+});
+
+test("Task has one export and a local Promise is an ordinary name", () => {
+    for (const home of ["lang:basics", "lang:defaults", "lang:all"]) {
+        check(begin(`import { Promise as Wait } from "${home}"; export function run(): void {}`), "LINK03");
+        check(begin("type Promise<T> = T; export function run(x:Promise<string>):string { return x; }", [home]));
+    }
+    for (const [source, code] of [
+        ["export async function load(): Promise<string> { return 'ok'; }", "BIND02"],
+        ["export function run(): void { Promise.all(); }", "BIND04"],
+    ]) {
+        const result = api.checkSource(begin(source));
+        assert.equal(result.program, null);
+        assert.ok(result.diagnostics.some(d => d.code === code && d.spelling === "Promise"
+            && d.reason === "Promise is called Task in ets. Write Task<T>."), JSON.stringify(result.diagnostics));
+    }
+});
+
+test("each conditional promise requires all of its own arguments, including nested and method demands", () => {
+    const source = `class Local { f:() => void; constructor(x:owned<() => void>) { this.f=move(x); } }
+        class SendOnly implements Unsafe<Sendable> { state:Local; constructor(x:owned<Local>) { this.state=move(x); } }
+        class ReadOnly implements Unsafe<Shareable> { state:Local; constructor(x:owned<Local>) { this.state=move(x); } }
+        class Tied { call(f:() => void):void { f(); } }
+        class Box<K,V> implements Unsafe<Sendable, Sendable<K>, Shareable<V>>, Unsafe<Shareable, Shareable<K>> {}
+        class Wrap<T> implements Unsafe<Sendable, Sendable<T>> {}
+        function send<T extends Sendable>(x:T):void {}
+        function share<T extends Shareable>(x:T):void {}`;
+    const probe = (body, expected) => check(begin(source + body, ["lang:all"]), expected);
+    probe("export function local(x:Box<Local, Local>):void {}");
+    probe("export function run(x:Box<SendOnly, ReadOnly>):void { send(x); }");
+    probe("export function run(x:Box<ReadOnly, Local>):void { share(x); }");
+    probe("export function run(x:Box<ReadOnly, ReadOnly>):void { send(x); }", "BOUND01");
+    probe("export function run(x:Box<SendOnly, SendOnly>):void { send(x); }", "BOUND01");
+    probe("export function run(x:Box<SendOnly, ReadOnly>):void { share(x); }", "BOUND01");
+    probe("export function run(x:Wrap<Box<SendOnly, ReadOnly>>):void { send(x); }");
+    probe("export function run(x:Box<SendOnly, Tied>):void { send(x); }", "SEND01");
+    probe("export function run(x:Wrap<Tied>):void { send(x); }", "SEND01");
+    probe("function run<K extends Sendable,V extends Shareable>(x:Box<K,V>):void { send(x); } export function main():void {}");
+    probe("function run<K extends Sendable,V>(x:Box<K,V>):void { send(x); } export function main():void {}", "BOUND01");
+    for (const bad of ["Sendable<string>", "Sendable<T[]>", "Shareable", "Copyable<T>", "Sendable<T,T>"]) {
+        probe(`class Bad<T> implements Unsafe<Sendable, ${bad}> {} export function main():void {}`, "CAP01");
+    }
+    for (const bound of ["comptime<uint32>", "typefn<1>"]) {
+        probe(`class Bad<T extends ${bound}> implements Unsafe<Sendable, Sendable<T>> {} export function main():void {}`, "CAP01");
+    }
+    probe("class Bad<T> implements Sendable<T> {} export function main():void {}", "SIG04");
 });

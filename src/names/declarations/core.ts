@@ -61,6 +61,7 @@ const borrowAccess = new Qualifier("borrow");
 const ownedAccess = new Qualifier("owned");
 const quotedAccess = new Qualifier("ast");
 const constructorBound = new Qualifier("typefn");
+const unsafeClaim = new Qualifier("Unsafe");
 
 class Decoration implements ImplicitlyCopyable {
     readonly name: string;
@@ -154,6 +155,7 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isOwnedAccess(): boolean { return this.qualifier(ownedAccess); }
     isQuotedAccess(): boolean { return this.qualifier(quotedAccess); }
     isConstructorBound(): boolean { return this.qualifier(constructorBound); }
+    isUnsafeClaim(): boolean { return this.qualifier(unsafeClaim); }
 
     private decoration(expected: Decoration): boolean {
         const meaning = this.meaning;
@@ -192,9 +194,6 @@ function spelling(meaning: Meaning): string {
     return meaning.name;
 }
 
-// An accepted spelling in source. It has no declaration of its own.
-export const taskAlias = "Promise";
-
 // Each declaration has one identity, shared by every import. The string syntax has no home module.
 export class CoreCatalog {
     private names: TextIndex;
@@ -203,18 +202,7 @@ export class CoreCatalog {
     constructor() {
         this.names = new TextIndex(0xffff_ffff);
         this.declarations = new Arena<CoreDeclaration>();
-        this.declare(domainInt8, "lang:numbers");
-        this.declare(domainInt16, "lang:numbers");
-        this.declare(domainInt32, "lang:numbers");
-        this.declare(domainInt64, "lang:numbers");
-        this.declare(domainUInt8, "lang:numbers");
-        this.declare(domainUInt16, "lang:numbers");
-        this.declare(domainUInt32, "lang:numbers");
-        this.declare(domainUInt64, "lang:numbers");
-        this.declare(domainFloat16, "lang:numbers");
-        this.declare(domainBFloat16, "lang:numbers");
-        this.declare(domainFloat32, "lang:numbers");
-        this.declare(domainFloat64, "lang:numbers");
+        this.numbers();
         this.declare(overflowScope, "lang:arithmetic");
         this.declare(referenceDecorator, "lang:classes");
         this.declare(dropDecorator, "lang:classes");
@@ -240,6 +228,7 @@ export class CoreCatalog {
         this.declare(borrowAccess, "lang:ownership");
         this.declare(originContract, "lang:ownership");
         this.declare(unsafeOperation, "lang:unsafe");
+        this.declare(unsafeClaim, "lang:unsafe");
         this.declare(libraryShared, "lang:sharing");
         this.declare(libraryWeak, "lang:sharing");
         this.declare(libraryMutex, "lang:threads");
@@ -259,6 +248,21 @@ export class CoreCatalog {
         this.declare(sendable, "lang:capabilities");
         this.declare(shareable, "lang:capabilities");
         this.markers();
+    }
+
+    private numbers(this: mut<CoreCatalog>): void {
+        this.declare(domainInt8, "lang:numbers");
+        this.declare(domainInt16, "lang:numbers");
+        this.declare(domainInt32, "lang:numbers");
+        this.declare(domainInt64, "lang:numbers");
+        this.declare(domainUInt8, "lang:numbers");
+        this.declare(domainUInt16, "lang:numbers");
+        this.declare(domainUInt32, "lang:numbers");
+        this.declare(domainUInt64, "lang:numbers");
+        this.declare(domainFloat16, "lang:numbers");
+        this.declare(domainBFloat16, "lang:numbers");
+        this.declare(domainFloat32, "lang:numbers");
+        this.declare(domainFloat64, "lang:numbers");
     }
 
     private markers(this: mut<CoreCatalog>): void {
@@ -283,7 +287,7 @@ export class CoreCatalog {
     }
 
     lookup(name: string): CoreDeclaration | null {
-        const slot = this.names.lookup(name === taskAlias ? libraryTask.name() : name);
+        const slot = this.names.lookup(name);
         return slot === null ? null : this.at(slot);
     }
 }

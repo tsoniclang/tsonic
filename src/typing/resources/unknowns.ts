@@ -7,7 +7,7 @@ import { IdList } from "../../base/identity/list.js";
 import { spelling } from "../../names/declarations/declaration.js";
 import { shareable } from "../../names/declarations/standard.js";
 import { is, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
-import { crosses } from "../../signatures/inputs/categories.js";
+import { ThreadClaim } from "../../signatures/types/threads.js";
 import { ClassHeader } from "../../signatures/types/publication.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { kindAbsence, kindBoolean, kindNever, kindString, kindUnknown } from "../../types/domains/domains.js";
@@ -34,14 +34,16 @@ export function numberNamed(context: mut<Context>, callee: NodeId, list: NodeId 
 }
 
 // Whether the library can use the object on another thread while the program holds its name.
-function sharedHandle(context: Context, type: TypeId): boolean {
+function sharedHandle(context: mut<Context>, type: TypeId, site: NodeId, reports: mut<Reports>): boolean {
     const shape = context.headers.types().at(type).shape;
     if (!is<ClassType>(shape)) return false;
     const header = context.headers.at(shape.declaration);
     if (!is<ClassHeader>(header)) return false;
     const rule = header.rule;
     if (rule === null || !rule.handle()) return false;
-    return crosses(context.bindings.syntax(), context.bindings.definition(shape.declaration), shareable) ?? false;
+    const syntax = context.bindings.syntax();
+    const claim = new ThreadClaim(syntax.span(site), type, shareable);
+    return context.headers.requireThread(syntax, claim, reports);
 }
 
 // `Unknown.from(value)`.
@@ -61,7 +63,7 @@ export class Wrapping implements ImplicitlyCopyable {
         if (is<Faulty>(value.meaning)) return null;
         const kind = context.headers.types().kind(value.type);
         const plain = kind.numeric() || kind.same(kindString) || kind.same(kindBoolean) || kind.same(kindAbsence) || kind.same(kindNever);
-        if (!plain && !sharedHandle(context, value.type)) {
+        if (!plain && !sharedHandle(context, value.type, value.node, reports)) {
             const syntax = context.bindings.syntax();
             reports.report(Finding.plain(issueUNKNOWN01, syntax.span(value.node), null));
             return null;

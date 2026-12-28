@@ -113,6 +113,23 @@ function proofs(program, name) {
 const use = { name: "use", id: "lib#0", facts: { ...whole, reenters: false, inputs: [{ escapes: "no" }] } };
 const holder = { name: "Holder", id: "lib#1", facts: { category: "owner", release: "platform" } };
 
+test("promises apply to the class independently of native requests", () => {
+    const native = "export declare function use<T extends Sendable>(x:T):void;";
+    const program = compile(`import { use } from "./native";
+        class A<T> implements Unsafe<Sendable> {} class B implements Unsafe<Shareable> {}
+        class C implements Sendable, Shareable {}
+        class D<K,V> implements Unsafe<Sendable, Shareable<V>, Sendable<K>>, Unsafe<Shareable, Shareable<K>> {}
+        export function run(a:A<int32>, b:B, c:C, d:D<int32,string>):void { use<A<int32>>(a); }`, { native, named: [use] });
+    const rows = [["A<int32>", "", "absent"], ["B", "absent", ""], ["C", "absent", "absent"],
+        ["D<int32, string>", "Shareable(string)Sendable(int32)", "Shareable(int32)"]];
+    for (const [name, send, share] of rows) {
+        const type = api.closedType(program, name);
+        assert.equal(api.classConditions(program, type, true), send);
+        assert.equal(api.classConditions(program, type, false), share);
+        assert.deepEqual(proofs(program, name), [name === "A<int32>", false]);
+    }
+});
+
 test("an external operation asks only for its explicit bounds, including forwarded ones", () => {
     for (const [bound, expected] of [[" extends Sendable", [true, false]], [" extends Shareable", [false, true]],
         [" extends Sendable & Shareable", [true, true]], ["", [false, false]]]) {

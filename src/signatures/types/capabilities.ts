@@ -1,13 +1,15 @@
-import { Error, is, move, type mut, type uint32 } from "../../platform/core.js";
+import type { CoreDeclaration } from "../../names/declarations/core.js";
+import type { Annotations } from "../inputs/type-syntax.js";
+import { Error, is, move, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { contractInterface } from "../../syntax/tokens/declaration-roles.js";
 import { Contract as Aggregate, Routine, Field } from "../../syntax/nodes/declaration.js";
 import { typeParameterCount, headOf } from "../../names/bindings/inputs.js";
-import { typeSource } from "../../names/declarations/symbol.js";
+import { TypeBinder, typeSource } from "../../names/declarations/symbol.js";
 import { explicitCopy, grantsTransfer, implicitCopy, CopyRequirement, supportsCopy, supportsPlain } from "../../types/relations/relations.js";
 import { issueDROP01, issueFINISH01, issueBIND01, issueCAP01, issueCAP02, issueCAP03, issueSIG04 } from "../../diagnostics/codes.js";
 import { grows, kindVoid, type Kind } from "../../types/domains/domains.js";
 import { mutablePassing, ownedPassing, type PassingMode } from "../../types/rows/type-rows.js";
-import { PlainCapability, plainStorage } from "../../names/declarations/standard.js";
+import { PlainCapability, plainStorage, ThreadCapability } from "../../names/declarations/standard.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type NodeId } from "../../syntax/nodes/node.js";
@@ -17,15 +19,18 @@ import { type Reports } from "../../diagnostics/reports.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Types } from "../../types/formation/formation.js";
-import type { Annotations } from "../inputs/type-syntax.js";
+import { ThreadBounds, ThreadClaim } from "./threads.js";
+import { boundAt, boundCount, writtenCount } from "../../names/bindings/arguments.js";
 import { addressField, fieldElement } from "../inputs/categories.js";
+
+type Requirement = CopyRequirement | PlainCapability | ThreadCapability;
 
 export class Claim {
     readonly owner: uint32;
     readonly name: NodeId;
-    readonly requirement: CopyRequirement | PlainCapability;
+    readonly requirement: Requirement;
 
-    constructor(owner: uint32, name: NodeId, requirement: CopyRequirement | PlainCapability) {
+    constructor(owner: uint32, name: NodeId, requirement: Requirement) {
         this.owner = owner;
         this.name = name;
         this.requirement = requirement;
@@ -44,6 +49,59 @@ function preventsClaim(bindings: Bindings, index: uint32, declaration: Aggregate
     return decorator;
 }
 
+// Only a direct type parameter of the class may stand in a condition.
+function conditionParameter(bindings: Bindings, owner: DeclarationId, site: NodeId): TypeBinder | null {
+    const syntax = bindings.syntax();
+    if (syntax.childCount(site) !== 0) return null;
+    const binder = bindings.sourceType(site);
+    if (!is<TypeBinder>(binder) || !binder.declaration.owner.same(owner)) return null;
+    const declaration = binder.declaration.site;
+    if (boundCount(syntax, declaration) === 1) {
+        const role = bindings.coreType(headOf(syntax, boundAt(syntax, declaration, 0)));
+        if (role !== null && (role.isConstructorBound() || role.isComptimeOperation())) return null;
+    }
+    return binder;
+}
+
+function conditions(bindings: Bindings, owner: DeclarationId, claim: NodeId, reports: mut<Reports>): PairIndex | null {
+    const syntax = bindings.syntax();
+    let result = new PairIndex();
+    for (let i: uint32 = 2; i < syntax.childCount(claim); i += 1) {
+        const site = syntax.child(claim, i);
+        const head = bindings.coreType(headOf(syntax, site));
+        const capability = head === null ? null : head.threadRequirement();
+        const binder = writtenCount(syntax, site) === 1 ? conditionParameter(bindings, owner, syntax.child(site, 1)) : null;
+        if (capability === null || binder === null) {
+            if (!reports.report(Finding.plain(issueCAP01, syntax.span(site), null))) return null;
+        } else result.insert(binder.position, capability.send ? 1 : 0, 0);
+    }
+    return move(result);
+}
+
+function capability(bindings: Bindings, claim: NodeId, reports: mut<Reports>): CoreDeclaration | null {
+    const syntax = bindings.syntax();
+    const name = headOf(syntax, claim);
+    const role = bindings.coreType(name);
+    if (role !== null && role.isUnsafeClaim()) {
+        const inner = writtenCount(syntax, claim) === 0 ? null : syntax.child(claim, 1);
+        const target = inner === null || syntax.childCount(inner) !== 0 ? null : bindings.coreType(inner);
+        if (target !== null && target.threadRequirement() !== null) return target;
+        reports.report(Finding.plain(issueCAP01, syntax.span(name), null));
+        return null;
+    }
+    if (role !== null && role.isCapability()) {
+        if (name.position === claim.position) return role;
+        reports.report(Finding.difference(issueSIG04, syntax.span(name), null, "TypeConstructor", "Type"));
+        return null;
+    }
+    const source = bindings.sourceType(name);
+    const target = source === null ? null : syntax.production(typeSource(source).site);
+    if (role === null && (target === null || (is<Aggregate>(target) && target.role.same(contractInterface)))) return null;
+    const origin = source === null ? null : syntax.span(typeSource(source).site);
+    reports.report(Finding.plain(issueCAP01, syntax.span(name), origin));
+    return null;
+}
+
 export function declareCapabilities(bindings: Bindings, types: mut<Types>, reports: mut<Reports>): List<Claim> | null {
     const syntax = bindings.syntax();
     let first = new PairIndex();
@@ -59,25 +117,24 @@ export function declareCapabilities(bindings: Bindings, types: mut<Types>, repor
         for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
             const claimSite = syntax.child(list, slot);
             const name = headOf(syntax, claimSite);
-            const role = bindings.coreType(name);
-            const requirement = role === null ? null : role.transferRequirement();
-            if (role === null || (requirement === null && !role.isPlain())) {
-                const source = bindings.sourceType(name);
-                const target = source === null ? null : syntax.production(typeSource(source).site);
-                if (role === null && (target === null || (is<Aggregate>(target) && target.role.same(contractInterface)))) continue;
-                const origin = source === null ? null : syntax.span(typeSource(source).site);
-                if (!reports.report(Finding.plain(issueCAP01, syntax.span(name), origin))) return null;
-                continue;
-            }
-            if (name.position !== claimSite.position) {
-                if (!reports.report(Finding.difference(issueSIG04, syntax.span(name), null, "TypeConstructor", "Type"))) return null;
-                continue;
-            }
+            const role = capability(bindings, claimSite, reports);
+            if (reports.stopped()) return null;
+            if (role === null) continue;
             const previous = first.insert(index, role.id.position, slot);
             if (previous !== null) {
                 if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(syntax.child(list, previous))))) return null;
                 continue;
             }
+            const thread = role.threadRequirement();
+            if (thread !== null) {
+                if (claimSite.position !== name.position) {
+                    const needs = conditions(bindings, owner, claimSite, reports);
+                    if (needs === null) return null;
+                    types.bounds.trust(owner, thread, move(needs));
+                } else appendRow(claims, new Claim(index, name, thread));
+                continue;
+            }
+            const requirement = role.transferRequirement();
             if (requirement !== null && requirement.moveOnly()) continue;
             const decorator = preventsClaim(bindings, index, declaration, definition);
             if (decorator !== null) {
@@ -100,12 +157,25 @@ export function declareCapabilities(bindings: Bindings, types: mut<Types>, repor
     return move(claims);
 }
 
-export function checkCapabilities(bindings: Bindings, types: mut<Types>, annotations: Annotations,
-    claims: List<Claim>, reports: mut<Reports>): boolean {
+export function checkCapabilities(bindings: Bindings, bounds: ThreadBounds, claims: List<Claim>,
+    demands: mut<List<ThreadClaim>>, reports: mut<Reports>): boolean {
     const syntax = bindings.syntax();
+    const types: borrow<Types> = bounds.types;
+    const annotations: borrow<Annotations> = bounds.annotations;
     for (let index: uint32 = 0; index < rowCount(claims); index += 1) {
         const claim = rowAt(claims, index);
-        const foreign = externalClass(syntax.production(syntax.definition(claim.owner)));
+        const requirement = claim.requirement;
+        const definition = syntax.definition(claim.owner);
+        if (is<ThreadCapability>(requirement)) {
+            const type = annotations.get(definition);
+            if (type === null) continue;
+            const demand = new ThreadClaim(syntax.span(claim.name), type, requirement);
+            if (!bounds.supports(demand, reports)) {
+                if (reports.stopped() || !reports.report(Finding.plain(issueCAP03, demand.site, null))) return false;
+            } else if (!syntax.outlined(definition)) appendRow(demands, demand);
+            continue;
+        }
+        const foreign = externalClass(syntax.production(definition));
         const native = foreign && syntax.fileOf(syntax.definition(claim.owner)).parsed.unit().described();
         for (let member = claim.owner + 1; member < bindings.count() && syntax.belongsTo(member, claim.owner); member += 1) {
             const field = syntax.definition(member);
@@ -118,7 +188,6 @@ export function checkCapabilities(bindings: Bindings, types: mut<Types>, annotat
             const element = foreign ? fieldElement(types, stored) : stored;
             const type = foreign && grows(types.kind(stored)) ? types.argument(stored, 0) : element;
             const mode = annotations.loans.access(data.annotation.of(field));
-            const requirement = claim.requirement;
             const invalid = is<PlainCapability>(requirement)
                 ? !mode.value() || (!(native && addressField(bindings, types, element)) && !supportsPlain(types, stored, reports, site))
                 : mode.mutable() || (mode.value() && !supportsCopy(types, type, requirement, reports, site));

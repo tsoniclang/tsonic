@@ -11,7 +11,7 @@ import { externalOperation, Routine } from "../../syntax/nodes/declaration.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import type { ParsedFile } from "../../syntax/events/file.js";
 import { appendAst, appendAstNames } from "./ast-source.js";
-import { type CoreCatalog, taskAlias } from "./core.js";
+import type { CoreCatalog } from "./core.js";
 
 export const indexedName = "Indexed";
 export const codeName = "code";
@@ -101,7 +101,6 @@ export function catalogModule(core: CoreCatalog, specifier: string, position: ui
         const row = core.at(i);
         if (!included(specifier, row.home, row.name) || row.isQuotedAccess()) continue;
         appendRow(names, row.name);
-        if (row.name === "Task") appendRow(names, taskAlias);
     }
     if (included(specifier, "lang:ast", "ast")) appendAstNames(names);
     if (included(specifier, "lang:sequences", indexedName)) appendRow(names, indexedName);

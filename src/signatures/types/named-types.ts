@@ -80,7 +80,7 @@ export class NamedTypes {
         const data = syntax.production(node);
         const application = is<TypeApplication>(data);
         const head = is<TypeApplication>(data) ? data.head.of(node) : node;
-        if (target.isComptimeOperation() || target.isConstructorBound() || target.isCapability()) {
+        if (target.isComptimeOperation() || target.isConstructorBound() || target.isUnsafeClaim() || target.isCapability()) {
             reports.report(Finding.plain(issueCAP01, syntax.span(head), null));
             return null;
         }

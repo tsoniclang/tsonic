@@ -1,3 +1,4 @@
+import type { ThreadPromise } from "../../types/formation/bounds.js";
 import { Attributes } from "./attributes.js";
 import { Kernels } from "./kernels.js";
 import { Arena } from "../../base/identity/arena.js";
@@ -330,6 +331,11 @@ export class Program {
     fieldsOf(type: TypeId): Run<Field> | null { return this.rows.fieldsOf(type); }
     requirementAt(type: TypeId, position: uint32): Id<Requirement> { return this.rows.requirementAt(type, position); }
     name(id: DeclarationId): borrow<string, this> { return this.rows.nameOfDeclaration(id); }
+
+    threadPromise(type: TypeId, capability: ThreadCapability): borrow<ThreadPromise | null, this> {
+        const owner = this.types.kind(type).same(kindNominal) ? this.types.nominalOwner(type) : null;
+        return this.types.bounds.promise(owner, capability);
+    }
 
     sendable(type: TypeId): boolean { return this.rows.requested(type, sendable); }
     shareable(type: TypeId): boolean { return this.rows.requested(type, shareable); }

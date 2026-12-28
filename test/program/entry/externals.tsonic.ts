@@ -1,3 +1,6 @@
+import { appendText, createText, finishText } from "../../../src/platform/unicode.js";
+import { sendable, shareable } from "../../../src/names/declarations/standard.js";
+import type { ThreadPromise } from "../../../src/types/formation/bounds.js";
 import { appendRow, createList, rowCount } from "../../../src/platform/list.js";
 import { kindString } from "../../../src/types/domains/domains.js";
 import { activeType, bindingType, FieldPart, InputPart, optionalPayload, ResultPart,
@@ -83,6 +86,19 @@ export function closedType(program: Program, name: string): uint32 {
 }
 
 export function instanceCount(program: Program): uint32 { return program.rows.instances.count(); }
+
+export function classConditions(program: Program, position: uint32, send: boolean): string {
+    const promise: borrow<ThreadPromise | null> = program.threadPromise(new Id<TypeRow>(position), send ? sendable : shareable);
+    if (promise === null) return "absent";
+    let result = createText();
+    for (let i: uint32 = 0; i < promise.count(); i += 1) {
+        appendText(result, promise.capability(i).name);
+        appendText(result, "(");
+        appendText(result, textOfType(program, program.types.argument(new Id<TypeRow>(position), promise.parameter(i))));
+        appendText(result, ")");
+    }
+    return finishText(result);
+}
 
 export function canSend(program: Program, position: uint32): boolean {
     return program.sendable(new Id<TypeRow>(position));

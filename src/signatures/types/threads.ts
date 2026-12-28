@@ -1,3 +1,4 @@
+import type { ThreadPromise } from "../../types/formation/bounds.js";
 import { type borrow, Error, is, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { routineMethod } from "../../syntax/tokens/declaration-roles.js";
 import { Routine, Field } from "../../syntax/nodes/declaration.js";
@@ -197,6 +198,14 @@ class Derivation {
         const syntax: borrow<Syntax> = bounds.syntax;
         const annotations: borrow<Annotations> = bounds.annotations;
         const target = types.nominalOwner(demand.type);
+        const promise: borrow<ThreadPromise | null> = types.bounds.promise(target, demand.capability);
+        if (promise !== null) {
+            if (!reports.admitWork(chargeRelation, promise.count(), site)) return false;
+            for (let i: uint32 = 0; i < promise.count(); i += 1) {
+                this.demand(demand.receiver, types.argument(demand.type, promise.parameter(i)), promise.capability(i));
+            }
+            return true;
+        }
         const declared = syntax.definition(target.position);
         const contract = syntax.production(declared);
         if (externalClass(contract) && syntax.outlined(declared)) {
@@ -243,6 +252,8 @@ class Derivation {
         if (owner.declaration === null || owner.declaration.position !== variable.declaration.position) {
             return types.bounds.threadBound(variable.declaration, variable.position, demand.capability);
         }
+        // A legal argument of the open root already satisfies its declared bounds.
+        if (demand.receiver.position === 0 && types.bounds.threadBound(variable.declaration, variable.position, demand.capability)) return true;
         if (owner.required.insert(variable.position, key(demand.capability), 0) !== null) return true;
         const count = rowCount(owner.callers);
         if (!reports.admitWork(chargeRelation, count, site)) return false;

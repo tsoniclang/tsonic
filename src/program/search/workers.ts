@@ -221,8 +221,8 @@ export class Workers {
                 appendRow(this.supplies, new Supply(supply.owner, capture.value, supply.transfer));
                 continue;
             }
-            if (!this.headers.sendable(syntax, slot.type, this.reports, site)) return this.refuse(supply.transfer, site);
-            appendRow(this.headers.claims, new ThreadClaim(site, slot.type, sendable));
+            const claim = new ThreadClaim(site, slot.type, sendable);
+            if (!this.headers.requireThread(syntax, claim, this.reports)) return this.refuse(supply.transfer, site);
         }
         return true;
     }

@@ -53,6 +53,22 @@ test("part 24 permits reading the shared answers and writing target-owned data",
     `);
 });
 
+test("writers read the declared conditions of a thread promise, without the type bounds table", () => {
+    const reader = `
+        import type { Program } from "@program/rows/program";
+        import type { TypeId } from "@types/rows/type-rows";
+        import type { ThreadPromise } from "@types/formation/bounds";
+        import { sendable } from "@names/declarations/standard";
+        function condition(p: Program, t: TypeId) {
+            const claim: ThreadPromise | null = p.threadPromise(t, sendable);
+            if (claim === null || claim.count() === 0) return null;
+            return claim.capability(0).send ? claim.parameter(0) : null;
+        }
+    `;
+    check(reader);
+    assert.throws(() => check(reader.replace("p.threadPromise(t, sendable)", "p.types.bounds.promise(t, sendable)")));
+});
+
 test("layout reads closed type arguments, integer spelling and a known external id", () => {
     const reader = `
         import type { Program } from "@program/rows/program";

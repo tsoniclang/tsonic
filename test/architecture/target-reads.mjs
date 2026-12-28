@@ -120,6 +120,7 @@ allow("names/declarations/core", "CoreMarker");
 allow("types/rows/origins", "Origin ResultBinding ResultBindingId ResultMode Provider ResultOrigin OriginExtent valueMode readMode mutableMode");
 allow("types/rows/type-names", "TypeKind typeName");
 allow("types/formation/formation", "Types");
+allow("types/formation/bounds", "ThreadPromise");
 allow("syntax/tokens/operators", `NumericOperator opAdd opSubtract opMultiply opDivide opRemainder opPower opBitAnd opBitOr opBitXor
     opShiftLeft opShiftRight opShiftRightUnsigned opLess opLessEqual opGreater opGreaterEqual opPositive opNegate opComplement shift`);
 allow("command/output/json", "listed quoted texts");
@@ -234,9 +235,10 @@ const fields = new Map([
     ["Stays", words("body inside holders outline")],
     ["TypeContents", words(`first next edge reads changes containsLoan functions interfaces finish visible hookThrows throws group owned named exposure`)],
     ["DemandIndex", words("body entry external constant delivery release")],
+    ["ThreadPromise", words("count parameter capability")],
     ["Program", words(`main at entry runtimeFunctions runtimeFunction runtimeSource alias attributes kernels aliases site position name types modules module instances instance closure closures entries
         constant constants component value values delivery deliveries externals external input field fieldsOf classForm classLayout recordLayout
-        interfaceLayout requirement requirementAt part cleanup copies sendable shareable`)],
+        interfaceLayout requirement requirementAt part cleanup copies threadPromise sendable shareable`)],
     ["Verified", words(`body at block start route action release remaining replacement flag change exit proof closing waiting support
         livePlace frameRow delivery use prefixRow source starts boundaries answer arrival exits continuations replaced end flags fails effect reached completes nextReached
         live frame uses conversion request prefix blockCount startCount routeCount actionCount releaseCount remainingCount

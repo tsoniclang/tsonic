@@ -6,7 +6,6 @@ import { is, move, type mut } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { ambientFinding, type AmbientMatch } from "../bindings/ambient.js";
-import { taskAlias } from "../declarations/core.js";
 import { nameId, spelling } from "../declarations/declaration.js";
 import type { Heads } from "../bindings/heads.js";
 import type { Links } from "./links.js";
@@ -47,10 +46,11 @@ export function unknownName(syntax: Syntax, links: Links, heads: Heads, site: No
     const name = spelling(syntax, site);
     if (match !== null && !is<Targets>(match)) return ambientFinding(match, span, name);
     const later = syntax.computed(site) && links.describes(syntax, syntax.homeOf(site));
-    if (!later && name === taskAlias && !typeOnly && is<Targets>(match) && match.type !== null && links.type(heads, nameId(syntax, site)) === null) {
-        return Finding.explainedName(issueBIND04, span, name, "Promise means the type Task here. Use an async function to create a task and await to read its result.");
+    const code = later ? issueCODE06 : typeOnly ? issueBIND02 : issueBIND04;
+    if (!later && name === "Promise") {
+        return Finding.explainedName(code, span, name, "Promise is called Task in ets. Write Task<T>.");
     }
-    return Finding.named(later ? issueCODE06 : typeOnly ? issueBIND02 : issueBIND04, span, name, null);
+    return Finding.named(code, span, name, null);
 }
 
 export function missingValue(syntax: Syntax, links: Links, heads: Heads, site: NodeId, reports: mut<Reports>): null {

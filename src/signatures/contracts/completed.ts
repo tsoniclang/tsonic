@@ -1,7 +1,7 @@
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { sendable, type ThreadCapability } from "../../names/declarations/standard.js";
-import { type List, popRow, rowCount } from "../../platform/list.js";
+import { appendRow, type List, popRow, rowCount } from "../../platform/list.js";
 import { Id } from "../../base/identity/id.js";
 import type { NumericBits } from "../../platform/bits.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -224,6 +224,13 @@ export class Headers {
     sendable(syntax: Syntax, type: TypeId, reports: mut<Reports>, site: Span): boolean {
         const bounds = new ThreadBounds(syntax, this.table, this.formation.annotations);
         return bounds.supports(new ThreadClaim(site, type, sendable), reports);
+    }
+
+    requireThread(this: mut<Headers>, syntax: Syntax, claim: ThreadClaim, reports: mut<Reports>): boolean {
+        const bounds = new ThreadBounds(syntax, this.table, this.formation.annotations);
+        if (!bounds.supports(claim, reports)) return false;
+        appendRow(this.claims, claim);
+        return true;
     }
 
     permitsThreads(this: mut<Headers>, syntax: Syntax, parameter: Variable, input: ThreadInput, reports: mut<Reports>): boolean {
