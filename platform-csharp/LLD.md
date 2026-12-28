@@ -505,7 +505,9 @@ Use ordinary .NET imports in platform:hash. Each Engine owns one
 IncrementalHash. Match the common public constructor exactly with
 one string argument, algorithm. The only names are md5, sha1, sha256,
 sha384 and sha512. A private constructor takes the clone by ownership.
-Select the name once, append a borrowed byte span
+The private field owns the provider and its drop hook. The public
+Engine must not acquire a hook absent from the common form. Select
+the name once, append a borrowed byte span
 synchronously, clone the state for an independent copy and return
 fresh bytes from GetCurrentHash without resetting the original. Release
 each owned state once. Never retain message history. Use
