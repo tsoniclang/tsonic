@@ -107,7 +107,7 @@ function fields(lib: mut<Library>, forms: Forms, home: Home, type: string, copy:
         let field = new Item(lib.instance, name, home.path + "::" + name, owner);
         field.requiresForm(form);
         field.field = form.text;
-        field.fieldForm = form.conversion;
+        if (form.pointer) field.fieldForm = form.conversion;
         if (!form.error.isEmpty) { field.reason = form.error; }
         else if (copy) { field.text = field.name + ": " + form.text + ";"; }
         else {

@@ -234,7 +234,7 @@ export class Reader {
             if (!item.field.isEmpty && !item.link.receiver && item.reason.isEmpty) {
                 const owner = this.ids.get(item.owner);
                 const parts = item.path.split("::");
-                if (owner !== null) this.links[owner].fields.add({ source: item.name, native: parts[parts.count - 1], type: item.field });
+                if (owner !== null) this.links[owner].fields.add({ source: item.name, native: parts[parts.count - 1], type: item.field, storage: item.fieldForm });
             }
             if (this.ids.has(item.id)) { continue; }
             this.ids.set(item.id, this.links.count);

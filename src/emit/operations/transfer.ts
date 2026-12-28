@@ -14,7 +14,7 @@ import { IdList } from "@base/identity/list";
 import { nativeOwner } from "../../layout/class.js";
 import { absence } from "../../layout/union.js";
 import { pointer } from "../../layout/loan.js";
-import { type Expression, Field, Builtin, Optional, Lent, Common, Address, Method, Cloned, Extract, Payload } from "../../tree/expression.js";
+import { type Expression, Adapt, Field, Builtin, Optional, Lent, Common, Address, Method, Cloned, Extract, Payload } from "../../tree/expression.js";
 import { Assign, Initialize, Installed, Store } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -41,7 +41,8 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
     if (is<Write>(row)) {
         const value = written(tree, frame, program, code, row);
         if (value === null) return null;
-        return store(tree, frame, code, row, new Initialize(variable, value));
+        const assignment = initialized(tree, variable, value);
+        return store(tree, frame, code, row, assignment);
     }
     const result = frame.name(is<Copy>(row) ? row.result : is<Move>(row) ? row.result : row.result);
     if (loan !== null) {
@@ -87,6 +88,13 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         return new Assign(result, detached(tree, frame, code, row.place, read));
     }
     return new Assign(result, variable);
+}
+
+function initialized(tree: mut<Tree>, target: Id<Expression>, value: Id<Expression>): Initialize {
+    const row = tree.expressions.at(target);
+    if (!is<Adapt>(row) || (row.form !== "raw-result" && row.form !== "raw-constant")) return new Initialize(target, value);
+    const form = row.form === "raw-result" ? "raw-store" : "raw-store-const";
+    return new Initialize(row.value, tree.expressions.add(new Adapt(value, form)));
 }
 
 function written(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Write): Id<Expression> | null {

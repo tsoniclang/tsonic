@@ -190,3 +190,22 @@ export function processEnd(out: mut<Writer>, tree: Tree, row: ProcessSlot): void
     out.text(binding(tree, row.factory));
     out.text(")?; result? }");
 }
+
+// Convert precisely at the foreign boundary. NonNull's null niche
+// represents absence in both the result and an initialized output slot.
+export function addressStart(out: mut<Writer>, name: string): void {
+    if (name === "raw-output") out.text("core::ptr::from_mut");
+    if (name === "raw-result" || name === "raw-constant") out.text("core::ptr::NonNull::new(");
+}
+
+export function addressEnd(out: mut<Writer>, name: string): void {
+    if (name === "raw-read" || name === "raw-address") out.text(".as_ptr().cast()");
+    else if (name === "raw-write") out.text(".as_mut_ptr().cast()");
+    else if (name === "raw-string") out.text(".as_ptr()");
+    else if (name === "raw-const") out.text(".as_ptr().cast_const().cast()");
+    else if (name === "raw-output") out.text(".cast()");
+    else if (name === "raw-result") out.text(".cast())");
+    else if (name === "raw-constant") out.text(".cast_mut().cast())");
+    else if (name === "raw-store") out.text(".map_or(core::ptr::null_mut(), |p| p.as_ptr().cast())");
+    else if (name === "raw-store-const") out.text(".map_or(core::ptr::null(), |p| p.as_ptr().cast_const().cast())");
+}

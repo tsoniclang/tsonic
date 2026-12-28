@@ -2,7 +2,7 @@ import { Bound, below } from "@core/operations/compute";
 import type { OperationRow } from "@core/operations/operation";
 import { placeText } from "../frame/link.js";
 import type { Binding } from "../../tree/binding.js";
-import { fieldName } from "../../layout/class.js";
+import { fieldName, nativeField } from "../../layout/class.js";
 import { IdList } from "@base/identity/list";
 import { Id } from "@base/identity/id";
 import type { Verified } from "@core/bodies/verified";
@@ -18,7 +18,7 @@ import { pointer } from "../../layout/loan.js";
 import { Forms } from "../types/typing.js";
 import { ArmSource, common, selectArm } from "./arm.js";
 import { ownedPassing, type PassingMode, type TypeId } from "@types/rows/type-rows";
-import { Lent, Global, Method, Address, Builtin, Element, Field, type Expression, Load, Variable } from "../../tree/expression.js";
+import { Adapt, Lent, Global, Method, Address, Builtin, Element, Field, type Expression, Load, Variable } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
 import { constant } from "./constant.js";
@@ -80,8 +80,8 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             if (fields === null) return null;
             content = program.field(program.at(fields, step.position)).content;
             const local = i === 0 && frame.assembled && is<Id<Slot>>(root) && frame.building(root);
-            value = local ? tree.expressions.add(new Variable(frame.field(step.position)))
-                : tree.expressions.add(new Field(value, fieldName(program, frame.layout.fields, type, step.position)));
+            if (local) value = tree.expressions.add(new Variable(frame.field(step.position)));
+            else value = member(tree, new Forms(program, frame.layout), value, type, step.position);
         } else if (is<EntryStep>(step)) {
             const selected = entry(tree, frame, step, value, access.write);
             if (selected === null) return null;
@@ -96,6 +96,13 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
         type = stepType(step);
     }
     return access.view && !erased ? unbox(tree, frame, type, value) : value;
+}
+
+function member(tree: mut<Tree>, forms: Forms, value: Id<Expression>, type: TypeId, position: uint32): Id<Expression> {
+    const link = nativeField(forms.program, forms.layout.fields, type, position);
+    const name = link === null ? fieldName(forms.program, forms.layout.fields, type, position) : concat("r#", link.native);
+    const field = tree.expressions.add(new Field(value, name));
+    return link === null || link.storage === "direct" ? field : tree.expressions.add(new Adapt(field, link.storage));
 }
 
 function unbox(tree: mut<Tree>, frame: Frame, type: TypeId, value: Id<Expression>): Id<Expression> {

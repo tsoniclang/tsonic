@@ -57,6 +57,14 @@ const runtimeCasts = new Set([
     "core::ptr::NonNull::new(unsafe { std::alloc::alloc(layout) }.cast())",
     ").cast()",
     ".cast::<",
+    ".as_ptr().cast()",
+    ".as_mut_ptr().cast()",
+    ".as_ptr().cast_const().cast()",
+    ".cast()",
+    ".cast())",
+    ".cast_mut().cast())",
+    ".map_or(core::ptr::null_mut(), |p| p.as_ptr().cast())",
+    ".map_or(core::ptr::null(), |p| p.as_ptr().cast_const().cast())",
 ]);
 
 function inspect(tree) {

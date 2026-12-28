@@ -72,7 +72,7 @@ export function boundary(program, options) {
         if (name === "Stats" || name === "B") api.linkTrait(options, id, "core::cmp::PartialEq");
         if (!["Deque", "Conn", "It"].includes(name)) api.linkTrait(options, id, "core::clone::Clone");
         if (["Left", "Right", "Port"].includes(name)) api.linkTrait(options, id, "core::marker::Copy");
-        if (name === "Point") for (const field of ["x", "y"]) api.linkField(options, id, field, field);
+        if (name === "Point") for (const field of ["x", "y"]) api.linkField(options, id, field, field, "direct");
     }
     return used.size === 0 ? null : source;
 }

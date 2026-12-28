@@ -82,7 +82,7 @@ export function linkNeeds(options: RustOptions, error: string, completion: strin
 
 export function linkMarker(options: RustOptions, id: string, path: string, derive: boolean): void;
 export function linkLoop(options: RustOptions, site: number): void;
-export function linkField(options: RustOptions, id: string, source: string, native: string): void;
+export function linkField(options: RustOptions, id: string, source: string, native: string, storage: string): void;
 export function linkTrait(options: RustOptions, id: string, trait: string): void;
 export function linkCloneOn(options: RustOptions, id: string, position: number): void;
 export function linkBound(options: RustOptions, id: string, position: number, trait: string): void;

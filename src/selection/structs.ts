@@ -3,7 +3,7 @@ import { optionalPayload } from "@program/types/type-contents";
 import type { Entry } from "@program/rows/boundary";
 import { TextIndex } from "@base/text/text-index";
 import { findUnits } from "@platform/strings";
-import type { FieldName } from "../layout/class.js";
+import { type FieldName, pointerClass } from "../layout/class.js";
 import type { InterfaceLayout, ClassLayout } from "@core/storage/layout";
 import { validPath, type Links, type Providers } from "./links.js";
 import { siteOf, Refusal } from "@program/targets/refusal";
@@ -211,6 +211,11 @@ function members(program: Program, layout: ClassLayout, id: string, fields: List
             const field = rowAt(fields, j);
             if (field.owner !== id || field.source !== source) continue;
             if (mapped) return false;
+            if (field.storage !== "direct") {
+                if (field.storage !== "raw-result" && field.storage !== "raw-constant") return false;
+                const payload = optionalPayload(program, program.field(program.at(layout.fields, i)).type);
+                if (payload === null || !pointerClass(program, payload)) return false;
+            }
             name = field.native;
             mapped = true;
         }
