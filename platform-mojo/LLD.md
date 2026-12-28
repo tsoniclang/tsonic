@@ -245,12 +245,12 @@ the same nominal identity. Never introduce a second local handle.
 | process, process/native | Process ids, groups, credentials, signals, mask, resource and task observations, executable path and raw mode. Use §5 for mixed cases. |
 | system/context | Working folder, starting environment and parent channel |
 | os | System data, memory, affinity, kernel, priority, accounts, CPU samples and network interfaces |
-| fs, fs/watch | Open-file data, access, attributes, directory entries, rename, tree removal, open owners, position, synchronization and watch source |
+| fs, fs/watch | Path observations (§8), open-file data, access, attributes, directory entries, rename, tree removal, open owners, position, synchronization and watch source |
 | io | One form of endpoint, standard streams, retirement, reads, writes and synchronous readiness under §9. |
 | network/address, network/socket | Resolution, interface scope, connection, options, names, half-close and datagrams |
 | child_process/system, worker_threads/native | Child start, signal and reap, channel creation and handle transfers |
 
-Import the local cases of §§2–6 and §8 directly. Service calls are
+Import the local cases of §§2–6 directly. Service calls are
 synchronous. Common owns blocking composition, retry and result
 interpretation. Do not catch a service failure and retry locally.
 Generated readers validate the extent before converting bytes and
@@ -261,17 +261,17 @@ run the shared cases with the selected archive on each supported host.
 
 ## 8. One path observation
 
-For fs.statNumbers choose std.os.stat when following the final link
-and std.os.lstat otherwise. Take one snapshot. The public stat_result
-in std/os/fstat.mojo lines 45–91 and 180–233 supplies mode, size,
-modification seconds and nanoseconds, device, inode and access seconds
-and nanoseconds in that contract order. Keep the two timestamp pairs
-separate. Each pair has public tv_sec and tv_nsec fields in
-std/time/time.mojo lines 42–44. Read them through the returned value.
-Do not create an instance of the private time type or depend on its
-layout. The supported CPUs use a 64-bit Int. Read each word as int64.
-Keep the native IOError at a failed lookup. Never probe existence or
-look the name up again. An open file after unlink still uses statFile.
+Expose `service:fs.statNumbers(path: string, follow: boolean): int64[8]`
+unchanged. The service makes one observation with the requested
+final-link policy. Keep mode, size, modification seconds and
+nanoseconds, device, inode and access seconds and nanoseconds in
+that order. The Mojo library does not describe the private type
+of its timestamps in its public interface. The service already
+returns all eight words with their exact types. This avoids a
+second description of native timestamp fields.
+
+Preserve a failed observation. Never probe existence or look up
+the path again. An open file after unlink still uses `statFile`.
 
 Check a regular file, a dangling final link both ways, a timestamp
 before the epoch and an access error. Compare all eight words.
