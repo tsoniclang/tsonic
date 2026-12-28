@@ -2,7 +2,7 @@ import { utcText } from "common:date";
 import {
     nativeLocalInstant, nativeNow, nativeLocalOffset, nativeToString, nativeToDateString,
     nativeToTimeString
-} from "platform:date";
+} from "common:date/zone";
 import { DateTimeFormatOptions, localDate } from "./intl/dates";
 import { emptyLocales, oneLocale } from "./intl/options";
 // Owns the Date API: range checks, construction, accessors, and ISO conversion.
