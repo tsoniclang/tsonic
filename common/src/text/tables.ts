@@ -7,7 +7,7 @@ export function words(text: string): uint32[] {
         value = value * 36 + (c.code <= char("9").code ? c.code - char("0").code : c.code - char("a").code + 10);
         size += 1;
         if (size === 4) {
-            values.add(value);
+            values.push(value);
             value = 0;
             size = 0;
         }

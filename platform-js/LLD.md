@@ -66,3 +66,26 @@ by checked role. Never equate an isolate with the whole process. Refuse
 an unavailable lifetime, scoped parallel start or blocking wait only at
 a reached use. A single executor uses local task completion for channel
 notifications. The async path must not reach a blocking call.
+
+## Machine boundary
+
+The target binds the headers in this package to the same-named JavaScript
+files. An allocation keeps a header and a payload. Aliases retain the
+same identity. Take clears the payload once. Release then returns the
+header once. Neither operation invokes user code. KeyIndex stores only
+the association between the checked key and the numeric slot. The
+common ordered table owns iteration and cleanup. A sequentially
+consistent operation on a shared word supplies each requested fence.
+
+The text boundary uses UTF-16 offsets. Interior surrogates have no scalar.
+Slicing receives checked half-open ranges. A dynamic pattern owns two
+engines, without indices for boolean tests and with indices for spans.
+Use a FIFO of at most 256 spelling and flag pairs on the literal path.
+The search takes a boundary, resets lastIndex on both exits and returns
+a flat snapshot. Execute no callback while an engine is in use.
+
+Read fault facts at delivery from a retained native cause or an existing
+detail. Preserve the raw code and classify it using the numeric table
+in common/LLD-text-and-graphs.md. A message is never a classifier.
+Keep the single delivery flag on the original report. Host handles
+retain their underlying identity on explicit clone.

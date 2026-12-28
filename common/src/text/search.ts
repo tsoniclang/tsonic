@@ -1,34 +1,25 @@
-import { ImplicitlyCopyable } from "lang:capabilities";
-import { Position } from "lang:text";
+import { Copy } from "lang:capabilities";
+import { Position, start as first, end, slice } from "./positions";
+import { join } from "./join";
 
-export function after(at: Position, part: string): Position | null {
-    let cursor = at;
-    for (const scalar of part) {
-        const current = cursor.code;
-        if (current === null || current !== scalar.code) return null;
-        cursor = cursor.next() ?? cursor;
-    }
-    return cursor;
+export function startsWith(this: string, part: string): boolean {
+    return first(this).after(part) !== null;
 }
 
-export function startsWith(text: string, part: string): boolean {
-    return after(text.start, part) !== null;
-}
-
-export function endsWith(text: string, part: string): boolean {
-    let a = text.end;
-    let b = part.end;
+export function endsWith(this: string, part: string): boolean {
+    let a = end(this);
+    let b = end(part);
     while (true) {
         const left = a.previous();
         const right = b.previous();
         if (right === null) return true;
-        if (left === null || (left.code ?? 0) !== (right.code ?? 0)) return false;
+        if (left === null || (left.code() ?? 0) !== (right.code() ?? 0)) return false;
         a = left;
         b = right;
     }
 }
 
-class Hit implements ImplicitlyCopyable {
+class Hit implements Copy {
     readonly start: Position;
     readonly end: Position;
 
@@ -48,9 +39,9 @@ class Needle {
         let length: uint32 = 0;
         for (const code of text) {
             while (length !== 0 && codes[length] !== code.code) length = prefixes[length - 1];
-            if (codes.count !== 0 && codes[length] === code.code) length += 1;
-            codes.add(code.code);
-            prefixes.add(length);
+            if (codes.len() !== 0 && codes[length] === code.code) length += 1;
+            codes.push(code.code);
+            prefixes.push(length);
         }
         this.codes = move(codes);
         this.prefixes = move(prefixes);
@@ -63,9 +54,9 @@ class Needle {
         let result: Hit | null = null;
         let length: uint32 = 0;
         while (true) {
-            const code = at.code;
+            const code = at.code();
             if (code === null) return result;
-            while (length !== 0 && (length === this.codes.count || this.codes[length] !== code)) {
+            while (length !== 0 && (length === this.codes.len() || this.codes[length] !== code)) {
                 const keep = this.prefixes[length - 1];
                 while (length > keep) {
                     start = start.next() ?? start;
@@ -78,48 +69,52 @@ class Needle {
                 continue;
             }
             length += 1;
-            if (length !== this.codes.count) continue;
+            if (length !== this.codes.len()) continue;
             result = new Hit(start, at);
             if (!last) return result;
         }
     }
 }
 
-export function find(text: string, part: string, from: Position): Position | null {
-    const at = from === text.start ? text.start : from;
-    if (part.isEmpty) return at;
+export function find(this: string, part: string): Position | null {
+    return find(this, part, first(this));
+}
+
+export function find(this: string, part: string, from: Position): Position | null {
+    from.compare(first(this));
+    if (part === "") return from;
     const needle = new Needle(part);
-    const found = needle.search(at, false);
+    const found = needle.search(from, false);
     return found === null ? null : found.start;
 }
 
-export function findLast(text: string, part: string): Position | null {
-    if (part.isEmpty) return text.end;
+export function findLast(this: string, part: string): Position | null {
+    if (part === "") return end(this);
     const needle = new Needle(part);
-    const found = needle.search(text.start, true);
+    const found = needle.search(first(this), true);
     return found === null ? null : found.start;
 }
 
-export function contains(text: string, part: string): boolean {
-    return find(text, part, text.start) !== null;
+export function contains(this: string, part: string): boolean {
+    return find(this, part, first(this)) !== null;
 }
 
-export function split(text: string, separator: string): string[] {
-    if (separator.isEmpty) throw new Error("The separator is empty");
+export function splitText(text: string, separator: string): string[] {
+    if (separator === "") throw new Error("The separator is empty");
     const needle = new Needle(separator);
     let pieces: string[] = [];
-    let start = text.start;
+    let start = first(text);
     while (true) {
         const found = needle.search(start, false);
         if (found === null) break;
-        pieces.add(text.slice(start, found.start));
+        pieces.push(slice(text, start, found.start));
         start = found.end;
     }
-    pieces.add(text.slice(start, text.end));
+    pieces.push(slice(text, start, end(text)));
     return move(pieces);
 }
 
-export function replaceAll(text: string, part: string, replacement: string): string {
-    const pieces = split(text, part);
-    return pieces.join(replacement);
+export function replaceText(text: string, part: string, replacement: string): string {
+    const pieces = splitText(text, part);
+    return join(pieces, replacement);
 }

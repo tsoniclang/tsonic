@@ -1,4 +1,6 @@
-import { Position } from "lang:text";
+import { startsWith } from "../text/search";
+import { parseFloat64 } from "./parse";
+import { Position, start, end, slice } from "../text/positions";
 
 // Public prefix rules differ from the language's whole-string conversions.
 function space(code: uint32): boolean {
@@ -19,23 +21,23 @@ class Prefix {
     readonly negative: boolean;
 
     constructor(text: string) {
-        let at = text.start;
-        while (space(at.code ?? 0)) at = at.next() ?? text.end;
-        const sign = at.code ?? 0;
+        let at = text.start();
+        while (space(at.code() ?? 0)) at = at.next() ?? text.end();
+        const sign = at.code() ?? 0;
         this.negative = sign === 45;
-        this.at = sign === 43 || sign === 45 ? at.next() ?? text.end : at;
+        this.at = sign === 43 || sign === 45 ? at.next() ?? text.end() : at;
     }
 
     take(this: mut<Prefix>, code: uint32): boolean {
-        if ((this.at.code ?? 0) !== code) return false;
+        if ((this.at.code() ?? 0) !== code) return false;
         this.at = this.at.next() ?? this.at;
         return true;
     }
 
     digits(this: mut<Prefix>): boolean {
         const before = this.at;
-        while (digit(this.at.code ?? 0) < 10) this.at = this.at.next() ?? this.at;
-        return this.at !== before;
+        while (digit(this.at.code() ?? 0) < 10) this.at = this.at.next() ?? this.at;
+        return this.at.compare(before) !== 0;
     }
 
     exponent(this: mut<Prefix>): void {
@@ -61,13 +63,13 @@ export function parseInt(text: string, radix: int32): int64 | null {
     const limit: uint64 = prefix.negative ? 9_223_372_036_854_775_808 : 9_223_372_036_854_775_807;
     let magnitude: uint64 = 0;
     while (true) {
-        const value = uint64(digit(prefix.at.code ?? 0));
+        const value = uint64(digit(prefix.at.code() ?? 0));
         if (value >= base) break;
         if (magnitude > (limit - value) / base) throw new Error("ERR_OUT_OF_RANGE: The integer does not fit in int64");
         magnitude = magnitude * base + value;
-        prefix.at = prefix.at.next() ?? text.end;
+        prefix.at = prefix.at.next() ?? text.end();
     }
-    if (prefix.at === first) return null;
+    if (prefix.at.compare(first) === 0) return null;
     if (!prefix.negative || magnitude === 0) return int64(magnitude);
     return -int64(magnitude - 1) - 1;
 }
@@ -84,7 +86,7 @@ export function parseFloat(text: string): float64 | null {
     prefix.exponent();
     const integral = whole ? text.slice(start, end) : "0";
     const decimals = fraction ? text.slice(end, exponent) : "";
-    const value = float64.parse(integral + decimals + text.slice(exponent, prefix.at)) ?? (1.0 / 0.0);
+    const value = parseFloat64(integral + decimals + text.slice(exponent, prefix.at)) ?? (1.0 / 0.0);
     return prefix.negative ? -value : value;
 }
 

@@ -1,3 +1,4 @@
+import { start, end, slice } from "../text/positions";
 import { signedText, unsignedText } from "./integer";
 import { Natural } from "./natural";
 import { Ratio } from "./ratio";
@@ -9,10 +10,10 @@ function zeros(count: int32): string {
 }
 
 function point(text: string, before: int32): string {
-    let at = text.start;
-    for (let i: int32 = 0; i < before; i += 1) at = at.next() ?? text.end;
-    if (at === text.end) return text;
-    return text.slice(text.start, at) + "." + text.slice(at, text.end);
+    let at = text.start();
+    for (let i: int32 = 0; i < before; i += 1) at = at.next() ?? text.end();
+    if (at.compare(text.end()) === 0) return text;
+    return text.slice(text.start(), at) + "." + text.slice(at, text.end());
 }
 
 // power is the exponent of the last digit. A carry can change the leading exponent.
@@ -23,11 +24,11 @@ function render(digits: uint64, power: int32): string {
         n /= 10;
         scale += 1;
     }
-    const text = unsignedText(n);
+    const text = unsignedText(uint128(n));
     let exponent = scale - 1;
     for (const code of text) exponent += 1;
     if (exponent < -6 || exponent >= 21) {
-        return point(text, 1) + (exponent < 0 ? "e" : "e+") + signedText(int64(exponent));
+        return point(text, 1) + (exponent < 0 ? "e" : "e+") + signedText(int128(exponent));
     }
     if (exponent < 0) return "0." + zeros(-exponent - 1) + text;
     if (scale >= 0) return text + zeros(scale);

@@ -1,43 +1,23 @@
-import { ImplicitlyCopyable } from "lang:capabilities";
+import { message as readMessage } from "platform:diagnostics";
+import {
+    NotFound, NotDirectory, PermissionDenied, AlreadyExists,
+    IsDirectory, DirectoryNotEmpty, InvalidInput, ReadOnlyFilesystem,
+    CrossesDevices, TooManyLinks, Busy, NameTooLong,
+    NoSpace, TooManyOpenFiles, SystemFileLimit, NoBuffers,
+    OutOfMemory, FamilyUnsupported, AddressUnavailable, ConnectionRefused,
+    WouldBlock, BrokenPipe, Other, type HostKind,
+    HostFailure, hostFailure
+} from "./host-failure";
 
-export class NotFound implements ImplicitlyCopyable {}
-export class NotDirectory implements ImplicitlyCopyable {}
-export class PermissionDenied implements ImplicitlyCopyable {}
-export class AlreadyExists implements ImplicitlyCopyable {}
-export class IsDirectory implements ImplicitlyCopyable {}
-export class DirectoryNotEmpty implements ImplicitlyCopyable {}
-export class InvalidInput implements ImplicitlyCopyable {}
-export class ReadOnlyFilesystem implements ImplicitlyCopyable {}
-export class CrossesDevices implements ImplicitlyCopyable {}
-export class TooManyLinks implements ImplicitlyCopyable {}
-export class Busy implements ImplicitlyCopyable {}
-export class NameTooLong implements ImplicitlyCopyable {}
-export class NoSpace implements ImplicitlyCopyable {}
-export class TooManyOpenFiles implements ImplicitlyCopyable {}
-export class SystemFileLimit implements ImplicitlyCopyable {}
-export class NoBuffers implements ImplicitlyCopyable {}
-export class OutOfMemory implements ImplicitlyCopyable {}
-export class FamilyUnsupported implements ImplicitlyCopyable {}
-export class AddressUnavailable implements ImplicitlyCopyable {}
-export class ConnectionRefused implements ImplicitlyCopyable {}
-export class WouldBlock implements ImplicitlyCopyable {}
-export class BrokenPipe implements ImplicitlyCopyable {}
-export class Other implements ImplicitlyCopyable {}
-
-export type HostKind = NotFound | NotDirectory | PermissionDenied | AlreadyExists | IsDirectory |
-    DirectoryNotEmpty | InvalidInput | ReadOnlyFilesystem | CrossesDevices | TooManyLinks |
-    Busy | NameTooLong | NoSpace | TooManyOpenFiles | SystemFileLimit | NoBuffers | OutOfMemory |
-    FamilyUnsupported | AddressUnavailable | ConnectionRefused | WouldBlock | BrokenPipe | Other;
-
-export class HostFailure implements ImplicitlyCopyable {
-    readonly kind: HostKind;
-    readonly nativeCode: int32 | string | null;
-
-    constructor(kind: HostKind, nativeCode: int32 | string | null) {
-        this.kind = kind;
-        this.nativeCode = nativeCode;
-    }
-}
+export {
+    NotFound, NotDirectory, PermissionDenied, AlreadyExists,
+    IsDirectory, DirectoryNotEmpty, InvalidInput, ReadOnlyFilesystem,
+    CrossesDevices, TooManyLinks, Busy, NameTooLong,
+    NoSpace, TooManyOpenFiles, SystemFileLimit, NoBuffers,
+    OutOfMemory, FamilyUnsupported, AddressUnavailable, ConnectionRefused,
+    WouldBlock, BrokenPipe, Other, type HostKind,
+    HostFailure, hostFailure
+};
 
 export class FailureReport {
     readonly text: string;
@@ -90,3 +70,6 @@ export function failureText(detail: HostFailure): string {
 export function makeReport(text: string, place: string, detail: HostFailure | null): FailureReport {
     return new FailureReport(text, place, detail);
 }
+
+// Reading a report must leave its delivery state untouched.
+export function message(this: Error): string { return readMessage(this); }

@@ -1,4 +1,4 @@
-import { Position } from "lang:text";
+import { Position } from "../text/positions";
 import { CharacterClass, Member, Predicate, Range } from "./program";
 import { Unicode } from "./unicode";
 import { whiteSpace } from "../text/scalars";
@@ -14,16 +14,16 @@ export function word(data: Unicode, code: uint32, fold: boolean): boolean {
     return digit(c) || c === char("_").code || (c >= char("a").code && c <= char("z").code) || (c >= char("A").code && c <= char("Z").code);
 }
 
-function property(data: Unicode, name: string, c: uint32): boolean {
-    if (name === "d") return digit(c);
-    if (name === "s") return (c !== 0x85 && whiteSpace(c)) || c === 0xfeff;
-    return data.contains(name, c);
+function property(data: Unicode, item: Predicate, c: uint32): boolean {
+    if (item.name === "d") return digit(c);
+    if (item.name === "s") return (c !== 0x85 && whiteSpace(c)) || c === 0xfeff;
+    return data.contains(item.offset, c);
 }
 
 function includes(data: Unicode, item: Member, c: uint32): boolean {
     switch (item) {
         case is<Range>: return c >= item.low && c <= item.high;
-        case is<Predicate>: return property(data, item.name, c) !== item.negative;
+        case is<Predicate>: return property(data, item, c) !== item.negative;
     }
 }
 
@@ -49,17 +49,17 @@ export function accepts(data: Unicode, item: Member, code: uint32, fold: boolean
     return false;
 }
 
-export function inClass(data: Unicode, set: CharacterClass, c: uint32, fold: boolean): boolean {
-    for (const part of set.members) {
-        if (accepts(data, part, c, fold)) return !set.negative;
+export function inClass(data: Unicode, set: CharacterClass, members: Slice<Member>, c: uint32, fold: boolean): boolean {
+    for (let i = set.first; i < set.limit; i += 1) {
+        if (accepts(data, members[i], c, fold)) return !set.negative;
     }
     return set.negative;
 }
 
 export function boundary(data: Unicode, kind: uint32, cursor: Position, multiline: boolean, fold: boolean): boolean {
     const previous = cursor.previous();
-    const before = previous === null ? uint32(0x110000) : previous.code ?? 0x110000;
-    const after = cursor.code ?? 0x110000;
+    const before = previous === null ? uint32(0x110000) : previous.code() ?? 0x110000;
+    const after = cursor.code() ?? 0x110000;
     if (kind === char("^").code) return previous === null || (multiline && line(before));
     if (kind === char("$").code) return after === 0x110000 || (multiline && line(after));
     const different = word(data, before, fold) !== word(data, after, fold);
