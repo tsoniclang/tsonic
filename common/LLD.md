@@ -734,11 +734,11 @@ and remove every reported direction before invoking any resume.
 Release the guard first. An already queued outcome still goes through
 suspend's detach on delivery or cancellation. Never read endpoint data.
 
-On driver failure retire the set before releasing leases. Unlink all
+On driver failure retire endpoint interests before releasing leases. Unlink all
 tickets under the guard. Deliver failures after unlocking. Transfer
 the original error once and give other waits independent failures
 with the same message. A failed registration or detach propagates its
-own original error. Close the pair once even through failure. Check
+own original error. Close an unarmed pair once even through failure. Check
 two readers plus a writer, cancellation before and after poll, a
 released number reused with a stale token, timeout and budget, wake
 during sleep, close, registration failure and wait failure. Native
@@ -883,3 +883,18 @@ unlock for the call and check membership again. A changed revision or
 newly ready work requires another turn before sleep. Check cancellation
 and replacement inside a question, signal during entry and failed entry.
 Count scans and snapshots with 10,000 timers over 10,000 idle decisions.
+
+### Armed pair through failure
+
+Keep the armed wake reader and writer until the owner has stopped
+posts and reached shutdown. A registration, withdrawal or wait error
+retires the whole batch of endpoint interests. Truncate the three
+poll columns to row zero before any resume. Keep the original handle,
+the queued byte and the same arm. Clear poll credit. A failed armed
+wait still reports the driver error to the owner. On ticket exhaustion
+refuse new tickets while preserving wake delivery. An empty endpoint
+batch needs no token sets. Leave unarmed retirement unchanged.
+
+Check that a registration failure cannot lose a post in the last gap
+before sleep. Accept a wait failure once and run a timer. Require one
+pair and one close of each end.
