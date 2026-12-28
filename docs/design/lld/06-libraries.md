@@ -155,7 +155,7 @@ Preserve all parameters of a callback including inputs after a promise. For `(t:
 
 **Functions as results** have only the inputs that are required. A function whose number of inputs is not known, or that needs an object as `this`, is left out.
 
-**Classes.** Constructors, static methods, methods, fields and accessors. A field is read with a function without inputs, and written with one that takes the value if it is not `readonly`. `asBase()` gives the same object as its base class, and an object that is a promise and has members of its own, `Promise<T> & { … }`, as a `Task<T>`. A class whose name is not imported has no constructor in the description. `this` as a result is the class itself.
+**Classes.** Constructors, static methods, methods, fields and accessors. A field is read with a function without inputs, and written with one that takes the value if it is not `readonly`. Inherit the real members with the chosen type arguments. For `Names extends List<string>`, call `names.at(0)` on the same object. Do not add a member for changing its type. An object with its own methods and a promise component remains a handle. A declared function returning the promise can expose the task. A class whose name is not imported has no constructor in the description. `this` as a result is the class itself.
 
 **Classes and interfaces with type parameters.** The program cannot choose the types of such a class. So it is described for the types that the package names, as a class of its own without type parameters: `Box<string>` is `Box_string`. TypeScript puts the types into the members, and their forms follow from that.
 
@@ -165,7 +165,6 @@ Preserve all parameters of a callback including inputs after a promise. For `(t:
 - **The same class.** Two choices with the same types are one class, through whatever import, function or alias they come. Two types without a name are the same if they have the same fields with the same types and each one fits the other. `any` is `unknown` here, because both are an `Unknown` in the program: a `Box<any>` is a `Box`.
 - **Different choices** are two classes, and nothing converts one to the other. TypeScript lets a `Box<string>` be a `Box<unknown>`, and a `Box<any>` be a `Box<string>`. Here an input with one of them does not take the other. It is refused, and never read with the wrong types.
 - **Classes that contain themselves.** `next(): Node<T>` is the class itself. `next(): Node<Node<T>>` is a new class each time, without an end. So a type with more than five types inside of each other is left out with the reason `types inside of each other without an end`.
-- **Base classes.** `asBase()` gives the base class with the types of this choice: for `class Names extends List<string>` it is `List_string`.
 - **Constructors and static methods.** Only the class of the bare name has a constructor and static methods, because the program imports them by this name. A `new Store()` has `unknown` where nothing else is known, so its `set` takes an `Unknown`. A static method that names a type parameter of its own, `of<T>(value: T): Box<T>`, is left out, like every function whose result is a class for a type that the caller chooses. The program cannot say `Box<T>`, and `new Box<string>()` is SIG03. A function without such an input, `make<T>(): Box<T>`, gives the choice for the default.
 
 **Absence and type parameters.** `get(key: K): V | undefined` gives `V | null`. If `V` is itself `string | null`, both kinds of absence are one. That is so in TypeScript too, where `V | undefined` is then one union, so the description loses nothing. `Unknown` can be empty itself, so `{} | undefined` is `Unknown`. If `V` is `Unknown`, the backend keeps the outer absence apart ([section 7](#7-links-and-calls)).
@@ -287,7 +286,7 @@ Resolve the exact import, including its subpath, with the isolated Node lookup o
 
 In `test/libraries/describe.test.mjs` install p at the root and another p below a dependency. Give them one hoisted @types/p. Exercise the same export from either and both requesters, a subpath, and a link to the same real file. Only matching executable identities pass.
 
-A link has the native module, how the export is reached, the kind (`function`, `method`, `static`, `new`, `read`, `write`, `base`, `data`, and `make` for the constructor of plain data), the types of TypeScript for its inputs, and one conversion for each input and the result:
+A link has the native module, how the export is reached, the kind (`function`, `method`, `static`, `new`, `read`, `write`, `data`, and `make` for the constructor of plain data), the types of TypeScript for its inputs, and one conversion for each input and the result:
 
 | Conversion | To the library | From the library |
 | --- | --- | --- |
@@ -348,7 +347,7 @@ The constructor of such a class is no function of the library either. The module
 
 ### Calls
 
-**Members.** A method gets its object as the first input: `function isFile(self) { try { return self.isFile(); } … }`. A constructor is called with `new`, and a static function is a member of what the import gives. A field of a handle is read by one function and written by another. `asBase` returns its input.
+**Members.** A method gets its object as the first input: `function isFile(self) { try { return self.isFile(); } … }`. A constructor is called with `new`, and a static function is a member of what the import gives. A field of a handle is read by one function and written by another.
 
 **A call.** Per using module, adapt each imported function. Read Node built-ins from the default object at call time. Convert arguments and result. Capture synchronous failure here.
 
