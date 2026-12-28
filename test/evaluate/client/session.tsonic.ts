@@ -180,6 +180,10 @@ export function fault(session: Session): string {
     if (is<Refused>(outcome)) return resource(outcome.shortage);
     return "";
 }
+export function reason(session: Session): string {
+    const outcome = session.outcome;
+    return is<Escaped>(outcome) ? outcome.text : "";
+}
 export function requested(session: Session): uint32 {
     const outcome = session.outcome;
     return is<Refused>(outcome) ? outcome.shortage.requested : 0;

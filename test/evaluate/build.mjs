@@ -198,6 +198,11 @@ class Code {
     callExternal(target, inputs, result = -1) { this.take(inputs); client.callsExternal(this.draft, result + 1, target); return result; }
     callConstant(callee, inputs, result = -1) { this.take(inputs); client.callsConstant(this.draft, result + 1, callee); return result; }
     builtIn(name, type, inputs, result = -1) { this.take(inputs); client.callsBuiltIn(this.draft, result + 1, name, type); return result; }
+    machine(name, type, inputs, result = -1, clone = -1) {
+        this.take(inputs);
+        client.machineCall(this.draft, result + 1, name, type, clone + 1);
+        return result;
+    }
     items(result, elements) { this.take(elements); client.buildsArray(this.draft, result, this.types[result]); return result; }
     fill(result) { client.fillsArray(this.draft, result, this.types[result]); return result; }
     widen(result, from, value) { this.take([value]); client.widens(this.draft, result, from, this.types[result]); return result; }
@@ -356,6 +361,7 @@ export class Evaluation {
         return fault === "" ? this.outcome : this.outcome + ": " + fault;
     }
     used() { return [client.usedSteps(this.session), client.usedFrames(this.session), client.usedBytes(this.session)]; }
+    reason() { return client.reason(this.session); }
     requested() { return client.requested(this.session); }
     trail() { return Array.from({ length: client.trailCount(this.session) }, (_, at) => client.trailAt(this.session, at)); }
     store() { return client.store(this.session); }

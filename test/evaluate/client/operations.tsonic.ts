@@ -1,4 +1,8 @@
 import { Id } from "../../../src/base/identity/id.js";
+import { Allocate, Capacity, Edit, End, Free, Put, Read, Slide, Storage, Take, Transfer, Access, Enclose, Exclusive, Inspect,
+    Interior, Open, Atomic, CompareExchange, Exchange, FetchAdd, Init, Load, Store, Clear, Len, ListAction, Push, Remove, Resize,
+    MachineTarget, type MachineOp, ReplaceValue, Part, PartToChange, SliceAction } from "../../../src/core/operations/machine.js";
+import { acquire, acquireRelease, relaxed, release, sequential } from "../../../src/types/builtins/orders.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, Complete, InterfaceBuild, Widen } from "../../../src/core/operations/build.js";
 import { BuiltInTarget, Call, SlotTarget, type Target, ValueTarget } from "../../../src/core/operations/call.js";
@@ -195,7 +199,7 @@ function builtIn(name: string): BuiltIn {
     return name === "store" ? builtStore : builtLock;
 }
 export function callsBuiltIn(draft: mut<Draft>, result: uint32, name: string, type: uint32): void {
-    calls(draft, result, new BuiltInTarget(builtIn(name), typeAt(type), null));
+    calls(draft, result, new BuiltInTarget(builtIn(name), typeAt(type), null, null));
 }
 export function buildsArray(draft: mut<Draft>, result: uint32, type: uint32): void {
     const elements = draft.code.pool.run(draft.taken);
@@ -225,4 +229,41 @@ export function closes(draft: mut<Draft>, result: uint32, body: uint32): void {
 
 export function shows(draft: mut<Draft>, result: uint32, delivery: uint32, value: uint32, mode: uint32): void {
     add(draft, new InterfaceBuild(slotAt(result), new Id<DeliveryKey>(delivery), slotAt(value), passing(mode)));
+}
+
+function instruction(name: string, clone: uint32): MachineOp {
+    if (name === "allocate") return new Storage(new Allocate());
+    if (name === "capacity") return new Storage(new Capacity());
+    if (name === "put") return new Storage(new Put());
+    if (name === "read") return new Storage(new Read());
+    if (name === "edit") return new Storage(new Edit());
+    if (name === "take") return new Storage(new Take());
+    if (name === "end") return new Storage(new End());
+    if (name === "slide") return new Storage(new Slide());
+    if (name === "transfer") return new Storage(new Transfer());
+    if (name === "free") return new Storage(new Free());
+    if (name === "enclose") return new Interior(new Enclose());
+    if (name === "open") return new Interior(new Open());
+    if (name === "access") return new Interior(new Access());
+    if (name === "inspect") return new Interior(new Inspect());
+    if (name === "exclusive") return new Interior(new Exclusive());
+    if (name === "init") return new Atomic(new Init(), null, null);
+    if (name === "load") return new Atomic(new Load(), acquire, null);
+    if (name === "store") return new Atomic(new Store(), release, null);
+    if (name === "exchange") return new Atomic(new Exchange(), relaxed, null);
+    if (name === "cas") return new Atomic(new CompareExchange(), acquireRelease, acquire);
+    if (name === "add") return new Atomic(new FetchAdd(), sequential, null);
+    if (name === "len") return new ListAction(new Len(), null);
+    if (name === "clear") return new ListAction(new Clear(), null);
+    if (name === "push") return new ListAction(new Push(), null);
+    if (name === "remove") return new ListAction(new Remove(), null);
+    if (name === "resize") return new ListAction(new Resize(), clone === 0 ? null : new Id<InstanceKey>(clone - 1));
+    if (name === "part") return new SliceAction(new Part());
+    if (name === "partMut") return new SliceAction(new PartToChange());
+    if (name === "replace") return new ReplaceValue();
+    throw new Error("Unknown machine operation");
+}
+
+export function machineCall(draft: mut<Draft>, result: uint32, name: string, type: uint32, clone: uint32): void {
+    calls(draft, result, new MachineTarget(instruction(name, clone), typeAt(type), null));
 }

@@ -1,10 +1,34 @@
-import { AboveMinimum, type Condition } from "./conditions.js";
+import { AboveMinimum, type Condition, None } from "./conditions.js";
 // The one contract of an external operation, made from what is stated about it. Every stage reads this and no statement.
 import type { Id } from "../base/identity/id.js";
 import { type borrow, is, move, type ImplicitlyCopyable, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 export { type BoundedInput, boundFresh, boundReceiver, boundExclusiveGuard } from "./facts.js";
+import type { Item } from "./items.js";
+import { AnyThread, Ends, Fails, Reenters, Requires, RuntimeRole, subjectWhole } from "./facts.js";
 import { type CallbackExecutor, type BoundedInput, type AllowedValue, type Write, Writes } from "./facts.js";
+
+// A system decision may remove an import before the reader runs. Require the
+// full non-failing, unconditional contract at that point and at final admission.
+export function systemContract(item: Item): boolean {
+    let role = false;
+    let pure = false;
+    let independent = false;
+    let safe = false;
+    let direct = false;
+    for (let i: uint32 = 0; i < item.count(); i += 1) {
+        const row = item.at(i);
+        if (!row.subject.same(subjectWhole)) return false;
+        const fact = row.fact;
+        if (is<RuntimeRole>(fact)) role = fact.key === "target.linux";
+        else if (is<Fails>(fact) && fact.name === "fails") pure = !fact.possible;
+        else if (is<Reenters>(fact)) direct = !fact.possible;
+        else if (is<AnyThread>(fact)) independent = true;
+        else if (is<Requires>(fact)) safe = is<None>(fact.evidence);
+        else if (!is<Ends>(fact) || !fact.possible) return false;
+    }
+    return role && pure && independent && safe && direct;
+}
 
 // What becomes of an input: whether the operation keeps it, and whether it gets a copy.
 export class Passing implements ImplicitlyCopyable {

@@ -1,6 +1,6 @@
 import { type uint32 } from "../platform/core.js";
 import type { BuiltInTarget } from "../core/operations/call.js";
-import { atomicValues, permits, permitsFailure } from "../types/builtins/orders.js";
+import { atomicValues, badOrder } from "../types/builtins/orders.js";
 import type { Types } from "../types/formation/formation.js";
 import { type Relocation, projectedOrders } from "./relocate.js";
 
@@ -9,7 +9,6 @@ export function invalidOrder(types: Types, map: Relocation, target: BuiltInTarge
     const orders = projectedOrders(types, map, target);
     const first = atomicValues(target.operation);
     if (orders === null || first === null) return null;
-    if (!permits(target.operation, orders.success)) return first;
-    const failure = orders.failure;
-    return failure !== null && !permitsFailure(orders.success, failure) ? first + 1 : null;
+    const offset = badOrder(target.operation, orders.success, orders.failure);
+    return offset === null ? null : first + offset;
 }

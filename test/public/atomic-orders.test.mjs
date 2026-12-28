@@ -37,7 +37,9 @@ test("atomic update domains, defaults and unchanged result types", () => {
     }
     check("export function flag(a: Atomic<boolean>): boolean { return a.exchange(true, 4); }");
     check("export function bad(a: Atomic<boolean>): boolean { return a.fetchAdd(false); }", ["FIELD04"]);
-    check("export function bad(a: Atomic<float32>): void {}", ["RESOURCE01"]);
+    for (const type of ["float32", "float64", "int128", "uint128"]) {
+        check(`export function bad(a: Atomic<${type}>): void {}`, ["RESOURCE01"]);
+    }
 });
 
 test("ordinary uint8 constants, aliases and static arguments", () => {
@@ -53,12 +55,18 @@ test("ordinary uint8 constants, aliases and static arguments", () => {
 });
 
 test("compare-exchange accepts exactly the part 9 order pairs", () => {
-    const permitted = [[0], [0,1], [0], [0,1], [0,1,4]];
-    for (let success = 0; success < 5; ++success) {
-        for (let failure = 0; failure < 5; ++failure) {
+    const permitted = [[0], [0,1], [0], [0,1], [0,1,4], []];
+    for (let success = 0; success < permitted.length; ++success) {
+        for (let failure = 0; failure < permitted.length; ++failure) {
+            const expected = permitted[success].includes(failure) ? [] : ["ORDER01"];
+            check(`import { comptime } from "lang:comptime";
+                function pair<S extends comptime<uint8>, F extends comptime<uint8>>(a: Atomic<int32>): int32 {
+                    return a.compareExchange(1, 2, S, F);
+                }
+                export function update(a: Atomic<int32>): int32 { return pair<${success}, ${failure}>(a); }`, expected);
             check(`export function update(a: Atomic<int32>): int32 {
                 return a.compareExchange(1, 2, ${success}, ${failure});
-            }`, permitted[success].includes(failure) ? [] : ["ORDER01"]);
+            }`, expected);
         }
     }
 });
@@ -72,4 +80,14 @@ test("the registered pointer role may be exchanged but never incremented", () =>
     }`);
     check(declaration + "export function bad(a: Atomic<Ptr>, p: Ptr): Ptr { return a.fetchAdd(p); }", ["FIELD04"]);
     check("class Pointer {} export function bad(a: Atomic<Pointer>): void {}", ["RESOURCE01"]);
+});
+
+test("every single order and both uint8 boundaries", () => {
+    for (const order of [0, 1, 2, 3, 4, 5, 255]) {
+        for (const [op, valid] of [["load(", [0,1,4]], ["store(1,", [0,2,4]],
+            ["exchange(1,", [0,1,2,3,4]], ["fetchAdd(1,", [0,1,2,3,4]]]) {
+            check(`export function run(a: Atomic<int32>): void { a.${op}${order}); }`,
+                valid.includes(order) ? [] : ["ORDER01"]);
+        }
+    }
 });

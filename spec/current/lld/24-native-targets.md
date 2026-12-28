@@ -19,6 +19,7 @@ Apply [part 0](program/checked-program.md#6-verified-bodies) throughout. Exact r
 | program/targets/selection/invocations | Propagate effects over calls, adapters, callbacks and release edges using one supplier graph | Choosing a native calling convention |
 | program/targets/selection/dispatch | Index the selected suppliers of function values and interface requirements for all caller queries | Classifying failures or task starts |
 | program/targets/selection/ends | Prove environment-free function types and settle their effect on release work in the selected output | Erasing explicit native storage or changing the verified program |
+| program/targets/selection/cycles | A construction that needs itself, over the edges of the driver | Which entries are demanded |
 | program/targets/selection/failures | Settle entry failure for one selection from the checked dependencies and deliveries | Checking source or planning cleanup |
 | program/targets/callers | Propagate task starts and marked uses to callers of selected code, calls through values and ends | Selecting entries |
 | program/types/outside | Propagate the directions in which callable values cross external and entry boundaries | Native calls |
@@ -67,6 +68,9 @@ Use immutable records and runs. No public constructors for program facts. The si
                 driver: Driver }
     program.types.carrier(id: TypeId) → Carrier | null
     Selection.needsExecutor(body: uint32) → boolean
+    Selection.needsExecutorValue(type: TypeId) → boolean
+    Selection.needsExecutorRequirement(id: Id<Requirement>) → boolean
+    Selection.needsExecutorRelease(type: TypeId) → boolean
     Selection.hasDuty(type: TypeId) → boolean
     Selection.environmentFree(type: TypeId) → boolean
     Selection.indirectCaller(body: uint32) → boolean

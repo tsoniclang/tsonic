@@ -1,3 +1,4 @@
+import type { Requirement } from "../../../core/storage/layout.js";
 import { CallScope, Invocations, type Reached } from "./invocations.js";
 import type { ExternalId } from "../../../core/storage/key.js";
 import { Driver } from "../../rows/driver.js";
@@ -149,6 +150,8 @@ export class Selection {
 
     needsExecutor(body: uint32): boolean { return this.executor.body(body); }
     needsExecutorValue(type: TypeId): boolean { return this.executor.value(type); }
+    needsExecutorRequirement(id: Id<Requirement>): boolean { return this.executor.requirement(id); }
+    needsExecutorRelease(type: TypeId): boolean { return this.executor.release(type); }
     indirectCaller(body: uint32): boolean { return this.dispatch.indirectCaller(body); }
     endWork(type: TypeId): boolean { return this.ends.visible(type); }
     environmentFree(type: TypeId): boolean { return this.ends.environmentFree(type); }

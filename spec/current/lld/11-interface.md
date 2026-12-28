@@ -172,12 +172,20 @@ The functions with which a caller answers the collecting stage and describes a l
 | `addForm(project, instance, module, bytes)` | the file for all targets, when the file of the target is in force. Only its headers are used (part 13, section 4). It has a key of its own, like every file. `nameModule` gives its paths. Its logical path is that of the file in force, which has to be added before or in the same round. |
 | `shareModule(project)` | mark the last source or form as the public common surface of a library for several targets ([part 13](13-modules.md#4-the-file-of-a-module), LINK08). The same open-row rule applies as for `nameModule`. |
 | `restrictModule(project, instance, module)` | the module exists for this target only (LINK09) |
+| `settingsSpan(start, end)` | Positions of one value in the settings file, in the same units as an automatic import. |
+| `useSlash(project, instance, specifier, exported, path, moduleSpan, nameSpan)` | Supply the literal factory of this instance once, before discovery. The two settings spans cover the module specifier and the exported name on the same path. |
 | `beginAutoImports(project, instance, path, start, end)` | Open the explicit `autoImport` list for the instance at its settings span. No entries means an empty list. Without a list the compiler supplies `lang:defaults`. |
 | `useAmbient(project, instance, specifier, path, start, end)` | Add one module and the source span of its entry to that list. Call `beginAutoImports` once before adding entries for a package. All entries belong to the same settings path. |
 
 Supply the list before discovery of the instance, at most once. Reject an
 entry without its list, a repeated module or a late list with IN10.
 The private source of the language has no caller-supplied settings.
+
+The slash binding is independent of the automatic imports. Reject a duplicate,
+late or malformed row with IN10. For a supplied binding that fails to resolve
+or has an invalid factory, report LINK07 at the module or export setting.
+For a literal without a binding report LINK07 at its slash. Follow
+[part 26](26-public-contracts.md#package-profile-and-slash-literals).
 
 A finding can be at such a place. Its `module` and its `path` are `path`, and its `line` and `column` are null, because the compiler does not have the text of the settings.
 

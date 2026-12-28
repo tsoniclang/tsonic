@@ -187,9 +187,11 @@ the executor made by launch. End thread slots at thread exit.
 
 Supply the calling executor as a hidden argument exactly on selected
 calls with `needsExecutor`. Read that Boolean on the closed external
-effects, `selection.needsExecutor(body)` on BodyList indices and
+effects, `selection.needsExecutor(body)` on BodyList indices,
 `selection.needsExecutorValue(type)` on closed callable types for indirect
-calls and forwarded values. All three use the same invocation graph. Seed it
+calls and forwarded values, `selection.needsExecutorRequirement(id)` on
+interface requirements and `selection.needsExecutorRelease(type)` on
+closed ends. Each query reads the same invocation graph. Seed it
 from suspension, background, uncaught and described caller-executor work,
 even a zero-input call. Propagate over direct calls, all possible indirect
 suppliers, callbacks, adapters and reached ends to a fixed point. Preserve

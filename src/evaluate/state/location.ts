@@ -1,3 +1,4 @@
+import type { OperationId } from "../../core/operations/operation.js";
 import { Id } from "../../base/identity/id.js";
 import type { Call } from "../../core/operations/call.js";
 import type { Verified } from "../../core/bodies/verified.js";
@@ -5,7 +6,7 @@ import { AggregateConstant, type ConstantId, FilledConstant, type Constant } fro
 import { ArmStep, ElementStep, EntryStep, FieldStep, type Operand, type Place, type PlaceId, SharedStep, type Step, type Taken,
     TargetStep } from "../../core/storage/place.js";
 import { CaptureSlot, type Slot, type SlotId } from "../../core/storage/slot.js";
-import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
@@ -54,6 +55,21 @@ export function resultOf(call: Call): SlotId {
     const slot = call.result;
     if (slot === null) throw new Error("The operation has no result");
     return slot;
+}
+
+// Keep the issuing operation and the checked operands together through a suspended action.
+export class Instruction {
+    readonly code: borrow<Verified, code>;
+    readonly id: OperationId;
+    readonly call: Call;
+    readonly type: TypeId;
+
+    constructor(code: Verified, id: OperationId, call: Call, type: TypeId) {
+        this.code = code;
+        this.id = id;
+        this.call = call;
+        this.type = type;
+    }
 }
 
 export function inputOf(code: Verified, call: Call, position: uint32): Taken {

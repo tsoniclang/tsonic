@@ -329,6 +329,8 @@ Preserve the mutex loan, the initialized guard and its unique unlock.
 | typing/collections/members | Field and method selection from a class and its published header | Instance numbering |
 | typing/places/missing | FIELD04: the name, the type of the value, and what to write if a list, a present value or one member of the union has it | Looking for the member |
 | typing/places/transfers | Selection of a move, a copy or a loan for a given use | Conflicts between two uses |
+| typing/resources/resources | Types and capabilities at the storage calls and the choice of the clone | Whether a slot is occupied |
+| lowering/expressions/resources | The transfers of the storage calls, each at its one checked point | Rules |
 | typing/inputs/construction | Constructor selection, receiver and result context | Field initialization on a path |
 | typing/places/installation | First stores to direct readonly fields and loan fields across branches and loops | Values of other fields, conflicts |
 | lowering/places/places | One evaluation of a root, field positions and steps through a loan | Access checks |

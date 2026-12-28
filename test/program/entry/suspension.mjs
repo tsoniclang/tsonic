@@ -143,6 +143,24 @@ export function jobTests(compile, client, whole) {
         compile(entry, {native, named:[{name:"wait", id:"wait", facts:{...whole, executor:"other"}}], refused:["IN10"]});
     });
 
+    test("the executor of an interface method is separate from its owned release", () => {
+        const native = "export declare function wait(): void;";
+        for (const method of [true, false]) {
+            const source = `import { wait } from "./native.ts";
+                interface Shown { show(): int32; }
+                class Ticket implements Shown {
+                    constructor() {}
+                    show(): int32 { ${method ? "wait();" : ""} return 1; }
+                    @drop close(this: mut<Ticket>): void { ${method ? "" : "wait();"} }
+                }
+                export function make(): Shown { return new Ticket(); }`;
+            const named = [{name:"wait", id:"wait", facts:{...whole, executor:"caller"}}];
+            const program = compile(source, {native, named});
+            assert.equal(client().interfaceExecutor(program, false), method);
+            assert.equal(client().interfaceExecutor(program, true), !method);
+        }
+    });
+
     test("selected end work counts a source hook and excludes ordinary storage", () => {
         for (const hook of ["", "@drop close(this: mut<Ticket>): void {}"]) {
             const entry = `class Ticket { constructor() {} ${hook} }

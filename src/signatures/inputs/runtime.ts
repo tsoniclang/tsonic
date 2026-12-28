@@ -1,7 +1,5 @@
 import type { ExternalHead } from "./bounded.js";
 import { CallbackExecutor } from "../../source/facts.js";
-import { None } from "../../source/conditions.js";
-import { AnyThread, Ends, Fails, Reenters, Requires, RuntimeRole, subjectWhole } from "../../source/facts.js";
 // Check runtime contracts at declaration. Only the checked role and types reach a writer.
 import { sendable, shareable } from "../../names/declarations/standard.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
@@ -376,28 +374,6 @@ function contextFacts(item: Item, slot: uint32, fresh: boolean): boolean {
         }
     }
     return keeps && accepts && time && foreign === fresh;
-}
-
-// A system decision may remove an import before the reader runs. Require the
-// full non-failing, unconditional contract at that point and at final admission.
-export function systemContract(item: Item): boolean {
-    let role = false;
-    let pure = false;
-    let independent = false;
-    let safe = false;
-    let direct = false;
-    for (let i: uint32 = 0; i < item.count(); i += 1) {
-        const row = item.at(i);
-        if (!row.subject.same(subjectWhole)) return false;
-        const fact = row.fact;
-        if (is<RuntimeRole>(fact)) role = fact.key === "target.linux";
-        else if (is<Fails>(fact) && fact.name === "fails") pure = !fact.possible;
-        else if (is<Reenters>(fact)) direct = !fact.possible;
-        else if (is<AnyThread>(fact)) independent = true;
-        else if (is<Requires>(fact)) safe = is<None>(fact.evidence);
-        else if (!is<Ends>(fact) || !fact.possible) return false;
-    }
-    return role && pure && independent && safe && direct;
 }
 
 export function runtimeEffects(key: string, effects: OperationRule, reenters: boolean | null): boolean {

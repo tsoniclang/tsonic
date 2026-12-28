@@ -14,7 +14,7 @@ import type { Fault } from "../../types/domains/operators.js";
 import type { Account } from "../state/account.js";
 import { Calling, Departure, Draining, Hooked, InBody, InChoice, InFinalizer, InHandler, InLoop,
     Requested, Steps } from "../state/activity.js";
-import { close, resultCell } from "./call.js";
+import { close, grow, resultCell } from "./call.js";
 import { booleanAt } from "../operations/compute.js";
 import { codeOf } from "../state/frame.js";
 import { give, slotCell, takeFlat } from "../state/location.js";
@@ -125,7 +125,14 @@ function caller(machine: mut<Machine>, source: Source, account: mut<Account>, to
         if (!is<Calling>(frame)) continue;
         close(machine, account);
         if (failure === null) {
-            if (frame.result !== null) give(machine, frame.result, value);
+            const growth = frame.growth;
+            if (growth !== null) {
+                machine.memory.push(growth.list, value);
+                if (machine.memory.count(growth.list) < growth.count) {
+                    grow(machine, source, account, growth);
+                    return null;
+                }
+            } else if (frame.result !== null) give(machine, frame.result, value);
             machine.advance(source);
         } else {
             const id = machine.current;

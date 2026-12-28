@@ -212,6 +212,13 @@ assume uint8 has alignment 1 and uint32 has natural alignment 4.
 
 ### Storage plan
 
+| File | Owns | Excludes |
+| --- | --- | --- |
+| core/storage/packed | Sizes, offsets and alignment of one closed value class in unsigned bytes | Which class asks for it |
+| program/rows/packed | The packed layouts of a program and the places whose address is needed | Computing a layout |
+| program/assembly/packed-layouts | Check every packed declaration, also an unused one, and calculate the closed layouts | Addresses and loans |
+| program/assembly/packed-addresses | Where a packed field becomes a loan, and the refusal of a misaligned one | A copy, move or write of the field |
+
 Each closed nominal type has one layout. Query `program.packed(type)`
 by `TypeId`. A type alias, import, substitution, field, array element,
 parameter or result uses that type's plan. No extra origin travels with

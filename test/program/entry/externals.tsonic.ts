@@ -282,6 +282,15 @@ export function forwarded(program: Program): uint32 {
     return 0;
 }
 
+export function interfaceExecutor(program: Program, release: boolean): boolean {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    const selected = select(program, choices);
+    if (is<SelectionIssue>(selected)) throw new Error("Expected one valid entry");
+    const type = program.instance(rowAt(selected.entries, 0).instance).signature.result;
+    return release ? selected.needsExecutorRelease(type) : selected.needsExecutorRequirement(program.requirementAt(type, 0));
+}
+
 export function selectedResultEnd(program: Program): boolean {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));

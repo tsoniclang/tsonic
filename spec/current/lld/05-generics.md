@@ -15,6 +15,9 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | typing/inputs/callee | Bind written arguments to a declaration, check its restrictions on the completed solution and read the single argument of a unary operation | Storing a body |
 | typing/inference/overloads | The candidate declarations of a call. For an operator these are the families of the classes of both operands, with a shared family once | Comparing candidates |
 | typing/calls/candidates | Compare the applicable candidates and explain a failure | Checking a body |
+| typing/calls/scalars | Every choice of the finite parameters of an open call, and the one common signature of the winners | Ranking within one choice |
+| typing/calls/scalar-inputs | Whether a call can need a separate choice for each scalar type | Making the choices |
+| typing/calls/scalar-externals | One careful contract from the native contracts of all winners | The contract of the winner that an instance calls |
 | typing/calls/waiting | When a written number, an array literal or an arrow waits for its siblings | Its type |
 | typing/collections/brackets | An array literal that waits: its elements, what they say about a type parameter, whether they fit a parameter, and their grades | Making the array |
 | typing/inference/alternatives | Whether a parameter takes the arms of a choice, and the choice as the parameter holds it | The type that the arms have in common |

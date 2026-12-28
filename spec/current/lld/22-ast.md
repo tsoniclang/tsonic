@@ -12,7 +12,7 @@ Three programs decide what is in it: JSON, XML, and conditions for SQL. What non
 
 | File | Owns | Must not |
 | --- | --- | --- |
-| signatures/descriptions/graph | bind and validate the public graph schema at the ast request | provide a private source file |
+| signatures/descriptions/graph (not written yet) | bind and validate the public graph schema at the ast request | provide a private source file |
 | types/rows/described | what an evaluation can ask about a type: rows for classes and unions, and for each call of `ast` whose AST it is | know a declaration |
 | signatures/descriptions/described | which types an AST can show, the path to the first one that it cannot, and the rows of the others | make nodes |
 | signatures/descriptions/described-order | the order of the members of a union | use the number of a type or of a file |

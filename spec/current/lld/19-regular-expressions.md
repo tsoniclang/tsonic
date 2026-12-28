@@ -44,6 +44,11 @@ Every engine uses the grammar in section 3. See [target coverage](../../../docs/
 
 ## 3. The frontend
 
+| File | Owns | Excludes |
+| --- | --- | --- |
+| syntax/grammar/skim | Goes over source without a tree and knows where a literal between slashes can begin | What is between the slashes |
+| syntax/nodes/pattern | The literal between two slashes as a node | Its grammar |
+
 - **Where a pattern begins.** At a `/` or `/=` where a primary expression begins, also at the beginning of a statement by the rules of Tsonic for line breaks. There the parser asks the scanner to read again from that `/`. Behind a complete expression both stay operators. `//` and `/*` are comments in every place, so an empty pattern is written `/(?:)/`.
 - **Where it ends.** The scanner knows whether it is inside of `[…]`. A backslash and the character behind it are one unit, also inside of `[…]`, so `/\\/` ends at its last `/`. A `/` outside of `[…]` ends the pattern. A line feed, a carriage return, U+2028 or U+2029 is an error, also behind a backslash. All characters behind it that can be a part of a name are read as flags, so `/a/i2` and `/a/_` report the first wrong one.
 - **Templates.** The scanner reads one piece of text at the parser’s request. The ordinary expression parser reads the substitution before the scanner resumes after its closing `}`. The first `}` in `${/[}]/.test(t) ? "y" : "n"}` belongs to the pattern. The ordinary nesting and work limits apply ([part 18](18-text-and-maps.md), section 5).

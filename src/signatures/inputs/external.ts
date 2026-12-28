@@ -7,7 +7,7 @@ import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
-import { CallRule, CallTiming, OperationPlatform, DeviceOperation, ExternalRules, Failures, ForeignLink, InputRules, OperationRule, OperationSupport, ParameterRule, Passing, PlaceRule } from "../../source/external.js";
+import { systemContract, CallRule, CallTiming, OperationPlatform, DeviceOperation, ExternalRules, Failures, ForeignLink, InputRules, OperationRule, OperationSupport, ParameterRule, Passing, PlaceRule } from "../../source/external.js";
 import { Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, BoundedInput, boundReceiver, boundExclusiveGuard, ByteCount, ForeignFact, calledDuring, calledForeign,
     calledLater, calledOverlapping, calledRepeated, CallerExecutor, CallbackExecutor, CallTime, DeviceFact, Ends, Escapes, Fails, InputThread, Keeps, MarkerFact, FixedValue, NoResultCalls, ofClass, ProgramThread, Reenters, Requires, RuntimeRole, type Statement, type Subject,
     HiddenStorage, subjectInput, subjectReceiver, subjectResult, subjectType,
@@ -18,7 +18,7 @@ import type { Item } from "../../source/items.js";
 import type { Span } from "../../source/span.js";
 import { parameters, typeParameterCount } from "../../names/bindings/inputs.js";
 import { boundedSignature, type ExternalHead } from "./bounded.js";
-import { RuntimeSignature, runtimeEffects, systemContract, callbackContexts } from "./runtime.js";
+import { RuntimeSignature, runtimeEffects, callbackContexts } from "./runtime.js";
 import { Supply } from "./supply.js";
 import { type Kind, kindBoolean, kindNever, kindSlice, kindString,
     kindCallable, kindUInt32, kindUInt64, kindUInt8, kindFloat16, kindBFloat16, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";

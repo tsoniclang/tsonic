@@ -39,6 +39,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | base/order/circles | `Circles`: the groups of nodes of a graph that reach each other | what a node or an edge means |
 | base/order/graph | `Graph`: edges between numbered nodes, and `spread`, which marks everything that marked nodes reach. The backends use it. | what a node or a mark means |
 | base/identity/pair-index | One row per ordered pair holds the two keys, the value and a link. Search directly until the ninth row is added. From the first growth on, bucket heads point to the newest row and links run backwards. Rebuild the links when the bucket count doubles. Removing the last row restores the previous head. Positions and values survive growth and removal of a suffix. | interpreting a key |
+| base/identity/bit-index | One entry for each 64-bit pattern within a domain, found by its two halves | What the pattern means |
 | base/text/text-index | Spelling interning and reverse lookup | case or Unicode normalization |
 | base/text/scalar-rows | finding a character in a table of characters that is a text with rows of one width | what a table says |
 | base/text/text-order | Compare two texts by the numbers of their characters. Every order that a caller sees uses it: that of module keys and that of wanted names | an order for people |
@@ -203,6 +204,7 @@ After a syntax error, resume at a declaration start outside the braces of the fa
 | names/declarations/captures | Ordered uses through intervening arrows and lexical receivers | deciding copy, borrow or escape |
 | names/bindings/arguments | The bounds and the default of a type parameter, how many arguments a use writes, and how many it needs | forming a type |
 | names/bindings/inputs | Bind type parameters, static inputs, origin names and wildcard sites | evaluating an extent |
+| names/bindings/selectors | A function name with the types of its inputs as written, without blanks, for a selector in a statement about native code | Which overload a call takes |
 | names/modules/resolution | The answers of the resolver for each occurrence, and the expression inside its parentheses | finding them |
 | names/resolution/resolve-names | Walk occurrences in source order and record type and value answers | skipping unreachable code |
 | names/resolution/type-order | Iterative dependency order for aliases, constraints and default types, with their circles, and which names leave arguments out | rejecting a recursive function |
@@ -394,6 +396,7 @@ module forms requires it on both sides.
 | signatures/relations/growth | Classes and interfaces that need themselves with a larger type argument each time | functions, whose instances have a limit of their own |
 | signatures/types/capabilities | Declared capabilities, plain storage, copy, drop and finish eligibility | computing cleanup |
 | signatures/contracts/contracts | Claims, groups and bound entailment | implicit structural opt-in |
+| signatures/contracts/scalar-calls | The proved winner for each choice of a finite parameter, by call and open signature ([coverage](details/05-numeric-bounds.md#coverage-of-an-open-call)) | Finding the winner |
 | signatures/inputs/numeric-bounds | Before forming layouts, find numeric bounds and Plain requirements and mark these parameters as having no loans | reporting a union that is no such bound |
 | signatures/contracts/applications | Validate applications under the required claims and thread bounds | collecting claims or selecting an overload |
 | signatures/contracts/interfaces | Required and supplied member pairs, receiver convention, inputs and result after substitution | overload selection at a call |

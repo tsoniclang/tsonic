@@ -964,6 +964,11 @@ A reader can also describe a class for the types that the library names, as one 
 | signatures/descriptions/callbacks | which functions a library gets through an input or its result, and whether the statement about their calls permits it | the calls inside of the program |
 | signatures/relations/places | the parts of a result in the order of its declaration, with a number for each input of a function | statements |
 | signatures/inputs/supply | whether the inputs of an external operation can give every loan of its result, for a declaration and an application | bodies: verify checks those |
+| signatures/inputs/bounded | The signature of an operation with a fresh or receiver region | Where the token is used |
+| signatures/relations/providers | The native declaration that each source contract binds, and the comparison of the two | Choosing the provider for a target |
+| program/assembly/requests | Each statement of `attr` with its declaration, member or parameter, once | What a statement means |
+| program/assembly/native | The native statements of the source as contracts | Reading a platform library |
+| program/assembly/native-evidence | Statements written in source, as the same typed evidence that a platform reader gives | Whether the evidence suffices |
 
 `signatures/inputs/external` makes the contract of an operation and does not know who stated a fact. `source/external` holds the finished contract. Group the timing of calls, and the device, runtime and result callback facts of an operation before constructing its one contract. Carry the platform class facts together into the class form.
 

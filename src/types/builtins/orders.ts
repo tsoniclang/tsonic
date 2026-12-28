@@ -71,7 +71,7 @@ export function permitsStore(order: Order): boolean {
 
 export function permitsUpdate(order: Order): boolean { return order.code <= sequential.code; }
 
-export function permits(operation: BuiltIn, order: Order): boolean {
+function permits(operation: BuiltIn, order: Order): boolean {
     if (operation.same(builtLoad)) return permitsLoad(order);
     if (operation.same(builtStore)) return permitsStore(order);
     return atomicValues(operation) !== null && permitsUpdate(order);
@@ -85,6 +85,18 @@ export function mismatch(success: MemoryOrder): MemoryOrder {
 
 export function permitsFailure(success: MemoryOrder, failure: MemoryOrder): boolean {
     return permitsUpdate(success) && permitsLoad(failure) && failure.code <= mismatch(success).code;
+}
+
+// Part 26 §6. Return a static argument offset, never a runtime input.
+// An absent success is awaiting evaluation. An open parameter is checked
+// on substitution. Neither hides a known invalid failure order.
+export function badOrder(operation: BuiltIn, success: OrderArgument | null, failure: OrderArgument | null): uint32 | null {
+    if (is<MemoryOrder>(success) && !permits(operation, success)) return 0;
+    if (failure === null) return null;
+    if (!operation.same(builtCompareExchange)) return 1;
+    if (!is<MemoryOrder>(failure)) return null;
+    const allowed = is<MemoryOrder>(success) ? permitsFailure(success, failure) : permitsLoad(failure);
+    return allowed ? null : 1;
 }
 
 export function selectOrders(operation: BuiltIn, success: OrderArgument, failure: OrderArgument | null): OrderChoice {

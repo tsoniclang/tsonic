@@ -13,7 +13,7 @@ import { explicitExports } from "../names/modules/stars.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import { Evidence } from "../program/assembly/native-evidence.js";
-import { systemContract } from "../signatures/inputs/runtime.js";
+import { systemContract } from "../source/external.js";
 import { Item, ItemPlace, itemWhole } from "../source/items.js";
 import type { Span } from "../source/span.js";
 import { RuntimeRole } from "../source/facts.js";

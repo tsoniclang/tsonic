@@ -4,7 +4,7 @@ import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { is, type mut, type uint32 } from "../../platform/core.js";
 import type { BuiltIn } from "../../types/builtins/operations.js";
-import { type OrderArgument, type OrderChoice, MemoryOrder, permits, permitsFailure, selectOrders, sequential } from "../../types/builtins/orders.js";
+import { type OrderArgument, type OrderChoice, MemoryOrder, badOrder, selectOrders, sequential } from "../../types/builtins/orders.js";
 import { kindUInt8 } from "../../types/domains/domains.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { Context } from "../context/context.js";
@@ -49,26 +49,20 @@ export function orders(context: mut<Context>, rows: mut<TypedRows>, operation: B
     const count = extra.count();
     if (count === 0) return selectOrders(operation, sequential, null);
     const first = extra.at(count - 1);
-    // The evaluation pass discards this entire body. Validate the pair together when both are known.
-    for (let i: uint32 = 0; i < count; i += 1) {
-        if (rows.known.open(rows.expressions, extra.at(i))) {
-            rows.awaiting = true;
-            return selectOrders(operation, sequential, null);
-        }
-    }
-    const success = checked(context, rows, first, reports);
-    if (success === null) return null;
-    if (is<MemoryOrder>(success) && !permits(operation, success)) {
-        reports.report(Finding.plain(issueORDER01, context.bindings.syntax().span(rows.expressions.at(first).node), null));
-        return null;
-    }
-    if (count === 1) return selectOrders(operation, success, null);
     const second = extra.at(0);
-    const failure = checked(context, rows, second, reports);
-    if (failure === null) return null;
-    if (is<MemoryOrder>(failure) && !permitsFailure(is<MemoryOrder>(success) ? success : sequential, failure)) {
-        reports.report(Finding.plain(issueORDER01, context.bindings.syntax().span(rows.expressions.at(second).node), null));
+    const awaitingSuccess = rows.known.open(rows.expressions, first);
+    const awaitingFailure = count > 1 && rows.known.open(rows.expressions, second);
+    if (awaitingSuccess || awaitingFailure) rows.awaiting = true;
+    const success = awaitingSuccess ? null : checked(context, rows, first, reports);
+    if (!awaitingSuccess && success === null) return null;
+    const failure = count === 1 || awaitingFailure ? null : checked(context, rows, second, reports);
+    if (count > 1 && !awaitingFailure && failure === null) return null;
+    const invalid = badOrder(operation, success, failure);
+    if (invalid !== null) {
+        const row = rows.expressions.at(invalid === 0 ? first : second);
+        reports.report(Finding.plain(issueORDER01, context.bindings.syntax().span(row.node), null));
         return null;
     }
-    return selectOrders(operation, success, failure);
+    // A body awaiting evaluation is discarded and rebuilt with the real arguments.
+    return selectOrders(operation, success ?? sequential, failure);
 }

@@ -18,15 +18,19 @@ import { familyList, familyMap, familyText } from "../../types/builtins/operatio
 import { hasEntries } from "../../types/domains/domains.js";
 import { compareExternal, type Fault, PlainSubject, platformPower } from "../../types/domains/operators.js";
 import type { Account } from "../state/account.js";
-import { Captures, Discarding, Draining, Elements, Selected, Steps } from "../state/activity.js";
+import { Captures, Growth, Discarding, Draining, Elements, Selected, Steps } from "../state/activity.js";
 import { build, outside } from "../operations/build.js";
-import { call, neededByCall, request } from "./call.js";
+import { call, grow, neededByCall, request } from "./call.js";
 import { compute } from "../operations/compute.js";
 import { control, deliver, fail } from "./control.js";
 import { codeOf } from "../state/frame.js";
-import { ListCall } from "../operations/lists.js";
+import { Atomic, type MachineOp, Interior, ListAction, MachineTarget, ReplaceValue, SliceAction, Storage } from "../../core/operations/machine.js";
+import { atomic } from "../operations/atomics.js";
+import { interior } from "../operations/interior.js";
+import { storage } from "../operations/storage.js";
+import { ListCall, memberAction } from "../operations/lists.js";
 import { TextCall } from "../operations/texts.js";
-import { otherMember } from "../state/location.js";
+import { Instruction, otherMember } from "../state/location.js";
 import type { Machine } from "../state/machine.js";
 import { MapCall } from "../operations/maps.js";
 import { NeededConstant, type NeededInstance, type Outcome, Prohibited, Refused } from "../state/outcome.js";
@@ -113,6 +117,24 @@ function simple(machine: mut<Machine>, source: Source, account: mut<Account>, co
     throw new Error("Unexpected operation");
 }
 
+function list(machine: mut<Machine>, source: Source, account: mut<Account>, site: Instruction, action: ListAction | SliceAction): void {
+    const result = new ListCall(source, site, action).run(machine, source, account);
+    if (is<Growth>(result)) grow(machine, source, account, result);
+    else if (result !== null) fail(machine, source, account, site.id, result);
+}
+
+function instruction(machine: mut<Machine>, source: Source, account: mut<Account>, site: Instruction, op: MachineOp): Outcome | null {
+    if (is<Storage>(op)) return storage(machine, source, account, site, op.action);
+    if (is<Interior>(op)) return interior(machine, source, account, site, op.action);
+    if (is<Atomic>(op)) return atomic(machine, source, account, site, op);
+    if (is<ListAction>(op) || is<SliceAction>(op)) list(machine, source, account, site, op);
+    else if (is<ReplaceValue>(op)) {
+        replace(machine, source, account, site.code, site.call);
+        machine.advance(source);
+    } else return call(machine, source, account, site.code, site.call);
+    return null;
+}
+
 function operate(machine: mut<Machine>, source: Source, account: mut<Account>, id: OperationId): Outcome | null {
     const code = codeOf(source, machine.frame().code);
     const operation = code.body.rows.operations.at(id).operation;
@@ -122,6 +144,10 @@ function operate(machine: mut<Machine>, source: Source, account: mut<Account>, i
     if (!account.takeSteps(1)) return null;
     if (is<Call>(operation)) {
         const target = operation.target;
+        if (is<MachineTarget>(target)) {
+            const site = new Instruction(code, id, operation, target.type);
+            return instruction(machine, source, account, site, target.operation);
+        }
         if (!is<BuiltInTarget>(target)) return call(machine, source, account, code, operation);
         const family = target.operation.family;
         if (family.same(familyText)) {
@@ -141,8 +167,8 @@ function operate(machine: mut<Machine>, source: Source, account: mut<Account>, i
             return null;
         }
         if (!family.same(familyList)) return call(machine, source, account, code, operation);
-        const fault = new ListCall(source, code, operation, target, id).run(machine, source, account);
-        if (fault !== null) fail(machine, source, account, id, fault);
+        const site = new Instruction(code, id, operation, target.type);
+        list(machine, source, account, site, memberAction(target.operation));
         return null;
     }
     if (is<Scope>(operation) || is<Choose>(operation) || is<Loop>(operation) || is<Protect>(operation)
