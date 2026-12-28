@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 // Hooks belong to the program entry. A library host running its own loop
 // receives failures directly and never inherits another thread's hooks.
 use crate::{Failure, Text};

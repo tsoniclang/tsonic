@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 // Storage exhaustion is terminal. Check even zero-sized elements and native lists.
 #[inline]
 pub fn count(length: usize) -> u32 {

@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 // The pool never holds a pointer to a local task. Each job owns the sender
 // of a single result, and each loop has its own wake tokens.
 use crate::{Failure, Text, turns::Loop};

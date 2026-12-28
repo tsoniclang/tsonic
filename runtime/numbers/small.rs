@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 // Round magnitude * 2^power once. Width is the number of stored fraction bits.
 fn encode(sign: u16, magnitude: u64, power: i32, width: u32) -> u16 {
     if magnitude == 0 { return sign; }

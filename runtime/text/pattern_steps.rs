@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 // Translation of an already checked pattern. Grammar diagnostics belong to
 // the shared reader. All jump distances are relative to their own word.
 pub(crate) const END: i32 = -1;

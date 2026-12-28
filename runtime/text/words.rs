@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use crate::{Text, list, needle::Needle};
 use std::cmp::Ordering;
 

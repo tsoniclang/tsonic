@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use crate::{Failure, times::Schedule, turns::Loop};
 use std::cell::{Cell, RefCell};
 use std::future::Future;

@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 // The staged crate supplies the shared reader. Only its success authorizes
 // translation, including the cases rejected by a host's own expression API.
 use crate::{Failure, Text, pattern::RegExp};

@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use crate::{Failure, Text, fault, list, needle::Needle};
 
 // Only this module constructs positions. The offset is a UTF-8 boundary in

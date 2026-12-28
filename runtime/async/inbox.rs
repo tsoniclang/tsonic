@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 // A waker carries only a number and the mailbox of the originating loop.
 // No pointer to a thread-local frame crosses a thread boundary.
 use crate::poller::{Kernel, Poller};

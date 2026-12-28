@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 // Only the loop holds a strong reference to a registration. Removing a
 // deadline never destroys the handler while a table borrow is live.
 use crate::Failure;

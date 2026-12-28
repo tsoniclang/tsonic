@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use std::cell::Cell;
 use std::sync::atomic::{AtomicUsize, Ordering::{Acquire, Relaxed, Release}, fence};
 

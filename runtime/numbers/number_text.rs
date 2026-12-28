@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use crate::{BF16, F16, Text};
 use std::cmp::Ordering;
 use std::fmt::{self, Write};

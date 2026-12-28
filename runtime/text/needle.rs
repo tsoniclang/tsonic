@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 // Stable Rust accepts char and &str in str methods but does not expose
 // their Pattern bound. Keep the two implementations local to the runtime.
 use crate::Text;

@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use crate::{Failure, Position, Text, fault, list, pattern_search, pattern_steps, position};
 use std::ops::Range;
 use std::sync::Arc;

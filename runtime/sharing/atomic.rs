@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use std::sync::atomic::{self, Ordering::SeqCst};
 
 pub trait Scalar: Sized {

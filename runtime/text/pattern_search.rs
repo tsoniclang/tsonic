@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use crate::pattern_steps::*;
 use std::ops::Range;
 

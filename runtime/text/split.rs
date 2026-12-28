@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use crate::{Failure, Text, fault, list, needle::Needle};
 
 pub fn split(text: &Text, separator: impl Needle, site: &'static str) -> Result<Vec<Text>, Failure> {
