@@ -2,7 +2,7 @@ import { attr, native } from "lang:attributes";
 import { Copy, ThreadBound } from "lang:capabilities";
 import { File as NativeFile, Endpoint as NativeEndpoint, Lease as NativeLease,
     adopt as takeFile, acquire as hold, file as heldFile, descriptor as numberOf,
-    standard as stream, close as retire, read as receive, write as send } from "./io.js";
+    standard as stream, close as retire, read as receive, write as send } from "./native/io.js";
 
 // Only the provider creates a handle. Endpoint identity includes the
 // registration generation. A lease pins its file past endpoint closure.

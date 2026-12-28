@@ -1,4 +1,4 @@
-import { reserveProcess, reserveThread, reserveExecutor } from "./loop.js";
+import { reserveProcess, reserveThread, reserveExecutor } from "./native/loop.js";
 import { attr, native } from "lang:attributes";
 import { once } from "lang:ownership";
 import { Send, Sync, ThreadBound } from "lang:capabilities";

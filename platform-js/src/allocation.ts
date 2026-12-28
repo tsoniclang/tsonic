@@ -1,10 +1,11 @@
+import { Allocation as HostAllocation } from "./native/allocation.js";
 import { attr, native } from "lang:attributes";
 import { Copy, Send, Sync } from "lang:capabilities";
 import { Unsafe } from "lang:unsafe";
 
 // A single allocation. Neither take nor release calls a user destructor.
 // Return each owner to ets. Copies of this handle carry no second owner.
-attr(native({ category: "handle", identity: true, types: [{ takes: "any", storage: "stored" }, { takes: "any", storage: "stored" }] }), {
+attr(native({ binds: HostAllocation, category: "handle", identity: true, types: [{ takes: "any", storage: "stored" }, { takes: "any", storage: "stored" }] }), {
     constructor: native({ thread: "any", fails: true, reenters: false,
         requires: { text: "Arrange one take followed by one release. Keep both owners independently valid." } }),
     header: native({ thread: "any", fails: false, reenters: false,

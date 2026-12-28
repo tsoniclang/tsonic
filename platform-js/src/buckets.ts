@@ -1,5 +1,5 @@
 import { attr, native } from "lang:attributes";
-import { KeyIndex as EngineIndex } from "./buckets.js";
+import { KeyIndex as EngineIndex } from "./native/buckets.js";
 
 // Empty on construction. The JS provider uses Map<K, number>. A missing
 // lookup returns null. No iterator, payload release or table order here.
