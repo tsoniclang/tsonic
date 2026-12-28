@@ -69,3 +69,43 @@ Joint cases cover mutation after construction and after reading, nested
 negative ranges, reversed bounds, an empty stream, a stream outliving
 its original owner, media type normalization, UTF-8, repeated fields,
 replacement order, copying and multipart iteration over a snapshot.
+
+## 3. Agents and reuse
+
+A default request and `globalAgent()` on one executor share one
+`Manager` in `common:network/agent`. Use `platform:loop.slot`. An
+explicit agent has a separate manager. Validate options in the node
+provider. The global policy enables keep-alive, a one second initial
+delay and a five second idle timeout. The explicit default has neither
+keep-alive nor an idle timeout. Honor the agent's total, per-origin and
+free limits and its selection order. Use the shared Pool in LLD-network
+§7. Fetch uses that module's separate fetch pool. No provider stores
+descriptors in a second idle list.
+
+Each lease reserves one place before opening a connection. Count both
+opening and established connections against the active limits. Wait on
+the manager's shared waiters when full. Give a reservation a nonzero
+identity that is never reused. Refuse exhaustion. Checkout by the
+length-delimited host and port key. On a miss evict enough idle entries
+for the active count. Attach the connection to its reservation before
+waiting for connect. Release that same reservation on failure or
+cancellation. Record option changes made while connecting and apply
+them to the connected socket.
+
+On release take the reservation once. Wake waiters even on failure.
+Return the connection only after a reusable exchange under keep-alive.
+Make room for the remaining active count before returning a connection.
+Leave an upgraded connection with its new owner. Otherwise abort it.
+
+Destroy detaches the active list under a lock. Outside the lock clear
+idle entries, abort each detached connection including pending connects
+and wake the waiters. Complete cleanup even when one close fails. A
+late release sees no matching identity. It cannot repopulate the idle
+pool, close a replacement or change a new reservation. A new request
+may use the same agent. Do not hold a guard over suspension, pool
+operations, closing a connection or waking waiters.
+
+Joint cases cover shared and private agents, per-key blocking,
+cross-key eviction, FIFO and LIFO, expiring idle entries, destruction
+during connect, a late release after destruction, a failed checkout,
+a closed peer, handoff on upgrade and cancellation while waiting.
