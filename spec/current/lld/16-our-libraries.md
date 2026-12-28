@@ -147,7 +147,10 @@ A target may refuse a requested runtime role for which it has no safe implementa
 | `failure.claim` | [Mark a report offered](14-descriptions.md#offering-a-failure) under exclusive access. Only the first claim succeeds. |
 | `failure.detail` | Read the [optional host detail](14-descriptions.md#reading-failure-detail) of an error without consuming or altering it. |
 | `failure.host` | Construct and raise the original checked failure with optional detail under [part 14](14-descriptions.md#constructing-a-failure). |
-| `task.spawn` | Own a Sendable input and a worker function taking that owned input and returning a Sendable result. Deliver the result as a task. Apply the foreign invocation proof of part 14 and the cancellation and late outcome rules of part 9. |
+| `thread.handle` | One externally released, transferable, unshared owner with one `Sendable` result parameter and no public constructor. |
+| `thread.spawn` | Take one owned `once<() => T> & Sendable` job at input zero. Start a dedicated thread and return its `thread.handle` of T. On a refused start release the unstarted job and fail synchronously. |
+| `thread.join` | Consume the receiver, with no arguments. Wait for completion and return T or raise the original worker failure. Dropping the handle without joining detaches the worker. Settle an unclaimed result exactly once. |
+| `task.spawn` | Take the same job as `thread.spawn` into the executor pool and deliver `Task<T>`. Account for start, delivery and close failure under part 9. |
 | `process.slot` | Share one owner per closed type across the process under [process storage](#process-storage). Require both transfer bounds. |
 | `loop.slot`, `loop.idle` | Get one shared owner per executor and closed nominal state type or read cumulative idle nanoseconds as int64. Slot runs the owned zero-argument factory synchronously only on first use. Reject recursive initialization, clear a failed attempt and retire the stored owner at shutdown. Require `callsThroughResult: "none"` under part 14. Keep the ordinary checks on the factory. |
 | `io.endpoint` | Opaque endpoint type. Keep one registration identity for each endpoint on its executor. A shared service uses that owner and short leases. Retire before reuse and finish only after quiescence. |
@@ -162,6 +165,14 @@ A target may refuse a requested runtime role for which it has no safe implementa
 | `gpu.at`, `gpu.launch` | [Part 25](25-kernels.md) owns the position value and the one launch operation. The writer derives kernel specialization, encoding, submission and first-error recording. No separate source keys for these steps. |
 | `target.linux` | A zero-input, non-failing, non-reentrant Boolean query available on any thread. [Part 13](13-modules.md#7-collecting) selects the system. A spelling without the role has no implied behavior. |
 | `simd.Packed`, `simd.pack`, `simd.lanes`, `simd.load`, `simd.store`, `simd.gather` | The packed type and its five bridges under part 29. Check the vector element type, fixed extent and mask representation. Preserve snapshot semantics, caller proofs and the prescribed test instrumentation. |
+
+For both start operations require the [foreign invocation contract](14-descriptions.md#9-use-of-the-answer)
+on the sole input. It is retained, accepts native calls during or later
+on a foreign thread and permits neither repetition nor overlap. Both
+starts and join can fail and run on any caller thread without reentry
+or an unsafe precondition. T can be `void`. The worker completes cleanup
+before publishing success or failure. Never retry a possibly started job.
+Refuse reached unsupported handoffs at selection.
 
 #### Process storage
 
