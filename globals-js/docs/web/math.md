@@ -54,14 +54,17 @@ functions. See [target differences](../differences.md) for examples.
 
 **Ownership and errors.** All inputs and results are scalar numbers or a
 `Slice<float64>` of immediate scalars for the duration of the call. Nothing is
-retained. No Math function fails and none calls program code. `random` has no
-reproducibility guarantee.
+retained by the implementation. `random` has no reproducibility guarantee.
 
-**JavaScript implementation.** `math.mjs` supplies the native functions. Constants are evaluated by Tsonic. `math.rules.json` keeps `fails: false`,
-`reenters: false`, `thread: program`, `requires: nothing`, and no input
-retention; each rest form has one read-slice input that the bridge never
-stores. The bridge uses bounded calls for long inputs so a list can exceed
-the engine’s argument limit.
+**JavaScript implementation.** Constants, int32 multiplication and
+rounding through float32 use ordinary Tsonic. Import the scalar
+functions of JavaScript Math through `./math/operations.js`. Check
+the count of leading zeros is integral and in 0 through 32. Never
+declare a host call infallible or nonreentrant. The reader copies just
+the selected slice for min, max and hypot. Pass bounded groups to the
+host to avoid its argument limit. Keep empty-list results, signed
+zero, infinities and NaN. Check large lists, subranges, special values
+and 32-bit rounding.
 
 **Language dependencies.** Static readonly constants require constant
 initializers and are supported. Rest parameters accept zero or more numbers.
@@ -102,4 +105,4 @@ overflow, signed zero.
 - `contract/cases/math/min-max-rest.out`, `contract/cases/math/min-max-rest.ts`
 - `contract/cases/math/operations.out`, `contract/cases/math/operations.ts`
 - `contract/cases/math/roots-and-rounding.out`, `contract/cases/math/roots-and-rounding.ts`
-- `src/math.mjs`, `src/math.rules.json`, `src/math.ts`
+- `src/math/operations.js`, `src/math/operations.d.ts`, `src/math.ts`

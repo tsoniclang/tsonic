@@ -24,9 +24,12 @@ after end. The platform fields and subclass protocol stay private.
 
 ### JavaScript implementation
 
-`src/string_decoder.ts` uses the native decoder in the bare string_decoder
-module. Where the reader omits an overload, `src/string_decoder.mjs` and
-`src/string_decoder.rules.json` provide just the typed operation.
+`src/string_decoder.ts` owns one `common:buffer.NativeDecoder` per
+instance. Normalize names in `src/buffer/encoding.ts`. Empty means
+UTF-8. Pass each borrowed range and a final flag to read. Keep pending
+bytes between calls. End without data passes an empty range. Flush
+the remaining bytes once and allow reuse. No host import or extra
+copy at a JavaScript boundary.
 
 ### Cases
 
@@ -37,4 +40,4 @@ unknown encoding. Compare against the native decoder.
 ### Files of string_decoder
 
 - `contract/cases/string_decoder/partial.out`, `contract/cases/string_decoder/partial.ts`
-- `src/string_decoder.mjs`, `src/string_decoder.rules.json`, `src/string_decoder.ts`
+- `src/string_decoder.ts`

@@ -47,15 +47,13 @@ without start print the platform warning on the error output. `group` and
 writes a text value in compact text form. Output is line-buffered by the
 platform.
 
-**Ownership and errors.** Methods read strings, slices of strings and boolean values.
-They retain no text, call no program callback and fail only if the platform
-output write fails, reported as a platform error. Console label state belongs
-to the platform console and ends with the process.
-
-**JavaScript implementation.** `console.mjs` calls the platform `console` and its
-standard output and error sink. `console.rules.json` states thread program, no
-input retention, non-reentrant, non-failing except output errors, and no
-callback inputs. Counters, timers and groups live in the platform console.
+**Ownership and errors.** Join input parts in Tsonic. The only host
+entry in `./console/output.js` returns the current console. Call its
+methods with that receiver. Preserve omitted arguments, including an
+empty group and the default count label. Counters, timers, groups and
+the two sinks stay on that object. Read the interface from the ordinary
+declaration. A host getter or call can fail or reenter. No callback or
+borrowed slice crosses this boundary.
 
 **Omissions.** `console.table` needs reflection over arbitrary object shapes
 and is omitted. `console.clear` has no terminal-independent platform operation.
@@ -73,4 +71,4 @@ default and named timers and the trace prefix with and without a message.
 - `contract/cases/console/lines.out`, `contract/cases/console/lines.ts`
 - `contract/cases/console/operations.err`, `contract/cases/console/operations.out`, `contract/cases/console/operations.ts`
 - `contract/cases/console/timing.out`, `contract/cases/console/timing.ts`
-- `src/console.mjs`, `src/console.rules.json`, `src/console.ts`
+- `src/console/output.js`, `src/console/output.d.ts`, `src/console.ts`

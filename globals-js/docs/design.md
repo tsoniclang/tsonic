@@ -28,7 +28,7 @@ Use the JavaScript reader. Allow failure and reentry on the program thread. Own 
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | values | number | Numeric parsing and predicates | — | `src` | `src/number.ts` | `docs/web/number.md` | `contract/cases/number` |
 | values | base64 | Latin-1 and Base64 conversion | — | `src` | `src/base64.ts` | `docs/web/base64.md` | `contract/cases/base64` |
-| values | math | Numeric constants and operations | number | `src` | `src/math.ts` | `docs/web/math.md` | `contract/cases/math` |
+| values | math | Numeric constants and operations | number | `src`, `src/math` | `src/math.ts` | `docs/web/math.md` | `contract/cases/math` |
 | values | uri | URI and component encoding, decoding and legacy escapes | — | `src`, `src/uri` | `src/uri.ts` | `docs/web/uri.md` | `contract/cases/uri` |
 | values | clone | Copy of a copyable value | — | `src` | `src/clone.ts` | `docs/web/clone.md` | `contract/cases/clone` |
 | values | text | UTF-8 encoding and incremental decoding | — | `src`, `src/text` | `src/text.ts` | `docs/web/text.md` | `contract/cases/text` |
@@ -40,7 +40,7 @@ Use the JavaScript reader. Allow failure and reentry on the program thread. Own 
 | delivery | abort | Cancellation signals, reasons and timeouts | subscriptions | `src`, `src/abort` | `src/abort.ts` | `docs/web/abort.md` | `contract/cases/abort` |
 | delivery | events | Event registration and dispatch | abort, performance, subscriptions | `src` | `src/events.ts` | `docs/web/events.md` | `contract/cases/events` |
 | delivery | timers | Timers and microtasks | subscriptions | `src`, `src/timers` | `src/timers.ts` | `docs/web/timers.md` | `contract/cases/timers` |
-| services | console | Console output and groups | — | `src` | `src/console.ts` | `docs/web/console.md` | `contract/cases/console` |
+| services | console | Console output and groups | — | `src`, `src/console` | `src/console.ts` | `docs/web/console.md` | `contract/cases/console` |
 | services | streams | Byte stream controllers, readers, writers and transforms | abort, subscriptions | `src`, `src/streams` | `src/streams.ts` | `docs/web/streams.md` | `contract/cases/streams` |
 | services | websocket | WebSocket messages and closing handshake | subscriptions | `src`, `src/websocket` | `src/websocket.ts` | `docs/web/websocket.md` | `contract/cases/websocket` |
 | services | fetch | Requests, responses, bodies, headers and form data | abort, streams, subscriptions, text, url | `src`, `src/fetch` | `src/fetch.ts` | `docs/web/fetch.md` | `contract/cases/fetch` |
