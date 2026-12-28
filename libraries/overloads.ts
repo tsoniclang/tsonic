@@ -11,13 +11,17 @@ export class Overload {
     readonly text: string;
     // The types of the inputs, which tell overloads apart.
     readonly form: string;
+    readonly result: string;
+    readonly numeric: boolean;
     readonly conversions: string[];
     // For each input whether it is changed.
     readonly changes: boolean[];
 
-    constructor(text: string, form: string, conversions: owned<string[]>, changes: owned<boolean[]>) {
+    constructor(text: string, form: string, result: string, numeric: boolean, conversions: owned<string[]>, changes: owned<boolean[]>) {
         this.text = text;
         this.form = form;
+        this.numeric = numeric;
+        this.result = result;
         this.conversions = move(conversions);
         this.changes = move(changes);
     }
@@ -131,7 +135,7 @@ function overload(row: DocFunction, number: string, call: CallForm, count: uint3
         end = form.text;
         conversions.add(form.conversion);
     } else conversions.add("");
-    return new Overload(`(${words.join(", ")}): ${end}`, forms.join(", "), move(conversions), move(changes));
+    return new Overload(`(${words.join(", ")}): ${end}`, forms.join(", "), end, number !== "", move(conversions), move(changes));
 }
 
 // The functions in Tsonic for a function of Mojo.

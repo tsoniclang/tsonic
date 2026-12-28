@@ -25,16 +25,19 @@ import { runtime } from "../libraries/tool";
 
 const code = "MOJO_LINK";
 
-function supply(options: mut<MojoOptions>, row: NativeLink): void {
-    linkFunction(options, row.id, row.module, row.owner, row.name);
+function supply(options: mut<MojoOptions>, row: NativeLink, id: string): void {
+    linkFunction(options, id, row.module, row.owner, row.name);
     for (const conversion of row.conversions) linkValue(options, conversion);
     for (const callback of row.callbacks) linkCallback(options, callback.input, callback.module, callback.trait);
     linkNeeds(options, row.raises, row.looped, row.state);
 }
 
-export function supplied(options: mut<MojoOptions>, reader: Reader): void {
+export function supplied(options: mut<MojoOptions>, reader: Reader, modules: Map<string, string[]>): void {
     for (const row of reader.handles) linkClass(options, row.id, row.module, row.name);
-    for (const row of reader.links) supply(options, row);
+    for (const row of reader.links) {
+        supply(options, row, row.id);
+        if (modules.has(row.id)) for (const id of modules[row.id]) supply(options, row, id);
+    }
 }
 
 export function link(program: Program, order: OutputOrder, plan: Plan, options: mut<MojoOptions>, output: mut<Output>): string[] {
@@ -52,7 +55,7 @@ export function link(program: Program, order: OutputOrder, plan: Plan, options: 
             files.type(new ExternalType(program, layout.form.external, layout), plan, options, output, at);
         } else if (is<Id<ExternalKey>>(key)) {
             const external = program.external(key);
-            if (external.rules.effects.runtime !== null) continue;
+            if (external.rules.effects.runtime !== null || external.rules.effects.foreignModule !== null) continue;
             const foreign = external.rules.effects.foreign;
             if (foreign !== null) {
                 // The build line targets the current CPU. One verified real path can supply several symbols.
@@ -209,7 +212,7 @@ class Natives {
     }
 
     supply(this: mut<Natives>, found: NativeLink, position: uint32, options: mut<MojoOptions>): void {
-        if (this.known.add(found.id)) supply(options, found);
+        if (this.known.add(found.id)) supply(options, found, found.id);
         for (const requirement of found.required) {
             let path = createList<uint32>();
             for (const index of requirement.path) appendRow(path, index);

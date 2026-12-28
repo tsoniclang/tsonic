@@ -283,6 +283,16 @@ function nativeType(program: Program, external: NativeOwner | null, type: TypeId
     return inside === "" || size === null ? "" : around("Array", concat(concat(inside, ", "), decimal(size)));
 }
 
+// Libraries §17. Reuse the same structural projection as a native file.
+// Nominal types only match a handle of the installed defining module.
+export function moduleValue(program: Program, type: TypeId): string {
+    if (foreignClassName(program, type) !== null) {
+        const layout = program.classLayout(type);
+        return layout === null ? "" : layout.form.external ?? "";
+    }
+    return signatureType(program, null, type);
+}
+
 export function externalSites(program: Program): List<ExternalSite> {
     let result = createList<ExternalSite>();
     for (let position: uint32 = 0; position < program.externals(); position += 1) {

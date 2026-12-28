@@ -4,24 +4,26 @@
 import { Answer, OmittedInput } from "@command/project/answer";
 import { Question } from "@command/project/question";
 import { DescribedFunction, DescribedHandle, DescribedModule, DescribedOmission, Descriptions, NotFound, Reader } from "../libraries/describe";
-import { Installation } from "../libraries/find";
 import { requirements } from "../libraries/requirements";
 import { has } from "../libraries/homes";
 import { pinned } from "../libraries/standard";
 import { version } from "../libraries/tool";
 
 // One environment has one version of each package, so a module is read once for all packages that import it.
-export function describe(reader: mut<Reader>, question: Question, answer: mut<Answer>): void {
+export function describe(reader: mut<Reader>, question: Question, answer: mut<Answer>): Descriptions | null {
     const installed = version(question.folder);
     if (installed !== pinned) {
         const reason = installed === "" ? `There is no Mojo here. This target needs ${pinned}.`
             : `This target needs Mojo ${pinned}, and ${installed} is installed.`;
         answer.refuse("MOJO_VERSION", `${reason} Run pixi add mojo==${pinned}. See https://tsonic.org/handbook/mojo/build/`);
-        return;
+        return null;
     }
-    const installation = new Installation(question.folder, reader.inputs);
-    const problem = requirements(question.libraries, installation, reader.inputs);
-    if (problem !== null) return answer.refuse("MOJO_DEPENDENCY", `Native requirements: https://tsonic.org/handbook/mojo/build/\n${problem}`);
+    let rows = new Descriptions(question.folder, reader.inputs);
+    const problem = requirements(question.libraries, rows.installation, reader.inputs);
+    if (problem !== null) {
+        answer.refuse("MOJO_DEPENDENCY", `Native requirements: https://tsonic.org/handbook/mojo/build/\n${problem}`);
+        return null;
+    }
     let specifiers: string[] = [];
     let names = new Map<string, string[]>();
     for (const use of question.uses) {
@@ -31,11 +33,10 @@ export function describe(reader: mut<Reader>, question: Question, answer: mut<An
         }
         for (const name of use.names) if (!has(names[use.specifier], name)) names[use.specifier].add(name);
     }
-    let rows = new Descriptions(question.folder);
     let instances = new Map<string, string>();
     let missing = new Map<string, string>();
     for (const specifier of specifiers) {
-        const found = rows.read(specifier, names[specifier], installation, reader);
+        const found = rows.read(specifier, names[specifier], reader);
         if (is<NotFound>(found)) {
             missing.set(specifier, found.reason);
             continue;
@@ -48,6 +49,7 @@ export function describe(reader: mut<Reader>, question: Question, answer: mut<An
         if (instances.has(specifier)) answer.found(row, instances[specifier], specifier);
         else answer.missing(row, missing[specifier]);
     }
+    return move(rows);
 }
 
 function module(row: DescribedModule, answer: mut<Answer>): void {

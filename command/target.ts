@@ -20,20 +20,22 @@ import { Refusal } from "@program/targets/refusal";
 import { emitSelected, MojoProject } from "../src/project/emission";
 import { OutputOrder, selectForOutput } from "../src/selection/exports";
 import { MojoOptions } from "../src/selection/options";
-import { PackageIdentity, Reader } from "../libraries/describe";
+import { Descriptions, PackageIdentity, Reader } from "../libraries/describe";
 import { input } from "../libraries/bytes";
 import { pinned } from "../libraries/standard";
 import { program, runtime } from "../libraries/tool";
 import { buildLine } from "./build";
 import { describe } from "./describe";
+import { moduleLinks } from "./modules";
 import { link, supplied } from "./links";
 import { manifestText } from "./manifest";
 import { readExports } from "@command/settings/exports";
 
 export class Mojo implements Target {
     private reader: Reader;
+    private descriptions: Descriptions | null;
 
-    constructor() { this.reader = new Reader(); }
+    constructor() { this.reader = new Reader(); this.descriptions = null; }
 
     name(): string { return "mojo"; }
     program(): string { return program(); }
@@ -52,9 +54,13 @@ export class Mojo implements Target {
         return installed(folder, application);
     }
 
-    describe(this: mut<Mojo>, question: Question, answer: mut<Answer>): void { describe(this.reader, question, answer); }
+    describe(this: mut<Mojo>, question: Question, answer: mut<Answer>): void { this.descriptions = describe(this.reader, question, answer); }
 
     emit(this: mut<Mojo>, program: Program, plan: Plan, output: mut<Output>): void {
+        let declarations = replace(this.descriptions, null);
+        if (declarations === null) return output.refuse("MOJO_LINK", "Missing Mojo installation for this program");
+        const modules = moduleLinks(program, declarations, this.reader, output);
+        if (output.refusals.count > 0) return;
         for (const path of this.reader.inputs) output.uses(path);
         let options = createOptions();
         options.test = plan.test;
@@ -63,7 +69,7 @@ export class Mojo implements Target {
         const selection = selectForOutput(program, options.entries, plan.failure, plan.executor);
         if (is<Refusal>(selection)) return output.refuse(selection.code, selection.message);
         const order = new OutputOrder(program, selection);
-        supplied(options, this.reader);
+        supplied(options, this.reader, modules);
         const archives = link(program, order, plan, options, output);
         if (output.refusals.count > 0) return;
         const emission = emitSelected(program, order, options, plan.failure, plan.executor);
