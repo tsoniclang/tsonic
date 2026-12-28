@@ -1,7 +1,7 @@
 import type { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { AggregateConstant, type Constant, type ConstantId, FilledConstant, PatternConstant, TextConstant } from "@core/storage/constant";
+import { AggregateConstant, type Constant, type ConstantId, FilledConstant, TextConstant } from "@core/storage/constant";
 import type { ModuleConstantKey } from "@core/storage/key";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { Cleanup } from "@core/storage/layout";
@@ -109,7 +109,7 @@ export class Bits {
         if (is<TextConstant>(row) && this.numbers.at(id.position) !== 0) return homeKept;
         if (is<AggregateConstant>(row)) return this.has(row.type) ? homeStatic : homeKept;
         if (is<FilledConstant>(row)) return this.has(row.type) ? homeStatic : homeKept;
-        return is<PatternConstant>(row) ? homeKept : homeInline;
+        return homeInline;
     }
 
     // By constant: not zero if the loop keeps it. A function that reads it needs the loop.

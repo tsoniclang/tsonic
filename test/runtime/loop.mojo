@@ -503,17 +503,18 @@ struct Traffic(Movable):
 
 @fieldwise_init
 struct Recorded(FinishedJob):
+    # Only the driving thread touches this queue and its log.
     var log: ArcPointer[Traffic]
     var number: Int
 
     def finish(deinit self, worker: Bool):
         if worker:
-            self.log.ptr()[].ran.append(self.number)
+            self.log.ptr().unsafe_mut_cast[True]()[].ran.append(self.number)
         else:
-            self.log.ptr()[].refused.append(self.number)
+            self.log.ptr().unsafe_mut_cast[True]()[].refused.append(self.number)
 
     def __deinit__(deinit self):
-        self.log.ptr()[].drops[self.number] += 1
+        self.log.ptr().unsafe_mut_cast[True]()[].drops[self.number] += 1
 
 
 def continuous(mut checks: Checks, depth: Int, *, refuse: Bool):

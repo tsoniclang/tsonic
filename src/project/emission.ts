@@ -5,7 +5,7 @@ import type { InstanceId } from "@core/storage/key";
 import type { ExecutorPlan } from "@program/targets/selection/executor";
 import type { FailurePlan } from "@program/targets/selection/failure";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
-import { ArgumentPart, DeliveryPart, FieldPart, type TypeContents, WeakPart } from "@program/types/type-contents";
+import { ArgumentPart, DeliveryPart, FieldPart, type TypeContents } from "@program/types/type-contents";
 import { scalar } from "../layout/union.js";
 import { raises } from "../layout/raising.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "@platform/core";
@@ -96,7 +96,7 @@ function parts(program: Program, contents: TypeContents, type: TypeId, row: mut<
     } else if (fields === null) {
         for (let at = contents.first(type); at !== 0; at = contents.next(at)) {
             const edge = contents.edge(at);
-            if (is<ArgumentPart | DeliveryPart | WeakPart | FieldPart>(edge.path)) appendRow(row.parts, textOfType(program, edge.type));
+            if (is<ArgumentPart | DeliveryPart | FieldPart>(edge.path)) appendRow(row.parts, textOfType(program, edge.type));
         }
     }
     const seen = program.interfaceLayout(type);

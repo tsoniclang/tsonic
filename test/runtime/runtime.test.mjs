@@ -16,7 +16,7 @@ test("an ordinary scalar cannot acquire interior write access", () => {
         "    var n: UInt32 = 42",
         "    _ = _lendstate(n)",
     ].join("\n") + "\n");
-    assert.throws(() => buildMojo(path, options), /no matching function in call to '_lendstate'/);
+    assert.throws(() => buildMojo(path, options), /invalid call to '_lendstate'.*'UInt32'.*'Atomic\[T\]'/);
 });
 
 test("a real exit 124 and expiry with identical output are distinct", () => {

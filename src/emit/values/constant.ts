@@ -1,7 +1,7 @@
 import { activeType } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { AbsentConstant, AggregateConstant, CallableConstant, type Constant, type ConstantId, FilledConstant, PatternConstant, ScalarConstant,
+import { AbsentConstant, AggregateConstant, CallableConstant, type Constant, type ConstantId, FilledConstant, ScalarConstant,
     TextConstant } from "@core/storage/constant";
 import type { Run } from "@core/storage/run";
 import { domainBFloat16, domainFloat16, domainFloat32, domainInt128, domainUInt128, NumericDomain } from "@names/declarations/standard";
@@ -15,9 +15,7 @@ import { packedInput } from "./packed.js";
 import { fieldAt, fieldName } from "../../layout/class.js";
 import { homeKept, homeStatic } from "../../layout/constant.js";
 import { loanForm } from "../../layout/loan.js";
-import { concat } from "../../platform/format.js";
-import { runtimeBfloatBits, runtimeHalfBits, runtimeChanged, runtimeInfinity32, runtimeInfinity64, runtimeLiteralpattern, runtimeNan32,
-    runtimeNan64 } from "../../runtime/catalog.js";
+import { runtimeBfloatBits, runtimeHalfBits, runtimeChanged, runtimeInfinity32, runtimeInfinity64, runtimeNan32, runtimeNan64 } from "../../runtime/catalog.js";
 import type { Binding } from "../../tree/binding.js";
 import { type Expression, Specialize } from "../../tree/expression.js";
 import { ConstantItem, FunctionItem } from "../../tree/item.js";
@@ -26,7 +24,7 @@ import { intrinsicInt128, intrinsicUInt128 } from "../../tree/intrinsic.js";
 import { operatorBitOr, operatorNegate, operatorShiftLeft } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import { Return, type Statement } from "../../tree/statement.js";
-import { type Parameter, Outcome, TextName, type Type } from "../../tree/type.js";
+import { type Parameter, Outcome, type Type } from "../../tree/type.js";
 import { newObject, requireLoanType, runtimeCall, runtimeCalls, whichConstructor } from "../adapters/apply.js";
 import { widenValue } from "./arm.js";
 import { plainFunction } from "../types/dispatch.js";
@@ -102,21 +100,6 @@ function scalar(link: mut<Link>, value: Scalar): ExpressionId {
     throw new Error("Expected a scalar constant");
 }
 
-// literalpattern["a+", "i"](), whose table is computed while the program is built.
-function literalPattern(link: mut<Link>, pattern: PatternConstant): ExpressionId {
-    const value = pattern.value;
-    const flags = concat(value.flags.ignoresCase ? "i" : "", concat(value.flags.everyLine ? "m" : "", value.flags.dotAll ? "s" : ""));
-    let types = new IdList<Type>();
-    const first = link.plain(new TextName(value.text));
-    types.append(first);
-    const second = link.plain(new TextName(flags));
-    types.append(second);
-    const run = link.tree.types.run(types);
-    const callee = link.runtime(runtimeLiteralpattern);
-    const special = link.tree.expressions.add(new Specialize(callee, run));
-    return invoke0(link.tree, special);
-}
-
 // A static operand has one spelling in the module. Taking its value still gives the reader its own copy.
 export function constantOperand(link: mut<Link>, program: Program, id: ConstantId): ExpressionId {
     const row = program.value(id);
@@ -139,7 +122,6 @@ export function constantValue(link: mut<Link>, program: Program, id: ConstantId)
         const number = link.names.callables.constant(id);
         return plainFunction(link, constant.type, number);
     }
-    if (is<PatternConstant>(constant)) return literalPattern(link, constant);
     throw new Error("A body of an instance has a constant of a template");
 }
 
@@ -178,7 +160,6 @@ export function constantLoan(frame: mut<Frame>, program: Program, id: ConstantId
     const row = program.value(id);
     if (is<AggregateConstant>(row)) requireLoanType(frame.link, row.type, type);
     else if (is<FilledConstant>(row)) requireLoanType(frame.link, row.type, type);
-    else if (is<PatternConstant>(row)) requireLoanType(frame.link, row.type, type);
     const home = frame.link.layout.bits.home(program, id);
     if (home.same(homeKept)) {
         const known = frame.link.knownValue(id);

@@ -4,8 +4,7 @@ import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { InstanceId } from "@core/storage/key";
 import { type mut } from "@platform/core";
-import { faultBounds, faultConversionRange, faultForeign, faultGroup, faultKey, faultOrder, faultOverflow,
-    faultReentry, faultSeparator, faultShiftRange, faultZeroDivisor } from "@types/domains/operators";
+import { faultBounds, faultConversionRange, faultOrder, faultOverflow, faultShiftRange, faultZeroDivisor } from "@types/domains/operators";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { receiver, Specialize } from "../../tree/expression.js";
@@ -198,12 +197,7 @@ export function writeFault(link: mut<Link>, plan: FailurePlan): void {
     check(link, source, failure, "shiftrange", faultShiftRange.text);
     check(link, source, failure, "conversion", faultConversionRange.text);
     check(link, source, failure, "bounds", faultBounds.text);
-    check(link, source, failure, "missingkey", faultKey.text);
-    check(link, source, failure, "foreignplace", faultForeign.text);
     check(link, source, failure, "wrongorder", faultOrder.text);
-    check(link, source, failure, "emptyseparator", faultSeparator.text);
-    check(link, source, failure, "reentry", faultReentry.text);
-    check(link, source, failure, "missinggroup", faultGroup.text);
     const translate = link.tree.bindings.add(new Binding("fromnative"));
     forward(link, translate, failure);
     nativeError(link, translate, source, failure);

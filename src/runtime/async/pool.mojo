@@ -101,15 +101,51 @@ def _start[J: FinishedJob](var job: J) -> Bool:
     return True
 
 
-struct _Completion[T: Deinitable & Movable](Movable):
+struct Publication[T: Deinitable & Movable](Movable):
+    """One worker writes one outcome. The owner polls or waits for it."""
+
     var lock: Lock
-    var changed: Condition
     var ready: Optional[Outcome[Self.T]]
 
     def __init__(out self):
         self.lock = Lock()
-        self.changed = Condition()
         self.ready = None
+
+    def publish(self, var outcome: Outcome[Self.T]):
+        self.lock.enter()
+        # All access to the slot is under this lock. No loan escapes it.
+        var slot = Pointer(to=self.ready).unsafe_mut_cast[True]()
+        slot[] = outcome^
+        self.lock.leave()
+
+    def poll(self) -> Optional[Outcome[Self.T]]:
+        self.lock.enter()
+        var result = Optional[Outcome[Self.T]]()
+        if self.ready:
+            # The owner alone may remove the outcome, under the same lock.
+            var slot = Pointer(to=self.ready).unsafe_mut_cast[True]()
+            result = slot[].take()
+        self.lock.leave()
+        return result^
+
+    def wait(self, changed: Condition) -> Outcome[Self.T]:
+        self.lock.enter()
+        while not self.ready:
+            _ = changed.wait(self.lock)
+        # The sole joiner observed a ready slot while holding the lock.
+        var slot = Pointer(to=self.ready).unsafe_mut_cast[True]()
+        var result = slot[].take()
+        self.lock.leave()
+        return result^
+
+
+struct _Completion[T: Deinitable & Movable](Movable):
+    var cell: Publication[Self.T]
+    var changed: Condition
+
+    def __init__(out self):
+        self.cell = Publication[Self.T]()
+        self.changed = Condition()
 
 
 @fieldwise_init
@@ -120,11 +156,7 @@ struct Thread[T: Deinitable & Movable](Movable):
 
     def join(deinit self, place: StaticString) raises Failure -> Self.T:
         var block = self.state.ptr()
-        block[].lock.enter()
-        while not block[].ready:
-            _ = block[].changed.wait(block[].lock)
-        var result = block[].ready.take()
-        block[].lock.leave()
+        var result = block[].cell.wait(block[].changed)
         _ = self.state^
         return result^.open(place)
 
@@ -142,10 +174,8 @@ struct _Dedicated[W: Transfer](FinishedJob):
         if failure:
             outcome = Outcome[Self.W.Result](failure=failure.take())
         var block = self.state.ptr()
-        block[].lock.enter()
-        block[].ready = outcome^
+        block[].cell.publish(outcome^)
         block[].changed.one()
-        block[].lock.leave()
         _ = self.state^
 
 

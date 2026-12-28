@@ -1,7 +1,7 @@
 import { Cleanup, type Field } from "@core/storage/layout";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { is, move, type mut, type uint32 } from "@platform/core";
+import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { UnsafeCell } from "@types/rows/carrier";
 import { kindArray, kindList, produces } from "@types/domains/domains";

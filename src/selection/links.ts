@@ -9,7 +9,7 @@ import type { ClassLayout } from "@core/storage/layout";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, replaceRow, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import { boundExclusiveGuard, boundFresh, boundReceiver } from "@source/external";
+import { boundFresh, boundReceiver } from "@source/external";
 import { kindCallable } from "@types/domains/domains";
 import type { External } from "@program/rows/boundary";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
@@ -240,10 +240,10 @@ export class SuppliedLinks {
         const first: uint32 = site.signature.receiver ? 1 : 0;
         if (site.signature.inputs.count === first) return form === "" || form === "notify";
         const grant = site.rules.input(first).bound;
-        if (grant === null) return form === "" || form === "mutex";
+        if (grant === null) return form === "";
         if (grant.same(boundFresh)) return form === "fresh";
         if (grant.same(boundReceiver)) return form === "receiver";
-        return grant.same(boundExclusiveGuard) && form === "exclusive";
+        return false;
     }
 
     // The next conversion of the last function: one for each input, then one for the result.

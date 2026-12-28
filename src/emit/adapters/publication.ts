@@ -7,21 +7,20 @@ import type { ExecutorPlan } from "@program/targets/selection/executor";
 import { kindVoid } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { concat, decimal } from "../../platform/format.js";
-import { runtimeFailure, runtimeFinishedJob, runtimeLockmutex, runtimeMutex, runtimeOutcome, runtimeUnreached } from "../../runtime/catalog.js";
+import { runtimeFailure, runtimeFinishedJob, runtimePublication, runtimeOutcome, runtimeUnreached } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, receiver } from "../../tree/expression.js";
 import { intrinsicBool, intrinsicOptional, intrinsicStaticString, intrinsicUInt64 } from "../../tree/intrinsic.js";
 import { copyNever, FunctionItem, Method, StructField, StructForm, StructItem } from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
 import { Assign, Evaluate, Handler, If, Protect, Return, type Statement, Variable } from "../../tree/statement.js";
-import { conventionEnd, Outcome, type Parameter, TruthName, type Type } from "../../tree/type.js";
+import { conventionEnd, Outcome, type Parameter, type Type } from "../../tree/type.js";
 import { negated } from "../control/control.js";
-import { type ExpressionId, integer, invoke, invoke0, invoke1, invoke2, load, member, method0, method1, named,
-    reference, take, text, typeValue } from "../frame/expression.js";
+import { type ExpressionId, invoke, invoke0, invoke1, invoke2, load, member, method0, method1, named, reference, take, text,
+    typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { add } from "../releases/stepped.js";
-import { loopParameter, typeOf1, typeOf2, valueType, workerResult } from "../types/typing.js";
-import { runtimeCall2 } from "./apply.js";
+import { loopParameter, typeOf1, valueType, workerResult } from "../types/typing.js";
 import { dictionary, done, enter, inputsOf, pop, put, routine, saveValue, when } from "./mixed.js";
 import { deliver, external, local, nextKey, optionalError, subscription, taskType } from "./subscription.js";
 import { delivery, workType } from "./worker.js";
@@ -48,34 +47,31 @@ function outcomeType(link: mut<Link>, result: TypeId): Id<Type> {
     return typeOf1(link, name, output);
 }
 
-function optionalOutcome(link: mut<Link>, result: TypeId): Id<Type> {
-    const type = outcomeType(link, result);
-    return typeOf1(link, intrinsicOptional, type);
-}
-
-function mutexType(link: mut<Link>, result: TypeId): Id<Type> {
-    const type = optionalOutcome(link, result);
-    const exposed = link.plain(new TruthName(true));
-    const mutex = link.runtime(runtimeMutex);
-    return typeOf2(link, mutex, type, exposed);
+function publicationType(link: mut<Link>, result: TypeId): Id<Type> {
+    const inner = link.program.types.argument(result, 0);
+    const output = workerResult(link, inner);
+    const name = link.runtime(runtimePublication);
+    return typeOf1(link, name, output);
 }
 
 function cellType(link: mut<Link>, result: TypeId): Id<Type> {
-    const mutex = mutexType(link, result);
+    const slot = publicationType(link, result);
     const arc = link.library("std.memory", "ArcPointer");
-    return typeOf1(link, arc, mutex);
+    return typeOf1(link, arc, slot);
 }
 
 function createCell(link: mut<Link>, result: TypeId): ExpressionId {
-    const outcome = optionalOutcome(link, result);
-    const make = typeValue(link.tree, outcome);
+    const slot = publicationType(link, result);
+    const make = typeValue(link.tree, slot);
     const empty = invoke0(link.tree, make);
-    const mutex = mutexType(link, result);
-    const construct = typeValue(link.tree, mutex);
-    const lock = invoke1(link.tree, construct, empty);
     const type = cellType(link, result);
     const arc = typeValue(link.tree, type);
-    return invoke1(link.tree, arc, lock);
+    return invoke1(link.tree, arc, empty);
+}
+
+function publication(link: mut<Link>, cell: ExpressionId): ExpressionId {
+    const pointer = method0(link.tree, cell, "ptr");
+    return load(link.tree, pointer, null);
 }
 
 function field(link: mut<Link>, name: string): ExpressionId {
@@ -83,35 +79,17 @@ function field(link: mut<Link>, name: string): ExpressionId {
     return member(link.tree, self, name);
 }
 
-function lock(link: mut<Link>, cell: ExpressionId, place: ExpressionId, body: mut<IdList<Statement>>): ExpressionId {
-    const pointer = method0(link.tree, cell, "ptr");
-    const mutex = load(link.tree, pointer, null);
-    const action = runtimeCall2(link, runtimeLockmutex, mutex, place);
-    return local(link, body, "guard", action);
-}
-
-function unlock(link: mut<Link>, guard: ExpressionId, body: mut<IdList<Statement>>): void {
-    const held = take(link.tree, guard);
-    const end = method0(link.tree, held, "release");
-    add(link, body, new Evaluate(end, true));
-}
-
-function publish(link: mut<Link>, result: TypeId, report: ExpressionId, body: mut<IdList<Statement>>): void {
+function publish(link: mut<Link>, report: ExpressionId, body: mut<IdList<Statement>>): void {
     const plan: borrow<ExecutorPlan | null> = link.names.executor;
     if (plan === null) throw new Error("Posting requires an executor");
     const id = plan.post;
     if (link.layout.looped(link.layout.bodies.instance(id))) throw new Error("A cross-thread post cannot borrow the owner loop");
     let action = new IdList<Statement>();
     const cell = field(link, "cell");
-    const place = field(link, "place");
-    const guard = lock(link, cell, place, action);
-    const at = method0(link.tree, guard, "at");
-    const optional = optionalOutcome(link, result);
-    const make = typeValue(link.tree, optional);
+    const slot = publication(link, cell);
     const moved = take(link.tree, report);
-    const ready = invoke1(link.tree, make, moved);
-    add(link, action, new Assign(at, ready));
-    unlock(link, guard, action);
+    const store = method1(link.tree, slot, "publish", moved);
+    add(link, action, new Evaluate(store, true));
     const target = link.instance(id);
     const callee = reference(link.tree, target);
     const port = field(link, "port");
@@ -159,7 +137,7 @@ function finishJob(link: mut<Link>, result: TypeId): Method {
     const action = link.tree.block(run);
     const reject = link.tree.block(refused);
     add(link, body, new If(worker, action, reject));
-    publish(link, result, output, body);
+    publish(link, output, body);
     const parameters = link.tree.parameters.run(inputs);
     const block = link.tree.block(body);
     return new Method("finish", conventionEnd, null, new Routine(parameters, new Outcome(null, null), block, false, null));
@@ -172,14 +150,12 @@ function writeJob(link: mut<Link>, result: TypeId, work: Id<Type>, number: uint3
     const port = valueType(link, portId);
     const cell = cellType(link, result);
     const ticket = link.plain(intrinsicUInt64);
-    const place = link.plain(intrinsicStaticString);
     let fields = new IdList<StructField>();
     const staged = typeOf1(link, intrinsicOptional, work);
     fields.append(link.tree.fields.add(new StructField("work", staged)));
     fields.append(link.tree.fields.add(new StructField("cell", cell)));
     fields.append(link.tree.fields.add(new StructField("port", port)));
     fields.append(link.tree.fields.add(new StructField("ticket", ticket)));
-    fields.append(link.tree.fields.add(new StructField("place", place)));
     let methods = new IdList<Method>();
     const finish = finishJob(link, result);
     methods.append(link.tree.methods.add(finish));
@@ -243,7 +219,6 @@ function startWork(link: mut<Link>, result: TypeId, work: Id<Type>, job: Id<Bind
     fields.append(take(link.tree, cell));
     fields.append(take(link.tree, port));
     fields.append(ticket);
-    fields.append(place);
     const payload = invoke(link.tree, make, fields);
     const submit = method1(link.tree, loop, "submit", payload);
     add(link, body, new Evaluate(submit, true));
@@ -346,16 +321,15 @@ function driveWorker(link: mut<Link>, result: TypeId): void {
     const cell = local(link, body, "cell", takeCell);
     const takePlace = method0(link.tree, location, "take");
     const place = local(link, body, "place", takePlace);
-    const guard = lock(link, cell, place, body);
-    const stored = method0(link.tree, guard, "at");
+    const slot = publication(link, cell);
+    const poll = method0(link.tree, slot, "poll");
+    const stored = local(link, body, "ready", poll);
     const empty = negated(link.tree, stored);
     let wait = new IdList<Statement>();
-    unlock(link, guard, wait);
     pauseWorker(link, result, loop, key, cell, place, wait);
     when(link, body, empty, wait);
     const arrived = method0(link.tree, stored, "take");
     const outcome = local(link, body, "outcome", arrived);
-    unlock(link, guard, body);
     consume(link, result, loop, key, outcome, place, body);
     done(link, body, true);
     routine(link, workerName(result), inputs, body, flag, true);

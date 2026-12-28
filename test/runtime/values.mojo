@@ -4,7 +4,7 @@ from tsonic_runtime.text import characterat, characterwidth
 from tsonic_runtime.arm import armloan, armof, droparm, loanarm, loanwide, putarm, putbits, takearm, unionarm, widearm
 from tsonic_runtime.block import Box, Releases, addressof, freeblock, makeblock, placeat
 from tsonic_runtime.fault import Failure
-from tsonic_runtime.list import appendone, appendlist, beginsuffix, checkedcount, insertone, clearplanned, drainlist, poplast, removeat, resizelist, shrinkplanned, spentlist, tailof, takeelement
+from tsonic_runtime.list import appendone, appendlist, beginsuffix, checkedcount, insertone, detachafter, drainlist, poplast, removeat, resizelist, spentlist, tailof, takeelement
 from tsonic_runtime.place import *
 from tsonic_runtime.slice import checkedelement, exchangeat, firstpart, partfrom, partof, secondpart, splitcheck, readview, viewarray, viewlist
 
@@ -126,9 +126,9 @@ def lists(mut r: Report) raises Failure:
     r.ordered("7 9 8 ")
     var more = List[Quiet]()
     for i in range(1, 6): more.append(Quiet(Int32(i), r))
-    shrinkplanned(more, 3)
+    releaselist(detachafter(more, 3))
     r.ordered("5 4 ")
-    clearplanned(more)
+    releaselist(drainlist(more))
     r.ordered("3 2 1 ")
     releaselist(more^)
     var pair: Array[Quiet, 2] = [Quiet(1, r), Quiet(2, r)]
@@ -140,7 +140,7 @@ def failedreleases(mut r: Report) raises Failure:
     var items = List[Owner]()
     for i in range(1, 5): items.append(Owner(Int32(i), r))
     try:
-        shrinkplanned(items, 1)
+        releaselist(detachafter(items, 1))
         r.same(True, False)
     except failure: r.text(failure.text, "three")
     r.same(len(items), 1)
