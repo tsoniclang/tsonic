@@ -1,13 +1,13 @@
+import { message as readMessage } from "platform:diagnostics";
 import {
-    message as readMessage,
     NotFound, NotDirectory, PermissionDenied, AlreadyExists,
     IsDirectory, DirectoryNotEmpty, InvalidInput, ReadOnlyFilesystem,
     CrossesDevices, TooManyLinks, Busy, NameTooLong,
     NoSpace, TooManyOpenFiles, SystemFileLimit, NoBuffers,
     OutOfMemory, FamilyUnsupported, AddressUnavailable, ConnectionRefused,
     WouldBlock, BrokenPipe, Other, type HostKind,
-    HostFailure
-} from "platform:diagnostics";
+    HostFailure, hostFailure
+} from "./host-failure";
 
 export {
     NotFound, NotDirectory, PermissionDenied, AlreadyExists,
@@ -16,7 +16,7 @@ export {
     NoSpace, TooManyOpenFiles, SystemFileLimit, NoBuffers,
     OutOfMemory, FamilyUnsupported, AddressUnavailable, ConnectionRefused,
     WouldBlock, BrokenPipe, Other, type HostKind,
-    HostFailure
+    HostFailure, hostFailure
 };
 
 export class FailureReport {
