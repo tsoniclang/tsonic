@@ -345,10 +345,10 @@ diagnostics and fragments. The language checker owns all semantic judgments.
 The two command source sets use the same shared inventory and logical
 module names. The bootstrap set uses the shared declarations and JavaScript
 provider. The native set selects the modules in platform/ and
-platform/backend/ before imports are made relative. It uses no private
-same-stem declarations, links or rules. Import wide.cs and assets.cs
-by path. Preserve the public nested type identity across the numeric
-catalog. Use BitConverter directly to pack and unpack both widths.
+platform/backend/ before imports are made relative. Import assets.cs
+by path. Keep the private wide module unchanged until the shared
+whole-number implementation replaces it. Use BitConverter directly
+to pack and unpack both widths.
 Use AppContext.BaseDirectory and System.IO for assets and the version.
 The JavaScript bootstrap retains its own distinct host sources.
 
@@ -378,7 +378,9 @@ override once from the command working directory. Without it the development
 command reads the source runtime and refuses operations needing a missing reader. Check the native source set separately with
 `node scripts/build.mjs check --platform` with TSONIC_CSHARP_COMMAND
 pointing at the built bootstrap. Assemble and restore the command
-project and check its actual catalog through the C# target. Generation comparison must still check every source and the
+project and check its actual catalog through the C# target. Resolve
+the installed backend beside node-csharp or use TSONIC_CSHARP_WRAPPER
+for its package folder. Its real installation owns its dependencies. Generation comparison must still check every source and the
 manifest, and the common cases must compare diagnostics.
 
 Set `TSONIC_CSHARP_INSTALL` to a fresh native installation for the

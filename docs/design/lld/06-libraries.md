@@ -133,7 +133,12 @@ as an initial reader policy, and a list form for any count. Test the
 boundary and overload collisions before fixing that expansion limit. Include inherited members. Map properties
 to read and write overloads, indexers to `get` and `set`, extensions to
 functions with receiver first, operators to supported operators or named
-methods. A constant without a known value or a changing static property is
+methods. Never print an operator metadata name as a C# method call.
+For example, BigInteger.op_LeftShift has no such call. Preserve an
+omission with the operator's name and reason unless a supported
+operator expression can select that exact method. A public method
+without SpecialName keeps its ordinary name, even if it starts with
+`op_`. A constant without a known value or a changing static property is
 a read method. Use closed substitutions and enforce every native constraint. Never equate CLR types by projected spelling.
 For a type parameter result name possible origins per shared part 14 and set escapes to result for exactly those slots.
 For example, Single<T>.Echo(n: T) gives origins<T, this | n>. Its getter gives T from this alone.

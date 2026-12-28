@@ -292,6 +292,7 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
       unicode.ts
       utf8.ts
       wide.cs
+      wide.rules.json
       wide.ts
       words.ts
     scripts/
