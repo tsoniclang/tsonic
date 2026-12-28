@@ -1034,3 +1034,26 @@ into one initialized aligned inotify_event cell. No typed read over
 a potentially unaligned byte list. Validate the announced length
 before reading a name. Keep capacity growth and one-event reads as
 in §W1. Test a header alone, a truncated name and successive events.
+
+### S1.4. Native interface records and child status
+
+Read the target architecture through the projected constant accessor.
+Use the returned parallelism count directly. Before getpriority write
+zero to the present errno cell on this thread. A negative one is a
+priority when errno remains zero. Check an unavailable cell.
+
+Pass a nullable pointer slot to getifaddrs. Keep the head through both
+passes and free the exact list on every exit. Read each current node
+before following next. Read a name byte at a time only through its NUL,
+at most IF_NAMESIZE bytes, and validate UTF-8. Read the family at the
+two-byte prefix. Use typed reads for a known complete address. On
+Darwin validate the declared length first. Copy only the reported mask
+prefix into an initialized full record. Copy the link header separately
+before checking the hardware bytes. Keep the fixed Linux address bound.
+Verify a short mask, empty list, missing mask, loopback and IPv6 scope.
+
+Borrow the optional environment through Command construction. Supply
+the signed flags argument to fcntl. Give waitpid an initialized one-cell
+status slice. Interpret it only when waitpid returns this child. Keep
+the original direct child callback, reaper and pidfd requirements of
+§P1. Check interruption, a running child, normal exit and signal exit.
