@@ -69,6 +69,16 @@ Shared supplies the rights. Rust independently checks that the chosen storage an
 | G6 | A stored reference and a transferred owner have distinct duties. | emit/releases/ending |
 | G7 | Moving a handle cannot invalidate a live selected place. | layout/loan and emit/frame/source |
 
+Taking a raw address of a load can cancel the outer dereference only.
+In printer/access.ts retain the access of the expression computing
+the pointer, including a method receiver reached through a payload.
+In emit/values/place.ts the checked map entry step grants its key or
+value projection at the saved index. Keep that grant on the entry
+operation even if its result is passed as a pointer without a load.
+Use the same access when the place continues to a field or a read.
+The right to read a key never grants a write. Check a lent map value
+and a shared payload behind an optional owner with the Rust compiler.
+
 A native declaration has to enforce all external caller duties. No representation can manufacture a lifetime or authorize a conflicting reborrow.
 ## 6. Moves, stores and exchange
 

@@ -420,6 +420,8 @@ Give each output module a Tree. Rows refer to positions and lists in a pool. Emi
 
 ## 6. Names
 
+In printer/statement.ts keep the active failure, the last failed end and the finalizer route and pending value under the reserved ts0_ prefix. A handler, a task or sequence delivery, a failed call and an end action all pass the active failure by the same internal spelling. A source binding named error remains visible during cleanup. Test an owner named error whose end runs before propagation of a different error.
+
 [Section 9](#9-files-of-a-build) defines the public names and the private names of generated files. A caller uses `library::weigh` for the selected function `weigh` and `library::types::Row` for its public record type `Row`. For an ordinary record with a field `grams`, the caller can use `Row::new(41)` and read `*row.get_grams()`. A class with an invariant comes from an exported function. Its fields remain private. Internal numbers remain identity keys only.
 
 Reserve each source spelling in its Rust namespace before assigning unnamed temporaries. Use module basename, type and callable names, field spelling and SlotName.text. Preserve safe lexical shadowing only when no earlier live binding is hidden. Apply the escaping rule below, then disambiguate collisions in declaration order with the first free suffix `_2`, `_3` and so on. Name unnamed values by role (`result`, `index`, `item` or `value`) with the same rule. Use the same chosen name at every declaration and use, including native adapters.
