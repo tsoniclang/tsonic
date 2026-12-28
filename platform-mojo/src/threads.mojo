@@ -4,7 +4,7 @@ from tsonic_runtime.loop import Loop
 from tsonic_runtime.mutex import Guard, Mutex, WaitSet, waitset
 from tsonic_runtime.place import Read, lendmut
 from tsonic_runtime.pool import Thread, startthread
-from tsonic_runtime.task import Transfer
+from tsonic_runtime.task import Outcome, Transfer
 
 
 @fieldwise_init
@@ -27,6 +27,19 @@ def condition[T: Movable, exposed: Bool, //](
     return Condition[T](waitset(mutex))
 
 
+@fieldwise_init
+struct _GroupJob[W: Transfer](Transfer):
+    comptime Result = NoneType
+    var job: Self.W
+
+    def run(deinit self) -> Outcome[NoneType]:
+        try:
+            _ = self.job^.run().open("")
+            return Outcome[NoneType](None)
+        except failure:
+            return Outcome[NoneType](failure=failure^)
+
+
 struct Group(Movable, Deinitable):
     # Only the invoking body can use this token. A worker never receives it.
     var _jobs: List[Optional[Thread[NoneType]]]
@@ -38,7 +51,7 @@ struct Group(Movable, Deinitable):
         # Reserve before handoff. A refused launch leaves an empty slot.
         var index = len(self._jobs)
         lendmut(self._jobs)[].append(None)
-        var thread = startthread(job^, "")
+        var thread = startthread(_GroupJob[W](job^), "")
         lendmut(self._jobs)[][index] = thread^
 
     def _join(deinit self) raises Failure:
