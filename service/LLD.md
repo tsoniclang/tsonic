@@ -15,8 +15,10 @@ Keep the platform selection in this directory. In `selection.mjs` select
 `clock.now`, descriptor `readAt`, `writeAt`, `readSome`, `writeSome`,
 `statFile` and `waitReady`, and file operations `statNumbers`, `readLink`,
 `removeFile`, `removeFolder`, `removeTree`, `rename`, `createLink` and
-`createDirectory`, `changeOwner`, `directoryEntries`, `accessPath`,
-`changeTimes` and `fileSystemNumbers`. The source paths are relative to
+`createDirectory`, `changeOwner`, `accessPath`, `changeTimes` and
+`fileSystemNumbers`. Add `process/native.terminal` with a fixed optional
+result. Keep the nineteen-operation file and descriptor trial available
+without the terminal. The source paths are relative to
 the Rust producer.
 Use the same roots for checking the emitted export list. The separate
 [network selection](../platform-rust/network-service.md) in `network.mjs`
@@ -45,13 +47,17 @@ in the installed package.
 
 Use the [pair test](../test/contracts/platform/together.mjs) for the clock,
 descriptor operations and coexistence with an unrelated library. In
-`test/contracts/platform/files.mjs` call all thirteen filesystem operations
+`test/contracts/platform/files.mjs` call the twelve filesystem operations
 in a fresh directory. Check link argument order, UTF-8, file identity,
 metadata with and without following a link, rename, directory mode and
 the original error for absent names. On the same private fixture check
-unchanged user and group, access, both timestamps, filesystem values
-and the complete pairing of entry names with their kinds independent
-of enumeration order. Exercise both the archive and its
+unchanged user and group, access, both timestamps and filesystem values.
+For the terminal, exercise an invalid descriptor and an ordinary file.
+Use a private pseudo-terminal with known dimensions for a present result.
+Keep the independent directory trial and its checks for the complete
+pairing of entry names with their kinds independent of enumeration order.
+Do not select `directoryEntries` for consumers until this synchronous
+reader works outside a task loop. Exercise both the archive and its
 companion. Check the tracked selection, rejection of missing or extra
 exports, wrong package, incomplete systems and pre-existing outputs before
 accepting a release.
@@ -71,6 +77,6 @@ first directory keyed by `linux` or `macos` to the second build's
 `stageService` method. This places the generated files beside this
 design. Keep both directories separate from the producer.
 
-On each system run `node test/contracts/platform/together.mjs SERVICE OUTSIDE NEW_DIRECTORY --with-files`
+On each system run `node test/contracts/platform/together.mjs SERVICE OUTSIDE NEW_DIRECTORY --with-files --with-terminal`
 from the repository root with the service and independently built
 outside library. A failure in either form blocks release.
