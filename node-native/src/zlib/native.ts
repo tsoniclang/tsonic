@@ -3,7 +3,7 @@ import { Transform } from "../stream";
 import { NativeOptions } from "./options";
 import { transform } from "./stream";
 
-export { step, crc32Native, NativeCodec } from "platform:zlib/native";
+export { step, NativeCodec } from "platform:zlib/native";
 
 function configure(method: string, source: NativeOptions): Options {
     let result = new Options(method, source.chunkSize, source.maxOutputLength);

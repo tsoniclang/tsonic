@@ -1,110 +1,65 @@
-import {
-    nativeLog, nativeError, nativeWarn, nativeInfo, nativeDebug, nativeTrace, nativeTraceEmpty, nativeAssert,
-    nativeAssertText, nativeCount, nativeCountLabel, nativeCountReset, nativeCountResetLabel, nativeTime,
-    nativeTimeLabel, nativeTimeLog, nativeTimeLogLabel, nativeTimeEnd, nativeTimeEndLabel, nativeGroup,
-    nativeGroupEmpty, nativeGroupCollapsed, nativeGroupCollapsedEmpty, nativeGroupEnd, nativeDir
-} from "platform:console";
+import { defaultState, traceText } from "common:console/program";
+import { indentConsoleText, quoteText, assertion, missingCounter, duplicateTimer, missingTimer } from "common:console/format";
+import { writeStandard } from "common:process/terminal";
+import { hrtime } from "common:process/current";
+
+function line(fd: int32, text: string): void {
+    writeStandard(fd, indentConsoleText(text, defaultState().depth()) + "\n");
+}
+
+function warning(text: string): void { line(2, "Warning: " + text); }
+
+function elapsed(label: string, finish: boolean): void {
+    const text = defaultState().elapsed(label, hrtime(), finish, false);
+    if (text === null) warning(missingTimer(label, finish));
+    else line(1, text);
+}
 
 export class console {
     private constructor() {}
 
-    static log(...parts: Slice<string>): void {
-        nativeLog(parts.join(" "));
-    }
-
-    static error(...parts: Slice<string>): void {
-        nativeError(parts.join(" "));
-    }
-
-    static warn(...parts: Slice<string>): void {
-        nativeWarn(parts.join(" "));
-    }
-
-    static info(...parts: Slice<string>): void {
-        nativeInfo(parts.join(" "));
-    }
-
-    static debug(...parts: Slice<string>): void {
-        nativeDebug(parts.join(" "));
-    }
+    static log(...parts: Slice<string>): void { line(1, parts.join(" ")); }
+    static error(...parts: Slice<string>): void { line(2, parts.join(" ")); }
+    static warn(...parts: Slice<string>): void { line(2, parts.join(" ")); }
+    static info(...parts: Slice<string>): void { line(1, parts.join(" ")); }
+    static debug(...parts: Slice<string>): void { line(1, parts.join(" ")); }
 
     static trace(...parts: Slice<string>): void {
-        if (parts.count === 0) {
-            nativeTraceEmpty();
-        } else {
-            nativeTrace(parts.join(" "));
-        }
+        line(2, traceText(parts.count === 0 ? null : parts.join(" ")));
     }
 
     static assert(condition: boolean): void {
-        nativeAssert(condition);
+        if (!condition) line(2, assertion(null));
     }
 
     static assert(condition: boolean, text: string): void {
-        nativeAssertText(condition, text);
+        if (!condition) line(2, assertion(text));
     }
 
-    static count(): void {
-        nativeCount();
-    }
+    static count(): void { console.count("default"); }
+    static count(label: string): void { line(1, defaultState().count(label)); }
 
-    static count(label: string): void {
-        nativeCountLabel(label);
-    }
-
-    static countReset(): void {
-        nativeCountReset();
-    }
-
+    static countReset(): void { console.countReset("default"); }
     static countReset(label: string): void {
-        nativeCountResetLabel(label);
+        if (!defaultState().reset(label)) warning(missingCounter(label));
     }
 
-    static time(): void {
-        nativeTime();
-    }
-
+    static time(): void { console.time("default"); }
     static time(label: string): void {
-        nativeTimeLabel(label);
+        if (!defaultState().start(label, hrtime())) warning(duplicateTimer(label));
     }
 
-    static timeLog(): void {
-        nativeTimeLog();
-    }
-
-    static timeLog(label: string): void {
-        nativeTimeLogLabel(label);
-    }
-
-    static timeEnd(): void {
-        nativeTimeEnd();
-    }
-
-    static timeEnd(label: string): void {
-        nativeTimeEndLabel(label);
-    }
+    static timeLog(): void { elapsed("default", false); }
+    static timeLog(label: string): void { elapsed(label, false); }
+    static timeEnd(): void { elapsed("default", true); }
+    static timeEnd(label: string): void { elapsed(label, true); }
 
     static group(...parts: Slice<string>): void {
-        if (parts.count === 0) {
-            nativeGroupEmpty();
-        } else {
-            nativeGroup(parts.join(" "));
-        }
+        if (parts.count !== 0) line(1, parts.join(" "));
+        defaultState().enter();
     }
 
-    static groupCollapsed(...parts: Slice<string>): void {
-        if (parts.count === 0) {
-            nativeGroupCollapsedEmpty();
-        } else {
-            nativeGroupCollapsed(parts.join(" "));
-        }
-    }
-
-    static groupEnd(): void {
-        nativeGroupEnd();
-    }
-
-    static dir(text: string): void {
-        nativeDir(text);
-    }
+    static groupCollapsed(...parts: Slice<string>): void { console.group(...parts); }
+    static groupEnd(): void { defaultState().leave(); }
+    static dir(text: string): void { line(1, quoteText(text)); }
 }

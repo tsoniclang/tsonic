@@ -1,13 +1,15 @@
 import { standard, write, close, waitReady } from "platform:io";
 import { standardStream, NativeStream } from "../stream/port";
-import { rawMode, terminalSize as dimensions, isTerminal as terminal } from "platform:process/native";
+import { rawMode, terminal } from "platform:process/native";
 import { Utf8State, decodeUtf8, finishUtf8 } from "../text/utf8";
 import { advanceWrite } from "../stream";
 
-export function isTerminal(fd: int32): boolean { return fd >= 0 && terminal(fd); }
+export function isTerminal(fd: int32): boolean { return fd >= 0 && terminal(fd) !== null; }
 
 export function terminalSize(fd: int32): uint32 | null {
-    return fd < 0 ? null : dimensions(fd);
+    if (fd < 0) return null;
+    const data = terminal(fd);
+    return data === null ? null : data.size;
 }
 
 export function stdinIsRaw(): boolean { return rawMode(null); }

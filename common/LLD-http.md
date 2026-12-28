@@ -109,3 +109,76 @@ Joint cases cover shared and private agents, per-key blocking,
 cross-key eviction, FIFO and LIFO, expiring idle entries, destruction
 during connect, a late release after destruction, a failed checkout,
 a closed peer, handoff on upgrade and cancellation while waiting.
+
+## 4. WebSocket wire bytes
+
+Request sixteen system bytes through `common:random.fillRandom` for
+each opening nonce. Keep the WebSocket accept computation in the
+existing digest provider. Use the §1 request and handoff. Pass the
+bytes past the 101 response into the frame decoder exactly once.
+
+For each outgoing text, binary, pong or close frame, obtain an
+independent four-byte mask from the same system source. A client
+sets FIN and the mask bit. Leave the reserved bits clear. A control
+payload cannot exceed 125 bytes. Encode length through 125 directly,
+through 65535 in two bytes after 126, otherwise in eight bytes after
+127. Emit multi-byte values most significant byte first. A list length
+fits in 32 bits so the top four bytes of the longest form are zero.
+Reject total size overflow before reserving a byte list. Write the key,
+then XOR byte i with key i modulo four. Never change the input.
+
+Collect and mask bytes before publishing a queue entry or changing the
+phase. A failed mask cannot publish a partial frame or begin a close.
+Account only application payload bytes. Keep one pending pong, send
+queued data before close and wake a writer outside the queue guard.
+Arm the close deadline before publishing the closing state. For a close
+during connect abort outside the guard. Clear the deadline outside
+the guard too. Receive rejects masked server frames, invalid reserved
+bits, non-minimal lengths, illegal fragmentation or controls, invalid
+text and messages over the existing 128 MiB inbound limit.
+
+Joint cases include all four length transitions, empty and maximum
+control frames, fresh masks, unmodified caller bytes, interrupted reads,
+invalid UTF-8, an immediate upgrade frame, independent close and ping,
+failed system bytes and a close before opening completes.
+
+## 5. WebSocket lifetime
+
+Queue opening on the executor's microtask queue so the caller can
+attach listeners first. Give the single socket task to
+`common:tasks.background` under part 9. Keep its stop function only
+while connecting. Closing before the queued start suppresses the
+handshake. Closing during it takes and calls that function once outside
+the guard. Abort the connection and queue the failed-opening event
+even if cancellation fails. Do not wait for name resolution or a digest
+to observe a closed socket.
+
+On opening, discard the stop function without calling it. From then
+on the connection, the §4 deadline and the peer's close determine
+when to end. Keep the writer as a named child of the socket task.
+A write failure aborts the connection and wakes the reader. A reader
+failure releases the writer. Never make the socket the owner of its
+own task and never have a task cancel itself on completion.
+
+Publish CLOSED once. Take the deadline and any remaining stop function
+out of the lock, retire the deadline, abort the transport and end the
+listeners outside it. Report cleanup failures through the ordinary
+reporter. Emit at most one error notification and one close notification
+in that order. Keep listener failures separate from frame decoding.
+The joint run covers close before start, close while opening, close in
+onOpen, failed registration, concurrent failures and a clean close
+while writes are queued.
+
+## 6. End the node reader with its source
+
+Start `receive` as a standalone task call under part 9. The reader
+holds the exchange and only a weak request while it waits. The last
+request owner closes an unanswered exchange on release. This wakes
+the initial connection wait or aborts the active wire. An outstanding
+`response()` wait counts as a request owner. Once an input is published,
+its message may outlive the request. Leave the wire with that message.
+A switched protocol already ended its exchange. A read error after
+close must not deliver a second failure. There is no independent reader
+stop function, task slot or timer. Check release before the first
+write, while connecting, during an informational callback, during
+`response()` and while reading the handed-off body.

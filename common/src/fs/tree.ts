@@ -40,7 +40,6 @@ function existing(path: string, follow: boolean): CopyEntry | null {
 function copyFile(from: string, to: string, source: CopyEntry, timestamps: boolean): void {
     copyContents(from, to);
     if (timestamps) changeTimes(to, source.times, true);
-    changeMode(to, source.permissions);
 }
 
 class Enter {

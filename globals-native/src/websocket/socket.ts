@@ -1,11 +1,13 @@
 import { Connection } from "common:network/connection";
-import { Timer, setTimeout, clearTimeout } from "../timers";
+import { Timer, setTimeout, clearTimeout, queueMicrotask } from "../timers";
 import { Waiters } from "../streams/wait";
 import { reportError } from "../subscriptions/report";
-import { Decoder, masked, closeBytes } from "./frames";
+import { Decoder, Packet, masked, closeBytes } from "./frames";
 import { Destination, handshake } from "./transport";
 import { Listeners, WebSocketCloseEvent, WebSocketMessage } from "./events";
-import { launch } from "./lifetime";
+import { background } from "common:tasks";
+
+type Cancel = () => void;
 
 class Out {
     readonly data: uint8[];
@@ -25,7 +27,7 @@ class State {
     queued: int64;
     frames: (Out | null)[];
     cursor: uint32;
-    owner: Timer | null;
+    cancelOpening: Cancel | null;
     deadline: Timer | null;
     pong: Out | null;
 
@@ -35,7 +37,7 @@ class State {
         this.queued = 0;
         this.frames = [];
         this.cursor = 0;
-        this.owner = null;
+        this.cancelOpening = null;
         this.deadline = null;
         this.pong = null;
     }
@@ -61,10 +63,20 @@ export class Socket implements Copyable {
     }
 
     begin(site: owned<Destination>): void {
-        const activity = new Activity(this, move(site));
-        const owner = new Timer(launch(move((): void => { activity.start(); })));
-        using guard = this.state.value.lock();
-        guard.value.owner = owner;
+        const socket = copy(this);
+        const target = new Shared<Destination>(move(site));
+        queueMicrotask(move((): void => { socket.start(target); }));
+    }
+
+    private start(target: Shared<Destination>): void {
+        if (this.phase() !== 0) return;
+        try {
+            const cancel = background(run(copy(this), copy(target)));
+            using guard = this.state.value.lock();
+            if (guard.value.phase === 0) guard.value.cancelOpening = move(cancel);
+        } catch (error) {
+            this.finish(new WebSocketCloseEvent(1006, "", false), error.message);
+        }
     }
 
     phase(): uint8 {
@@ -83,10 +95,34 @@ export class Socket implements Copyable {
     }
 
     open(protocol: string): void {
-        using guard = this.state.value.lock();
-        if (guard.value.phase !== 0) throw new Error("WebSocket closed during connection");
-        guard.value.protocol = protocol;
-        guard.value.phase = 1;
+        let retired: Cancel | null = null;
+        {
+            using guard = this.state.value.lock();
+            if (guard.value.phase !== 0) throw new Error("WebSocket closed during connection");
+            guard.value.protocol = protocol;
+            guard.value.phase = 1;
+            retired = replace(guard.value.cancelOpening, null);
+        }
+    }
+
+    private cancelOpening(): void {
+        let cancel: Cancel | null = null;
+        {
+            using guard = this.state.value.lock();
+            guard.value.phase = 2;
+            cancel = replace(guard.value.cancelOpening, null);
+        }
+        const socket = copy(this);
+        try {
+            if (cancel !== null) cancel();
+        } finally {
+            try { this.connection.abort(); }
+            finally {
+                queueMicrotask(move((): void => {
+                    socket.finish(new WebSocketCloseEvent(1006, "", false), "WebSocket closed during connection");
+                }));
+            }
+        }
     }
 
     send(opcode: uint8, data: Slice<uint8>): void {
@@ -94,25 +130,36 @@ export class Socket implements Copyable {
         if (phase === 0) throw new Error("ERR_INVALID_STATE: WebSocket is not open");
         if (phase !== 1) return;
         const frame = new Out(opcode, data);
-        using guard = this.state.value.lock();
-        guard.value.queued += frame.size;
-        if (opcode === 10) guard.value.pong = move(frame);
-        else guard.value.frames.add(move(frame));
+        {
+            using guard = this.state.value.lock();
+            const queued = checked(guard.value.queued + frame.size);
+            if (opcode === 10) guard.value.pong = move(frame);
+            else guard.value.frames.add(move(frame));
+            guard.value.queued = queued;
+        }
         this.output.wake();
     }
 
     close(code: int32, reason: string): void {
         const phase = this.phase();
         if (phase >= 2) return;
-        const connection = copy(this.connection);
-        using guard = this.state.value.lock();
-        guard.value.phase = 2;
-        guard.value.deadline = setTimeout(move((): void => { connection.abort(); }), 5000);
-        if (phase === 0) this.connection.abort();
-        else {
-            guard.value.frames.add(new Out(8, closeBytes(code, reason)));
-            this.output.wake();
+        if (phase === 0) {
+            this.cancelOpening();
+            return;
         }
+        const frame = new Out(8, closeBytes(code, reason));
+        const connection = copy(this.connection);
+        const timer = setTimeout(move((): void => { connection.abort(); }), 5000);
+        try {
+            using guard = this.state.value.lock();
+            guard.value.frames.add(move(frame));
+            guard.value.deadline = copy(timer);
+            guard.value.phase = 2;
+        } catch (error) {
+            clearTimeout(timer);
+            throw move(error);
+        }
+        this.output.wake();
     }
 
     take(): Out | null {
@@ -139,31 +186,33 @@ export class Socket implements Copyable {
         guard.value.queued -= count;
     }
 
-    private stop(): void {
-        using guard = this.state.value.lock();
-        guard.value.phase = 3;
-        clearTimeout(guard.value.deadline);
-        guard.value.deadline = null;
-        guard.value.pong = null;
-        guard.value.frames = [];
-        guard.value.queued = 0;
-        const owner = guard.value.owner;
-        if (owner !== null) owner.cancel();
-    }
-
-    detach(): void {
-        this.stop();
-        this.connection.abort();
+    finish(event: WebSocketCloseEvent, failure: string | null): void {
+        let deadline: Timer | null = null;
+        let retired: Cancel | null = null;
+        {
+            using guard = this.state.value.lock();
+            if (guard.value.phase === 3) return;
+            guard.value.phase = 3;
+            deadline = replace(guard.value.deadline, null);
+            retired = replace(guard.value.cancelOpening, null);
+            guard.value.pong = null;
+            guard.value.frames = [];
+            guard.value.cursor = 0;
+            guard.value.queued = 0;
+        }
+        try { clearTimeout(deadline); }
+        catch (error) { reportError(move(error)); }
+        try { this.connection.abort(); }
+        catch (error) { reportError(move(error)); }
         this.opened.end();
         this.messages.end();
-        this.errors.end();
-    }
-
-    finish(event: WebSocketCloseEvent, failure: string | null): void {
-        if (failure !== null) this.errors.emit(failure, false);
-        this.detach();
-        this.closes.emit(event, true);
-        this.closes.end();
+        try {
+            if (failure !== null) this.errors.emit(failure, false);
+        } finally {
+            this.errors.end();
+            try { this.closes.emit(event, true); }
+            finally { this.closes.end(); }
+        }
     }
 }
 
@@ -189,23 +238,23 @@ async function write(socket: owned<Socket>): Task<void> {
 async function receive(socket: owned<Socket>, first: owned<uint8[]>): Task<WebSocketCloseEvent> {
     let decoder = new Decoder(move(first));
     while (true) {
-        try {
-            const item = decoder.next();
-            if (item !== null) {
-                if (item.opcode === 8) {
-                    socket.close(item.code, item.text);
-                    return new WebSocketCloseEvent(item.code, item.text, true);
-                }
-                if (item.opcode === 9) socket.send(10, item.bytes);
-                if (socket.phase() === 1) {
-                    if (item.opcode === 1) socket.messages.emit(new WebSocketMessage(item.text), false);
-                    if (item.opcode === 2) socket.messages.emit(new WebSocketMessage(item.bytes), false);
-                }
-                continue;
-            }
-        } catch (error) {
+        let item: Packet | null = null;
+        try { item = decoder.next(); }
+        catch (error) {
             socket.close(decoder.failure, "");
             return new WebSocketCloseEvent(1006, "", false);
+        }
+        if (item !== null) {
+            if (item.opcode === 8) {
+                socket.close(item.code, item.text);
+                return new WebSocketCloseEvent(item.code, item.text, true);
+            }
+            if (item.opcode === 9) socket.send(10, item.bytes);
+            if (socket.phase() === 1) {
+                if (item.opcode === 1) socket.messages.emit(new WebSocketMessage(item.text), false);
+                if (item.opcode === 2) socket.messages.emit(new WebSocketMessage(item.bytes), false);
+            }
+            continue;
         }
         const bytes = await socket.connection.read(65536);
         if (bytes === null) throw new Error("WebSocket ended without a close frame");
@@ -233,31 +282,5 @@ async function run(socket: owned<Socket>, site: owned<Shared<Destination>>): Tas
         socket.finish(event, event.wasClean ? null : "Invalid WebSocket frame");
     } catch (error) {
         socket.finish(new WebSocketCloseEvent(1006, "", false), error.message);
-    }
-}
-
-class Activity {
-    readonly socket: Socket;
-    readonly target: Shared<Destination>;
-    readonly job: Shared<Mutex<Task<void> | null>>;
-
-    constructor(socket: Socket, site: owned<Destination>) {
-        this.socket = copy(socket);
-        this.target = new Shared<Destination>(move(site));
-        this.job = new Shared<Mutex<Task<void> | null>>(new Mutex<Task<void> | null>(null));
-    }
-
-    start(): void {
-        const task = run(copy(this.socket), copy(this.target));
-        using guard = this.job.value.lock();
-        guard.value = move(task);
-    }
-
-    @drop
-    release(this: mut<Activity>): void {
-        try {
-            this.socket.detach();
-            this.socket.closes.end();
-        } catch (error) { reportError(move(error)); }
     }
 }

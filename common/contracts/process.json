@@ -89,26 +89,6 @@
         "reason": "Atomically change the process environment, removing only on null.",
         "demand": "common/src/process/current.ts#setVariable"
     },
-    "currentTitle": {
-        "inputs": [],
-        "result": "string",
-        "fails": false,
-        "reenters": false,
-        "thread": "program",
-        "requires": "nothing",
-        "reason": "Read the process title installed by the host.",
-        "demand": "common/src/process/current.ts#currentTitle"
-    },
-    "updateTitle": {
-        "inputs": [{"name": "title", "type": "string", "mode": "read", "escapes": false}],
-        "result": "void",
-        "fails": true,
-        "reenters": false,
-        "thread": "program",
-        "requires": "nothing",
-        "reason": "Only the host can change the visible process title.",
-        "demand": "common/src/process/current.ts#updateTitle"
-    },
     "abortProgram": {
         "inputs": [],
         "result": "never",
@@ -150,16 +130,6 @@
         "reason": "Resolve a user or group name through the system account database.",
         "demand": "common/src/process/current.ts#accountNumber"
     },
-    "accountName": {
-        "inputs": [{"name": "number", "type": "uint32", "mode": "read", "escapes": false}],
-        "result": "string",
-        "fails": true,
-        "reenters": false,
-        "thread": "program",
-        "requires": "nothing",
-        "reason": "Resolve a numeric user through the account database for group initialization.",
-        "demand": "common/src/process/current.ts#accountName"
-    },
     "setNumber": {
         "inputs": [{"name": "user", "type": "boolean", "mode": "read", "escapes": false}, {"name": "effective", "type": "boolean", "mode": "read", "escapes": false}, {"name": "number", "type": "uint32", "mode": "read", "escapes": false}],
         "result": "void",
@@ -190,35 +160,15 @@
         "reason": "Initialize supplementary groups with the system membership database.",
         "demand": "common/src/process/current.ts#initializeGroups"
     },
-    "cpuNumbers": {
-        "inputs": [{"name": "thread", "type": "boolean", "mode": "read", "escapes": false}],
-        "result": "int64[2]",
-        "fails": true,
-        "reenters": false,
-        "thread": "any",
-        "requires": "nothing",
-        "reason": "Observe user and system CPU microseconds of the calling thread or process.",
-        "demand": "common/src/process/observations.ts#cpu"
-    },
     "resourceNumbers": {
-        "inputs": [],
-        "result": "int64[16]",
+        "inputs": [{"name": "thread", "type": "boolean", "mode": "read", "escapes": false}],
+        "result": "Resources",
         "fails": true,
         "reenters": false,
         "thread": "any",
         "requires": "nothing",
-        "reason": "Read one process resource snapshot in ResourceUsage order with CPU microseconds and peak RSS in KiB.",
+        "reason": "Read user and system CPU microseconds on this thread or process. The process sample also returns fourteen remaining resource counters in ResourceUsage order and peak RSS in KiB.",
         "demand": "common/src/process/observations.ts#resources"
-    },
-    "runtimeMemory": {
-        "inputs": [],
-        "result": "int64[4]",
-        "fails": true,
-        "reenters": false,
-        "thread": "any",
-        "requires": "nothing",
-        "reason": "Only the allocator knows heap total, heap used, external and array buffer bytes.",
-        "demand": "common/src/process/observations.ts#runtimeMemory"
     },
     "addressLimit": {
         "inputs": [],
@@ -229,46 +179,6 @@
         "requires": "nothing",
         "reason": "Read the finite soft process address-space ceiling in bytes or null if unlimited.",
         "demand": "common/src/process/observations.ts#addressLimit"
-    },
-    "nativeMemory": {
-        "inputs": [{"name": "resident", "type": "boolean", "mode": "read", "escapes": false}],
-        "result": "int64",
-        "fails": true,
-        "reenters": false,
-        "thread": "any",
-        "requires": "nothing",
-        "reason": "On Darwin read resident or virtual bytes from the current task.",
-        "demand": "common/src/process/observations.ts#nativeMemory"
-    },
-    "nativeAge": {
-        "inputs": [],
-        "result": "float64",
-        "fails": true,
-        "reenters": false,
-        "thread": "any",
-        "requires": "nothing",
-        "reason": "On Darwin read elapsed process lifetime in seconds from the host.",
-        "demand": "common/src/process/observations.ts#nativeAge"
-    },
-    "clockTicks": {
-        "inputs": [],
-        "result": "int64",
-        "fails": true,
-        "reenters": false,
-        "thread": "any",
-        "requires": "nothing",
-        "reason": "Use the actual host clock tick frequency for procfs fields.",
-        "demand": "common/src/process/observations.ts#clockTicks"
-    },
-    "pageSize": {
-        "inputs": [],
-        "result": "int64",
-        "fails": true,
-        "reenters": false,
-        "thread": "any",
-        "requires": "nothing",
-        "reason": "Use the actual process memory page size in bytes.",
-        "demand": "common/src/process/observations.ts#pageSize"
     },
     "finishProgram": {
         "inputs": [{"name": "code", "type": "int32", "mode": "read", "escapes": false}],
@@ -290,5 +200,15 @@
         "requires": "nothing",
         "reason": "Subscribe to an OS signal, producing one byte per notification and restoring the previous disposition on endpoint close.",
         "demand": "common/src/process/signals.ts#signalSource"
+    },
+    "taskSnapshot": {
+        "inputs": [],
+        "result": "TaskInfo",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Read the Darwin process start epoch in microseconds and virtual and resident bytes in one task observation.",
+        "demand": "common/src/process/observations.ts#taskSnapshot"
     }
 }

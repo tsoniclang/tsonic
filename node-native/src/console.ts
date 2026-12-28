@@ -6,12 +6,9 @@ import {
     stderr as processStderr,
     stdout as processStdout
 } from "./process";
-import {
-    formatConsoleMilliseconds,
-    formatConsoleParts,
-    indentConsoleText,
-    inspectConsoleText
-} from "./console/format";
+import { formatConsoleParts, inspectConsoleText } from "./console/format";
+import { traceText } from "common:console/program";
+import { indentConsoleText, assertion, missingCounter, duplicateTimer, missingTimer } from "common:console/format";
 
 export class ConsoleOptions {
     stdout: Writable | null;
@@ -108,10 +105,7 @@ export class Console {
 
     async trace(message: string, ...parts: Slice<string>): Task<void> {
         const formatted = formatConsoleParts(message, parts, this.errColors);
-        let content = "Trace";
-        if (!formatted.isEmpty) {
-            content = "Trace: " + formatted;
-        }
+        const content = traceText(formatted.isEmpty ? null : formatted);
         const text = indentConsoleText(content, this.state.depth()) + "\n";
         await this.deliver(true, text);
     }
@@ -127,52 +121,38 @@ export class Console {
             return;
         }
         const formatted = formatConsoleParts(message, parts, this.errColors);
-        const content = "Assertion failed: " + formatted;
+        const content = assertion(formatted);
         const text = indentConsoleText(content, this.state.depth()) + "\n";
         await this.deliver(true, text);
     }
 
     async count(label: string): Task<void> {
-        const value = (this.state.count(label) ?? int64(0)) + int64(1);
-        this.state.setCount(label, value);
-        await this.deliver(false, indentConsoleText(copy(label) + ": " + `${value}`, this.state.depth()) + "\n");
+        const line = this.state.count(label);
+        await this.deliver(false, indentConsoleText(line, this.state.depth()) + "\n");
     }
 
     countReset(label: string): void {
-        if (this.state.count(label) === null) {
-            emitWarning("Count for '" + label + "' does not exist");
-            return;
-        }
-        this.state.setCount(label, int64(0));
+        if (!this.state.reset(label)) emitWarning(missingCounter(label));
     }
 
     async group(label: string, ...parts: Slice<string>): Task<void> {
         const formatted = formatConsoleParts(label, parts, this.outColors);
-        const indent = this.state.depth();
-        this.state.setDepth(indent + 1);
+        const indent = this.state.enter();
         await this.deliver(false, indentConsoleText(formatted, indent) + "\n");
     }
 
     async groupEnd(): Task<void> {
-        const indent = this.state.depth();
-        if (indent > 0) this.state.setDepth(indent - 1);
+        this.state.leave();
     }
 
     time(label: string): void {
-        if (this.state.start(label) === null) this.state.setStart(label, processHrtime());
-        else emitWarning("Label '" + label + "' already exists for console.time()");
+        if (!this.state.start(label, processHrtime())) emitWarning(duplicateTimer(label));
     }
 
     private elapsed(label: string, finish: boolean): string | null {
-        const start = this.state.start(label);
-        if (start === null) {
-            const method = finish ? "timeEnd" : "timeLog";
-            emitWarning("No such label '" + label + "' for console." + method + "()");
-            return null;
-        }
-        const elapsed = processHrtime() - start;
-        if (finish) this.state.setStart(label, null);
-        return copy(label) + ": " + formatConsoleMilliseconds(float64(elapsed) / 1000000.0);
+        const value = this.state.elapsed(label, processHrtime(), finish, true);
+        if (value === null) emitWarning(missingTimer(label, finish));
+        return value;
     }
 
     async timeLog(label: string, ...parts: Slice<string>): Task<void> {

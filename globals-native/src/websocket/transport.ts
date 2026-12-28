@@ -1,6 +1,7 @@
 import { URL } from "../url";
 import { Endpoint } from "../url/endpoint";
 import { crypto } from "../crypto";
+import { fillRandom } from "common:random";
 import { encodeBytes } from "../text/base64";
 import { Connection } from "common:network/connection";
 import { token, trimOWS } from "common:network/headers";
@@ -92,7 +93,7 @@ export class Opening {
 export async function handshake(connection: owned<Connection>, target: owned<Shared<Destination>>): Task<Opening> {
     let nonce: uint8[] = [];
     nonce.resize(16, 0);
-    crypto.getRandomValues(nonce);
+    fillRandom(nonce);
     const key = encodeBytes(nonce, false);
     const challenge = key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
     const digest = await crypto.subtle().digest("SHA-1", challenge.toBytes());

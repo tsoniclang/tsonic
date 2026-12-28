@@ -143,7 +143,7 @@
         "thread": "any",
         "requires": "nothing",
         "reason": "Only the OS can synchronously await any requested endpoint direction, including child exit, under a single deadline.",
-        "behavior": "Equal nonempty lists. Return ready indices including errors and hangups. Zero polls, negative waits indefinitely. Return an empty result on timeout or interruption.",
+        "behavior": "Equal nonempty lists. Report ready indices including errors and hangups. Negative waits indefinitely. Retry interruption with the remaining deadline, even on a zero poll. Return empty only after observing the full set without readiness.",
         "demand": "common/src/process/terminal.ts#waitReady"
     },
     "reference": {

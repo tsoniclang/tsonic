@@ -1,5 +1,5 @@
 import { EventSubscription } from "../events";
-import { Listeners, NativeTurn, dispatch, watchSource, nativeCancel, emitError } from "../events/transport";
+import { Listeners, dispatch, emitError } from "../events/transport";
 import { Observer, readResponse } from "common:network/client";
 import { Connection } from "common:network/connection";
 import { Head } from "common:network/headers";
@@ -45,6 +45,15 @@ export class Request {
         this.upgrades = new Listeners<Upgrade>();
         this.timeouts = new Listeners<Timeout>();
         this.aborted = new Listeners<() => void>();
+    }
+
+    @drop
+    release(this: mut<Request>): void {
+        {
+            using guard = this.result.lock();
+            if (guard.value.input !== null) return;
+        }
+        this.writer.value.exchange.value.end(false, false);
     }
 
     releaseReply(): void {
@@ -156,8 +165,6 @@ class Notifications implements Observer {
 }
 
 async function receive(owner: owned<Weak<Request>>, exchange: owned<Shared<Exchange>>, method: string): Task<void> {
-    // Report a read failure in the reader itself. Cancellation can release a
-    // completed child before a separate observer gets its next turn.
     try {
         let wire = exchange.value.wire();
         while (wire === null) {
@@ -182,7 +189,6 @@ async function receive(owner: owned<Weak<Request>>, exchange: owned<Shared<Excha
 export class ClientRequestHandle {
     readonly writer: Shared<Writer>;
     readonly request: Shared<Request>;
-    private readonly reader: NativeTurn;
 
     constructor(writer: owned<Shared<Writer>>) {
         const request = new Shared<Request>(new Request(copy(writer)));
@@ -192,14 +198,9 @@ export class ClientRequestHandle {
             if (active !== null) active.value.timeout();
         }));
         const exchange = copy(writer.value.exchange);
-        this.reader = watchSource(receive(request.weak(), move(exchange), writer.value.method));
+        receive(request.weak(), move(exchange), writer.value.method);
         this.writer = move(writer);
         this.request = move(request);
-    }
-
-    @drop
-    release(this: mut<ClientRequestHandle>): void {
-        nativeCancel(this.reader);
     }
 
     lease(): Shared<Lease> {

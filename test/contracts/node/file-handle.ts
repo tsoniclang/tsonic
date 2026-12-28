@@ -1,3 +1,4 @@
+import { copyFileSync, existsSync, linkSync, truncateSync } from "node:fs";
 import { OpenOptions, openSync, readFileSync, writeFileSync, realpathSync, mkdirSync, symlinkSync } from "node:fs";
 import { open } from "node:fs/promises";
 
@@ -16,8 +17,32 @@ function paths(root: string): void {
     throw new Error("parent traversal past a file");
 }
 
+function transfer(root: string): void {
+    const first = root + "/source";
+    const alias = root + "/alias";
+    const out = root + "/copy";
+    writeFileSync(first, "猫");
+    linkSync(first, alias);
+    copyFileSync(first, alias);
+    if (readFileSync(first, "utf8") !== "猫") throw new Error("alias truncated");
+    writeFileSync(out, "previous text");
+    copyFileSync(first, out);
+    if (readFileSync(out, "utf8") !== "猫") throw new Error("tail left");
+    writeFileSync(first, "");
+    copyFileSync(first, out);
+    if (readFileSync(out).count !== 0) throw new Error("empty copy");
+    const missing = root + "/missing";
+    try { truncateSync(missing, 0); }
+    catch (error) {
+        if (existsSync(missing) || !error.message.startsWith("ENOENT")) throw move(error);
+        return;
+    }
+    throw new Error("truncate created a file");
+}
+
 export async function run(root: string): Task<void> {
     paths(root);
+    transfer(root);
     const path = root + "/cursor";
     writeFileSync(path, "abc");
     const file = openSync(path, new OpenOptions("r+"));

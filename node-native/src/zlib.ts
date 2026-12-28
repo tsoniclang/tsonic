@@ -1,6 +1,7 @@
 import { Transform } from "./stream";
 import { NativeOptions } from "./zlib/options";
-import { compress, compressSync, createTransform, crc32Native } from "./zlib/native";
+import { compress, compressSync, createTransform } from "./zlib/native";
+import { crc32 as updateCrc } from "common:compression/checksum";
 
 export class ZlibOptions {
     level: int32 | null;
@@ -319,11 +320,11 @@ export function createZstdDecompress(): Transform {
 }
 
 export function crc32(data: Slice<uint8>): uint32 {
-    return crc32Native(data, 0);
+    return updateCrc(data, 0);
 }
 
 export function crc32(data: Slice<uint8>, value: uint32): uint32 {
-    return crc32Native(data, value);
+    return updateCrc(data, value);
 }
 
 function copyDictionary(source: uint8[] | null): uint8[] {

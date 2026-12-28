@@ -92,7 +92,6 @@
         "url/setters",
         "websocket/events",
         "websocket/frames",
-        "websocket/lifetime",
         "websocket/socket",
         "websocket/transport"
     ]
