@@ -53,9 +53,9 @@ class Parser {
             if (!this.accept(")")) throw new Error("Missing )");
             return move(inside);
         }
-        const digits = this.word(c => c >= "0".code && c <= "9".code || c === ".".code);
+        const digits = this.word(c => c >= char("0").code && c <= char("9").code || c === char(".").code);
         if (!digits.isEmpty) return new Value(float64.parse(digits) ?? 0.0);
-        const name = this.word(c => c >= "a".code && c <= "z".code);
+        const name = this.word(c => c >= char("a").code && c <= char("z").code);
         if (name.isEmpty) throw new Error(`Unexpected "${this.text.slice(this.at)}"`);
         return new Name(name);
     }
