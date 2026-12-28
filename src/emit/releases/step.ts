@@ -1,3 +1,4 @@
+import { fieldMember } from "../../tree/expression.js";
 import { type Shapes, separate } from "../../layout/size.js";
 import { kindCallable, kindInterface } from "@types/domains/domains";
 import { identity, fieldAt, fieldRun, ownStruct, platformOwner } from "../../layout/class.js";
@@ -114,7 +115,7 @@ export function expand(steps: Steps, type: TypeId, place: Reference, routine: mu
             if (is<FieldPart>(part)) {
                 let child = location(place);
                 if (identity(program, type)) child.fields.add(new Member("object", type.position));
-                child.fields.add(new Member("f", part.position));
+                child.fields.add(fieldMember(type.position, part.position));
                 stepRelease(steps, part.type, child, routine, group);
             } else if (is<ArmPart>(part)) arm(steps, part.type, place, routine, group);
             else throw new Error("Missing cleanup layout");
@@ -143,7 +144,7 @@ function physicalParts(steps: Steps, type: TypeId, place: Reference, routine: mu
             if (!field.content.owned() || is<Cleanup>(program.cleanup(field.type)) || !releasing.has(field.type)) continue;
             let child = location(place);
             if (identity(program, type)) child.fields.add(new Member("object", type.position));
-            child.fields.add(new Member("f", i));
+            child.fields.add(fieldMember(type.position, i));
             stepRelease(steps, field.type, child, routine, group);
         }
     }

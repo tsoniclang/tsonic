@@ -70,23 +70,31 @@ function boundaries(row: Routine): Map<uint32, uint32> {
     return move(ends);
 }
 
+class Match implements ImplicitlyCopyable {
+    readonly key: Literal;
+    readonly slot: uint32;
+    readonly subject: uint32;
+
+    constructor(key: Literal, slot: uint32, subject: uint32) {
+        this.key = key;
+        this.slot = slot;
+        this.subject = subject;
+    }
+}
+
 class Arm implements ImplicitlyCopyable {
     readonly start: uint32;
     readonly test: uint32;
     readonly other: uint32;
     readonly end: uint32;
-    readonly key: Literal;
-    readonly slot: uint32;
-    readonly subject: uint32;
+    readonly match: Match;
 
-    constructor(start: uint32, test: uint32, other: uint32, end: uint32, key: Literal, slot: uint32, subject: uint32) {
+    constructor(start: uint32, test: uint32, other: uint32, end: uint32, match: Match) {
         this.start = start;
         this.test = test;
         this.other = other;
         this.end = end;
-        this.key = key;
-        this.slot = slot;
-        this.subject = subject;
+        this.match = match;
     }
 }
 
@@ -113,7 +121,7 @@ function arm(plan: Plan, access: SlotAccess, ends: Map<uint32, uint32>, row: Rou
     if (other === null || !is<Else>(row.statements[other]) || !predicate(row.statements[at], slot)) return null;
     const end = ends.get(other);
     if (end === null || !is<End>(row.statements[end]) || !leaves(row, other)) return null;
-    return new Arm(start, at, other, end, test.right, slot, subject);
+    return new Arm(start, at, other, end, new Match(test.right, slot, subject));
 }
 
 function ladder(plan: Plan, access: SlotAccess, ends: Map<uint32, uint32>, row: mut<Routine>, start: uint32): void {
@@ -121,28 +129,28 @@ function ladder(plan: Plan, access: SlotAccess, ends: Map<uint32, uint32>, row: 
     if (first === null) return;
     let arms: Arm[] = [first];
     let keys = new Set<string>();
-    keys.add(`${first.key.high}_${first.key.low}`);
+    keys.add(`${first.match.key.high}_${first.match.key.low}`);
     let at = next(row, first.other + 1);
     while (true) {
         const current = arm(plan, access, ends, row, at);
         if (current === null) break;
         if (arms.count !== 0) {
             const previous = arms[arms.count - 1];
-            if (current.subject !== previous.subject) break;
+            if (current.match.subject !== previous.match.subject) break;
             const after = next(row, current.end + 1);
             if (after !== previous.end && !(after < previous.end && is<Unreachable>(row.statements[after]) &&
                 next(row, after + 1) === previous.end)) break;
         }
-        if (!keys.add(`${current.key.high}_${current.key.low}`)) break;
+        if (!keys.add(`${current.match.key.high}_${current.match.key.low}`)) break;
         arms.add(current);
         at = next(row, current.other + 1);
     }
     if (arms.count < 2 || !leaves(row, arms[arms.count - 1].end)) return;
     for (let n: uint32 = 0; n < arms.count; n += 1) {
         const part = arms[n];
-        row.omitted.add(part.slot);
-        row.statements[part.start] = n === 0 ? new Switch(part.subject) : new Skip();
-        row.statements[part.test] = new Case(part.key);
+        row.omitted.add(part.match.slot);
+        row.statements[part.start] = n === 0 ? new Switch(part.match.subject) : new Skip();
+        row.statements[part.test] = new Case(part.match.key);
         row.statements[part.other] = n + 1 === arms.count ? new Case(null) : new End();
         if (n !== 0) {
             const after = next(row, part.end + 1);
@@ -207,9 +215,23 @@ function condition(plan: Plan, access: SlotAccess, row: Routine, start: uint32, 
     return new Binary(move(left), last.value.operator, move(right), null);
 }
 
+class LoopSite {
+    readonly label: uint32;
+    readonly step: uint32;
+    readonly end: uint32;
+    constructor(label: uint32, step: uint32, end: uint32) {
+        this.label = label;
+        this.step = step;
+        this.end = end;
+    }
+}
+
 // Only the supplied guard may absorb a test. Preserve other step labels
 // and after-loop destinations for non-local control transfers.
-function loop(plan: Plan, access: SlotAccess, row: mut<Routine>, label: uint32, step: uint32, end: uint32): void {
+function loop(plan: Plan, access: SlotAccess, row: mut<Routine>, site: LoopSite): void {
+    const label = site.label;
+    const step = site.step;
+    const end = site.end;
     const entry: borrow<Statement> = row.statements[label];
     if (!is<Label>(entry)) return;
     const mark = entry.number;
@@ -265,7 +287,7 @@ function loops(plan: Plan, access: SlotAccess, row: mut<Routine>): void {
         else if (label.part.suffix === loopDone.suffix && i > 0 && !extra.has(label.number)) {
             const start = starts.get(label.number);
             const step = steps.get(label.number);
-            if (start !== null && step !== null) loop(plan, access, row, start, step, i - 1);
+            if (start !== null && step !== null) loop(plan, access, row, new LoopSite(start, step, i - 1));
         }
     }
 }

@@ -12,14 +12,14 @@ export function retainedPlace(symbols: Symbols, value: Reference): string {
         const n = part.position ?? 0;
         const index = part.index;
         const type = part.armType;
-        if (name === "object") place = `${place}.Value.Place<T${n}>()`;
+        if (name === "object") place = `${place}.Value.Place<${symbols.product(n)}>()`;
         else if (name === "Value") place += ".Value";
         else if (name === "payload" && type !== null) place = `${place}.Value.Place<${typeName(type)}>()`;
         else if (name === "absence" || name === "emptyArm") place = "Loan.Snapshot((byte)0)";
         else if (name === "common") {
             let arm = type === null ? `Loan.Field(${place}, static p => ref p.Value.Data.a${n})` : `${place}.Value.Place<${typeName(type)}>()`;
-            if (part.payload !== null) arm += `.Value.Place<T${part.payload ?? 0}>()`;
-            const field = `Loan.Field(${arm}, static p => ref p.Value.f${index ?? 0})`;
+            if (part.payload !== null) arm += `.Value.Place<${symbols.product(part.payload ?? 0)}>()`;
+            const field = `Loan.Field(${arm}, static p => ref p.Value.${symbols.member(part.product, index ?? 0)})`;
             choice = choice === "" ? field : `(${place}.Value.Tag == ${n}U ? ${field} : ${choice})`;
         } else if (name === "selected") {
             place = choice;
@@ -37,7 +37,8 @@ export function retainedPlace(symbols: Symbols, value: Reference): string {
             i += 1;
             place = `Loan.Field(${place}, static p => ref p.Value.Data.a${value.fields[i].position ?? 0})`;
         } else if (name === "Data") place = `Loan.From(${place}.Value, static p => ref p.Data)`;
-        else place = `Loan.Field(${place}, static p => ref p.Value.${name}${n})`;
+        else if (name === "f") place = `Loan.Field(${place}, static p => ref p.Value.${symbols.member(part.product, n)})`;
+        else place = `Loan.Field(${place}, static p => ref p.Value.${name}${part.position === null ? "" : `${n}`})`;
     }
     return place;
 }

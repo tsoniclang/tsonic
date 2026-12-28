@@ -1,20 +1,15 @@
-import { className } from "../layout/platform.js";
+import { type Struct, distinct } from "../tree/item.js";
 import type { Type } from "../tree/type.js";
 import type { Tree } from "../tree/tree.js";
 import type { Routine, Variable } from "../tree/routine.js";
 
 // Slot numbers restart at zero in every routine. Share their spellings
 // across this output without keeping any names alive between projects.
-function unique(name: string, taken: mut<Set<string>>): string {
-    const stem = className(name);
-    if (taken.add(stem)) return stem;
-    for (let n: uint32 = 2; ; n += 1) {
-        const next = `${stem}_${n}`;
-        if (taken.add(next)) return next;
-    }
-}
-
 export class Symbols {
+    readonly products: Map<uint32, string>;
+    readonly fields: Map<string, string[]>;
+    readonly constructors: Map<uint32, string>;
+    readonly members: Set<uint32>;
     readonly methods: Map<uint32, string>;
     lists: Map<uint32, string>;
     slots: string[];
@@ -22,19 +17,39 @@ export class Symbols {
     constants: Map<uint32, string>;
     private offsets: Map<uint32, uint32>;
 
-    constructor(tree: Tree) {
+    constructor(tree: Tree, types: Struct[]) {
+        let products = new Map<uint32, string>();
+        let fields = new Map<string, string[]>();
+        for (const type of types) {
+            products.set(type.id, type.type.keyword);
+            let members: string[] = [];
+            for (const name of type.names) members.add(name);
+            fields.set(type.type.keyword, move(members));
+        }
+        this.products = move(products);
+        this.fields = move(fields);
+        let constructors = new Map<uint32, string>();
+        let members = new Set<uint32>();
         let names = new Map<uint32, string>();
         let taken = new Set<string>();
         taken.add("M0");
         for (const row of tree.methods) {
             if (row.authored.isEmpty) continue;
-            names.set(row.method, unique(row.authored, taken));
+            const receiver = row.receiver;
+            if (receiver !== null) {
+                const owner = row.slots[receiver].type.keyword;
+                if (row.constructs) constructors.set(row.method, owner);
+                else members.add(row.method);
+                names.set(row.method, row.authored);
+            } else names.set(row.method, distinct(row.authored, taken));
         }
         for (const row of tree.methods) {
             if (!row.authored.isEmpty) continue;
-            names.set(row.method, unique(`F${row.method}`, taken));
+            names.set(row.method, distinct(`F${row.method}`, taken));
         }
         this.methods = move(names);
+        this.members = move(members);
+        this.constructors = move(constructors);
         this.lists = new Map<uint32, string>();
         this.offsets = new Map<uint32, uint32>();
         let next: uint32 = 0;
@@ -51,6 +66,22 @@ export class Symbols {
                 this.defaults.add(name + " = default!");
             }
         }
+    }
+
+    product(id: uint32): string {
+        const name = this.products.get(id);
+        if (name === null) throw new Error("Missing C# product");
+        return name;
+    }
+
+    field(name: string, index: uint32): string {
+        const fields: borrow<string[] | null> = this.fields.get(name);
+        if (fields === null || index >= fields.count) throw new Error("Missing C# field");
+        return fields[index];
+    }
+
+    member(id: uint32 | null, index: uint32): string {
+        return id === null ? `f${index}` : this.field(this.product(id), index);
     }
 
     method(id: uint32): string {
@@ -71,9 +102,10 @@ export class Symbols {
         if (row.savesFailure) taken.add("lastRelease");
         if (row.collecting) taken.add("releaseError");
         for (const id of row.kept) taken.add(`loan${id}`);
-        for (const name of row.sourceNames) this.slots[name.key] = unique(name.value, taken);
+        for (const name of row.sourceNames) this.slots[name.key] = distinct(name.value, taken);
         for (let i: uint32 = 0; i < row.slots.count; i += 1) {
-            if (!row.sourceNames.has(i)) this.slots[i] = unique(`v${i}`, taken);
+            if (!row.sourceNames.has(i)) this.slots[i] = distinct(`v${i}`, taken);
+            if (row.receiver !== null && row.receiver === i) this.slots[i] = "this";
             this.defaults[i] = this.slots[i] + " = default!";
             const form = row.slots[i].type.listForm;
             if (!form.isEmpty) this.lists.set(i, form);
@@ -84,7 +116,7 @@ export class Symbols {
         if (index === null) return "";
         const offset = this.offsets.get(method);
         if (offset === null) throw new Error("Missing check site range");
-        return `SiteBase + ${offset + index}U`;
+        return `M0.SiteBase + ${offset + index}U`;
     }
 }
 
@@ -100,6 +132,7 @@ export function localsByType(symbols: Symbols, lines: mut<string[]>, row: Routin
     let positions = new Map<string, uint32>();
     for (let slot: uint32 = 0; slot < row.slots.count; slot += 1) {
         const variable: borrow<Variable> = row.slots[slot];
+        if (row.receiver !== null && slot === row.receiver) continue;
         if (row.omitted.has(slot) || row.atBinding.has(slot) || variable.captured || inputs.has(slot)) continue;
         const type = typeName(variable.type);
         if (variable.mode !== "") {

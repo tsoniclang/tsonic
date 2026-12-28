@@ -1,3 +1,7 @@
+import { Cleanup } from "@core/storage/layout";
+import { Assign } from "../tree/statement.js";
+import { Invoke } from "../tree/expression.js";
+import { className } from "../layout/platform.js";
 import { SlotAccess } from "@program/reads/slot-access";
 import { rowAt, rowCount } from "@platform/list";
 import { consumers } from "./control/iteration.js";
@@ -33,7 +37,7 @@ import type { Layout } from "../layout/layout.js";
 import { Routine } from "../tree/routine.js";
 import { Tree } from "../tree/tree.js";
 
-import { listSlot, readLists, variable } from "./slots/variable.js";
+import { ListInputs, variable } from "./slots/variable.js";
 import { scope } from "./body.js";
 
 function reserve(program: Program, method: uint32, layout: mut<Layout>, instance: Instance | Closure): Routine | Refusal {
@@ -44,7 +48,7 @@ function reserve(program: Program, method: uint32, layout: mut<Layout>, instance
     }
     result = resultType(result, instance.signature.content.read(), instance.signature.content.owned());
     let routine = new Routine(method, result);
-    if (is<Instance>(instance)) routine.authored = instance.name;
+    if (is<Instance>(instance) && !instance.name.isEmpty) routine.authored = className(instance.name);
     routine.sourceModule = program.site(instance.origin).module.position;
     if (instance.form.yields) {
         if (result.item === "") return internal("sequence item", at);
@@ -59,7 +63,7 @@ function reserve(program: Program, method: uint32, layout: mut<Layout>, instance
     }
     const body: borrow<Body> = instance.code.body;
     const origins = program.types.binding(instance.signature.origins);
-    const reads = readLists(layout.shapes, method, body);
+    const lists = new ListInputs(layout.shapes, method, body);
     const receiver = instance.form.receiver;
     if (receiver !== null && !isResult(body.slot(receiver))) return internal("constructor receiver storage", at);
     for (let i: uint32 = 0; i < body.slotCount(); i += 1) {
@@ -70,8 +74,8 @@ function reserve(program: Program, method: uint32, layout: mut<Layout>, instance
             return internal("slot requiring a different representation", name === null ? at : siteOf(program, name.origin));
         }
         const source = slot.name;
-        if (source !== null && source.text !== null) routine.sourceNames.set(i, source.text);
-        const actual = listSlot(layout.shapes, reads, method, new Id<Slot>(i), slot, type);
+        if (source !== null && source.text !== null && !source.text.isEmpty) routine.sourceNames.set(i, className(source.text));
+        const actual = lists.select(layout.shapes, new Id<Slot>(i), slot, type);
         routine.slots.add(variable(slot, actual, origins, instance.signature.receiver));
     }
     for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
@@ -81,6 +85,18 @@ function reserve(program: Program, method: uint32, layout: mut<Layout>, instance
         const slot = body.at<Slot>(body.captures, i).position;
         routine.captures.add(slot);
         routine.slots[slot].captured = true;
+    }
+    if (is<Instance>(instance) && routine.outcome === null && !instance.name.isEmpty) {
+        const first = receiver !== null ? receiver : instance.signature.receiver && body.inputs.count !== 0 ?
+            body.at<Slot>(body.inputs, 0) : null;
+        if (first !== null && program.classLayout(body.slot(first).type) !== null) {
+            const cleanup = program.cleanup(body.slot(first).type);
+            const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;
+            if (hook === null || hook.position !== method) {
+                routine.receiver = first.position;
+                routine.constructs = receiver !== null;
+            }
+        }
     }
     return move(routine);
 }
@@ -158,4 +174,34 @@ export function emitModule(program: Program, selected: Selection, layout: mut<La
     consumers(tree);
     selectReady(program, bodies, tree);
     return null;
+}
+
+// A CLR value receiver is the checked place itself. A retained
+// descriptor, an entry in a dispatch table or a handoff with an
+// observable end keeps its explicit receiver calling convention.
+function instanceEntry(row: Routine, id: uint32): boolean {
+    const input = row.slots[id];
+    if (row.symbol !== null || row.captures.count !== 0 || row.kept.has(id) || input.type.storage() ||
+        row.result.address || row.result.storage() || row.outcome !== null || row.cells.count !== 0) return false;
+    if (!row.constructs && input.mode.isEmpty) return false;
+    for (const item of row.statements) {
+        if (is<Assign>(item) && is<Invoke>(item.value) && (!item.value.direct || item.value.native)) return false;
+    }
+    return true;
+}
+
+export function selectMembers(selected: Selection, tree: mut<Tree>): void {
+    let separate = new Set<uint32>();
+    for (let i: uint32 = 0; i < rowCount(selected.entries); i += 1) {
+        separate.add(selected.bodies.instance(rowAt(selected.entries, i).instance));
+    }
+    for (const table of tree.dispatches) for (const id of table.targets) separate.add(id);
+    for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
+        const id = tree.methods[i].receiver;
+        if (id === null) continue;
+        if (separate.has(tree.methods[i].method) || !instanceEntry(tree.methods[i], id)) {
+            tree.methods[i].receiver = null;
+            tree.methods[i].constructs = false;
+        }
+    }
 }

@@ -1,3 +1,4 @@
+import type { Symbols } from "./types.js";
 import type { Notices } from "./attribute.js";
 import { read, table, sequence } from "./collections.js";
 import type { Projection, Publication } from "../tree/publication.js";
@@ -30,7 +31,7 @@ function variant(lines: mut<string[]>, shape: Projection): void {
     lines.add("        _ => throw new global::System.Diagnostics.UnreachableException() };");
 }
 
-function importValue(lines: mut<string[]>, shape: Projection): void {
+function importValue(symbols: Symbols, lines: mut<string[]>, shape: Projection): void {
     const slot = shape.slot;
     const type = slot.type.keyword;
     lines.add(`    internal static ${type} Import(${slot.native} source) {`);
@@ -45,17 +46,17 @@ function importValue(lines: mut<string[]>, shape: Projection): void {
     else if (slot.type.block) lines.add(`        foreach (var item in source) value.Add(${read(shape.fields[0], "item")});`);
     else for (let i: uint32 = 0; i < shape.fields.count; i += 1) {
         const item = read(shape.fields[i], "source.@" + shape.names[i]);
-        lines.add(`        value.f${i} = ${item};`);
+        lines.add(`        value.${symbols.field(type, i)} = ${item};`);
     }
     if (slot.type.storage()) lines.add("        return value.Take(); } finally { value.End(); }");
     else lines.add("        return value;");
     lines.add("    }");
 }
 
-function copy(lines: mut<string[]>, shape: Projection): void {
+function copy(symbols: Symbols, lines: mut<string[]>, shape: Projection): void {
     const slot = shape.slot;
     const type = slot.type.keyword;
-    if (!slot.exportOnly) importValue(lines, shape);
+    if (!slot.exportOnly) importValue(symbols, lines, shape);
     lines.add(`    internal static ${slot.native} Export(${type} source) {`);
     if (slot.type.block) {
         const child = shape.fields[0];
@@ -64,7 +65,7 @@ function copy(lines: mut<string[]>, shape: Projection): void {
     } else {
         lines.add(`        var value = new ${slot.native}();`);
         for (let i: uint32 = 0; i < shape.fields.count; i += 1) {
-            const source = `source.f${i}` + (shape.fields[i].mode === "loan" ? ".Value" : "");
+            const source = `source.${symbols.field(type, i)}` + (shape.fields[i].mode === "loan" ? ".Value" : "");
             lines.add(`        value.@${shape.names[i]} = ${converted(shape.fields[i], source)};`);
         }
     }
@@ -72,7 +73,7 @@ function copy(lines: mut<string[]>, shape: Projection): void {
     lines.add("    }");
 }
 
-export function projections(api: mut<string[]>, lines: mut<string[]>, rows: Publication[], notices: Notices): void {
+export function projections(symbols: Symbols, api: mut<string[]>, lines: mut<string[]>, rows: Publication[], notices: Notices): void {
     let seen = new Set<string>();
     for (const row of rows) for (const shape of row.shapes) {
         const slot = shape.slot;
@@ -89,7 +90,7 @@ export function projections(api: mut<string[]>, lines: mut<string[]>, rows: Publ
         if (!slot.type.item.isEmpty) sequence(lines, shape);
         else if (slot.type.table) table(lines, shape);
         else if (slot.type.union) variant(lines, shape);
-        else copy(lines, shape);
+        else copy(symbols, lines, shape);
         lines.add("}");
     }
 }

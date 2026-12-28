@@ -1,3 +1,4 @@
+import { aggregateType } from "../../layout/shape.js";
 import type { OperationId } from "@core/operations/operation";
 import { Install, Possible, Replace } from "@core/bodies/release";
 import { Write } from "@core/operations/transfer";
@@ -18,12 +19,12 @@ import { Assign } from "../../tree/statement.js";
 export function begin(shapes: Shapes, row: Begin): Assign {
     const program: borrow<Program> = shapes.program;
     if (identity(program, row.type)) {
-        let assign = new Assign(row.result.position, new Allocate(new Type(`T${row.type.position}`)));
+        let assign = new Assign(row.result.position, new Allocate(new Type(aggregateType(shapes, row.type).keyword)));
         assign.install = true;
         return move(assign);
     }
     if (separate(shapes, row.type)) {
-        let value = new Assign(row.result.position, new Aggregate(new Type(`T${row.type.position}`)));
+        let value = new Assign(row.result.position, new Aggregate(new Type(aggregateType(shapes, row.type).keyword)));
         value.install = true;
         return move(value);
     }

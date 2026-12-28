@@ -1,3 +1,4 @@
+import { aggregateType } from "../../layout/shape.js";
 import { activeType } from "@program/types/type-contents";
 import { rowAt, rowCount } from "@platform/list";
 import { internal } from "../../selection/diagnostic.js";
@@ -137,7 +138,7 @@ export function constantOperand(shapes: Shapes, id: ConstantId): Operand | null 
     if (is<FilledConstant>(row)) return array(shapes, row);
     if (!is<AggregateConstant>(row) || identity(program, row.type)) return null;
     if (program.types.kind(row.type).same(kindArray) || program.types.kind(row.type).same(kindList)) return array(shapes, row);
-    let aggregate = new Aggregate(new Type(`T${row.type.position}`));
+    let aggregate = new Aggregate(new Type(aggregateType(shapes, row.type).keyword));
     if (tagged(program, row.type)) {
         const child = activeType(program, row.type, id);
         if (child === null) return null;

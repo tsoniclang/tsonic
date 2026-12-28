@@ -25,8 +25,8 @@ import { prepareShapes } from "../layout/shape.js";
 import { publications } from "../selection/publication.js";
 import { buildAdapters, selectLinks, type Link } from "../selection/links.js";
 import type { CSharpSelection } from "../selection/modules.js";
-import { emitModule, reserveModule } from "../emit/module.js";
-import { printModule } from "../printer/module.js";
+import { emitModule, reserveModule, selectMembers } from "../emit/module.js";
+import { type Part, printModule } from "../printer/module.js";
 import type { CSharpOptions } from "../selection/options.js";
 import { CSharpFile } from "./files.js";
 import { Symbols } from "../printer/types.js";
@@ -106,6 +106,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (invalid !== null) return refused(invalid);
     const issue = applyAttributes(program, options, layout, tree, types);
     if (issue !== null) return refused(issue);
+    selectMembers(selected, tree);
     let used = new Runtime();
     used.include(tree, types);
     if (selection.main !== null || layout.hosted.count !== 0) used.tasks = true;
@@ -124,31 +125,23 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (used.literals.count !== 0 || used.patterns.count !== 0) project.files.add(new CSharpFile("generated/Data0.cs", textData(used.literals, used.patterns)));
     if (used.managed || used.numbers || used.mutex || used.tables || used.text || used.collections) project.files.add(messages());
     const main = selection.main;
-    let symbols = new Symbols(tree);
+    let symbols = new Symbols(tree, types);
     if (main !== null) project.files.add(startModule(symbols.method(main), selection.waits));
-    const stubs = nativeSymbols(tree.methods);
+    const stubs = nativeSymbols(symbols, tree.methods);
     if (!stubs.isEmpty) project.files.add(new CSharpFile("generated/NativeSymbols.cs", stubs));
     const parts = printModule(symbols, tree, needsFault(used), used.reader);
-    for (const part of parts) {
-        if (part.lines.count === 0) continue;
-        const source = part.source;
-        let name = "M0";
-        if (source !== null && parts.count > 1) {
-            const row = program.module(new Id<ModuleKey>(source));
-            const hash: borrow<((text: string) => string) | null> = options.digest;
-            name = hash === null ? `Module${source}` : "M_" + hash(row.packageInstance + "\u0000" + row.name);
-        }
-        if (part.index !== 0) name += `_${part.index}`;
-        project.files.add(new CSharpFile("generated/" + name + ".cs", part.text()));
-    }
+    writeParts(program, options, project, parts);
     if (layout.structs.count !== 0 || layout.widths.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", printTypes(types, layout.widths)));
-    if (main === null && !options.internalOnly) publish(symbols, project, space, exports, layout.hosted, new Notices(tree, types));
+    if (main === null && !options.internalOnly) {
+        const api = library(symbols, space, exports, layout.hosted, new Notices(tree, types));
+        publish(project, space, exports, layout.hosted, api);
+    }
     // Let the command inspect exactly the transports used by the printer.
     project.adapters = replace(tree.adapters, []);
     return new CSharpEmission(move(project), null);
 }
 
-function publish(symbols: Symbols, project: mut<CSharpProject>, space: string, exports: Publication[], hosted: Set<uint32>, notices: Notices): void {
+function publish(project: mut<CSharpProject>, space: string, exports: Publication[], hosted: Set<uint32>, api: string): void {
     if (hosted.count !== 0) {
         project.host = space + ".Host";
         project.runtime.add("async/Host.cs");
@@ -159,7 +152,7 @@ function publish(symbols: Symbols, project: mut<CSharpProject>, space: string, e
         for (const type of item.types) if (seen.add(type.name)) project.types.add(type.copy());
         project.exports.add(new Exported(item, space + "." + item.owner));
     }
-    project.files.add(new CSharpFile("generated/Exports.cs", library(symbols, space, exports, hosted, notices)));
+    project.files.add(new CSharpFile("generated/Exports.cs", api));
 }
 
 function publicRuntime(exports: Publication[], used: mut<Runtime>): void {
@@ -192,5 +185,20 @@ function addHandles(project: mut<CSharpProject>, exports: Publication[]): void {
             project.runtime.add("storage/ReferenceHandles.cs");
             return;
         }
+    }
+}
+
+function writeParts(program: Program, options: CSharpOptions, project: mut<CSharpProject>, parts: Part[]): void {
+    for (const part of parts) {
+        if (part.lines.count === 0 && part.members.count === 0) continue;
+        const source = part.source;
+        let name = "M0";
+        if (source !== null && parts.count > 1) {
+            const row = program.module(new Id<ModuleKey>(source));
+            const hash: borrow<((text: string) => string) | null> = options.digest;
+            name = hash === null ? `Module${source}` : "M_" + hash(row.packageInstance + "\u0000" + row.name);
+        }
+        if (part.index !== 0) name += `_${part.index}`;
+        project.files.add(new CSharpFile("generated/" + name + ".cs", part.text()));
     }
 }

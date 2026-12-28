@@ -1,7 +1,7 @@
 import { retainedPlace } from "./loan.js";
 import { type Symbols, typeName } from "./types.js";
 import type { Type } from "../tree/type.js";
-import { View, Environment, CreateHandle, MemberCall, PatternLiteral, TextLiteral, TextCall, OptionalElement, CollectionCall, ArmTest, Widening, Aggregate, Allocate, NumericCall, Cast, DefaultValue, Binary, type Expression, Invoke, Literal, Negated, type Operand, Reference } from "../tree/expression.js";
+import { View, Environment, CreateHandle, type Member, MemberCall, PatternLiteral, TextLiteral, TextCall, OptionalElement, CollectionCall, ArmTest, Widening, Aggregate, Allocate, NumericCall, Cast, DefaultValue, Binary, type Expression, Invoke, Literal, Negated, type Operand, Reference } from "../tree/expression.js";
 import { numberText } from "./numbers.js";
 
 export function operand(symbols: Symbols, value: Operand): string {
@@ -23,7 +23,7 @@ export function operand(symbols: Symbols, value: Operand): string {
         let items: string[] = [];
         for (let i: uint32 = 0; i < value.items.count; i += 1) {
             const field = value.indices.count === 0 ? i : value.indices[i];
-            items.add(`f${field} = ${operand(symbols, value.items[i])}`);
+            items.add(`${symbols.field(value.type.keyword, field)} = ${operand(symbols, value.items[i])}`);
         }
         return `new ${value.type.keyword} { ${items.join(", ")} }`;
     }
@@ -54,7 +54,7 @@ export function projection(symbols: Symbols, base: string, value: Reference): st
         }
         const object = member.position;
         if (member.name === "object" && object !== null) {
-            name += `.Data<T${object}>()`;
+            name += `.Data<${symbols.product(object)}>()`;
             continue;
         }
         const type = member.armType;
@@ -67,16 +67,17 @@ export function projection(symbols: Symbols, base: string, value: Reference): st
         if (member.name === "common" && armIndex !== null && index !== null) {
             const arm = type === null ? `${name}.Data.a${armIndex}` : `${name}.As<${typeName(type)}>()`;
             const objectId = member.payload;
-            const payload = objectId === null ? arm : `${arm}.Data<T${objectId}>()`;
-            const field = `${payload}.f${index}`;
+            const payload = objectId === null ? arm : `${arm}.Data<${symbols.product(objectId)}>()`;
+            const field = `${payload}.${symbols.member(member.product, index)}`;
             selection = selection === "" ? field : `(${name}.Tag == ${armIndex}U ? ref ${field} : ref ${selection})`;
             continue;
         }
         if (index !== null) {
-            if (member.name === "KeyAt" || member.name === "ValueAt") name += `.${member.name}(${symbols.slots[index]})`;
-            else if (native && name === base) name += member.name === "variable" ? `[(int)${symbols.slots[index]}]` : `[${index}]`;
-            else if (member.inline) name += member.name === "variable" ? `.Data[(int)${symbols.slots[index]}]` : `.Data[${index}]`;
-            else name += member.name === "variable" ? `.Element(${symbols.slots[index]})` : `.Element(${index}U)`;
+            name += indexAccess(symbols, member, index, native && name === base);
+            continue;
+        }
+        if (member.name === "f" && member.position !== null) {
+            name += "." + symbols.member(member.product, member.position);
             continue;
         }
         name += "." + member.name;
@@ -86,7 +87,7 @@ export function projection(symbols: Symbols, base: string, value: Reference): st
     const arm = value.arm;
     if (arm !== null && value.scalarArm) return `UnionLoan.Scalar(${arm}U, ${name})`;
     const materialize = value.materialize;
-    if (materialize !== null) return `T${materialize}.Read(${name})`;
+    if (materialize !== null) return `${symbols.product(materialize)}.Read(${name})`;
     if (native && value.fields.count === 0) return name;
     if (value.retain) return name + ".Copy()";
     return value.take ? name + ".Take()" : name;
@@ -96,14 +97,18 @@ export function invocation(symbols: Symbols, value: Invoke, entry: string): stri
     let args: string[] = [];
     const callee: borrow<Operand | null> = value.callee;
     if (callee !== null) args.add(operand(symbols, callee));
-    for (let i: uint32 = 0; i < value.arguments.count; i += 1) {
+    const direct = value.direct && !value.native && value.slot === null;
+    const member = direct && symbols.members.has(value.method);
+    const ctor = direct ? symbols.constructors.get(value.method) : null;
+    for (let i: uint32 = member ? 1 : 0; i < value.arguments.count; i += 1) {
         const arg: borrow<Operand> = value.arguments[i];
         if (value.modes[i] === "readList") args.add(operand(symbols, arg) + ".Part()");
         else if (value.modes[i] !== "loan") args.add(value.modes[i] + operand(symbols, arg));
         else args.add(is<Reference>(arg) ? retainedPlace(symbols, arg) : `Loan.Snapshot(${operand(symbols, arg)})`);
     }
     const slot = value.slot;
-    const name = slot !== null ? `I${value.method}_${slot}` : value.native ? `N${value.method}` :
+    const name = member ? `${operand(symbols, value.arguments[0])}.${symbols.method(value.method)}` :
+        ctor !== null ? "new " + ctor : slot !== null ? `I${value.method}_${slot}` : value.native ? `N${value.method}` :
         !value.direct ? `D${value.method}` : entry === "Ready" ? `Ready${value.method}` : `M0.${symbols.method(value.method)}`;
     const call = `${name}(${args.join(", ")})`;
     return value.address && entry !== "loan" ? call + ".Value" : call;
@@ -148,25 +153,7 @@ export function expression(symbols: Symbols, value: Expression, site: string): s
         const present = value.tags.count === 0 ? tagged(value.type, value.armIndex, item) : convert(item, value.type, value.tags, false);
         return `(${source}.Count() > ${index ?? 0}U ? ${present} : default(${value.type.keyword}))`;
     }
-    if (is<CollectionCall>(value)) {
-        const slot = value.slot;
-        const receiver = slot === null ? value.owner : symbols.slots[slot];
-        let inputs: string[] = [];
-        for (const input of value.arguments) inputs.add(operand(symbols, input));
-        if (!site.isEmpty) inputs.add(site);
-        if (value.method === "Items") return `[${inputs.join(", ")}]`;
-        const form = slot === null ? "" : symbols.lists.get(slot) ?? "";
-        if (!form.isEmpty && value.method === "Count") return `(uint)${receiver}.${form === "list" ? "Count" : "Length"}`;
-        if (form === "list") return listCall(receiver, value.method, inputs);
-        if (form === "array" && (value.method === "Part" || value.method === "Window" || value.method === "Exchange")) {
-            const part = `new Slice<${value.view}>(${receiver}, (uint)${receiver}.Length)`;
-            return inputs.count === 0 ? part : `${part}.${value.method}(${inputs.join(", ")})`;
-        }
-        if (value.method === "Range") inputs[0] = "ref " + inputs[0];
-        if (!value.view.isEmpty) return `${receiver}.${value.view}().${value.method}(${inputs.join(", ")})`;
-        if (value.method === "Window") return `${receiver}.Part().Window(${inputs.join(", ")})`;
-        return `${receiver}.${value.method}(${inputs.join(", ")})`;
-    }
+    if (is<CollectionCall>(value)) return collection(symbols, value, site);
     if (is<ArmTest>(value)) {
         if (value.tags.count === 0) return "false";
         let tests: string[] = [];
@@ -326,4 +313,32 @@ function environment(symbols: Symbols, value: Environment): string {
 function binding(local: uint32 | null, target: uint32, type: string, action: string, data: string): string {
     if (local === null) return `Binding.Box<${type}, ${action}>(${target}U, ${data})`;
     return `Binding.Local<${type}, ${action}>(${target}U, ref storage${local}, ${data})`;
+}
+
+function collection(symbols: Symbols, value: CollectionCall, site: string): string {
+    const slot = value.slot;
+    const receiver = slot === null ? value.owner : symbols.slots[slot];
+    let inputs: string[] = [];
+    for (const input of value.arguments) inputs.add(operand(symbols, input));
+    if (!site.isEmpty) inputs.add(site);
+    if (value.method === "Items") return `[${inputs.join(", ")}]`;
+    const form = slot === null ? "" : symbols.lists.get(slot) ?? "";
+    if (!form.isEmpty && value.method === "Count") return `(uint)${receiver}.${form === "list" ? "Count" : "Length"}`;
+    if (form === "list") return listCall(receiver, value.method, inputs);
+    if (form === "array" && (value.method === "Part" || value.method === "Window" || value.method === "Exchange")) {
+        const part = `new Slice<${value.view}>(${receiver}, (uint)${receiver}.Length)`;
+        return inputs.count === 0 ? part : `${part}.${value.method}(${inputs.join(", ")})`;
+    }
+    if (value.method === "Range") inputs[0] = "ref " + inputs[0];
+    if (!value.view.isEmpty) return `${receiver}.${value.view}().${value.method}(${inputs.join(", ")})`;
+    if (value.method === "Window") return `${receiver}.Part().Window(${inputs.join(", ")})`;
+    return `${receiver}.${value.method}(${inputs.join(", ")})`;
+}
+
+function indexAccess(symbols: Symbols, member: Member, index: uint32, native: boolean): string {
+    if (member.name === "KeyAt" || member.name === "ValueAt") return `.${member.name}(${symbols.slots[index]})`;
+    const slot = member.name === "variable";
+    if (!native && !member.inline) return slot ? `.Element(${symbols.slots[index]})` : `.Element(${index}U)`;
+    const offset = slot ? `(int)${symbols.slots[index]}` : `${index}`;
+    return native ? `[${offset}]` : `.Data[${offset}]`;
 }

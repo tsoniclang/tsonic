@@ -106,7 +106,7 @@ class Output {
     }
 }
 
-function method(symbols: Symbols, output: mut<Output>, row: Publication, hosted: boolean, notice: string, index: uint32): void {
+function method(symbols: Symbols, output: mut<Output>, row: Publication, hosted: boolean, index: uint32): void {
     let plan = new Arguments();
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         plan.add(row.inputs[i], row.waits && !row.inlineTask, row.parameters[i]);
@@ -114,7 +114,7 @@ function method(symbols: Symbols, output: mut<Output>, row: Publication, hosted:
     const prefix = plan.waits ? "async " : "";
     const target = `Encoded_Call${index}`;
     const result = signature(row);
-    output.api.add(`    ${notice}public static ${result} @${row.native}(${plan.publicInputs.join(", ")}) => Encoded_Program.ExportCalls.${target}(${plan.forward.join(", ")});`);
+    output.api.add(`    public static ${result} @${row.native}(${plan.publicInputs.join(", ")}) => Encoded_Program.ExportCalls.${target}(${plan.forward.join(", ")});`);
     output.calls.add(`    internal static ${prefix}${result} ${target}(${plan.inputs.join(", ")})`);
     output.calls.add("    {");
     if (hosted) output.calls.add("        Loop.Current.CheckContext();");
@@ -170,12 +170,15 @@ export function library(symbols: Symbols, namespaceName: string, rows: Publicati
         output.api.add("{");
         for (let i: uint32 = 0; i < rows.count; i += 1) {
             const item: borrow<Publication> = rows[i];
-            if (item.owner === row.owner) method(symbols, output, item, hosted.has(item.id), notices.methods.get(item.id) ?? "", i);
+            if (item.owner !== row.owner) continue;
+            const notice = notices.methods.get(item.id);
+            if (notice !== null && !notice.isEmpty) output.api.add("    " + notice);
+            method(symbols, output, item, hosted.has(item.id), i);
         }
         output.api.add("}");
     }
     output.calls.add("}");
-    projections(output.api, output.calls, rows, notices);
+    projections(symbols, output.api, output.calls, rows, notices);
     output.api.add("}");
     output.calls.add("}");
     return output.api.join("\n") + "\n" + output.calls.join("\n") + "\n";

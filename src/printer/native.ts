@@ -1,3 +1,4 @@
+import type { Symbols } from "./types.js";
 import { type Adapter, Transport } from "../tree/binding.js";
 import { typeName } from "./types.js";
 
@@ -42,7 +43,6 @@ export function returned(output: Transport, call: string): string {
         return `${output.type.keyword}.From(ErrorValue.Optional(${call}))`;
     }
     if (output.conversion === "TextLoan") return `a0.Borrow(${call})`;
-    if (output.conversion === "DelegateRecord") return `new ${output.type.keyword} { f0 = Binding.Import(${call}.Item1) }`;
     if (output.conversion === "Delegate") return `Binding.Import(${call})`;
     if (output.conversion === "Enumerator") return `${output.type.keyword}.Import(${call})`;
     if (output.type.keyword === "BFloat") return `SmallFloat.ToBFloat((double)${call})`;
@@ -88,30 +88,36 @@ function transfer(input: Transport): boolean {
     return input.scalar.keyword === "Foreign" && input.mode === "" && input.type.keyword !== "UnionLoan";
 }
 
-function argument(row: Adapter, input: Transport, name: string): string {
+function argument(symbols: Symbols, row: Adapter, input: Transport, name: string): string {
     const product = input.product;
     if (product === null) return converted(input, name);
     let parts: string[] = [];
     for (let i: uint32 = 0; i < row.products[product].count; i += 1) {
-        parts.add(argument(row, row.products[product][i], `${name}.f${i}`));
+        parts.add(argument(symbols, row, row.products[product][i], `${name}.${symbols.field(input.type.keyword, i)}`));
     }
     return "(" + parts.join(", ") + ")";
 }
 
-// Import directly into the protected destination. A failing leaf must
-// leave every earlier imported owner visible to the outer finally.
-function importField(row: Adapter, field: Transport, from: string, to: string, before: mut<string[]>): void {
-    const product = field.product;
-    if (product === null) {
-        before.add(`${to} = ${returned(field, from)};`);
-        return;
-    }
-    for (let i: uint32 = 0; i < row.products[product].count; i += 1) {
-        importField(row, row.products[product][i], `${from}.Item${i + 1}`, `${to}.f${i}`, before);
-    }
+function imported(symbols: Symbols, output: Transport, call: string): string {
+    if (output.conversion !== "DelegateRecord") return returned(output, call);
+    const owner = output.type.keyword;
+    return `new ${owner} { ${symbols.field(owner, 0)} = Binding.Import(${call}.Item1) }`;
 }
 
-function prepare(row: Adapter, inputs: mut<string[]>, before: mut<string[]>): void {
+// Import directly into the protected destination. A failing leaf must
+// leave every earlier imported owner visible to the outer finally.
+function importField(symbols: Symbols, row: Adapter, field: Transport, from: string, to: string): string {
+    const product = field.product;
+    if (product === null) return `${to} = ${imported(symbols, field, from)};`;
+    let lines: string[] = [];
+    for (let i: uint32 = 0; i < row.products[product].count; i += 1) {
+        const next = `${to}.${symbols.field(field.type.keyword, i)}`;
+        lines.add(importField(symbols, row, row.products[product][i], `${from}.Item${i + 1}`, next));
+    }
+    return lines.join("\n        ");
+}
+
+function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: mut<string[]>): void {
     let any = false;
     for (const input of row.inputs) if (transfer(input) || input.byReference) any = true;
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
@@ -128,7 +134,7 @@ function prepare(row: Adapter, inputs: mut<string[]>, before: mut<string[]>): vo
             continue;
         }
         if (callback !== null && input.conversion === "DelegateRecord") {
-            before.add(`using var cb${i} = new Callback${callback}(a${i}.f0.Take(), true);`);
+            before.add(`using var cb${i} = new Callback${callback}(a${i}.${symbols.field(input.type.keyword, 0)}.Take(), true);`);
             inputs.add(`new global::System.ValueTuple<${input.native}>(new ${input.native}(cb${i}.Invoke))`);
             continue;
         }
@@ -140,7 +146,7 @@ function prepare(row: Adapter, inputs: mut<string[]>, before: mut<string[]>): vo
             inputs.add(`new ${input.native}(cb${i}.Invoke)`);
             continue;
         }
-        const expression = argument(row, input, `a${i}`);
+        const expression = argument(symbols, row, input, `a${i}`);
         if (!any || input.conversion === "ref ") inputs.add(expression);
         else {
             if (input.byReference && expression === `a${i}`) inputs.add(`in a${i}`);
@@ -179,10 +185,10 @@ function outType(value: Transport): string {
     return value.armIndex === 0 ? spelled : spelled + "?";
 }
 
-function collect(row: Adapter, call: string, before: mut<string[]>): string {
+function collect(symbols: Symbols, row: Adapter, call: string, before: mut<string[]>): string {
     const last = row.outputs[row.outputs.count - 1];
     before.add((last.returned ? "var returned = " : "") + call + ";");
-    if (last.member === null) return returned(last.transport, "out0");
+    if (last.member === null) return imported(symbols, last.transport, "out0");
     const product = row.result.type;
     before.add(`var record = new ${product.keyword}();`);
     if (product.storage()) before.add("try {");
@@ -194,7 +200,7 @@ function collect(row: Adapter, call: string, before: mut<string[]>): string {
         const field = named ? row.result.spelling.split(",")[i] : "";
         if (named && field.isEmpty) continue;
         const source = named ? "returned.@" + field : !slot.returned ? `out${i}` : slot.position === 0 ? "returned" : `returned.Item${slot.position}`;
-        importField(row, slot.transport, source, `record.f${member}`, before);
+        before.add(importField(symbols, row, slot.transport, source, `record.${symbols.field(product.keyword, member)}`));
     }
     if (!product.storage()) return "record";
     before.add("return record.Take();");
@@ -202,24 +208,24 @@ function collect(row: Adapter, call: string, before: mut<string[]>): string {
     return "";
 }
 
-function callResult(row: Adapter, call: string): string {
+function callResult(symbols: Symbols, row: Adapter, call: string): string {
     const output = row.result;
     const part = output.taskPart;
-    if (part === null) return returned(output, call);
+    if (part === null) return imported(symbols, output, call);
     let value = new Transport(output.scalar, part, output.armIndex, "");
     value.conversion = output.conversion;
     value.extent = output.extent;
-    const convert = output.scalar.keyword === "void" ? "" : "static x => " + returned(value, "x") + ", ";
+    const convert = output.scalar.keyword === "void" ? "" : "static x => " + imported(symbols, value, "x") + ", ";
     const dispose = part.keyword === "Foreign" ? ", static x => x?.Dispose()" : "";
     return `${output.type.keyword}.Import(${call}, ${convert}${row.executionMayFail}${dispose})`;
 }
 
-export function adapter(lines: mut<string[]>, row: Adapter): void {
+export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): void {
     let signature: string[] = [];
     let inputs: string[] = [];
     let cleanup: string[] = [];
     let before: string[] = [];
-    if (!row.impossible) prepare(row, inputs, before);
+    if (!row.impossible) prepare(symbols, row, inputs, before);
     if (!row.impossible && row.exclusive) {
         before.add(`receiver = ${inputs[0]};`);
         before.add("loaded = true;");
@@ -237,12 +243,12 @@ export function adapter(lines: mut<string[]>, row: Adapter): void {
     const call = row.impossible ? "" : row.access.startsWith("instance") ? instance(row, inputs) :
         row.access === "method" ? `${row.name}(${inputs.join(", ")})` :
         row.access === "write" ? `${row.name} = ${inputs[0]}` : row.name;
-    const expression = row.impossible ? "throw new global::System.Diagnostics.UnreachableException()" : row.outputs.count === 0 ? callResult(row, call) : collect(row, call, before);
+    const expression = row.impossible ? "throw new global::System.Diagnostics.UnreachableException()" : row.outputs.count === 0 ? callResult(symbols, row, call) : collect(symbols, row, call, before);
     const statement = row.impossible || result === "void" ? expression : "return " + expression;
     const action = statement + ";";
     lines.add(`    private static ${result} N${row.id}(${signature.join(", ")})`);
     lines.add("    {");
-    writebacks(lines, row, cleanup);
+    writebacks(symbols, lines, row, cleanup);
     if (row.exclusive) {
         lines.add(`        ${row.inputs[0].spelling} receiver = default;`);
         lines.add("        bool loaded = false;");
@@ -268,7 +274,7 @@ export function adapter(lines: mut<string[]>, row: Adapter): void {
     lines.add("    }");
 }
 
-function writebacks(lines: mut<string[]>, row: Adapter, cleanup: mut<string[]>): void {
+function writebacks(symbols: Symbols, lines: mut<string[]>, row: Adapter, cleanup: mut<string[]>): void {
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         const input = row.inputs[i];
         if (input.conversion !== "Fields") continue;
@@ -276,8 +282,8 @@ function writebacks(lines: mut<string[]>, row: Adapter, cleanup: mut<string[]>):
         const names = input.spelling.split(",");
         for (let f: uint32 = 0; f < names.count; f += 1) {
             if (names[f].isEmpty) continue;
-            lines.add(`        fields${i}.@${names[f]} = a${i}.f${f};`);
-            if (input.mode === "ref ") cleanup.add(`a${i}.f${f} = fields${i}.@${names[f]};`);
+            lines.add(`        fields${i}.@${names[f]} = a${i}.${symbols.field(input.type.keyword, f)};`);
+            if (input.mode === "ref ") cleanup.add(`a${i}.${symbols.field(input.type.keyword, f)} = fields${i}.@${names[f]};`);
         }
     }
 }

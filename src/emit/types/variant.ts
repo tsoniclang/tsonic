@@ -7,6 +7,7 @@ import { Struct } from "../../tree/item.js";
 
 export function variant(program: Program, layout: Layout, type: TypeId): Struct {
     let result = new Struct(aggregateType(layout.shapes, type));
+    result.id = type.position;
     for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
         const arm = program.types.member(type, i);
         const armIndex = armTag(program, arm);

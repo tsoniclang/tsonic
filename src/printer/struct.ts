@@ -19,14 +19,14 @@ export function printTypes(declarations: Struct[], widths: Set<uint32>): string 
     for (const item of declarations) {
         const stored = item.type.retained && item.type.copyMethod();
         const policy = stored ? ` : StoredValue<${item.type.keyword}>` : "";
-        lines.add(`${attributes(item.attributes, null)}internal struct ${item.type.keyword}${policy}`);
+        lines.add(`${attributes(item.attributes, null)}internal partial struct ${item.type.keyword}${policy}`);
         lines.add("{");
         if (item.tags.count !== 0) variant(lines, item);
         else if (item.type.separate) backing(lines, item);
         else for (let i: uint32 = 0; i < item.fields.count; i += 1) {
             const prefix = "    " + attributes(item.attributes, i);
-            if (item.properties.has(i)) lines.add(`${prefix}internal ${typeName(item.fields[i])} f${i} { get; set; }`);
-            else lines.add(`${prefix}internal ${typeName(item.fields[i])} f${i};`);
+            if (item.properties.has(i)) lines.add(`${prefix}internal ${typeName(item.fields[i])} ${item.names[i]} { get; set; }`);
+            else lines.add(`${prefix}internal ${typeName(item.fields[i])} ${item.names[i]};`);
         }
         if (!item.type.separate && item.alignment > 1) {
             const width = item.alignment === 8 ? "ulong" : item.alignment === 4 ? "uint" : "ushort";
@@ -92,14 +92,14 @@ function backing(lines: mut<string[]>, item: Struct): void {
     for (let i: uint32 = 0; i < item.fields.count; i += 1) {
         const type = typeName(item.fields[i]);
         const prefix = attributes(item.attributes, i);
-        lines.add(`        ${prefix}internal ${type} f${i};`);
+        lines.add(`        ${prefix}internal ${type} ${item.names[i]};`);
     }
     lines.add("    }");
     lines.add("    private Storage data;");
     lines.add(`    public ${item.type.keyword}() { data = new Storage(); }`);
     for (let i: uint32 = 0; i < item.fields.count; i += 1) {
         const type = typeName(item.fields[i]);
-        lines.add(`    internal readonly ref ${type} f${i} => ref data.f${i};`);
+        lines.add(`    internal readonly ref ${type} ${item.names[i]} => ref data.${item.names[i]};`);
     }
 }
 
@@ -111,8 +111,8 @@ function endCondition(item: Struct): string {
         const type = item.fields[i];
         if (!type.storage()) continue;
         if (type.indirect || item.properties.has(i)) return "";
-        if (type.union) tests.add(`f${i}.Tag != 0`);
-        else if (type.table || (type.block && type.inlineStorage.isEmpty)) tests.add(`f${i}.HasStorage`);
+        if (type.union) tests.add(`${item.names[i]}.Tag != 0`);
+        else if (type.table || (type.block && type.inlineStorage.isEmpty)) tests.add(`${item.names[i]}.HasStorage`);
         else return "";
     }
     return tests.count > 1 ? tests.join(" | ") : "";
@@ -129,7 +129,7 @@ function recordStorage(lines: mut<string[]>, item: Struct): void {
         lines.add(`        var value = new ${name}();`);
         for (let i: uint32 = 0; i < item.fields.count; i += 1) {
             const copy = item.fields[i].storage() ? ".Copy()" : "";
-            lines.add(`        value.f${i} = f${i}${copy};`);
+            lines.add(`        value.${item.names[i]} = this.${item.names[i]}${copy};`);
         }
         lines.add("        return value;");
         lines.add("    }");
@@ -144,7 +144,7 @@ function recordStorage(lines: mut<string[]>, item: Struct): void {
     let n = item.fields.count;
     while (n !== 0) {
         n -= 1;
-        if (item.fields[n].storage()) lines.add(`        f${n}.End();`);
+        if (item.fields[n].storage()) lines.add(`        ${item.names[n]}.End();`);
     }
     lines.add("        this = default;");
     lines.add("    }");

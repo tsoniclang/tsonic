@@ -1,3 +1,4 @@
+import { distinct } from "../tree/item.js";
 import { whole } from "@types/domains/integers";
 import { numeric, floating } from "@types/domains/domains";
 import type { Scalar } from "@types/domains/value";
@@ -89,10 +90,11 @@ export function prepareShapes(program: Program, selected: Selection, owners: Map
     let indices = zeros(program.types.count());
     let aggregates: Type[] = [];
     const shapes = new Shapes(program, table, selected, owners);
+    let used = new Set<string>();
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
         if (!ownStruct(program, type) && !program.types.kind(type).same(kindUnion)) continue;
-        aggregates.add(calculate(shapes, type));
+        aggregates.add(calculate(shapes, type, productName(shapes, type, used)));
         indices.replace(i, aggregates.count);
     }
     table.indices = move(indices);
@@ -109,9 +111,9 @@ export function aggregateType(shapes: Shapes, type: TypeId): borrow<Type, shapes
 // Follow only in-place ownership. An indirect edge ends the search even
 // when its payload recursively owns this type. Repeated shapes in a diamond
 // contribute their storage requirements once.
-function calculate(shapes: Shapes, type: TypeId): Type {
+function calculate(shapes: Shapes, type: TypeId, name: string): Type {
     const program: borrow<Program> = shapes.program;
-    let result = new Type(`T${type.position}`);
+    let result = new Type(name);
     result.indirect = identity(program, type);
     result.separate = separate(shapes, type);
     result.retained = result.separate;
@@ -368,4 +370,14 @@ export function errorType(): Type {
 
 export function managedType(): Type {
     return new Type("Managed");
+}
+
+function productName(shapes: Shapes, id: TypeId, taken: mut<Set<string>>): string {
+    const row = shapes.program.classLayout(id);
+    const alias = shapes.selected.names.alias(id);
+    const source = row !== null ? row.name : alias !== null && !shapes.program.types.kind(id).same(kindUnion) ? alias.name : "";
+    const name = source.isEmpty ? `T${id.position}` : source;
+    const reserved = " M0 Data Text Start Fault ErrorValue Pattern Hit Position Binding Managed Owner Cell Unit Bounds Capacity Loop Messages UnionLoan BFloat Stage Number Job Shared Work ";
+    if (reserved.contains(" " + name + " ")) taken.add(name);
+    return distinct(className(name), taken);
 }

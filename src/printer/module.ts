@@ -81,6 +81,7 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     }
     for (const id of row.inputs) {
         inputs.add(id);
+        if (row.receiver !== null && row.receiver === id) continue;
         const position: uint32 = row.captures.count === 0 ? args.count : args.count - 1;
         const mode = row.slots[id].mode;
         const name = typeName(row.slots[id].type);
@@ -90,7 +91,12 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
         args.add(`${attributes(row.attributes, position)}${prefix}`);
     }
     const tail = finalTail(row);
-    lines.add(`    ${automatic(row, tail !== 0)}${attributes(row.attributes, null)}internal static ${typeName(row.result)} ${symbols.method(row.method)}(${args.join(", ")})`);
+    const receiver = row.receiver;
+    const modifier = receiver === null ? "static " : row.slots[receiver].mode === "in " ? "readonly " : "";
+    const owner = receiver === null ? "" : row.slots[receiver].type.keyword;
+    const signature = row.constructs ? (args.count === 0 ? "public " : "internal ") + owner :
+        `internal ${modifier}${typeName(row.result)} ${symbols.method(row.method)}`;
+    lines.add(`    ${automatic(row, tail !== 0)}${attributes(row.attributes, null)}${signature}(${args.join(", ")})`);
     lines.add("    {");
     const outcome = row.outcome;
     if (outcome !== null && row.immediate !== null) wrapper(symbols, lines, row, outcome, args.join(", "));
@@ -230,6 +236,7 @@ function body(symbols: Symbols, lines: mut<string[]>, row: Routine, tail: uint32
 }
 
 export class Part {
+    members: string[];
     readonly source: uint32 | null;
     readonly index: uint32;
     lines: string[];
@@ -237,9 +244,10 @@ export class Part {
         this.source = source;
         this.index = index;
         this.lines = [];
+        this.members = [];
     }
     text(): string {
-        return "namespace Tsonic.Generated;\n#pragma warning disable CS0162, CS0219\ninternal static partial class M0\n{\n" + this.lines.join("\n") + "\n}\n";
+        return "namespace Tsonic.Generated;\n#pragma warning disable CS0162, CS0219\ninternal static partial class M0\n{\n" + this.lines.join("\n") + "\n}\n" + this.members.join("\n");
     }
 }
 
@@ -319,7 +327,12 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, faults: boolean, 
         symbols.enter(row);
         method(symbols, lines, row);
         const position = positions.get(row.sourceModule) ?? 0;
-        positions.set(row.sourceModule, append(parts, position, lines));
+        const receiver = row.receiver;
+        if (receiver === null) positions.set(row.sourceModule, append(parts, position, lines));
+        else {
+            const owner = row.slots[receiver].type.keyword;
+            parts[position].members.add(`internal partial struct ${owner}\n{\n${lines.join("\n")}\n}\n`);
+        }
     }
     return move(parts);
 }
@@ -356,7 +369,7 @@ function helpers(symbols: Symbols, parts: mut<Part[]>, initial: uint32, tree: Tr
     }
     for (const row of tree.adapters) {
         lines = [];
-        adapter(lines, row);
+        adapter(symbols, lines, row);
         shared = append(parts, shared, lines);
     }
     let groups: string[][] = [];

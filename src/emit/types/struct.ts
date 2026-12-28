@@ -1,3 +1,4 @@
+import { className } from "../../layout/platform.js";
 import type { Field } from "@core/storage/layout";
 import { largePayload } from "../../layout/size.js";
 import { variant } from "./variant.js";
@@ -6,7 +7,7 @@ import type { Program } from "@program/rows/program";
 import { identity, fieldAt, fieldRun } from "../../layout/class.js";
 import type { Layout } from "../../layout/layout.js";
 import { aggregateType, armType } from "../../layout/shape.js";
-import { Struct } from "../../tree/item.js";
+import { Struct, distinct } from "../../tree/item.js";
 import { Type } from "../../tree/type.js";
 
 export function emitTypes(program: Program, layout: Layout): Struct[] {
@@ -16,12 +17,19 @@ export function emitTypes(program: Program, layout: Layout): Struct[] {
             declarations.add(variant(program, layout, id));
             continue;
         }
-        let payload = identity(program, id) ? new Type(`T${id.position}`) : aggregateType(layout.shapes, id);
+        let payload = identity(program, id) ? new Type(aggregateType(layout.shapes, id).keyword) : aggregateType(layout.shapes, id);
         if (identity(program, id) && largePayload(layout.shapes, id)) {
             payload.indirect = true;
             payload.separate = true;
         }
         let declaration = new Struct(payload);
+        declaration.id = id.position;
+        let names = new Set<string>();
+        names.add(payload.keyword);
+        if (payload.separate) { names.add("Fields"); names.add("data"); }
+        if (payload.storage()) {
+            names.add("Copy"); names.add("Take"); names.add("End"); names.add("Set");
+        }
         const fields = fieldRun(program, id);
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const field: Field = fieldAt(program, id, i);
@@ -31,6 +39,7 @@ export function emitTypes(program: Program, layout: Layout): Struct[] {
             if (descriptor) value = new Type("UnionLoan");
             value.borrowed = field.content.read() && value.keyword === "Binding";
             value.address = !(field.content.read() && value.scalar) && !value.borrowed && !descriptor && !value.view && !field.content.owned();
+            declaration.names.add(distinct(field.name.isEmpty ? `f${i}` : className(field.name), names));
             declaration.fields.add(value);
         }
         declarations.add(move(declaration));

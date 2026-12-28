@@ -539,3 +539,25 @@ export function main():void {
     assert.match(code, /case 8: \{/);
     assert.match(code, /\} while \(.*i < n/);
 });
+
+test("R1 R12 a typed constructor and methods preserve the value receiver", () => {
+    const code = run(`class Ticket {
+    numberID: int32;
+    constructor(n: int32) { this.numberID = n; }
+    read(): int32 { return this.numberID; }
+    increment(this: mut<Ticket>, extra: int32): void { this.numberID += extra; }
+}
+export function main():void {
+    let t = new Ticket(7);
+    t.increment(4);
+    if(t.read()!==11) throw new Error("member");
+}
+`);
+    assert.match(code, /internal partial struct Ticket/);
+    assert.match(code, /internal Ticket\(int n\)/);
+    assert.match(code, /internal readonly int read\(\)/);
+    assert.match(code, /ref this\.numberID/);
+    assert.match(code, /new Ticket\(7\)/);
+    assert.match(code, /t\.increment\(4\)/);
+    assert.match(code, /t\.read\(\)/);
+});

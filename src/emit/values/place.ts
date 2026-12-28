@@ -1,3 +1,5 @@
+import type { TypeId } from "@types/rows/type-rows";
+import { fieldMember } from "../../tree/expression.js";
 import type { Shapes } from "../../layout/size.js";
 import type { Type } from "../../tree/type.js";
 import { Id } from "@base/identity/id";
@@ -47,12 +49,8 @@ export function placeValue(shapes: Shapes, rows: Body, id: PlaceId): Reference |
         }
         if (is<PayloadStep>(step)) { value.fields.add(new Member("Data", null)); type = step.type; continue; }
         if (is<EntryStep>(step) || is<ElementStep>(step)) {
-            let member = is<EntryStep>(step) ? entry(step) : element(program, step);
+            const member = indexed(shapes, type, step);
             if (member === null) return null;
-            if (is<ElementStep>(step)) {
-                const sequence = sequenceType(shapes, type);
-                if (sequence !== null) member.inline = !sequence.inlineStorage.isEmpty;
-            }
             value.fields.add(member);
             type = step.type;
             continue;
@@ -65,7 +63,7 @@ export function placeValue(shapes: Shapes, rows: Body, id: PlaceId): Reference |
         }
         if (!is<FieldStep>(step)) return null;
         if (identity(program, type)) value.fields.add(new Member("object", type.position));
-        value.fields.add(new Member("f", step.position));
+        value.fields.add(fieldMember(type.position, step.position));
         const content = fieldAt(program, type, step.position).content;
         lent = loan(program, step.type, content.read());
         value.borrowed = carried(program, step.type, content.read()) && !content.owned();
@@ -111,9 +109,19 @@ function common(shapes: Shapes, rows: Body, step: SharedStep, lent: boolean, val
         let member = new Member("common", armTag(program, row.member));
         if (identity(program, row.member)) member.payload = row.member.position;
         member.index = index;
+        member.product = row.member.position;
         if (lent) member.armType = armType(shapes, row.member);
         value.fields.add(member);
     }
     value.fields.add(new Member("selected", null));
     return true;
+}
+
+function indexed(shapes: Shapes, type: TypeId, step: EntryStep | ElementStep): Member | null {
+    if (is<EntryStep>(step)) return entry(step);
+    let member = element(shapes.program, step);
+    if (member === null) return null;
+    const sequence = sequenceType(shapes, type);
+    if (sequence !== null) member.inline = !sequence.inlineStorage.isEmpty;
+    return member;
 }

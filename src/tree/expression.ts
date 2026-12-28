@@ -3,6 +3,7 @@ import type { NumericMethod } from "./operator.js";
 import type { Type } from "./type.js";
 
 export class Member implements ImplicitlyCopyable {
+    product: uint32 | null;
     inline: boolean;
     readonly name: string;
     readonly position: uint32 | null;
@@ -10,6 +11,7 @@ export class Member implements ImplicitlyCopyable {
     payload: uint32 | null;
     index: uint32 | null;
     constructor(name: string, position: uint32 | null) {
+        this.product = null;
         this.inline = false;
         this.armType = null;
         this.payload = null;
@@ -322,4 +324,10 @@ export class Environment {
         this.releases = false;
         this.captures = [];
     }
+}
+
+export function fieldMember(product: uint32, index: uint32): Member {
+    let part = new Member("f", index);
+    part.product = product;
+    return part;
 }

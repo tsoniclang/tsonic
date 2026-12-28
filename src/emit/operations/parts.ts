@@ -1,3 +1,4 @@
+import { fieldMember } from "../../tree/expression.js";
 import { identity } from "../../layout/class.js";
 import type { Shapes } from "../../layout/size.js";
 import { optionalTags } from "../values/union.js";
@@ -19,7 +20,7 @@ export function unpack(program: Program, rows: Body, operation: Unpack, routine:
         let value = new Reference(operation.value.position);
         const owner = rows.slot(operation.value).type;
         if (identity(program, owner)) value.fields.add(new Member("object", owner.position));
-        value.fields.add(new Member("f", i));
+        value.fields.add(fieldMember(owner.position, i));
         const output = routine.slots[slot.position];
         const loan = output.mode !== "";
         if (loan) value.fields.add(new Member("Value", null));

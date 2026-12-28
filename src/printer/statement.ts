@@ -209,20 +209,13 @@ export function statement(symbols: Symbols, row: Routine, value: Statement, name
     if (is<Return>(value)) {
         const resultType = row.outcome ?? row.result;
         const slot = value.slot;
+        if (row.constructs) return "return;";
         if (iterator) return "yield break;";
         if (slot === null) return waits || resultType.keyword === "Unit" ? "return default;" : "return;";
         if (resultType.address) return `return loan${slot};`;
         return resultType.storage() ? `return ${symbols.slots[slot]}.Take();` : `return ${symbols.slots[slot]};`;
     }
-    if (is<Skip>(value)) return "";
-    if (is<Switch>(value)) return `switch (${symbols.slots[value.subject]}) {`;
-    if (is<Case>(value)) return value.value === null ? "} default: {" : `case ${operand(symbols, value.value)}: {`;
-    if (is<Repeat>(value)) {
-        const condition: borrow<Expression | null> = value.test;
-        if (condition === null) return "do {";
-        const test = expression(symbols, condition, "");
-        return value.after ? `} while (${test});` : `while (${test}) {`;
-    }
+    if (is<Skip | Switch | Case | Repeat>(value)) return branch(symbols, value);
     if (is<If>(value)) return `if (${expression(symbols, value.test, "")}) {`;
     if (is<Else>(value)) return "} else {";
     if (is<End>(value)) return "}";
@@ -294,4 +287,14 @@ function endStorage(symbols: Symbols, value: StorageEnd): string {
     let result = "} finally {";
     for (const slot of value.slots) result += ` ${symbols.slots[slot]}.End();`;
     return result;
+}
+
+function branch(symbols: Symbols, value: Skip | Switch | Case | Repeat): string {
+    if (is<Skip>(value)) return "";
+    if (is<Switch>(value)) return `switch (${symbols.slots[value.subject]}) {`;
+    if (is<Case>(value)) return value.value === null ? "} default: {" : `case ${operand(symbols, value.value)}: {`;
+    const condition: borrow<Expression | null> = value.test;
+    if (condition === null) return "do {";
+    const test = expression(symbols, condition, "");
+    return value.after ? `} while (${test});` : `while (${test}) {`;
 }
