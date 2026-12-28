@@ -97,6 +97,15 @@ false answer needs no service request. These declarations make no
 cross-thread promise. Check a directory, both sorts of links,
 removal of a missing file and terminal and nonterminal descriptors.
 
+### 3.2. Query the compilation target
+
+The installed `CompilationTarget` supplies the build host as the
+default for each parameter. Its `is_x86()` query reads only the
+target architecture at compile time. It takes no input, touches no
+storage and cannot raise. The platform owns one explicit acknowledgement
+on that call alone. Keep the mapping in §3 outside the acknowledgement.
+Check the result on the supported x86-64 and AArch64 builds.
+
 ## 4. Local runtime operations
 
 The checked `runtime` fact in part 16 §5 chooses the operation for any
