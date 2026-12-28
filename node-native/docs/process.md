@@ -121,3 +121,12 @@ The platform captures the environment once at program start and supplies the raw
 A worker starts with a copy of its parent's selected environment or its own explicit one. In common:process/launch choose the current snapshot only if no environment is supplied. Always submit a complete array, selecting PATH from that same array, retaining an empty PATH and using the fallback only when absent. Filter both reserved worker entries in one place. Bind the real inherited channel at launch. Clear reserved entries from the executor on verified adoption. Never mutate the operating system environment.
 
 Check duplicate keys, empty and absent keys, embedded equals signs, replacement order, deletion and reinsertion, an explicitly empty child environment, an overridden PATH, worker isolation and unchanged host state. Check that launch and worker code no longer enumerate host variables separately.
+
+## 20. Machine query
+
+MachineQuery is a closed union of the three empty nominal classes
+ReadCapacity, ReadBootTime and ReadLoad. Pass a value of the selected
+class. Each result has its own nonempty field set, Capacity, BootTime
+or Load. Check the matching arm before reading it. Use the same
+alternatives at the Rust service boundary. Check all three requests and
+the refusal of a mismatched result.
