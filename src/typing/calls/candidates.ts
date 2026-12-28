@@ -22,6 +22,7 @@ import type { Context } from "../context/context.js";
 import { note } from "./effects.js";
 import { Undecided } from "../rows/expressions.js";
 import { writableInput } from "../places/transfers.js";
+import { writableArgument } from "../values/slices.js";
 import { operandMismatch } from "../places/findings.js";
 import { Candidate, type Overloads } from "../inference/overloads.js";
 import type { Solution } from "./solutions.js";
@@ -60,7 +61,7 @@ class Grades {
             const id = inputs.value(i);
             if (id === null) {
                 if (inputs.arrow(i) === null || !this.type(i).same(grant.type)) return false;
-            } else if (!writableInput(context, rows, rows.expressions.at(grant.source(rows, id)), grant.type)) return false;
+            } else if (!writableArgument(context, rows, grant.source(rows, id), grant.type)) return false;
         }
         return true;
     }

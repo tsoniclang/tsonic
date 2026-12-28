@@ -8,6 +8,11 @@
         {"name": "pending-number", "library": true, "accepted": ["run", "main"], "calls": [{"call": "run", "gives": 1}]},
         {"name": "writable-tie", "refused": [{"code": "CALL04", "at": "pick(n)", "start": 172, "end": 179, "related": [{"at": "pick", "start": 54, "end": 58}]}]},
         {"name": "single-illegal-grant", "refused": [{"code": "ACCESS01", "at": "v", "start": 134, "end": 135, "related": [{"at": "n: mut<T>", "start": 31, "end": 40}]}]},
+        {"name": "writable-views", "library": true, "accepted": ["run", "main"], "calls": [{"call": "run", "gives": 242}]},
+        {"name": "read-slice", "library": true, "accepted": ["run", "main"], "calls": [{"call": "run", "gives": 2}]},
+        {"name": "slice-tie", "refused": [{"code": "CALL04", "at": "pick(xs.slice(0))", "start": 177, "end": 194, "related": [{"at": "pick", "start": 66, "end": 70}]}]},
+        {"name": "field-tie", "refused": [{"code": "CALL04", "at": "pick(pair.x)", "start": 232, "end": 244, "related": [{"at": "pick", "start": 54, "end": 58}]}]},
+        {"name": "loan-tie", "refused": [{"code": "CALL04", "at": "pick(edit(n))", "start": 230, "end": 243, "related": [{"at": "pick", "start": 54, "end": 58}]}]},
         {"name": "writable-record", "library": true, "accepted": ["run", "main"], "calls": [{"call": "run", "gives": 1}]}
       ]
     },
