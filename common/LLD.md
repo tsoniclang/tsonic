@@ -951,3 +951,25 @@ On a failed add to the armed set, return the error to this entrant,
 release its lease and leave every earlier ticket and its generation
 unchanged. Check a failed addition beside a valid registration,
 an unrelated post and subsequent cancellation of the earlier ticket.
+
+### File requests and native stream handoff
+
+Use one FileRequest in common:fs/open. It contains path, numeric
+uint32 flags and mode. Decode the text flags once at construction,
+before the request goes to a worker. Keep one decoder for synchronous
+handles, asynchronous handles and both stream directions. Retain
+aliases, default mode 0666, the explicit mode and existing path and
+range checks. No platform import in the request. The stream keeps
+its lazy single open. Its worker passes the already decoded value to
+platform:fs.open. Move the configured NativeStream to the caller
+after fileRange. Neither opening function needs a second owner.
+Check every flag spelling, an invalid flag, explicit mode and a
+second attempt to take the same request.
+
+### Borrowing the resource counters
+
+The process observation owns the optional array of fourteen counters.
+Borrow the field through the null test, validation and construction
+of the sixteen returned numbers. Return the user and system times
+first. Preserve refusal of a missing array or any negative counter.
+Check missing, negative and distinct ordered values.
