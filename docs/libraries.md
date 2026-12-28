@@ -63,10 +63,10 @@ their names.
 **File plan.** Use the module list in sections 5 and 6 and the relative
 `src/**/*.ts` paths of the corresponding native reference package.
 Preserve forms and internal paths, including submodules such as
-`fs/promises.ts`. For every `p.ts` declaring native operations place
-`p.rules.json` and `p.rs` beside it. Only declarations need rules. The
-implementation may use private Rust modules. Keep one public Rust entry
-per declaration at the path in [part 6](design/lld/06-libraries.md).
+`fs/promises.ts`. Import native operations through their explicit
+Rust path. The implementation can use private modules. Export the
+imported module from the crate and ship its exact source and locked
+dependencies. See [part 6](design/lld/06-libraries.md#8-native-files).
 Reuse Tsonic files from an identified revision. Compare shared source
 and rule copies in `scripts/take-form.mjs`. No copied native code has a
 second authority.

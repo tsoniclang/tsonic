@@ -292,7 +292,7 @@ ambiguous local spelling instead of binding an unrelated declaration.
 For example, the Command input of prepare denotes the selected
 std::process::Command regardless of import order.
 
-- **Comparison.** Resolve native fields by the names on the checked layout, including renamed fields. Skip private containment fields using the shared field’s `restricted` flag. Every public field requires exactly one readable native mapping. Retain the native field type with its mapping. At each reached application substitute the closed class arguments, then compare the mapped field types at the declaration before output. `native` compares each declaration with the function of the same name: the receiver, number of inputs, modes, closed argument forms, lifetimes, bounds, result and failure channel. Compare the declared effects with the selected native contract and keep the source site. Report RUST_LINK at the declaration for a missing file, function or signature mismatch. Callback or close evidence failures belong at the call.
+- **Comparison.** Resolve native fields by the names on the checked layout, including renamed fields. Skip private containment fields using the shared field’s `restricted` flag. Every public field requires exactly one readable native mapping. Retain the native field type with its mapping. At each reached application substitute the closed class arguments, then compare the mapped field types at the declaration before output. Use the declaration supplied by the Rust reader for the receiver, inputs, ownership modes, lifetimes, bounds, result and failure channel. At each selected call, close the link with the actual arguments and check callback and close evidence.
 
   | Declaration | Function |
   | --- | --- |
@@ -306,11 +306,10 @@ std::process::Command regardless of import order.
   | `f: (n: int32) => void` | `impl FnMut(i32) -> Result<(), Failure>` |
   | type parameter `T` | a type parameter with bounds from section 7 |
 
-- **Two functions with one name** in Tsonic are `fill` and `fill_1` in Rust.
-  Use `External.overload` in source order, counting unused declarations.
-  Use `External.declaringClass` for static and instance paths, including
-  static calls with no instance. Only `constructs()` selects `new`.
-- **A declared class** is a `pub struct` with the same name. The constructor is `new`. It can have a `Drop`, which runs where the plan releases the value. A class with `identity: true` implements `PartialEq`, for example with `Arc::ptr_eq`, and `===` is `==` of Rust. Without it the declaration is RUST_LINK.
+- **Native identity.** Use the selected Rust item and member paths.
+  The overload and receiver belong to that selected declaration.
+  A native owner can have a Drop, which runs where the plan releases
+  the value. Preserve the reader's identity and equality contract.
 - **Rules** are in `render.rules.json`. The author states the Tsonic caller's obligation in `requires`. A safe Rust function may still require an acknowledged lane range or pointer displacement in Tsonic. An unsafe Rust function requires a safety condition.
 - **Rust call safety.** Read `is_unsafe` from the selected Rust declaration. An absent or malformed answer is a library build error. Carry the answer through the link to the native invocation. A safe declaration introduces no unsafe expression for the call. Never infer Rust call safety from the source obligation.
 - **Row 24, native invocation.** For a Rust unsafe function require an explicit safety premise on the linked declaration. Shared rejects a function value requiring acknowledgement. At each direct call `emit/operations/call` checks the corresponding acknowledged operation origin when the declaration requires one. No other operation acquires the right. A missing origin invalidates the checked input. Keep the call to the generated adapter ordinary. No second safety table in layout.

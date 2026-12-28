@@ -162,9 +162,12 @@ Use part 0 attributes, contracts and Bound with part 24's selected kernel plan. 
 
 The packages in `libs/{simd,memory,pointers}` own their Rust implementations.
 Each declares the target in `tsonic.json` and the crate in `Cargo.toml`.
-The crate root is `src/native.rs` in that package.
-The backend binds ordinary declarations and conditions. It does not
-recognize a package by name or duplicate its checked operations.
+The Cargo manifest selects the crate root. Shared resolves explicit
+source imports. The reader matches the resolved path to its public
+module in the Cargo inspection and binds the selected declarations.
+A private import used in a signature refers to the selected standard
+declaration and grants no public export. See [part 6 §8](lld/06-libraries.md#8-native-files).
+Package names confer no special access.
 
 Attribute positions and native marker handling are in [part 2](lld/02-values.md#target-access). The reader binds provider rules in [part 6](lld/06-libraries.md). [Packaging](lld/07-command.md#editor-declarations) supplies editor declarations.
 

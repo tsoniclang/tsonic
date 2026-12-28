@@ -35,6 +35,24 @@ The default Cargo panic strategy works. Imported crates require Cargo
 and `rustdoc`. For standard library imports install `rust-src` or matching
 `rust-docs-json` for your toolchain. See [native dependencies](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/rust/libraries.md).
 
+## Import a Rust value
+
+For example, use this as `src/main.ts` with `"autoImport": ["lang:all"]`
+in `tsonic.json`. The standard library reader resolves the enum member
+at the expression where it is used.
+
+```ts
+import { Ordering } from "std::cmp";
+export function main(): void { const x = Ordering.Less; }
+```
+
+For a public function in a local Rust file, import its explicit path,
+such as `"./worker.rs"`. For a path dependency, expose the module from
+the Cargo library and include the source file in the installed package.
+A signature can use a privately imported standard type when the same
+type is selected from its defining library. The reader preserves its
+identity without exporting that name from the native module.
+
 ## Reference
 
 - [Design](docs/design/HLD.md)
