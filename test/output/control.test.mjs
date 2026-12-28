@@ -657,3 +657,68 @@ export function main(): void {
     assert.doesNotMatch(code, /tsonic_runtime\.arm|\.words|UnionParts|\b(?:armof|takearm|unionarm|loanarm)\b/);
     assert.equal(runOutput(files, "alternatives"), "");
 });
+
+test("typed union cleanup consumes each explicit field on normal and failing exits", () => {
+    const source = `
+import { record as note, notes } from "./boundary";
+class First {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    @drop end(this: mut<First>): void { note(this.n); }
+}
+class Middle {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    @drop end(this: mut<Middle>): void { note(this.n); }
+}
+class Last {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    @finish end(this: owned<Last>): void {
+        note(this.n);
+        if (this.n === 7) throw new Error("ending");
+    }
+}
+function use(x: owned<First | Middle | null>, fail: boolean): void {
+    if (fail) throw new Error("body");
+}
+function extend(x: owned<First | Middle>): First | Middle | null { return move(x); }
+function other(x: owned<First | Middle | null>): First | Middle | string | null { return move(x); }
+function unwrap(x: owned<First | Middle | null>): First {
+    if (is<First>(x)) return move(x);
+    throw new Error("type");
+}
+function consume(x: owned<First>): void {}
+function finishLast(x: owned<First | Last>): void {
+    if (is<Last>(x)) move(x).end();
+}
+function check(n: int32): void {
+    const events = notes();
+    if (events.count !== 1 || events[0] !== n) throw new Error("end count");
+}
+export function main(): void {
+    use(extend(new First(1)), false);
+    check(1);
+    consume(unwrap(new First(2)));
+    check(2);
+    use(null, false);
+    const empty = other(null);
+    if (empty !== null || notes().count !== 0) throw new Error("absence");
+    let body = false;
+    try { use(new Middle(3), true); } catch (e) { body = e.message === "body"; }
+    if (!body) throw new Error("body failure");
+    check(3);
+    let end = false;
+    try { finishLast(new Last(7)); } catch (e) { end = e.message === "ending"; }
+    if (!end) throw new Error("end failure");
+    check(7);
+}
+`;
+    const { files } = projectsOf({ source, boundary: true }).projects[0];
+    const code = files.map(f => f.text).join("\n");
+    assert.match(code, /item_\d+: Optional\[First\]/);
+    assert.match(code, /item_\d+: Optional\[Last\]/);
+    assert.match(code, /deinit_assert_empty\(\)/);
+    assert.doesNotMatch(code, /tsonic_runtime\.arm|\.words|UnionParts|\b(?:armof|takearm|unionarm|loanarm)\b/);
+    assert.equal(runOutput(files, "planned-alternatives"), "");
+});

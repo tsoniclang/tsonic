@@ -7,6 +7,7 @@ import { operatorEqual } from "../../tree/operator.js";
 import { absence, armTag, scalarUnion, tagged, wrappedArm } from "../../layout/union.js";
 import { Binding } from "../../tree/binding.js";
 import { Choice, Subscript, Take } from "../../tree/expression.js";
+import { type AbsentLiteral, absent } from "../../tree/literal.js";
 import { FunctionItem } from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
 import { Return, type Statement } from "../../tree/statement.js";
@@ -49,10 +50,10 @@ function nativeType(link: mut<Link>, type: TypeId): ExpressionId {
 
 export function makeChoice(link: mut<Link>, type: TypeId, arm: TypeId, value: ExpressionId): ExpressionId {
     let item = value;
-    if (absence(link.program, arm)) {
+    if (absence(link.program, arm) && is<AbsentLiteral>(link.tree.expressions.at(value))) {
         const none = nativeType(link, arm);
         item = invoke0(link.tree, none);
-    } else if (bare(link, value)) {
+    } else if (!absence(link.program, arm) && bare(link, value)) {
         const width = nativeType(link, arm);
         item = invoke1(link.tree, width, value);
     }
@@ -103,7 +104,8 @@ function present(link: mut<Link>, from: TypeId, to: TypeId): Id<Binding> {
         const arm = link.program.types.member(from, i - 1);
         let item = value;
         if (!fields) item = readChoice(link, from, value, arm);
-        else if (!absence(link.program, arm)) {
+        else if (absence(link.program, arm) && !link.layout.releasing.requiresPlan(from)) item = link.tree.expressions.add(absent);
+        else {
             const moved = take(link.tree, value);
             item = method0(link.tree, moved, takeName(arm));
         }

@@ -44,7 +44,9 @@ export function makeFields(link: mut<Link>, union: TypeId, form: Id<Type>, arm: 
     for (let i: uint32 = 0; i < link.program.types.memberCount(union); i += 1) {
         const type = link.program.types.member(union, i);
         if (absence(link.program, type)) continue;
-        if (!arm.same(type)) inputs.append(link.tree.expressions.add(absent));
+        // A consumed absent owner supplies its None once, to the first empty field.
+        if (tag === 0 && inputs.count() === 1) inputs.append(item);
+        else if (!arm.same(type)) inputs.append(link.tree.expressions.add(absent));
         else if (bare(link, item)) {
             const width = valueType(link, arm);
             const callee = typeValue(link.tree, width);

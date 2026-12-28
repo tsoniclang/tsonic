@@ -171,7 +171,7 @@ export class OutputStructs {
         for (let i: uint32 = 0; i < rowCount(this.rows); i += 1) {
             let row = editRow(this.rows, i);
             const type = row.type;
-            if (!tagged(program, type) || scalarUnion(program, type) || layout.releasing.requiresPlan(type)) continue;
+            if (!tagged(program, type) || scalarUnion(program, type) || layout.steps.at(type) !== null) continue;
             let boxed = false;
             for (let a: uint32 = 0; a < program.types.memberCount(type); a += 1) {
                 if (layout.boxes.has(program.types.member(type, a))) boxed = true;

@@ -126,7 +126,8 @@ function selected(link: mut<Link>, row: Conversion, value: ExpressionId, type: T
 // Open a consumed source only in the selected branch. Pass through the actual loan otherwise.
 function alternative(link: mut<Link>, row: Conversion, value: ExpressionId, type: TypeId): ExpressionId {
     let item = value;
-    if (absence(link.program, type)) item = link.tree.expressions.add(absent);
+    const consumesEmpty = row.access.owned() && fieldChoice(link, row.from) && link.layout.releasing.requiresPlan(row.from);
+    if (absence(link.program, type) && !consumesEmpty) item = link.tree.expressions.add(absent);
     else if (row.access.owned() && !nativeChoice(link, row.from)
         && (tagged(link.program, row.from) || fieldChoice(link, row.to))) {
         const moved = take(link.tree, value);
