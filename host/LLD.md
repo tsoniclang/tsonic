@@ -1,0 +1,46 @@
+# Private Rust services for Mojo
+
+## 1. Resolution
+
+Build `@tsonic/platform-host` for Rust. Its private prefix is `host:`.
+The service source calls the matching `platform:` operation. Pin
+`@tsonic/platform-rust` at the same version. Rust resolves that dependency
+in the service build. The Mojo build resolves `platform:` to
+`@tsonic/platform-mojo`. It consumes the checked export of the service.
+It never loads the Rust provider as Mojo source.
+
+Use the [common operations](../common/LLD.md#file-operations-through-private-providers)
+and [their signatures](../common/contracts/fs.json). The service passes its
+inputs once in order and propagates the operation's result or failure.
+No host package supplies public names, caller policy or alternate rules
+for a failed operation. Only an approved, reached service has an export.
+A matching name alone cannot authorize another operation.
+
+## 2. Filesystem rename
+
+`src/fs.ts` exports only `rename(source: string, target: string): void`.
+Use `platform:fs.rename`. Its checked Rust binding performs one filesystem
+operation. Keep the two immutable strings live through return. Neither
+address may escape. Do not mutate either input. The operation is blocking,
+has no callbacks and needs no state attached to a particular thread.
+
+The two compilers own the native call. The Rust export describes its fixed
+name and the two ordered UTF-8 ranges. Each range is a read-only byte address
+and a 64-bit byte count. Empty text must require no byte access. The caller
+owns both ranges. The callee must neither release nor keep either range.
+Read only the given bytes. Never scan for a terminator. A zero byte cannot
+truncate the name and cause a different file to be renamed.
+
+Return one unsigned 64-bit status. Zero alone is success. On failure the
+upper word carries the kind with a flag for an absent native code. The lower
+word preserves the bits of the original signed code when present. The
+generated Rust export catches panic before return. No failure can unwind
+into Mojo. Rename has no output storage. No result can be read on failure.
+Form the common error from the returned detail without retrying the call or
+interpreting its display text.
+
+Check the actual service and provider sources together under the shared
+checker. Check the native description, selected symbol and both compiler
+outputs separately. Exercise the [common filesystem cases](../test/contracts/node/rename.ts)
+and cross-filesystem failure. Verify the contents and names after success
+and failure. A project without this request must not link the service.
