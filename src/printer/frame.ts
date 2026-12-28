@@ -299,7 +299,7 @@ function beginTask(out: mut<Writer>): void {
     out.text("        require(site)?;\n");
     out.text("        let reply = Rc::new(Reply::new(release));\n");
     out.text("        let mut future = Box::pin(future);\n");
-    out.text("        if let Poll::Ready(answer) = future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {\n");
+    out.text("        if let Poll::Ready(answer) = Pin::as_mut(&mut future).poll(&mut Context::from_waker(Waker::noop())) {\n");
     out.text("            reply.publish(answer)?;\n");
     out.text("            return Ok(Task { reply, ticket: None });\n        }\n");
     out.text("        let target = reply.clone();\n");

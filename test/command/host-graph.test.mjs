@@ -304,7 +304,7 @@ function suspension(dir, cli) {
     const types = readFileSync(join(dir, "out/rust/tsonic_types.rs"), "utf8");
     assert.match(types, /fn end\(self: Box<Self>\)[^\n]+self\.0\.try_release\(\)/);
     assert.match(types, /Self::Bound\(f\) = self \{ return f\.end\(\)/);
-    const firstPoll = root.indexOf("future.as_mut().poll(&mut Context::from_waker(Waker::noop()))");
+    const firstPoll = root.indexOf("Pin::as_mut(&mut future).poll(&mut Context::from_waker(Waker::noop()))");
     assert.ok(firstPoll >= 0 && firstPoll < root.indexOf("let ticket = enter(future,"));
     assert.match(root, /reply\.publish\(answer\)\?;\s*return Ok\(Task \{ reply, ticket: None \}\)/);
     assert.match(root, /tsonic_runtime::wait::submit\(Box::new/);
