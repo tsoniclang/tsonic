@@ -3,7 +3,7 @@ import { timingSafeEqual } from "./hash/compare";
 import { Engine } from "./hash/engine";
 import { digest } from "./hash/digest";
 import { Sha256, sha256 } from "./hash/sha256";
-import { Mac } from "./hash/mac";
+import { Mac, mac } from "./hash/mac";
 import { hkdf, pbkdf2 } from "./hash/derive";
 
 function bytes(text: string): uint8[] {
@@ -43,8 +43,12 @@ function vector(name: string, message: string, answer: string): void {
 }
 
 function keyed(name: string, key: string, data: string, answer: string): void {
-    const mac = new Mac(name, bytes(key));
-    check("HMAC " + name, mac.sign(bytes(data)), answer);
+    const prepared = new Mac(name, bytes(key));
+    check("HMAC " + name, prepared.sign(bytes(data)), answer);
+    const paddedKey = bytes("ff" + key + "ff");
+    const paddedData = bytes("ee" + data + "ee");
+    check("complete HMAC " + name, mac(name, paddedKey.slice(1, paddedKey.count - 1),
+        paddedData.slice(1, paddedData.count - 1)), answer);
 }
 
 // CAVP shabytetestvectors.zip, SHA*ShortMsg.rsp. Lengths in the files count bits.
@@ -122,7 +126,12 @@ function derivations(): void {
     try { const value = pbkdf2("sha1", key, salt, 0, 20); } catch (e) { caught += 1; }
     try { const value = hkdf("sha256", key, salt, info, 8161); } catch (e) { caught += 1; }
     try { const value = digest("unknown", key); } catch (e) { caught += 1; }
-    if (caught !== 3) throw new Error("invalid input");
+    try { const value = mac("unknown", key, salt); } catch (e) { caught += 1; }
+    try { const value = hkdf("unknown", key, salt, info, 0); } catch (e) { caught += 1; }
+    try { const value = pbkdf2("unknown", key, salt, 1, 0); } catch (e) { caught += 1; }
+    if (caught !== 6) throw new Error("invalid input");
+    check("HKDF empty", hkdf("sha256", key, salt, info, 0), "");
+    check("PBKDF2 empty", pbkdf2("sha256", key, salt, 1, 0), "");
 }
 
 function comparison(): void {
