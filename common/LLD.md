@@ -1094,3 +1094,18 @@ and C#. Put their rules beside them. A re-export in the default file
 would require all targets to use that exact declaration under part 13 §4.
 Do not expose loop internals through the public entry. Check a lone
 microtask, a thrown callback and the subscription cases on both paths.
+
+#### Target file and call evidence
+
+List the exact three selections in the target file check. The two
+common task entries for Rust and Mojo only pass on the subscriptions
+and loop functions. Neither creates a new queue. The C# timer entry
+calls the platform once. Count declarations and calls directly.
+Keep the target file check exact. Check the suspension cases, the
+alarm cases and the C# demand for start.
+
+For io.waitReady use the call after a zero-progress standard write in
+process/output. For process.processNumber use the parent check in
+process/greeting. The demand check must find each local binding and
+call without relying on a removed import. Keep the same contracts,
+failure facts and ownership.
