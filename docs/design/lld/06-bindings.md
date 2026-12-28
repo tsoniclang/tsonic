@@ -350,3 +350,45 @@ Give a file its own module even when all requested names are omitted.
 Keep the compilation digest on that module so a missing declaration
 is diagnosed against the import. A declaration in a sibling file does
 not satisfy that import or extend an installed namespace.
+
+## Bounded provider signatures
+
+Shared 14 §4 and [part 5a](05a-executor-boundary.md#bounded-native-inputs)
+apply to every explicit native source. Include the same approved source
+`sharing/Bounded.cs` in the SDK inspection compilation and the generated
+application. Keep it out of the imported file's exports. Its definitions
+in the inspected application are the public Tsonic.Native types. A type
+reference to an identically named class in a different assembly proves
+nothing. Require the inspected definition, arity, mode and original link
+identity. Keep the normal SDK diagnostics for duplicates. Compile one
+copy, including when an imported file contains unused signatures.
+
+| Public definition | Checked input | Generated argument |
+| --- | --- | --- |
+| ScopeBody<G> | Fresh, read callback (s: G) => void | A single invocation on the caller, lending the provider token to the selected dispatch |
+| BoundedJob | Receiver, owned nullary job returning void | A single start consuming the binding and returning the synchronous join action |
+| Mutex<T> | Read of the exact mutex, no escape | A factory capability for the existing cell |
+| Guard<T> | ExclusiveGuard, mutable whole guard, no escape | A wait capability on that same live guard |
+
+The four inputs are by-value ref structs. They cannot escape the call.
+Their internal constructors accept only the necessary capabilities.
+A default capability grants nothing. At the adapter, take a local copy
+of the read callback binding and invoke it through its normal dispatch.
+Move a job binding into the worker exactly once. Until the native start
+claims it the adapter owns cancellation. On a failed start Entry ends
+the claimed job. A provider first reserves space for the join and
+invokes every join before returning. Borrowed data stays in the checked
+managed owner through the join. No borrowed stack reference enters the
+worker delegate. Do not recover a closure by adjacency.
+
+A provider class directly deriving from the runtime Owner base is a
+noncopyable platform owner with IDisposable cleanup. Use its actual
+reader identity for the class, each generic application and each
+member. Forward the exact payload representation as a generic argument,
+including a type with a release policy. Neither the mutex nor the guard
+capability contains the payload. A wait set has no unlock or payload API.
+A bound operation uses its normal method link and closed receiver.
+The checked parameter bound must agree with the signature conversion.
+Use no package or member name to recognize the operation. Exercise
+an unrelated source file and different export names, generic owner
+and guard inputs, a handoff and a returned failure.
