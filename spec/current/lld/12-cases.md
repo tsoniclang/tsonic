@@ -64,8 +64,7 @@ Run shared cases through the same adapter on each implemented target. Keep one e
 | `test/cost/growth.ts` | appending the same text to a local and to a field | target representation |
 | `test/cost/operations.ts` | dispatch, captures, text operations, records, maps, choices, errors, shared owners and a labelled break that releases an owner | target adapters |
 | `test/cost/waits.ts` | sequence traversal, five nested waits and the eight generator pairs below | target scheduling |
-| `test/cost/clock.ts` | the declaration of tick shared by the waiting pairs | the implementation of tick |
-| `test/cost/clock.rules.json` | the effects of the clock operation | timing and target bindings |
+| `test/cost/clock.ts` | the declaration and effects of tick shared by the waiting pairs | the implementation of tick |
 | `test/comparisons` | the comparison of whole projects ([section 6](#6-whole-projects)) | |
 | `test/cases/shortest.mjs` | the shortest text of a number, worked out with whole numbers only, and numbers in the middle between two texts. The tests of a backend use it too. | |
 | `test/cases/evaluation.mjs` | making a constant for each call and comparing the results or required refusals of the interpreter | running a backend |

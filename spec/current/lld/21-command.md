@@ -73,7 +73,7 @@ For CONST04 the reason after the sentence is the message of the error. Show an e
 
 | Code | Meaning |
 | --- | --- |
-| SET01 | the text of `tsonic.json` or of a rules file has not the form of section 4 |
+| SET01 | the text of `tsonic.json` has not the form of section 4 |
 | SET02 | a field that is not known, or one that is there twice |
 | SET03 | a field that is missing or has a wrong value |
 | FILE01 | the package is not made for this target |
@@ -109,7 +109,6 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
             collect.ts          the rounds
             question.ts         the kind of package and the names for the target
             answer.ts           an answer of the target
-            rules.ts            <name>.rules.json
             plan.ts             what is built, and where
         output/
             place.ts            line and column of an offset
@@ -139,13 +138,12 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `package/archives` | selected package files, real paths, reuse of inspection and symbol ownership | choosing the requested system |
 | `package/objects` | archive members, object format, machine, visibility and external definitions | package location and build inputs |
 | `package/files` | which file a module has, which module a file is, all modules of a package | library names |
-| `package/metadata` | JSON objects, arrays, strings and scalar text in installed metadata and tool output | settings, rules, interpretation of fields |
+| `package/metadata` | JSON objects, arrays, strings and scalar text in installed metadata and tool output | settings and interpretation of fields |
 | `package/npm` | direct dependencies, hoisted installations and package identities on every target | matching an import |
 | `package/libraries` | the Tsonic libraries of a package, and what a name means there | how a platform installs them |
 | `project/collect` | the rounds of questions and answers, each module once | where an answer comes from |
 | `project/question` | the package's library status, open names, members and reached library folders | deciding whether the package has an entry, the answer |
 | `project/answer` | the calls of the frontend for an answer of the target, the alternatives of an omission | reading a library |
-| `project/rules` | the fields of a rules file, and the calls of the frontend for them | whether a rule fits its declaration |
 | `project/plan` | the folders, the functions for other callers, private provider requests and the source root of each installation | resolving imports |
 | `output/place` | the line and the column of an offset in a text | sources of the frontend, which knows them itself |
 | `output/finding` | code, path, place and sentence of a finding | the findings of the frontend |
@@ -170,14 +168,14 @@ A library build prints no command.
 
 ## 4. The reader for settings
 
-`tsonic.json` and `<name>.rules.json` have the form of JSON. JSON is absent from the language, `node:` and `js:`. The separate library [`@tsonic/json`](16-our-libraries.md) serves programs. The command needs the place of every field and the exact digits of each number for diagnostics. Its private `settings/read` reads only the form below and has no writer.
+`tsonic.json` has the form of JSON. JSON is absent from the language, `node:` and `js:`. The separate library [`@tsonic/json`](16-our-libraries.md) serves programs. The command needs the place of every field and the exact digits of each number for diagnostics. Its private `settings/read` reads only the form below and has no writer.
 
 | In the text | Value |
 | --- | --- |
 | `"…"` with the escapes of JSON | a text |
 | `true`, `false` | a truth value |
 | `[…]`, `{…}` | a list, an object whose fields keep their order |
-| a number | its digits as a text. Only `project/rules` makes a number of it: the position of an input, and the values that an input can have. In `tsonic.json` no field takes one. |
+| a number | Preserve the digits for reporting. No setting accepts a number. |
 | `null` | SET01. No field takes it. |
 
 - Every value has its start and its end as offsets in UTF-16 units. A field has the place of its name too.
@@ -311,7 +309,7 @@ A target supplies files, findings and next steps through `Output`. The command a
 
 **Archive check.** For the [package archive table](13-modules.md#4-the-file-of-a-module) resolve the declared key from the operation's owning instance. The shared command selects by the requested system and architecture, never by the build machine. Resolve and confine the real file inside that instance, protect it as a build input, and inspect each selected archive once. Check its members, object format, machine, exported definitions and linkage against the requested ABI. Reject external member references, missing or conflicting symbols, mismatched architectures and a reused identity with different contents. A name appearing in an undefined reference supplies no implementation. Give writers the verified archive identity and exact symbol, with the checked operation from [part 14](14-descriptions.md#foreign-calls). No writer searches for an archive or repeats its inspection. Each writer still verifies the operation's native representation and calling convention. The platform links it.
 
-Register the table of each instance before emission. The writer requests `output.archive(instance, key, system, symbol)` only for an active foreign operation, for each system it builds. The system is `linux` for Linux x64 or `macos` for macOS arm64. Return the absolute real path of the checked input, or record FILE06 and return null. Protect both the selected and real paths. Cache inspection for this build by real file and machine. Distinct keys for the same file reuse its definitions. Resolve competing definitions per requested system. Do not open files for unused entries. An undeclared key is SET03 in the rules file even on an unused declaration. Reject fields on the operation other than `archive` and `symbol` inside `foreign`.
+Register the table of each instance before emission. The writer requests `output.archive(instance, key, system, symbol)` only for an active foreign operation, for each system it builds. The system is `linux` for Linux x64 or `macos` for macOS arm64. Return the absolute real path of the checked input, or record FILE06 and return null. Protect both the selected and real paths. Cache inspection for this build by real file and machine. Distinct keys for the same file reuse its definitions. Resolve competing definitions per requested system. Do not open files for unused entries. Read `archiveUses()` from the checked program before selecting implementations. Compare each request against the declaring instance’s table. An undeclared key is SET03 at the `archive` field even on an unused declaration. Reject fields on the operation other than `archive` and `symbol` inside `foreign`.
 
 
 Mark the public shared modules of multi-target libraries for the [form check](13-modules.md#4-the-file-of-a-module). Supply this fact for the common file of a pair and for an unreplaced shared file. Use the declared target count, package role and internal names for both installed and local libraries. An ordinary application's exports are outside this check.
@@ -334,7 +332,7 @@ The package of the command is the instance `project`. One round answers every op
 - **Paths.** For each file, including an installed file or an inactive form, give `nameModule` the logical module, the file path relative to the source folder of its own package and the display path. Use the physical directory also for a hint about an incorrect relative import. A file and its form have the same logical path and each has its own physical path.
 - **Automatic imports.** With the first module of each package, pass a written `autoImport` array to `beginAutoImports`, then `useAmbient` for each entry with its settings span. For an omitted list send neither. The compiler resolves `lang:` internally. Refuse any package claim on that prefix.
 - **File selection.** Apply [part 13 §4](13-modules.md#4-the-file-of-a-module) to the root package and every installed library. For example, on C# select `sort.csharp.ts` and load `sort.ts` as its form if present. Check matching exports (LINK08). With only a target file, mark the module as restricted (LINK09). Resolve explicit native imports of the selected source during collection, before checking the program.
-- **A module with a rules file** gets `nameItems` and what the file states, directly after its module. The command keeps the place of each name in the file. An IN10 about one of these ids is reported at this place, and if the module has no such declaration, the sentence says so. For a module that has only the file of the target, the rules are those of that file: `render.js.rules.json`.
+- **Source contracts.** Supply the selected module and any shared form intact. The frontend reads [native declarations](14-descriptions.md#authored-contracts) from each and compares their checked promises. No source directive executes during collection.
 - A round without an answer ends the rounds, and so do `complete` and `stopped`. Without a finding and without a limit, `describe` then gets all open rows at once, with the folder of the package that asks for each, and the list of `spelledMembers`. The question also gives `libraries`, an ordered list of the distinct installed Tsonic package folders whose modules were reached. The target can check their native prerequisites together.
 - The compiler asks again about nothing that is described, so this happens once.
 - `checkSource` follows, unless collecting has findings of its own. It is the only place that reports findings in sources.
@@ -365,7 +363,7 @@ An input of an omission can be of several types. `Answer` makes one omission for
 
 | Input | Known from |
 | --- | --- |
-| sources, also the file for all targets that is not in force, and rules files | `package/sources`, which reads them |
+| sources, also the file for all targets that is not in force | `package/sources`, which reads them |
 | explicitly imported native sources, at the original path and the checked real path | `project/collect`, when resolving an active request |
 | `tsonic.json` of each package | `package/libraries` |
 | the folder of each installed package of which the target has told, also if it is no library of Tsonic | `package/libraries` |
@@ -499,7 +497,7 @@ The command, the frontend and a backend are one program. Its `main` is in the ba
 | `command/contract`: folders with a package, the words of the command, the expected output, exit code and files. The target is invented and written in Tsonic, and so are its libraries. One case for each row of the tables in this part. | run by each backend, because Tsonic code needs one to run |
 | The invented target refuses the whole question with and without imports. Only its finding appears. The refusal identifies a library in both cases. With no imports, also check the other answer for `main` and for a platform entry alone. | `command/contract` |
 | With no words or a wrong option, give the usage on the error stream and exit with 2. With `--help`, give the same usage on the output stream and exit with 0. | `test/cases/command/contract.mjs` |
-| Match the short escapes of a rules file to the same characters written as numbers in a source literal. Refuse a different text. Report the first mistake in a number, word, escape, field or list at its own place. | `command/contract/settings.txt` |
+| Compare short escapes and Unicode escapes of a setting. Refuse duplicate decoded keys. Report the first mistake in a number, word, escape, field or list at its own place. | `command/contract/settings.txt` |
 | End the file inside either form of escape. Exercise the depth limit with both lists and objects. | `test/cases/command/contract.mjs` |
 | `check` and `build` give the same findings | for every buildable case |
 | a failure at every call that changes files, alone and with all later ones, and an end of the program there: the older or the new output is complete, and no source has changed | each backend, in a temporary folder |
@@ -523,7 +521,6 @@ The runner in `test/cases/command` uses the [adapter of part 12](12-cases.md#the
 | the file `.tsonic` marks an output and names its target | a manifest that only one target has |
 | the whole folder of the output is replaced on every target | tools that keep something there |
 | fixed names for the new and the older folder while writing, which also keep two builds apart | a lock beside folders with random names |
-| numbers are read, because the rules file has them (part 14, section 4) | a rules file with another form |
 
 ## 12. Installation with npm
 
@@ -585,7 +582,7 @@ use [typed provisions](24-native-targets.md#runtime-providers).
 
 Stage `libs/service` as one package with import name `service:` for C# and
 Mojo. Its selected Rust exports are build inputs. Ship the generated sources
-and rules under `src`, the package settings and the system libraries under
+under `src`, the package settings and the system libraries under
 `lib/linux` and `lib/macos`. Require both systems and check each shipped
 path against the package inventory. Keep the selection and generator out of
 the installed package. Include the Node declarations under `node-js/node-types`

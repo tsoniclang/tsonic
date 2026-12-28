@@ -98,7 +98,7 @@ chooses it for the target when it builds the generated program.
 The package sources in `libs/simd` own the contract. The root exports
 the two types and the whole-number operations from `src/whole.ts`. The implementation in `src/vector.ts` owns the checks and
 the order of the reductions. The private `Packed` value and operations
-have one description in `src/vector.rules.json`. They receive a checked
+carry their `native` contracts in `src/vector.ts`. They receive a checked
 range, never replace a slice and never keep an input.
 
 The private operations `within`, `masked` and `Packed.ordered`

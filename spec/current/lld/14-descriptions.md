@@ -99,7 +99,7 @@ Preserve the receiver separately from numbered inputs through verification. Appl
 
 > **Proposed extension.** An outside class may use explicitly declared program value fields when the program proves both Plain layout and implicit copy. Such a field has no owned resource or loan and can be copied independently by the target.
 
-**Runtime operations.** Any library can bind a declaration without a body by stating `"runtime": "task.suspend"`, for example, in its ordinary rules row. The interface supplies the same text with `stateFact(project, id, "whole", 0, "runtime", "task.suspend")`. Use the closed set in [part 16 §5](16-our-libraries.md#5-common-source). The operation identifies the runtime behavior. The source name identifies the declaration only. A package name, prefix, path, instance or choice of local name supplies no fact.
+**Runtime operations.** Any library can bind a declaration without a body by stating `"runtime": "task.suspend"`, for example, in its `native` marker. The interface supplies the same text with `stateFact(project, id, "whole", 0, "runtime", "task.suspend")`. Use the closed set in [part 16 §5](16-our-libraries.md#5-common-source). The operation identifies the runtime behavior. The source name identifies the declaration only. A package name, prefix, path, instance or choice of local name supplies no fact.
 
 Admit a known key once on its permitted declaration kind. Reject an unknown key or malformed fact at input (IN10). Check the complete contract against the role before publishing it. Include the order, kind and bounds of parameters, the receiver, inputs and result, modes, origins, ownership, writes, retention, calls, failure on all exits, thread, reentry and any required unsafe condition. Check nominal roles and each application after substitution. Reject a contradictory declaration with EXTERNAL02 and an invalid application with LINK10. Never accept a weaker precondition or silently substitute a different operation. Require ordinary unsafe acknowledgement at every use that needs it.
 
@@ -109,7 +109,7 @@ Keep the checked role with the declaration and the closed external use in Progra
 
 **Same-executor suspension.** For [`task.suspend`](09-concurrency.md#a-completion-on-the-same-executor) admit either exact signature. All inputs are owned. Registration has `keeps: false` and calls only during entry. Detach has `keeps: true` and calls later. The optional third callback has `keeps: true`, calls later and repeatedly, never overlapping or foreign. Each has `accepts: "native"`. Require the program thread, no caller condition, reentry, and the failure channels for entry, later execution and close. Both overloads use the same role. Resolve by the declared signature.
 
-**One contract.** Keep one typed external operation per resolved declaration and application. The rules reader and platform reader submit the same facts. Shared signature checking owns the relationship between inputs, count slots, writes, escapes, failures and result loans. It publishes one contract for the checker and writers. Resolve the implementation separately. A writer verifies the actual ABI, layout, availability, symbol and machine-level lifetime proof against that contract. Neither the implementation language nor the producer of a rules row affects admission. A runtime role can require a particular checked target capability. It cannot name a third foreign implementation or bypass this check.
+**One contract.** Keep one typed external operation per resolved declaration and application. Source directives and platform readers supply the same typed evidence. Shared signature checking owns the relationship between inputs, count slots, writes, escapes, failures and result loans. It publishes one contract for the checker and writers. Resolve the implementation separately. A writer verifies the actual ABI, layout, availability, symbol and machine-level lifetime proof against that contract. Neither the implementation language nor the source of the evidence affects admission. A runtime role can require a particular checked target capability. It cannot name a third foreign implementation or bypass this check.
 
 **Byte ranges.** On an input range `byteCount` names a distinct input slot, starting at zero, containing the exact unsigned byte extent. In the initial byte form require `Slice<uint8>` or `mut<Slice<uint8>>` and a read uint64 count. The interface gives the index as canonical decimal text on that range input. Check slot bounds, type, access, origin, write outcomes and non-retention for every link. Check equality to the actual span extent and representability in the native count type before the call. An input range occupies one pointer argument in a pointer ABI. A slice-aware native file can accept the slice itself. Neither form changes the meaning of the count. A single record needs its checked layout and one-object extent. Neither a scalar nor a record can acquire an arbitrary byte count by this fact. The caller acknowledges residual conditions explicitly.
 
@@ -242,7 +242,7 @@ Rust and Mojo use the corresponding typed pointer representation. C# carries a f
 
 A pointer returned into scratch storage remains tied to its loan. Validate its extent and alignment against live initialized storage before reading it. Read and copy the required fields inside the same unsafe arrow. No pointer, reference or dependent value may outlive the loan. The projection must leave all visible Tsonic values valid on failure too. Reject an unproved projection. Each target reader and writer owns its native layout proof.
 
-**Identity supplied by the reader.** On the type head of a described class the reader can state `fact(id, "whole", 0, "nativeError", "yes")`. The reader must establish the platform identity first. Check the normal class contract as well. Reject this fact on ordinary source, members, operations, device types and types with a runtime role. A class with a required explicit finish cannot be handed to a total conversion. No key in a rules file grants this identity. Accept a closed nominal instance, including through an alias. A union, a bound or a matching structure is insufficient.
+**Identity supplied by the reader.** On the type head of a described class the reader can state `fact(id, "whole", 0, "nativeError", "yes")`. The reader must establish the platform identity first. Check the normal class contract as well. Reject this fact on ordinary source, members, operations, device types and types with a runtime role. A class with a required explicit finish cannot be handed to a total conversion. Source cannot assert this platform identity. Accept a closed nominal instance, including through an alias. A union, a bound or a matching structure is insufficient.
 
 **Native errors.** A target reader can identify a native error type by its resolved platform identity. Throwing that value has the same failure and cleanup semantics as a failing described call. Preserve the original message, kind and native code in the failure report. For example, accept a genuine Rust `std::io::Error` or a .NET exception on its respective target. A similar class name or structure supplies no evidence. For a Rust operation reporting failure through errno, capture `std::io::Error::last_os_error()` immediately on the checked failure branch before allocation, cleanup or another call.
 
@@ -267,7 +267,7 @@ A pointer returned into scratch storage remains tied to its loan. Validate its e
 | `identity` of a handle | `yes`: every copy of the handle names the same object, so `===` compares objects; `no` | no |
 | `takes` of a type parameter | `plain`: numbers, truth values, texts, handles, functions and values made of these; `any`: every type whose values nobody has to finish. The library moves each value and releases it once, as its owner. | `plain` |
 
-`fails` concerns entry alone. `failslater` and `failsclose` apply separately when the result is or carries a task, sequence or asynchronous sequence. Stating either for a declaration whose result cannot carry work is IN10. When a type argument decides this, keep the possible effects until substitution. A result without work has both effects false. In a rules file the three facts take booleans. For `tick` in part 0, `{ "fails": false, "failsclose": false }` leaves later failure possible.
+`fails` concerns entry alone. `failslater` and `failsclose` apply separately when the result is or carries a task, sequence or asynchronous sequence. Stating either for a declaration whose result cannot carry work is IN10. When a type argument decides this, keep the possible effects until substitution. A result without work has both effects false. In `native` the three facts take booleans. For `tick` in part 0, `{ "fails": false, "failsclose": false }` leaves later failure possible.
 
 **Reentry and repetition.** Check their form at admission. A [kernel input](25-kernels.md) requires `during` and `repeated`. The single owned foreign input in section 9 excludes `repeated` at admission and requires a separate value and body proof. After admission the checker permits no extra use on the strength of `reenters` or `repeated` and publishes neither. A target can keep the facts that it states itself by the id of the operation, like a link.
 
@@ -278,7 +278,7 @@ A pointer returned into scratch storage remains tied to its loan. Validate its e
 | `category` | every class | `value`, `owner`, `handle` |
 | `escapes` | each input lent instead of copied and each origin of the result, including the receiver. For retention of an owned input containing loans see `keeps` | `no`, or `result` with the origin in the text. Any other way out leaves the declaration out. |
 | `release` | every `owner` | `platform`: the platform releases it where its life ends; `finish`: the platform cannot do that, so the program has to give it to an operation that takes it as `owned` |
-| `requires` | every operation | `nothing`, a condition that the compiler knows, or a text |
+| `requires` | every reader operation and every authored operation callable without an unchecked premise | `nothing`, a condition that the compiler knows, or a text |
 | `thread` | every operation; the profile of the output can state it once for all | `any`; the thread of a named input; the thread on which the program runs |
 | `values` | every input for which the library takes only certain values | the list: texts, numbers, `true` or `false`. The argument has a value that typing knows and that is in the list, as in fixed inputs below. |
 
@@ -286,7 +286,71 @@ A pointer returned into scratch storage remains tied to its loan. Validate its e
 
 **What the platform guarantees in general is a statement.** Safe Rust guarantees that a loan goes only where its lifetime allows. Section 6 lists these guarantees. They are the only general statements that a target makes.
 
-The target states facts from the platform's data. An author can state facts in `<name>.rules.json` beside the declaration, for this file only. There, a function is named by its name, or by `name(types)` if it has overloads.
+### Authored contracts
+
+The platform reader states evidence for the declarations it describes.
+The author states facts on the declaration with [`attr`](target-access/27-attributes.md).
+Bind the directive, marker and subject by declaration identity, including
+aliases. Resolve the facts before checking signatures that depend on them.
+Use the same typed contract and the same checks for both inputs. A fact
+has exactly one supplier. A source marker cannot amend a reader contract.
+
+```ts
+import { attr, native } from "lang:attributes";
+import { Unsafe } from "lang:unsafe";
+import { Sendable } from "lang:capabilities";
+
+attr(native({ category: "owner", release: "platform" }), {
+    constructor: native({ thread: "any", requires: "nothing" }),
+    "read(uint32)": native({ thread: "any", requires: "nothing",
+        receiver: { escapes: "no" } }),
+    "read(uint8[])": [native({ thread: "any", requires: "nothing",
+        receiver: { escapes: "no" } }), { bytes: native({ escapes: "no" }) }]
+});
+export declare class Port implements Unsafe<Sendable> {
+    constructor();
+    read(index: uint32): uint8;
+    read(bytes: uint8[]): uint32;
+}
+
+attr(native({ thread: "any", requires: "nothing" }),
+    { bytes: native({ escapes: "no" }) });
+export declare function count(bytes: uint8[]): uint32;
+```
+
+An overload at module scope has its own directive immediately above it.
+A plain member name, including `constructor`, must select a single direct
+declaration. For an overloaded member, use the name with its written input
+types in parentheses, separated by commas. Compare tokens ignoring trivia,
+omitting the receiver, retaining modes, qualification and type arguments.
+Reject a stale, inherited, ambiguous or repeated selection. A parameter key
+names a written input of that declaration. Match it to the formal position
+once. A member array puts its input map last.
+
+Read a nonempty record of facts with literal data. Check each field and
+nested key once, retaining its span. Keep exact number digits, decoded text
+and ordered lists. Refuse spreads, computations, duplicate or unknown fields
+and conflicting suppliers. Use ATTR01 through ATTR03 for placement, selection
+and marker argument shape. An ill-formed platform answer is IN10.
+
+Only evidence about representation and behavior beyond the signature belongs
+in the marker. Derive copy and thread capabilities from `implements` using
+[part 9](09-concurrency.md), including conditional trusted claims. Identity
+is independent of copy. A copyable type could be a value or a handle.
+Require `category` and owner `release` unless uniquely determined by a checked
+role. Use the declared input modes and result origins. Infer `escapes: "result"`
+for a loan explicitly named as a result origin. Other loans require a bound on
+escape. No absent origin proves nonretention. Supply `takes` when the generic
+parameter domain does not prove the provider accepts every allowed argument.
+
+An omitted `requires` on an authored external operation adds an unchecked
+safety premise at the use. Only an explicit `"nothing"` or a discharged
+condition permits a safe call. Keep possible failure, reentry and retention
+where unspecified. Never infer unrestricted thread access or an invocation
+schedule. Require the time of invocation and treatment of failure for a
+callable input unless proved independently. Unknown loan duration, ownership,
+thread, release or callback time is EXTERNAL01. A contradiction is EXTERNAL02.
+An `unsafe` acknowledgement cannot supply missing evidence.
 
 For a function, method (including a static method) or constructor with a
 Tsonic body, the only permitted rule is `{ "requires": { "text": "…" } }`.
@@ -301,16 +365,9 @@ method with its own condition requires a condition on the interface method.
 An implementation without one can be called directly without `unsafe`.
 A name without a declaration still gives IN10.
 
-**The rules file.** It has the same form for every target. It has a field for each external declaration and for each checked body or interface method with an explicit condition. The name of the field is
-- `name` for a function or a class, and `Class.member` for a member. A constructor is `Class.constructor`. A field of an external class may be named as `Class.field` for its uniformity statement. It has no argument list.
-- `name(types)` or `Class.member(types)` if the name has overloads. The types are those of the inputs as the source writes them. Blanks do not count.
-
-    {
-      "abs": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing",
-               "inputs": [{ "requires": "minimum" }] },
-      "Buffer": { "category": "handle", "identity": true },
-      "Buffer.fill(uint8)": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] }
-    }
+**Marker fields.** Each row also names the corresponding reader operation.
+All packages use the same fields on all targets. Only a checked role may
+introduce a platform-specific requirement.
 
 | Field | Values | Function of the frontend |
 | --- | --- | --- |
@@ -318,14 +375,16 @@ A name without a declaration still gives IN10.
 | `category` of a class | `"value"`, `"owner"`, `"handle"` | `stateFact` |
 | `release` of a class | `"platform"`, `"finish"` | `stateFact` |
 | `identity` of a class | `true`, `false` | `stateFact` |
-| `sendable`, `shareable` of a class | `true`, `false`, `"if"` | `stateFact` |
 | `types` | a list with one object for each type parameter: `takes` with `"plain"` or `"any"` | `stateFact` with the subject `"type"` |
 | `thread` | `"any"`, `"program"`, or `{ "input": 0 }` | `stateThread` |
 | `requires`, also of an input | `"nothing"`, `"minimum"`, or `{ "text": "…" }` | `stateRequires` |
 | `receiver` of an instance method | `writes`, `escapes`, `requires` on the object itself | use subject `receiver`, position zero |
-| `inputs` | a list with one object for each input, without the receiver | |
+| named input in the final map | `native` on one written parameter | the corresponding input subject and position |
 | `keeps` of an input | `true`, `false` | `stateFact` |
 | `escapes` of an input | `"no"`, `"result"` | `stateFact` |
+| `runtime` | one closed role key | `stateFact` |
+| `foreign` | `{ archive: "key", symbol: "name" }` on an operation | link to the archive table of the declaring package |
+| `callsThroughResult` | `"none"` under section 9 | `stateFact` |
 | `device` of a class or function, `encoded` of a class, `devicePlace` of a function | boolean, see [kernels](25-kernels.md) | `stateFact` |
 | `deviceBody` on a device method | name of the implementation function in the method's module scope, checked by [part 25](25-kernels.md#device-method-bodies) | `stateFact` |
 | `deviceRole` of a function or `uniform` on a readonly device field, `deviceFeature` of a function or class | operation and feature in [part 25](25-kernels.md) | `stateFact` |
@@ -334,7 +393,7 @@ A name without a declaration still gives IN10.
 | `calls` of an input | a list with some of `"during"`, `"later"`, `"repeated"`, `"foreign"`, `"overlapping"`. Only an empty list means never. A nonempty list without `during` or `later` contradicts itself on an input or a result place (EXTERNAL02, IN10 in a description). | `stateCalls`, once for each word, or once with `"never"` |
 | `values` of an input | a list of texts, numbers or truth values | `stateText`, `stateNumber`, `stateTruth` |
 
-The command that reads the file refuses another field or another value. Everything else is a rule of the frontend: a name that fits no declaration or several is IN10, a fact that is missing or does not fit is EXTERNAL01 or EXTERNAL02, and a declaration without rules is EXTERNAL01.
+The frontend checks all declarations, including unused ones. No writer reads the marker or supplies missing evidence.
 
 ## 5. Three categories of a class
 
@@ -417,7 +476,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 
 | Platform | Guarantee |
 | --- | --- |
-| .NET | Objects are handles. The [call thread rule](#native-source-imports) applies independently of the assembly’s memory safety rules. In a module that follows version 2 of the memory safety rules (.NET 11), `requires` is `nothing` for a function without `RequiresUnsafe`, and the rules of C# for references say where a loan goes. In every other module nothing is known from the attributes. The target states `nothing` in two cases: (1) the module belongs to the framework of the pinned version, for which the target itself states `nothing`, except for functions with a `ref`, a `Span`, a pointer or an address as a number and for the types whose purpose is unchecked memory, which it lists; (2) a C# file with `rules.json`. Every other module is described too, but each operation has a text in `requires`, such as "`Markdown.ToHtml` of Markdig 0.38: it is not known that it and the objects that it returns and keeps use memory correctly", so a call of it is acknowledged with `unsafe`. No reader can prove more: unchecked IL has no mark, and of 83 packages 3 could be verified completely. `out` is set if the call ends normally. `accepts` is `native`: a library can catch an exception. |
+| .NET | Objects are handles. The [call thread rule](#native-source-imports) applies independently of the assembly’s memory safety rules. In a module that follows version 2 of the memory safety rules (.NET 11), `requires` is `nothing` for a function without `RequiresUnsafe`, and the rules of C# for references say where a loan goes. In every other module nothing is known from the attributes. The target states `nothing` when the module belongs to the framework of the pinned version, for which the target itself states `nothing`, except for functions with a `ref`, a `Span`, a pointer or an address as a number and for the types whose purpose is unchecked memory, which it lists. Every other module is described too, but each operation has a text in `requires`, such as "`Markdown.ToHtml` of Markdig 0.38: it is not known that it and the objects that it returns and keeps use memory correctly", so a call of it is acknowledged with `unsafe`. No reader can prove more: unchecked IL has no mark, and of 83 packages 3 could be verified completely. `out` is set if the call ends normally. `accepts` is `native`: a library can catch an exception. |
 | Rust | Safe functions need nothing. A loan escapes only if its lifetime also stands in the result, in another input, in the receiver or is `'static`. In the first case the origin is in the text. In the others the function is left out. |
 | Mojo | A loan goes only where its origin stands, as for Rust. Nothing says that a function is safe to call: a name with `unsafe` shows a condition, and a name without it shows nothing. So `requires` is `nothing` only with written rules, or for the functions of Mojo's own library of the pinned version that the target lists, each with the sentence of the documentation and a test at its limits. A type that cannot be moved is left out. |
 | Every target | `nothing` for an operation needs evidence: a guarantee of the platform, the library of the platform in the pinned version, or written rules. An operation without evidence is not left out for this reason alone. It has a text in `requires`, and the program acknowledges each call. The text names the operation, the library and its version, every condition that is known, and what the author of the program vouches for, including what the library keeps. It also covers later calls that the author writes on the objects that the operation returned, virtual ones included. A step that has no place in the source where it could be acknowledged is left out if it has a condition: an automatic release, a conversion, a default, a step of a protocol or of a loop, a function that supplies an interface. A native file with rules can offer it. A text never takes the place of a missing fact: where a loan goes, whether two inputs can be the same, how long something lives, calls of a function, release and thread. Without these the operation is left out. The reader needs a separate basis for `thread=any`. For .NET and Rust the [call thread rule](#native-source-imports) supplies it. A memory safety acknowledgement alone never does. No setting trusts a library as a whole. |
@@ -516,7 +575,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 
     The k-th path in it is the module of the k-th id, so the text behind `from` is never looked up, and no source of a program can write it. The compiler keeps where the text of each item begins. This source is parsed, bound and counted for the limits like a file.
     A description has no package settings of its own. Its signatures can name every language declaration. This private scope does not introduce names into an importing file.
-4. *Place.* After parsing, each item gets its declaration: in a described module by its beginning, in a file by the name of `nameItem`. In a description, match the form in [part 11](11-interface.md) too. A class or interface needs `declareType`, each member its own `declareMember`. An alias, constant or interface head takes no facts. An interface requirement allows only the whole text condition of section 4. A mismatch or missing pairing is IN10.
+4. *Place.* After parsing, each item gets its declaration: in a described module by its beginning, in a file by its bound directive, or by the exact `nameItem` supplied by a reader. Reject conflicting sources of evidence for the same declaration. In a description, match the form in [part 11](11-interface.md) too. A class or interface needs `declareType`, each member its own `declareMember`. An alias, constant or interface head takes no facts. An interface requirement allows only the whole text condition of section 4. A mismatch or missing pairing is IN10.
 5. *Contract.* When the signature of an operation is formed, `signatures/inputs/external` makes its contract from the statements, once. The contract is a row beside the header. Later stages use it for operation effects. Class contents, type crossing and marker arguments have their own readers. When a signature with type parameters is applied, `signatures/headers/applied` closes the contract with it.
 6. *Findings.* A finding inside a described module is no fault of the program. The whole answer is then IN10, with the id, the native name and the code of the finding. A missing or wrong statement about a function in a file is EXTERNAL01 or EXTERNAL02 at its declaration, because the author of the file can correct it.
 
@@ -600,7 +659,7 @@ The program gives `next` to the library when it calls the result, and at that ca
 - **What is inside of an input has no number of its own.** For `next: (done: () => void) => void` one statement holds for `next` and for everything that the library gets through it. It is the rule for the inputs of the operation itself (rule 4 above).
 - **What is stated.** `calls` and `accepts`, with the same values and the same rules: `later` needs an input that is `owned`, an input `mut<F>` cannot be called overlapping, and a statement at an input that can hold no function, or with a number that no place has, is EXTERNAL02. The access in the text says already whether the library keeps the input, and `during` is the time of the call of that function.
 - **Process storage.** Check [`process.slot`](16-our-libraries.md#process-storage) with the same owned, synchronous, non-retained factory as `loop.slot`. Require the two bounds on its sole type parameter and availability on any thread. Preserve factory failure and re-entry. Require the same no-call guarantee on the result.
-- **No calls through the result.** An operation may state `"callsThroughResult": "none"` on its rules row, or equivalently `stateFact(project, id, "whole", 0, "callsThroughResult", "none")`. This promises that the supplier neither invokes nor hands on for invocation any callback it can obtain through the result, now or later. Apply it also to parts without numbers and after substitution. It cannot coexist with a statement permitting a call through that result. It supplies no fact about the operation's own inputs, origins, retention, writes, sharing or thread safety. A program receiving the value can still invoke its own callbacks.
+- **No calls through the result.** An operation may state `"callsThroughResult": "none"` in its `native` marker, or equivalently `stateFact(project, id, "whole", 0, "callsThroughResult", "none")`. This promises that the supplier neither invokes nor hands on for invocation any callback it can obtain through the result, now or later. Apply it also to parts without numbers and after substitution. It cannot coexist with a statement permitting a call through that result. It supplies no fact about the operation's own inputs, origins, retention, writes, sharing or thread safety. A program receiving the value can still invoke its own callbacks.
 - For example, storing and returning a shared owner whose mutex contains a weak listener does not require the supplier to invoke a listener. The supplier can state the promise. A factory input invoked on entry still needs its own `calls` and `accepts`. Check the same declaration with unrelated names, with the fact omitted, with a conflicting result statement and with an input that lacks its own facts. The following rules for missing evidence apply in the absence of this promise.
 - **Without a statement** the use of the operation is LINK10, if the library can get a function there. The use of `cors` is the place, before the value is assigned, returned or converted, because nobody can tell later where a function value came from.
 - **Every place is asked by itself.** `make<T>(): ((a: T, call: owned<() => void>) => void) | ((b: int32, call: owned<() => void>) => void)` has the places 0 to 3. In `make<int32>()` both parts are one function. The statements of 1 and of 3 must both permit the use, and neither replaces the other.
@@ -610,7 +669,7 @@ The program gives `next` to the library when it calls the result, and at that ca
 
 | Form | |
 | --- | --- |
-| rules file | `result`: a list with one object for each place, like `inputs`. Each has `calls` and `accepts` or is empty. The entries at the end can be left out if they are empty. |
+| `native` | `result` is an ordered list with one object for each place. Each has `calls` and `accepts` or is empty. The entries at the end can be left out if they are empty. |
 | interface ([part 11](11-interface.md)) | `stateFact(project, id, "result", 2, "accepts", "native")`, and `stateCalls(project, id, "result", 2, "during")`, once for each word |
 
     "cors": { "fails": true, "thread": "program", "requires": "nothing", "inputs": [],
@@ -688,7 +747,7 @@ A reader can also describe a class for the types that the library names, as one 
 
 `new C(…)` of a class of a library without a constructor in its description is CALL05, or LINK10 if constructors were left out. It has no constructor of its own accord, as a class of the program has. A member that is not described is FIELD04, or LINK10 if it was left out: an omission with an `owner` has the name `Owner.member`, that of a constructor is `constructor`, and that of an operator is `operators.add`, as in the text of a class. A method with the name `add` is something else.
 
-**Fixed inputs.** Keep the digits of a number through the [interface](11-interface.md). Read the digits of a rules file directly. A target with a floating value writes the decimal that gives it back. Keep an exponent as written. A point or exponent requires a floating type. The literal reader handles extreme exponents just as for a written number, without expanding them. `signatures/inputs/external` checks that each listed value fits the input or one of its members (EXTERNAL02). In particular, a list containing only `true` is valid for a truth value. Read numbers with `types/domains/numbers` at the width of the parameter. Use all the digits of an integer, also at 64 bits. Round a fraction once in its floating type.
+**Fixed inputs.** Keep the digits of a number through the [interface](11-interface.md). Read the digits at the marker directly. A target with a floating value writes the decimal that gives it back. Keep an exponent as written. A point or exponent requires a floating type. The literal reader handles extreme exponents just as for a written number, without expanding them. `signatures/inputs/external` checks that each listed value fits the input or one of its members (EXTERNAL02). In particular, a list containing only `true` is valid for a truth value. Read numbers with `types/domains/numbers` at the width of the parameter. Use all the digits of an integer, also at 64 bits. Round a fraction once in its floating type.
 
 `typing/calls/externals` compares a known argument with the list by the equality of its type. For texts, numbers and truth values, use only what typing knows from the source of the body without running a function. This includes a literal, a local constant with such a value and a folded expression like `comptime(1 + 1)`. A module read or an answer that needs evaluation, such as `comptime(get())`, stays unknown here even if evaluation has already finished. Neither the order of declarations nor the module of the constant changes the check. An unknown argument and a value outside the list give EXTERNAL03. An omitted overload uses the same comparison to rule out a known argument. An unknown argument cannot rule it out. A list still prevents taking the function as a value or using it for an interface requirement.
 

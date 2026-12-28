@@ -191,8 +191,7 @@ The client and the direct comparison interleave two lists in one arena.
 
 ## 5. Files and checks
 
-In each package `src/index.ts` owns the public operations and
-`src/index.rules.json` their conditions. `src/index.mojo` owns the
+In each package `src/index.ts` owns the public operations and their conditions. `src/index.mojo` owns the
 native representations and operations. The unfilled package also has
 `src/index.mjs`. Package settings and dependencies are in `tsonic.json`,
 `package.json` and `pixi.toml`. No operation can run in required

@@ -1070,6 +1070,20 @@ KernelLaunch   = (host, operation, input, kernel, entry, devices, captures, plan
 KernelCapture  = (fixedFunction, position, valueSlot, type, useSite)
 ```
 
+`archiveUses()` enumerates the declared foreign archive requests in
+source order, including unused declarations. Each row carries `instance`,
+`key` and the field origin. It supplies the command's package check only.
+Resolve files and symbols for reached operations only.
+
+The [authored contract](../14-descriptions.md#authored-contracts) and a
+reader declaration feed the same `external(id)` queries. Map named inputs
+to signature positions. Keep the receiver distinct. The declaration origin
+identifies the source, including the selected overload. A source condition
+on a checked body belongs to its call contract. A writer must not interpret
+a `native` marker or infer an unstated permission. JavaScript accepts
+ordinary native bindings and refuses a reached archive-only operation without
+a supported implementation. All targets validate the signature before use.
+
 For an external the contract identifies the provider operation, its failure and return behavior and whether calls are independent across threads. A condition is a precondition on the named use. An unsupported use carries its reason. Read the write effect of a parameter on the selected exit. Retention, plain passing and the callback rule apply to each actual separately. A numbered place can also have a callback rule. A callback rule records whether it was supplied and whether invocation can be later, overlapping, refused or on a device. The device operation contributes its declared role, feature and place flag. An absent receiver has no receiver rule.
 
 The inputs relation identifies kernel parameters by call target and receiver-inclusive input position. The exclusive relation identifies device bodies without ordinary uses. A host instance and device instance have separate identities even with an empty environment. A body is an instance or closure. An environment is a finite chain of slot to fixed function bindings. An arrow's build operation identifies the capture site in its owner. Calls and fixed function choices are indexed by operation and, for callbacks, receiver-inclusive input position. Values index known functions by slot. Checks associate feature tests and polarity with operations. A launch names the site on its host, the kernel input, fixed function and device entry. List the entry first among its device instances. Order the captured inputs by the environment including nested functions. The plan records feature uses and accesses to paths within captures, with their roles, sites and enclosing feature guards. The target still chooses native device representation and launch mechanism.

@@ -46,7 +46,7 @@ A loop needs a marker that its target supports. No target supplies one.
 Report ATTR01 at a directive without a suitable subject, including a
 directive inside a function. There is no directive statement inside a class.
 
-The core markers `inline`, `align`, `cname` and `deprecated` belong to `lang:attributes` with `attr`. Bring them into scope by explicit or automatic import. Neither the parser nor a target supplies these names.
+The core markers `inline`, `align`, `cname`, `deprecated` and `native` belong to `lang:attributes` with `attr`. Bring them into scope by explicit or automatic import. Neither the parser nor a target supplies these names.
 
 Each argument requests a marker. One last object can instead map names to
 markers or nonempty arrays of markers. A name denotes an explicit class
@@ -79,10 +79,18 @@ method, missing parameter or repeated key with ATTR02 at the failing part.
 Do not treat a named argument inside a marker call as a subject map.
 Two methods may use the same parameter name. Their subjects differ.
 
+A quoted member selector in a directive can name an overloaded member by
+signature, as in [part 14](../14-descriptions.md#authored-contracts).
+Only this member position permits a quoted key. Compare the selected
+declaration and parameter slot when testing for a duplicate. An interface
+method can have a native precondition. The directive supplies no metadata
+to its callers beyond the checked condition.
+
 ## Markers
 
 | Marker | Place and obligation |
 | --- | --- |
+| `native(facts)` | [Authored contract](../14-descriptions.md#authored-contracts). Resolve the marker and its subject with the other directives. Validate its literal data before checking the affected signatures. Consume it there without an emitted attribute. |
 | `inline` | Function or method. Request inlining. The optimizer decides which calls it can inline. |
 | `align(n)` | Class or record. Require a positive power of two in bytes fitting uint32. Native targets prove the alignment for each placement and stride. |
 | `cname(s)` | Single nongeneric function. Require a unique portable identifier. The target checks the calling convention and symbol availability. |

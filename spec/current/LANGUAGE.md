@@ -143,7 +143,7 @@ list or claim one of its roles.
 | `lang:arithmetic` | `checked`, `operators` with the members `add`, `subtract`, `multiply`, `divide`, `remainder` |
 | `lang:threads` | `Mutex`, `Atomic` |
 | `lang:unsafe` | `unsafe`, `Unsafe` |
-| [`lang:attributes`](lld/target-access/27-attributes.md) | `attr`, `inline`, `align`, `cname`, `deprecated` |
+| [`lang:attributes`](lld/target-access/27-attributes.md) | `attr`, `inline`, `align`, `cname`, `deprecated`, `native` |
 | `lang:comptime` | `comptime`, `typefn`, `has`, `code` |
 | [`lang:ast`](lld/22-ast.md) | `ast`, `TypeReference`, `TypeAst`, `BasicType`, `ListType`, `ArrayType`, `MapType`, `UnionType`, `RecordType`, `ClassType`, `FieldAst`, `ConstructorAst`, `InputAst`, `FunctionAst`, `ExpressionAst`, `InputRead`, `FieldRead`, `WrittenValue`, `OperationAst` |
 | `lang:interop` | `Unknown` |
@@ -199,13 +199,26 @@ as in `attr(Table("users"), { name: Column("user_name") });`.
 Use the object for class members since a class body cannot contain a
 directive statement. Reject an absent or incompatible subject. A marker must apply to that
 function, class, record or named member. No target currently offers a loop marker.
-Import `attr`, `inline`, `align`, `cname` and `deprecated` from `lang:attributes`
+Import `attr`, `inline`, `align`, `cname`, `deprecated` and `native` from `lang:attributes`
 or include that module in `autoImport`. Write `deprecated("message")` with a text. Library markers use
 ordinary target imports. A directive never runs. Reject a request whose
 observable effect the target cannot supply. JavaScript accepts `inline`
 and `align` without output, emits deprecation documentation and rejects
 `cname`. Native targets require the requested alignment. A directive
 cannot supply a language annotation or weaken a check.
+
+Use [`native`](lld/14-descriptions.md#authored-contracts) on the declaration whose
+contract you supply. The compiler checks that contract when it reads the
+signature. Give each overload its own directive. A final map names the
+parameters whose treatment the signature alone does not determine.
+
+```ts
+import { attr, native } from "lang:attributes";
+
+attr(native({ thread: "any", requires: "nothing", fails: false,
+    reenters: false }), { bytes: native({ escapes: "no" }) });
+export declare function count(bytes: uint8[]): uint32;
+```
 
 ## Syntax boundary
 
