@@ -473,6 +473,10 @@ Check the printer and the isolated build task independently. Mutate a
 site, add an extra method, change the source path and add handwritten
 unsafe application code. All must fail. Cast, heap identity, unused imports
 and unreachable closed operations must require no such unit or flag.
+For the explicit imports of part 6 §21 check raw-only and mixed inputs,
+a change after inspection, an undeclared unsafe call, a safe file with
+a comment containing the keyword and an application dependency cycle.
+Only the inspected native files may join the pinned primitives.
 Recheck ordinary projects with compiler unsafe support disabled.
 
 When the coordination document 12-lowering/unsafe-exceptions.md is

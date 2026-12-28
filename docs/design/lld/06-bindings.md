@@ -317,8 +317,8 @@ real containing namespace, including the global namespace. Report
 invalid source at the import. Retain each unsupported member's own
 diagnostic without rejecting its usable siblings.
 
-Require safe compilation and the shared part 14 evidence for a
-source operation. Respect RequiresUnsafe. Preserve the condition
+Require the source compilation policy below and the shared part 14
+evidence for a source operation. Respect RequiresUnsafe. Preserve the condition
 on excluded operations including DllImport and LibraryImport without
 a compiler guarantee. A referenced assembly gains no source proof.
 Check the same type through two aliases, conflicting simple names,
@@ -345,6 +345,38 @@ nullable directive takes precedence. For example a public EndPoint
 factory in an annotated file keeps its non-null return type even if
 the consuming project disables annotations. Check the same contract
 in both project modes. The ordinary source check never enables unsafe.
+
+### Explicit raw native files
+
+Use the SDK parser with the project's symbols to partition the input
+once, before constructing the source images. An explicitly imported
+C# file with an active `unsafe` keyword belongs to the raw unit of
+part 10. Comments, strings, disabled text, escaped identifiers, a
+Tsonic acknowledgement and a project switch never select it. Ordinary
+SDK files and generated application code keep unsafe disabled. Do
+not move an unimported file into the unit to repair a dependency.
+
+Inspect raw trees as a library with the restored compile references,
+the project's C# settings and its implicit usings. Only this compilation
+allows unsafe. Check bodies, preserve the source file of each public
+name and mark its metadata image as raw. A dependency back on the
+application would form a cycle. Diagnose it in the raw compilation.
+Inspect ordinary source against that reference, never the reverse.
+Charge both images to the same budgets. No implicit memory safety proof
+is available for a raw operation. Require the author's safety condition
+and the checked acknowledgement at a call. For a pointer signature
+preserve the pointee type through binding. Only the isolated side can
+convert between a physical address and a CLR pointer. A managed origin
+must stay pinned through its last physical access.
+
+The command records the inspected byte digest and path of every raw
+input, including imports already among Compile items. Remove exactly
+those files from application compilation. One isolated SDK compiler
+invocation takes those files and the independently checked generated
+storage primitives when present. Validate each digest before compiling.
+Reference the result from the ordinary project. A file with no raw
+syntax remains an ordinary source even next to a raw file. With no raw
+file or selected storage primitive there is no isolated build action.
 
 Give a file its own module even when all requested names are omitted.
 Keep the compilation digest on that module so a missing declaration
