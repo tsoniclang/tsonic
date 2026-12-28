@@ -44,14 +44,12 @@ function notify(entries: owned<Notices | null>): void {
 }
 
 class State<T> {
-    // One owner from a waiting send to a successful delivery, including
-    // cancellation and failed notifications. A null job still has one item.
-    inbox: Inbox<T[]>;
+    inbox: Inbox<T>;
     readers: Waiting;
     writers: Waiting;
 
     constructor(capacity: uint32) {
-        this.inbox = new Inbox<T[]>(capacity);
+        this.inbox = new Inbox<T>(capacity);
         this.readers = new Waiting();
         this.writers = new Waiting();
     }
@@ -85,7 +83,7 @@ class Link<T> {
     }
 
     close(abandon: boolean): void {
-        let retired: Queue<T[]> | null = null;
+        let retired: Queue<T> | null = null;
         let readers: Notices | null = null;
         let writers: Notices | null = null;
         {
@@ -116,22 +114,20 @@ export class Sender<T> {
     constructor(link: owned<Shared<Link<T>>>) { this.link = move(link); }
 
     send(value: owned<T>): void {
-        const pending: T[] = [move(value)];
         const space = this.link.value.writable.waitSet(this.link.value.state);
         let readers: Notices | null = null;
         {
             using g = this.link.value.state.lock();
             while (g.value.blocked(true)) space.value.wait(g);
             if (g.value.inbox.closed()) throw new Error("Channel closed");
-            g.value.inbox.admit(move(pending));
+            g.value.inbox.admit(move(value));
             readers = g.value.readers.drain();
         }
         this.link.value.sent(move(readers));
     }
 
     static start<T>(sender: Sender<T>, value: owned<T>): Task<void> {
-        const pending: T[] = [move(value)];
-        return writing<T>(copy(sender.link), move(pending));
+        return writing<T>(copy(sender.link), move(value));
     }
 
     close(): void { this.link.value.close(false); }
@@ -151,16 +147,16 @@ export class Receiver<T> {
     receive(): Received<T> | null {
         const item = this.link.value.readable.waitSet(this.link.value.state);
         let writers: Notices | null = null;
-        let delivery: T[];
+        let result: Received<T>;
         {
             using g = this.link.value.state.lock();
             while (g.value.blocked(false)) item.value.wait(g);
             if (!g.value.inbox.pending()) return null;
-            delivery = g.value.inbox.take();
+            result = { value: g.value.inbox.take() };
             writers = g.value.writers.drain();
         }
         this.link.value.received(move(writers));
-        return { value: delivery.remove(0) };
+        return move(result);
     }
 
     static start<T>(receiver: Receiver<T>): Task<Received<T> | null> {
@@ -195,14 +191,14 @@ async function change<T>(link: owned<Shared<Link<T>>>, sending: boolean): Task<v
     }
 }
 
-async function writing<T>(link: owned<Shared<Link<T>>>, pending: owned<T[]>): Task<void> {
+async function writing<T>(link: owned<Shared<Link<T>>>, value: owned<T>): Task<void> {
     let readers: Notices | null = null;
     while (true) {
         {
             using g = link.value.state.lock();
             if (g.value.inbox.closed()) throw new Error("Channel closed");
             if (!g.value.inbox.full()) {
-                g.value.inbox.admit(move(pending));
+                g.value.inbox.admit(move(value));
                 readers = g.value.readers.drain();
                 break;
             }
@@ -214,12 +210,12 @@ async function writing<T>(link: owned<Shared<Link<T>>>, pending: owned<T[]>): Ta
 
 async function reading<T>(link: owned<Shared<Link<T>>>): Task<Received<T> | null> {
     let writers: Notices | null = null;
-    let delivery: T[];
+    let result: Received<T>;
     while (true) {
         {
             using g = link.value.state.lock();
             if (g.value.inbox.pending()) {
-                delivery = g.value.inbox.take();
+                result = { value: g.value.inbox.take() };
                 writers = g.value.writers.drain();
                 break;
             }
@@ -228,7 +224,7 @@ async function reading<T>(link: owned<Shared<Link<T>>>): Task<Received<T> | null
         await change<T>(copy(link), false);
     }
     link.value.received(move(writers));
-    return { value: delivery.remove(0) };
+    return move(result);
 }
 
 export function sendAsync<T>(sender: Sender<T>, value: owned<T>): Task<void> {
