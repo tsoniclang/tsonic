@@ -1649,3 +1649,80 @@ into the cell. At a returned loan call, the owner table grows by the
 number of distinct paths, independent of the number of slots. Save
 the complete mapping or roll back the tentative entries. The tag
 continues to select exactly one owner after suspension.
+
+### 36.3. Closed host operations and worker start refusal
+
+Use the checked program's original slot, type arguments, access and
+release group at every decision. These rules apply to the host writer.
+A device kernel retains its separate by-value ABI.
+
+* **2 and 10.** Admit native copyable text to the same distinct
+  `Variant` alternatives as scalar and nominal copies. Match the
+  closed representation. A tag and typed optional fields store a
+  noncopyable host choice, including a recursive choice. For a
+  recursive field on a typed pending list use `OwnedPointer`. For one
+  on the mixed release stack use its existing typed `Box`. Take that
+  box when moving the payload. On a stacked end queue the free and
+  the child in that order, so the child runs first. The read type
+  follows the actual field through the same projection. Device words
+  carry only the approved device layout.
+* **6, 7 and 24.** Discover position producers and their forwarders
+  before marking ordinary entries. A call used only by a position
+  forwarder does not require an ordinary body. Retain ordinary demand
+  from other callers, callbacks, exports, methods used for delivery and
+  address-taken functions. Propagate it to their forwarded callees.
+  For each return map each nested alternative to a route of the caller.
+  Keep every selected element index in producer order, also through
+  reordered and differently sized choices. Keep one UInt32 for one
+  component and the compact UInt64 for a tag plus an index. For longer
+  paths return a fixed array of UInt32 with the tag first and a slot
+  for each index. Unused components are zero. Save it in the frame
+  once. Evaluate only the selected route on resume. No repeat of the
+  call, the bounds check, an index expression or a map lookup. Use
+  this form for a synchronous method whose proved root is an input
+  too. An unknown backing, recursive producer, unrepresented map
+  slot or text range cannot select an element path.
+* **8 and 23.** Use only proved distinct element positions. A constant
+  stored in a temporary is usable through its unique initialization
+  as well as directly. Preserve the original evaluation and the
+  shared joint activation requirement. Neither two distinct variable
+  names nor two active loans permit moving a third element. Keep the
+  indirect rule of §14.1.
+* **9 and 16.** A closed local read view needs only the selected typed
+  arms. A concrete value cannot enter a mutable interface slot by
+  conversion (shared part 5). An existing interface keeps its own
+  access. Never turn an incoming or owning receiver into a read.
+  Preserve the storage of each consuming capture and its zero-call
+  end under part 5 §13. A temporary callable used only in a known
+  call can pass its environment directly when no owner or published
+  callback retains it.
+* **13 and 14.** Use the payload alone to choose the strong and weak
+  representations. Keep §32.1 for complete native destruction. For
+  an acyclic scheduled payload, move the claim from the receiver into
+  a module routine whose cell and release operation have the same
+  closed origins. There, decrement the claim count and take the
+  payload only on the last claim. Use the existing typed release step
+  even if it needs the loop or can fail. No origin conversion. A
+  recursive group keeps the single scheduled traversal.
+* **15.** Whole slots keep a single state of presence. A take makes
+  the slot vacant. A present unit value is distinct from vacancy.
+  An explicitly ended item must be taken by its checked release
+  before destruction of the slot. Partially constructed storage still
+  needs its field plan.
+* **21.** Resolve each selected native operation by its own checked
+  declaration. Require the archive and system proof for a C symbol
+  and a linked trait per callable device input. Runtime roles never
+  supply either proof. Keep foreign and device entries separate
+  from the closed host optimizations.
+* **Pool, part 5 §13.** Count active workers and outstanding starts
+  together under the pool lock. If a refused start cancels the last
+  reservation, detach the entire unclaimed suffix while still holding
+  that lock. Reset the live queue before unlocking. Finish every
+  detached order as refused in queue order after unlocking. The
+  first of two simultaneous refusals may leave the other reservation
+  responsible for both orders. A later submitter can start a fresh
+  worker independently. Close takes the same queue but discards its
+  orders after their waiters retire.
+
+Exercise two reservations refused in succession, the changed forms,
+thread contracts and the installed modules in the same run.
