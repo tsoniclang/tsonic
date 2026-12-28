@@ -4,7 +4,7 @@ import type { OwnerSlot, RuntimeOperation } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { binding } from "./names.js";
-import { printType } from "./types.js";
+import { printType, releaseArgument } from "./types.js";
 import { quote } from "./words.js";
 import type { Writer } from "./writer.js";
 
@@ -161,7 +161,17 @@ export function damaged(out: mut<Writer>, message: string): void {
 }
 
 export function runtimeExpression(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
-    if (row.key === "target.linux") out.text("cfg!(target_os = \"linux\")");
+    const worker = row.worker;
+    if (worker !== null) {
+        out.text("crate::tsonic_driver::spawn(");
+        out.text(argument(tree, row, 0));
+        out.text(", ");
+        out.text(argument(tree, row, 1));
+        out.text(worker.plain ? ", |f, input| Ok(f.call(input))" : ", |f, input| f.call(input)");
+        releaseArgument(out, worker.input);
+        releaseArgument(out, worker.result);
+        out.text(")?");
+    } else if (row.key === "target.linux") out.text("cfg!(target_os = \"linux\")");
     else if (row.key === "task.background") {
         out.text("crate::tsonic_driver::background(");
         out.text(argument(tree, row, 0));

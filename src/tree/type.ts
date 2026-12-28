@@ -8,12 +8,14 @@ export class ArrowForm implements ImplicitlyCopyable {
     readonly pointer: boolean;
     readonly once: boolean;
     readonly bound: boolean;
-    constructor(plain: boolean, typed: boolean, pointer: boolean, once: boolean, bound: boolean) {
+    readonly sent: boolean;
+    constructor(plain: boolean, form: string, bound: boolean, sent: boolean) {
+        this.sent = sent;
         this.bound = bound;
-        this.pointer = pointer;
-        this.once = once;
+        this.pointer = form === "pointer";
+        this.once = form === "once";
         this.plain = plain;
-        this.typed = typed;
+        this.typed = form !== "handle";
     }
 }
 
@@ -41,5 +43,17 @@ export class Parameter implements ImplicitlyCopyable {
     constructor(name: Id<Binding>, type: Type) {
         this.name = name;
         this.type = type;
+    }
+}
+
+export class WorkerCall implements ImplicitlyCopyable {
+    readonly plain: boolean;
+    readonly input: uint32;
+    readonly result: uint32;
+
+    constructor(plain: boolean, input: uint32, result: uint32) {
+        this.plain = plain;
+        this.input = input;
+        this.result = result;
     }
 }

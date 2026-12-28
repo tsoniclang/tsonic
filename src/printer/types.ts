@@ -160,19 +160,24 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     signature(out, tree, row);
     out.text("), Stored(Box<dyn Fn(");
     signature(out, tree, row);
-    out.text(">)");
-    if (row.form.bound) out.text(concat(", Bound(Box<dyn Bound_", concat(row.name, ">)")));
+    const close = row.form.sent ? " + Send>)" : ">)";
+    out.text(close);
+    if (row.form.bound) out.text(concat(", Bound(Box<dyn Bound_", concat(row.name, close)));
     out.text(" }");
     out.line();
     out.text("impl ");
     out.text(row.name);
     out.text(" { pub fn new(call: impl Fn(");
     signature(out, tree, row);
+    if (row.form.sent) out.text(" + Send");
     out.text(" + 'static) -> Self { Self::Stored(Box::new(call)) }");
     out.line();
     if (row.form.bound) {
-        out.text("pub fn bind<E: tsonic_runtime::TryRelease + 'static>(owner: E, call: impl ");
+        out.text("pub fn bind<E: tsonic_runtime::TryRelease");
+        if (row.form.sent) out.text(" + Send");
+        out.text(" + 'static>(owner: E, call: impl ");
         bindingSignature(out, tree, row);
+        if (row.form.sent) out.text(" + Send");
         out.text(" + 'static) -> Self { Self::Bound(Box::new((owner, call))) }");
         out.line();
     }
@@ -298,9 +303,14 @@ export function closeCall(out: mut<Writer>, effect: boolean | TaskStart): void {
     if (is<TaskStart>(effect)) taskResult(out, effect.release, effect.place);
     else if (!effect) out.text(")");
 }
-export function taskResult(out: mut<Writer>, release: uint32, place: string | null): void {
+
+export function releaseArgument(out: mut<Writer>, release: uint32): void {
     if (release === 2) out.text(", tsonic_runtime::TryRelease::try_release");
     else out.text(release === 1 ? ", |value| { tsonic_runtime::Release::release(value); Ok(()) }" : ", |_| Ok(())");
+}
+
+export function taskResult(out: mut<Writer>, release: uint32, place: string | null): void {
+    releaseArgument(out, release);
     if (place === null) return out.text(").await");
     out.text(", ");
     quote(out, place);

@@ -140,7 +140,8 @@ export class Layout {
     readonly owners: SharedOwners;
     environments: Environments;
     arrow(program: Program, type: TypeId): ArrowForm {
-        return new ArrowForm(this.plainArrow(program, type), this.environments.typed(type), this.functionPointer(type), false, this.environments.bound(type));
+        const form = this.functionPointer(type) ? "pointer" : this.environments.typed(type) ? "stored" : "handle";
+        return new ArrowForm(this.plainArrow(program, type), form, this.environments.bound(type), this.environments.sent(type));
     }
     readonly releasing: origins<Releasing, selection>;
 

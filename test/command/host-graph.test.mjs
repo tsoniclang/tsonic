@@ -218,9 +218,10 @@ export async function main(): Task<void> { elapsed(); }
     assert.doesNotMatch(emitted, /tsonic_runtime::start::run|wait::idle_time/);
 }
 
-function suspension(dir, cli) {
+function suspensionSource(dir) {
     writeFileSync(join(dir, "src/main.ts"), `import { suspend, background } from "common:tasks";
 import { Wake } from "common:tasks/completion";
+import { blocking } from "common:tasks/blocking";
 type Resume = (error: owned<Error | null>) => void;
 function register(resume: owned<Resume>): void { resume(null); }
 function detach(): void {}
@@ -238,6 +239,22 @@ async function retained(input: Shared<Atomic<uint32>>, gate: Wake): Task<uint32>
 function launch(gate: Wake): Task<uint32> {
     const local = new Shared<Atomic<uint32>>(new Atomic<uint32>(42));
     return retained(local, gate);
+}
+function job(input: owned<uint32>): uint32 {
+    if (input === 0) throw new Error("worker failure");
+    return input + 1;
+}
+async function workers(): Task<void> {
+    const answer = await blocking<uint32, uint32>(41, job);
+    if (answer !== 42) throw new Error("wrong worker result");
+    { const closed = blocking<uint32, uint32>(5, job); }
+    try {
+        await blocking<uint32, uint32>(0, job);
+    } catch (error) {
+        if (error.message !== "worker failure") throw move(error);
+        return;
+    }
+    throw new Error("lost worker error");
 }
 async function ready(): Task<void> {}
 async function observe(): Task<void> {
@@ -257,9 +274,14 @@ async function observe(): Task<void> {
     if (answer !== 42) throw new Error("lost shared handle");
     { const closed = launch(wake); }
     { const unused = ready(); }
+    await workers();
 }
 export function main(): void { background(observe()); }
 `);
+}
+
+function suspension(dir, cli) {
+    suspensionSource(dir);
     run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build");
     const root = readFileSync(join(dir, "out/rust/main.rs"), "utf8");
     const types = readFileSync(join(dir, "out/rust/tsonic_types.rs"), "utf8");
@@ -268,6 +290,8 @@ export function main(): void { background(observe()); }
     const firstPoll = root.indexOf("future.as_mut().poll(&mut Context::from_waker(Waker::noop()))");
     assert.ok(firstPoll >= 0 && firstPoll < root.indexOf("let ticket = enter(future,"));
     assert.match(root, /reply\.publish\(answer\)\?;\s*return Ok\(Task \{ reply, ticket: None \}\)/);
+    assert.match(root, /tsonic_runtime::wait::submit\(Box::new/);
+    assert.match(root, /cell\.wake = Some\(cx\.waker\(\)\.clone\(\)\);\s*\}\s*crate::m\d+::f\d+\(\)\?;\s*Ok\(Poll::Pending\)/);
     assert.match(root, /fn suspend\(register: [^\n]+referenced: Option</);
     assert.match(root, /let ticket = crate::\w+::current\(\)/);
     assert.match(root, /let id = crate::\w+::subscribe\(register, detach, referenced, deliver\)/);

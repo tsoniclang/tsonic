@@ -6,7 +6,7 @@ import type { Tree } from "../tree/tree.js";
 import { expression } from "./code.js";
 import { taskResult } from "./types.js";
 import { binding } from "./names.js";
-import type { Driver, DriverCall, Subscription } from "../tree/item.js";
+import type { WorkerEntries, Driver, DriverCall, Subscription } from "../tree/item.js";
 import { damaged } from "./runtime.js";
 import type { Writer } from "./writer.js";
 
@@ -168,6 +168,13 @@ export function printDriver(out: mut<Writer>, row: Driver): void {
         background(out, row);
         const wait = row.subscription;
         if (wait !== null) suspension(out, row, wait);
+        const calls = row.blocking;
+        if (calls !== null) {
+            workCell(out);
+            runWork(out);
+            workerPoll(out, calls);
+            startWork(out);
+        }
         application(out);
     }
     out.text("}\n");
@@ -349,4 +356,111 @@ function suspension(out: mut<Writer>, row: Driver, wait: Subscription): void {
     out.text("(register, detach, referenced, deliver)");
     out.text(wait.subscribe.fails ? "?;\n" : ";\n");
     out.text("        Ok(Task { reply, ticket: Some((id, cancel)) })\n    }\n");
+}
+
+function workCell(out: mut<Writer>): void {
+    out.text("    type EndValue<T> = fn(T) -> Result<(), Failure>;\n");
+    out.text("    type Job<I, O, T> = Arc<std::sync::Mutex<Work<I, O, T>>>;\n");
+    out.text("    enum Phase<I, O, T> { Queued(I, O), Running, Ready(Result<T, Failure>), Retired }\n");
+    out.text("    struct Work<I, O, T> { phase: Phase<I, O, T>, wake: Option<Waker> }\n");
+    out.text("    fn retire<I, O: tsonic_runtime::TryRelease, T>(\n");
+    out.text("        job: &Job<I, O, T>, discard: EndValue<I>, release: EndValue<T>,\n");
+    out.text("    ) -> Result<(), Failure> {\n");
+    out.text("        let phase = {\n");
+    out.text("            let mut cell = job.lock().unwrap();\n");
+    out.text("            cell.wake = None;\n");
+    out.text("            std::mem::replace(&mut cell.phase, Phase::Retired)\n");
+    out.text("        };\n");
+    out.text("        match phase {\n");
+    out.text("            Phase::Queued(input, operation) => {\n");
+    out.text("                let mut end = operation.try_release();\n");
+    out.text("                tsonic_runtime::remember(&mut end, discard(input));\n");
+    out.text("                end\n");
+    out.text("            }\n");
+    out.text("            Phase::Ready(Ok(value)) => release(value),\n");
+    out.text("            _ => Ok(()),\n");
+    out.text("        }\n");
+    out.text("    }\n");
+}
+
+function runWork(out: mut<Writer>): void {
+    out.text("    fn perform<I, O: tsonic_runtime::TryRelease, T>(\n");
+    out.text("        job: Job<I, O, T>, call: fn(&O, I) -> Result<T, Failure>, release: EndValue<T>,\n");
+    out.text("    ) {\n");
+    out.text("        let (input, operation) = {\n");
+    out.text("            let mut cell = job.lock().unwrap();\n");
+    out.text("            if matches!(cell.phase, Phase::Retired) { return; }\n");
+    out.text("            let Phase::Queued(input, operation) = std::mem::replace(&mut cell.phase, Phase::Running)\n");
+    out.text("                else { unreachable!() };\n");
+    out.text("            (input, operation)\n");
+    out.text("        };\n");
+    out.text("        let answer = call(&operation, input);\n");
+    out.text("        let result = match operation.try_release() {\n");
+    out.text("            Ok(()) => answer,\n");
+    out.text("            Err(error) => {\n");
+    out.text("                let mut end = Err(error);\n");
+    out.text("                if let Ok(value) = answer { tsonic_runtime::remember(&mut end, release(value)); }\n");
+    out.text("                Err(end.unwrap_err())\n");
+    out.text("            }\n");
+    out.text("        };\n");
+    out.text("        let wake = {\n");
+    out.text("            let mut cell = job.lock().unwrap();\n");
+    out.text("            if matches!(cell.phase, Phase::Retired) {\n");
+    out.text("                drop(cell);\n");
+    out.text("                if let Ok(value) = result { if let Err(error) = release(value) { report(&error); } }\n");
+    out.text("                return;\n");
+    out.text("            }\n");
+    out.text("            cell.phase = Phase::Ready(result);\n");
+    out.text("            cell.wake.take()\n");
+    out.text("        };\n");
+    out.text("        if let Some(right) = wake { right.wake(); }\n");
+    out.text("    }\n");
+}
+
+function workerPoll(out: mut<Writer>, calls: WorkerEntries): void {
+    out.text("    fn receive<I, O, T>(job: &Job<I, O, T>, cx: &Context<'_>) -> Result<Poll<Delivery<T>>, Failure> {\n");
+    out.text("        let ticket = ");
+    out.text(calls.current.path);
+    out.text(calls.current.fails ? "()?;\n" : "();\n");
+    out.text("        if ticket == 0 { return Err(Failure::new(\"No current frame\".into(), \"task.spawn\")); }\n");
+    out.text("        {\n");
+    out.text("            let mut cell = job.lock().unwrap();\n");
+    out.text("            if matches!(cell.phase, Phase::Ready(_)) {\n");
+    out.text("                let Phase::Ready(result) = std::mem::replace(&mut cell.phase, Phase::Retired)\n");
+    out.text("                    else { unreachable!() };\n");
+    out.text("                return Ok(Poll::Ready(result.into()));\n");
+    out.text("            }\n");
+    out.text("            cell.wake = Some(cx.waker().clone());\n");
+    out.text("        }\n");
+    out.text("        ");
+    out.text(calls.worker.path);
+    out.text(calls.worker.fails ? "()?;\n" : "();\n");
+    out.text("        Ok(Poll::Pending)\n");
+    out.text("    }\n");
+}
+
+function startWork(out: mut<Writer>): void {
+    out.text("    pub(super) fn spawn<I: Send + 'static, O: Send + tsonic_runtime::TryRelease + 'static, T: Send + 'static>(\n");
+    out.text("        input: I, operation: O, call: fn(&O, I) -> Result<T, Failure>, discard: EndValue<I>, release: EndValue<T>,\n");
+    out.text("    ) -> Result<Task<T>, Failure> {\n");
+    out.text("        let job = Arc::new(std::sync::Mutex::new(Work { phase: Phase::Queued(input, operation), wake: None }));\n");
+    out.text("        let work = job.clone();\n");
+    out.text("        if let Err(error) = tsonic_runtime::wait::submit(Box::new(move || perform(work, call, release))) {\n");
+    out.text("            retire(&job, discard, release)?;\n");
+    out.text("            return Err(error);\n");
+    out.text("        }\n");
+    out.text("        let pending = std::future::poll_fn(move |cx| {\n");
+    out.text("            if tsonic_runtime::task::closing(cx) {\n");
+    out.text("                return Poll::Ready(Delivery::Closed(retire(&job, discard, release)));\n");
+    out.text("            }\n");
+    out.text("            match receive(&job, cx) {\n");
+    out.text("                Ok(result) => result,\n");
+    out.text("                Err(error) => Poll::Ready(Delivery::Failed(retire(&job, discard, release).err().unwrap_or(error))),\n");
+    out.text("            }\n");
+    out.text("        });\n");
+    out.text("        let reply = Rc::new(Reply::new(release));\n");
+    out.text("        let target = reply.clone();\n");
+    out.text("        let ticket = enter(Box::pin(pending), release, move |answer| target.publish(answer), false, false)?;\n");
+    out.text("        Ok(Task { reply, ticket: Some((ticket, stop)) })\n");
+    out.text("    }\n");
 }
