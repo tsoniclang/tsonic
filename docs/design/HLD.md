@@ -78,7 +78,7 @@ The [tests](lld/08-tests.md) are part 8, and the [source maps](lld/09-source-map
 | --- | --- | --- | --- |
 | instances | one function or method for each closed instance | each function has one closed signature | [4](lld/04-functions.md#3-instances) |
 | classes and records | [private classes](lowering.md#1-private-classes) or plain data with fixed field order | one shape for all objects of a type | [2](lld/02-values.md#3-classes-and-records) |
-| integers up to 32 bits, floats | number | native; `int64` and `uint64` are bigint, because a number cannot hold them | [2](lld/02-values.md#2-the-form-of-each-type) |
+| integers up to 32 bits, floats | number | native; 64-bit and 128-bit integers use bigint to preserve every bit | [2](lld/02-values.md#2-the-form-of-each-type) |
 | absence | `null` | native; `undefined` marks empty storage | [2](lld/02-values.md#4-absence-and-unions) |
 | fixed arrays and lists | fixed bytes and float16 use typed arrays, byte lists use the form below, others use arrays | J1 and rounding at store | [2](lld/02-values.md#5-fixed-arrays) |
 | releases that a program can see | the plan of `Program`, with `finally` where an error can pass | the engine has no release at a fixed point | [3](lld/03-loans-and-releases.md#7-releases) |

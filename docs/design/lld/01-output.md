@@ -470,7 +470,7 @@ Write other types structurally. Do not copy source comments. A thrown failure ad
 
 | Value | Declaration |
 | --- | --- |
-| Integer through 32 bits, index, float / 64-bit integer | `number` / `bigint` |
+| Integer through 32 bits, index, float / 64-bit or 128-bit integer | `number` / `bigint` |
 | Text, truth, absence, optional, untagged choice | `string`, `boolean`, `null`, union with `null`, union |
 | Record, transparent class | Public fields. Omit lowered free functions. |
 | List, fixed array | `Array` with literal length for fixed storage. Byte lists have data and count. Fixed uint8 and float16 use `Uint8Array` and `Float16Array`. |

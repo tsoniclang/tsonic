@@ -300,7 +300,7 @@ A native file is ordinary JavaScript. It knows nothing of the runtime of the out
 | Type | On the side of JavaScript |
 | --- | --- |
 | integers up to 32 bits, floats | `number` |
-| `int64`, `uint64` | `bigint` |
+| `int64`, `uint64`, `int128`, `uint128` | `bigint` |
 | `string`, `boolean` | the same |
 | absence | `null`, never `undefined` |
 | nothing, as the result `void` | whatever the function gives is ignored |

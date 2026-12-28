@@ -43,7 +43,7 @@ Numbers with an id such as J1 are in the [measurements](https://github.com/tsoni
 | Tsonic | JavaScript | By hand |
 | --- | --- | --- |
 | integers up to 32 bits, floats, an index | number | the same |
-| `int64`, `uint64` | bigint | the same |
+| `int64`, `uint64`, `int128`, `uint128` | bigint | the same |
 | boolean, text | the same | the same |
 | char | number containing a Unicode scalar, four bytes in plain memory ([part 7 §8.6](07-command.md#86-shared-language-inputs-and-character-values)) | number |
 | absence | `null` | `null` or `undefined` |
@@ -73,6 +73,39 @@ Numbers with an id such as J1 are in the [measurements](https://github.com/tsoni
 Dispatch ClosedType by P0 type form. Primitive selects the scalar rows above, including Boolean as a JS boolean and String as text. Library selects the row for its LibraryFamily. Index uses an exact number. Class, Record and InterfaceType use their layouts. Union uses section 4. Function uses the callee form of part 4. StaticValue has no value expression.
 
 Use `void 0` for an empty field only when the representation distinguishes vacancy. Use the supplied flags wherever presence matters. Keep every closed type id. `Value` uses provider conversion, `Owner` the native resource with its duties, `Handle` the native identity. A null category uses program layout.
+
+### 2.1. Integer widths above 32
+
+The checked domain supplies width and sign. For 128 bits combine the
+upper pair of uint32 words shifted left by 64 with the unsigned lower
+pair. Interpret the upper pair alone as signed for int128. The existing
+64-bit literal printer can write each part exactly. A literal, a value
+from a container and a result of an operation all denote one bigint.
+
+Use `BigInt.asIntN` and `BigInt.asUintN` at the domain width. A checked
+operation compares its exact result to the normalized result at its
+fault site. Test the divisor before division and remainder. Check a
+uint32 shift count before making it a bigint. Shift the unsigned pattern
+for logical right shift and restore the result domain even at count zero.
+Use the domain width to bound the work and retain the low bits in
+integer power. An exponent at least the width needs only its parity
+and a magnitude sufficient to prove checked overflow.
+
+Compare a truncated float to the inclusive lower and exclusive upper
+power of two before conversion. Round the exact bigint directly to
+binary32 and bfloat16, including a carry to infinity. For binary16 all
+integers up to the overflow boundary are exactly representable by a
+number. Use Number for the single rounding to binary64.
+
+A declared host parameter of either 128-bit type accepts only a bigint
+in its domain. Reject an out-of-range value before the body runs.
+Unknown extraction uses the ordinary exact representability rule.
+Reject a choice of host overloads that only differ in bigint width.
+Use two unsigned 64-bit little-endian transfers at offsets 0 and 8 for
+the sixteen-byte bridge. Interpret the assembled sign once. Shared
+atomic admission excludes both types. Use the common loan proof for a
+packed projection. Ordinary JavaScript values have no observable byte
+offset. Require the exact plan or refuse a reached physical storage use.
 
 ## 3. Classes and records
 
@@ -309,7 +342,7 @@ Construction writes to private storage cannot expose sharing. Use P24 `form.rece
 
 ## 11. Constants
 
-Decode Scalar halves and width including negative zero. Quote Text. Use checked Pattern flags. Absence gives null. Build Aggregate in order and patch FilledArray positions on its zero array. Use P24 `activeType` for a union constant, `optionalPayload` for a unique nullable payload and `bindingType` when given an indexed binding path. JS provider conversions read their supplied tree and have no indexed binding path. Bind Callable by Instance or External adapter. Preserve module constant identity. Visit children in order. Count each enclosing aggregate or filled array once. Allow 256. On the next one give JS_LIMIT at the requesting declaration. A scalar inside the last permitted aggregate adds no level.
+Decode the four Scalar words and width including negative zero. Quote Text. Use checked Pattern flags. Absence gives null. Build Aggregate in order and patch FilledArray positions on its zero array. Use P24 `activeType` for a union constant, `optionalPayload` for a unique nullable payload and `bindingType` when given an indexed binding path. JS provider conversions read their supplied tree and have no indexed binding path. Bind Callable by Instance or External adapter. Preserve module constant identity. Visit children in order. Count each enclosing aggregate or filled array once. Allow 256. On the next one give JS_LIMIT at the requesting declaration. A scalar inside the last permitted aggregate adds no level.
 
 ## 12. Sizes
 
