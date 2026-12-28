@@ -422,4 +422,4 @@ Use common:readline/editor.Editor for the node:readline interface and promises. 
 
 #### Listener admission and wait ownership
 
-Transfer an incoming handler to its entry before any fallible list allocation. The next positive id becomes visible only on admission. An exhausted id space fails before publishing the entry. The entry owns cleanup even on a failed admission. Give the detach callback the completion cell as its explicit origin. Its generation and weak reference belong to that cell. Task cancellation releases the saved continuation after unlocking. No callback or waiting task is lost on a failing edge.
+Transfer an incoming handler to its entry before any fallible list allocation. The next positive id becomes visible only on admission. An exhausted id space fails before publishing the entry. The entry owns cleanup even on a failed admission. Transfer an owned cell reference to registration. The detach callback owns only its generation and weak reference to that cell. Task cancellation releases the saved continuation after unlocking. No callback or waiting task is lost on a failing edge.
