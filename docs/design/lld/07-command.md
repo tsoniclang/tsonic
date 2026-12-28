@@ -496,6 +496,16 @@ check there. An unsupported subject remains a diagnostic.
 | jointActivation | For the two checked disjoint index arguments of the same call use one simultaneous access at activation. Keep address formation and bounds in order. Separate loans retain their individual starts and ends. |
 | Selected generated items | Print report construction only for a selected conversion that builds the report. Print only used task, callable and payload forms. Distinguish an unused input required by a signature from an optional helper. Omit needless grouping and mutability. Keep authored names and required evaluations. No enclosing lint suppression. |
 
+A call has one loan representation from storage to the formal parameter.
+When wholeBacking selects a whole reference and Nesting.original permits
+a direct read through an implicit copy, carry that selection to the
+copy's result. Borrow the original field, including its Option wrapper.
+Pass the same reference through the final borrow. A widening or a
+source already represented by separate arm loans needs the actual copy
+before borrowing it as a whole. Do not reconstruct a missing owner from
+payload addresses. In a matches! scrutinee print a dereference without
+the grouping required when selecting a field from it.
+
 The command and the direct linking API record native I/O conversions
 in the same index in Links. The command supplies the declaration id.
 When closing a direct link, read that id from the pending input and
