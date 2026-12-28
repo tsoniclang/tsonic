@@ -69,7 +69,11 @@ SafeFileHandle. Do not close and reopen by path.
 
 The network records follow [the exact common shapes](../common/LLD-network.md#63-contract-records).
 Convert a validated numeric Address to IPAddress and IPEndPoint with
-its scope or to UnixDomainSocketEndPoint with the exact path. Remove
+its scope or to UnixDomainSocketEndPoint with the exact path.
+For Unix names read the bytes from the managed SocketAddress after
+the two-byte family header on Linux and macOS. Preserve a leading zero
+and all abstract bytes. Trim only the terminator of filesystem paths.
+Reject invalid UTF-8. Never infer an abstract name from a display prefix. Remove
 the scope from numeric text when returning an IPv6 address, preserving
 it in scope. The interface name lookup uses the system interfaces and
 their IPv6 index. System reverse resolution with service names and
@@ -108,8 +112,9 @@ is open. The same rule applies to stream and positioned file transfers.
 Resize and flush an open file via its managed handle. Read a symbolic
 link via FileInfo.LinkTarget, preserving relative text. Change permissions
 on the path or on the exact open file via File.SetUnixFileMode. Use
-File.CreateSymbolicLink and File.CreateHardLink where the operating system
-defines those operations. For removal never substitute recursive deletion
+File.CreateSymbolicLink for symbolic links. The installed .NET 11
+reference assemblies lack a managed hard-link call. That branch of
+createLink needs an approved host operation. For removal never substitute recursive deletion
 or success on a missing path for an operation that requires the original
 error. No check followed by an unprotected operation can implement
 exclusive directory creation, anchored removal or an atomic rename.
