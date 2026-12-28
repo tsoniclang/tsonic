@@ -212,6 +212,7 @@ A finding of the frontend at a place in the settings has the path `tsonic.json` 
 
     export interface Target {
         name(): string;                                                 // "js"
+        providerSuffix(): string;                                       // "js" or "native"
         program(): string;                                              // "tsonic-js 0.3.0"
         ending(): string;                                               // of native files: ".mjs"
         input(content: owned<uint8[]>): InputBytes;                     // bytes for the frontend
@@ -342,7 +343,7 @@ Before creating a library, require a nonempty `plainName` for the command argume
 
 The shared command writes all three files. The editor chooses files with
 the target suffix before unsuffixed ones, e.g. `"moduleSuffixes": [".js", ""]`.
-The suffix is a dot followed by `Target.name()`. Never replace existing
+The suffix is a dot followed by `Target.name()`. The editor paths for `node:*` and `js:*` use `Target.providerSuffix()` for the package name. JavaScript supplies `js`, C#, Rust and Mojo supply `native`, and the contract target supplies `x`. This setting has no effect on import resolution. Never replace existing
 editor settings. The author sets up the platform project separately.
 `new` invokes no platform tool and neither writes nor updates package
 manifests, platform settings or tasks.
