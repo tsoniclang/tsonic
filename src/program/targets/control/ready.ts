@@ -177,7 +177,9 @@ export class ReadyTasks {
         let pending = zeros(bodies.count);
         for (let body: uint32 = 0; body < bodies.count; body += 1) {
             const code = bodies.code(program, body);
-            counts.append(code.body.operationCount());
+            // Range checks cover even unreachable operations. Only reached awaits can yield a proof.
+            const allOperations = code.body.operationCount();
+            counts.append(allOperations);
             if (!bodies.form(program, body).waits) continue;
             const uses = new Consumption(code);
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
