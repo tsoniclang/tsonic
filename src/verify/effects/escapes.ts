@@ -2,8 +2,8 @@ import { Arena } from "../../base/identity/arena.js";
 import { FailurePaths, FailureStep } from "../../core/bodies/verified.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
-import { Uint32Vector } from "../../base/identity/uint32-vector.js";
-import { closedRoute, departing, failedRoute, type Points, resuming, suspended } from "../state/recording.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
+import { beforeOperation, closedRoute, departing, failedEnd, failedRoute, type Points, replacing, resuming, shortening, suspended } from "../state/recording.js";
 import type { Body } from "../../core/bodies/body.js";
 import { bodyOfTarget, Call, EvaluationTarget, RequirementTarget, SlotTarget, type Target, ValueTarget } from "../../core/operations/call.js";
 import type { Constant } from "../../core/storage/constant.js";
@@ -22,7 +22,7 @@ function given(target: Target): boolean {
 // Whether `code` makes the function. Only the instance knows it, and says whether a cleanup method lets its errors out.
 function computed(target: Target): boolean { return is<ValueTarget>(target) && is<EvaluationTarget>(target.known); }
 
-// Only the failed departure of a call is conditional. In particular,
+// Only a failed departure depends on the invocation. In particular,
 // a failed end uses the very same operation number on a different edge.
 function invocation(body: Body, points: Points, point: uint32): OperationId | null {
     if (points.phase(point) !== departing) return null;
@@ -34,8 +34,70 @@ function invocation(body: Body, points: Points, point: uint32): OperationId | nu
     return is<ValueTarget>(target) && target.known === null ? id : null;
 }
 
-function number(work: mut<PairIndex>, point: uint32): uint32 {
-    const next = work.count() + 2;
+// Local premises for the final verification walk. Earlier walks only
+// need the distinction between a possible failure and none.
+export class EndReasons {
+    private readonly tracing: boolean;
+    private leaves: PairIndex;
+    private sources: PairIndex;
+    private steps: Arena<FailureStep>;
+    count: uint32;
+
+    constructor(tracing: boolean) {
+        this.tracing = tracing;
+        this.leaves = new PairIndex();
+        this.sources = new PairIndex();
+        this.steps = new Arena<FailureStep>();
+        this.count = 2;
+    }
+
+    type(this: mut<EndReasons>, type: TypeId): uint32 {
+        if (!this.tracing) return 1;
+        const id = this.count;
+        const prior = this.leaves.insert(type.position, 0, id);
+        if (prior !== null) return prior;
+        this.count += 1;
+        this.steps.add(new FailureStep(0, type, id));
+        return id;
+    }
+
+    either(this: mut<EndReasons>, first: uint32, second: uint32): uint32 {
+        if (first === 0) return second;
+        if (second === 0 || first === second) return first;
+        const id = this.count;
+        this.count += 1;
+        this.steps.add(new FailureStep(first, null, id));
+        this.steps.add(new FailureStep(second, null, id));
+        return id;
+    }
+
+    // A join can bring a different release list to the same failed end.
+    note(this: mut<EndReasons>, point: uint32, scope: uint32, reason: uint32): void {
+        if (!this.tracing) return;
+        const id = this.count;
+        const prior = this.sources.insert(point, scope, id);
+        if (prior === null) this.count += 1;
+        this.steps.add(new FailureStep(reason, null, prior ?? id));
+    }
+
+    // The rule determines a write's old value and a call's removed
+    // elements at input. The release starts after that input succeeds.
+    at(points: Points, point: uint32, scope: uint32): uint32 | null {
+        const phase = points.phase(point);
+        if (scope !== 0 || (phase !== replacing && phase !== shortening)) return this.sources.lookup(point, scope);
+        if (points.incoming(point) !== 1) return null;
+        const source = points.from(points.predecessor(point, 0));
+        if (points.phase(source) !== beforeOperation || points.site(source) !== points.site(point)) return null;
+        return this.sources.lookup(source, scope);
+    }
+
+    append(steps: mut<Arena<FailureStep>>): void {
+        for (let i: uint32 = 0; i < this.steps.count(); i += 1) steps.add(this.steps.at(new Id<FailureStep>(i)));
+    }
+}
+
+function number(work: mut<PairIndex>, point: uint32, base: uint32): uint32 {
+    const next = work.count() + base;
     return work.insert(point, 0, next) ?? next;
 }
 
@@ -46,25 +108,25 @@ export class Escapes {
     private readonly body: borrow<Body, course>;
     private readonly effects: borrow<Effects, course>;
     private found: Escaped;
-    private exits: Uint32Vector;
+    private exits: Arena<FailureStep>;
 
     constructor(course: Course) {
         this.body = course.body;
         this.effects = course.effects;
         this.always = course.always();
         this.found = new Escaped(false, false);
-        this.exits = new Uint32Vector(0xffff_ffff);
+        this.exits = new Arena<FailureStep>();
     }
 
     // A failed action can have the same operation as the departure it
     // displaces. It is never a second failure of that source operation.
-    leave(this: mut<Escapes>, edge: Edge, failedEnd: boolean, closing: boolean, point: uint32 | null): void {
+    leave(this: mut<Escapes>, edge: Edge, failedEnd: boolean, closing: boolean, point: uint32 | null, reason: uint32 | null): void {
         const escaped = failedEnd ? new Escaped(false, true) : this.failure(edge);
         if (!escaped.fails) return;
         if (closing) this.found.onClose();
         else {
             this.found = this.found.union(escaped);
-            if (point !== null) this.exits.append(point);
+            if (point !== null) this.exits.add(new FailureStep(point, reason, 1));
         }
     }
 
@@ -74,7 +136,7 @@ export class Escapes {
         let result = this.found;
         if (result.closes() || this.exits.count() === 0 || !points.hasClosing()) return result;
         let work = new PairIndex();
-        for (let i: uint32 = 0; i < this.exits.count(); i += 1) work.insert(this.exits.at(i), 0, 0);
+        for (let i: uint32 = 0; i < this.exits.count(); i += 1) work.insert(this.exits.at(new Id<FailureStep>(i)).from, 0, 0);
         for (let i: uint32 = 0; i < work.count(); i += 1) {
             const point = work.leftAt(i);
             const limit = work.rightAt(i);
@@ -100,14 +162,17 @@ export class Escapes {
 
     // Project only the predecessors of actual escapes. No control frame,
     // ownership state or program-wide graph is retained in the checked body.
-    paths(points: Points): FailurePaths | null {
+    paths(points: Points, reasons: EndReasons): FailurePaths | null {
         if (this.exits.count() === 0 || !points.predecessors) return null;
         let work = new PairIndex();
         let steps = new Arena<FailureStep>();
-        for (let i: uint32 = 0; i < this.exits.count(); i += 1) {
-            steps.add(new FailureStep(number(work, this.exits.at(i)), null, 1));
-        }
         let conditional = false;
+        const base = reasons.count;
+        for (let i: uint32 = 0; i < this.exits.count(); i += 1) {
+            const exit = this.exits.at(new Id<FailureStep>(i));
+            if (exit.also !== null) conditional = true;
+            steps.add(new FailureStep(number(work, exit.from, base), exit.also, 1));
+        }
         for (let i: uint32 = 0; i < work.count(); i += 1) {
             const point = work.leftAt(i);
             const to = work.valueAt(i);
@@ -115,18 +180,23 @@ export class Escapes {
             if (points.incoming(point) === 0) steps.add(new FailureStep(0, null, to));
             for (let j: uint32 = 0; j < points.incoming(point); j += 1) {
                 const edge = points.predecessor(point, j);
-                const from = number(work, points.from(edge));
+                const from = number(work, points.from(edge), base);
                 const mate = points.mate(edge);
                 if (call !== null && points.route(edge) === failedRoute) {
                     steps.add(new FailureStep(from, call, to));
                     conditional = true;
+                } else if (points.phase(point) === failedEnd && points.route(edge) === failedRoute) {
+                    const reason = reasons.at(points, points.from(edge), points.failureScope(point));
+                    if (reason !== null) conditional = true;
+                    steps.add(new FailureStep(from, reason, to));
                 } else if (mate !== null && points.phase(point) === resuming) {
-                    steps.add(new FailureStep(from, number(work, mate), to));
+                    steps.add(new FailureStep(from, number(work, mate, base), to));
                 } else steps.add(new FailureStep(from, null, to));
             }
         }
         if (!conditional) return null;
-        return new FailurePaths(move(steps), work.count() + 2);
+        reasons.append(steps);
+        return new FailurePaths(move(steps), work.count() + base);
     }
 
     private failure(edge: Edge): Escaped {

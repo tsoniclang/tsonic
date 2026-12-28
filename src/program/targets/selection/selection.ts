@@ -114,8 +114,9 @@ export class Selection {
         this.names = new TypeNames(program, entries);
         const outside = new Outside(program, bodies, contents, index, providers === null || !drives ? null : providers.driver);
         const dispatch = new Dispatch(program, bodies, index);
-        this.failures = new Failures(program, bodies, index, dispatch, outside);
-        this.ends = new SelectedEnds(program, bodies, contents, dispatch, outside);
+        const ends = new SelectedEnds(program, bodies, contents, dispatch, outside);
+        this.failures = new Failures(program, index, dispatch, outside, ends);
+        this.ends = move(ends);
         this.dispatch = move(dispatch);
         this.obligations = duties(program, bodies, contents, index, outside);
         this.loans = new LoanFlow(program, new LoanScope(bodies, outside, index));

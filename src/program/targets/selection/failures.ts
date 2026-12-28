@@ -1,5 +1,5 @@
-// Parts 8 §5 and 24 §2. Only a selected invocation can lose a failure
-// premise. The verifier has already decided the exits and all other ways.
+// Parts 8 §5 and 24 §2. Settle invocation and release premises
+// without changing the exits or the ways recorded by verification.
 import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { Graph } from "../../../base/order/graph.js";
@@ -17,6 +17,7 @@ import type { DemandIndex } from "../../rows/demand.js";
 import type { Program } from "../../rows/program.js";
 import type { Outside } from "../../types/outside.js";
 import { type Dispatch, type Nodes, valueType } from "../dispatch.js";
+import type { SelectedEnds } from "./ends.js";
 
 // The native node is always marked. Leave unaccounted calls alone.
 function premise(program: Program, nodes: Nodes, rows: Body, id: OperationId): uint32 {
@@ -39,13 +40,15 @@ function premise(program: Program, nodes: Nodes, rows: Body, id: OperationId): u
 // An implication has one or two premises. Process each premise once, even
 // for recursive callers. Several implications can establish the same fact.
 class Implications {
+    readonly ends: borrow<SelectedEnds, ends>;
     private uses: Graph;
     private missing: Uint32Vector;
     private results: Uint32Vector;
     private known: Uint32Vector;
     private work: Uint32Vector;
 
-    constructor(count: uint32) {
+    constructor(count: uint32, ends: SelectedEnds) {
+        this.ends = ends;
         this.uses = new Graph(count);
         this.missing = new Uint32Vector(0xffff_ffff);
         this.results = new Uint32Vector(0xffff_ffff);
@@ -105,6 +108,10 @@ function trace(program: Program, nodes: Nodes, code: Verified, base: uint32, pro
     for (let i: uint32 = 0; i < paths.steps.count(); i += 1) {
         const step = paths.steps.at(new Id<FailureStep>(i));
         const other = step.also;
+        if (is<Id<TypeRow>>(other)) {
+            if (proof.ends.throws(other)) proof.imply(base + step.from, null, base + step.to);
+            continue;
+        }
         const also = other === null ? null : is<Id<OperationRow>>(other)
             ? premise(program, nodes, code.body, other) : base + other;
         proof.imply(base + step.from, also, base + step.to);
@@ -163,9 +170,10 @@ export class Failures {
     private readonly nodes: Nodes;
     private readonly marks: Uint32Vector;
 
-    constructor(program: Program, bodies: BodyList, index: DemandIndex, dispatch: Dispatch, outside: Outside) {
+    constructor(program: Program, index: DemandIndex, dispatch: Dispatch, outside: Outside, ends: SelectedEnds) {
+        const bodies = new BodyList(program);
         const nodes = dispatch.nodes;
-        let proof = new Implications(size(program, bodies, index, nodes.count));
+        let proof = new Implications(size(program, bodies, index, nodes.count), ends);
         proof.mark(nodes.native);
         suppliers(program, dispatch, outside, proof);
         bodiesOf(program, nodes, bodies, index, proof);

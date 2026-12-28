@@ -46,6 +46,79 @@ export function broken(): int32 { return invoke((n: int32): int32 => { throw new
         assert.deepEqual(inspect("invoke", "plain"), closed);
     });
 
+    test("a private owned function can lose both invocation and end failure", () => {
+        const inspect = checked(`
+type F = () => int32;
+function one(): int32 { return 1; }
+function fail(): int32 { throw new Error("bad"); }
+function apply(f: owned<F>): int32 { return f(); }
+function ignore(f: owned<F>): void {}
+function quiet(f: owned<F>): int32 { try { return f(); } catch { return 0; } }
+export function plain(): int32 { return apply(one); }
+export function arrow(): int32 { return apply((): int32 => 2); }
+export function broken(): int32 { return apply(fail); }
+export function supplied(f: owned<F>): int32 { return apply(move(f)); }
+export function unused(): void { ignore(fail); }
+export function caught(): int32 { return quiet(fail); }`);
+        assert.deepEqual(inspect("apply", "plain"), closed);
+        assert.deepEqual(inspect("plain", "plain"), closed);
+        assert.deepEqual(inspect("apply", "arrow"), closed);
+        assert.deepEqual(inspect("apply", "plain", "broken"), open);
+        assert.deepEqual(inspect("apply", "plain", "supplied"), open);
+        assert.deepEqual(inspect("ignore", "unused"), closed);
+        assert.deepEqual(inspect("quiet", "caught"), [true, true, false]);
+        assert.deepEqual(inspect("apply", "plain"), closed);
+    });
+
+    test("a handler reached only by ending a replaced function keeps that premise", () => {
+        const inspect = checked(`
+type F = () => int32;
+function one(): int32 { return 1; }
+function replace(f: owned<F>): void {
+    let current: F = move(f);
+    try { current = one; }
+    catch { throw new Error("end"); }
+}
+export function plain(): void { replace(one); }
+export function outside(f: owned<F>): void { replace(move(f)); }`);
+        assert.deepEqual(inspect("replace", "plain"), closed);
+        assert.deepEqual(inspect("replace", "plain", "outside"), [true, false, true]);
+    });
+
+    test("shortening keeps the release premise of the removed elements", () => {
+        const inspect = checked(`
+type F = () => int32;
+function one(): int32 { return 1; }
+function clear(fs: owned<F[]>): void {
+    try { fs.clear(); }
+    catch { throw new Error("end"); }
+}
+export function plain(): void { clear([one]); }
+export function outside(fs: owned<F[]>): void { clear(move(fs)); }`);
+        assert.deepEqual(inspect("clear", "plain"), closed);
+        assert.deepEqual(inspect("clear", "plain", "outside"), [true, false, true]);
+    });
+
+    test("a second release and a captured failing end each keep an independent failure", () => {
+        const inspect = checked(`
+class Lease {
+    n: int32;
+    task: Task<void>;
+    constructor(task: owned<Task<void>>) { this.n = 1; this.task = move(task); }
+}
+type F = () => int32;
+function one(): int32 { return 1; }
+function apply(f: owned<F>): int32 { return f(); }
+function pair(f: owned<F>, other: owned<Lease>): int32 { return f(); }
+export function both(task: owned<Task<void>>): int32 { return pair(one, new Lease(move(task))); }
+export function captured(task: owned<Task<void>>): int32 {
+    const lease = new Lease(move(task));
+    return apply(move((): int32 => lease.n));
+}`);
+        assert.deepEqual(inspect("pair", "both"), [true, false, true]);
+        assert.deepEqual(inspect("apply", "captured"), [true, false, true]);
+    });
+
     test("a caught invocation, a failing handler, a finalizer and an independent end keep distinct causes", () => {
         const inspect = checked(functions + `
 function take(f: F): int32 { try { return f(1); } catch { return 1; } }

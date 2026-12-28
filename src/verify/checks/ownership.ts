@@ -161,7 +161,8 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         const outstanding: Taken | null = is<Await>(row) ? row.task
             : is<Yield | Advance>(row) ? this.deliver(row, operation) : null;
         if (is<Id<Slot>>(outstanding) && this.fallible.slot(outstanding)) {
-            this.fallible.note(null, operation, this.records.recording.point);
+            const reason = this.fallible.reasons.type(this.body.rows.slots.at(outstanding).type);
+            this.fallible.note(null, operation, this.records.recording.point, reason);
         }
         return true;
     }
@@ -310,13 +311,17 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     // verification it has no replacement edge for the loan walk to follow.
     private presume(this: mut<Ownership>, row: Write, operation: OperationId): void {
         if (this.records.judges) return;
-        if (this.fallible.type(this.body.rows.places.at(row.place).type)) this.spillAt(operation);
+        const type = this.body.rows.places.at(row.place).type;
+        if (!this.fallible.type(type)) return;
+        const reason = this.fallible.reasons.type(type);
+        this.spillAt(operation, reason);
     }
 
     private supersede(this: mut<Ownership>, entry: Replacement): void {
         this.records.note(entry);
         if (entry.releases.same(noReleases())) return;
-        if (this.fallible.list(this.records, entry.releases)) this.spillAt(entry.operation);
+        const reason = this.fallible.list(this.records, entry.releases);
+        if (reason !== 0) this.spillAt(entry.operation, reason);
     }
 
     // Elements of a list are released when the operation is complete otherwise.
@@ -324,11 +329,13 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         const target = elementUse(row.target);
         if (target === null || !target.operation.effect.elements.releases) return;
         const type = this.records.evidence.element(target.type);
-        if (type !== null && this.fallible.type(type)) this.spillAt(operation);
+        if (type === null || !this.fallible.type(type)) return;
+        const reason = this.fallible.reasons.type(type);
+        this.spillAt(operation, reason);
     }
 
-    private spillAt(this: mut<Ownership>, operation: OperationId): void {
-        this.fallible.note(null, operation, this.records.recording.point);
+    private spillAt(this: mut<Ownership>, operation: OperationId, reason: uint32): void {
+        this.fallible.note(null, operation, this.records.recording.point, reason);
         this.records.spilled = this.records.span(operation);
         this.spilling = true;
     }
@@ -446,7 +453,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         if (result !== null && this.body.rows.slots.at(result).scope.same(scope)) this.complete(held, result, edge.operation);
         if (scope.same(rootScope())) {
             keepCaptures(this.records, this.body, held, edge);
-            this.escapes.leave(edge, this.records.recording.failedEnd, this.records.recording.closing, this.records.recording.point);
+            this.escapes.leave(edge, this.records.recording.failedEnd, this.records.recording.closing, this.records.recording.point, null);
         }
         let call = new Request(scope, edge, reports, this.records.recording.failedEnd);
         const own = this.standing.departing(this.records, held, call);
@@ -461,11 +468,13 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     // Notes that a release can fail while no error is on its way.
     private spill(this: mut<Ownership>, scope: ScopeId, edge: Edge, releases: ListId): void {
         this.spilling = false;
-        if (!this.fallible.any || !this.fallible.list(this.records, releases)) return;
+        if (!this.fallible.any) return;
+        const reason = this.fallible.list(this.records, releases);
+        if (reason === 0) return;
         this.fallible.departure(scope, edge.operation);
         if (!edge.way.same(wayCompleted) && !edge.way.same(wayLeft) && !edge.way.same(wayClosed)) return;
-        this.fallible.note(scope, edge.operation, this.records.recording.point);
-        if (scope.same(rootScope())) this.escapes.leave(edge, true, this.records.recording.closing, this.records.recording.point);
+        this.fallible.note(scope, edge.operation, this.records.recording.point, reason);
+        if (scope.same(rootScope())) this.escapes.leave(edge, true, this.records.recording.closing, this.records.recording.point, reason);
         this.records.spilled = edge.way.same(wayCompleted)
             ? this.records.evidence.span(this.records.scopes.closing(this.body, scope)) : this.records.span(edge.operation);
         this.spilling = true;
