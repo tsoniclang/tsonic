@@ -44,3 +44,26 @@ These guarantees add no JavaScript properties. Calling an owned
 The JavaScript target reports `JS_PROVIDER` at a reached call to
 `spawn`, `Thread.join` or `pooled`. Importing an unused declaration
 does not request an operation.
+
+## Incremental hashes
+
+For a complete message, `hash` from `node:crypto` uses Node directly.
+Use `createHash` for split updates and independent copies. Its state
+contains the chaining words and a partial block. A worker can continue
+from that state. A live Node Hash loses its methods when posted to a
+worker, and keeping the whole input to replay it would use memory
+proportional to the message length.
+
+For 64 updates of 1,000,000 bytes and one digest of a copy, the common
+incremental engine on JavaScript took the times below. These are single
+measurements in milliseconds on a Ryzen 9 5900X, Linux x64, Node 26.13.1,
+V8 14.6.202.34-node.40 and OpenSSL 3.5.9. The Node column uses a local
+Hash on one thread. Both measurements include conversion to hexadecimal.
+
+| Algorithm | Tsonic | Node |
+| --- | ---: | ---: |
+| MD5 | 559.325 | 65.261 |
+| SHA-1 | 717.496 | 27.665 |
+| SHA-256 | 2107.391 | 28.859 |
+| SHA-384 | 4042.171 | 59.721 |
+| SHA-512 | 4106.533 | 61.007 |
