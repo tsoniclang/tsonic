@@ -87,3 +87,11 @@ Test both word widths and byte orders, a truncated or ambiguous auxiliary vector
 Expose memoryUsage.rss() through a non-callable static member on the native providers. Omit the full memoryUsage() operation and its allocator result until the runtime measures the required fields. Reject a call during checking. Do not emit a runtime stub, reuse resident bytes as heap data or substitute zero counters. Keep the native title value separate from OS title publication.
 
 For waitReady verify an interrupted zero poll followed by immediate readiness, a finite wait interrupted until the deadline, a final interrupted poll and a truly empty completed poll. Retry with remaining time, including zero, until the endpoint set has actually been observed. An interrupted indefinite wait remains indefinite. A repeated interruption never starts a fresh timeout.
+
+## 15. Operating system records
+
+Use common:process/cpu for Linux. Preserve the order of processor blocks, index stat rows once by processor number and ignore the aggregate. Intersect the two observations. Validate the number of each processor, reject duplicate ids in either source, read the first six counters as unsigned values, omit iowait, and scale by the positive auxiliary clock frequency. Use the Darwin processor observation directly. Both return a list of CpuSample records with one model, MHz and five times. No parallel model or speed arrays.
+
+In common:process/snapshots validate each observation. Use one account lookup by number for userInfo, home and the account name used in group initialization. Read the effective user for the current account. For network interfaces require unique names, an in-range owner and a matching address family and scope. Publish the names and rows together. Do not change the order within a name.
+
+In common:process/machine read the target architecture separately from the kernel machine name, normalize known target spellings once and query the active CPU allowance. Keep the documented minimum of one on a failed parallelism estimate. Use one priority operation. A missing value reads priority and a supplied value sets it without an additional read. Reject an invalid value before entering the host. Preserve negative priorities. Use only the existing system selector, Linux observations and Darwin queries from §13.
