@@ -141,3 +141,30 @@ Joint cases include all four length transitions, empty and maximum
 control frames, fresh masks, unmodified caller bytes, interrupted reads,
 invalid UTF-8, an immediate upgrade frame, independent close and ping,
 failed system bytes and a close before opening completes.
+
+## 5. WebSocket lifetime
+
+Queue opening on the executor's microtask queue so the caller can
+attach listeners first. Give the single socket task to
+`common:tasks.background` under part 9. Keep its stop function only
+while connecting. Closing before the queued start suppresses the
+handshake. Closing during it takes and calls that function once outside
+the guard. Abort the connection and queue the failed-opening event
+even if cancellation fails. Do not wait for name resolution or a digest
+to observe a closed socket.
+
+On opening, discard the stop function without calling it. From then
+on the connection, the §4 deadline and the peer's close determine
+when to end. Keep the writer as a named child of the socket task.
+A write failure aborts the connection and wakes the reader. A reader
+failure releases the writer. Never make the socket the owner of its
+own task and never have a task cancel itself on completion.
+
+Publish CLOSED once. Take the deadline and any remaining stop function
+out of the lock, retire the deadline, abort the transport and end the
+listeners outside it. Report cleanup failures through the ordinary
+reporter. Emit at most one error notification and one close notification
+in that order. Keep listener failures separate from frame decoding.
+The joint run covers close before start, close while opening, close in
+onOpen, failed registration, concurrent failures and a clean close
+while writes are queued.
