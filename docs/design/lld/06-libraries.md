@@ -7,9 +7,7 @@ Use part 0 for meaning and part 24 for selection, Supply, demand, projections an
 Apply reader policies only before checking. [Our packages](https://github.com/tsoniclang/tsonic-csharp/blob/ceb9e2594b5fdc7941916e919cee83bf6cc019dd/docs/libraries.md) use this interface.
 
 ## 1. Files
-Part 1 owns the file inventory including `libraries/packages/` for
-assembly identity, images and tables. These modules depend only on
-the shared public reader interface and platform services.
+Part 1 owns the file inventory including `libraries/packages/` for assembly identity, images and tables. These modules depend only on the shared public reader interface and platform services.
 Package suppliers stay in their packages as in part 10.
 
 ## 2. Finding
@@ -56,27 +54,19 @@ Package suppliers stay in their packages as in part 10.
 
 ### Physical reader boundary
 
-The bootstrap reads files, hashes their bytes and decodes restored JSON
-through the host. Only the reader in Tsonic interprets PE, metadata,
-attributes and signatures. It accepts bounded file images, maps RVAs
-only within backed section data and refuses an invalid index or
-unsupported table layout. Compressed metadata uses ECMA-335 partition II
-table numbers and heap flags. Parsing runs no SDK, reflection or assembly
-resolution hook. Report the path of a bad image. Omit an unrepresentable
-member independently. See part 7 for trust in project evaluation.
+The bootstrap reads files, hashes their bytes and decodes restored JSON through the host. Only the reader in Tsonic interprets PE, metadata,
+attributes and signatures. It accepts bounded file images, maps RVAs only within backed section data and refuses an invalid index or
+unsupported table layout. Compressed metadata uses ECMA-335 partition II table numbers and heap flags. Parsing runs no SDK, reflection or assembly
+resolution hook. Report the path of a bad image. Omit an unrepresentable member independently. See part 7 for trust in project evaluation.
 
-Describe the requested declaration inventory before emission. At emission
-use only selected link uses. Follow a closed source component by the
+Describe the requested declaration inventory before emission. At emission use only selected link uses. Follow a closed source component by the
 supplied type path. For `xs:string[]` an adapter can require `string[]`.
 Keep CLR signature substitution and assembly identity in the provider.
-The [reader](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/14-descriptions.md#2-the-interface)
-limits the graph for the whole project to 512 MiB of assembly images
-and 16,777,216 index and member work units. Coalesce all uses of one namespace before publication,
-describe a referenced type only once by assembly identity and use
+The [reader](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/14-descriptions.md#2-the-interface) limits the graph for the whole project to 512 MiB of assembly images
+and 16,777,216 index and member work units. Coalesce all uses of one namespace before publication, describe a referenced type only once by assembly identity and use
 `refer` for its type-only imports. Keep provider paths for build inputs.
 
-An assembly lookup indexes source spellings separately from metadata
-names. Keep the declaring type on inherited links. Visit nearer types
+An assembly lookup indexes source spellings separately from metadata names. Keep the declaring type on inherited links. Visit nearer types
 first and suppress hidden signatures before comparing overloads. Resolve
 each dependency by full name across the selected images. A handle
 reference contributes its type head even when no members were requested.

@@ -4,8 +4,7 @@
 
 ## 1. Files
 
-Each file in an emitter folder has the ending `.ts`. The pattern service
-is needed only for a program that uses patterns.
+Each file in an emitter folder has the ending `.ts`. The pattern service is needed only for a program that uses patterns.
 
 `emit/module` orders declarations. `emit/body` builds methods.
 `emit/control` owns branches. `emit/operations` writes operations.
@@ -35,107 +34,69 @@ is needed only for a program that uses patterns.
 
 ## 3. Instances
 
-Write one method per reached instance. Use the value member form of §5
-or pass the explicit receiver first, then the ordered parameters. Use the
-same signature for all call sites of this instance. Include the capture
-environment for an arrow. Map the checked receiver access and each slot
-independently by [part 3](03-loans-and-releases.md). A by-value struct copy
-at machine level is a transfer when the source slot loses ownership. Vacate
-the old obligation. Clear stale references where retention matters. Only a source copy creates an additional owner. A returned
-loan denotes the original location through every call.
+Write one method per reached instance. Use the value member form of §5 or pass the explicit receiver first, then the ordered parameters. Use the
+same signature for all call sites of this instance. Include the capture environment for an arrow. Map the checked receiver access and each slot
+independently by [part 3](03-loans-and-releases.md). A by-value struct copy at machine level is a transfer when the source slot loses ownership. Vacate
+the old obligation. Clear stale references where retention matters. Only a source copy creates an additional owner. A returned loan denotes the original location through every call.
 
-Use distinct instance and closure keys. Place each closure with its
-owning instance, including nested closures. Use the indirect type's
-access and result contract. Use ordinary delegates for matching callables. A required closed dispatcher
-uses only selected suppliers, including constants and host adapters.
-An impossible identity signals a compiler invariant failure. A known
-target still consumes the prepared inputs once.
+Use distinct instance and closure keys. Place each closure with its owning instance, including nested closures. Use the indirect type's
+access and result contract. Use ordinary delegates for matching callables. A required closed dispatcher uses only selected suppliers, including constants and host adapters.
+An impossible identity signals a compiler invariant failure. A known target still consumes the prepared inputs once.
 
-Before building a call, use ValueTarget.known or the closed alternatives
-of the selected program, including adapters, environments and deliveries.
-Choose the target once. Keep the signature through loan and range
-selection so a retained receiver still reaches the original place. When
-the row has just one supplier and Outside.gives is false, call that
-supplier at the use. Pass the saved environment only for a capture.
-For a delivery, apply exactly the receiver projection of its selected
-arm to the prepared binding, including Consume on a taking call.
-Never re-evaluate its producer. Keep an entry with the common signature
-only if a callback needs the method itself or a choice remains.
+Before building a call, use ValueTarget.known or the closed alternatives of the selected program, including adapters, environments and deliveries.
+Choose the target once. Keep the signature through loan and range selection so a retained receiver still reaches the original place. When
+the row has just one supplier and Outside.gives is false, call that supplier at the use. Pass the saved environment only for a capture.
+For a delivery, apply exactly the receiver projection of its selected arm to the prepared binding, including Consume on a taking call.
+Never re-evaluate its producer. Keep an entry with the common signature only if a callback needs the method itself or a choice remains.
 A callback registered for the same type does not make local calls indirect.
 
 ### A local capture of a caller's location
 
-For a synchronous arrow with no owned cleanup, follow every whole-slot
-transfer from the checked local construction to its calls. Require a
-single producer throughout, no storage outside the activation, no
-conversion to a delegate or other representation, and no retention by
-the arrow body. For such a closed use pass the exact environment by
-value. Give each captured location a CLR ref field in a ref struct.
-Bind it at construction and invoke the arrow directly with the saved
-environment. A later alias of the function carries the same locations.
-Leave this local body out of type-wide binding choices. The caller
-and the arrow need no managed owner for these references.
+For a synchronous arrow with no owned cleanup, follow every whole-slot transfer from the checked local construction to its calls. Require a
+single producer throughout, no storage outside the activation, no conversion to a delegate or other representation, and no retention by
+the arrow body. For such a closed use pass the exact environment by value. Give each captured location a CLR ref field in a ref struct.
+Bind it at construction and invoke the arrow directly with the saved environment. A later alias of the function carries the same locations.
+Leave this local body out of type-wide binding choices. The caller and the arrow need no managed owner for these references.
 
-For example, after binding `let f = () => { n += 1; }` in a public
-synchronous method with `n: mut<int32>`, a foreign call can replace
-the caller's integer. Calling f in ordinary code or in a finally must
-then increment the replacement at the original location. Check this
-with two local arrows of the same type and with a collection inside
-the foreign call. Apply [part 3](03-loans-and-releases.md) at joins,
-mutable environment storage, suspension and opaque calls.
+For example, after binding `let f = () => { n += 1; }` in a public synchronous method with `n: mut<int32>`, a foreign call can replace
+the caller's integer. Calling f in ordinary code or in a finally must then increment the replacement at the original location. Check this
+with two local arrows of the same type and with a collection inside the foreign call. Apply [part 3](03-loans-and-releases.md) at joins, mutable environment storage, suspension and opaque calls.
 
 ## 4. Order of reading
 
-Visit `reached` in checked order, first to select forms and then to
-construct each node once. Part 2 §2 selects homes and expression sites.
+Visit `reached` in checked order, first to select forms and then to construct each node once. Part 2 §2 selects homes and expression sites.
 A producer assigned to a consumer supplies its expression exactly there.
-Keep temporaries without proof. Preserve addresses, claims, fault sites
-and transfers at the indicated points. Never inspect a previous
-assignment to decide what a later operand means.
-For `use(a+b,fail())` guard `var t=Join(a,b);` through handoff. If one
-operand needs a name, also name earlier effectful operands in order.
-A pending return is different. `return f()` can emit `return F();` only
-if all intervening actions, loss and delivery are preserved. Leave itself
-keeps the prepared result until transfer or loss.
-Preserve even an unused result's effects, including bounds, conversions, cleanup
-and throws. Keep independent storage for a result needed by a finalizer.
+Keep temporaries without proof. Preserve addresses, claims, fault sites and transfers at the indicated points. Never inspect a previous assignment to decide what a later operand means.
+For `use(a+b,fail())` guard `var t=Join(a,b);` through handoff. If one operand needs a name, also name earlier effectful operands in order.
+A pending return is different. `return f()` can emit `return F();` only if all intervening actions, loss and delivery are preserved. Leave itself keeps the prepared result until transfer or loss.
+Preserve even an unused result's effects, including bounds, conversions, cleanup and throws. Keep independent storage for a result needed by a finalizer.
 
-For example, in `rows[index()] += amount()`, save the receiver and index,
-check bounds at the operation, read the original value, evaluate `amount()`,
-perform the selected addition and only then write back. No second index
-call on success or failure. The allowed reads of a waiting loan still see
-the original value. Short circuiting, optional operations, default
-arguments and spread follow their lowered calls and constructions.
+For example, in `rows[index()] += amount()`, save the receiver and index, check bounds at the operation, read the original value, evaluate `amount()`,
+perform the selected addition and only then write back. No second index call on success or failure. The allowed reads of a waiting loan still see
+the original value. Short circuiting, optional operations, default arguments and spread follow their lowered calls and constructions.
 For `switch(next()){case 1:return x;default:return y;}` use
 `switch (Next()) { case 1: return x; default: return y; }` when the
-checked choice supplies a legal constant case. A native switch must
-preserve all comparisons, effects, order and exits. There is no shared
+checked choice supplies a legal constant case. A native switch must preserve all comparisons, effects, order and exits. There is no shared
 case threshold. Do not reschedule expressions to put declarations first.
 
-For `read(copy(xs[i]))` preserve the checked owner and its end. Knowing
-the implementation reads one field gives no permission to remove a
+For `read(copy(xs[i]))` preserve the checked owner and its end. Knowing the implementation reads one field gives no permission to remove a
 claim. For an authorized loan use `Read(in xs.At(i))` after the check.
 
 ## 5. Calls and results
 
 Use Form from part 0, Declarations, values and entry points.
-Ordinary emits a synchronous method. Task emits a job delivering the
-body result. Sequence and AsyncSequence return a cursor. Caller(Void)
+Ordinary emits a synchronous method. Task emits a job delivering the body result. Sequence and AsyncSequence return a cursor. Caller(Void)
 means exhaustion for both. Part 5 defines request and disposal.
 
 For an ordinary value receiver use a method on its CLR type. Bind
 `this` directly. Mark a read receiver readonly. Do not take a struct
 receiver through a property that would copy it before a write.
-For a constructor of a plain value bind its result slot to `this`,
-initialize at Begin and return normally at delivery. Use the C# constructor
-only when all inputs are representable, the receiver stays local and there
-is no separate handoff of a partially initialized owner. Use a synchronous
-factory for separate ownership, a captured result or an incompatible CLR
-signature. Keep the explicit receiver entry for a retained location, a
+For a constructor of a plain value bind its result slot to `this`, initialize at Begin and return normally at delivery. Use the C# constructor
+only when all inputs are representable, the receiver stays local and there is no separate handoff of a partially initialized owner. Use a synchronous
+factory for separate ownership, a captured result or an incompatible CLR signature. Keep the explicit receiver entry for a retained location, a
 release hook, a callback table or a separate wrapper needing that entry.
 
-Part 24 gives a constructor its root
-owned resultSlot, never an argument. Begin initializes that slot. Keep
+Part 24 gives a constructor its root owned resultSlot, never an argument. Begin initializes that slot. Keep
 it through recovering catches and waiting returns. Complete only on
 successful delivery after finalizers. No extra Complete operation.
 For `constructor(){this.a=f();this.b=g();this.c=h()}` use
@@ -406,6 +367,8 @@ and failure of its test and all actions on that edge. Empty means no
 reachable operations or edge work. Omit an empty alternative, negate
 once for a sole false block and retain any effectful test if both
 blocks are empty.
+
+Build Placement with the slot plan, before constructing any expression. Expression emission consumes those decisions without participating in plan construction.
 
 When composing placements, check the actual deferred reads in the CLR
 expression. A copy folded into a comparison can still name the storage
