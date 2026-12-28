@@ -38,6 +38,33 @@ function methodCases() {
     assert(!accepts("class A { first: Address<T>; use() { other.first.read(); } }"));
 }
 
+function forwardedCases() {
+    using workspace = mkdtempDisposableSync(join(tmpdir(), "tsonic-forward-"));
+    const root = workspace.path;
+    mkdirSync(join(root, "common/src"), { recursive: true });
+    mkdirSync(join(root, "common/contracts"));
+    const put = (name, text) => writeFileSync(join(root, "common/src", name + ".ts"), text);
+    const read = { ...operation, targets: ["js", "csharp"], via: "./owner" };
+    writeFileSync(join(root, "common/contracts/io.json"), JSON.stringify({ read }));
+    const valid = 'export { read } from "platform:io";';
+    const caller = request.replace("platform:io", "./owner");
+    put("owner.js", valid);
+    put("owner.csharp", valid);
+    put("sample", caller + body);
+    assert.equal(checkDemand(root).requested, 1);
+    for (const change of ["readNothing", "other as read", "type read"]) {
+        put("owner.csharp", valid.replace("read", change));
+        assert.throws(() => checkDemand(root), /No consuming call/);
+    }
+    put("owner.csharp", valid.replace("io", "other"));
+    assert.throws(() => checkDemand(root), /No consuming call/);
+    put("owner.csharp", valid);
+    put("sample", caller);
+    assert.throws(() => checkDemand(root), /No consuming call/);
+    put("sample", request + body);
+    assert.throws(() => checkDemand(root), /No consuming call/);
+}
+
 function boundaryCases() {
     using workspace = mkdtempDisposableSync(join(tmpdir(), "tsonic-demand-"));
     const root = workspace.path;
@@ -89,5 +116,6 @@ function boundaryCases() {
 
 consumerCases();
 methodCases();
+forwardedCases();
 boundaryCases();
 console.log(checkDemand(resolve(import.meta.dirname, "../.."), process.argv.slice(2)));

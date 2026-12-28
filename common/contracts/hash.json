@@ -1,0 +1,145 @@
+{
+    "Engine.constructor": {
+        "targets": [
+            "js",
+            "csharp"
+        ],
+        "inputs": [
+            {
+                "name": "algorithm",
+                "type": "string",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "Engine",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "The host initializes an independent digest context for the canonical algorithm.",
+        "demand": "common/src/hash/digest.ts#Engine.constructor",
+        "via": "./engine",
+        "receiver": {
+            "type": "Engine",
+            "mode": "mut",
+            "escapes": false
+        }
+    },
+    "Engine.update": {
+        "targets": [
+            "js",
+            "csharp"
+        ],
+        "inputs": [
+            {
+                "name": "data",
+                "type": "Slice<uint8>",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "The host consumes the bytes before returning and retains no loan.",
+        "demand": "common/src/hash/sha256.ts#Engine.update",
+        "via": "./engine",
+        "receiver": {
+            "type": "Engine",
+            "mode": "mut",
+            "escapes": false
+        }
+    },
+    "Engine.copy": {
+        "targets": [
+            "js",
+            "csharp"
+        ],
+        "inputs": [],
+        "result": "Engine",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Only the host can snapshot its running state for independent updates.",
+        "demand": "common/src/hash/mac.ts#Engine.copy",
+        "via": "./engine",
+        "receiver": {
+            "type": "Engine",
+            "mode": "read",
+            "escapes": false
+        }
+    },
+    "Engine.digest": {
+        "targets": [
+            "js",
+            "csharp"
+        ],
+        "inputs": [],
+        "result": "uint8[]",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "The host returns the final bytes of a snapshot without ending the source.",
+        "demand": "common/src/hash/sha256.ts#Engine.digest",
+        "via": "./engine",
+        "receiver": {
+            "type": "Engine",
+            "mode": "read",
+            "escapes": false
+        }
+    },
+    "equal": {
+        "targets": [
+            "js",
+            "csharp"
+        ],
+        "inputs": [
+            {
+                "name": "a",
+                "type": "Slice<uint8>",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "b",
+                "type": "Slice<uint8>",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "boolean",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "The host compares equal-length byte sequences with its fixed-time primitive.",
+        "demand": "common/src/hash/compare.ts#equal",
+        "via": "./engine"
+    },
+    "keep": {
+        "targets": [
+            "rust",
+            "mojo"
+        ],
+        "inputs": [
+            {
+                "name": "value",
+                "type": "uint32",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "uint32",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Preserve the comparison accumulator across a target optimization barrier.",
+        "demand": "common/src/hash/engine.ts#keep"
+    }
+}

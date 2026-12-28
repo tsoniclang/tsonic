@@ -144,12 +144,29 @@ function methodUse(tokens, type, method) {
     return false;
 }
 
-export function consumer(text, local, module, key) {
+// A target file can forward a named operation. Its public binding must
+// lead to the exact same declaration in every selected host.
+export function forwards(text, module, key) {
+    const tokens = read(text);
+    if (tokens[0] !== "export" || tokens[1] !== "{") return false;
+    const end = endOf(tokens, 1);
+    if (tokens[end + 1] !== "from" || tokens[end + 2]?.slice(1, -1) !== "platform:" + module) return false;
+    if (tokens.length !== end + 3 && !(tokens.length === end + 4 && tokens[end + 3] === ";")) return false;
+    const names = tokens.slice(2, end);
+    return names.every((name, i) => i % 2 ? name === "," : /^[$_a-zA-Z][$_a-zA-Z0-9]*$/.test(name))
+        && names.includes(key.split(".")[0]);
+}
+
+export function consumer(text, local, module, key, path = "platform:" + module) {
     const tokens = read(text);
     const [name, method, ...extra] = local.split(".");
     if (!name || extra.length || method === "") return false;
     const binding = imports(tokens, method !== undefined).get(name);
-    if (binding?.module !== "platform:" + module) return false;
+    if (binding?.module !== path) return false;
+    if (method === "constructor") {
+        return binding.source + ".constructor" === key && calls(tokens, new Set([name])).has(name) &&
+            tokens.some((token, i) => token === "new" && tokens[i + 1] === name && tokens[i + 2] === "(");
+    }
     if (method) return binding.source + "." + method === key && methodUse(tokens, name, method);
     return binding.source === key && calls(tokens, new Set([name])).has(name);
 }

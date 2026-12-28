@@ -50,6 +50,12 @@ const remaining = [
 
 // LLD 16. Each row names a path, core team decision, measurements and shared tests.
 checkTargetFiles(root, [
+    ...["js", "csharp"].map(target => ({
+        path: `common/src/hash/engine.${target}.ts`,
+        decision: "Core 2026-12-28 A-2483 and Claude 251. Select the owner digest and full byte comparison.",
+        measurements: "One named re-export, two names and zero bodies. Compare with the shared engine per LLD-crypto §6.",
+        tests: "test/contracts/common/hash.ts"
+    })),
     ...["rust", "mojo"].map(target => ({
         path: `common/src/tasks.${target}.ts`,
         decision: "Core 2026-12-28 A-2449. Select the ordinary loop for microtask and uncaught.",

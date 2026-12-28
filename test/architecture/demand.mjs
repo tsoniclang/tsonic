@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
-import { consumer, functions, provided, usesPlatform } from "./demand-source.mjs";
+import { dirname, join, relative, resolve } from "node:path";
+import { consumer, forwards, functions, provided, usesPlatform } from "./demand-source.mjs";
 
 const platforms = ["platform-js", "platform-csharp", "platform-mojo", "platform-rust"];
 const roots = new Set(["common", "json", "memory", "simd", "pointers", "gpu"]);
@@ -26,13 +26,23 @@ function source(root, path) {
     return readFileSync(absolute, "utf8");
 }
 
-function evidence(root, demand, module, name) {
+function evidence(root, row, module, name) {
+    const { demand } = row;
     if (typeof demand === "string") {
         const slash = demand.indexOf("/");
         const pkg = demand.slice(0, slash);
         const [file, binding, ...rest] = demand.slice(slash + 1).split("#");
         if (!roots.has(pkg) || !binding || rest.length) return false;
-        return consumer(source(join(root, pkg), file), binding, module, name);
+        const base = join(root, pkg);
+        if (row.via !== undefined) {
+            if (typeof row.via !== "string" || !/^\.\/[a-zA-Z0-9_-]+$/.test(row.via)) return false;
+            for (const target of requiredPlatforms(row)) {
+                const stem = row.via.slice(2) + "." + target.slice("platform-".length);
+                const path = dirname(file) + "/" + stem + ".ts";
+                if (!forwards(source(base, path), module, name)) return false;
+            }
+        }
+        return consumer(source(base, file), binding, module, name, row.via);
     }
     if (!demand || !compilers.has(demand.compiler) || !demand.binding) return false;
     const env = demand.compiler.replaceAll("-", "_").toUpperCase() + "_ROOT";
@@ -59,7 +69,7 @@ function contract(root, module, name, row) {
             throw new Error("Incomplete method receiver");
         }
     }
-    if (!evidence(root, row.demand, module, name)) throw new Error("No consuming call");
+    if (!evidence(root, row, module, name)) throw new Error("No consuming call");
 }
 
 export function requiredPlatforms(row) {

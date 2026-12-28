@@ -1,4 +1,5 @@
 // LLD-crypto §5. All expected digests are fixed independently of the program.
+import { timingSafeEqual } from "./hash/compare";
 import { Engine } from "./hash/engine";
 import { digest } from "./hash/digest";
 import { Sha256, sha256 } from "./hash/sha256";
@@ -132,7 +133,21 @@ function derivations(): void {
     if (caught !== 3) throw new Error("invalid input");
 }
 
+function comparison(): void {
+    const left: uint8[] = [0, 1, 2, 3];
+    const same: uint8[] = [0, 1, 2, 3];
+    const first: uint8[] = [255, 1, 2, 3];
+    const last: uint8[] = [0, 1, 2, 255];
+    const empty: uint8[] = [];
+    if (!timingSafeEqual(empty, empty) || !timingSafeEqual(left, same)) throw new Error("equal");
+    if (timingSafeEqual(left, first) || timingSafeEqual(left, last)) throw new Error("different");
+    try { const value = timingSafeEqual(left, empty); }
+    catch (e) { return; }
+    throw new Error("different lengths");
+}
+
 export function main(): void {
+    comparison();
     nist();
     authentication();
     derivations();
