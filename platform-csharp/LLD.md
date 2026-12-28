@@ -286,6 +286,9 @@ No service supplier is linked until the reader and checked shapes exist.
   to service:process. The implementation of the subscription classifies
   its own native errors. Never pass a callback over the wire, invoke it
   again after translation or retain it with the returned Endpoint.
+  Forward releaseSignal(number) to service:process. The last subscriber
+  restores the saved disposition even when endpoint close fails. A lease
+  keeps the underlying file alive independently of signal disposition.
   Create symbolic links directly with
   File.CreateSymbolicLink(path, target). Use File.CreateHardLink for hard links.
   Bind target.linux by its checked zero-input boolean role. Both portable
