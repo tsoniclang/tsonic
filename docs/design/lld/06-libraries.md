@@ -596,5 +596,5 @@ Clean up failed adoptions. For an array of owners release the imported prefix
 and dispose the unclaimed suffix. For cb(s,t) protect ownership through handoff.
 Preserve optional text presence independently of its value, including empty text.
 
-## Native address lifetime
-Only a package may pin its actual buffer for a synchronous ABI call. Check width, extent, alignment, encoding, signed limits, callback lifetime, ownership and matching release. Preserve cleanup and writebacks on both exits. Package code owns any required static NativeAOT entry. Generated callers pass typed values, spans or managed references.
+## Platform services
+Apply [HLD §9](../HLD.md#9-dependencies). A proposed entry needs the exact symbol, argument widths, extent, encoding, limits, ownership, lifetime proof and matching release. Preserve cleanup and writebacks on both exits. Neither a package nor its caller may pin a buffer or use an unchecked access.

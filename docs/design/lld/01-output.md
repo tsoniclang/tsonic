@@ -286,6 +286,7 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         structure.test.mjs
         managed.mjs
         managed.test.mjs
+        dependencies.test.mjs
         pending.json
       cases/
         cases.test.mjs
@@ -440,8 +441,7 @@ traces. Capture the language message independently of debug symbols.
 Use `Tsonic.Exports.Package` followed by each package name scalar encoded
 as an underscore and decimal digits. For unnamed libraries use the fixed
 `Tsonic.Exports.Unnamed` in the owning assembly. Never hash code or entry lists.
-Use the file stem for the generated module class. On a module
-collision or a method matching its class name use Module and the encoded module path. Only for a path shared by
+Use the file stem for the generated module class. On a module collision or a method matching its class name use Module and the encoded module path. Only for a path shared by
 distinct packages add a double underscore and the encoded instance. Escape keywords. Refuse incompatible fixed names with CSHARP_EXPORT.
 Include part 5’s Host in this namespace only where required.
 

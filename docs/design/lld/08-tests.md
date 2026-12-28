@@ -509,3 +509,25 @@ line followed by the Cdecl line on a selected scalar stub in
 An application with no cname emits no such file. Include an ordinary
 method with the same signature as a negative case. Compile both with
 unsafe blocks disabled.
+
+## Dependency inventory
+
+`test/architecture/dependencies.test.mjs` checks [HLD §9](../HLD.md#9-dependencies).
+Use the same workspace and providers as the build. Restore the compiler,
+pattern reader and ordinary application with providers in isolated
+directories, without restoring into the actual providers. Read the SDK
+assets of every project including project references. Report every
+framework, package, download and project, with its identity and version.
+Check all runtime targets. Record the SDK and compiler references used
+for the metadata inspector. Match known Microsoft SDK components by
+exact id. A new package needs an ownership decision even if the package
+requesting it has already passed.
+
+Walk installed manifests from the bootstrap and provider roots through
+their resolved dependencies. Include the build tools at the roots, follow
+each installed version once and report missing required inputs. Include
+native assets and explicit imports, even when absent from NuGet. Print
+the complete inventory before failing on every unknown dependency.
+Test indirect violations and misleading prefixes with synthetic data.
+Use a clean project owned by the test. Never apply this inventory as a
+restriction to a user's own project or their packages.

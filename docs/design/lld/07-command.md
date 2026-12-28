@@ -392,9 +392,8 @@ use `output.fail`. The shared exit codes are 0 for success, 1 for findings,
 2 for wrong use and 3 for system failure or compiler defect. Installation
 errors are launcher errors before Tsonic checks source.
 
-## Apple silicon dependency
+## Provider assets
 
-Only `globals-csharp` ships libcrypto 3 for osx-arm64. The `node-csharp` package
-depends on `globals-csharp` and uses that asset. Publishing a project with both
-packages must emit one copy beside the program. An OpenSSL security update
-requires a new release of `globals-csharp` alone.
+Follow [HLD §9](../HLD.md#9-dependencies) on both Linux x64 and Apple
+silicon. Inventory the exact provider projects and their assets before
+publication. A missing platform operation has no implicit binary fallback.
