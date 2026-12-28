@@ -53,7 +53,10 @@ export async function main(): Task<void> {
     add(10);
     if (add(0) !== 10 || frames().isEmpty) throw new Error("slot");
     enqueue(() => { add(1); });
-    await schedule(1, true);
+    const longest = schedule(4294967295, true);
+    const soon = schedule(1, true);
+    await schedule(0, true);
+    await move(soon);
     await pause((resume) => { resume(null); }, () => { add(2); });
     if (add(0) !== 13) damaged("missing callbacks");
     check(0);

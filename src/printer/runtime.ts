@@ -65,7 +65,7 @@ function body(lines: mut<string[]>, row: Adapter): void {
         lines.add("        });");
     } else if (row.name === "task.background") lines.add("        return Binding.Import(a0.StartBackground());");
     else if (row.name === "task.uncaught") lines.add("        Loop.Current.Report(a0.Exception);");
-    else if (row.name === "timer.start") lines.add("        return Alarm.Start(a0, a1);");
+    else if (row.name === "timer.start") lines.add("        return Loop.Current.Events.Schedule(a0, a1);");
     else if (row.name === "loop.idle") lines.add("        return Loop.Current.Events.IdleNanoseconds();");
     else if (row.name === "diagnostics.stack") lines.add("        return Text.Import(global::System.Environment.StackTrace);");
     else if (row.name === "target.linux") lines.add("        return global::System.OperatingSystem.IsLinux();");

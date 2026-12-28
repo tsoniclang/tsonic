@@ -8,7 +8,7 @@ namespace Tsonic.Generated;
 
 // Only the dispatch thread consumes actions. An event racing the end of
 // the loop either enters the final drain or retains its disposal duty.
-internal sealed class Events
+internal sealed partial class Events
 {
     private readonly Queue<Action> ready = new();
     private readonly Queue<Action> microtasks = new();
@@ -66,6 +66,8 @@ internal sealed class Events
         }
     }
 
+    partial void Expire(ref int timeout);
+
     internal bool Next(bool required = true)
     {
         Action resume;
@@ -74,6 +76,8 @@ internal sealed class Events
             if (required || operations != 0) batch = -1;
             while (true)
             {
+                int timeout = Timeout.Infinite;
+                Expire(ref timeout);
                 if (microtasks.Count != 0)
                 {
                     resume = microtasks.Dequeue();
@@ -93,7 +97,7 @@ internal sealed class Events
                     break;
                 }
                 long start = Stopwatch.GetTimestamp();
-                Monitor.Wait(ready);
+                Monitor.Wait(ready, timeout);
                 Interlocked.Add(ref waited, Stopwatch.GetTimestamp() - start);
             }
         }

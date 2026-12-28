@@ -1,61 +1,50 @@
 #nullable enable
 using System;
-using System.Threading;
+using System.Collections.Generic;
+using System.Diagnostics;
 
 namespace Tsonic.Generated;
 
-internal sealed class Alarm
+// Only the executor adds, cancels and expires timers. A ticket can still
+// be revoked between the due report and its turn on the ready queue.
+internal sealed partial class Events
 {
-    private readonly uint delay;
-    private Timer? timer;
-    private Action<Fault?>? signal;
-    private bool remainder;
+    private sealed record Alarm(long Due, ulong Order, Action<Fault?> Report);
+    private readonly SortedSet<Alarm> alarms = new(Comparer<Alarm>.Create((a, b) =>
+        a.Due == b.Due ? a.Order.CompareTo(b.Order) : a.Due.CompareTo(b.Due)));
+    private ulong sequence;
 
-    private Alarm(uint delay) => this.delay = delay;
-
-    internal static Job<Unit, PlainItems<Unit>> Start(uint milliseconds, bool referenced)
+    internal Job<Unit, PlainItems<Unit>> Schedule(uint delay, bool referenced)
     {
-        var alarm = new Alarm(milliseconds);
-        return Registration.Start(alarm.Register, alarm.Stop, referenced ? null : static () => false);
-    }
-
-    private void Register(Action<Fault?> resume)
-    {
-        if (delay == 0) { resume(null); return; }
-        lock (this)
+        Alarm? item = null;
+        void Register(Action<Fault?> report)
         {
-            signal = resume;
-            // UInt32.MaxValue is the Timer infinite sentinel.
-            remainder = delay == uint.MaxValue;
-            timer = new Timer(Fire, null, remainder ? delay - 1 : delay, uint.MaxValue);
+            if (delay == 0) { report(null); return; }
+            long ticks = checked((long)(((Int128)delay * Stopwatch.Frequency + 999) / 1000));
+            item = new(checked(Stopwatch.GetTimestamp() + ticks), checked(sequence++), report);
+            alarms.Add(item);
         }
+        void Stop()
+        {
+            if (item != null) alarms.Remove(item);
+        }
+        return Registration.Start(Register, Stop, referenced ? null : static () => false);
     }
 
-    private void Fire(object? state)
+    partial void Expire(ref int timeout)
     {
-        Action<Fault?>? resume;
-        lock (this)
+        while (alarms.Min is { } item)
         {
-            if (timer == null) return;
-            if (remainder)
+            long left = item.Due - Stopwatch.GetTimestamp();
+            if (left > 0)
             {
-                remainder = false;
-                timer.Change(1, Timeout.Infinite);
+                long rate = Stopwatch.Frequency;
+                Int128 ms = ((Int128)left * 1000 + rate - 1) / rate;
+                timeout = ms > int.MaxValue ? int.MaxValue : (int)ms;
                 return;
             }
-            resume = signal;
-            signal = null;
-        }
-        resume?.Invoke(null);
-    }
-
-    private void Stop()
-    {
-        lock (this)
-        {
-            signal = null;
-            timer?.Dispose();
-            timer = null;
+            alarms.Remove(item);
+            item.Report(null);
         }
     }
 }
