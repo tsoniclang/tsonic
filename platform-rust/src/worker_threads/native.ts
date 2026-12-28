@@ -13,6 +13,7 @@ import { linux } from "../system/host";
 import { Endpoint, Lease } from "../io";
 
 export type Packet = { count: uint32, handles: Endpoint[] };
+export type Received = { count: uint32, files: File[] };
 
 export function channelFiles(): { left: File, right: File } {
     const { first, second } = UnixStream.pair();
@@ -34,16 +35,16 @@ function controlArea(size: uint32): uint64[] {
     return move(words);
 }
 
-function sendRights(port: Lease, data: Slice<uint8>, rights: Slice<Lease>): uint32 | null {
+export function sendRights(fd: int32, data: Slice<uint8>, descriptors: Slice<int32>): uint32 | null {
+    if (fd < 0) throw new Error("EBADF: Invalid worker channel");
     if (data.count === 0) {
-        if (rights.count !== 0) throw new Error("EINVAL: Rights require a data byte");
+        if (descriptors.count !== 0) throw new Error("EINVAL: Rights require a data byte");
         return 0;
     }
-    if (rights.count > 1073741800) throw new Error("EMSGSIZE: Too many worker handles");
-    const fd = port.descriptor();
-    let descriptors: int32[] = [];
-    descriptors.reserve(rights.count);
-    for (const lease of rights) descriptors.add(lease.descriptor());
+    if (descriptors.count > 253) throw new Error("EMSGSIZE: Too many worker handles");
+    for (const descriptor of descriptors) {
+        if (descriptor < 0) throw new Error("EBADF: Invalid worker handle");
+    }
     const bytes = descriptors.count * uint32(size_of<int32>());
     const space: uint32 = bytes === 0 ? 0 : unsafe(() => CMSG_SPACE(bytes));
     let control = controlArea(space);
@@ -63,7 +64,8 @@ function sendRights(port: Lease, data: Slice<uint8>, rights: Slice<Lease>): uint
         header.cmsg_type = SCM_RIGHTS;
         if (linux()) header.cmsg_len = uint64(unsafe(() => CMSG_LEN(bytes)));
         else header.cmsg_len = unsafe(() => CMSG_LEN(bytes));
-        unsafe(() => memcpy(unsafe(() => CMSG_DATA(header)), descriptors.slice(), uint64(bytes)));
+        const destination = unsafe(() => CMSG_DATA(header));
+        unsafe(() => memcpy(destination, descriptors, uint64(bytes)));
     }
     while (true) {
         const result = unsafe(() => sendmsg(fd, message, MSG_NOSIGNAL));
@@ -78,18 +80,26 @@ function sendRights(port: Lease, data: Slice<uint8>, rights: Slice<Lease>): uint
     }
 }
 
+function sendLeased(port: Lease, data: Slice<uint8>, rights: Slice<Lease>): uint32 | null {
+    let descriptors: int32[] = [];
+    descriptors.reserve(rights.count);
+    for (const lease of rights) descriptors.add(lease.descriptor());
+    return sendRights(port.descriptor(), data, descriptors.slice(0));
+}
+
 export function sendHandles(port: Endpoint, data: Slice<uint8>, handles: Slice<Endpoint>): uint32 | null {
+    if (handles.count > 253) throw new Error("EMSGSIZE: Too many worker handles");
     const lease = port.acquire();
     let rights: Lease[] = [];
     rights.reserve(handles.count);
     for (const handle of handles) rights.add(handle.acquire());
-    return sendRights(lease, data, rights.slice());
+    return sendLeased(lease, data, rights.slice(0));
 }
 
-function receive(port: Lease, data: mut<Slice<uint8>>): Packet | null {
+export function receiveFiles(fd: int32, data: mut<Slice<uint8>>): Received | null {
+    if (fd < 0) throw new Error("EBADF: Invalid worker channel");
     const count = data.count;
     if (count === 0) throw new Error("EINVAL: Empty worker receive request");
-    const fd = port.descriptor();
     const width = uint32(size_of<int32>());
     let space: uint32 = 65536;
     if (linux()) space = unsafe(() => CMSG_SPACE(253 * width));
@@ -136,7 +146,8 @@ function receive(port: Lease, data: mut<Slice<uint8>>): Packet | null {
                 const amount = bytes / width;
                 if (bytes % width !== 0) invalid = true;
                 if (amount > 0) {
-                    unsafe(() => memcpy(descriptors.slice(0, amount), unsafe(() => CMSG_DATA(header)), uint64(amount * width)));
+                    const source = unsafe(() => CMSG_DATA(header));
+                    unsafe(() => memcpy(descriptors.slice(0, amount), source, uint64(amount * width)));
                     for (let i: uint32 = 0; i < amount; i += 1) {
                         const descriptor = descriptors[i];
                         if (descriptor < 0) invalid = true;
@@ -149,7 +160,7 @@ function receive(port: Lease, data: mut<Slice<uint8>>): Packet | null {
             remaining -= step;
             header = unsafe(() => CMSG_NXTHDR(message, header));
         }
-        if (invalid || uint64(result) > uint64(count) || (result === 0 && files.count !== 0)) {
+        if (invalid || files.count > 253 || uint64(result) > uint64(count) || (result === 0 && files.count !== 0)) {
             throw new Error("EMSGSIZE: Incomplete worker control message");
         }
         used = uint32(result);
@@ -161,15 +172,20 @@ function receive(port: Lease, data: mut<Slice<uint8>>): Packet | null {
             if (unsafe(() => fcntl(received, F_SETFD, FD_CLOEXEC)) < 0) throw IoError.last_os_error();
         }
     }
+    return { count: used, files: move(files) };
+}
+
+function receive(port: Lease, data: mut<Slice<uint8>>): Packet | null {
+    let packet = receiveFiles(port.descriptor(), data);
+    if (packet === null) return null;
     let handles: Endpoint[] = [];
-    handles.reserve(files.count);
-    while (files.count !== 0) {
-        const file = files.pop();
-        if (file === null) throw new Error("EIO: Missing received file");
+    handles.reserve(packet.files.count);
+    while (packet.files.count !== 0) {
+        const file = packet.files.remove(packet.files.count - 1);
         handles.add(new Endpoint(move(file)));
     }
     handles.reverse();
-    return { count: used, handles: move(handles) };
+    return { count: packet.count, handles: move(handles) };
 }
 
 export function receiveHandles(port: Endpoint, data: mut<Slice<uint8>>): Packet | null {
