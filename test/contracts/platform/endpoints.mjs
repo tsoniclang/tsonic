@@ -1,3 +1,4 @@
+import { tags } from "./tags.mjs";
 import assert from "node:assert/strict";
 import { existsSync, fstatSync, readFileSync, statSync } from "node:fs";
 
@@ -86,7 +87,7 @@ function closeWithLease(calls, port, claim, path) {
 function bytes(calls, port, claim) {
     const reply = Buffer.alloc(24);
     const position = Buffer.alloc(12);
-    position.writeUInt32LE(1);
+    position.writeUInt32LE(tags("bridge/io", "write", 2).some);
     const data = Buffer.from([0, 255, 1, 2, 3]);
     assert.equal(calls.write(port, 16n, data, 5n, position, 12n, reply, 24n), 0);
     assert.equal(reply.readUInt32LE(4), 5);

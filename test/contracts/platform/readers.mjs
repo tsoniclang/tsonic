@@ -31,14 +31,28 @@ function corruptPadding(fixed) {
     assert.equal(child.status, 47, child.stderr);
 }
 
-export function checkReaders(directory) {
+function network(source) {
+    for (const module of ["network/address", "network/socket"]) {
+        const functions = text => [...text.matchAll(/^export function (\w+)\(/gm)].map(match => match[1]);
+        const publicModule = source(module + ".ts");
+        const installed = functions(publicModule);
+        const forwarded = publicModule.match(/export\s*\{([^}]+)\}\s*from "\.\.\/bridge\//);
+        if (forwarded) installed.push(...forwarded[1].split(",").map(name => name.trim()));
+        const path = new URL("../../../platform-rust/src/" + module + ".ts", import.meta.url);
+        assert.deepEqual(installed.sort(), functions(readFileSync(path, "utf8")).sort());
+    }
+    assert.match(source("transfer.ts"), /export \{ channelPair, receiveHandles \}/);
+}
+
+export function checkReaders(directory, withNetwork) {
     const source = path => readFileSync(join(directory, "src", path), "utf8");
     files(source("fs.ts"));
     const rules = JSON.parse(source("wire/failure.rules.json"));
     assert.equal(rules.stop.runtime, "failure.damaged");
     assert.equal(rules.stop.fails, false);
     assert.match(source("wire/failure.ts"), /function stop\(message: string\): never;/);
-    const transfer = source("transfer.ts");
+    if (withNetwork) network(source);
+    const transfer = source(withNetwork ? "bridge/transfer.ts" : "transfer.ts");
     assert.match(transfer, /if \(status !== 0\) unexpected\(status, reply\);\s*padding\(reply, 4\);\s*return int32\(signed\(reply, 0, 4\)\);/);
     corruptPadding(source("wire/fixed.ts"));
 }

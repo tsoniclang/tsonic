@@ -1,3 +1,4 @@
+import { tags } from "./tags.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { dlopen } from "node:ffi";
@@ -10,6 +11,8 @@ import { fileEntries, directoryEntry, checkFiles, transferEntry, checkOpen } fro
 import { endpointEntries, checkEndpoints } from "./endpoints.mjs";
 import { checkProcess } from "./process.mjs";
 import { checkReaders } from "./readers.mjs";
+import { checkChannels, channelEntries } from "./channels.mjs";
+import { checkNetwork, networkEntries } from "./loopback.mjs";
 import { settings } from "../../../host/examples/outside/build.mjs";
 
 const mac = process.platform === "darwin";
@@ -48,12 +51,13 @@ function link(first, second, fresh) {
     return output;
 }
 
-function open(file, names, entries) {
+function open(file, names, entries, guarded = false) {
     const operations = entries.map(([module, name, args]) => [names.entry([...module.split("/"), name]), call(...args)]);
     return dlopen(file, {
         ...Object.fromEntries(operations),
         [names.take]: call("uint64", "uint64", ...span),
-        [names.release]: call("uint64", "uint64")
+        [names.release]: call("uint64", "uint64"),
+        ...(guarded ? { [names.finish]: call("uint64", "uint64") } : {})
     });
 }
 
@@ -97,13 +101,17 @@ function fileFields(stat) {
 }
 
 function terminal(read) {
+    const present = tags("process/native", "terminal");
+    const size = tags("process/native", "terminal", null, "size");
     const result = Buffer.alloc(24, 61);
     const fd = openSync(new URL(import.meta.url), "r");
     try {
         for (const descriptor of [-1, fd]) {
             result.fill(61);
             assert.equal(read(descriptor, result, 24n), 0);
-            assert.deepEqual(result, Buffer.alloc(24));
+            const absent = Buffer.alloc(24);
+            absent.writeUInt32LE(present.none);
+            assert.deepEqual(result, absent);
         }
     } finally {
         closeSync(fd);
@@ -114,9 +122,10 @@ function terminal(read) {
     assert.match(dimensions, /^\d+x\d+$/);
     const [columns, rows] = dimensions.split("x").map(Number);
     const expected = Buffer.alloc(24);
-    expected.writeUInt32LE(1);
+    expected.writeUInt32LE(present.some);
+    expected.writeUInt32LE(size.none, 4);
     if (columns && rows) {
-        expected.writeUInt32LE(1, 4);
+        expected.writeUInt32LE(size.some, 4);
         expected.writeUInt16LE(columns, 8);
         expected.writeUInt16LE(rows, 10);
     }
@@ -131,10 +140,11 @@ function together(platform, outside, linked, path) {
         ["clock", "now", ["uint8", ...span]], ["descriptor", "statFile", ["int32", ...span]], ...descriptorEntries,
         ...(withFiles ? fileEntries : []),
         ...(withEndpoints ? endpointEntries : []),
+        ...(withNetwork ? [...networkEntries, ...channelEntries] : []),
         ...(withProcess ? [transferEntry] : []),
         ...(withDirectory ? [directoryEntry] : []),
         ...(withTerminal ? [["process/native", "terminal", ["int32", ...span]]] : [])
-    ]);
+    ], withNetwork);
     using client = open(linked ?? outside.shared, second, [["items", "requireName", [...span, ...span]]]);
     const stat = host.functions[first.entry(["descriptor", "statFile"])];
     const requireName = client.functions[second.entry(["items", "requireName"])];
@@ -159,6 +169,10 @@ function together(platform, outside, linked, path) {
         checkProcess(linked ?? platform.shared, first);
     }
     if (withEndpoints) checkEndpoints(host, first, ticket => claim(host, first, ticket), path + "-endpoint");
+    if (withNetwork) {
+        checkNetwork(host, first, ticket => claim(host, first, ticket));
+        checkChannels(host, first);
+    }
     if (withTerminal) terminal(host.functions[first.entry(["process", "native", "terminal"])]);
     if (withFiles) checkFiles(host, first, ticket => claim(host, first, ticket), path + "-files", withDirectory);
 }
@@ -168,13 +182,14 @@ const withDirectory = flags.includes("--with-directory");
 const withFiles = flags.includes("--with-files") || withDirectory;
 const withTerminal = flags.includes("--with-terminal");
 const withProcess = flags.includes("--with-process");
-const withEndpoints = flags.includes("--with-endpoints");
-const options = ["--with-files", "--with-directory", "--with-terminal", "--with-process", "--with-endpoints"];
+const withNetwork = flags.includes("--with-network");
+const withEndpoints = flags.includes("--with-endpoints") || withNetwork;
+const options = ["--with-files", "--with-directory", "--with-terminal", "--with-process", "--with-endpoints", "--with-network"];
 if (process.argv.length < 5 || flags.some(name => !options.includes(name))) {
     throw Error("Usage: node together.mjs SERVICE OUTSIDE NEW_DIRECTORY " + options.map(flag => "[" + flag + "]").join(" "));
 }
 const platform = library(process.argv[2], "../../../service/producer/package.json");
-if (withEndpoints) checkReaders(process.argv[2]);
+if (withEndpoints) checkReaders(process.argv[2], withNetwork);
 const outside = library(process.argv[3], "../../../host/examples/outside/package.json");
 const linked = link(platform, outside, process.argv[4]);
 const problems = [];

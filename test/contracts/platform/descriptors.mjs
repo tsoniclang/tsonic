@@ -1,3 +1,4 @@
+import { tags } from "./tags.mjs";
 import assert from "node:assert/strict";
 import { closeSync, openSync, readFileSync } from "node:fs";
 
@@ -12,7 +13,7 @@ export const descriptorEntries = [
 
 function count(status, result, n) {
     assert.equal(status, 0);
-    assert.equal(result.readUInt32LE(), 1);
+    assert.equal(result.readUInt32LE(), tags("descriptor", "writeAt").some);
     assert.equal(result.readUInt32LE(4), n);
     assert.deepEqual(result.subarray(8), Buffer.alloc(16));
 }

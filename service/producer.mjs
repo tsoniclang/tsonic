@@ -1,8 +1,12 @@
 import { constants, copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { roots } from "./selection.mjs";
+import { bindings, roots } from "./selection.mjs";
 
 const records = {
+    "bridge/address": ["AddressData"],
+    "bridge/socket": ["PacketData"],
+    "bridge/rights": ["Packet"],
+    "worker_threads/native": ["Packet"],
     "fs": ["Entries"],
     "process": ["Resources", "TaskInfo"],
     "system/accounts": ["Account"],
@@ -22,8 +26,12 @@ function source(module, names) {
 
 export function createProducer(directory) {
     mkdirSync(directory);
-    mkdirSync(join(directory, "consumer"));
-    copyFileSync(join(import.meta.dirname, "../platform-rust/consumer/fs.ts"), join(directory, "consumer/fs.ts"), constants.COPYFILE_EXCL);
+    for (const path of Object.values(bindings.sources)) {
+        if (!path.startsWith("consumer/")) continue;
+        const file = join(directory, path);
+        mkdirSync(dirname(file), { recursive: true });
+        copyFileSync(join(import.meta.dirname, "../platform-rust", path), file, constants.COPYFILE_EXCL);
+    }
     for (const path of ["package.json", "Cargo.toml", "Cargo.lock"]) {
         copyFileSync(join(import.meta.dirname, "producer", path), join(directory, path), constants.COPYFILE_EXCL);
     }

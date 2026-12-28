@@ -1,3 +1,4 @@
+import { tags } from "./tags.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { dlopen } from "node:ffi";
@@ -82,7 +83,8 @@ function account(call) {
     const input = read(call("lookup", [user.uid], 1));
     assert.equal(input.word(), BigInt(user.gid));
     assert.equal(input.text(), user.homedir);
-    assert.equal(input.tag(), user.shell ? 0 : 1);
+    const shell = tags("system/accounts", "lookup", null, "shell");
+    assert.equal(input.tag(), user.shell ? shell.some : shell.none);
     if (user.shell) assert.equal(input.text(), user.shell);
     assert.equal(input.word(), BigInt(user.uid));
     assert.equal(input.text(), user.username);
@@ -120,13 +122,14 @@ function identity(call) {
 
 function resources(call) {
     const limit = call("addressLimit");
-    if (limit.readUInt32LE() === 0) assert.deepEqual(limit, Buffer.alloc(24));
+    const tag = tags("process", "addressLimit");
+    if (limit.readUInt32LE() === tag.none) assert.deepEqual(limit.subarray(4), Buffer.alloc(20));
     else {
-        assert.equal(limit.readUInt32LE(), 1);
+        assert.equal(limit.readUInt32LE(), tag.some);
         assert(limit.readBigInt64LE(4) >= 0n);
     }
     const usage = call("resourceNumbers", [0], 0, 132);
-    assert.equal(usage.readUInt32LE(), 1);
+    assert.equal(usage.readUInt32LE(), tags("process", "resourceNumbers", null, "counters").some);
     assert(usage.readBigInt64LE(4) > 0n);
     assert(usage.readBigInt64LE(116) >= 0n && usage.readBigInt64LE(124) >= 0n);
     if (process.platform === "linux") {
