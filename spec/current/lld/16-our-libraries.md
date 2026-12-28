@@ -83,6 +83,18 @@ Reuse an existing operation first. Add the smallest typed binding only where Tso
 
 The libraries check must trace every contract, platform function and host function to a real use in those sources or a compiler request. Reject unused rows, including cycles with no caller. When the last use goes, remove the private operation, its suppliers and their dedicated cases together. Retain public behavior tests.
 
+**Who supplies a library operation.** Apply one rule at each reached call, including calls inside the five packages below. Write the operation in Tsonic wherever the language expresses it. Use the compiler's existing operation for language behavior. A private compiler binding is justified only for the part that needs the writer's own representation or execution protocol and cannot be expressed by an ordinary typed call. A system or machine operation with an independent typed contract belongs to the platform. A type argument, a performance goal or a previous native file alone establishes neither need.
+
+| Package | Tsonic source | Boundary when required |
+| --- | --- | --- |
+| JSON | Parse, validate, convert and write in the package. Use the ordinary text operations and preserve the specified positions in diagnostics. | The writer already implements text access. No JSON operation in the compiler. |
+| [Memory](target-access/30-memory.md) | Check `Plain`, extent and the caller's obligation to fill before use under the usual rules. | A private construction of an unfilled list or fixed array needs the writer's actual storage for the closed element and extent. Use that layout, including for zero length. No second container representation or promise of initialized values. |
+| [Pointers](target-access/30-memory.md) | Keep allocation policy, growth, initialized length, checked ranges and release with the allocator and containers. | The writer bridges a writable slice to its stable address and an address to a loan with the checked origin. Typed heap allocation, release, address arithmetic, raw transfer and block copy are machine operations. Keep the raw address distinct from its owner. Preserve every condition on lifetime, alignment and access. |
+| [SIMD](target-access/29-simd.md) | Own the vector and mask API, checks, lane order, inactive lanes, arithmetic semantics and reductions. Reuse the same types on the device. | Use ordinary array layout and numeric operations. Only exact machine vector primitives need platform bindings. Instruction selection in a writer creates no second vector API. |
+| [GPU](25-kernels.md) | Own shape checks, queue policy, resource ownership and algorithms. | The compiler checks and emits the selected kernel, its captures and the launch bridge. Discovery, actual device instructions, allocation, submission and transfers use the required device facilities. |
+
+Keep public packages ordinary. Resolve private calls by checked identity and closed signature as in [part 24](24-native-targets.md#runtime-providers). Never select an operation by a public spelling. Record the caller and required layout or protocol for each private compiler binding. Use one owner per operation. Preserve target availability, including refusal of raw pointers on JavaScript. A missing facility remains a gap. Handwritten native files require explicit core team approval.
+
 | Directory | Responsibility |
 | --- | --- |
 | `common/` | Algorithms for text, patterns, numbers, collections and sequences. One task implementation for Rust and Mojo. Own the single table of platform contracts here. Pin the four platform packages and import the selected operations directly. Generated compiler requests use part 24. |
