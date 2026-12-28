@@ -31,7 +31,54 @@ function ends(): void {
     }
     throw new Error("Cleanup after failure");
 }
+class Broken {
+    private readonly trace: Rc<Cell<string>>;
+    private readonly id: int32;
+
+    constructor(trace: Rc<Cell<string>>, id: int32) {
+        this.trace = trace.clone();
+        this.id = id;
+    }
+
+    @drop retire(this: mut<Broken>): void {
+        this.trace.value.set(this.trace.value.get() + `${this.id},`);
+        throw new Error("End");
+    }
+}
+
+function failedReplacement(): void {
+    const trace = new Rc<Cell<string>>(new Cell<string>(""));
+    let table = new Map<int32, Broken>();
+    table.set(1, new Broken(trace, 10));
+    table.set(2, new Broken(trace, 20));
+    try { table.set(1, new Broken(trace, 11)); }
+    catch { trace.value.set(trace.value.get() + "-1,"); }
+    try { table.clear(); }
+    catch { trace.value.set(trace.value.get() + "-2,"); }
+    try { table.clear(); }
+    catch { trace.value.set(trace.value.get() + "-3,"); }
+    trace.value.set(trace.value.get() + "99");
+    if (trace.value.get() !== "10,-1,20,11,-2,99") throw new Error("Replacement cleanup");
+}
+
+function gaps(): void {
+    let table = new Map<int32, int32>();
+    table.set(0, 0);
+    table.set(1, 42);
+    table.set(2, 0);
+    table.set(3, 7);
+    table.set(4, 0);
+    table.remove(0);
+    table.remove(2);
+    table.remove(4);
+    let trace = "";
+    for (const pair of table) trace += `${pair.key}=${pair.value},`;
+    if (trace !== "1=42,3=7,") throw new Error("Cursor through removed entries");
+}
+
 export function main(): void {
+    failedReplacement();
+    gaps();
     let m = new Map<string, uint32>();
     m.set("a", 1);
     m.set("b", 2);
