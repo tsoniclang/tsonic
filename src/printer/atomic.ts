@@ -1,5 +1,5 @@
 // LLD 5a. Save the operand as a parameter, including across failed narrow CAS attempts.
-import { AtomicAccess } from "../tree/expression.js";
+import { AtomicAccess, type Expression } from "../tree/expression.js";
 import { Assign } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 
@@ -29,7 +29,7 @@ export function atomicHelpers(lines: mut<string[]>, tree: Tree): void {
     for (const routine of tree.methods) {
         for (const node of routine.nodes) {
             if (!is<Assign>(node)) continue;
-            const value = node.value;
+            const value: borrow<Expression> = node.value;
             if (!is<AtomicAccess>(value)) continue;
             if (value.action === "FetchAdd" && seen.add(value.type.atomic)) fetchAdd(lines, value.type.atomic);
         }

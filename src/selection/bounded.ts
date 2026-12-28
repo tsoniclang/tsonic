@@ -96,7 +96,8 @@ function inputs(program: Program, layout: mut<Layout>, row: External, link: Supp
         let slot = new Transport(type, type, 0, type.keyword);
         slot.conversion = link.forms[i];
         if (i === 0 && link.instance) {
-            if (!input.content.read() || definition(program, layout, input.type) !== link.owner) return null;
+            const owner = definition(program, layout, input.type);
+            if (!input.content.read() || owner === null || owner !== link.owner) return null;
             const name = instanceName(program, layout, input.type, link.owner);
             if (name === null) return null;
             slot.native = name;
@@ -112,7 +113,8 @@ function inputs(program: Program, layout: mut<Layout>, row: External, link: Supp
 }
 
 export function providerAdapter(program: Program, layout: mut<Layout>, row: External, id: uint32, link: Supplier): Adapter | null {
-    if (link.id !== row.rules.id || link.access !== "method" || link.exclusive || link.omitted !== 0 ||
+    const signature = link.signature;
+    if (signature === null || link.id !== row.rules.id || link.access !== "method" || link.exclusive || link.omitted !== 0 ||
         link.fixed.count !== 0 || link.outputs.count !== 0) return null;
     const result = row.signature.result;
     const type = layout.select(program, result);
@@ -140,6 +142,6 @@ export function providerAdapter(program: Program, layout: mut<Layout>, row: Exte
     let adapter = new Adapter(id, name, output, row.rules.effects.mayFail, row.rules.effects.executionMayFail);
     adapter.access = link.instance ? "instance:method" : "method";
     const types = inputs(program, layout, row, link, adapter);
-    if (types === null || link.signature !== convention + "(" + types + "):" + returns) return null;
+    if (types === null || signature !== convention + "(" + types + "):" + returns) return null;
     return move(adapter);
 }

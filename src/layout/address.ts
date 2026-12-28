@@ -60,7 +60,7 @@ export class Addressed {
             const key = item.subject;
             if (item.reason !== "Type" || !is<Id<TypeRow>>(key) || !program.types.kind(key).same(kindAtomic)) continue;
             const payload = program.classLayout(program.types.argument(key, 0));
-            if (payload !== null && payload.form.runtime === "pointer.Pointer") {
+            if (payload !== null && (payload.form.runtime ?? "") === "pointer.Pointer") {
                 return new Refusal("CSHARP_LINK", "Atomic<Pointer<T>> requires one native word. A managed address in this program needs both its origin and its offset.", siteOf(program, item.origin));
             }
         }
