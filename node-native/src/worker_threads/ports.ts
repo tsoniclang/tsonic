@@ -119,7 +119,7 @@ export function onPortMessage(
         listener(payload(target), ports);
     }));
     portStart(handle);
-    return removal(ticket);
+    return removal(move(ticket));
 }
 
 export function onPortMessageError(
@@ -137,7 +137,7 @@ export function onPortClose(handle: MessagePortHandle, listener: owned<() => voi
         if (kind === 2) listener();
     }));
     portStart(handle);
-    return removal(ticket);
+    return removal(move(ticket));
 }
 
 export function createBroadcastChannel(name: string): BroadcastChannelHandle {
@@ -168,7 +168,7 @@ export function onChannelMessage(
         if (kind === 1) listener(payload(target));
     }));
     portStart(port);
-    return removal(ticket);
+    return removal(move(ticket));
 }
 
 export function onChannelMessageError(

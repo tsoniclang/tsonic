@@ -47,7 +47,7 @@ export function onSignalNative(signal: string, listener: owned<() => void>): ori
     try {
         const ticket = signalListener(number, move((n: int32): void => { listener(); }));
         if (source !== null) watch(move(source));
-        return removal(ticket);
+        return removal(move(ticket));
     } catch (error) {
         releaseSignal(number);
         throw move(error);

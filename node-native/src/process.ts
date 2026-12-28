@@ -119,17 +119,17 @@ export function onWarning(
     const ticket = warningListener(move((text: string, name: string, code: string | null, detail: string | null): void => {
         listener(new Error(text), name, code, detail);
     }));
-    return new EventSubscription(removal(ticket));
+    return new EventSubscription(removal(move(ticket)));
 }
 
 export function onExit(listener: owned<(code: int32) => void>): origins<EventSubscription, listener> {
     const ticket = endingListener(false, move(listener));
-    return new EventSubscription(removal(ticket));
+    return new EventSubscription(removal(move(ticket)));
 }
 
 export function onBeforeExit(listener: owned<(code: int32) => void>): origins<EventSubscription, listener> {
     const ticket = endingListener(true, move(listener));
-    return new EventSubscription(removal(ticket));
+    return new EventSubscription(removal(move(ticket)));
 }
 
 export function onUncaughtException(
@@ -138,7 +138,7 @@ export function onUncaughtException(
     const ticket = failureListener(false, move((text: string, name: string, code: string | null, detail: string | null): void => {
         listener(text, code ?? "");
     }));
-    return new EventSubscription(removal(ticket));
+    return new EventSubscription(removal(move(ticket)));
 }
 
 export function onUnhandledRejection(
@@ -147,7 +147,7 @@ export function onUnhandledRejection(
     const ticket = failureListener(true, move((text: string, name: string, code: string | null, detail: string | null): void => {
         listener(text);
     }));
-    return new EventSubscription(removal(ticket));
+    return new EventSubscription(removal(move(ticket)));
 }
 
 export function onSignal(

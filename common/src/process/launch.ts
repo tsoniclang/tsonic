@@ -169,9 +169,10 @@ function holds(child: NativeChild, index: int32): boolean {
 
 export async function outputReady(child: NativeChild, index: int32): Task<void> {
     if (!holds(child, index)) return;
-    try { await child.owner.value.io.ready(index); }
+    const pending = copy(child);
+    try { await pending.owner.value.io.ready(index); }
     catch (error) {
-        if (holds(child, index)) throw move(error);
+        if (holds(pending, index)) throw move(error);
     }
 }
 

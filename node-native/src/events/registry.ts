@@ -7,8 +7,7 @@ export { eventOwner } from "common:events/program";
 
 export function privateKey(): int64 { return eventOwner().privateKey(); }
 
-export function removal(ticket: Ticket): () => void {
-    const registration = copy(ticket);
+export function removal(registration: owned<Ticket>): () => void {
     return move((): void => {
         const number = registration.detach();
         if (number !== null) releaseSignal(number);
