@@ -157,9 +157,21 @@ Write these fields in order using shared JSON. The bootstrap uses `smol-toml`, t
 
 Shared part 14 §4 owns the declarations in libraries/bytes.ts and
 libraries/tool.ts. Keep native facts on each declaration and parameter.
-The command packager copies the text and translates paths. It needs
-only the native binding and its exported names to stage a seed module.
 The shared checker supplies all contract decisions through external(id).
+The seed needs an implementation for each selected host operation. Keep
+one inventory in scripts/command-package.mjs. Portable and backend
+platform rows identify the platform implementation. Assign bytes and
+tool explicitly by module identity. Preserve the same inventory for
+the ordinary command, the projected reader and the reader fixtures.
+
+In scripts/bootstrap.mjs use the installed JavaScript first build to
+collect, check and select the entry. Supply library operations through
+the installed library reader. For each remaining project operation use
+the checked module identity to look up its assigned host, and the
+checked operation to link its export. A missing host stops the build.
+No adjacent filename inference, scanning for declarations or exception
+in the JavaScript command is needed. Resolve paths from the physical
+output directory, including when staging through a symbolic link.
 
 Use the shared launcher's stageBackend for the Rust wrapper, including
 its executor and broker contract. Stage common, globals-native,
