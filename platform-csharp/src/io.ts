@@ -8,15 +8,15 @@ export declare function standard(fd: int32): Endpoint;
 type Resource = Socket | SafeFileHandle;
 
 export declare class Endpoint implements ImplicitlyCopyable {
-    constructor(resource: owned<Resource>);
     acquire(): Lease;
 }
 
 export declare class Lease {
-    file(): borrow<Resource, this>;
     descriptor(): int32;
 }
 
+export declare function adopt(resource: owned<Resource>): Endpoint;
+export declare function file(lease: Lease): borrow<Resource, lease>;
 export declare function close(port: Endpoint): void;
 
 export function acquire(port: Endpoint): Lease { return port.acquire(); }
@@ -24,13 +24,13 @@ export function descriptor(lease: Lease): int32 { return lease.descriptor(); }
 export function same(left: Endpoint, right: Endpoint): boolean { return left === right; }
 
 export function socket(lease: Lease): borrow<Socket, lease> {
-    const resource: borrow<Resource> = lease.file();
+    const resource: borrow<Resource> = file(lease);
     if (!is<Socket>(resource)) throw new Error("ENOTSOCK: Expected socket");
     return resource;
 }
 
-export function file(lease: Lease): borrow<SafeFileHandle, lease> {
-    const resource: borrow<Resource> = lease.file();
+export function handle(lease: Lease): borrow<SafeFileHandle, lease> {
+    const resource: borrow<Resource> = file(lease);
     if (!is<SafeFileHandle>(resource)) throw new Error("ESPIPE: Endpoint has no file position");
     return resource;
 }
@@ -39,10 +39,10 @@ export function read(port: Endpoint, data: mut<Slice<uint8>>, position: int64 | 
     if (data.count === 0) return 0;
     const lease = port.acquire();
     if (position !== null) {
-        if (position < 0 || !is<SafeFileHandle>(lease.file())) return readAt(lease.descriptor(), data, position);
-        return uint32(RandomAccess.Read(file(lease), data, position));
+        if (position < 0 || !is<SafeFileHandle>(file(lease))) return readAt(lease.descriptor(), data, position);
+        return uint32(RandomAccess.Read(handle(lease), data, position));
     }
-    if (is<SafeFileHandle>(lease.file())) return readSome(lease.descriptor(), data);
+    if (is<SafeFileHandle>(file(lease))) return readSome(lease.descriptor(), data);
     // The lease covers the synchronous call. Receive writes only the exclusive initialized slice.
     return uint32(unsafe(() => socket(lease).Receive(data, SocketFlags.None())));
 }
@@ -51,7 +51,7 @@ export function write(port: Endpoint, data: Slice<uint8>, position: int64 | null
     if (data.count === 0) return 0;
     const lease = port.acquire();
     if (position !== null) return writeAt(lease.descriptor(), data, position) ?? 0;
-    if (is<SafeFileHandle>(lease.file())) return writeSome(lease.descriptor(), data) ?? 0;
+    if (is<SafeFileHandle>(file(lease))) return writeSome(lease.descriptor(), data) ?? 0;
     // The lease covers the synchronous call. Send reads the slice without retaining it.
     return uint32(unsafe(() => socket(lease).Send(data, SocketFlags.None())));
 }

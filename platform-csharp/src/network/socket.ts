@@ -6,7 +6,7 @@ import { ExceptionDispatchInfo } from "System.Runtime.ExceptionServices";
 import { Address, Option, Packet } from "./types";
 import { addressOf, endpoint } from "./address";
 import { applyOption } from "./options";
-import { Endpoint, socket } from "../io";
+import { Endpoint, adopt, socket } from "../io";
 
 function familyOf(family: int32): AddressFamily {
     if (family === 4) return AddressFamily.InterNetwork();
@@ -18,7 +18,7 @@ function familyOf(family: int32): AddressFamily {
 function publish(value: Socket): Endpoint {
     try {
         value.Blocking(false);
-        return new Endpoint(value);
+        return adopt(value);
     } catch (error) {
         value.Dispose();
         throw move(error);
