@@ -1,3 +1,4 @@
+import { fromCode, toLowercase } from "../../text";
 import { fillRandom } from "../../random";
 import { parseIPv4, parseIPv6 } from "../ip";
 import { hexDigit } from "../../text/hex";
@@ -6,9 +7,9 @@ function nibbles(word: uint32): string {
     let result = "";
     let value = word;
     for (let i: uint32 = 0; i < 8; i += 1) {
-        const digit = string.fromCode(uint32(hexDigit(value & 15)));
+        const digit = fromCode(uint32(hexDigit(value & 15)));
         if (digit === null) throw new Error("EINVAL: Invalid hexadecimal digit");
-        result += digit.lower() + ".";
+        result += digit.toLowercase() + ".";
         value = value >> 4;
     }
     return result;
@@ -25,8 +26,8 @@ function reverse(text: string): string {
 }
 
 export function addWord(bytes: mut<uint8[]>, value: uint32): void {
-    bytes.add(uint8(value >> 8));
-    bytes.add(uint8(value & 255));
+    bytes.push(uint8(value >> 8));
+    bytes.push(uint8(value & 255));
 }
 
 // Escape delimiters and non-printable octets before comparing whole names.
@@ -39,7 +40,7 @@ export function labelText(label: Slice<uint8>): string {
             value += `\\${n / 100}${(n / 10) % 10}${n % 10}`;
         } else {
             if (n === 46 || n === 92) value += "\\";
-            const ch = string.fromCode(n);
+            const ch = fromCode(n);
             if (ch === null) throw new Error("EBADRESP: Invalid label");
             value += ch;
         }
@@ -49,24 +50,24 @@ export function labelText(label: Slice<uint8>): string {
 
 function appendName(bytes: mut<uint8[]>, name: string): string {
     if (name === ".") {
-        bytes.add(0);
+        bytes.push(0);
         return "";
     }
     const parts = name.split(".");
-    const first = bytes.count;
+    const first = bytes.len();
     let result = "";
-    for (let i: uint32 = 0; i < parts.count; i += 1) {
+    for (let i: uint32 = 0; i < parts.len(); i += 1) {
         const label = parts[i].toBytes();
-        if (label.count === 0 && i + 1 === parts.count && i !== 0) break;
-        if (label.count === 0 || label.count > 63 || bytes.count - first + label.count + 2 > 255) {
+        if (label.len() === 0 && i + 1 === parts.len() && i !== 0) break;
+        if (label.len() === 0 || label.len() > 63 || bytes.len() - first + label.len() + 2 > 255) {
             throw new Error("EBADNAME: Invalid DNS name");
         }
-        bytes.add(uint8(label.count));
-        for (const byte of label) bytes.add(byte);
+        bytes.push(uint8(label.len()));
+        for (const byte of label) bytes.push(byte);
         if (i !== 0) result += ".";
         result += labelText(label);
     }
-    bytes.add(0);
+    bytes.push(0);
     return result;
 }
 

@@ -1,5 +1,8 @@
-import { Copyable } from "lang:capabilities";
-import { Mutex, Atomic } from "lang:threads";
+import { Atomic } from "../atomic";
+import { Mutex } from "../mutex";
+import { Rc } from "../rc";
+import { Clone } from "lang:capabilities";
+
 import { Wake } from "../tasks/completion";
 import { Waiters } from "../streams/wait";
 import { start } from "../timers/wait";
@@ -26,32 +29,32 @@ class Queue {
     }
 }
 
-export class Turns implements Copyable {
-    private readonly queue: Shared<Mutex<Queue>>;
+export class Turns implements Clone {
+    private readonly queue: Rc<Mutex<Queue>>;
 
     constructor() {
-        this.queue = new Shared<Mutex<Queue>>(new Mutex<Queue>(new Queue()));
+        this.queue = new Rc<Mutex<Queue>>(new Mutex<Queue>(new Queue()));
     }
 
     idle(): boolean {
-        using guard = this.queue.value.lock();
+        let guard = this.queue.value.lock();
         return guard.value.active === null;
     }
 
     join(): uint64 {
-        using guard = this.queue.value.lock();
+        let guard = this.queue.value.lock();
         const id = guard.value.next;
         guard.value.next += 1;
         if (guard.value.active === null) guard.value.active = id;
-        else guard.value.items.add(new Ticket(id));
+        else guard.value.items.push(new Ticket(id));
         return id;
     }
 
     wait(id: uint64): Task<void> | null {
-        using guard = this.queue.value.lock();
+        let guard = this.queue.value.lock();
         if (guard.value.active !== null && guard.value.active === id) return null;
         let i: uint32 = 0;
-        while (i < guard.value.items.count) {
+        while (i < guard.value.items.len()) {
             if (guard.value.items[i].number === id) return guard.value.items[i].ready.next();
             i += 1;
         }
@@ -59,9 +62,9 @@ export class Turns implements Copyable {
     }
 
     private remove(id: uint64): Ticket | null {
-        using guard = this.queue.value.lock();
+        let guard = this.queue.value.lock();
         if (guard.value.active !== null && guard.value.active === id) {
-            if (guard.value.items.count === 0) guard.value.active = null;
+            if (guard.value.items.len() === 0) guard.value.active = null;
             else {
                 const next = guard.value.items.remove(0);
                 guard.value.active = next.number;
@@ -70,7 +73,7 @@ export class Turns implements Copyable {
             return null;
         }
         let i: uint32 = 0;
-        while (i < guard.value.items.count) {
+        while (i < guard.value.items.len()) {
             if (guard.value.items[i].number === id) {
                 guard.value.items.remove(i);
                 return null;
@@ -95,13 +98,13 @@ async function signal<T>(work: owned<Task<T>>, changed: owned<Wake>): Task<T[]> 
 }
 
 export function interruptible<T>(
-    work: owned<Task<T>>, abort: owned<Waiters>, closed: owned<Shared<Atomic<boolean>>>
+    work: owned<Task<T>>, abort: owned<Waiters>, closed: owned<Rc<Atomic<boolean>>>
 ): Task<T> {
     return cancellable<T>(move(work), move(abort), move(closed), "ABORT_ERR: Connection aborted");
 }
 
 export async function cancellable<T>(
-    work: owned<Task<T>>, abort: owned<Waiters>, closed: owned<Shared<Atomic<boolean>>>, message: string
+    work: owned<Task<T>>, abort: owned<Waiters>, closed: owned<Rc<Atomic<boolean>>>, message: string
 ): Task<T> {
     if (closed.value.load()) throw new Error(message);
     let delivery: T[];
@@ -118,14 +121,14 @@ export async function cancellable<T>(
 }
 
 // Both contenders finish on the same executor. No wait separates the test and publication.
-function publish(ready: Wake, winner: Shared<Atomic<uint32>>, index: uint32): void {
+function publish(ready: Wake, winner: Rc<Atomic<uint32>>, index: uint32): void {
     if (winner.value.load() !== 0) return;
     winner.value.store(index);
     ready.wake();
 }
 
 async function finish<T>(
-    work: owned<Task<T>>, ready: owned<Wake>, winner: owned<Shared<Atomic<uint32>>>
+    work: owned<Task<T>>, ready: owned<Wake>, winner: owned<Rc<Atomic<uint32>>>
 ): Task<T[]> {
     try {
         return [await move(work)];
@@ -134,7 +137,7 @@ async function finish<T>(
     }
 }
 
-async function expire(milliseconds: uint32, ready: owned<Wake>, winner: owned<Shared<Atomic<uint32>>>): Task<void> {
+async function expire(milliseconds: uint32, ready: owned<Wake>, winner: owned<Rc<Atomic<uint32>>>): Task<void> {
     try {
         await start(milliseconds, true);
     } finally {
@@ -151,10 +154,10 @@ export async function deadline<T>(work: owned<Task<T>>, milliseconds: uint32): T
     let delivery: T[];
     {
         const ready = new Wake();
-        const winner = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
+        const winner = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
         const wait = ready.wait();
-        const result = finish<T>(move(work), copy(ready), copy(winner));
-        const alarm = expire(milliseconds, move(ready), copy(winner));
+        const result = finish<T>(move(work), ready.clone(), winner.clone());
+        const alarm = expire(milliseconds, move(ready), winner.clone());
         await move(wait);
         if (winner.value.load() === 2) {
             await move(alarm);

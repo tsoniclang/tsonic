@@ -1,4 +1,5 @@
-import { ImplicitlyCopyable } from "lang:capabilities";
+import { byteCount, end as textEnd, fromBytes, isEmpty, start as textStart, toLowercase } from "../text";
+import { Copy } from "lang:capabilities";
 
 // Syntax shared by HTTP messages and the names and trimming of Fetch fields.
 import { hexValue } from "../text/hex";
@@ -7,19 +8,19 @@ import { token } from "./token";
 export { token } from "./token";
 
 export function trimOWS(value: string): string {
-    let start = value.start;
-    while ((start.code ?? 0) === 32 || (start.code ?? 0) === 9) start = start.next() ?? value.end;
-    let end = value.end;
+    let start = value.textStart();
+    while ((start.code() ?? 0) === 32 || (start.code() ?? 0) === 9) start = start.next() ?? value.textEnd();
+    let end = value.textEnd();
     while (start !== end) {
         const previous = end.previous() ?? start;
-        if ((previous.code ?? 0) !== 32 && (previous.code ?? 0) !== 9) break;
+        if ((previous.code() ?? 0) !== 32 && (previous.code() ?? 0) !== 9) break;
         end = previous;
     }
     return value.slice(start, end);
 }
 
 function checkToken(text: string): void {
-    if (text.isEmpty) throw new Error("HPE_INVALID_HEADER_TOKEN: Empty token");
+    if (text.isEmpty()) throw new Error("HPE_INVALID_HEADER_TOKEN: Empty token");
     for (const code of text) {
         if (!token(code.code)) throw new Error("HPE_INVALID_HEADER_TOKEN: Invalid token");
     }
@@ -33,7 +34,7 @@ function checkText(text: string): void {
     }
 }
 
-export class Header implements ImplicitlyCopyable {
+export class Header implements Copy {
     readonly name: string;
     readonly value: string;
 
@@ -46,7 +47,7 @@ export class Header implements ImplicitlyCopyable {
 }
 
 export function checkTrailer(name: string): void {
-    const key = name.lower();
+    const key = name.toLowercase();
     if (key === "transfer-encoding" || key === "content-length" || key === "connection"
         || key === "trailer" || key === "host" || key === "upgrade") {
         throw new Error("HPE_INVALID_HEADER_TOKEN: Invalid trailer");
@@ -67,7 +68,7 @@ function verifyVersion(version: string): void {
 
 function checkRequest(method: string, target: string, version: string): void {
     checkToken(method);
-    if (target.isEmpty) throw new Error("HPE_INVALID_URL: Empty target");
+    if (target.isEmpty()) throw new Error("HPE_INVALID_URL: Empty target");
     for (const code of target) {
         if (code.code <= 32 || code.code >= 127) throw new Error("HPE_INVALID_URL: Invalid target");
     }
@@ -91,7 +92,7 @@ export function statusLine(status: uint32, reason: string, version: string): str
 }
 
 function statusCode(value: string): uint32 {
-    if (value.byteCount !== 3) throw new Error("HPE_INVALID_STATUS: Expected three digits");
+    if (value.byteCount() !== 3) throw new Error("HPE_INVALID_STATUS: Expected three digits");
     let result: uint32 = 0;
     for (const c of value) {
         if (c.code < 48 || c.code > 57) throw new Error("HPE_INVALID_STATUS: Expected three digits");
@@ -112,12 +113,12 @@ export class Head {
     constructor(line: string, response: boolean, fields: owned<Header[]>) {
         const a = line.find(" ");
         if (a === null) throw new Error("HPE_INVALID_CONSTANT: Incomplete start line");
-        const first = line.slice(line.start, a);
-        const tail = line.slice(a.next() ?? line.end);
+        const first = line.slice(line.textStart(), a);
+        const tail = line.slice(a.next() ?? line.textEnd());
         const b = tail.find(" ");
         if (!response && b === null) throw new Error("HPE_INVALID_CONSTANT: Incomplete start line");
-        const second = b === null ? tail : tail.slice(tail.start, b);
-        const last = b === null ? "" : tail.slice(b.next() ?? tail.end);
+        const second = b === null ? tail : tail.slice(tail.textStart(), b);
+        const last = b === null ? "" : tail.slice(b.next() ?? tail.textEnd());
         this.method = response ? "" : first;
         this.target = response ? "" : second;
         this.version = response ? first : last;
@@ -138,7 +139,7 @@ function extend(current: uint64, digit: uint64, base: uint64): uint64 {
 }
 
 function contentLength(text: string): uint64 {
-    if (text.isEmpty) throw new Error("HPE_INVALID_CONTENT_LENGTH: Empty length");
+    if (text.isEmpty()) throw new Error("HPE_INVALID_CONTENT_LENGTH: Empty length");
     let length: uint64 = 0;
     for (const code of text) {
         if (code.code < 48 || code.code > 57) throw new Error("HPE_INVALID_CONTENT_LENGTH: Invalid length");
@@ -157,7 +158,7 @@ class Parameters {
         this.at = 0;
     }
 
-    here(): uint8 { return this.at === this.bytes.count ? 0 : this.bytes[this.at]; }
+    here(): uint8 { return this.at === this.bytes.len() ? 0 : this.bytes[this.at]; }
 
     spaces(this: mut<Parameters>): void {
         while (this.here() === 32 || this.here() === 9) this.at += 1;
@@ -167,7 +168,7 @@ class Parameters {
         const start = this.at;
         while (token(uint32(this.here()))) this.at += 1;
         if (this.at === start) throw new Error("HPE_INVALID_HEADER_TOKEN: Expected token");
-        return string.fromBytes(this.bytes.slice(start, this.at)) ?? "";
+        return fromBytes(this.bytes.slice(start, this.at)) ?? "";
     }
 
     value(this: mut<Parameters>): void {
@@ -246,7 +247,7 @@ export class Format {
         this.connection = false;
         this.keepAlive = false;
         for (const header of fields) {
-            const name = header.name.lower();
+            const name = header.name.toLowercase();
             if (name === "content-length") {
                 if (this.length !== null) throw new Error("HPE_UNEXPECTED_CONTENT_LENGTH: Duplicate length");
                 this.length = contentLength(header.value);
@@ -260,7 +261,7 @@ export class Format {
             else if (name === "keep-alive") this.keepAlive = true;
             else if (name === "connection") {
                 this.connection = true;
-                for (const part of header.value.lower().split(",")) {
+                for (const part of header.value.toLowercase().split(",")) {
                     const item = trimOWS(part);
                     if (item === "keep-alive") this.keep = true;
                     if (item === "upgrade") this.upgrade = true;
@@ -279,7 +280,7 @@ export class Format {
         while (true) {
             if (this.chunked) throw new Error("HPE_INVALID_TRANSFER_ENCODING: Coding after chunked");
             cursor.spaces();
-            this.chunked = cursor.word().lower() === "chunked";
+            this.chunked = cursor.word().toLowercase() === "chunked";
             cursor.spaces();
             if (this.chunked && cursor.here() === 59) {
                 throw new Error("HPE_INVALID_TRANSFER_ENCODING: Parameter on chunked");

@@ -1,3 +1,6 @@
+import { Map, Set } from "../../collections";
+import { replace } from "../../ownership";
+import { isEmpty, toLowercase } from "../../text";
 import { Reader, malformed } from "./reader";
 import { Question } from "./question";
 import { IPv6Address, formatIPv6 } from "../ip";
@@ -25,7 +28,7 @@ function resource(input: mut<Reader>, kind: uint32, ttl: uint32): AnyRecord | nu
     if (kind === 16) {
         if (input.remaining() === 0) throw malformed();
         let entries: string[] = [];
-        while (input.remaining() > 0) entries.add(input.chunk());
+        while (input.remaining() > 0) entries.push(input.chunk());
         return new AnyTxtRecord(entries);
     }
     if (kind === 6) {
@@ -47,7 +50,7 @@ function resource(input: mut<Reader>, kind: uint32, ttl: uint32): AnyRecord | nu
     if (kind === 257) {
         const flags = input.byte();
         const tag = input.chunk();
-        if (tag.isEmpty) throw malformed();
+        if (tag.isEmpty()) throw malformed();
         const count = input.remaining();
         return new AnyCaaRecord(flags, tag, input.text(count));
     }
@@ -68,7 +71,7 @@ class Row {
 }
 
 function answer(input: mut<Reader>): Row | null {
-    const owner = input.name().lower();
+    const owner = input.name().toLowercase();
     const kind = input.word();
     const family = input.word();
     const ttl = input.number();
@@ -88,17 +91,17 @@ function aliases(rows: Row[], name: string): Set<string> {
     let links = new Map<string, string>();
     for (const row of rows) {
         if (is<AnyCnameRecord>(row.value)) {
-            const target = row.value.value.lower();
-            if (links.has(row.owner) && links[row.owner] !== target) throw malformed();
+            const target = row.value.value.toLowercase();
+            if (links.containsKey(row.owner) && links[row.owner] !== target) throw malformed();
             links.set(row.owner, target);
         }
     }
     let allowed = new Set<string>();
-    let current = name.lower();
+    let current = name.toLowercase();
     while (true) {
-        if (allowed.has(current)) throw malformed();
-        allowed.add(current);
-        if (!links.has(current)) break;
+        if (allowed.contains(current)) throw malformed();
+        allowed.insert(current);
+        if (!links.containsKey(current)) break;
         current = links[current];
     }
     return move(allowed);
@@ -107,11 +110,11 @@ function aliases(rows: Row[], name: string): Set<string> {
 function select(rows: owned<Row[]>, question: Question): AnyRecord[] {
     const allowed = aliases(rows, question.name);
     let answers: AnyRecord[] = [];
-    for (let i: uint32 = 0; i < rows.count; i += 1) {
-        if (!allowed.has(rows[i].owner)) continue;
+    for (let i: uint32 = 0; i < rows.len(); i += 1) {
+        if (!allowed.contains(rows[i].owner)) continue;
         if (question.kind !== 255 && rows[i].kind !== question.kind) continue;
         const value = replace(rows[i].value, null);
-        if (value !== null) answers.add(move(value));
+        if (value !== null) answers.push(move(value));
     }
     return move(answers);
 }
@@ -134,26 +137,26 @@ export class Response {
         if (this.status === 4) throw new Error("ENOTIMP: DNS operation unsupported");
         if (this.status === 5) throw new Error("EREFUSED: DNS query refused");
         if (this.status !== 0 || this.truncated) throw malformed();
-        if (this.answers.count === 0) throw new Error("ENODATA: No records in DNS answer");
+        if (this.answers.len() === 0) throw new Error("ENODATA: No records in DNS answer");
         return replace(this.answers, []);
     }
 }
 
 export function decode(bytes: Slice<uint8>, question: Question): Response | null {
-    if (bytes.count < 12) return null;
+    if (bytes.len() < 12) return null;
     let input = new Reader(bytes);
     if (input.word() !== question.id) return null;
     const flags = input.word();
     if ((flags & 0xf800) !== 0x8000 || input.word() !== 1) return null;
     const count = input.word();
     const other = input.word() + input.word();
-    if (input.name().lower() !== question.name.lower()) return null;
+    if (input.name().toLowercase() !== question.name.toLowercase()) return null;
     if (input.word() !== question.kind || input.word() !== 1) return null;
     if ((flags & 0x0200) !== 0) return new Response(true, 0, []);
     let rows: Row[] = [];
     for (let i: uint32 = 0; i < count; i += 1) {
         const row = answer(input);
-        if (row !== null) rows.add(move(row));
+        if (row !== null) rows.push(move(row));
     }
     for (let i: uint32 = 0; i < other; i += 1) {
         input.name();

@@ -145,7 +145,7 @@ export class AnyTxtRecord {
         this.type = "TXT";
         let items: string[] = [];
         for (const item of entries) {
-            items.add(item);
+            items.push(item);
         }
         this.entries = move(items);
     }

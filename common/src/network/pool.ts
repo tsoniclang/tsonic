@@ -1,8 +1,12 @@
-import { Copyable } from "lang:capabilities";
+import { Mutex } from "../mutex";
+import { replace } from "../ownership";
+import { Rc, Weak } from "../rc";
+import { executor, slot } from "../threads";
+import { Clone } from "lang:capabilities";
 import { drop } from "lang:classes";
-import { Mutex } from "lang:threads";
+
 import { now } from "platform:clock";
-import { slot, executor } from "platform:loop";
+
 import { start } from "../timers/wait";
 import { Port, closeSocket, retireSocket, socketIdle } from "./socket";
 import { Connection } from "./connection";
@@ -47,15 +51,15 @@ class Entries {
 
     expire(this: mut<Entries>, time: int64, retired: mut<Entry[]>): void {
         if (this.lifetime === 0) return;
-        while (this.items.count !== 0 && time - this.items[0].since >= this.lifetime) {
-            retired.add(this.items.remove(0));
+        while (this.items.len() !== 0 && time - this.items[0].since >= this.lifetime) {
+            retired.push(this.items.remove(0));
         }
     }
 
     take(this: mut<Entries>, key: string): Entry | null {
         let index: uint32 = 0;
-        while (index < this.items.count) {
-            const at = this.newest ? this.items.count - 1 - index : index;
+        while (index < this.items.len()) {
+            const at = this.newest ? this.items.len() - 1 - index : index;
             if (this.items[at].key === key) return this.items.remove(at);
             index += 1;
         }
@@ -64,7 +68,7 @@ class Entries {
 
     admit(this: mut<Entries>, key: string, retired: mut<Entry[]>): boolean {
         if (this.per === 0 || this.total === 0) return false;
-        let index = this.items.count;
+        let index = this.items.len();
         let count: uint32 = 0;
         while (index > 0) {
             index -= 1;
@@ -72,27 +76,27 @@ class Entries {
             count += 1;
             if (count === this.per) {
                 if (!this.evict) return false;
-                retired.add(this.items.remove(index));
+                retired.push(this.items.remove(index));
                 break;
             }
         }
-        if (this.items.count < this.total) return true;
+        if (this.items.len() < this.total) return true;
         if (!this.evict) return false;
-        retired.add(this.items.remove(0));
+        retired.push(this.items.remove(0));
         return true;
     }
 }
 
-type Owner = Shared<Mutex<Entries>>;
+type Owner = Rc<Mutex<Entries>>;
 
 function next(owner: Weak<Mutex<Entries>>): uint32 | null {
     const live = owner.upgrade();
     if (live === null) return null;
     const time = now(false);
     let retired: Entry[] = [];
-    using guard = live.value.lock();
+    let guard = live.value.lock();
     guard.value.expire(time, retired);
-    if (guard.value.items.count === 0) {
+    if (guard.value.items.len() === 0) {
         guard.value.armed = false;
         return null;
     }
@@ -102,7 +106,7 @@ function next(owner: Weak<Mutex<Entries>>): uint32 | null {
 
 function discard(owner: Owner, failed: boolean): void {
     let retired: Entry[] = [];
-    using guard = owner.value.lock();
+    let guard = owner.value.lock();
     if (failed) guard.value.armed = false;
     retired = replace(guard.value.items, []);
 }
@@ -121,18 +125,18 @@ async function expire(owner: owned<Weak<Mutex<Entries>>>): Task<void> {
     }
 }
 
-export class Pool implements Copyable {
+export class Pool implements Clone {
     private readonly owner: Owner;
 
     constructor(per: uint32, total: uint32, timeout: uint32, newest: boolean, evict: boolean) {
         const entries = new Entries(per, total, timeout, newest, evict);
-        this.owner = new Shared<Mutex<Entries>>(new Mutex<Entries>(move(entries)));
+        this.owner = new Rc<Mutex<Entries>>(new Mutex<Entries>(move(entries)));
     }
 
     take(key: string): Entry | null {
         const time = now(false);
         let retired: Entry[] = [];
-        using guard = this.owner.value.lock();
+        let guard = this.owner.value.lock();
         guard.value.expire(time, retired);
         return guard.value.take(key);
     }
@@ -143,27 +147,27 @@ export class Pool implements Copyable {
         let retired: Entry[] = [];
         try {
             const time = now(false);
-            using guard = this.owner.value.lock();
+            let guard = this.owner.value.lock();
             guard.value.expire(time, retired);
             if (!guard.value.admit(key, retired)) return;
-            guard.value.items.add(new Entry(key, time, socket));
+            guard.value.items.push(new Entry(key, time, socket));
             stored = true;
             arm = guard.value.lifetime !== 0 && !guard.value.armed;
             if (arm) guard.value.armed = true;
         } finally {
             if (!stored) closeSocket(socket);
         }
-        if (arm) expire(this.owner.weak());
+        if (arm) expire(this.owner.downgrade());
     }
 
     clear(): void { discard(this.owner, false); }
 
     reserve(active: uint32): void {
         let retired: Entry[] = [];
-        using guard = this.owner.value.lock();
+        let guard = this.owner.value.lock();
         const limit = guard.value.total;
         const free: uint32 = active >= limit ? 0 : limit - active;
-        while (guard.value.items.count > free) retired.add(guard.value.items.remove(0));
+        while (guard.value.items.len() > free) retired.push(guard.value.items.remove(0));
     }
 }
 
@@ -193,5 +197,5 @@ class Fetch {
 }
 
 export function fetchPool(): Pool {
-    return copy(slot<Fetch>(executor, () => new Fetch()).value.pool);
+    return slot<Fetch>(executor, () => new Fetch()).value.pool.clone();
 }

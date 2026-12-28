@@ -1,5 +1,7 @@
-import { Mutex } from "lang:threads";
-import { slot, executor } from "platform:loop";
+import { Mutex } from "../mutex";
+import { replace } from "../ownership";
+import { Rc } from "../rc";
+import { executor, slot } from "../threads";
 import { Waiters } from "../streams/wait";
 import { Pool, checkout, store, makeRoom, clearIdle } from "./pool";
 import { Connection } from "./connection";
@@ -28,15 +30,15 @@ class Registry {
     }
 
     find(id: uint64): uint32 {
-        for (let i: uint32 = 0; i < this.entries.count; i += 1) {
+        for (let i: uint32 = 0; i < this.entries.len(); i += 1) {
             if (this.entries[i].id === id) return i;
         }
-        return this.entries.count;
+        return this.entries.len();
     }
 
     full(key: string, per: uint32, total: uint32): boolean {
-        if (this.entries.count >= total) return true;
-        if (this.entries.count < per) return false;
+        if (this.entries.len() >= total) return true;
+        if (this.entries.len() < per) return false;
         let count: uint32 = 0;
         for (const entry of this.entries) {
             if (entry.key === key) count += 1;
@@ -76,13 +78,13 @@ export class Manager {
     }
 
     reserve(key: string): Reservation | null {
-        using guard = this.active.lock();
+        let guard = this.active.lock();
         if (guard.value.full(key, this.limit, this.total)) return null;
         const id = guard.value.next;
         if (id === 0) throw new Error("ERR_OUT_OF_RANGE: Agent reservation limit reached");
         guard.value.next += 1;
-        guard.value.entries.add(new Active(id, key));
-        return new Reservation(id, guard.value.entries.count);
+        guard.value.entries.push(new Active(id, key));
+        return new Reservation(id, guard.value.entries.len());
     }
 
     checkout(key: string, count: uint32): Connection | null {
@@ -92,23 +94,23 @@ export class Manager {
     }
 
     attach(id: uint64, wire: Connection): boolean {
-        using guard = this.active.lock();
+        let guard = this.active.lock();
         const i = guard.value.find(id);
-        if (i === guard.value.entries.count) return false;
-        guard.value.entries[i].wire = copy(wire);
+        if (i === guard.value.entries.len()) return false;
+        guard.value.entries[i].wire = wire.clone();
         return true;
     }
 
     private remove(id: uint64): Active | null {
-        using guard = this.active.lock();
+        let guard = this.active.lock();
         const i = guard.value.find(id);
-        if (i === guard.value.entries.count) return null;
+        if (i === guard.value.entries.len()) return null;
         return guard.value.entries.remove(i);
     }
 
     private count(): uint32 {
-        using guard = this.active.lock();
-        return guard.value.entries.count;
+        let guard = this.active.lock();
+        return guard.value.entries.len();
     }
 
     leave(id: uint64, reuse: boolean, upgrade: boolean): void {
@@ -125,7 +127,7 @@ export class Manager {
     }
 
     private drain(): Active[] {
-        using guard = this.active.lock();
+        let guard = this.active.lock();
         return replace(guard.value.entries, []);
     }
 
@@ -144,6 +146,6 @@ export class Manager {
     }
 }
 
-export function defaultManager(): Shared<Manager> {
+export function defaultManager(): Rc<Manager> {
     return slot<Manager>(executor, () => new Manager(true, 1000, unlimited, unlimited, 256, 5000, true));
 }

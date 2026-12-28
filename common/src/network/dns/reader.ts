@@ -1,3 +1,4 @@
+import { fromBytes, isEmpty } from "../../text";
 import { Utf8State, decodeUtf8, finishUtf8 } from "../../text/utf8";
 import { labelText } from "./question";
 
@@ -10,7 +11,7 @@ export class Reader {
 
     constructor(bytes: Slice<uint8>) {
         this.at = 0;
-        this.end = bytes.count;
+        this.end = bytes.len();
         this.bytes = bytes;
     }
 
@@ -23,7 +24,7 @@ export class Reader {
 
     finish(this: mut<Reader>): void {
         if (this.remaining() !== 0) throw malformed();
-        this.end = this.bytes.count;
+        this.end = this.bytes.len();
     }
 
     skip(this: mut<Reader>, count: uint32): void {
@@ -55,7 +56,7 @@ export class Reader {
         let out: uint8[] = [];
         decodeUtf8(state, this.bytes.slice(first, this.at), false, out);
         finishUtf8(state, false, out);
-        const value = string.fromBytes(out);
+        const value = fromBytes(out);
         if (value === null) throw malformed();
         return value;
     }
@@ -68,7 +69,7 @@ export class Reader {
     rest(this: mut<Reader>): uint8[] {
         let result: uint8[] = [];
         while (this.at < this.end) {
-            result.add(this.bytes[this.at]);
+            result.push(this.bytes[this.at]);
             this.at += 1;
         }
         return move(result);
@@ -101,7 +102,7 @@ export class Reader {
             if (length > 63 || length > bound - cursor) throw malformed();
             size += length + 1;
             if (size > 255) throw malformed();
-            if (!text.isEmpty) text += ".";
+            if (!text.isEmpty()) text += ".";
             text += labelText(this.bytes.slice(cursor, cursor + length));
             cursor += length;
         }

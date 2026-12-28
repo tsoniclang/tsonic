@@ -1,6 +1,10 @@
-import { Copyable } from "lang:capabilities";
+import { Atomic } from "../atomic";
+import { Mutex } from "../mutex";
+import { replace } from "../ownership";
+import { Rc } from "../rc";
+import { Clone } from "lang:capabilities";
 import { drop } from "lang:classes";
-import { Mutex, Atomic } from "lang:threads";
+
 import { Address, lookup } from "./address";
 import {
     Port, connectTo, openSocket, socketIdle, closeSocket, retireSocket, bindSocket, endWriting, discard, readFrom, writeTo
@@ -31,16 +35,16 @@ class Link {
 class Channel {
     readonly state: Mutex<Link>;
     readonly changed: Waiters;
-    readonly closed: Shared<Atomic<boolean>>;
-    readonly retired: Shared<Atomic<boolean>>;
+    readonly closed: Rc<Atomic<boolean>>;
+    readonly retired: Rc<Atomic<boolean>>;
     readonly reader: Turns;
     readonly writer: Turns;
 
     constructor() {
         this.state = new Mutex<Link>(new Link());
         this.changed = new Waiters();
-        this.closed = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-        this.retired = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
+        this.closed = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
+        this.retired = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
         this.reader = new Turns();
         this.writer = new Turns();
     }
@@ -50,36 +54,36 @@ class Channel {
     }
 
     start(): void {
-        using guard = this.state.lock();
+        let guard = this.state.lock();
         this.check();
         if (guard.value.opening) throw new Error("ERR_SOCKET_ALREADY_BOUND: Connection already started");
         guard.value.opening = true;
     }
 
     attach(socket: Port): void {
-        using guard = this.state.lock();
+        let guard = this.state.lock();
         this.check();
         guard.value.socket = socket;
     }
 
     ready(): void {
-        using guard = this.state.lock();
+        let guard = this.state.lock();
         this.check();
         guard.value.ready = true;
     }
 
     connected(): boolean {
-        using guard = this.state.lock();
+        let guard = this.state.lock();
         return guard.value.ready;
     }
 
     received(count: uint32): void {
-        using guard = this.state.lock();
+        let guard = this.state.lock();
         guard.value.received += uint64(count);
     }
 
     transport(): Port {
-        using guard = this.state.lock();
+        let guard = this.state.lock();
         this.check();
         const socket = guard.value.socket;
         if (!guard.value.ready || socket === null) throw new Error("ENOTCONN: Connection is not ready");
@@ -93,7 +97,7 @@ class Channel {
     }
 
     forget(socket: Port): boolean {
-        using guard = this.state.lock();
+        let guard = this.state.lock();
         if (!socket.matches(guard.value.socket)) return false;
         guard.value.socket = null;
         return true;
@@ -102,7 +106,7 @@ class Channel {
     release(): Port | null {
         let socket: Port | null = null;
         {
-            using guard = this.state.lock();
+            let guard = this.state.lock();
             if (this.closed.value.load()) return null;
             this.closed.value.store(true);
             guard.value.ready = false;
@@ -129,7 +133,7 @@ class Channel {
 }
 
 async function attempt(
-    channel: owned<Shared<Channel>>, address: Address, limit: uint32 | null, local: Address | null
+    channel: owned<Rc<Channel>>, address: Address, limit: uint32 | null, local: Address | null
 ): Task<Port | null> {
     const socket = openSocket(address.family, false);
     let connected = false;
@@ -149,22 +153,22 @@ async function attempt(
 }
 
 async function open(
-    channel: owned<Shared<Channel>>, found: owned<Task<Address[]>>,
+    channel: owned<Rc<Channel>>, found: owned<Task<Address[]>>,
     limit: uint32, local: Address | null
 ): Task<void> {
     channel.value.start();
     let ready = false;
     try {
-        const addresses = await interruptible<Address[]>(move(found), copy(channel.value.changed), copy(channel.value.closed));
+        const addresses = await interruptible<Address[]>(move(found), channel.value.changed.clone(), channel.value.closed.clone());
         let index: uint32 = 0;
-        while (index < addresses.count) {
+        while (index < addresses.len()) {
             channel.value.check();
             const address = addresses[index];
             index += 1;
-            const last = index === addresses.count;
+            const last = index === addresses.len();
             let socket: Port | null = null;
             try {
-                socket = await attempt(copy(channel), address, last ? null : limit, local);
+                socket = await attempt(channel.clone(), address, last ? null : limit, local);
             } catch (error) {
                 if (last) throw move(error);
                 continue;
@@ -180,7 +184,7 @@ async function open(
     }
 }
 
-async function accept(channel: owned<Shared<Channel>>, socket: Port): Task<void> {
+async function accept(channel: owned<Rc<Channel>>, socket: Port): Task<void> {
     channel.value.start();
     let ready = false;
     try {
@@ -192,24 +196,24 @@ async function accept(channel: owned<Shared<Channel>>, socket: Port): Task<void>
     }
 }
 
-async function read(channel: owned<Shared<Channel>>, count: uint32): Task<uint8[] | null> {
+async function read(channel: owned<Rc<Channel>>, count: uint32): Task<uint8[] | null> {
     const ticket = channel.value.reader.join();
     try {
         const wait = channel.value.reader.wait(ticket);
         if (wait !== null) await move(wait);
         const socket = channel.value.transport();
         const data = await readFrom(socket, count);
-        if (data !== null) channel.value.received(data.count);
+        if (data !== null) channel.value.received(data.len());
         return move(data);
     } finally {
         channel.value.reader.leave(ticket);
     }
 }
 
-async function write(channel: owned<Shared<Channel>>, bytes: owned<uint8[]>, keepInput: boolean): Task<void> {
+async function write(channel: owned<Rc<Channel>>, bytes: owned<uint8[]>, keepInput: boolean): Task<void> {
     {
-        using guard = channel.value.state.lock();
-        guard.value.written += uint64(bytes.count);
+        let guard = channel.value.state.lock();
+        guard.value.written += uint64(bytes.len());
     }
     const ticket = channel.value.writer.join();
     let started = false;
@@ -231,12 +235,12 @@ async function write(channel: owned<Shared<Channel>>, bytes: owned<uint8[]>, kee
     }
 }
 
-function shutdown(channel: Shared<Channel>): void {
+function shutdown(channel: Rc<Channel>): void {
     endWriting(channel.value.transport());
     channel.value.retired.value.store(true);
 }
 
-async function end(channel: owned<Shared<Channel>>): Task<void> {
+async function end(channel: owned<Rc<Channel>>): Task<void> {
     const ticket = channel.value.writer.join();
     let done = false;
     try {
@@ -250,7 +254,7 @@ async function end(channel: owned<Shared<Channel>>): Task<void> {
     }
 }
 
-async function drain(channel: owned<Shared<Channel>>): Task<void> {
+async function drain(channel: owned<Rc<Channel>>): Task<void> {
     const socket = channel.value.transport();
     if (!channel.value.retired.value.load()) shutdown(channel);
     const ticket = channel.value.reader.join();
@@ -263,24 +267,24 @@ async function drain(channel: owned<Shared<Channel>>): Task<void> {
     }
 }
 
-async function close(channel: owned<Shared<Channel>>): Task<void> {
+async function close(channel: owned<Rc<Channel>>): Task<void> {
     if (channel.value.closed.value.load()) return;
     const ticket = channel.value.writer.join();
     try {
         const wait = channel.value.writer.wait(ticket);
         if (wait !== null) await move(wait);
         if (channel.value.closed.value.load()) return;
-        if (channel.value.connected()) await within(drain(copy(channel)), closeLimit);
+        if (channel.value.connected()) await within(drain(channel.clone()), closeLimit);
     } finally {
         channel.value.writer.leave(ticket);
         channel.value.abort();
     }
 }
 
-export class Connection implements Copyable {
-    private readonly channel: Shared<Channel>;
+export class Connection implements Clone {
+    private readonly channel: Rc<Channel>;
 
-    constructor() { this.channel = new Shared<Channel>(new Channel()); }
+    constructor() { this.channel = new Rc<Channel>(new Channel()); }
 
     connect(host: string, port: uint16): Task<void> {
         return this.connect(lookup(host, port, 0, false, 0), defaultAttemptLimit);
@@ -293,20 +297,20 @@ export class Connection implements Copyable {
     connect(
         found: owned<Task<Address[]>>, limit: uint32, local: Address | null
     ): Task<void> {
-        return open(copy(this.channel), move(found), limit, local);
+        return open(this.channel.clone(), move(found), limit, local);
     }
 
     accept(socket: Port): Task<void> {
-        return accept(copy(this.channel), socket);
+        return accept(this.channel.clone(), socket);
     }
 
     bytesRead(): uint64 {
-        using guard = this.channel.value.state.lock();
+        let guard = this.channel.value.state.lock();
         return guard.value.received;
     }
 
     bytesWritten(): uint64 {
-        using guard = this.channel.value.state.lock();
+        let guard = this.channel.value.state.lock();
         return guard.value.written;
     }
 
@@ -330,12 +334,12 @@ export class Connection implements Copyable {
 
     socket(): Port { return this.channel.value.transport(); }
 
-    read(count: uint32): Task<uint8[] | null> { return read(copy(this.channel), count); }
-    write(data: owned<uint8[]>): Task<void> { return write(copy(this.channel), move(data), false); }
-    upload(data: owned<uint8[]>): Task<void> { return write(copy(this.channel), move(data), true); }
+    read(count: uint32): Task<uint8[] | null> { return read(this.channel.clone(), count); }
+    write(data: owned<uint8[]>): Task<void> { return write(this.channel.clone(), move(data), false); }
+    upload(data: owned<uint8[]>): Task<void> { return write(this.channel.clone(), move(data), true); }
     retire(): void { this.channel.value.retired.value.store(true); }
-    end(): Task<void> { return end(copy(this.channel)); }
-    close(): Task<void> { return close(copy(this.channel)); }
+    end(): Task<void> { return end(this.channel.clone()); }
+    close(): Task<void> { return close(this.channel.clone()); }
     abort(): void { this.channel.value.abort(); }
     closed(): boolean { return this.channel.value.closed.value.load(); }
 }

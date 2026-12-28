@@ -1,3 +1,4 @@
+import { Rc } from "../../rc";
 import { Address } from "../address";
 import {
     Port, openSocket, closeSocket, bindSocket, selectPeer, sendPacket, receivePacket,
@@ -16,7 +17,7 @@ function samePeer(actual: Address, server: Address): boolean {
 }
 
 async function datagram(
-    server: Address, local: Address | null, question: owned<Shared<Question>>
+    server: Address, local: Address | null, question: owned<Rc<Question>>
 ): Task<Response> {
     const socket = openSocket(server.family, true);
     try {
@@ -43,24 +44,24 @@ async function datagram(
 async function exact(socket: Port, length: uint32): Task<uint8[]> {
     let bytes: uint8[] = [];
     bytes.reserve(length);
-    while (bytes.count < length) {
-        const part = await readFrom(socket, length - bytes.count);
+    while (bytes.len() < length) {
+        const part = await readFrom(socket, length - bytes.len());
         if (part === null) throw malformed();
-        for (const byte of part) bytes.add(byte);
+        for (const byte of part) bytes.push(byte);
     }
     return move(bytes);
 }
 
 async function stream(
-    server: Address, local: Address | null, question: owned<Shared<Question>>
+    server: Address, local: Address | null, question: owned<Rc<Question>>
 ): Task<Response> {
     const socket = openSocket(server.family, false);
     try {
         if (local !== null) bindSocket(socket, local);
         await connectTo(socket, server);
         let frame: uint8[] = [];
-        addWord(frame, question.value.bytes.count);
-        for (const byte of question.value.bytes) frame.add(byte);
+        addWord(frame, question.value.bytes.len());
+        for (const byte of question.value.bytes) frame.push(byte);
         await writeTo(socket, move(frame));
         const prefix = await exact(socket, 2);
         const length = (uint32(prefix[0]) << 8) | uint32(prefix[1]);
@@ -74,20 +75,20 @@ async function stream(
 }
 
 async function exchange(
-    server: Address, local: Address | null, question: owned<Shared<Question>>
+    server: Address, local: Address | null, question: owned<Rc<Question>>
 ): Task<Response> {
-    const reply = await datagram(server, local, copy(question));
+    const reply = await datagram(server, local, question.clone());
     if (reply.truncated) return await stream(server, local, move(question));
     return move(reply);
 }
 
 async function query(request: owned<Request>, name: string, kind: uint32): Task<AnyRecord[]> {
     for (let round: uint32 = 0; round < request.tries; round += 1) {
-        for (let i: uint32 = 0; i < request.servers.value.count; i += 1) {
+        for (let i: uint32 = 0; i < request.servers.value.len(); i += 1) {
             const server = request.servers.value[i];
             const local = server.family === 4 ? request.local4 : request.local6;
-            const last = round + 1 === request.tries && i + 1 === request.servers.value.count;
-            const question = new Shared<Question>(new Question(name, kind));
+            const last = round + 1 === request.tries && i + 1 === request.servers.value.len();
+            const question = new Rc<Question>(new Question(name, kind));
             let response: Response | null = null;
             try {
                 const work = exchange(server, local, move(question));
@@ -109,8 +110,8 @@ async function query(request: owned<Request>, name: string, kind: uint32): Task<
 
 export function resolve(resolver: ResolverState | null, name: string, kind: uint32): Task<AnyRecord[]> {
     const request = resolver === null ? currentResolver().begin() : resolver.begin();
-    const changed = copy(request.group.changed);
-    const closed = copy(request.group.closed);
+    const changed = request.group.changed.clone();
+    const closed = request.group.closed.clone();
     return cancellable<AnyRecord[]>(query(move(request), name, kind), move(changed), move(closed),
         "ECANCELLED: DNS query cancelled");
 }

@@ -1,3 +1,4 @@
+import { end, isEmpty } from "../text";
 import { pooled } from "../threads";
 import { parseIPv4, parseIPv6, formatIPv6 } from "./ip";
 
@@ -7,7 +8,7 @@ import { resolveHost, resolveService, scopeIndex } from "platform:network/addres
 export { Address } from "platform:network/types";
 
 export function unixAddress(path: string): Address {
-    if (path.isEmpty) throw new Error("ERR_INVALID_ARG_VALUE: A socket path must not be empty");
+    if (path.isEmpty()) throw new Error("ERR_INVALID_ARG_VALUE: A socket path must not be empty");
     if (!path.startsWith("\x00") && path.contains("\x00")) {
         throw new Error("ERR_INVALID_ARG_VALUE: NUL in socket path");
     }
@@ -22,7 +23,7 @@ export function literal(host: string, port: uint16): Address | null {
     const zone = host.find("%");
     let scope: uint32 = 0;
     if (zone !== null) {
-        const name = host.slice(zone.next() ?? host.end);
+        const name = host.slice(zone.next() ?? host.end());
         scope = uint32.parse(name) ?? scopeIndex(name);
     }
     return new Address(6, formatIPv6(value), port, scope);
@@ -48,7 +49,7 @@ export async function lookup(
     if (known !== null && (family === 0 || known.family === family)) return [known];
     const query: Query = { host, port, family, datagram, flags };
     const answers = await pooled<Address[]>(() => resolve(move(query)));
-    if (answers.count === 0) throw new Error("ENOTFOUND: No matching address");
+    if (answers.len() === 0) throw new Error("ENOTFOUND: No matching address");
     return move(answers);
 }
 

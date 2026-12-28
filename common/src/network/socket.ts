@@ -1,6 +1,7 @@
-import { ImplicitlyCopyable } from "lang:capabilities";
-import { Mutex } from "lang:threads";
-import { slot, executor } from "platform:loop";
+import { Mutex } from "../mutex";
+import { executor, slot } from "../threads";
+import { Copy } from "lang:capabilities";
+
 import { type Endpoint, close, waitReady } from "platform:io";
 import { ready } from "../executor/broker";
 import { uncaught } from "../tasks";
@@ -21,7 +22,7 @@ class Ids {
     constructor() { this.next = new Mutex<uint64>(0); }
 }
 
-export class Port implements ImplicitlyCopyable {
+export class Port implements Copy {
     readonly endpoint: Endpoint;
     readonly number: uint64;
 
@@ -38,7 +39,7 @@ export class Port implements ImplicitlyCopyable {
 function publish(endpoint: Endpoint): Port {
     try {
         const ids = slot<Ids>(executor, () => new Ids());
-        using guard = ids.value.next.lock();
+        let guard = ids.value.next.lock();
         if (guard.value === 18446744073709551615) throw new Error("EOVERFLOW: Socket identities exhausted");
         guard.value += 1;
         return new Port(endpoint, guard.value);
@@ -63,7 +64,7 @@ export function retireSocket(socket: Port | null): void {
     catch (error) { uncaught(move(error)); }
 }
 
-export function socketIdle(socket: Port): boolean { return waitReady([socket.endpoint], [false], 0).count === 0; }
+export function socketIdle(socket: Port): boolean { return waitReady([socket.endpoint], [false], 0).len() === 0; }
 export function listenOn(socket: Port, backlog: int32): void { listen(socket.endpoint, backlog); }
 
 export function configure(socket: Port, request: Option): void {
@@ -110,10 +111,10 @@ export function waitPort(socket: Port, writing: boolean): Task<void> {
 }
 
 export function receivePacket(socket: Port, data: mut<Slice<uint8>>): Packet | null {
-    if (data.count === 0) throw new Error("EINVAL: No datagram space");
+    if (data.len() === 0) throw new Error("EINVAL: No datagram space");
     try {
         const packet = receive(socket.endpoint, data);
-        if (packet !== null && packet.count > data.count) throw new Error("Datagram exceeded destination");
+        if (packet !== null && packet.count > data.len()) throw new Error("Datagram exceeded destination");
         return move(packet);
     }
     catch (error) {
@@ -160,10 +161,10 @@ export async function discard(socket: Port): Task<void> {
 
 export async function writeTo(socket: Port, bytes: owned<uint8[]>): Task<void> {
     let offset: uint32 = 0;
-    while (offset < bytes.count) {
+    while (offset < bytes.len()) {
         const sent = write(socket.endpoint, bytes.slice(offset), null);
         if (sent === null) throw new Error("EPIPE: Broken pipe");
-        if (sent > bytes.count - offset) throw new Error("Invalid write count");
+        if (sent > bytes.len() - offset) throw new Error("Invalid write count");
         offset += sent;
         if (sent === 0) await ready(socket.endpoint, true);
     }

@@ -1,3 +1,4 @@
+import { byteCount, characterCount, toLowercase } from "../text";
 import { AsyncSequence } from "lang:sequences";
 import { Header, Format, requestLine, statusLine, checkTrailer } from "./headers";
 import { headLimit, fieldLimit, checkSize } from "./framing";
@@ -10,13 +11,13 @@ class HeadText {
     private count: uint32;
 
     constructor(line: string, fields: uint32) {
-        checkSize(line.byteCount, headLimit * 2);
+        checkSize(line.byteCount(), headLimit * 2);
         let parts: string[] = [];
         parts.reserve(3 + 4 * (5 + (fields > fieldLimit ? fieldLimit : fields)));
-        parts.add(line);
-        parts.add("\r\n");
+        parts.push(line);
+        parts.push("\r\n");
         this.parts = move(parts);
-        this.size = line.byteCount + 2;
+        this.size = line.byteCount() + 2;
         this.count = 0;
     }
 
@@ -24,25 +25,25 @@ class HeadText {
         this.count += 1;
         checkSize(this.count, fieldLimit);
         // A Latin-1 character takes at most two UTF-8 bytes. Check the exact wire size at the end.
-        checkSize(name.byteCount, headLimit);
-        checkSize(value.byteCount, headLimit * 2);
-        this.size += name.byteCount + value.byteCount + 4;
+        checkSize(name.byteCount(), headLimit);
+        checkSize(value.byteCount(), headLimit * 2);
+        this.size += name.byteCount() + value.byteCount() + 4;
         checkSize(this.size, headLimit * 2);
-        this.parts.add(name);
-        this.parts.add(": ");
-        this.parts.add(value);
-        this.parts.add("\r\n");
+        this.parts.push(name);
+        this.parts.push(": ");
+        this.parts.push(value);
+        this.parts.push("\r\n");
     }
 
     bytes(this: mut<HeadText>): uint8[] {
-        this.parts.add("\r\n");
+        this.parts.push("\r\n");
         const text = this.parts.join("");
-        const length = text.characterCount;
+        const length = text.characterCount();
         checkSize(length, headLimit);
-        if (length === text.byteCount) return text.toBytes();
+        if (length === text.byteCount()) return text.toBytes();
         let bytes: uint8[] = [];
         bytes.reserve(length);
-        for (const code of text) bytes.add(uint8(code.code));
+        for (const code of text) bytes.push(uint8(code.code));
         return move(bytes);
     }
 }
@@ -66,9 +67,9 @@ export class Reply {
 function headBytes(
     line: string, fields: Header[], format: Format, reply: Reply | null, chunked: boolean
 ): uint8[] {
-    let head = new HeadText(line, fields.count);
+    let head = new HeadText(line, fields.len());
     for (const entry of fields) {
-        if (reply !== null && !reply.keep && entry.name.lower() === "connection") continue;
+        if (reply !== null && !reply.keep && entry.name.toLowercase() === "connection") continue;
         head.field(entry.name, entry.value);
     }
     if (reply !== null) {
@@ -128,7 +129,7 @@ function chunk(bytes: Slice<uint8>): uint8[] {
     // The size of a nonempty list fits in eight hex digits.
     let prefix: uint8[10] = [0, 0, 0, 0, 0, 0, 0, 0, 13, 10];
     let start: uint32 = 8;
-    let value = bytes.count;
+    let value = bytes.len();
     while (value > 0) {
         start -= 1;
         prefix[start] = hexDigit(value % 16);
@@ -153,10 +154,10 @@ export class Payload {
     piece(this: mut<Payload>, bytes: owned<uint8[]>): uint8[] {
         if (this.ended) throw new Error("ERR_STREAM_WRITE_AFTER_END: HTTP output ended");
         if (this.bounded) {
-            if (this.remaining < uint64(bytes.count)) throw new Error("ERR_HTTP_CONTENT_LENGTH_MISMATCH: Too many bytes");
-            this.remaining -= uint64(bytes.count);
+            if (this.remaining < uint64(bytes.len())) throw new Error("ERR_HTTP_CONTENT_LENGTH_MISMATCH: Too many bytes");
+            this.remaining -= uint64(bytes.len());
         }
-        if (bytes.count > 0 && this.chunked) return chunk(bytes);
+        if (bytes.len() > 0 && this.chunked) return chunk(bytes);
         return move(bytes);
     }
 
@@ -176,9 +177,9 @@ export async function send(
     let payload = new Payload(chunked, length);
     if (source !== null) {
         for await (const bytes of move(source)) {
-            if (bytes.count > 0) await connection.upload(payload.piece(move(bytes)));
+            if (bytes.len() > 0) await connection.upload(payload.piece(move(bytes)));
         }
     }
     const tail = payload.end([]);
-    if (tail.count > 0) await connection.upload(move(tail));
+    if (tail.len() > 0) await connection.upload(move(tail));
 }

@@ -1,3 +1,5 @@
+import { replace } from "../ownership";
+import { fromBytes, isEmpty } from "../text";
 import { Header, Head, Format, field, chunkSize } from "./headers";
 import { addUtf8 } from "../text/utf8";
 
@@ -70,12 +72,12 @@ export class Decoder {
 
     done(): boolean { return this.state === complete; }
     upgraded(): boolean { return this.upgrade; }
-    buffered(): boolean { return this.offset < this.input.count; }
+    buffered(): boolean { return this.offset < this.input.len(); }
     reusable(): boolean { return this.done() && this.keep && !this.upgrade && !this.buffered(); }
 
     put(this: mut<Decoder>, bytes: owned<uint8[]>): void {
         this.check();
-        if (this.offset !== this.input.count) throw new Error("ERR_INVALID_STATE: Pending HTTP input");
+        if (this.offset !== this.input.len()) throw new Error("ERR_INVALID_STATE: Pending HTTP input");
         this.input = move(bytes);
         this.offset = 0;
     }
@@ -91,13 +93,13 @@ export class Decoder {
     }
 
     private keepRun(this: mut<Decoder>, first: uint32, last: uint32): void {
-        for (const byte of this.input.slice(first, last)) this.line.add(byte);
+        for (const byte of this.input.slice(first, last)) this.line.push(byte);
     }
 
     private text(this: mut<Decoder>, first: uint32, last: uint32): string {
-        if (this.line.count === 0) return string.fromBytes(this.input.slice(first, last)) ?? "";
+        if (this.line.len() === 0) return fromBytes(this.input.slice(first, last)) ?? "";
         this.keepRun(first, last);
-        const result = string.fromBytes(this.line) ?? "";
+        const result = fromBytes(this.line) ?? "";
         this.line.clear();
         return result;
     }
@@ -106,15 +108,15 @@ export class Decoder {
         const readingField = this.state === fields || this.state === trailing;
         let mark: uint8 = readingField && this.name === null ? 58 : 0;
         let first = this.offset;
-        while (this.offset < this.input.count) {
+        while (this.offset < this.input.len()) {
             if (!this.cr) {
-                const left = this.input.count - this.offset;
-                const end = limit !== 0 && left > limit - this.used ? this.offset + limit - this.used + 1 : this.input.count;
+                const left = this.input.len() - this.offset;
+                const end = limit !== 0 && left > limit - this.used ? this.offset + limit - this.used + 1 : this.input.len();
                 const count = asciiRun(this.input.slice(this.offset, end), mark);
                 this.offset += count;
                 this.used += count;
                 checkSize(this.used, limit);
-                if (this.offset === this.input.count) break;
+                if (this.offset === this.input.len()) break;
             }
             const at = this.offset;
             const byte = this.input[at];
@@ -145,8 +147,8 @@ export class Decoder {
     }
 
     private addField(this: mut<Decoder>, line: string): void {
-        checkSize(this.entries.count + 1, this.maxFields);
-        this.entries.add(field(replace(this.name, null), line, this.state === trailing));
+        checkSize(this.entries.len() + 1, this.maxFields);
+        this.entries.push(field(replace(this.name, null), line, this.state === trailing));
     }
 
     private choose(this: mut<Decoder>, head: Head, format: Format): void {
@@ -190,7 +192,7 @@ export class Decoder {
                 if (this.state === startLine) {
                     this.start = line;
                     this.state = fields;
-                } else if (line.isEmpty && this.name === null) {
+                } else if (line.isEmpty() && this.name === null) {
                     const result = new Head(this.start, this.response, replace(this.entries, []));
                     this.choose(result, result.format);
                     return move(result);
@@ -206,7 +208,7 @@ export class Decoder {
     }
 
     private take(this: mut<Decoder>, count: uint32): uint8[] {
-        if (this.offset === 0 && count === this.input.count) return replace(this.input, []);
+        if (this.offset === 0 && count === this.input.len()) return replace(this.input, []);
         const end = this.offset + count;
         const result = [...this.input.slice(this.offset, end)];
         this.offset = end;
@@ -214,7 +216,7 @@ export class Decoder {
     }
 
     private data(this: mut<Decoder>): uint8[] {
-        let count = this.input.count - this.offset;
+        let count = this.input.len() - this.offset;
         if (this.state !== unbounded) {
             if (this.remaining < uint64(count)) count = uint32(this.remaining);
             this.remaining -= uint64(count);
@@ -229,11 +231,11 @@ export class Decoder {
             this.state = this.remaining === 0 ? trailing : payload;
             this.used = 0;
         } else if (this.state === terminator) {
-            if (!line.isEmpty) throw new Error("HPE_INVALID_CHUNK_SIZE: Missing CRLF");
+            if (!line.isEmpty()) throw new Error("HPE_INVALID_CHUNK_SIZE: Missing CRLF");
             this.state = sizeLine;
             this.used = 0;
         } else if (this.state === trailing) {
-            if (line.isEmpty && this.name === null) this.state = complete;
+            if (line.isEmpty() && this.name === null) this.state = complete;
             else this.addField(line);
         } else {
             throw new Error("ERR_INVALID_STATE: Missing HTTP head");
@@ -243,7 +245,7 @@ export class Decoder {
     read(this: mut<Decoder>): uint8[] | null {
         this.check();
         try {
-            while (!this.done() && this.offset < this.input.count) {
+            while (!this.done() && this.offset < this.input.len()) {
                 if (this.state === fixed || this.state === payload || this.state === unbounded) return this.data();
                 const limit = this.state === trailing ? headLimit : chunkLineLimit;
                 const line = this.scan(limit);
@@ -264,6 +266,6 @@ export class Decoder {
 
     rest(this: mut<Decoder>): uint8[] {
         if (!this.done()) throw new Error("ERR_INVALID_STATE: Body not finished");
-        return this.take(this.input.count - this.offset);
+        return this.take(this.input.len() - this.offset);
     }
 }

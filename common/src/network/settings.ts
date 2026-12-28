@@ -1,5 +1,6 @@
-import { Atomic } from "lang:threads";
-import { slot, executor } from "platform:loop";
+import { Atomic } from "../atomic";
+import { Rc } from "../rc";
+import { executor, slot } from "../threads";
 import { defaultAttemptLimit } from "./connection";
 
 class Defaults {
@@ -12,7 +13,7 @@ class Defaults {
     }
 }
 
-function defaults(): Shared<Defaults> {
+function defaults(): Rc<Defaults> {
     return slot<Defaults>(executor, () => new Defaults());
 }
 
