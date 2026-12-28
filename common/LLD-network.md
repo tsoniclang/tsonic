@@ -314,3 +314,15 @@ Socket accept and packet receive normalize WouldBlock to null and
 packet send normalizes it to false. The rules live next to the stream
 rules in common:io. No exception text is inspected. Readiness belongs
 to the caller, including the decision to block, suspend or cancel.
+
+
+## 11. Comparing sockets
+
+Port carries the platform Endpoint and a uint64 number issued when an
+open or accept first publishes that socket. The issuing executor owns
+these network operations and the counter. Reserve zero. Fail on exhaustion
+and close an unpublished endpoint. Preserve the number across checkout,
+detach and restore. Compare only numbers from the same executor, including
+after a listener callback, a blocked receive or a failed connection
+attempt. Never compare a union of platform objects, raw descriptor numbers
+or hashes. No operator or extra request is needed on a platform Endpoint.

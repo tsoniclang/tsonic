@@ -40,10 +40,8 @@ Stopwatch.GetTimestamp and Frequency for monotonic time. Scale whole
 seconds and the residual ticks separately with integer arithmetic.
 Do not use a floating point conversion of the absolute tick count.
 
-Capture a StackTrace starting after the capture routine. Emit one
-innermost-first string per available method with its type and available
-source location. Never append line separators. Unavailable debug
-information is not a location.
+Obtain the platform stack text from Environment.StackTrace at the
+runtime operation. Preserve the returned string without parsing frames.
 
 Use OperatingSystem.IsLinux, Directory.GetCurrentDirectory,
 RuntimeInformation.ProcessArchitecture and Environment.ProcessorCount
@@ -59,13 +57,31 @@ compiler responsibilities. Preserve the full operating system failure.
 
 ## 3. Endpoints and network
 
-The value of an Endpoint is the managed identity of its live resource.
-Use a Socket for network endpoints, a FileStream with its SafeFileHandle
-for open files, and the managed standard stream for a standard descriptor.
-Use the same identity across copies. A standard adoption disposes only
-its wrapper. Never convert a pointer, a descriptor number or the hash of
-an object to an identity. File operations that require a file use its
-SafeFileHandle. Do not close and reopen by path.
+Use one Endpoint class carrying a Socket, a SafeFileHandle or a generated
+service identity. Never retain a Stream. The generator owns the token
+and its turn. Add the service arm when the checked binding is available.
+Standard adoptions and message ports belong to that service. Do not
+manufacture a handle from a numeric descriptor. An endpoint has a single
+retirement owner. Preserve the same managed resource across value copies.
+Compare sockets by the number assigned at publication in common.
+
+[Socket thread safety](https://learn.microsoft.com/en-us/dotnet/api/system.net.sockets.socket?view=net-11.0#thread-safety)
+permits one send and one receive at the same time. Enforce these limits
+by the existing directional queues. Socket setup precedes publication.
+Retirement and option changes are on the owner executor. The worker
+file path uses [RandomAccess](https://learn.microsoft.com/en-us/dotnet/api/system.io.randomaccess)
+for positioned transfers. Keep the SafeFileHandle alive for each operation.
+The [SafeFileHandle reference](https://learn.microsoft.com/en-us/dotnet/api/microsoft.win32.safehandles.safefilehandle)
+does not establish general thread safety for arbitrary use. Do not give
+all external types a sending capability. Require checked evidence for
+the closed resource and the operations that consume it.
+
+Use the service for sequential and append endpoints when a managed
+offset operation cannot supply their semantics. Preserve a real open-file
+identity through stat and close. Never seek then read or reopen by path.
+All currently mixed-direction synchronous waits over several child
+descriptors are service operations. A socket-only set uses the managed
+socket selector. Do not sequentially poll disjoint parts of a mixed set.
 
 The network records follow [the exact common shapes](../common/LLD-network.md#63-contract-records).
 Convert a validated numeric Address to IPAddress and IPEndPoint with
@@ -82,9 +98,11 @@ Do not substitute managed DNS for only a subset of the hints.
 
 Publish only a configured nonblocking Socket. Dispose an unreturned
 socket after setup failure. Keep listener and accepted identities
-separate. Bind, Listen, ConnectAsync, Shutdown(Send), Connect and
-Disconnect(true) operate on that same socket. Stream connect cancellation
-retires the pending connect. The common owner closes a failed attempt.
+separate. Bind, Listen, nonblocking Connect, Shutdown(Send) and
+Disconnect(true) operate on that same socket. Return true for a completed Connect and false
+for an in-progress connection. After readiness check the pending socket
+error once. Preserve the typed connection error. Cancellation retires
+the outstanding registration. The common owner closes a failed attempt.
 An exception during Close cannot restore ownership. Preserve the
 underlying cause, including a would-block result. Never infer success
 from an earlier poll. For the common poll mixed file and socket sets
@@ -107,6 +125,17 @@ at a checked call with a proven non-retained buffer. No loan survives
 the call. Until the reader and writer supply this evidence the binding
 is open. The same rule applies to stream and positioned file transfers.
 
+### 3.1. Nonblocking calls
+
+Apply [the shared result rule](../common/LLD-network.md#10-shared-io-results).
+A direct managed progress result passes through unchanged. Socket APIs
+with no non-throwing equivalent retain the typed exception through the
+compiler's failure projection. Accept only publishes a newly configured
+socket. ReceiveFrom writes a SocketAddress and a bounded destination.
+Send on a connected socket or SendTo with a destination carries exactly
+one packet. Stream transfers return the precise count. Standard descriptors use a borrowed adoption. Explicit file positions use RandomAccess with
+the same file handle and do not alter its offset. No span escapes a call.
+
 ## 4. File operations and environment
 
 Resize and flush an open file via its managed handle. Read a symbolic
@@ -124,14 +153,25 @@ entries acquired before user code. An unordered map cannot supply that
 order. Never change the process environment to implement per-executor
 changes. A worker inherits the parent's current values.
 
-### 3.1. Nonblocking calls
 
-Apply [the shared result rule](../common/LLD-network.md#10-shared-io-results).
-A direct managed progress result passes through unchanged. Socket APIs
-with no non-throwing equivalent retain the typed exception through the
-compiler's failure projection. Accept only publishes a newly configured
-socket. ReceiveFrom writes a SocketAddress and a bounded destination.
-Send on a connected socket or SendTo with a destination carries exactly
-one packet. Stream transfers return the precise count. Standard streams
-use the console adoption. Explicit file positions use RandomAccess with
-the same file handle and do not alter its offset. No span escapes a call.
+## 5. Executor operations
+
+Use bodyless declarations and the public runtime keys in the adjacent
+rules. Eligibility follows the checked runtime operation and closed
+signature. Package name, package identity, module path, local spelling
+and aliases are irrelevant. A mismatch fails under the common rules.
+
+* loop.slot indexes executor storage by the closed nominal type. Reject
+  reentry during creation and clear a failed initialization. Return a
+  shared copy. Release the stored original when its executor ends.
+  Never call a callback supplied through the result.
+* loop.idle returns accumulated dispatcher wait nanoseconds.
+* timer.start owns one cancellable deadline. Reference it only when
+  requested. A zero delay resumes on a later turn.
+* io.ready registers one direction with the executor and retains the
+  underlying owner until retirement. io.reference controls the lifetime
+  of waits on that endpoint without changing their results.
+* diagnostics.stack returns the calling target's stack text.
+
+All targets use the same keys. Preserve the checked callback, close
+and failure facts. No runtime operation goes through a foreign service.
