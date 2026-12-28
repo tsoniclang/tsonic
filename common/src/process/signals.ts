@@ -1,7 +1,7 @@
 import { slot } from "platform:loop";
 import { Endpoint, close, ready } from "platform:io";
 import { read } from "../io";
-import { signalSource } from "platform:process";
+import { signalSource, releaseSignal as restore } from "platform:process";
 import { hostFailure } from "../host-failure";
 
 function nativeCode(error: Error): int32 | null {
@@ -64,6 +64,8 @@ export function prepareSignal(number: int32): Shared<Signal> | null {
             return null;
         }
     }
+    if (guard.value.count === 4294967295) throw new Error("Too many signal subscriptions");
+    guard.value.reserve(guard.value.count + 1);
     const lease = new Lease(number);
     const source = copy(lease.source);
     guard.value.add(move(lease));
@@ -84,5 +86,8 @@ export function releaseSignal(number: int32): void {
             break;
         }
     }
-    if (last !== null) close(last.source.value.port);
+    if (last !== null) {
+        try { close(last.source.value.port); }
+        finally { restore(number); }
+    }
 }

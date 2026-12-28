@@ -171,8 +171,20 @@
         "reenters": true,
         "thread": "program",
         "requires": "nothing",
-        "reason": "Subscribe to an OS signal, producing one byte per notification and restoring the previous disposition on endpoint close.",
+        "reason": "Subscribe to an OS signal, producing a wake byte and retaining the disposition until releaseSignal.",
         "demand": "common/src/process/signals.ts#signalSource"
+    },
+    "releaseSignal": {
+        "inputs": [
+            {"name": "number", "type": "int32", "mode": "read", "escapes": false}
+        ],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Restore the saved disposition on the last subscription independently of outstanding file leases.",
+        "demand": "common/src/process/signals.ts#restore"
     },
     "taskSnapshot": {
         "inputs": [],

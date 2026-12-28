@@ -1,9 +1,8 @@
 import { File } from "std::fs";
-import { SignalSource } from "./process/signals";
 import { receive, send, wait } from "./descriptor/calls";
 
 export declare class Endpoint implements ImplicitlyCopyable {
-    constructor(file: owned<File | SignalSource>);
+    constructor(file: owned<File>);
     acquire(): Lease;
 }
 
