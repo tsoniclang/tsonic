@@ -54,6 +54,9 @@ function plain(type: Type, output: boolean, flags: mut<Nulls>, names: Spellings)
     if (!basic.isEmpty) {
         if (basic === "string") { return new Form(basic, "text", true); }
         if (basic === "Unknown") { return new Form(basic, "box", true); }
+        if (name === "System.IntPtr" || name === "System.UIntPtr" || name === "System.Char") {
+            return new Form(basic, name, false);
+        }
         return new Form(basic, "direct", false);
     }
     let args: string[] = [];

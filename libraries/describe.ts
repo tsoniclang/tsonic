@@ -1,3 +1,4 @@
+import type { Document } from "./packages/document";
 import { Spellings } from "./packages/identity";
 import { Marker, constructors } from "./markers";
 import { Assemblies, Assembly, Stamp } from "./packages/assemblies";
@@ -6,7 +7,7 @@ import { Item, Link } from "./links";
 import { Omission } from "./reasons";
 import { Group } from "./overloads";
 import { head, arrayHead, arrayMember, enumConstructor } from "./homes";
-import { base, valueType } from "./interfaces";
+import { base, contracts, valueType } from "./interfaces";
 import { fieldItem } from "./signatures";
 import { locate, Scope } from "./find";
 
@@ -125,12 +126,14 @@ export class Library {
         this.items.add(head(source, path, scope.names));
         this.known.add(path);
         const parent = base(source.doc, row);
-        if (!parent.isEmpty && parent !== "System.Object" && parent !== "System.ValueType" && parent !== "System.Enum") {
+        if (!parent.isEmpty && parent !== "System.ValueType" && parent !== "System.Enum" && !path.contains("\u0060")) {
             let cast = new Item(new Link(source.id, path, "asBase", 0));
             cast.owner = owner;
             cast.link.instance = true;
             cast.link.references.add(parent);
             cast.link.result = "base";
+            cast.link.access = "base";
+            cast.link.signature = "32/0():" + parent;
             cast.text = "asBase(): " + scope.names.name(parent) + ";";
             cast.whole("requires", "nothing");
             cast.whole("thread", "program");
@@ -221,22 +224,32 @@ export class Reader {
         return move(stamps);
     }
     private surface(this: mut<Reader>, lib: mut<Library>, index: uint32, path: string, members: string[]): void {
-        const cost = this.assemblies.rows[index].doc.count(6);
-        if (cost > this.assemblies.work) { throw new Error("Member work budget exhausted"); }
-        this.assemblies.work -= cost;
         const owner = this.assemblies.rows[index].id + "::" + path;
-        let at = index;
-        let current = path;
         const names = new Spellings(this.assemblies.spellings, lib.module);
+        let pending: string[] = [path];
         let seen = new Set<string>();
-        while (seen.add(current)) {
-            lib.include(new Scope(this.assemblies.rows[at], names), current, members, owner);
+        for (let i: uint32 = 0; i < pending.count; i += 1) {
+            const current = pending[i];
+            if (!seen.add(current)) continue;
+            const at = i === 0 ? index : locate(this.assemblies, current);
+            if (at === null) continue;
+            const doc: borrow<Document> = this.assemblies.rows[at].doc;
             const row = this.assemblies.rows[at].members.names.get(current) ?? 0;
-            current = base(this.assemblies.rows[at].doc, row);
-            if (current.isEmpty || current === "System.Object" || current === "System.ValueType" || current === "System.Enum") { break; }
-            const next = locate(this.assemblies, current);
-            if (next === null) { break; }
-            at = next;
+            const isInterface = (doc.get(2, row, 0) & 32) !== 0;
+            const cost = doc.count(6) + (isInterface ? doc.count(9) : 0);
+            if (cost > this.assemblies.work) throw new Error("Member work budget exhausted");
+            this.assemblies.work -= cost;
+            const scope = new Scope(this.assemblies.rows[at], names);
+            if (current === "System.Enum" && i > 0) {
+                lib.include(scope, current, ["ToString"], owner);
+                continue;
+            }
+            lib.include(scope, current, members, owner);
+            const parent = base(doc, row);
+            if (!parent.isEmpty && parent !== "System.Object" && parent !== "System.ValueType") {
+                if (parent !== "System.Enum" || selected(members, "ToString")) pending.add(parent);
+            }
+            if (isInterface) for (const name of contracts(doc, row)) pending.add(name);
         }
     }
 

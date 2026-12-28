@@ -257,6 +257,18 @@ function matches(link: Supplier, args: Name[], owners: Name[], types: mut<string
     return closed === prefix + "System.Threading.Tasks.ValueTask" + result.native.split("System.Threading.Tasks.Task")[1];
 }
 
+// Only a closed scalar lane can reverse the shared source spelling.
+// Preserve the real type in the signature check as well as in the call.
+function scalarForm(value: mut<Transport>, form: string): boolean {
+    if (form !== "System.IntPtr" && form !== "System.UIntPtr" && form !== "System.Char") return true;
+    const projected = form === "System.Char" ? "System.UInt16" : form === "System.IntPtr" ? "System.Int64" : "System.UInt64";
+    if (value.native !== projected || value.mode === "ref " || !value.conversion.isEmpty) return false;
+    value.native = form;
+    value.spelling = form === "System.Char" ? "char" : form === "System.IntPtr" ? "nint" : "nuint";
+    value.conversion = "ClrScalar";
+    return true;
+}
+
 function inputsOf(program: Program, layout: mut<Layout>, row: External, link: Supplier, adapter: mut<Adapter>): boolean {
     const sig = row.signature;
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
@@ -272,8 +284,12 @@ function inputsOf(program: Program, layout: mut<Layout>, row: External, link: Su
             value.spelling = part.spelling;
         } else if (value.type.block) return false;
         if (value.mode === "ref " && value.scalar.keyword === "Managed" && !(link.exclusive && i === 0)) return false;
-        if (link.instance && i === 0 && value.scalar.keyword !== "Managed") return false;
-        for (const slot of link.byReference) if (slot === i) value.byReference = true;
+        if (link.instance && i === 0 && value.scalar.keyword !== "Managed" && !opaqueValue(program, input.type)) return false;
+        if (i < link.forms.count) {
+            const form = link.forms[i];
+            value.byReference = form.startsWith("in:");
+            if (!scalarForm(value, value.byReference ? form.split(":")[1] : form)) return false;
+        }
         adapter.inputs.add(value);
     }
     return true;
@@ -298,6 +314,7 @@ export function assemblyAdapter(program: Program, layout: mut<Layout>, row: Exte
         result = new Transport(product, product, 0, product.keyword);
     }
     if (result === null || result.scalar.keyword === "Foreign" || result.extent !== null) return null;
+    if (link.outputs.count === 0 && !scalarForm(result, link.resultForm)) return null;
     const owners = containing(program, layout, row.application.owner);
     if (owners === null) return null;
     const owner = constructed(link.owner, owners);

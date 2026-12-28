@@ -21,7 +21,8 @@ export function head(source: Assembly, path: string, names: Spellings): Item {
     const row = source.members.names.get(path) ?? 0;
     const enumeration = base(source.doc, row) === "System.Enum";
     item.whole("category", enumeration ? "value" : "handle");
-    if (!enumeration) { item.whole("identity", valueType(source.doc, row) ? "no" : "yes"); }
+    if (enumeration) item.whole("equality", "yes");
+    else { item.whole("identity", valueType(source.doc, row) ? "no" : "yes"); }
     return move(item);
 }
 

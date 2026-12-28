@@ -336,3 +336,39 @@ class Probe {
         "-p:AllowUnsafeBlocks=false", "--disable-build-servers"], {cwd, timeout: 60000, encoding: "utf8"});
     assert.match(result, /address check passed/);
 });
+
+test("CLR base handles, enum values, native integers and explicit cursors keep their metadata", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "CLR projections "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "package.json"), '{"private":true}');
+    writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
+    writeFileSync(join(cwd, "src/main.ts"), `import { Environment } from "System";
+import { SafeFileHandle } from "Microsoft.Win32.SafeHandles";
+import { IPAddress, IPEndPoint } from "System.Net";
+import { AddressFamily } from "System.Net.Sockets";
+export function main(): void {
+    const handle = new SafeFileHandle(int64(-1), false);
+    try { if (!handle.IsInvalid()) throw new Error("IntPtr"); }
+    finally { handle.Dispose(); }
+    const ip = IPAddress.Parse("127.0.0.1");
+    if (!ip.Equals(ip.asBase())) throw new Error("object input");
+    const point = new IPEndPoint(ip, 0).asBase();
+    const family = point.AddressFamily();
+    if (family !== AddressFamily.InterNetwork() || family.ToString() !== "InterNetwork") throw new Error("enum");
+    const unknown = new AddressFamily(int32(1000));
+    if (unknown !== new AddressFamily(int32(1000)) || unknown === family) throw new Error("value");
+    const variables = Environment.GetEnvironmentVariables();
+    const entries = variables.GetEnumerator();
+    let count: int32 = 0;
+    while (entries.MoveNext()) {
+        if (entries.Key().asString() === null) throw new Error("key");
+        count += 1;
+    }
+    if (count !== variables.Count()) throw new Error("inherited property");
+}`);
+    const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
+    execFileSync(process.execPath, [entry, "build"], {cwd, timeout: 60000});
+    assert.match(moduleSource(cwd), /checked\(\(nint\)/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", "--disable-build-servers"], {cwd, timeout: 60000});
+});

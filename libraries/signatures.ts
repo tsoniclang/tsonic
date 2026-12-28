@@ -51,6 +51,7 @@ function vector(type: Type, text: string): string | null {
 
 export class Parameters {
     lists: boolean;
+    objectInput: boolean;
     vectorInput: boolean;
     readonly omitted: uint32;
     readonly spread: uint32 | null;
@@ -61,6 +62,7 @@ export class Parameters {
     outputs: string[];
     constructor(omitted: uint32, spread: uint32 | null) {
         this.lists = false;
+        this.objectInput = false;
         this.vectorInput = false;
         this.omitted = omitted;
         this.spread = spread;
@@ -103,12 +105,14 @@ export class Parameters {
         const mode = write ? "ref:" : type.reference ? "in:" : "";
         const part = vector(type, form.text);
         if (part !== null) this.vectorInput = true;
-        const text = part !== null && this.lists ? "owned<" + part + "[]>" :
+        const handle = this.objectInput && !type.reference && type.name === "System.Object";
+        if (handle) item.link.references.add(type.name);
+        const text = handle ? scope.names.name(type.name) : part !== null && this.lists ? "owned<" + part + "[]>" :
             write ? "mut<" + form.text + ">" : form.text;
         const label = `arg${slot}`;
         this.text.add(label + ": " + text);
         this.forms.add(text);
-        item.link.conversions.add(mode + form.conversion);
+        item.link.conversions.add(handle ? "handle" : mode + form.conversion);
         this.labels.add(text.startsWith("owned<") ? "" : label);
         if (write || text.startsWith("mut<")) {
             const effect = form.conversion === "span" ? "contents" : "replace";
@@ -195,6 +199,7 @@ export function methodItem(scope: Scope, owner: string, method: uint32, sig: Sig
     const result = annotated(sig.result, true, flags, true, scope.names);
     item.link.signature = `${sig.convention}/${sig.generic}(${native.join(",")}):${sig.result.native()}`;
     item.id += `:${item.link.signature}:${defaults}`;
+    if (params.objectInput) item.id += ":object-handle";
     if (params.vectorInput && params.spread === null) {
         if (params.lists) item.id += ":owned-vectors";
         else item.vectors = true;
@@ -209,7 +214,9 @@ export function methodItem(scope: Scope, owner: string, method: uint32, sig: Sig
         if (text !== "void") { params.outputs.add("returned: " + text); }
         text = "{ " + params.outputs.join("; ") + " }";
     }
-    if (name === "GetEnumerator" && sig.inputs.count === 0 && sig.result.definition !== 0 && (sig.result.definition & 3) === 0) {
+    const cursor = source.framework && (sig.result.name === "System.Collections.IEnumerator" ||
+        sig.result.name === "System.Collections.IDictionaryEnumerator");
+    if (name === "GetEnumerator" && !cursor && sig.inputs.count === 0 && sig.result.definition !== 0 && (sig.result.definition & 3) === 0) {
         text = iteration(source, sig.result.definition >> 2, scope.names);
         item.link.result = "sequence:MoveNext:Current:Dispose";
     }

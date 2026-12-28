@@ -5,6 +5,7 @@ import { printRuntime } from "./runtime.js";
 import { typeName } from "./types.js";
 
 export function converted(input: Transport, name: string): string {
+    if (input.conversion === "ClrScalar") return `checked((${input.spelling})${name})`;
     if (input.conversion.startsWith("Projection")) return `${input.conversion}.Export(${name})`;
     if (input.conversion === "PublicError") {
         if (input.armIndex === 0) return `${name}.Export()`;
@@ -39,6 +40,7 @@ export function converted(input: Transport, name: string): string {
 }
 
 export function returned(output: Transport, call: string): string {
+    if (output.conversion === "ClrScalar") return `checked((${output.scalar.keyword})${call})`;
     if (output.conversion.startsWith("Projection")) return `${output.conversion}.Import(${call})`;
     if (output.conversion === "PublicError") {
         if (output.armIndex === 0) return `ErrorValue.Import(${call} ?? throw new global::System.ArgumentNullException())`;
@@ -170,6 +172,7 @@ function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: 
 function instance(row: Adapter, inputs: string[]): string {
     const name = row.name;
     const first = inputs[0];
+    if (row.access === "instance:base") return `((${row.result.spelling})${first})`;
     if (row.access === "instance:read" || row.access === "instance:field") return `${first}.${name}`;
     if (row.access === "instance:write") return `${first}.${name} = ${inputs[1]}`;
     if (row.access === "instance:array:get") return `${first}[${inputs[1]}]`;
