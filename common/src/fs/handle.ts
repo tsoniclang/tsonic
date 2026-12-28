@@ -1,28 +1,39 @@
 import { blocking } from "../tasks/blocking";
 import { close, type Endpoint, read, write } from "platform:io";
-import { open, statFile, syncFile, truncateOpen } from "platform:fs";
+import { changeMode, open, statFile, syncFile, truncateOpen } from "platform:fs";
 import { checkPath } from "./validate";
 
-type Open = { path: string, flags: string, mode: uint32 };
+type Open = { path: string, flags: uint32, mode: uint32 };
 type Read = { port: Endpoint, position: int64 | null, length: uint32 };
 type Write = { port: Endpoint, position: int64 | null, data: uint8[] };
 type Resize = { port: Endpoint, length: int64 };
 
-function openRequest(path: string, flags: string, hasMode: boolean, mode: uint32): Open {
-    checkPath(path);
-    const modes = [
-        "r", "r+", "rs", "sr", "rs+", "sr+", "w", "w+", "wx", "wx+", "xw", "xw+",
-        "a", "a+", "ax", "ax+", "xa", "xa+", "as", "as+", "sa", "sa+"
-    ];
-    for (const choice of modes) {
-        if (choice === flags) return { path, flags, mode: hasMode ? mode : 438 };
-    }
+function openFlags(flags: string): uint32 {
+    if (flags === "r") return 1;
+    if (flags === "r+") return 3;
+    if (flags === "rs" || flags === "sr") return 65;
+    if (flags === "rs+" || flags === "sr+") return 67;
+    if (flags === "w") return 14;
+    if (flags === "w+") return 15;
+    if (flags === "wx" || flags === "xw") return 46;
+    if (flags === "wx+" || flags === "xw+") return 47;
+    if (flags === "a") return 22;
+    if (flags === "a+") return 23;
+    if (flags === "ax" || flags === "xa") return 54;
+    if (flags === "ax+" || flags === "xa+") return 55;
+    if (flags === "as" || flags === "sa") return 86;
+    if (flags === "as+" || flags === "sa+") return 87;
     throw new Error("ERR_INVALID_ARG_VALUE: Invalid flags " + flags);
 }
 
-function runOpen(request: owned<Open>): FileHandleHandle {
+function openRequest(path: string, flags: string, hasMode: boolean, mode: uint32): Open {
+    checkPath(path);
+    return { path, flags: openFlags(flags), mode: hasMode ? mode : 438 };
+}
+
+function runOpen(request: owned<Open>): Lease {
     const port = open(request.path, request.flags, request.mode);
-    return new FileHandleHandle(port);
+    return new Lease(port);
 }
 
 function runRead(request: owned<Read>): uint8[] {
@@ -48,29 +59,7 @@ function runStat(port: owned<Endpoint>): int64[8] { return statFile(port); }
 function runSync(port: owned<Endpoint>): void { syncFile(port); }
 function runResize(request: owned<Resize>): void { truncateOpen(request.port, request.length); }
 
-class Close {
-    private port: Endpoint | null;
-
-    constructor(port: Endpoint) { this.port = port; }
-
-    finish(this: mut<Close>): void {
-        const port = replace(this.port, null);
-        if (port !== null) close(port);
-    }
-
-    @drop
-    retire(this: mut<Close>): void {
-        // A cancelled submission still owns its release. A destructor cannot report a close error.
-        try { this.finish(); } catch { }
-    }
-}
-
-function runClose(request: owned<Close>): void {
-    let closing = move(request);
-    closing.finish();
-}
-
-export class FileHandleHandle {
+class Lease {
     private readonly port: Endpoint;
     private readonly retired: Atomic<boolean>;
 
@@ -79,38 +68,64 @@ export class FileHandleHandle {
         this.retired = new Atomic<boolean>(false);
     }
 
-    static open(path: string, flags: string, hasMode: boolean, mode: uint32): FileHandleHandle {
-        return runOpen(openRequest(path, flags, hasMode, mode));
-    }
-
-    static async openTask(path: string, flags: string, hasMode: boolean, mode: uint32): Task<FileHandleHandle> {
-        return await blocking(openRequest(path, flags, hasMode, mode), runOpen);
-    }
-
-    private endpoint(): Endpoint {
+    endpoint(): Endpoint {
         if (this.retired.load()) throw new Error("EBADF: file closed");
         return this.port;
     }
 
     isClosed(): boolean { return this.retired.load(); }
 
+    take(): Endpoint | null {
+        return this.retired.compareExchange(false, true) ? null : this.port;
+    }
+
+    finish(): void {
+        const port = this.take();
+        if (port !== null) close(port);
+    }
+
+    @drop
+    retire(this: mut<Lease>): void {
+        // Cancellation can leave the worker result or close request as the last owner.
+        try { this.finish(); } catch { }
+    }
+}
+
+function runClose(request: owned<Lease>): void { request.finish(); }
+
+export class FileHandleHandle {
+    private readonly lease: Lease;
+
+    private constructor(lease: owned<Lease>) { this.lease = move(lease); }
+
+    static open(path: string, flags: string, hasMode: boolean, mode: uint32): FileHandleHandle {
+        return new FileHandleHandle(runOpen(openRequest(path, flags, hasMode, mode)));
+    }
+
+    static async openTask(path: string, flags: string, hasMode: boolean, mode: uint32): Task<FileHandleHandle> {
+        const lease = await blocking(openRequest(path, flags, hasMode, mode), runOpen);
+        return new FileHandleHandle(move(lease));
+    }
+
+    isClosed(): boolean { return this.lease.isClosed(); }
+
     read(position: int64 | null, buffer: mut<Slice<uint8>>): uint32 {
-        const data = runRead({ port: this.endpoint(), position, length: buffer.count });
+        const data = runRead({ port: this.lease.endpoint(), position, length: buffer.count });
         for (let i: uint32 = 0; i < data.count; i += 1) buffer[i] = data[i];
         return data.count;
     }
 
     async readAsync(position: int64 | null, length: uint32): Task<uint8[]> {
-        const request: Read = { port: this.endpoint(), position, length };
+        const request: Read = { port: this.lease.endpoint(), position, length };
         return await blocking(move(request), runRead);
     }
 
     write(data: Slice<uint8>, position: int64 | null): uint32 {
-        return writePart(this.endpoint(), data, position);
+        return writePart(this.lease.endpoint(), data, position);
     }
 
     async writeAsync(data: owned<uint8[]>, position: int64 | null): Task<uint32> {
-        const request: Write = { port: this.endpoint(), position, data: move(data) };
+        const request: Write = { port: this.lease.endpoint(), position, data: move(data) };
         return await blocking(move(request), runWrite);
     }
 
@@ -124,31 +139,96 @@ export class FileHandleHandle {
     }
 
     async statAsync(): Task<int64[8]> {
-        return await blocking(this.endpoint(), runStat);
+        return await blocking(this.lease.endpoint(), runStat);
     }
 
     async truncateAsync(length: int64): Task<void> {
-        const request: Resize = { port: this.endpoint(), length };
+        const request: Resize = { port: this.lease.endpoint(), length };
         await blocking(move(request), runResize);
     }
 
-    async syncAsync(): Task<void> { await blocking(this.endpoint(), runSync); }
+    async syncAsync(): Task<void> { await blocking(this.lease.endpoint(), runSync); }
 
-    closeSync(): void {
-        if (this.retired.load()) return;
-        this.retired.store(true);
-        close(this.port);
-    }
+    closeSync(): void { this.lease.finish(); }
 
     async closeAsync(): Task<void> {
-        if (this.retired.load()) return;
-        const request = new Close(this.port);
-        this.retired.store(true);
-        await blocking(move(request), runClose);
+        const port = this.lease.take();
+        if (port !== null) await blocking(new Lease(port), runClose);
     }
+}
 
-    @drop
-    release(this: mut<FileHandleHandle>): void {
-        try { this.closeSync(); } catch { }
+function writeAll(port: Endpoint, data: Slice<uint8>): void {
+    let offset: uint32 = 0;
+    while (offset < data.count) {
+        offset += writePart(port, data.slice(offset), null);
+    }
+}
+
+export function writeBytes(path: string, data: Slice<uint8>, append: boolean): void {
+    checkPath(path);
+    const port = open(path, append ? 22 : 14, 438);
+    try {
+        writeAll(port, data);
+    } finally {
+        close(port);
+    }
+}
+
+export function truncateFile(path: string, length: int64): void {
+    checkPath(path);
+    if (length < 0) throw new Error("ERR_OUT_OF_RANGE: Negative file length");
+    const port = open(path, 2, 0);
+    try {
+        truncateOpen(port, length);
+    } finally {
+        close(port);
+    }
+}
+
+export function readBytes(path: string): uint8[] {
+    checkPath(path);
+    const port = open(path, 1, 0);
+    try {
+        const size = statFile(port)[1];
+        let result: uint8[] = [];
+        if (size > 0) result.reserve(size < 1048576 ? uint32(size) : 1048576);
+        while (true) {
+            const part = runRead({ port, position: null, length: 65536 });
+            if (part.count === 0) return move(result);
+            if (part.count > 4294967295 - result.count) throw new Error("ERR_FS_FILE_TOO_LARGE: File too large");
+            for (const byte of part) result.add(byte);
+        }
+    } finally {
+        close(port);
+    }
+}
+
+function copyOpen(input: Endpoint, output: Endpoint, source: int64[8]): void {
+    const target = statFile(output);
+    if (source[4] === target[4] && source[5] === target[5]) return;
+    truncateOpen(output, 0);
+    while (true) {
+        const part = runRead({ port: input, position: null, length: 65536 });
+        if (part.count === 0) break;
+        writeAll(output, part);
+    }
+    changeMode(output, uint32(source[0] & 4095));
+}
+
+export function copyContents(source: string, destination: string): void {
+    checkPath(source);
+    checkPath(destination);
+    const input = open(source, 1, 0);
+    try {
+        const info = statFile(input);
+        if ((info[0] & 61440) === 16384) throw new Error("EISDIR: Cannot copy a directory as a file");
+        const output = open(destination, 6, uint32(info[0] & 4095));
+        try {
+            copyOpen(input, output, info);
+        } finally {
+            close(output);
+        }
+    } finally {
+        close(input);
     }
 }

@@ -1,31 +1,15 @@
 import {
     accessPath as access, changeMode as permissions, changeOwner as owner, changeTimes as times,
-    copyContents as transfer, fileSystemNumbers as capacity, readBytes as load, readLink as target,
-    removeFile as unlink, removeFolder as rmdir, statNumbers as observe, truncateFile as truncate,
-    writeBytes as store
+    fileSystemNumbers as capacity, readLink as target, removeFile as unlink, removeFolder as rmdir,
+    statNumbers as observe
 } from "platform:fs";
+export { copyContents, readBytes, truncateFile, writeBytes } from "./handle";
 import { checkPath } from "./validate";
 import { validatePairs } from "./times";
 
 export function statNumbers(path: string, follow: boolean): int64[8] {
     checkPath(path);
     return observe(path, follow);
-}
-
-export function readBytes(path: string): uint8[] {
-    checkPath(path);
-    return load(path);
-}
-
-export function writeBytes(path: string, data: Slice<uint8>, append: boolean): void {
-    checkPath(path);
-    store(path, data, append);
-}
-
-export function copyContents(source: string, destination: string): void {
-    checkPath(source);
-    checkPath(destination);
-    transfer(source, destination);
 }
 
 export function readLink(path: string): string {
@@ -63,12 +47,6 @@ export function changeTimes(path: string, values: int64[4], follow: boolean): vo
     checkPath(path);
     validatePairs(values);
     times(path, values, follow);
-}
-
-export function truncateFile(path: string, length: int64): void {
-    checkPath(path);
-    if (length < 0) throw new Error("ERR_OUT_OF_RANGE: Negative file length");
-    truncate(path, length);
 }
 
 export function fileSystemNumbers(path: string): int64[7] {
