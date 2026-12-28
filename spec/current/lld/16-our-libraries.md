@@ -122,6 +122,7 @@ Use the target's description and link only when they express the required operat
 | Keys | Required behavior |
 | --- | --- |
 | `task.suspend`, `task.background`, `task.uncaught`, `task.microtask` | [Part 9](09-concurrency.md) gives the same-executor completion, revocable stop, non-task error delivery and queued callback contracts. |
+| `failure.host` | Construct and raise the original checked failure with optional detail under [part 14](14-descriptions.md#constructing-a-failure). |
 | `task.spawn` | Own a Sendable input and a worker function taking that owned input and returning a Sendable result. Deliver the result as a task. Apply the foreign invocation proof of part 14 and the cancellation and late outcome rules of part 9. |
 | `loop.slot`, `loop.idle` | Get one shared owner per executor and closed nominal state type or read cumulative idle nanoseconds as int64. Slot runs the owned zero-argument factory synchronously only on first use. Reject recursive initialization, clear a failed attempt and retire the stored owner at shutdown. Require `callsThroughResult: "none"` under part 14. Keep the ordinary checks on the factory. |
 | `io.endpoint` | Opaque endpoint type. Keep one registration identity for each endpoint on its executor. A shared service uses that owner and short leases. Retire before reuse and finish only after quiescence. |
@@ -176,6 +177,6 @@ Construct the record with owned values once at the origin under [part 24](24-nat
         throw move(e);
     }
 
-Use the agreed `HostFailure` kind table for the Rust service. A zero UInt64 status means success. On failure the high word gives the stable kind with its top bit set for an absent code. The low word gives zero for absence or the exact bits of the signed 32-bit native code, including zero. Preserve an unknown native error as Other. Ignore ordinary output on failure. Never transfer a Rust allocation or a target enum ordinal. For example, rename borrows both paths until return. Common renders the message from the kind and code at the call site.
+Use the single checked host layout in `libs/host`. A UInt32 status distinguishes fixed success (0), a success ticket (1), a failure ticket (2), malformed input (3) and a contained service fault (4). Provide a caller output area of at least 24 bytes, exactly the larger of 24 and the fixed payload size. A ticket contains three little-endian UInt64 values for the slot, turn and byte count. Apply the same exact take or release to either ticket. Decode the optional checked kind and native code, message and origin before raising the failure under [part 14](14-descriptions.md#constructing-a-failure). Keep an absent detail distinct from Other. Never transfer a Rust allocation or a target enum ordinal.
 
 Check missing components, non-directory, permission and existence separately even with identical text. Check a failure before I/O and a failure during cleanup. Compare traces before replacing an implementation. Compare paired optimized runs against the current implementation and native code, including build time and a program without the feature. A regression requires an explicit decision.

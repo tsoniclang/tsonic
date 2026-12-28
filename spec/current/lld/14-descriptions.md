@@ -97,7 +97,7 @@ A test compares the selected with the full description: the same program has the
 
 Preserve the receiver separately from numbered inputs through verification. Apply the declared normal and failure writes, retention and invocation effects to the designated place at the applicable cut. Missing required facts reject admission.
 
-**Runtime operations.** Any library can bind a declaration without a body by stating `"runtime": "task.suspend"`, for example, in its ordinary rules row. The interface supplies the same text with `stateFact(project, id, "whole", 0, "runtime", "task.suspend")`. Use the closed set in [part 16 §5](16-our-libraries.md#5-common-source). The operation identifies the runtime behavior. The source name identifies the declaration only. A package name, prefix, path, instance or choice of local name supplies no fact.
+**Runtime operations.** The checked class and operation contracts may also use explicitly declared program value fields when the program proves both Plain layout and implicit copy. Such a field has no owned resource or loan and can be copied independently by the target. Any library can bind a declaration without a body by stating `"runtime": "task.suspend"`, for example, in its ordinary rules row. The interface supplies the same text with `stateFact(project, id, "whole", 0, "runtime", "task.suspend")`. Use the closed set in [part 16 §5](16-our-libraries.md#5-common-source). The operation identifies the runtime behavior. The source name identifies the declaration only. A package name, prefix, path, instance or choice of local name supplies no fact.
 
 Admit a known key once on its permitted declaration kind. Reject an unknown key or malformed fact at input (IN10). Check the complete contract against the role before publishing it. Include the order, kind and bounds of parameters, the receiver, inputs and result, modes, origins, ownership, writes, retention, calls, failure on all exits, thread, reentry and any required unsafe condition. Check nominal roles and each application after substitution. Reject a contradictory declaration with EXTERNAL02 and an invalid application with LINK10. Never accept a weaker precondition or silently substitute a different operation. Require ordinary unsafe acknowledgement at every use that needs it.
 
@@ -129,6 +129,49 @@ The table is the shared contract for Rust crates and extern "C", C# .NET and P/I
 | Error number | State the failing predicate, code source, mapping and preservation on cleanup | Capture OS error immediately | Capture the documented last-error result or original exception | Read the documented status immediately | Later calls can overwrite the code, or success is confused with failure |
 
 The writer validates inputs before entering native code and validates outputs before making them visible. On failure first capture the original status, then clean up initialized results and borrowed projections under [part 8](08-failure.md). Do not retry an operation to recover a result. Raw interop does not bypass part 3 or transfer an untracked reference. These rules apply equally to the same signature in an application and an installed package.
+
+### Linking a symbol from an archive
+
+Attach `foreign` to a bodyless free function's ordinary rules row. This is a direct foreign link, mutually exclusive with `runtime`. An example for `declare function copyBytes(input: Slice<uint8>, size: uint64, output: mut<Slice<uint8>>, capacity: uint64): uint32` follows.
+
+```json
+{
+    "foreign": {
+        "symbol": "copy_bytes",
+        "abi": "system",
+        "archives": {"linux": "lib/linux/libcopy.a", "macos": "lib/macos/libcopy.a"}
+    },
+    "thread": "any", "fails": false, "reenters": false,
+    "requires": {"text": "Supply disjoint stable ranges and their exact byte counts for this call."},
+    "inputs": [
+        {"escapes": "no", "byteCount": 1}, {},
+        {"escapes": "no", "writes": ["contents", "none"], "byteCount": 3}, {}
+    ]
+}
+```
+
+- Supply `foreignSymbol`, `foreignAbi`, `foreignLinux` and `foreignMacos` as whole facts through `stateFact`. Each archive path is relative to the declaring package and stays inside it. At least one supported system must have an archive. Resolve only the selected archive, verify its target architecture, dependency identity and exact exported symbol. Missing support on the selected system is an unavailable operation. Neither shell fragments nor search paths are link facts.
+- For this form use the system C calling convention with an exact nonempty ASCII identifier, fixed-width 8, 16, 32 or 64 bit integers, float32 and float64, and a scalar or void result. No type parameters, receiver, callbacks, unwinding, retention or reentry. Require explicit unsafe acknowledgement. An input range occupies one pointer argument. Its `byteCount` is the zero-based index of a distinct uint64 input in the same signature, given to `stateFact` as decimal text on that input range. Keep the declared argument order. The length must equal the span's byte count before the call.
+- A read slice supplies initialized bytes. A mutable slice supplies exclusive initialized bytes and permits content writes only. The count is capacity, including for an empty range with no required address. Never construct a native reference to invalid or uninitialized memory. Retain no pin or address after return. A nonthrowing call returns its status normally. Check that status before reading any payload. The typed reader checks the complete initialized payload extent defined for that status. No arithmetic, output interpretation or lifetime proof is supplied by the symbol name.
+- Place the verified link and per-input count references on the external contract. Use the resolved declaration and these facts in each writer. Do not select an implementation by package name or derive a symbol from source spelling. Reject incomplete, contradictory or unsupported projections before emission.
+
+### Constructing a failure
+
+Any library may bind the following operation. All four inputs are read only for the call.
+
+```ts
+export declare function raise(kind: uint32 | null, code: int32 | string | null, message: string, place: string): never;
+```
+
+```json
+{
+    "runtime": "failure.host", "thread": "any", "fails": true, "ends": false,
+    "reenters": false, "requires": "nothing",
+    "inputs": [{"escapes": "no"}, {"escapes": "no"}, {"escapes": "no"}, {"escapes": "no"}]
+}
+```
+
+The kind is the ordinal in the single checked host kind description for this build. Validate before construction. A null kind with a null code means no detail. An explicit Other remains a host detail. Preserve a present zero or empty string. A code without a kind or an invalid ordinal is a boundary error, never a guessed kind. Construct the original error report with `offered` false, the given message and place and the exact optional detail. Raise it by the ordinary failure route of part 8. Preserve it through rethrow and task delivery. The caller need not import the implementation of the report or parse a message.
 
 ### Native projections
 
