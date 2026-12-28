@@ -292,3 +292,19 @@ controls its lifetime. Use no extra source watcher. A callback can
 retire an endpoint and begin another listen. On failure after publication
 remove only that particular listener. A previous attempt must leave a
 later listener, phase and notifications alone.
+
+## 10. Shared I/O results
+
+All consumers of platform:io.read and write call common:io. The other
+platform:io operations retain their existing contracts and users. Prefer
+a direct progress result when the platform provides one. If the host
+throws instead, classify WouldBlock (EAGAIN or EWOULDBLOCK) and
+BrokenPipe (EPIPE) at the origin, retaining the actual code and cause.
+Normalize WouldBlock on read to null, on write to zero, and BrokenPipe
+on write to null. Never map a broken pipe on read to EOF. Rethrow every
+other failure unchanged. Never retry a successful partial transfer.
+
+Socket accept and packet receive normalize WouldBlock to null and
+packet send normalizes it to false. The rules live next to the stream
+rules in common:io. No exception text is inspected. Readiness belongs
+to the caller, including the decision to block, suspend or cancel.
