@@ -125,7 +125,7 @@ for (const [name, entries] of listed) {
     assert(listed.has(forwarded[1]) && name !== forwarded[1], "Unknown forwarding source " + entries[0]);
     listed.set(name, listed.get(forwarded[1]));
 }
-const files = readdirSync(join(provider, "src"), { recursive: true }).filter(file => file.endsWith(".ts"));
+const files = readdirSync(join(provider, "src"), { recursive: true }).filter(file => file.endsWith(".ts") && !file.endsWith(".d.ts"));
 const names = files.map(file => file.replaceAll("\\", "/"));
 const { internal } = installed;
 assert.deepEqual(names.map(file => file.slice(0, -3)).filter(file => !isBuiltin("node:" + file)).sort(), internal.toSorted(), "Files in src that are no module of Node, and internal in tsonic.json");

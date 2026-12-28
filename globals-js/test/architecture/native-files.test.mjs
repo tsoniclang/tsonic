@@ -12,5 +12,5 @@ checkDependencies(library, lock);
 
 for (const entry of readdirSync(resolve(root, "src"), { recursive: true, withFileTypes: true })) {
     if (entry.isDirectory()) continue;
-    assert(entry.isFile() && /\.(?:ts|mjs|rules\.json)$/.test(entry.name), "Unexpected file " + entry.name);
+    assert(entry.isFile() && /\.(?:ts|js|mjs|rules\.json)$/.test(entry.name), "Unexpected file " + entry.name);
 }

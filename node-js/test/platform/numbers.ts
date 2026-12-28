@@ -1,3 +1,4 @@
+import { TextEncoder } from "node:util";
 import { Buffer } from "node:buffer";
 import { chmodSync, OpenOptions, openSync, unlinkSync, writeFileSync } from "node:fs";
 import { chmod, open } from "node:fs/promises";
@@ -68,6 +69,13 @@ function encodings(): void {
 }
 
 export async function main(): Task<void> {
+    const encoder = new TextEncoder();
+    let target: uint8[] = [7, 8, 9, 10, 11, 12, 13];
+    const short = encoder.encodeInto("a😀b", target.slice(1, 5));
+    if (short.read !== 1 || short.written !== 1 || target[2] !== 9) throw new Error("split scalar");
+    const exact = encoder.encodeInto("a😀b", target.slice(1, 6));
+    if (exact.read !== 3 || exact.written !== 5 || target[0] !== 7 || target[5] !== 128 || target[6] !== 13) throw new Error("UTF-16 count");
+    if (encoder.encodeInto("a", target.slice(1, 1)).written !== 0) throw new Error("empty");
     encodings();
     sizes();
     const path = "numbers.txt";

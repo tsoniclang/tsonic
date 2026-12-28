@@ -67,7 +67,7 @@ for (const file of [...named, ...documents]) {
     assert(lines <= 600, file + " has " + lines + " lines, limit 600");
     if (posix.basename(file) === "__init__.mojo") continue;
     if (!groups.has(folder)) groups.set(folder, new Set());
-    groups.get(folder).add(posix.basename(file).replace(/\.(rules\.json|ts|mjs|mojo|json|md|out|err|warnings)$/, ""));
+    groups.get(folder).add(posix.basename(file).replace(/\.(rules\.json|d\.ts|ts|js|mjs|mojo|json|md|out|err|warnings)$/, ""));
     if (!file.endsWith(".md")) continue;
     for (const match of source.matchAll(/^### Files of ([a-z0-9_-]+)\n\n((?:- .+\n)+)/gm)) {
         const name = match[1];
@@ -119,7 +119,7 @@ for (const [name, mod] of modules) {
     }
 }
 const { internal } = manifest;
-same(named.filter(file => file.startsWith("src/") && file.endsWith(".ts")),
+same(named.filter(file => file.startsWith("src/") && file.endsWith(".ts") && !file.endsWith(".d.ts")),
     [...entryPoints, ...internal.map(module => "src/" + module + ".ts")], "Private modules and public entries");
 
 const exceptions = new Set();
@@ -149,7 +149,7 @@ function types(file, source, check) {
             ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword ? node.arguments[0] : null;
         if (path && ts.isStringLiteralLike(path) && path.text.startsWith(".")) {
             const target = posix.join(posix.dirname(file), path.text);
-            links.add(/\.(mjs|ts)$/.test(target) ? target : target + ".ts");
+            links.add(/\.(js|mjs|ts)$/.test(target) ? target : target + ".ts");
         }
         ts.forEachChild(node, visit);
     }
@@ -158,7 +158,11 @@ function types(file, source, check) {
 }
 
 for (const [file, name] of owners) {
-    if (!/\.(ts|mjs|mojo)$/.test(file)) continue;
+    if (file.startsWith("src/") && /\.(js|d\.ts)$/.test(file)) {
+        const other = file.endsWith(".js") ? file.slice(0, -3) + ".d.ts" : file.slice(0, -5) + ".js";
+        assert.equal(owners.get(other), name, "Missing or misplaced source pair for " + file);
+    }
+    if (!/\.(ts|js|mjs|mojo)$/.test(file)) continue;
     const check = (functionName, line, span, count) => {
         const where = file + ":" + line + " " + functionName;
         assert(span <= 60, where + " spans " + span + " lines");

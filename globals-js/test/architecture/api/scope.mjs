@@ -124,7 +124,7 @@ for (const section of page.split(/^## /m)) {
 }
 const { internal = [] } = installed;
 const files = readdirSync(join(provider, "src"), { recursive: true })
-    .filter(path => path.endsWith(".ts")).map(path => path.replaceAll("\\", "/").slice(0, -3));
+    .filter(path => path.endsWith(".ts") && !path.endsWith(".d.ts")).map(path => path.replaceAll("\\", "/").slice(0, -3));
 assert.deepEqual(files.sort(), ["globals", ...internal, ...groups.keys()].sort(), "Public and private modules");
 function compare(path, wanted) {
     const actual = publicRows(path).map(row => row.text);
