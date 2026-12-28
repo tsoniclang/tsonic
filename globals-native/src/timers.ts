@@ -1,7 +1,7 @@
 import { TimerHandle } from "common:timers";
 import { Timer } from "./timers/handles";
 export { Timer } from "./timers/handles";
-export { queueMicrotask } from "common:timers";
+export { microtask as queueMicrotask } from "common:tasks";
 
 export function setTimeout(callback: owned<() => void>, milliseconds: uint32): Timer {
     return new Timer(new TimerHandle(move(callback), milliseconds, false));
