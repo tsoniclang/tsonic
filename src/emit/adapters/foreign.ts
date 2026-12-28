@@ -1,4 +1,5 @@
 import { addresses, runtimeBody } from "./runtime.js";
+import { once } from "../../selection/once.js";
 import { lendsInput } from "../../layout/loan.js";
 import { internal } from "../../selection/diagnostic.js";
 import type { Run } from "../../tree/run.js";
@@ -98,7 +99,11 @@ function foreignName(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Links
     // A variadic address closes the storage type of the argument alone.
     const concrete = actuals.count === 0 && forms.program.external(id).rules.effects.foreignModule !== null;
     if (address && (!link.unsafe() || (actuals.count !== 1 && !concrete))) return null;
-    for (let i: uint32 = 0; !address && i < actuals.count; i += 1) {
+    let infer = address;
+    for (let i: uint32 = 0; i + 1 < link.count; i += 1) {
+        if (links.conversion(link, i) === once) infer = true;
+    }
+    for (let i: uint32 = 0; !infer && i < actuals.count; i += 1) {
         const actual = forms.program.at(actuals, i);
         const type = nativeArgument(tree, forms, actual);
         if (type === null) return null;
@@ -157,6 +162,15 @@ function argumentsOf(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Links
     let argumentsList = new IdList<Expression>();
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
         const input = program.input(program.at(signature.inputs, i));
+        if (!is<string>(link) && links.conversion(link, i) === once) {
+            const result = nativeArgument(tree, forms, program.types.resultType(input.type));
+            if (result === null) return internal("native closure result", site);
+            const binding = tree.bindings.add(new Binding(0, null, false, null));
+            const native = new Type("once", tree.types.add(result), null, null);
+            parameters.append(tree.parameters.add(new Parameter(binding, native)));
+            argumentsList.append(tree.expressions.add(new Variable(binding)));
+            continue;
+        }
         const type = contentType(tree, forms, input.type, input.content, true);
         if (type === null) return internal("native argument", site);
         const name = tree.bindings.add(new Binding(0, null, false, null));

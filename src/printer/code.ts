@@ -335,6 +335,12 @@ function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
 }
 function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: Captured | null): void {
     if (row.form.pointer) return functionItem(out, row);
+    if (row.form.once) {
+        if (capture !== null) { out.text("{ let environment = "); expression(out, tree, capture.object); out.text("; "); }
+        out.text("move || ");
+        out.text(row.path);
+        return out.text(capture === null ? "()" : "(&environment) }");
+    }
     const typed = row.form.typed;
     if (!typed) {
         out.text("unsafe { ");
@@ -508,7 +514,6 @@ function template(out: mut<Writer>, tree: Tree, row: Template): void {
     }
     out.text("))");
 }
-
 function conversion(out: mut<Writer>, tree: Tree, row: Converted | NativeField | Tuple): void {
     if (is<Tuple>(row)) {
         out.text("(");
@@ -549,7 +554,6 @@ function conversion(out: mut<Writer>, tree: Tree, row: Converted | NativeField |
         out.text(row.container === "vec" ? ").collect::<Vec<_>>()" : ")");
     }
 }
-
 function callback(out: mut<Writer>, tree: Tree, row: Callback): void {
     out.text("{ let ");
     out.text(binding(tree, row.local));
@@ -566,7 +570,6 @@ function callback(out: mut<Writer>, tree: Tree, row: Callback): void {
     expression(out, tree, row.result);
     out.text(") } }");
 }
-
 function detached(out: mut<Writer>, tree: Tree, row: Detached): void {
     out.text("{ fields");
     out.text(binding(tree, row.owner));
@@ -580,7 +583,6 @@ function detached(out: mut<Writer>, tree: Tree, row: Detached): void {
     expression(out, tree, row.value);
     out.text(" }");
 }
-
 function atomic(out: mut<Writer>, tree: Tree, row: AtomicMethod): void {
     const exchange = row.name === "compare_exchange";
     out.text("(");

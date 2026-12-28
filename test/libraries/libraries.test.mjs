@@ -326,6 +326,15 @@ function checkClass(reader: Reader, item: Item): void {
 }
 
 function checkNativeCallback(reader: mut<Reader>): void {
+    const builders: string[] = ["Builder"];
+    const thread = reader.select(".", "std::thread", builders);
+    let spawn = new Set<string>();
+    for (const item of thread.items) {
+        if (item.name !== "spawn" || !item.link.conversions[1].startsWith("once(param(")) continue;
+        for (const fact of item.facts) if (fact.subject === "input") spawn.add(fact.name + "=" + fact.value);
+    }
+    if (!spawn.has("accepts=native") || !spawn.has("keeps=yes") || !spawn.has("calls=foreign") ||
+        !spawn.has("calls=later") || spawn.has("calls=repeated") || spawn.has("calls=overlapping")) throw new Error("thread transfer");
     const owners: string[] = ["Command"];
     const library = reader.select(".", "std::process", owners);
     if (!library.error.isEmpty) throw new Error(library.error);

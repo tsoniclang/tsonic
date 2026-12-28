@@ -6,8 +6,10 @@ export class ArrowForm implements ImplicitlyCopyable {
     readonly plain: boolean;
     readonly typed: boolean;
     readonly pointer: boolean;
-    constructor(plain: boolean, typed: boolean, pointer: boolean) {
+    readonly once: boolean;
+    constructor(plain: boolean, typed: boolean, pointer: boolean, once: boolean) {
         this.pointer = pointer;
+        this.once = once;
         this.plain = plain;
         this.typed = typed;
     }

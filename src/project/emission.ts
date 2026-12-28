@@ -10,6 +10,7 @@ import { FieldName, structPath } from "../layout/class.js";
 import type { Report } from "../selection/report.js";
 import { faultOf } from "./report.js";
 import { printFault } from "../printer/report.js";
+import { callbacks } from "../selection/once.js";
 import { checkArguments } from "../selection/arguments.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
@@ -84,9 +85,9 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     const names = routineNames(program, selection, output.report);
     const context = new EntryContext(program, options.test, options.loops, iteratorSites(links, options.links, providers), move(names));
     let layout = new Layout(program, move(attributes), context, selection, fieldsOf(options, output.report));
-    const executor = selectedExecutor(selection, options.executor);
-    if (executor !== null) layout.environments.driver(program, selection, executor);
-    const bound = checkArguments(program, layout, providers, structs, options.bounds);
+    const executor = selectedExecutor(program, layout, options.executor);
+    const bound = callbacks(program, layout, providers, links, options.links) ??
+        checkArguments(program, layout, providers, structs, options.bounds);
     if (bound !== null) return refused(bound);
     let types = emitTypes(program, layout, structs);
     if (is<Refusal>(types)) return refused(types);
@@ -160,8 +161,9 @@ function detailIssue(program: Program, providers: Providers, report: Report | nu
     return null;
 }
 
-function selectedExecutor(selection: Selection, plan: ExecutorPlan | null): ExecutorPlan | null {
-    if (plan === null || !selection.index.body(selection.bodies.instance(plan.run))) return null;
+function selectedExecutor(program: Program, layout: mut<Layout>, plan: ExecutorPlan | null): ExecutorPlan | null {
+    if (plan === null || !layout.selection.index.body(layout.selection.bodies.instance(plan.run))) return null;
+    layout.environments.driver(program, layout.selection, plan);
     return plan;
 }
 

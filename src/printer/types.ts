@@ -16,21 +16,28 @@ export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
     printType(out, tree, row.type);
 }
 
+function arrayType(out: mut<Writer>, tree: Tree, element: Type, extent: uint32): void {
+    if (extent === 0) {
+        out.text("tsonic_runtime::Empty<");
+        printType(out, tree, element);
+        out.text(">");
+        return;
+    }
+    out.text("[");
+    printType(out, tree, element);
+    out.text("; ");
+    out.text(decimal(extent));
+    out.text("]");
+}
+
 export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
     const inner = type.inner;
     const extent = type.extent;
-    if (extent !== null && inner !== null) {
-        if (extent === 0) {
-            out.text("tsonic_runtime::Empty<");
-            printType(out, tree, tree.types.at(inner));
-            out.text(">");
-            return;
-        }
-        out.text("[");
+    if (extent !== null && inner !== null) return arrayType(out, tree, tree.types.at(inner), extent);
+    if (type.name === "once" && inner !== null) {
+        out.text("impl FnOnce() -> ");
         printType(out, tree, tree.types.at(inner));
-        out.text("; ");
-        out.text(decimal(extent));
-        out.text("]");
+        out.text(" + Send + 'static");
         return;
     }
     if (type.name === "native-walk" && inner !== null) {
@@ -106,7 +113,7 @@ function invoke(out: mut<Writer>, count: uint32): void {
 function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     out.text("pub enum ");
     out.text(row.name);
-    out.text(" { Plain(fn(");
+    out.text(" { #[allow(dead_code)] Plain(fn(");
     signature(out, tree, row);
     out.text("), Stored(Box<dyn Fn(");
     signature(out, tree, row);

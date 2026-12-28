@@ -155,11 +155,13 @@ export class Form {
     itemFailure: string;
     origin: string;
     binder: string;
+    typeArguments: string[];
     payload: string;
     waits: boolean;
     copy: boolean;
     callback: string;
     staticBound: boolean;
+    sendBound: boolean;
     pointer: boolean;
 
     constructor(text: string, conversion: string) {
@@ -172,11 +174,13 @@ export class Form {
         this.itemFailure = "";
         this.origin = "";
         this.binder = "";
+        this.typeArguments = [];
         this.payload = "";
         this.waits = false;
         this.copy = false;
         this.callback = "";
         this.staticBound = false;
+        this.sendBound = false;
         this.pointer = false;
     }
 }

@@ -3,7 +3,7 @@ import { Id } from "@base/identity/id";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { OperationId, OperationRow } from "@core/operations/operation";
 import { Binding } from "../../tree/binding.js";
-import { Type, Parameter } from "../../tree/type.js";
+import { ArrowForm, Type, Parameter } from "../../tree/type.js";
 import { Storage, type Statement } from "../../tree/statement.js";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
@@ -32,6 +32,7 @@ export class Closures {
             if (!code.reached(id)) continue;
             const row = code.body.row(id).operation;
             if (!is<ClosureBuild>(row) || row.captures.count === 0 || !frame.uses.stays.inside(program, id)) continue;
+            if (frame.layout.environments.transferred(frame.uses.body, row.result.position)) continue;
             if (frame.layout.environments.typed(code.body.slot(row.result).type)) continue;
             const name = tree.bindings.add(new Binding(0, "capture", false, null));
             const environment = new Type(environmentName(row.body), null, null, null);
@@ -49,7 +50,9 @@ export class Closures {
         if (row.captures.count !== body.code.body.captures.count) return null;
         const id = code.body.slot(row.result).type;
         const effect = invocationEffect(new Forms(program, frame.layout), body, frame.layout.selection.bodies.closure(row.body));
-        const value = new FunctionValue(arrowPath(id), closureName(row.body), body.signature.inputs.count, effect, frame.layout.arrow(program, id));
+        const native = frame.layout.environments.transferred(frame.uses.body, row.result.position);
+        const form = native ? new ArrowForm(true, true, false, true) : frame.layout.arrow(program, id);
+        const value = new FunctionValue(arrowPath(id), closureName(row.body), body.signature.inputs.count, effect, form);
         if (row.captures.count === 0) return new Assign(frame.name(row.result), tree.expressions.add(value));
         let fields = new IdList<Initializer>();
         for (let i: uint32 = 0; i < row.captures.count; i += 1) {

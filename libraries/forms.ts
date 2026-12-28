@@ -131,6 +131,7 @@ export class Forms {
                 const required = name + ":'static";
                 for (const value of this.bounds.native) {
                     if (value === required) form.staticBound = true;
+                    if (value === name + ":core::marker::Send") form.sendBound = true;
                 }
             }
             return move(form);
@@ -377,6 +378,7 @@ export class Forms {
         }
         const suffix = parameters.count === 0 ? "" : "<" + parameters.join(", ") + ">";
         let result = this.ownerForm(row, spelling(local) + suffix, side);
+        result.typeArguments = move(parameters);
         result.dependencies = move(paths);
         return move(result);
     }
@@ -547,13 +549,16 @@ export class Forms {
         let result = this.read(j.get(sig, "output"), "result");
         if (!result.error.isEmpty) { return move(result); }
         if (!result.origin.isEmpty) { return missing("callback with a borrowed result"); }
-        if (result.failure !== "failure") { return missing("callback must return Result<T, tsonic_runtime::Failure>"); }
+        const plain = kind === "FnOnce" && params.count === 0 && result.failure === "none" &&
+            !result.waits && result.conversion === "direct";
+        if (!plain && result.failure !== "failure") { return missing("callback must return Result<T, tsonic_runtime::Failure>"); }
         conversions.add(this.leaf(result));
-        const conversion = kind + "(" + conversions.join(",") + ")";
+        const conversion = (plain ? "once" : kind) + "(" + conversions.join(",") + ")";
         let fn = new Form("(" + params.join(", ") + ") => " + result.text, conversion);
         for (const dependency of result.dependencies) paths.add(dependency);
         fn.dependencies = move(paths);
         fn.callback = kind;
+        if (plain) fn.binder = result.binder;
         return move(fn);
     }
 }

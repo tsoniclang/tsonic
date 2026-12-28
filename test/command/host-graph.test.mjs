@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -95,6 +95,13 @@ export function main(): void {}
 
 function sourceFiles(write) {
     const exports = { "src/main.ts": ["pair", "guard", "architecture", "stamp"] };
+    exports["src/thread.ts"] = ["launch"];
+    write("src/thread.ts", `import { Builder } from "std::thread";
+export function launch(source: int32): void { const pid = source;
+    new Builder().spawn(move((): int32 => pid));
+    new Builder().spawn(() => true);
+}
+`);
     if (process.platform === "linux" && process.arch === "x64") {
         exports["src/priority.ts"] = ["priority"];
         exports["src/lookup.ts"] = ["owner"];
@@ -163,6 +170,12 @@ test("the reader sees native signatures and shared type ids in the emitting comp
         assert.match(readFileSync(join(dir, "out/rust/lib.rs"), "utf8"), /libc::syscall\([^,]+, [^,]+, [^,)]+\)/);
     }
     const emitted = readFileSync(join(dir, "out/rust/lib.rs"), "utf8");
+    assert.match(emitted, /impl FnOnce\(\) -> i32 \+ Send \+ 'static/);
+    assert.match(emitted, /impl FnOnce\(\) -> bool \+ Send \+ 'static/);
+    const bodies = join(dir, "out/rust/tsonic_program");
+    const code = readdirSync(bodies).map(file => readFileSync(join(bodies, file), "utf8")).join("\n");
+    assert.match(code, /let environment = [^;]+; move \|\| /);
+    assert.doesNotMatch(code, /&raw mut \(\*environment\d+\)\.field/);
     assert.match(emitted, /Text::from\([^;]*std::env::consts::ARCH\b/);
     assert.doesNotMatch(emitted, /std::env::consts::ARCH\(/);
     assert.doesNotMatch(emitted, /mod tsonic_driver/);
@@ -189,8 +202,24 @@ test("the reader sees native signatures and shared type ids in the emitting comp
         for (const part of item.parts) assert.ok(shapes.some(shape => shape.id === part.type));
     }
     application(dir, cli);
+    failingThread(dir, cli);
     if (process.platform === "linux" && process.arch === "x64") invalidRequests(dir, cli);
 });
+
+function failingThread(dir, cli) {
+    writeFileSync(join(dir, "src/main.ts"), `import { Builder } from "std::thread";
+function checked(pid: int32): int32 {
+    if (pid === 0) throw new Error("zero");
+    return pid;
+}
+function launch(source: int32): void { const pid = source; new Builder().spawn(move((): int32 => checked(pid))); }
+export function main(): void { launch(7); }
+`);
+    assert.throws(() => run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build"), error => {
+        assert.match(String(error.stdout) + String(error.stderr), /RUST_LINK .*nonfailing closure/);
+        return true;
+    });
+}
 
 function application(dir, cli) {
     writeFileSync(join(dir, "src/main.ts"), `import { idle as elapsed } from "platform:loop";
