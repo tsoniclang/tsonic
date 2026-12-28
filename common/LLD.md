@@ -8,10 +8,10 @@ The [inventory](LLD-one-way.md) names each operation and the capability it provi
 | --- | --- |
 | Language | Copy a copyable value with `copy(value)`, encode with `s.toBytes()`, retain a borrowed byte sequence with `[...bytes]` and count with `s.byteCount`. |
 | js:text | Write whole characters into an existing slice. Decode incremental bytes under a normalized label, including Shift_JIS. Select the standard decoder first. A legacy label selects the stateful legacy decoder. Preserve the configured fatal behavior, BOM option and flush across chunk boundaries. |
-| js:timers | A callback receives one handle with cancel, refresh, ref, unref and status. Immediate callbacks run at the next scheduling opportunity. Use a Task for a separate wait or an async sequence for ticks. |
-| js:url | A URL owns its mutable query. A live parameter view sees later assignments. A detached list copies entries in order. Support deletion and presence by name or name and value. Keep forEach order, repeated entries, percent coding and serialization by href. Preserve file and HTTP conversion capabilities. |
-| js:console | Grouped standard output, labels, counters and timers share the program state. Preserve writes to selected streams with backpressure for a configured sink. |
-| js:performance | One timeline carries mark times, measurements, detail and buffered observation. Discover supported types at the observer. Loop load and delay samples measure the executor separately. |
+| js:timers | A callback receives one handle with cancel, refresh, ref, unref and status. Immediate callbacks run at the next scheduling opportunity. Use node:timers/promises for waits and asynchronous ticks. |
+| js:url | A URL owns its mutable query. A live parameter view sees later assignments. A detached list copies entries in order. Support deletion and presence by name or name and value. Keep forEach order, repeated entries, percent coding and serialization by href. Use node:url for file, domain, legacy and HTTP adapters. Each adapter takes the same public URL. |
+| js:console | Grouped standard output, labels, counters and timers share the program state. A node:console Console owns its configured sinks and awaits backpressure. |
+| js:performance | One timeline carries mark times, measurements, detail and buffered observation. Discover supported types at the observer. Only node:perf_hooks owns loop utilization and delay sampling. |
 | node:process | Read architecture and platform through the process. A lookup through `environment().get(name)` performs the same name validation as a presence check. |
 | node:crypto | Fill the selected byte interval or obtain a UUID. Use a digest entry for the corresponding input and output representation. |
 | node:assert | Compare exact values, including byte slices. One positive and one negative comparison accept a supplied message. Keep match, failure and rejected task checks distinct. |
@@ -20,7 +20,9 @@ The [inventory](LLD-one-way.md) names each operation and the capability it provi
 | Common streams | A suspending completion owns its endpoint until delivery. Call an existing completion method directly only when the caller retains a live owner across the await. |
 | GPU | Use the selected SIMD declaration in a kernel. Validate the exact identity used by the kernel before changing an import path. |
 
-A single answer uses a Task where the callback would only return that answer. Preserve subscriptions that own repeated delivery, a distinct cancellation path or an earlier lifetime boundary. Keep the existing thread, worker and message transfer contracts. Keep the synchronous operation where suspension changes the caller's contract. Replacements apply to the JavaScript and native providers, scope lists, client programs and their expected results together.
+Use the pinned matching globals provider from the Node package. A native provider needs its matching native globals implementation. Keep the JavaScript code under the same contract. For example, a node:http request accepts a js:url value and the URL has no dependency on HTTP.
+
+The node:readline Interface returns a Task from question. A single answer uses a Task where the callback would only return that answer. Preserve subscriptions that own repeated delivery, a distinct cancellation path or an earlier lifetime boundary. Keep the existing thread, worker and message transfer contracts. Keep the synchronous operation where suspension changes the caller's contract. Replacements apply to the JavaScript and native providers, scope lists, client programs and their expected results together.
 
 ## Package identity
 

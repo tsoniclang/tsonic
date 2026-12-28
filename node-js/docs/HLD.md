@@ -1,5 +1,8 @@
 # The installed Node library
 
+Services depend on the matching globals provider and common. A URL used by HTTP is the same js:url value the caller can pass to node:url for file conversion. Standard output and timelines belong to js:console and js:performance. This package owns configured sinks with backpressure and samples of the running event loop.
+
+
 A Tsonic program imports `node:fs` to use the installed library. Its absence
 is LINK07. On JavaScript, `"fs"` denotes Node itself. A wrapper imports that
 module directly. The target neither chooses this package nor rewrites its API.
