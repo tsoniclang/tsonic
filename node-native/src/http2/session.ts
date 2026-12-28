@@ -33,7 +33,7 @@ export function startEngine(server: boolean, maximum: uint32, settings: Settings
     }
     const engine = nativeSession(server, maximum, limit);
     nativeSubmit(engine, fields);
-    return engine;
+    return move(engine);
 }
 
 function settings(owner: SessionPlatform, peer: boolean): SettingsSnapshot {
