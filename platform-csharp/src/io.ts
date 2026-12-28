@@ -62,6 +62,3 @@ export function waitReady(ports: Slice<Endpoint>, writing: Slice<boolean>, milli
     for (const item of leases) descriptors.add(item.descriptor());
     return hostWait(descriptors, writing, milliseconds);
 }
-
-export declare function ready(port: Endpoint, writing: boolean): Task<void>;
-export declare function reference(port: Endpoint, enabled: boolean): void;
