@@ -276,6 +276,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         rules.ts              the rules of sections 1 and 2 for the shared architecture test
         structure.test.mjs
       output/
+        control.test.mjs      output and behavior of ordinary control (not written yet)
         safety.mjs            inventory of native operations
         safety.test.mjs       classification and rejection
         pending.tsv           outstanding unchecked operations

@@ -231,13 +231,15 @@ Each interface has the same number and pointer convention. Example with two loca
 
 ## 8. Control flow
 
+[Ordinary control and results](../lowering.md#5-ordinary-control-and-results-6-r5-r6-r13) governs the direct return, native loop guard, match, known alternatives and a single return through a finalizer. The explicit forms below apply where additional work requires them.
+
 | Operation | Mojo |
 | --- | --- |
 | `Choose` | With only one possible edge, evaluate the condition once and enter that arm unconditionally with its projected work. Otherwise use `if` and `else`. Two values with shared placement permission can use a conditional expression, `and` or `or` |
 | chain of `Choose` in successive no blocks | walk and print a flat `elif` chain iteratively. Read `here` on the test use even when its producer is a `Write` into a temporary. Preserve each condition's preparation and boundary exits |
 | `Test` | evaluate the place and test its tag against arms, even when the comparison folds |
 | `Choose` with a value, of which one side leaves | `if` for the side that leaves; the other side goes on after it without a block |
-| ordinary `Loop` | `while True:` with body and step, even for a user Indexed implementation |
+| ordinary `Loop` | Shared Body guard as `while test:` where representable. Otherwise `while True:` with the test at its original place and the actual step |
 | BreakExit, ContinueExit | `break`, `continue` at the named loop phase |
 | `continue` in a loop with a step | use LoopStep from the body and LoopBody from the step. A step with suspension points appears once after an inner loop for the body. Never run the step twice |
 | `Leave` of a loop that is not the innermost | an `again` or `leave` flag set to `True`, then `break`. Behind each loop between stands `if leave_1: break`, and behind the last of them the `break` of the loop that is named, or its step and `continue`. |
