@@ -271,13 +271,26 @@ export class Enumeration implements ImplicitlyCopyable {
     }
 }
 
+export class Supplier implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly tag: string;
+    readonly form: ArrowForm;
+    constructor(name: string, tag: string, form: ArrowForm) {
+        this.name = name;
+        this.tag = tag;
+        this.form = form;
+    }
+}
+
 export class Arrow implements ImplicitlyCopyable {
     readonly name: string;
     readonly inputs: Run<Type>;
     readonly result: Type;
 
     readonly form: ArrowForm;
-    constructor(name: string, inputs: Run<Type>, result: Type, form: ArrowForm) {
+    readonly suppliers: Run<Supplier>;
+    constructor(name: string, inputs: Run<Type>, result: Type, form: ArrowForm, suppliers: Run<Supplier>) {
+        this.suppliers = suppliers;
         this.form = form;
         this.name = name;
         this.inputs = inputs;

@@ -1,3 +1,5 @@
+import { arrowPath, supplierTag } from "../../selection/names.js";
+import { concat } from "../../platform/format.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { readPath } from "../../layout/view.js";
 import { Forms } from "../types/typing.js";
@@ -5,7 +7,7 @@ import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
 import type { TypeId } from "@types/rows/type-rows";
 import { IdList } from "@base/identity/list";
-import { kindUnion, kindInterface } from "@types/domains/domains";
+import { kindCallable, kindUnion, kindInterface } from "@types/domains/domains";
 import type { Conversion, Verified } from "@core/bodies/verified";
 import type { Run } from "../../tree/run.js";
 import type { OperationId } from "@core/operations/operation";
@@ -36,6 +38,12 @@ export function widen(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
     const value = taken(tree, frame, program, row.value);
     if (value === null) return null;
     if (change.from.same(change.to)) return new Assign(result, value);
+    if (program.types.kind(change.from).same(kindCallable) && program.types.kind(change.to).same(kindCallable)) {
+        const next = frame.layout.arrow(program, change.to);
+        if (next.pointer) return new Assign(result, value);
+        const path = concat(arrowPath(change.to), concat("::", supplierTag(change.from)));
+        return new Assign(result, invoke(tree, path, value));
+    }
     if (frame.uses.walks.source(row.result) !== null) {
         if (program.types.kind(change.from).same(kindUnion)) return new Assign(result, tree.expressions.add(new Method(value, "unwrap")));
         return new Assign(result, tree.expressions.add(new Optional(change.absent ? null : value)));

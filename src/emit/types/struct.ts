@@ -80,10 +80,10 @@ function declarations(tree: mut<Tree>, program: Program, forms: Layout, structs:
         const path = structs.path(i);
         if (path !== "") {
             if (layout !== null && ioType(layout)) tree.endpoints = true;
+            const thread = layout !== null && (layout.form.runtime ?? "") === "thread.handle";
             let args = new IdList<Type>();
             for (let j: uint32 = 0; j < program.types.argumentCount(type); j += 1) {
                 const parameter = program.types.argument(type, j);
-                const thread = layout !== null && (layout.form.runtime ?? "") === "thread.handle";
                 const arg = thread ? threadResult(tree, typesOf, parameter) : nativeArgument(tree, typesOf, parameter);
                 if (arg === null) return internal("native class type argument", site);
                 args.append(tree.types.add(arg));
@@ -120,7 +120,8 @@ function declarations(tree: mut<Tree>, program: Program, forms: Layout, structs:
 function threadResult(tree: mut<Tree>, forms: Forms, parameter: TypeId): Type | null {
     const value = valueType(tree, forms, parameter);
     if (value === null) return null;
-    const owner = tree.types.add(new Type("tsonic_runtime::Owned", tree.types.add(value), null, null));
+    const payload = tree.types.add(value);
+    const owner = tree.types.add(new Type("tsonic_runtime::Owned", payload, null, null));
     const failure = tree.types.add(new Type("tsonic_runtime::Failure", null, null, null));
     return new Type("Result", owner, null, failure);
 }

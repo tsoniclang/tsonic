@@ -58,12 +58,13 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         const assignment = initialized(tree, variable, value);
         return store(tree, frame, code, row, assignment);
     }
-    const result = frame.name(is<Copy>(row) ? row.result : is<Move>(row) ? row.result : row.result);
+    const output = is<Copy>(row) ? row.result : is<Move>(row) ? row.result : row.result;
+    const result = frame.name(output);
     if (loan !== null) {
         const root = path.root;
         if (is<Id<Slot>>(root) && (frame.uses.original(root.position) || frame.uses.measured(root.position))) return new Assign(result, variable);
         if (loan.read() && program.types.kind(path.type).same(kindUnion)) {
-            if (frame.uses.whole(row.result.position)) {
+            if (frame.uses.whole(output.position)) {
                 return new Assign(result, tree.expressions.add(new Address(variable, false, true)));
             }
             return new Assign(result, lendUnion(tree, frame, program, path.type, variable));
@@ -77,10 +78,16 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         const owned = code.body.slot(row.result).content.owned();
         return new Assign(result, owned ? copied(tree, frame, program, path.type, variable) : variable);
     }
-    const root = path.root;
+    if (is<Move>(row)) return moved(tree, frame, code, row, variable);
+    return new Assign(result, variable);
+}
+
+function moved(tree: mut<Tree>, frame: Frame, code: Verified, row: Move, variable: Id<Expression>): Assign | null {
+    const result = frame.name(row.result);
+    const root = code.body.place(row.place).root;
     const selected = tree.expressions.at(variable);
-    if (is<Move>(row) && is<Common>(selected)) return null;
-    if (is<Move>(row) && (is<Payload>(selected) || is<Extract>(selected))) {
+    if (is<Common>(selected)) return null;
+    if (is<Payload>(selected) || is<Extract>(selected)) {
         let owner = is<Extract>(selected) ? selected.value : selected.owner;
         if (is<Id<Slot>>(root) && tree.bindings.at(frame.name(root)).manual) {
             const pointer = tree.expressions.add(new Address(owner, false, false));
@@ -91,7 +98,7 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         if (!selected.boxed) return new Assign(result, payload);
         return new Assign(result, tree.expressions.add(new Method(payload, "into_inner")));
     }
-    if (is<Move>(row) && is<Id<Slot>>(root) && (tree.bindings.at(frame.name(root)).manual || (frame.building(root) && !frame.assembled))) {
+    if (is<Id<Slot>>(root) && (tree.bindings.at(frame.name(root)).manual || (frame.building(root) && !frame.assembled))) {
         const address = tree.expressions.add(new Address(variable, false, false));
         const read = tree.verified(new Method(address, "read"));
         return new Assign(result, detached(tree, frame, code, row.place, read));

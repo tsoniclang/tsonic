@@ -225,13 +225,13 @@ const workerSource = `function job(input: owned<uint32>): uint32 {
 function dedicated(): void {
     const value: int32 = 41;
     const thread = spawn<int32>(() => value + 1);
-    if (thread.join() !== 42) throw new Error("wrong result");
+    if (move(thread).join() !== 42) throw new Error("wrong result");
     const completed = spawn<void>(() => {});
-    completed.join();
+    move(completed).join();
     { const detached = spawn<uint32>(() => job(5)); }
     const failed = spawn<uint32>(() => job(0));
     try {
-        failed.join();
+        move(failed).join();
     } catch (error) {
         if (error.message !== "worker failure") throw move(error);
         return;

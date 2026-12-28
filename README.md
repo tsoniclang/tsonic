@@ -66,7 +66,7 @@ import { spawn } from "common:threads";
 export function main(): void {
     const value: int32 = 41;
     const thread = spawn<int32>(() => value + 1);
-    if (thread.join() !== 42) throw new Error("wrong result");
+    if (move(thread).join() !== 42) throw new Error("wrong result");
 }
 ```
 

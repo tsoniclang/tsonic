@@ -1,6 +1,7 @@
 import { binding, bindingAttributes, typeSpelling } from "./names.js";
 import { concat, decimal } from "../platform/format.js";
 import type { Captured, FunctionValue } from "../tree/expression.js";
+import type { ArrowForm } from "../tree/type.js";
 import type { Arrow } from "../tree/item.js";
 import { quote } from "./words.js";
 import { TaskStart } from "../tree/expression.js";
@@ -140,17 +141,43 @@ function bindingTrait(out: mut<Writer>, tree: Tree, row: Arrow): void {
     out.line();
 }
 
-function endArrow(out: mut<Writer>, row: Arrow): void {
+export function beginInvocation(out: mut<Writer>, form: ArrowForm | null): void {
+    if (form === null || !form.typed) out.text("unsafe { (function.call())(function.environment()");
+    else out.text(form.pointer ? "function(" : "function.call(");
+}
+
+function suppliedCall(out: mut<Writer>, tree: Tree, row: Arrow): void {
+    for (let i: uint32 = 0; i < row.suppliers.count; i += 1) {
+        const source = tree.suppliers.at(tree.suppliers.item(row.suppliers, i));
+        out.text(concat("if let Self::", source.tag));
+        out.text("(function) = self { return ");
+        if (!row.form.plain && source.form.plain) out.text("Ok(");
+        beginInvocation(out, source.form);
+        invoke(out, row.inputs.count, "", !source.form.typed);
+        if (!source.form.typed) out.text(" }");
+        if (!row.form.plain && source.form.plain) out.text(")");
+        if (row.form.plain && !source.form.plain) out.text(".expect(\"verified infallible call\")");
+        out.text("; } ");
+    }
+}
+
+function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     out.text("impl tsonic_runtime::TryRelease for ");
     out.text(row.name);
     out.text(" { fn try_release(self) -> Result<(), tsonic_runtime::Failure> { ");
+    for (let i: uint32 = 0; i < row.suppliers.count; i += 1) {
+        const source = tree.suppliers.at(tree.suppliers.item(row.suppliers, i));
+        if (source.form.pointer) continue;
+        out.text(concat("if let Self::", source.tag));
+        out.text("(f) = self { return tsonic_runtime::TryRelease::try_release(f) } ");
+    }
     if (row.form.bound) out.text("if let Self::Bound(f) = self { return f.end() } ");
     out.text("Ok(()) } }");
     out.line();
     out.text("impl tsonic_runtime::Release for ");
     out.text(row.name);
     out.text(" { fn release(self) {");
-    if (row.form.bound) out.text("tsonic_runtime::TryRelease::try_release(self).expect(\"infallible environment release\")");
+    if (row.form.bound || row.suppliers.count !== 0) out.text("tsonic_runtime::TryRelease::try_release(self).expect(\"infallible environment release\")");
     out.text("} }");
 }
 
@@ -167,6 +194,11 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     out.text(")");
     const bounds = concat(row.form.sent ? " + Send" : "", row.form.sync ? " + Sync" : "");
     const close = concat(bounds, ">)");
+    for (let i: uint32 = 0; i < row.suppliers.count; i += 1) {
+        const source = tree.suppliers.at(tree.suppliers.item(row.suppliers, i));
+        out.text(concat(", ", concat(source.tag, "(")));
+        out.text(concat(source.name, ")"));
+    }
     if (called && row.form.consumes) out.text(", Spent");
     if (stored) {
         out.text(row.form.consumes ? ", Stored(Box<dyn FnOnce(" : ", Stored(Box<dyn Fn(");
@@ -176,7 +208,7 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     if (row.form.bound) out.text(concat(", Bound(Box<dyn Bound_", concat(row.name, close)));
     out.text(" }");
     out.line();
-    if (!stored && !called && !row.form.bound) return endArrow(out, row);
+    if (!stored && !called && !row.form.bound) return endArrow(out, tree, row);
     out.text("impl ");
     out.text(row.name);
     out.text(" { ");
@@ -196,20 +228,25 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         out.text(" + 'static) -> Self { Self::Bound(Box::new((owner, call))) }");
         out.line();
     }
-    if (called) {
-        out.text(row.form.consumes ? "pub fn call(&mut self" : "pub fn call(&self");
-        inputs(out, tree, row, true);
-        result(out, tree, row);
-        out.text(row.form.consumes ? " { match std::mem::replace(self, Self::Spent) { Self::Spent => unreachable!(), Self::Plain(f) => " :
-            " { match self { Self::Plain(f) => ");
-        invoke(out, row.inputs.count, "f(", false);
-        if (stored) invoke(out, row.inputs.count, ", Self::Stored(f) => f(", false);
-        if (row.form.bound) invoke(out, row.inputs.count, ", Self::Bound(f) => f.call(", false);
-        out.text(" } }");
-    }
+    if (called) storedCall(out, tree, row, stored);
     out.text(" }");
     out.line();
-    endArrow(out, row);
+    endArrow(out, tree, row);
+}
+
+function storedCall(out: mut<Writer>, tree: Tree, row: Arrow, stored: boolean): void {
+    out.text(row.form.consumes ? "pub fn call(&mut self" : "pub fn call(&self");
+    inputs(out, tree, row, true);
+    result(out, tree, row);
+    out.text(" { ");
+    suppliedCall(out, tree, row);
+    out.text(row.form.consumes ? "match std::mem::replace(self, Self::Spent) { Self::Spent => unreachable!(), Self::Plain(f) => " :
+        "match self { Self::Plain(f) => ");
+    invoke(out, row.inputs.count, "f(", false);
+    if (stored) invoke(out, row.inputs.count, ", Self::Stored(f) => f(", false);
+    if (row.form.bound) invoke(out, row.inputs.count, ", Self::Bound(f) => f.call(", false);
+    if (row.suppliers.count !== 0) out.text(", _ => unreachable!()");
+    out.text(" } }");
 }
 
 export function arrowType(out: mut<Writer>, tree: Tree, row: Arrow): void {

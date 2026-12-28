@@ -1,7 +1,7 @@
 import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
-import { ClosureBuild } from "@core/operations/build";
+import { ClosureBuild, Widen } from "@core/operations/build";
 import { CallableConstant, type Constant } from "@core/storage/constant";
 import { sendable, shareable } from "@names/declarations/standard";
 import type { ExternalKey } from "@core/storage/key";
@@ -73,11 +73,11 @@ export class Environments {
     private stored: Uint32Vector;
     private shared: Uint32Vector;
     private transfers: PairIndex;
-    private consuming: Uint32Vector;
+    suppliers: PairIndex;
 
     constructor(program: Program, selected: Selection, releasing: Releasing) {
         this.transfers = new PairIndex();
-        this.consuming = zeros(selected.bodies.count);
+        this.suppliers = new PairIndex();
         this.stored = zeros(program.types.count());
         this.shared = zeros(selected.bodies.count);
         for (let i: uint32 = 0; i < program.values(); i += 1) {
@@ -93,10 +93,14 @@ export class Environments {
             const code = selected.bodies.code(program, i);
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
                 const op = code.body.row(id).operation;
-                if (!is<ClosureBuild>(op)) continue;
-                const type = code.body.slot(op.result).type;
-                if (program.callableOnce(type)) this.consuming.replace(selected.bodies.closure(op.body), 1);
-                else if (op.exclusive) this.stored.replace(type.position, handle);
+                if (is<Widen>(op) && program.types.kind(op.to).same(kindCallable) &&
+                    program.types.kind(op.from).same(kindCallable) && !op.from.same(op.to)) {
+                    this.suppliers.insert(op.to.position, op.from.position, 1);
+                }
+                if (is<ClosureBuild>(op) && op.exclusive) {
+                    const type = program.closure(op.body).type;
+                    if (!program.callableOnce(type)) this.stored.replace(type.position, handle);
+                }
             }
         }
         for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
@@ -118,8 +122,6 @@ export class Environments {
             this.include(program, selected, plan.deliverType, representation(program, selected, plan.deliverType, owner, true));
         }
     }
-
-    consumes(body: uint32): boolean { return this.consuming.at(body) !== 0; }
 
     private include(this: mut<Environments>, program: Program, selected: Selection, type: TypeId, form: uint32): void {
         if (form === 0 || this.stored.at(type.position) !== 0) return;

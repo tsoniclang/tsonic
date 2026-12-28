@@ -1,4 +1,4 @@
-import { functionItem, adapterInputs, adapterArguments, adapterEnd, beginTask, openCall, closeCall, taskResult } from "./types.js";
+import { beginInvocation, functionItem, adapterInputs, adapterArguments, adapterEnd, beginTask, openCall, closeCall, taskResult } from "./types.js";
 import { addressEnd, addressStart, slotStart, slotEnd, runtimeExpression } from "./runtime.js";
 import { iteratorStart, iteratorStep, iteratorEnd, acknowledgedCall, nativeError, nativePath } from "./foreign.js";
 import type { Id } from "@base/identity/id";
@@ -381,10 +381,8 @@ function indirect(out: mut<Writer>, tree: Tree, row: Indirect | Rewrite, propaga
         plain(out, tree, row.callee, true);
         if (raw) out.text(" }");
     }
-    if (typed) out.text(form !== null && form.pointer ? "; function(" : "; function.call(");
-    else {
-        out.text("; unsafe { (function.call())(function.environment()");
-    }
+    out.text("; ");
+    beginInvocation(out, form);
     if (!typed) out.access = true;
     if (is<Rewrite>(row)) out.text(typed ? "found" : ", found");
     else for (let i: uint32 = 0; i < row.inputs.count; i += 1) {

@@ -50,8 +50,10 @@ class Source {
     readonly code: borrow<Verified, code>;
 
     readonly captures: string | null;
+    consumes: boolean;
 
     constructor(name: string | RoutineName, signature: CallSignature, origin: Origin, code: Verified, captures: string | null) {
+        this.consumes = false;
         this.captures = captures;
         this.name = name;
         this.signature = signature;
@@ -75,7 +77,8 @@ export function routine(tree: mut<Tree>, program: Program, id: BodyId, layout: L
     if (name !== null && !environment(tree, new Forms(program, layout), id)) {
         return internal("capture representation or cleanup", siteOf(program, row.origin));
     }
-    const source = new Source(closureName(id), row.signature, row.origin, row.code, name);
+    let source = new Source(closureName(id), row.signature, row.origin, row.code, name);
+    source.consumes = program.callableOnce(row.type);
     return write(tree, program, source, layout, layout.selection.bodies.closure(id));
 }
 
@@ -158,7 +161,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const body: borrow<Body> = instance.code.body;
     let statements = new IdList<Statement>();
     let inputs = new IdList<Parameter>();
-    const receiver = environmentInput(tree, inputs, instance.captures, layout.environments.reference(bodyId), layout.environments.consumes(bodyId));
+    const receiver = environmentInput(tree, inputs, instance.captures, layout.environments.reference(bodyId), instance.consumes);
     const plan = new ConstructionPlan(instance.code, program, form.receiver);
     if (!declareFields(tree, forms, plan, body, statements)) return internal("constructor field", place);
     const fillers = new Fillers(body);
@@ -180,7 +183,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         const pending = frame.pending(instance.code, new Id<Slot>(i));
         const special = !pending && manual.at(i) !== 0;
         const role = slot.role;
-        if (is<CaptureSlot>(role) && !layout.environments.consumes(bodyId)) {
+        if (is<CaptureSlot>(role) && !instance.consumes) {
             if (receiver === null) return internal("the capture environment", place);
             const manualCapture = slot.content.owned() && !layout.environments.reference(bodyId);
             tree.bindings.add(new Binding(0, null, manualCapture, new Member(receiver, role.position)));

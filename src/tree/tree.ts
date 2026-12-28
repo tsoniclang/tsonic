@@ -1,7 +1,7 @@
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { Usage } from "./usage.js";
 import { PairIndex } from "@base/identity/pair-index";
-import type { ThreadBound, Driver, DriverCall } from "./item.js";
+import type { Supplier, ThreadBound, Driver, DriverCall } from "./item.js";
 import type { Fault } from "./report.js";
 import type { Mark } from "./attribute.js";
 import { Id } from "@base/identity/id";
@@ -42,6 +42,7 @@ export class Tree {
     private statements: Rows<Statement>;
     items: Rows<Item>;
     predicates: Rows<ThreadBound>;
+    suppliers: Rows<Supplier>;
     destinations: Rows<Destination>;
     methods: Rows<TraitMethod>;
     variants: Rows<Variant>;
@@ -442,6 +443,7 @@ export class Tree {
         this.statements = new Rows<Statement>();
         this.items = new Rows<Item>();
         this.predicates = new Rows<ThreadBound>();
+        this.suppliers = new Rows<Supplier>();
         this.destinations = new Rows<Destination>();
         this.methods = new Rows<TraitMethod>();
         this.variants = new Rows<Variant>();

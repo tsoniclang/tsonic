@@ -48,7 +48,7 @@ export class Closures {
         if (!is<ClosureBuild>(row)) return null;
         const body = program.closure(row.body);
         if (row.captures.count !== body.code.body.captures.count) return null;
-        const id = code.body.slot(row.result).type;
+        const id = body.type;
         const effect = invocationEffect(new Forms(program, frame.layout), body, frame.layout.selection.bodies.closure(row.body));
         const native = frame.layout.environments.transferred(frame.uses.body, row.result.position);
         const form = native ? new ArrowForm(true, "once", false, false, false) : frame.layout.arrow(program, id);

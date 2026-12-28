@@ -166,14 +166,23 @@ export function damaged(out: mut<Writer>, message: string): void {
     out.text("); std::process::abort() }");
 }
 
+function performJob(out: mut<Writer>, worker: WorkerCall): void {
+    out.text(worker.plain ? "let answer = Ok::<_, tsonic_runtime::Failure>(job.call()); " : "let answer = job.call(); ");
+    out.text("if let Err(error) = tsonic_runtime::TryRelease::try_release(job) { ");
+    out.text("let mut end = Err(error); if let Ok(value) = answer { ");
+    out.text("tsonic_runtime::remember(&mut end, tsonic_runtime::Owned::new(value");
+    releaseArgument(out, worker.result);
+    out.text(").release()); } return Err(end.unwrap_err()); } ");
+}
+
 function startThread(out: mut<Writer>, tree: Tree, row: RuntimeOperation, worker: WorkerCall): void {
     out.text("{ let slot = std::sync::Arc::new(std::sync::Mutex::new(Some(");
     out.text(argument(tree, row, 0));
     out.text("))); let work = slot.clone(); ");
     out.text("match std::thread::Builder::new().spawn(move || { ");
     out.text("let mut job = work.lock().unwrap().take().unwrap(); ");
-    out.text(worker.plain ? "let value = job.call(); " : "let value = job.call()?; ");
-    out.text("Ok(tsonic_runtime::Owned::new(value");
+    performJob(out, worker);
+    out.text("Ok(tsonic_runtime::Owned::new(answer?");
     releaseArgument(out, worker.result);
     out.text(")) }) { Ok(handle) => tsonic_runtime::Native(handle), Err(error) => { ");
     out.text("let job = slot.lock().unwrap().take().unwrap(); ");
@@ -196,7 +205,9 @@ export function runtimeExpression(out: mut<Writer>, tree: Tree, row: RuntimeOper
         if (row.key === "thread.spawn") return startThread(out, tree, row, worker);
         out.text("crate::tsonic_driver::spawn(");
         out.text(argument(tree, row, 0));
-        out.text(worker.plain ? ", |mut f| Ok(f.call())" : ", |mut f| f.call()");
+        out.text(", |mut job| { ");
+        performJob(out, worker);
+        out.text("answer }");
         releaseArgument(out, worker.result);
         out.text(")?");
     } else if (row.key === "target.linux") out.text("cfg!(target_os = \"linux\")");

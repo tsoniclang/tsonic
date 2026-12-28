@@ -16,6 +16,7 @@ export function externalName(id: ExternalId): string { return concat("external_"
 
 export function externalWalk(id: ExternalId): string { return concat(externalName(id), "_walk"); }
 
+export function supplierTag(id: TypeId): string { return concat("From", decimal(id.position)); }
 export function arrowName(id: TypeId): string { return concat("Function_", decimal(id.position)); }
 export function arrowPath(id: TypeId): string { return concat("crate::tsonic_types::", arrowName(id)); }
 export function closureName(id: ClosureId): string { return concat("closure_", decimal(id.position)); }
