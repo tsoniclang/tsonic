@@ -35,8 +35,8 @@ do not make a slot a hole.
 | Transfer | Check distinct owners and subtraction-based ranges. Validate both intervals before changing either one. Span.CopyTo then clear the source. |
 | Slide | Validate the source and only the uncovered destination. Copy with memmove semantics. Clear just the uncovered source prefix or suffix. Equal offsets and empty ranges make no changes. |
 | Free, implicit end | Retire empty storage. Test builds reject live slots and use after retirement. No walk that invents an element end. |
-| UnsafeCell, Enclose | A managed Cell<T> with one initialized field. It is the stable owner even when T has no fields. |
-| Exclusive, Access, Inspect | Project the cell field by ref, ref or ref readonly respectively. Retain Loan.Of(cell) for a kept grant. Access leaves other fields unchanged and makes no synchronization claim. |
+| UnsafeCell, Enclose | Inline Interior<T> struct with one initialized field in its containing object, array or local. |
+| Exclusive, Access, Inspect | Project the cell field by ref, ref or ref readonly respectively. Retain Loan.Field from the prepared owner for a kept grant. Access leaves other fields unchanged and makes no synchronization claim. |
 | Open, implicit cell end | Exchange the field with default to empty it, transferring the value to the result or its selected end. Never run both. |
 | ReplaceValue | Place.Exchange on the prepared ref and transferred value. Preserve the old representation including origins. Project a narrowed result through the checked view only after exchange. |
 
@@ -51,11 +51,18 @@ loan when the selected backing outlives a call.
 
 ## 2. Word
 
-Init creates one managed object with one exactly typed field before
-publication. Boolean and provenance-carrying pointer words synchronize
-all operations on their own private lock and compare logical identity.
-Pointer values retain their representation, without a new lifetime
-grant. Integer words use the matching signed or unsigned CLR width.
+Word and Interior occupy their place inline. After publication use ref
+to the actual writable carrier field, even under a language read grant.
+Do not project through a defensive copy or cast an in argument. Use
+the ordinary owner and captured coordinates for kept loans. Only a
+standalone local that must be retained needs a holder. Movement before
+publication is a transfer. No movement of a published carrier.
+
+Init constructs a struct containing the selected integer field.
+Boolean uses one byte, and a pointer with no managed origin uses nint.
+Only a pointer with managed provenance has a dedicated lock. Its inline
+struct protects the complete address and owner, comparing the selected
+logical identity. No atomic operation extends a lifetime grant.
 
 | Action | Integer instruction |
 | --- | --- |
@@ -137,6 +144,7 @@ when its producer switches. Keep unrelated operations in mixed files.
 | runtime/catalog.ts and runtime/files.ts obsolete flags and file rows | Reached carrier support and ordinary package links |
 | command/settings.ts broker and offer requests | Project driver roots and one selected driver |
 
+Count objects per Rc, Arc, Mutex and atomic counter as well as elapsed time.
 Use the paired costs of package gates §3 before retirement. Each moved
 class needs its own median ratio at most 1.10 or explicit review of
 the regression. Fixture results alone establish no speed claim.
