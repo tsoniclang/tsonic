@@ -1,7 +1,7 @@
-import { socketNoDelay } from "common:network/socket";
+import { configure, NoDelay } from "common:network/socket";
 import { Connection } from "common:network/connection";
 import { Header, Head } from "common:network/headers";
-import { Decoder, fieldLimit } from "common:network/framing";
+import { readResponse } from "common:network/client";
 import { outgoing, send } from "common:network/write";
 import { Progress, Body } from "./body";
 
@@ -37,10 +37,6 @@ export class Response {
     }
 }
 
-export interface Information {
-    deliver(head: owned<Head>): void;
-}
-
 async function upload(
     connection: owned<Connection>, progress: owned<Progress>, work: owned<Task<void>>
 ): Task<void> {
@@ -53,54 +49,19 @@ async function upload(
     }
 }
 
-class Received {
-    readonly head: Head;
-    readonly decoder: Decoder;
-
-    constructor(head: owned<Head>, decoder: owned<Decoder>) {
-        this.head = move(head);
-        this.decoder = move(decoder);
-    }
-}
-
-async function receive(
-    connection: owned<Connection>, method: string, progress: owned<Progress>, information: owned<Information | null>
-): Task<Received> {
-    let decoder = new Decoder(true, method, fieldLimit);
-    try {
-        while (true) {
-            const head = decoder.head();
-            if (head !== null) {
-                if (head.status === 101 || head.status >= 200) {
-                    progress.check(true);
-                    return new Received(move(head), move(decoder));
-                }
-                if (information !== null) information.deliver(move(head));
-                continue;
-            }
-            const bytes = await connection.read(16384);
-            if (bytes === null) decoder.end();
-            else decoder.put(move(bytes));
-        }
-    } catch (error) {
-        progress.check(false);
-        throw move(error);
-    }
-}
-
 async function exchange(
-    connection: owned<Connection>, input: owned<Request>, information: owned<Information | null>
+    connection: owned<Connection>, input: owned<Request>
 ): Task<Response> {
     let success = false;
     try {
         const { method, target, headers, body } = move(input);
         const { head, length, chunked, persistent } = outgoing(method, target, move(headers), body !== null);
-        socketNoDelay(connection.socket(), true);
+        configure(connection.socket(), new NoDelay(true));
         await connection.write(move(head));
         const progress = new Progress();
         const sending = send(copy(connection), move(body), chunked, length);
         const writer = upload(copy(connection), copy(progress), move(sending));
-        const received = await receive(copy(connection), method, copy(progress), move(information));
+        const received = await readResponse(copy(connection), method, null, copy(progress));
         const { decoder, head: final } = move(received);
         const reader = new Body(connection, move(decoder), move(writer), progress, persistent);
         if (reader.ready()) reader.finish();
@@ -112,5 +73,5 @@ async function exchange(
 }
 
 export function request(connection: Connection, input: owned<Request>): Task<Response> {
-    return exchange(copy(connection), move(input), null);
+    return exchange(copy(connection), move(input));
 }

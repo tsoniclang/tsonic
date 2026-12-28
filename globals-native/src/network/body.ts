@@ -1,3 +1,4 @@
+import type { Upload } from "common:network/client";
 import { Connection } from "common:network/connection";
 import { Decoder } from "common:network/framing";
 import { Header } from "common:network/headers";
@@ -15,7 +16,7 @@ class Outcome {
     }
 }
 
-export class Progress implements Copyable {
+export class Progress implements Copyable, Upload {
     private readonly record: Shared<Mutex<Outcome>>;
 
     constructor() {
