@@ -5,7 +5,7 @@ import { Widen } from "@core/operations/build";
 import { Call } from "@core/operations/call";
 import { Test } from "@core/operations/compute";
 import { BreakExit, ContinueExit, Leave, Loop, Protect } from "@core/operations/control";
-import { Edge, wayLeft } from "@core/bodies/edge";
+import { Edge, wayClosed, wayLeft } from "@core/bodies/edge";
 import type { Outline } from "@program/rows/outline";
 import type { Constant } from "@core/storage/constant";
 import type { Operation, OperationId, OperationRow } from "@core/operations/operation";
@@ -76,7 +76,7 @@ export class Spaces {
         }
     }
 
-    // A return can consume an outer owner inside a native try. If its end
+    // A return or close can consume an outer owner inside a native try. If its end
     // fails the handler is bypassed. Mojo cannot connect the bypass flag
     // with the vacancy on this path into the native catch.
     private exits(this: mut<Spaces>, source: Source, outline: Outline): void {
@@ -84,8 +84,11 @@ export class Spaces {
         for (let i: uint32 = 0; i < code.exitCount(); i += 1) {
             const exit = code.exit(new Id<ScopeExit>(i));
             if (exit.first === null) continue;
-            const site = code.start(exit.start).site;
-            if (!is<Edge>(site) || (!site.way.same(wayLeft) && !source.visits)) continue;
+            const start = code.start(exit.start);
+            const site = start.site;
+            if (!is<Edge>(site)) continue;
+            const leaves = site.way.same(wayLeft) || (source.running && (site.way.same(wayClosed) || start.closing !== null));
+            if (!leaves && !source.visits) continue;
             let block = outline.spot(site.operation).block;
             const scope = outline.scope(exit.scope);
             while (block !== 0 && block !== scope) {
@@ -97,7 +100,7 @@ export class Spaces {
                     this.interval(code, exit.first, exit.after);
                     break;
                 }
-                if (site.way.same(wayLeft) && is<Protect>(operation) && operation.handler !== null && block === outline.inside(owner)) {
+                if (leaves && is<Protect>(operation) && operation.handler !== null && block === outline.inside(owner)) {
                     this.bypassed(code, exit);
                     if (!source.visits) break;
                 }

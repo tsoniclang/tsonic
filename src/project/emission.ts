@@ -134,7 +134,7 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
     const entries: borrow<List<Entry>> = selection.entries;
     const functions = selectLinks(program, order, options.links);
     if (is<Refusal>(functions)) return refused(functions);
-    const layout = new Layout(program, selection, functions.looped());
+    const layout = new Layout(program, selection, functions.calls());
     const invalid = checkArguments(program, layout, order, options.links);
     if (invalid !== null) return refused(invalid);
     const names = new OutputNames(program, order, layout, move(functions), entries);

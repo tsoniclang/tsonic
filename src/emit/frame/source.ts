@@ -102,7 +102,7 @@ export class Source {
         this.program = program;
         this.layout = layout;
         this.code = code;
-        this.handlers = new Handlers(code);
+        this.handlers = new Handlers(code, layout.native);
         this.body = body;
         this.looped = layout.looped(body);
         this.running = false;
@@ -283,7 +283,7 @@ export class Source {
     }
     // Whether nobody uses what the operation computes.
     spared(id: OperationId): boolean { return this.placements.nesting.spares(id); }
-    fails(id: OperationId): boolean { return this.code.fails(id); }
+    fails(id: OperationId): boolean { return this.code.fails(id) && !this.layout.native.infallible(this.code, id); }
     completes(id: OperationId): boolean { return this.code.completes(id); }
 }
 

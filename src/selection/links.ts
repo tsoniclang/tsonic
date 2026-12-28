@@ -1,3 +1,4 @@
+import { NativeCalls } from "../layout/raising.js";
 import type { OutputOrder } from "./exports.js";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
@@ -339,14 +340,15 @@ export class FunctionLinks {
     // The callback table follows all states of native libraries.
     afterStates(): uint32 { return this.states.count(); }
 
-    // By external function: 1 if a call gives the loop of the thread.
-    looped(): Uint32Vector {
-        let result = zeros(this.positions.count());
-        for (let position: uint32 = 0; position < result.count(); position += 1) {
+    // Keep the runtime and failure requirements of the selected native entries.
+    calls(): NativeCalls {
+        let result = new NativeCalls(this.positions.count());
+        for (let position: uint32 = 0; position < this.positions.count(); position += 1) {
             const row = this.positions.at(position);
             if (row === 0) continue;
             const link = rowAt(this.rows, row - 1);
-            if (link.needs.looped || link.needs.state !== null) result.replace(position, 1);
+            if (link.needs.looped || link.needs.state !== null) result.looped.replace(position, 1);
+            if (!link.needs.raises) result.nonraising.replace(position, 1);
         }
         return move(result);
     }

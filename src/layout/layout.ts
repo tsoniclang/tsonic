@@ -1,3 +1,4 @@
+import type { NativeCalls } from "./raising.js";
 import { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -5,7 +6,7 @@ import { Call } from "@core/operations/call";
 import type { Slot } from "@core/storage/slot";
 import { frameBody, Frames } from "@program/targets/control/frames";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
-import { type borrow, is, move, type origins, type uint32 } from "@platform/core";
+import { type borrow, is, move, type origins, type owned, type uint32 } from "@platform/core";
 import type { Outside } from "@program/types/outside";
 import type { Selection } from "@program/targets/selection/selection";
 import type { DemandIndex } from "@program/rows/demand";
@@ -116,8 +117,9 @@ export class Layout {
     private readonly tasks: Reached;
     private readonly kept: Reached;
 
-    // `externals` has 1 for each external function whose call gives the loop.
-    constructor(program: Program, selection: Selection, externals: Uint32Vector) {
+    readonly native: NativeCalls;
+
+    constructor(program: Program, selection: Selection, externals: owned<NativeCalls>) {
         const bodies: borrow<BodyList> = selection.bodies;
         let environments = new Environments(program, bodies);
         const places = placesOf(program.types.count(), selection.contents);
@@ -140,7 +142,8 @@ export class Layout {
         this.threads = new Threads(program, selection);
         const callers = new Callers(program, selection);
         const tasks = callers.startsTask();
-        const kept = callers.uses(bits.kept(), externals);
+        const kept = callers.uses(bits.kept(), externals.looped);
+        this.native = move(externals);
         this.bits = move(bits);
         this.steps = new Steps(program, releasing, selection.index, tasks, kept);
         this.releasing = move(releasing);
