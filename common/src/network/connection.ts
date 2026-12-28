@@ -1,5 +1,8 @@
 import { Address, lookup } from "./address";
-import { Port, connectTo, openSocket, socketIdle, closeSocket, bindSocket, endWriting, discard, readFrom, writeTo } from "./socket";
+import {
+    Port, connectTo, openSocket, socketIdle, closeSocket, retireSocket, bindSocket, endWriting, discard, readFrom, writeTo
+} from "./socket";
+import { uncaught } from "../tasks";
 import { Waiters } from "../streams/wait";
 import { Turns, interruptible, within } from "./turns";
 
@@ -102,7 +105,11 @@ class Channel {
             guard.value.ready = false;
             socket = replace(guard.value.socket, null);
         }
-        this.changed.wake();
+        try { this.changed.wake(); }
+        catch (error) {
+            retireSocket(socket);
+            throw move(error);
+        }
         return socket;
     }
 
@@ -112,7 +119,10 @@ class Channel {
     }
 
     @drop
-    dispose(this: mut<Channel>): void { this.abort(); }
+    dispose(this: mut<Channel>): void {
+        try { this.abort(); }
+        catch (error) { uncaught(move(error)); }
+    }
 }
 
 async function attempt(

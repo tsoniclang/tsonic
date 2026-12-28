@@ -1,6 +1,7 @@
 import { slot } from "platform:loop";
 import { Endpoint, close, waitReady } from "platform:io";
 import { ready } from "../executor/broker";
+import { uncaught } from "../tasks";
 import { read, write, wouldBlock } from "../io";
 import {
     open, bind, listen, connect, finishConnect, accept, name, halfClose, datagramPeer,
@@ -56,6 +57,13 @@ export function openSocket(family: int32, datagram: boolean): Port {
 export function bindSocket(socket: Port, address: Address): void { bind(socket.endpoint, address); }
 export function socketName(socket: Port, peer: boolean): Address { return name(socket.endpoint, peer); }
 export function closeSocket(socket: Port): void { close(socket.endpoint); }
+
+export function retireSocket(socket: Port | null): void {
+    if (socket === null) return;
+    try { closeSocket(socket); }
+    catch (error) { uncaught(move(error)); }
+}
+
 export function socketIdle(socket: Port): boolean { return waitReady([socket.endpoint], [false], 0).count === 0; }
 export function listenOn(socket: Port, backlog: int32): void { listen(socket.endpoint, backlog); }
 

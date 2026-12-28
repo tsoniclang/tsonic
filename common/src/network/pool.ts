@@ -1,7 +1,7 @@
 import { now } from "platform:clock";
 import { slot } from "platform:loop";
 import { start } from "../timers/wait";
-import { Port, closeSocket, socketIdle } from "./socket";
+import { Port, closeSocket, retireSocket, socketIdle } from "./socket";
 import { Connection } from "./connection";
 
 const nanos: int64 = 1_000_000;
@@ -19,8 +19,7 @@ class Entry {
 
     @drop
     release(this: mut<Entry>): void {
-        const socket = replace(this.socket, null);
-        if (socket !== null) closeSocket(socket);
+        retireSocket(replace(this.socket, null));
     }
 }
 
