@@ -1,7 +1,7 @@
 import type { Symbols } from "./types.js";
 import { type Adapter, Transport } from "../tree/binding.js";
 import { printForeign } from "./foreign.js";
-import { printRuntime } from "./runtime.js";
+import { printRuntime } from "./runtime/operations.js";
 import { typeName } from "./types.js";
 
 export function converted(input: Transport, name: string): string {

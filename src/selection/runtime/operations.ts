@@ -4,11 +4,11 @@ import type { TypeId } from "@types/rows/type-rows";
 import { kindCallable, kindError, kindInt32, kindString } from "@types/domains/domains";
 import { optionalPayload } from "@program/types/type-contents";
 import { endpointPayload } from "./endpoint.js";
-import { loan, resultType } from "../layout/loan.js";
-import { armTag } from "../layout/union.js";
-import type { Layout } from "../layout/layout.js";
-import { Adapter, DelegateCall, Transport } from "../tree/binding.js";
-import { Type } from "../tree/type.js";
+import { loan, resultType } from "../../layout/loan.js";
+import { armTag } from "../../layout/union.js";
+import type { Layout } from "../../layout/layout.js";
+import { Adapter, DelegateCall, Transport } from "../../tree/binding.js";
+import { Type } from "../../tree/type.js";
 
 function action(id: uint32, name: string): DelegateCall {
     const output = new Type("void");

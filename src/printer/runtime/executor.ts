@@ -1,22 +1,22 @@
-import type { BrokerEntries } from "../selection/executor.js";
-import type { Tree } from "../tree/tree.js";
-import { type Symbols, typeName } from "./types.js";
+import type { BrokerCalls } from "../../tree/binding.js";
+import type { Tree } from "../../tree/tree.js";
+import { type Symbols, typeName } from "../types.js";
 
 // The checked entry owns registration. The queue only needs bindings
 // to the selected functions and the type of the retained wake handle.
-export function installedBroker(symbols: Symbols, tree: Tree, broker: BrokerEntries): string | null {
+export function installedBroker(symbols: Symbols, tree: Tree, trigger: uint32, broker: BrokerCalls): string | null {
     let methods = new Set<uint32>();
     for (const row of tree.methods) methods.add(row.method);
-    if (!methods.has(broker.readyWhile.position)) return "";
-    if (!methods.has(broker.wait.position) || !methods.has(broker.wake.position) ||
-        !methods.has(broker.cancel.position) || !methods.has(broker.shutdown.position)) return null;
+    if (!methods.has(trigger)) return "";
+    if (!methods.has(broker.wait) || !methods.has(broker.wake) ||
+        !methods.has(broker.cancel) || !methods.has(broker.shutdown)) return null;
     for (const row of tree.methods) {
-        if (row.method !== broker.handle.position) continue;
-        const handle = symbols.method(broker.handle.position);
-        const wait = symbols.method(broker.wait.position);
-        const wake = symbols.method(broker.wake.position);
-        const cancel = symbols.method(broker.cancel.position);
-        const shutdown = symbols.method(broker.shutdown.position);
+        if (row.method !== broker.handle) continue;
+        const handle = symbols.method(broker.handle);
+        const wait = symbols.method(broker.wait);
+        const wake = symbols.method(broker.wake);
+        const cancel = symbols.method(broker.cancel);
+        const shutdown = symbols.method(broker.shutdown);
         const release = row.result.storage() ? "if (installed) brokerHandle.End();" : "brokerHandle = default!;";
         let lines: string[] = [
             "#nullable enable",

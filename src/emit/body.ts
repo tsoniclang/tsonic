@@ -52,7 +52,6 @@ function write(id: OperationId, routine: mut<Routine>, frame: Frame, guarded: bo
     const row: OperationRow = code.body.row(id);
     const operation: borrow<Operation> = row.operation;
     if (is<Complete>(operation) || is<Pin>(operation) || is<Unpin>(operation)) return null;
-    const rows: borrow<Body> = code.body;
     routine.add(location(frame.plan, id));
     if (is<Scope>(operation)) return scope(frame.plan, operation.mark, operation.body, routine);
     if (is<Choose>(operation)) return choose(frame, id, operation, routine, exit);

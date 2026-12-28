@@ -1,6 +1,6 @@
-import type { Routine } from "../tree/routine.js";
-import { control } from "./control.js";
-import { typeName, type Symbols } from "./types.js";
+import type { Routine } from "../../tree/routine.js";
+import { control } from "../control.js";
+import { typeName, type Symbols } from "../types.js";
 
 // A top-level action, including a whole tag test, is one resume point.
 // A push always ends that action. Advance before it can grow the buffer.

@@ -1,7 +1,7 @@
-import type { Adapter } from "../tree/binding.js";
-import { printPointer } from "./pointer.js";
+import type { Adapter } from "../../tree/binding.js";
+import { printPointer } from "../pointer.js";
 import { printEndpoint } from "./endpoint.js";
-import { typeName } from "./types.js";
+import { typeName } from "../types.js";
 
 function callback(row: Adapter, index: uint32): string {
     const id = row.inputs[index].callback;

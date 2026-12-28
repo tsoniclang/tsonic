@@ -1,6 +1,6 @@
-import type { Routine } from "../tree/routine.js";
-import type { Type } from "../tree/type.js";
-import { type Symbols, typeName } from "./types.js";
+import type { Routine } from "../../tree/routine.js";
+import type { Type } from "../../tree/type.js";
+import { type Symbols, typeName } from "../types.js";
 
 // Suspended slots are fields of the managed activation itself.
 function fields(symbols: Symbols, lines: mut<string[]>, row: Routine): void {

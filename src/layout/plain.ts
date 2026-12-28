@@ -5,33 +5,8 @@ import { kindArray, kindFloat64, kindInt64, kindUInt64, kindFloat32, kindInt32, 
 import { fieldAt, fieldRun, ownStruct, identity } from "./class.js";
 import { armType } from "./shape.js";
 import type { Layout } from "./layout.js";
-import type { Adapter } from "../tree/binding.js";
+import { type Adapter, PlainRow } from "../tree/binding.js";
 import type { Struct } from "../tree/item.js";
-
-export class PlainRow {
-    readonly id: uint32;
-    readonly name: string;
-    alignment: uint32;
-    leaf: boolean;
-    inline: boolean;
-    count: uint32 | null;
-    names: string[];
-    children: uint32[];
-    read: boolean;
-    write: boolean;
-    constructor(id: uint32, name: string) {
-        this.id = id;
-        this.name = name;
-        this.alignment = 1;
-        this.leaf = false;
-        this.inline = false;
-        this.count = null;
-        this.names = [];
-        this.children = [];
-        this.read = false;
-        this.write = false;
-    }
-}
 
 function width(kind: Kind): uint32 {
     if (kind.same(kindInt8) || kind.same(kindUInt8)) return 1;

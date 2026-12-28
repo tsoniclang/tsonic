@@ -43,11 +43,7 @@ export function projection(symbols: Symbols, base: string, value: Reference): st
         const previous = stackField;
         stackField = false;
         if (previous && member.name === "Value") continue;
-        if (member.name === "emptyArm") {
-            name = "UnionLoan.Absent";
-            continue;
-        }
-        if (member.name === "absence") {
+        if (member.name === "emptyArm" || member.name === "absence") {
             name = "UnionLoan.Absent";
             continue;
         }

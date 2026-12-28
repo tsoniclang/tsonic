@@ -1,3 +1,6 @@
+import type { Id } from "@base/identity/id";
+import type { ExternalKey } from "@core/storage/key";
+import type { SourceSite } from "@program/targets/refusal";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
@@ -73,4 +76,15 @@ export function supply(names: mut<OutputNames>, row: External, owner: string, pa
         target += "." + className(part);
     }
     names.suppliers.add(new Supplier(row.rules.id, target, path, null, valid));
+}
+
+export class Link {
+    readonly key: Id<ExternalKey>;
+    readonly supplier: uint32 | null;
+    readonly site: SourceSite;
+    constructor(key: Id<ExternalKey>, supplier: uint32 | null, site: SourceSite) {
+        this.site = site;
+        this.key = key;
+        this.supplier = supplier;
+    }
 }

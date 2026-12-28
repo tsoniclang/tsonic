@@ -1,7 +1,7 @@
 import type { FailurePlan } from "@program/targets/selection/failure";
-import { Reports } from "../src/selection/reports";
+import { Reports } from "../src/selection/runtime/reports";
 import type { BrokerPlan } from "@program/targets/selection/wait";
-import { BrokerEntries } from "../src/selection/executor";
+import { BrokerEntries } from "../src/selection/runtime/executor";
 import { internalCode } from "../src/selection/diagnostic";
 import { rawDigest } from "./raw";
 import { manifestText } from "./manifest";
@@ -54,7 +54,7 @@ export class CSharp implements Target {
         if (!projectReady(plan.folder, this.classLibrary, this.references.providers, output)) return;
         let options = createOptions();
         const failure: borrow<FailurePlan | null> = plan.failure;
-        if (failure !== null) options.reports = new Reports(failure);
+        if (failure !== null) options.reports = new Reports(program, failure);
         const broker: borrow<BrokerPlan | null> = plan.broker;
         if (broker !== null) options.broker = new BrokerEntries(broker);
         options.test = plan.test;

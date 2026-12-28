@@ -3,12 +3,12 @@ import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import type { ClassLayout } from "@core/storage/layout";
 import { Refusal } from "@program/targets/refusal";
-import type { Link } from "./links.js";
-import type { Layout } from "../layout/layout.js";
-import { clrHandle } from "../layout/class.js";
-import { armTag, tagged } from "../layout/union.js";
-import { assemblyInstance } from "../layout/platform.js";
-import type { Adapter } from "../tree/binding.js";
+import type { Link } from "../names.js";
+import type { Layout } from "../../layout/layout.js";
+import { clrHandle } from "../../layout/class.js";
+import { armTag, tagged } from "../../layout/union.js";
+import { assemblyInstance } from "../../layout/platform.js";
+import type { Adapter } from "../../tree/binding.js";
 
 function firstInput(program: Program, row: External): TypeId {
     return program.input(program.at(row.signature.inputs, 0)).type;

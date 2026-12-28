@@ -1,5 +1,5 @@
 import type { Adapter } from "../tree/binding.js";
-import type { PlainRow } from "../layout/plain.js";
+import type { PlainRow } from "../tree/binding.js";
 
 // The standalone compilation has no application input. Only these six
 // closed templates can reach the raw primitive output.

@@ -226,7 +226,7 @@ export function main(): void {
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 60000});
 });
 
-test("failure detail reads checked ordinal order and preserves zero, empty text and absence after rethrow", () => {
+function failureProject() {
     const cwd = mkdtempSync(join(tmpdir(), "failure detail "));
     mkdirSync(join(cwd, "src"));
     application(cwd);
@@ -242,6 +242,11 @@ ${claimDeclaration}`);
     }));
     writeFileSync(join(cwd, "src/roles.ts"), declarations);
     writeFileSync(join(cwd, "src/roles.rules.json"), JSON.stringify(rules));
+    return cwd;
+}
+
+test("failure detail reads checked ordinal order and preserves zero, empty text and absence after rethrow", () => {
+    const cwd = failureProject();
     writeFileSync(join(cwd, "src/main.ts"), `
 import { inspect, claim } from "support:access";
 import { Missing, Taken } from "support:problem";

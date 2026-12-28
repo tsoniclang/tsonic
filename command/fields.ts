@@ -1,4 +1,4 @@
-import type { Link } from "../src/selection/links";
+import type { Link } from "../src/selection/names";
 import type { CSharpProject } from "../src/project/emission";
 import type { Adapter, Transport } from "../src/tree/binding";
 import type { Program } from "@program/rows/program";

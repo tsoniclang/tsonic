@@ -1,5 +1,5 @@
 import { ProviderIssue } from "@program/targets/selection/cycles";
-import { checkRequests, providerProblem, requests } from "./executor.js";
+import { checkRequests, providerProblem, requests } from "./runtime/executor.js";
 import { appendRow } from "@platform/list";
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";

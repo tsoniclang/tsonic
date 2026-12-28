@@ -1,4 +1,4 @@
-import type { PlainRow } from "../layout/plain.js";
+import type { PlainRow } from "../tree/binding.js";
 
 function dimensions(lines: mut<string[]>, row: PlainRow): void {
     let align = `${row.alignment}U`;

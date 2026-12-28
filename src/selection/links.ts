@@ -11,25 +11,14 @@ import { appendRow, createList, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/selection/selection";
 import { Supply } from "@program/targets/supply";
-import { Refusal, siteOf, type SourceSite } from "@program/targets/refusal";
-import type { OutputNames, Supplier } from "./names.js";
+import { Refusal, siteOf } from "@program/targets/refusal";
+import { Link, type OutputNames, type Supplier } from "./names.js";
 import type { Layout } from "../layout/layout.js";
 import { Adapter } from "../tree/binding.js";
-import { endpointLinks } from "./endpoint.js";
+import { endpointLinks } from "./runtime/endpoint.js";
 import { foreignAdapter } from "./foreign.js";
-import { runtimeAdapter } from "./runtime.js";
+import { runtimeAdapter } from "./runtime/operations.js";
 import { plainAdapter } from "./native.js";
-
-export class Link {
-    readonly key: Id<ExternalKey>;
-    readonly supplier: uint32 | null;
-    readonly site: SourceSite;
-    constructor(key: Id<ExternalKey>, supplier: uint32 | null, site: SourceSite) {
-        this.site = site;
-        this.key = key;
-        this.supplier = supplier;
-    }
-}
 
 // The private fields describe containment, not the CLR layout. Dispose
 // cannot enter a generated hook or report a failing close on an item.

@@ -1,4 +1,4 @@
-import type { Adapter } from "../tree/binding.js";
+import type { Adapter } from "../../tree/binding.js";
 
 export function printEndpoint(lines: mut<string[]>, row: Adapter): void {
     const owner = "((LocalEndpoint)a0.Value!)";

@@ -1,5 +1,5 @@
-import type { Reports } from "./reports.js";
-import type { BrokerEntries } from "./executor.js";
+import type { Reports } from "./runtime/reports.js";
+import type { BrokerEntries } from "./runtime/executor.js";
 import { OutputNames } from "./names.js";
 import { createList, type List } from "@platform/list";
 import type { Choice } from "@program/targets/selection/selection";

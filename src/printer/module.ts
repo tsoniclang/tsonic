@@ -1,8 +1,8 @@
 import { callbacks } from "./callback.js";
-import { activation } from "./async.js";
+import { activation } from "./runtime/async.js";
 import { quoted } from "./words.js";
 import { attributes, automatic } from "./attribute.js";
-import { work, policy } from "./work.js";
+import { work, policy } from "./runtime/work.js";
 import { operand } from "./code.js";
 import type { Routine } from "../tree/routine.js";
 import { Symbols, typeName, localsByType, cell } from "./types.js";

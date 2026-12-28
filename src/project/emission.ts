@@ -1,10 +1,11 @@
+import type { Reports } from "../selection/runtime/reports.js";
 import { plainRows } from "../layout/plain.js";
 import { rawSource } from "../printer/pointer.js";
 import { plainSource } from "../printer/plain.js";
 import type { Struct } from "../tree/item.js";
-import { reportSource } from "../printer/reports.js";
-import { processCells } from "../printer/runtime.js";
-import { installedBroker } from "../printer/executor.js";
+import { reportSource } from "../printer/runtime/reports.js";
+import { processCells } from "../printer/runtime/operations.js";
+import { installedBroker } from "../printer/runtime/executor.js";
 import { retained } from "../emit/slots/retained.js";
 import { foreignCalls } from "../printer/foreign.js";
 import { nativeSymbols } from "../printer/symbol.js";
@@ -31,7 +32,8 @@ import { printTypes } from "../printer/struct.js";
 import { emitTypes } from "../emit/types/struct.js";
 import { prepareShapes } from "../layout/shape.js";
 import { publications } from "../selection/publication.js";
-import { buildAdapters, selectLinks, type Link } from "../selection/links.js";
+import type { Link } from "../selection/names.js";
+import { buildAdapters, selectLinks } from "../selection/links.js";
 import type { CSharpSelection } from "../selection/modules.js";
 import { emitModule, reserveModule, selectMembers } from "../emit/module.js";
 import { type Part, printModule } from "../printer/module.js";
@@ -133,8 +135,6 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (used.literals.count !== 0 || used.patterns.count !== 0) project.files.add(new CSharpFile("generated/Data0.cs", textData(used.literals, used.patterns)));
     if (used.managed || used.numbers || used.mutex || used.tables || used.text || used.collections) project.files.add(messages());
     let symbols = new Symbols(tree, types);
-    const report = reportSource(program, symbols, tree.adapters, options.reports);
-    if (!report.isEmpty) project.files.add(new CSharpFile("generated/Report.cs", report));
     if (!storage(project, layout, types, tree, used.pointerIdentity)) return refused(new Refusal("CSHARP_LINK", "No concrete C# Plain layout for this pointer element.", null));
     const support = providers(project, symbols, tree, used, options);
     if (support !== null) return refused(support);
@@ -163,10 +163,13 @@ function storage(project: mut<CSharpProject>, layout: Layout, types: Struct[], t
 }
 
 function providers(project: mut<CSharpProject>, symbols: Symbols, tree: Tree, used: Runtime, options: CSharpOptions): Refusal | null {
+    const failure: borrow<Reports | null> = options.reports;
+    const report = failure === null ? reportSource(symbols, tree.adapters, null) : reportSource(symbols, tree.adapters, failure.binding);
+    if (!report.isEmpty) project.files.add(new CSharpFile("generated/Report.cs", report));
     if (used.processSlots) project.files.add(new CSharpFile("generated/ProcessCells.cs", processCells(tree.adapters)));
     const broker = options.broker;
     if (broker !== null) {
-        const binding = installedBroker(symbols, tree, broker);
+        const binding = installedBroker(symbols, tree, broker.readyWhile.position, broker.calls());
         if (binding === null) return internal("selected broker identities", null);
         if (!binding.isEmpty) project.files.add(new CSharpFile("generated/Broker.cs", binding));
     }

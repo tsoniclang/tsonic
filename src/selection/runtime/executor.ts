@@ -7,15 +7,13 @@ import { Refusal, siteOf, type SourceSite } from "@program/targets/refusal";
 import type { ProviderIssue } from "@program/targets/selection/cycles";
 import { Providers } from "@program/targets/selection/providers";
 import type { Selection } from "@program/targets/selection/selection";
-import type { TypeId } from "@types/rows/type-rows";
+import { BrokerCalls } from "../../tree/binding.js";
 import { BodyList } from "@program/rows/body-list";
 import { written } from "@program/rows/order";
 import type { BrokerPlan } from "@program/targets/selection/wait";
 
 // Keep only the checked identities. The command retains its owned plan.
 export class BrokerEntries implements ImplicitlyCopyable {
-    readonly endpoint: TypeId;
-    readonly handleType: TypeId;
     readonly readyWhile: InstanceId;
     readonly handle: InstanceId;
     readonly wake: InstanceId;
@@ -24,14 +22,16 @@ export class BrokerEntries implements ImplicitlyCopyable {
     readonly shutdown: InstanceId;
 
     constructor(plan: BrokerPlan) {
-        this.endpoint = plan.endpoint;
-        this.handleType = plan.handleType;
         this.readyWhile = plan.readyWhile;
         this.handle = plan.handle;
         this.wake = plan.wake;
         this.wait = plan.wait;
         this.cancel = plan.cancel;
         this.shutdown = plan.shutdown;
+    }
+
+    calls(): BrokerCalls {
+        return new BrokerCalls(this.handle.position, this.wake.position, this.wait.position, this.cancel.position, this.shutdown.position);
     }
 }
 
