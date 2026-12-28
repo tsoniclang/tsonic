@@ -1,13 +1,14 @@
 import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
+import { ClosureBuild } from "@core/operations/build";
 import { CallableConstant, type Constant } from "@core/storage/constant";
 import type { ExternalKey } from "@core/storage/key";
 import { rowAt, rowCount } from "@platform/list";
 import type { ExecutorPlan } from "@program/targets/selection/executor";
 import type { Selection } from "@program/targets/selection/selection";
 import { CapturePart, type TypeContents } from "@program/types/type-contents";
-import { kindWeak, kindBoolean, kindCallable, kindShared, kindTask, steps } from "@types/domains/domains";
+import { kindBoolean, kindCallable, kindTask, steps } from "@types/domains/domains";
 import { type TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Body } from "@core/bodies/body";
 import type { Program } from "@program/rows/program";
@@ -30,7 +31,7 @@ export function walks(program: Program, releasing: Releasing, id: ClosureId): bo
 // All uses of one arrow share its physical layout. A native link still
 // names the runtime handle. A read scalar is a value in the Rust record.
 const simple: uint32 = 1;
-const external: uint32 = 2;
+const handle: uint32 = 2;
 const checked: uint32 = 3;
 
 function representation(program: Program, selected: Selection, type: TypeId, owner: Releasing | null): uint32 {
@@ -50,7 +51,7 @@ function representation(program: Program, selected: Selection, type: TypeId, own
         const scalar = kind.numeric() || kind.same(kindBoolean);
         if (access.read() && scalar) continue;
         if (owner === null || !access.owned() || owner.group(edge.type) !== null) return 0;
-        if (!scalar && !kind.same(kindShared) && !kind.same(kindWeak)) return 0;
+        if (parts.containsLoan(edge.type)) return 0;
         if (owner.has(edge.type)) form = checked;
     }
     return form;
@@ -69,7 +70,17 @@ export class Environments {
             const id = new Id<Constant>(i);
             if (!selected.index.constant(id)) continue;
             const value = program.value(id);
-            if (is<CallableConstant>(value) && is<Id<ExternalKey>>(value.target)) this.stored.replace(value.type.position, external);
+            if (is<CallableConstant>(value) && is<Id<ExternalKey>>(value.target)) this.stored.replace(value.type.position, handle);
+        }
+        // One arrow can have both a stored producer and a local one
+        // whose capture changes. They must agree on the receiver.
+        for (let i: uint32 = 0; i < selected.bodies.count; i += 1) {
+            if (!selected.index.body(i)) continue;
+            const code = selected.bodies.code(program, i);
+            for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+                const op = code.body.row(id).operation;
+                if (is<ClosureBuild>(op) && op.exclusive) this.stored.replace(code.body.slot(op.result).type.position, handle);
+            }
         }
         for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
             const row = rowAt(selected.demand, i);
