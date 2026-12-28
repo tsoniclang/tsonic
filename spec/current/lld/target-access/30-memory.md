@@ -65,8 +65,20 @@ const answer = unsafe(() => last.read());
 if (values[2] !== answer) throw new Error("write");
 ```
 
-`pointer<T>(source: mut<Slice<T>>)` gives the first address of that
-view. This operation requires a writable source. The returned
+The `pointer.address` role takes a read `Slice<T>` or a writable
+`mut<Slice<T>>` and returns the first address of that actual view.
+Keep the writable declaration. Use a distinct source name such as
+`readAddress<T extends Plain>(source: Slice<T>): Pointer<T>` for the
+read form. Neither form takes ownership. Both require `unsafe`.
+For example, `unsafe(() => readAddress<uint8>(data.slice(1)))`
+addresses the first element of the suffix. Never copy the elements
+or acquire exclusive access to implement a read address.
+
+The author must keep the source live and stationary, respect bounds,
+alignment and access through the last use and prevent retention beyond
+the permitted lifetime. A read address must never be used to write,
+even through a cast, another view or a descriptor passed on to a native
+operation. Creating a pointer adds no right to edit storage. The returned
 `Pointer<T>` is an implicitly copyable address. It has no owner,
 loan, right of access, conversion from an integer or authority to
 cross threads. The callee keeps no Tsonic loan. A change of element type does
@@ -181,6 +193,8 @@ missing acknowledgements. For raw addresses check a cast and back, null preserva
 refusal of a non-Plain destination, unsafe access after a cast, offsets in both directions,
 the owner's use after the final access, capacity, growth, preservation
 on allocation failure, a nested plain value and exact releases under
-the address checker. Refuse a read-only pointer source. Never run an
+the address checker. Test both access modes on a nonzero offset. Reject
+a read-only source at the writable declaration, an owned slice parameter
+and a missing acknowledgement on either declaration. Never run an
 invalid raw access. Compare filling and reading with the same loop
 written by hand, and an arena with a direct Mojo arena.
