@@ -156,6 +156,25 @@ Keep identity for mutation, retention and alias observations regardless of spare
 | int[] with visible writes | `const h=xs.toArray(); Array.Reverse(h); h.get(0)` | `toArray()` copies the live elements once. `System.Array.Reverse((int[])h.Value!);` reverses that same array. For [1,2] h now starts with 2. Reversing another copy would leave 1. |
 | int[] result | `const h=fetch(); use(h); h.toList()` | `var h=Managed.Wrap(Host.Fetch()); Host.Use((int[])h.Value!);` preserves the retained array. Only `toList()` copies it back. |
 
+### Inherited members and explicit enumeration
+
+Walk the declared base first. For an interface also visit the inherited
+interfaces named by its InterfaceImpl rows. Visit each identity once
+within the reader budget. Keep declarations on the most specific owner
+and retain the declaring link for each inherited member. Never import a
+constructed base until its substitutions are known. The asBase operation
+widens the same handle to its immediate declared base. Its link records
+the actual parent and projection must check the result against that link.
+
+The nongeneric IEnumerator and IDictionaryEnumerator contracts have no
+Dispose. Project a GetEnumerator returning either interface as an ordinary
+handle with explicit operations, each subject to its own checked metadata.
+For example, an environment snapshot exposes IDictionary.Count through
+ICollection and IDictionaryEnumerator.MoveNext through IEnumerator. Its
+Key and Value are managed objects. Check both as text. Never claim a
+Sequence contract from these declarations. Keep the complete safety and
+disposal checks for implicit iteration.
+
 ### Adapter selection
 
 Keep the token and selected passing on the link, including in, hidden out positions and params count or list.
