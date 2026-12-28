@@ -4,15 +4,26 @@ import { Send, Sync } from "lang:capabilities";
 import { mut, once, owned } from "lang:ownership";
 import { Unsafe } from "lang:unsafe";
 
-attr(native({ runtime: "thread.handle", category: "owner", release: "platform", types: [{ takes: "any" }] }), {
-    join: native({ runtime: "thread.join", thread: "any", requires: "nothing", fails: true, reenters: false })
+// A detached handle retires only the native execution. The job and
+// the joiner share an ets completion. No provider stores a result T.
+attr(native({ category: "owner", release: "platform" }), {
+    join: native({ thread: "any", requires: "nothing", fails: true, reenters: false })
 });
-export declare class Thread<T extends Send> implements Unsafe<Send> {
-    join(this: owned<Thread<T>>): T;
+export declare class Handle implements Unsafe<Send> {
+    private constructor();
+    join(this: owned<Handle>): void;
 }
 
-attr(native({ runtime: "thread.spawn", thread: "any", requires: "nothing", fails: true, reenters: false, types: [{ takes: "any" }] }), { job: native({ keeps: true, calls: ["during", "later", "foreign"], accepts: "native" }) });
-export declare function spawn<T extends Send>(job: owned<once<() => T> & Send>): Thread<T>;
+// Fail before acceptance or invoke the job once. On a failed handoff
+// the original ets cleanup runs. There is no retry after acceptance.
+attr(native({ thread: "any", requires: "nothing", fails: true, reenters: false }),
+    { job: native({ keeps: true, calls: ["later", "foreign"], accepts: "native" }) });
+export declare function start(job: owned<once<() => void> & Send>): Handle;
+
+attr(native({ thread: "program", executor: "caller", requires: "nothing",
+    fails: true, reenters: false, failslater: true, failsclose: true }),
+    { job: native({ keeps: true, calls: ["later", "foreign"], accepts: "native" }) });
+export declare function pooled(job: owned<once<() => void> & Send>): Task<void>;
 
 attr(native({ binds: NativeGroup, category: "owner", release: "platform" }), {
     spawn: [native({ thread: "any", requires: "nothing", receiver: { escapes: "no" } }),

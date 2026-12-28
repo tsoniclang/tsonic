@@ -1,29 +1,28 @@
 import { operators } from "lang:arithmetic";
 import { Clone, Copy, Send, Sync } from "lang:capabilities";
-import { access, inspect } from "lang:cell";
 import { drop } from "lang:classes";
 import { Unsafe, unsafe } from "lang:unsafe";
 import { Allocation } from "./allocation";
-import { Control } from "./ownership/allocation";
+import { Counts } from "./ownership/allocation";
 import { AtomicCount } from "./ownership/counts";
 
 // Only this module can mint a ticket. Copying the ticket aliases the
 // address. The caller must already have acquired the corresponding count.
 class Ticket<T> implements Copy {
-    readonly address: Allocation<Control<T, AtomicCount>>;
+    readonly address: Allocation<Counts<AtomicCount>, T>;
 
     constructor(value: owned<T>) {
-        const block = new Control<T, AtomicCount>(move(value), new AtomicCount(), new AtomicCount());
-        this.address = new Allocation<Control<T, AtomicCount>>(move(block));
+        const counts = new Counts<AtomicCount>(new AtomicCount(), new AtomicCount());
+        this.address = unsafe(() => new Allocation<Counts<AtomicCount>, T>(move(counts), move(value)));
     }
 
-    state(): borrow<Control<T, AtomicCount>, this> {
-        return unsafe(() => this.address.value());
+    state(): borrow<Counts<AtomicCount>, this> {
+        return unsafe(() => this.address.header());
     }
 
     releaseWeak(): void {
         if (!this.state().weak.release()) return;
-        // Storage is free before the returned control ends in ets.
+        // Storage is free before the returned header ends in ets.
         const retired = unsafe(() => this.address.release());
     }
 }
@@ -45,8 +44,7 @@ export class Arc<T> implements Clone, Unsafe<Send, Send<T>, Sync<T>>, Unsafe<Syn
     }
 
     [operators.deref](this: Arc<T>): borrow<T, this> {
-        const state = this.claim.state();
-        return unsafe(() => inspect(state.slot)).get();
+        return unsafe(() => this.claim.address.value());
     }
 
     ptrEq(other: Arc<T>): boolean {
@@ -59,7 +57,7 @@ export class Arc<T> implements Clone, Unsafe<Send, Send<T>, Sync<T>>, Unsafe<Syn
     }
 
     static upgrade<T>(claim: Ticket<T>): Arc<T> | null {
-        if (!claim.state().strong.retain()) return null;
+        if (!claim.state().strong.upgrade()) return null;
         return new Arc<T>(claim);
     }
 
@@ -69,7 +67,7 @@ export class Arc<T> implements Clone, Unsafe<Send, Send<T>, Sync<T>>, Unsafe<Syn
         // No read loan remains. Keep the implicit weak claim through
         // recursive destruction and relinquish it on either exit.
         try {
-            unsafe(() => access(state.slot)).retire();
+            const retired = unsafe(() => this.claim.address.take());
         } finally {
             this.claim.releaseWeak();
         }

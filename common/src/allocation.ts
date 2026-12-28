@@ -1,4 +1,3 @@
-// Copies identify a single allocation. They never copy or end its contents.
-// The caller must keep it alive for every loan and release exactly once.
-// The returned owner carries every original cleanup duty.
+// A Copy handle aliases one header and one payload. Take the payload
+// before releasing the header. Both returned owners end in ets.
 export { Allocation } from "platform:allocation";

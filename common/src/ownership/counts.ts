@@ -16,7 +16,13 @@ export class LocalCount implements ThreadBound {
 
     constructor() { this.count = enclose<uint32>(1); }
 
-    retain(): boolean {
+    retain(): void {
+        const n: uint32 = unsafe(() => inspect(this.count));
+        const next = successor(n);
+        replace(unsafe(() => access(this.count)), next);
+    }
+
+    upgrade(): boolean {
         const n: uint32 = unsafe(() => inspect(this.count));
         if (n === 0) return false;
         const next = successor(n);
@@ -36,12 +42,21 @@ export class AtomicCount {
 
     constructor() { this.count = init<uint32>(1); }
 
+    // The caller holds a live claim. A rejected increment is paid back
+    // before any callback or failure. See the concurrency bound in the LLD.
+    retain(): void {
+        if (fetchAdd<uint32, 0>(this.count, 1) < 2147483648) return;
+        fetchAdd<uint32, 0>(this.count, 4294967295);
+        throw new Error("Too many references");
+    }
+
     // Zero is absorbing. An upgrade competes with the final release
     // on the same word, before any access to the data.
-    retain(): boolean {
+    upgrade(): boolean {
         let n = load<uint32, 0>(this.count);
         while (n !== 0) {
-            const seen = compareExchange<uint32, 0, 0>(this.count, n, successor(n));
+            if (n >= 2147483648) throw new Error("Too many references");
+            const seen = compareExchange<uint32, 0, 0>(this.count, n, n + 1);
             if (seen === n) return true;
             n = seen;
         }

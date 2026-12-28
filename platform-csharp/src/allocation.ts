@@ -1,20 +1,28 @@
 import { attr, native } from "lang:attributes";
-import { Copy } from "lang:capabilities";
+import { Copy, Send, Sync } from "lang:capabilities";
+import { Unsafe } from "lang:unsafe";
 
-// Keep the allocator with its storage. Release transfers the value
-// to the caller and frees storage without invoking any user code.
-attr(native({ category: "handle", identity: true, types: [{ takes: "any" }] }), {
-    constructor: [native({ thread: "any", requires: "nothing", fails: true, reenters: false }),
-        { value: native({ keeps: true }) }],
+// A single allocation. Neither take nor release calls a user destructor.
+// Return each owner to ets. Copies of this handle carry no second owner.
+attr(native({ category: "handle", identity: true, types: [{ takes: "any" }, { takes: "any" }] }), {
+    constructor: native({ thread: "any", fails: true, reenters: false,
+        requires: { text: "Arrange one take followed by one release. Keep both owners independently valid." } }),
+    header: native({ thread: "any", fails: false, reenters: false,
+        requires: { text: "Keep the header live and unchanged throughout the loan." } }),
     value: native({ thread: "any", fails: false, reenters: false,
-        requires: { text: "Keep this allocation live and unchanged throughout the loan." } }),
+        requires: { text: "Keep the initialized payload live and unchanged throughout the loan." } }),
     ptrEq: native({ thread: "any", requires: "nothing", fails: false, reenters: false }),
+    take: native({ thread: "any", fails: false, reenters: false,
+        requires: { text: "Take the live payload exactly once after its last loan. Leave the header live." } }),
     release: native({ thread: "any", fails: false, reenters: false,
-        requires: { text: "Release this live allocation once after every loan and other access ends." } })
+        requires: { text: "After take and all other access, release the allocation once and recover its header." } })
 });
-export declare class Allocation<T> implements Copy {
-    constructor(value: owned<T>);
+export declare class Allocation<H, T> implements Copy,
+    Unsafe<Send, Send<H>, Sync<H>, Send<T>, Sync<T>>, Unsafe<Sync, Send<H>, Sync<H>, Send<T>, Sync<T>> {
+    constructor(header: owned<H>, value: owned<T>);
+    header(): borrow<H, this>;
     value(): borrow<T, this>;
-    ptrEq(other: Allocation<T>): boolean;
-    release(): T;
+    ptrEq(other: Allocation<H, T>): boolean;
+    take(): T;
+    release(): H;
 }

@@ -1,29 +1,28 @@
 import { operators } from "lang:arithmetic";
 import { Clone, Copy, ThreadBound } from "lang:capabilities";
-import { access, inspect } from "lang:cell";
 import { drop } from "lang:classes";
 import { unsafe } from "lang:unsafe";
 import { Allocation } from "./allocation";
-import { Control } from "./ownership/allocation";
+import { Counts } from "./ownership/allocation";
 import { LocalCount } from "./ownership/counts";
 
 // Only this module can mint a ticket. Copying the ticket aliases the
 // address. The caller must already have acquired the corresponding count.
 class Ticket<T> implements Copy {
-    readonly address: Allocation<Control<T, LocalCount>>;
+    readonly address: Allocation<Counts<LocalCount>, T>;
 
     constructor(value: owned<T>) {
-        const block = new Control<T, LocalCount>(move(value), new LocalCount(), new LocalCount());
-        this.address = new Allocation<Control<T, LocalCount>>(move(block));
+        const counts = new Counts<LocalCount>(new LocalCount(), new LocalCount());
+        this.address = unsafe(() => new Allocation<Counts<LocalCount>, T>(move(counts), move(value)));
     }
 
-    state(): borrow<Control<T, LocalCount>, this> {
-        return unsafe(() => this.address.value());
+    state(): borrow<Counts<LocalCount>, this> {
+        return unsafe(() => this.address.header());
     }
 
     releaseWeak(): void {
         if (!this.state().weak.release()) return;
-        // Storage is free before the returned control ends in ets.
+        // Storage is free before the returned header ends in ets.
         const retired = unsafe(() => this.address.release());
     }
 }
@@ -45,8 +44,7 @@ export class Rc<T> implements Clone, ThreadBound {
     }
 
     [operators.deref](this: Rc<T>): borrow<T, this> {
-        const state = this.claim.state();
-        return unsafe(() => inspect(state.slot)).get();
+        return unsafe(() => this.claim.address.value());
     }
 
     ptrEq(other: Rc<T>): boolean {
@@ -59,7 +57,7 @@ export class Rc<T> implements Clone, ThreadBound {
     }
 
     static upgrade<T>(claim: Ticket<T>): Rc<T> | null {
-        if (!claim.state().strong.retain()) return null;
+        if (!claim.state().strong.upgrade()) return null;
         return new Rc<T>(claim);
     }
 
@@ -69,7 +67,7 @@ export class Rc<T> implements Clone, ThreadBound {
         // No read loan remains. Keep the implicit weak claim through
         // recursive destruction and relinquish it on either exit.
         try {
-            unsafe(() => access(state.slot)).retire();
+            const retired = unsafe(() => this.claim.address.take());
         } finally {
             this.claim.releaseWeak();
         }
