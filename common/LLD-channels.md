@@ -17,7 +17,7 @@ value-class constants. Select by nominal type. A number or string cannot
 select a lifetime. Re-export the overloads from platform:loop. Platform
 modules import the same file relatively. A platform must not import common.
 Each overload forwards one owned synchronous factory. Only the provider
-binds process.slot, loop.slot and the thread-lifetime operation. No caller
+binds process.slot, loop.slot and thread.slot. No caller
 chooses a provider by spelling a runtime role.
 
 | Owner | Key and release |
@@ -53,6 +53,27 @@ can outlive the registry. Never substitute one lifetime for a missing one.
 None of these executor states has native thread lifetime. A scratch
 buffer shared by successive jobs on a worker is a thread example.
 
+## Scope and predicate waits
+
+Use public declarations in `common:threads`. A body's `region: "fresh"`
+in `scope(body)` introduces a Group for that synchronous call only.
+`s.spawn(job)` uses the receiver's region. It launches the job once,
+accepts only a proved disjoint loan and joins all accepted jobs before
+leaving scope on either exit. Never let the group escape. For example,
+`scope(s => { s.spawn(() => fill(left)); fill(right); })` requires a
+proved split. Two writes to left are invalid. A provider without thread
+launch must refuse a reached scope launch.
+
+Bind each Condition to the stable identity of a mutex. It holds no
+loan into the payload. For example, use `using g = state.lock()` and
+`while (!g.value.ready) changed.wait(g)`. Only wait takes the restricted
+`mut<Guard<T>>` with exclusive access. Reject a surviving payload loan
+and a different mutex. Register and release in one step. Reacquire
+that same guard before success or failure. Invalidate all facts about
+the old payload. `signal()` wakes one present waiter and `signalAll()`
+wakes all. Neither saves a signal. No public guard constructor or
+general-purpose guard parameter is introduced.
+
 ## Channel
 
 ```ts
@@ -63,6 +84,9 @@ jobs.sender.close();
 const next = await receiveAsync(jobs.receiver);
 if (next !== null) run(move(next.value));
 ```
+
+Keep sendAsync and receiveAsync free. Part 9 checks every instance method
+for Sendable and task.suspend requires the program thread.
 
 Use the calls in an async body. On a blocking thread use
 `jobs.sender.send(move(job))` and `jobs.receiver.receive()`. A positive
