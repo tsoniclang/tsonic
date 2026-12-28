@@ -65,23 +65,22 @@ class State<T> {
 
 class Link<T> {
     readonly state: Mutex<State<T>>;
-    readonly readable: Gate<State<T>>;
-    readonly writable: Gate<State<T>>;
+    readonly readable: Gate;
+    readonly writable: Gate;
 
     constructor(capacity: uint32) {
-        const state = new Mutex<State<T>>(new State<T>(capacity));
-        this.readable = new Gate<State<T>>(state);
-        this.writable = new Gate<State<T>>(state);
-        this.state = move(state);
+        this.state = new Mutex<State<T>>(new State<T>(capacity));
+        this.readable = new Gate();
+        this.writable = new Gate();
     }
 
     sent(readers: owned<Notices | null>): void {
-        this.readable.notify(false);
+        this.readable.notifyOne();
         notify(move(readers));
     }
 
     received(writers: owned<Notices | null>): void {
-        this.writable.notify(false);
+        this.writable.notifyOne();
         notify(move(writers));
     }
 
@@ -97,8 +96,8 @@ class Link<T> {
             readers = g.value.readers.drain();
             writers = g.value.writers.drain();
         }
-        this.readable.notify(true);
-        this.writable.notify(true);
+        this.readable.notifyAll();
+        this.writable.notifyAll();
         notify(move(readers));
         notify(move(writers));
         // Retired jobs can release resources or reenter a channel here.
@@ -117,11 +116,10 @@ export class Sender<T> {
     constructor(link: owned<Arc<Link<T>>>) { this.link = move(link); }
 
     send(value: owned<T>): void {
-        const space = this.link.value.writable.waitSet(this.link.value.state);
         let readers: Notices | null = null;
         {
             let g = this.link.value.state.lock();
-            while (g.value.blocked(true)) space.value.wait(g);
+            while (g.value.blocked(true)) this.link.value.writable.wait(g);
             if (g.value.inbox.closed()) throw new Error("Channel closed");
             g.value.inbox.admit(move(value));
             readers = g.value.readers.drain();
@@ -148,12 +146,11 @@ export class Receiver<T> {
     constructor(link: owned<Arc<Link<T>>>) { this.link = move(link); }
 
     receive(): Received<T> | null {
-        const item = this.link.value.readable.waitSet(this.link.value.state);
         let writers: Notices | null = null;
         let result: Received<T>;
         {
             let g = this.link.value.state.lock();
-            while (g.value.blocked(false)) item.value.wait(g);
+            while (g.value.blocked(false)) this.link.value.readable.wait(g);
             if (!g.value.inbox.pending()) return null;
             result = { value: g.value.inbox.take() };
             writers = g.value.writers.drain();

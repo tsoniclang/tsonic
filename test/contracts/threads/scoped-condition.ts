@@ -1,6 +1,5 @@
-import { condition, scope } from "common:threads";
-import { Mutex } from "lang:threads";
-
+import { Mutex, Condvar } from "common:mutex";
+import { scope } from "common:threads";
 class State {
     ready: boolean;
     constructor() { this.ready = false; }
@@ -8,21 +7,22 @@ class State {
 
 export function main(): void {
     const state = new Mutex<State>(new State());
-    const changed = condition<State>(state);
+    const changed = new Condvar();
     scope(group => {
+        let g = state.lock();
         group.spawn(() => {
-            using g = state.lock();
-            g.value.ready = true;
-            changed.signal();
+            let writer = state.lock();
+            writer.value.ready = true;
+            changed.notifyOne();
         });
-        using g = state.lock();
         while (!g.value.ready) changed.wait(g);
     });
 
     const other = new Mutex<State>(new State());
-    using wrong = other.lock();
+    let wrong = other.lock();
     try { changed.wait(wrong); }
-    catch {
+    catch (e) {
+        if (e.message !== "The condition belongs to another mutex") throw move(e);
         // A mismatched identity fails before unlocking.
         wrong.value.ready = true;
         return;

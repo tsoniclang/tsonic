@@ -1,6 +1,5 @@
-import { Mutex } from "lang:threads";
-import { condition, scope, type Condition } from "common:threads";
-
+import { Mutex, Condvar } from "common:mutex";
+import { scope } from "common:threads";
 class State {
     waiting: uint32;
     open: boolean;
@@ -8,28 +7,28 @@ class State {
     constructor() { this.waiting = 0; this.open = false; this.entered = 0; }
 }
 
-function arrive(state: Mutex<State>, ready: Condition<State>, gate: Condition<State>): void {
-    using g = state.lock();
+function arrive(state: Mutex<State>, ready: Condvar, gate: Condvar): void {
+    let g = state.lock();
     g.value.waiting += 1;
-    if (g.value.waiting === 3) ready.signal();
+    if (g.value.waiting === 3) ready.notifyOne();
     while (!g.value.open) gate.wait(g);
     g.value.entered += 1;
 }
 
 export function main(): void {
     const state = new Mutex<State>(new State());
-    const ready = condition<State>(state);
-    const gate = condition<State>(state);
+    const ready = new Condvar();
+    const gate = new Condvar();
     scope(group => {
         group.spawn(() => arrive(state, ready, gate));
         group.spawn(() => arrive(state, ready, gate));
         group.spawn(() => arrive(state, ready, gate));
-        using g = state.lock();
+        let g = state.lock();
         // The last increment is protected until that worker registers its wait.
         while (g.value.waiting !== 3) ready.wait(g);
         g.value.open = true;
-        gate.signalAll();
+        gate.notifyAll();
     });
-    using finalState = state.lock();
+    let finalState = state.lock();
     if (finalState.value.entered !== 3) throw new Error("missed broadcast");
 }

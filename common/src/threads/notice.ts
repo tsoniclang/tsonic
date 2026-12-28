@@ -1,7 +1,6 @@
-import { Arc } from "../arc";
 import { operators } from "lang:arithmetic";
 import { Clone } from "lang:capabilities";
-import { Mutex, Condvar, condition } from "../mutex";
+export { Condvar as Gate } from "../mutex";
 import type { Port } from "../executor/posts";
 import { posted } from "../executor/broker";
 
@@ -27,17 +26,4 @@ export class Notice implements Clone {
     }
 
     wake(): void { this.port.post(this.ticket); }
-}
-
-export class Gate<T> {
-    private readonly set: Arc<Condvar<T>>;
-
-    constructor(mutex: Mutex<T>) { this.set = new Arc<Condvar<T>>(condition<T>(mutex)); }
-
-    waitSet(mutex: Mutex<T>): Arc<Condvar<T>> { return this.set.clone(); }
-
-    notify(all: boolean): void {
-        if (all) this.set.value.notifyAll();
-        else this.set.value.notifyOne();
-    }
 }

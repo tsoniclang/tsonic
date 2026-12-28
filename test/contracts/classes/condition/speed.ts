@@ -1,8 +1,7 @@
-import { Mutex, condition } from "common:mutex";
+import { Condvar } from "common:mutex";
 
 export function sample(n: uint32): uint32 {
-    const lock = new Mutex<uint32>(0);
-    const cv = condition(lock);
+    const cv = new Condvar();
     let sum: uint32 = 0;
     for (let i: uint32 = 1; i <= n; i += 1) {
         cv.notifyOne();
