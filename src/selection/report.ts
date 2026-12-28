@@ -12,7 +12,8 @@ import type { ExecutorPlan } from "@program/targets/selection/executor";
 import { Providers } from "@program/targets/selection/providers";
 import type { Selection } from "@program/targets/selection/selection";
 import { optionalPayload } from "@program/types/type-contents";
-import { builtError, builtNativeError } from "@types/builtins/operations";
+import type { Links } from "./links.js";
+import { builtNativeError } from "@types/builtins/operations";
 import type { TypeId } from "@types/rows/type-rows";
 
 export class ReportSource implements ImplicitlyCopyable {
@@ -77,7 +78,7 @@ export class Reports {
         this.report = null;
     }
 
-    request(this: mut<Reports>, program: Program, source: ReportSource | Report | null, executor: ExecutorPlan | null, idle: InstanceId | null): Providers | Refusal {
+    request(this: mut<Reports>, program: Program, source: ReportSource | Report | null, executor: ExecutorPlan | null, idle: InstanceId | null, links: Links): Providers | Refusal {
         let requests = new Providers();
         if (executor !== null) requests.executor(executor);
         if (source === null && idle === null) return move(requests);
@@ -93,7 +94,7 @@ export class Reports {
             if (idle !== null && (effects.runtime ?? "") === "loop.idle") {
                 appendRow(this.counters, requests.adapter(id, idle));
             }
-            if (report !== null && (effects.mayFail || effects.executionMayFail)) {
+            if (report !== null && links.ioError(program.external(id).rules.id)) {
                 appendRow(this.sites, requests.adapter(id, report.factory));
             }
         }
@@ -106,7 +107,7 @@ export class Reports {
                 const row = code.body.row(id).operation;
                 if (!is<Call>(row)) continue;
                 const target = row.target;
-                if (is<BuiltInTarget>(target) && (target.operation.same(builtError) || target.operation.same(builtNativeError))) {
+                if (is<BuiltInTarget>(target) && target.operation.same(builtNativeError)) {
                     appendRow(this.sites, requests.operation(b, id, factory));
                 }
             }

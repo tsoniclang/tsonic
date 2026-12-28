@@ -3,7 +3,7 @@ import { Choices } from "./choices.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { construction } from "@program/reads/construction";
 import { guard, type LoopGuard } from "@program/reads/guard";
-import { kindBoolean } from "@types/domains/domains";
+import { kindChar, kindBoolean } from "@types/domains/domains";
 import { compareText, PlainSubject } from "@types/domains/operators";
 import { builtByteCount, builtIsEmpty, builtSlice } from "@types/builtins/operations";
 import { uniform } from "../../layout/rounds.js";
@@ -43,7 +43,7 @@ function scalar(operation: Operation): boolean {
 
 function scalarValue(program: Program, slot: Slot): boolean {
     const kind = program.types.kind(slot.type);
-    return !slot.content.mutable() && (kind.numeric() || kind.same(kindBoolean));
+    return !slot.content.mutable() && (kind.numeric() || kind.same(kindChar) || kind.same(kindBoolean));
 }
 
 function scalarCall(program: Program, code: Verified, layout: Layout, call: Call): boolean {

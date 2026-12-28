@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { Tools } from "./cargo";
 import { attribute, markers, Marker } from "./markers";
 import { Json } from "./json";
@@ -42,15 +43,52 @@ function selected(folder: string, module: string, requested: string[], reader: m
 }
 
 export function applicationModules(folder: string, modules: string[], reader: mut<Reader>): Library[] {
+    reader.folder = folder;
     let paths: string[] = [];
     for (let i: uint32 = 0; i < modules.count; i += 2) paths.add("crate::" + modules[i]);
     const all: string[] = [];
     return indexed("crate", application(folder, modules), paths, all, reader);
 }
 
-export function installedModules(folder: string, alias: string, modules: string[], reader: mut<Reader>): Library[] {
-    const all: string[] = [];
-    return indexed(alias, documentation(folder, alias), modules, all, reader);
+// Only public module declarations in the crate can supply an installed file.
+export function installedSource(folder: string, alias: string, packageFolder: string, file: string, reader: mut<Reader>): Library {
+    reader.folder = folder;
+    const rows = documentation(folder, alias);
+    let lib = new Library(alias);
+    const offset = header(lib, rows);
+    if (offset === 0) return move(lib);
+    for (let i: uint32 = 7; i < offset; i += 1) reader.files.add(rows[i]);
+    const doc = new Document(new Json(move(rows), offset));
+    let homes = new Homes(doc, alias);
+    const path = sourceModule(doc, homes, alias, packageFolder, file);
+    if (path === null) {
+        lib.code = "RUST_LINK";
+        lib.error = "Expected one public Rust module for " + file;
+        return move(lib);
+    }
+    lib.module = path;
+    const requested: string[] = [];
+    let result: Library[] = [];
+    result.add(move(lib));
+    inspect(doc, homes, requested, reader, result);
+    return result.remove(0);
+}
+
+function atSource(doc: Document, item: uint32, folder: string, file: string): boolean {
+    const span = doc.json.get(item, "span");
+    const name = doc.json.field(span, "filename");
+    return name === file || (!name.isEmpty && join(folder, name) === file);
+}
+
+function sourceModule(doc: Document, homes: Homes, alias: string, folder: string, file: string): string | null {
+    let path: string | null = atSource(doc, doc.root, folder, file) ? alias : null;
+    for (const home of homes.entries) {
+        if (home.item === 0 || doc.json.key(doc.inner(home.item)) !== "module") continue;
+        if (!atSource(doc, home.item, folder, file)) continue;
+        if (path !== null && path !== home.path) return null;
+        path = home.path;
+    }
+    return path;
 }
 
 // A private item can export an unmangled linker symbol. Restrict the scan
@@ -79,8 +117,14 @@ function indexed(root: string, rows: owned<string[]>, modules: string[], request
     if (offset === 0) return move(result);
     for (let i: uint32 = 7; i < offset; i += 1) reader.files.add(rows[i]);
     const doc = new Document(new Json(move(rows), offset));
-    if (doc.version === "60") collectSymbols(doc.json, reader.symbols);
     let homes = new Homes(doc, root);
+    inspect(doc, homes, requested, reader, result);
+    return move(result);
+}
+
+function inspect(doc: Document, homes: mut<Homes>, requested: string[], reader: mut<Reader>, result: mut<Library[]>): void {
+    const root = result[0].module.split("::")[0];
+    if (doc.version === "60") collectSymbols(doc.json, reader.symbols);
     if (standard(root)) reader.standardHomes(doc, homes);
     else reader.imports(doc, homes, result);
     homes.partial = reader.partial;
@@ -92,7 +136,7 @@ function indexed(root: string, rows: owned<string[]>, modules: string[], request
                 result[i].code = "RUST_LINK";
                 result[i].error = issue;
             }
-            return move(result);
+            return;
         }
         for (const entry of reader.aliases) homes.aliases.set(entry.key, entry.value);
     }
@@ -100,7 +144,6 @@ function indexed(root: string, rows: owned<string[]>, modules: string[], request
         inModule(result[i], doc, homes, requested);
         if (result[i].error.isEmpty) wrappers(result[i], reader.wrapperHomes);
     }
-    return move(result);
 }
 
 function inModule(lib: mut<Library>, doc: Document, homes: Homes, requested: string[]): void {
@@ -135,6 +178,7 @@ export class Reader {
     members: Set<string>;
     partial: boolean;
     files: Set<string>;
+    sources: string[];
     symbols: Set<string>;
     crates: Crate[];
     private described: Set<string>;
@@ -159,6 +203,7 @@ export class Reader {
         this.members = new Set<string>();
         this.partial = false;
         this.files = new Set<string>();
+        this.sources = [];
         this.symbols = new Set<string>();
         this.crates = [];
         this.described = new Set<string>();
@@ -259,6 +304,11 @@ export class Reader {
             lib = selected(folder, destination, requested, this);
             this.remember(lib);
         }
+        this.register(folder, lib);
+        return move(lib);
+    }
+
+    register(this: mut<Reader>, folder: string, lib: mut<Library>): void {
         if (lib.error.isEmpty) this.forwards(folder, lib);
         for (const item of lib.items) {
             if (this.ids.has(item.id)) continue;
@@ -274,7 +324,6 @@ export class Reader {
             this.ids.set(item.id, this.links.count);
             this.links.add(this.linked(item));
         }
-        return move(lib);
     }
 
     marker(id: string): Marker | null {

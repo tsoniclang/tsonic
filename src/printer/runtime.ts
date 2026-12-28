@@ -124,9 +124,9 @@ function endpoint(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
         out.text("crate::tsonic_types::IoEndpoint(std::sync::Arc::new(std::sync::Mutex::new(Some(crate::tsonic_types::IoPayload::");
         if (standard) out.text("Standard(fd))))) }");
         else {
-            out.text("File(std::sync::Arc::new(");
+            out.text(tree.usage.readsFile ? "File(std::sync::Arc::new(" : "File { _file: std::sync::Arc::new(");
             out.text(input);
-            out.text(".0))))))");
+            out.text(tree.usage.readsFile ? ".0))))))" : ".0) }))))");
         }
     } else if (row.key === "io.acquire" || row.key === "io.close") {
         out.text("{ let claim = ");
@@ -139,16 +139,22 @@ function endpoint(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
         out.text(row.key === "io.acquire" ? "tsonic_runtime::Native(claim) }" : "drop(claim) }");
     } else {
         const number = row.key === "io.descriptor";
-        out.text("match ");
+        const file = tree.usage.file;
+        out.text(file || tree.usage.standard ? "match " : "match *");
         out.text(input);
-        out.text(" { crate::tsonic_types::IoPayload::File(file) => ");
-        out.text(number ? "std::os::fd::AsRawFd::as_raw_fd(file.as_ref())" : "core::ptr::from_ref(file.as_ref())");
-        out.text(", crate::tsonic_types::IoPayload::Standard(fd) => ");
-        if (number) out.text("*fd");
-        else {
-            out.text("return Err(");
-            badDescriptor(out, row.site);
-            out.text(")");
+        out.text(" { ");
+        if (file) {
+            out.text("crate::tsonic_types::IoPayload::File(file) => ");
+            out.text(number ? "std::os::fd::AsRawFd::as_raw_fd(file.as_ref()), " : "core::ptr::from_ref(file.as_ref()), ");
+        }
+        if (tree.usage.standard) {
+            out.text("crate::tsonic_types::IoPayload::Standard(");
+            if (number) out.text("fd) => *fd");
+            else {
+                out.text("_) => return Err(");
+                badDescriptor(out, row.site);
+                out.text(")");
+            }
         }
         out.text(" }");
     }

@@ -8,7 +8,7 @@ import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { ClassLayout } from "@core/storage/layout";
 import { type borrow, is, move, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { kindNominal, kindBoolean, kindIndex, kindEntry, kindAbsence, kindArray, kindRecord, kindUnion } from "@types/domains/domains";
+import { kindNominal, kindChar, kindBoolean, kindIndex, kindEntry, kindAbsence, kindArray, kindRecord, kindUnion } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 
 // An inline payload needs a box exactly when it closes a Rust layout cycle.
@@ -50,7 +50,7 @@ export function needsClone(program: Program, selection: Selection, places: Graph
         const type = row.subject;
         if (!is<Id<TypeRow>>(type) || row.reason !== "Type") continue;
         const kind = program.types.kind(type);
-        if (kind.numeric() || kind.same(kindBoolean) || kind.same(kindIndex) || kind.same(kindEntry) || kind.same(kindAbsence)) continue;
+        if (kind.numeric() || kind.same(kindChar) || kind.same(kindBoolean) || kind.same(kindIndex) || kind.same(kindEntry) || kind.same(kindAbsence)) continue;
         if (kind.same(kindNominal) || kind.same(kindArray) || kind.same(kindUnion) || kind.same(kindRecord)) {
             const row: borrow<ClassLayout | null> = program.classLayout(type);
             const external = row !== null && row.form.external !== null;

@@ -112,6 +112,10 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
         const driver = driverOf(layout, executor);
         if (driver === null) return refused(new Refusal("RUST_LINK", "Incompatible executor callback representation", null));
         root.driver = driver;
+        root.usage.store(driver.resume);
+        root.usage.store(driver.end);
+        const wait = driver.subscription;
+        if (wait !== null) root.usage.store(wait.deliver);
         root.application = layout.application;
     }
     const invalid = detailIssue(program, providers, report);
@@ -124,6 +128,8 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     const missing = addModules(new Forms(program, layout), modules.files, root, manifest, files);
     if (missing !== null) return refused(missing);
     if (structs.exposed !== 0 || structs.sequences.count() !== 0) manifest.types = exposeTypes(root, program, structs, layout, layout.selection.names);
+    types.application = program.main !== null;
+    types.usage.include(root.usage);
     patterns(root, types, program);
     if (types.items.count() !== 0) addTypes(root, types, manifest, files);
     const issue = entriesOf(root, program, layout, manifest, aliases);
@@ -146,6 +152,7 @@ function addModules(forms: Forms, selected: List<OutputModule>, root: mut<Tree>,
         const file = rowAt(selected, i);
         const tree = emitModule(forms.program, file, forms.layout);
         if (is<Refusal>(tree)) return tree;
+        root.usage.include(tree.usage);
         if (unicodeModule(tree)) root.unicodeModule = true;
         patterns(root, tree, forms.program);
         const path = filePath(file.id);
@@ -297,7 +304,11 @@ function entryNames(program: Program, entries: List<Entry>): List<string> {
 
 function entriesOf(root: mut<Tree>, program: Program, layout: Layout, manifest: mut<RustManifest>, aliases: List<string>): Refusal | null {
     const main = program.main;
-    if (main !== null) root.items.add(startModule(program, main, layout));
+    if (main !== null) {
+        const start = startModule(program, main, layout);
+        if (start.mode === "task") root.usage.wait = true;
+        root.items.add(start);
+    }
     else {
         const entries: borrow<List<Entry>> = layout.selection.entries;
         for (let i: uint32 = 0; i < rowCount(entries); i += 1) {

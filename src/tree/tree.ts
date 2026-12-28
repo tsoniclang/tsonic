@@ -1,4 +1,5 @@
 import { Uint32Vector } from "@base/identity/uint32-vector";
+import { Usage } from "./usage.js";
 import { PairIndex } from "@base/identity/pair-index";
 import type { Driver, DriverCall } from "./item.js";
 import type { Fault } from "./report.js";
@@ -24,6 +25,7 @@ export class Tree {
     application: boolean;
     unicodeModule: boolean;
     endpoints: boolean;
+    usage: Usage;
     publicNames: Rows<PublicName>;
     getters: Rows<string>;
     fields: Rows<string>;
@@ -386,6 +388,7 @@ export class Tree {
         this.application = false;
         this.unicodeModule = false;
         this.endpoints = false;
+        this.usage = new Usage();
         this.requests = new Rows<Request>();
         this.relay = null;
         this.active = new Uint32Vector(0xffff_ffff);

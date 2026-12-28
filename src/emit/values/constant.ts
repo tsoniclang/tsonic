@@ -15,7 +15,7 @@ import { plain } from "../adapters/plain.js";
 import { literalPattern } from "./pattern.js";
 import { PatternConstant, CallableConstant, AbsentConstant, AggregateConstant, FilledConstant, type Constant, type ConstantId, ScalarConstant, TextConstant } from "@core/storage/constant";
 import { is, type borrow, type mut, type uint32 } from "@platform/core";
-import { kindArray, kindBoolean, kindList, kindUnion } from "@types/domains/domains";
+import { kindArray, kindChar, kindBoolean, kindList, kindUnion } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { pack } from "./arm.js";
 import { nullable } from "../../layout/union.js";
@@ -75,7 +75,7 @@ export function zeros(tree: mut<Tree>, forms: Forms, type: TypeId, row: FilledCo
     if (program.types.kind(type).same(kindUnion) && nullable(program, type)) return tree.expressions.add(new Optional(null));
     const kind = program.types.kind(type);
     if (!kind.same(kindArray)) {
-        if (!kind.numeric() && !kind.same(kindBoolean)) return null;
+        if (!kind.numeric() && !kind.same(kindChar) && !kind.same(kindBoolean)) return null;
         const scalar = scalarType(kind);
         if (scalar === null) return null;
         return tree.expressions.add(new Literal(scalar, 0, 0));

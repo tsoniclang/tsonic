@@ -135,7 +135,7 @@ function readNext(out: mut<Writer>, tree: Tree, row: ReadNext): void {
     out.text(binding(tree, row.target));
     if (row.item === "element") out.text(" = ts0_at as u32;");
     else if (row.item === "entry") out.text(" = ts0_at;");
-    else out.text(" = u32::from(ts0_ch);");
+    else out.text(" = ts0_ch;");
 }
 
 function repeat(out: mut<Writer>, tree: Tree, row: Repeat): void {

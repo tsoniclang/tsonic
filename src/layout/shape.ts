@@ -1,5 +1,5 @@
 import { type NumericDomain, domainInt8, domainInt16, domainInt32, domainInt64, domainUInt8, domainUInt16, domainUInt32, domainUInt64, domainFloat16, domainBFloat16, domainFloat32, domainFloat64 } from "@names/declarations/standard";
-import { kindAbsence, kindNever, kindUnknown, kindRegExp, kindMatch, type Kind, kindPosition, kindBoolean, kindString, kindError, kindVoid, kindIndex, kindEntry } from "@types/domains/domains";
+import { kindAbsence, kindNever, kindUnknown, kindRegExp, kindMatch, type Kind, kindPosition, kindChar, kindBoolean, kindString, kindError, kindVoid, kindIndex, kindEntry } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 
 export function scalarType(kind: Kind): Type | null {
@@ -12,6 +12,7 @@ export function scalarType(kind: Kind): Type | null {
     if (kind.same(kindNever)) return new Type("core::convert::Infallible", null, null, null);
     if (kind.same(kindAbsence)) return new Type("Option<core::convert::Infallible>", null, null, null);
     if (kind.same(kindVoid)) return new Type("()", null, null, null);
+    if (kind.same(kindChar)) return new Type("char", null, null, null);
     if (kind.same(kindBoolean)) return new Type("bool", null, null, null);
     if (kind.same(kindIndex) || kind.same(kindEntry)) return new Type("u32", null, null, null);
     const domain = kind.domain();

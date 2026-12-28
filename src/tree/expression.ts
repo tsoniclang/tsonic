@@ -2,7 +2,7 @@ import type { ArrowForm, Parameter, Type, WorkerCall } from "./type.js";
 import type { RoutineName } from "./routine.js";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
-import type { Literal } from "./literal.js";
+import type { Character, Literal } from "./literal.js";
 import type { BinaryOperator } from "./operator.js";
 import type { Run } from "./run.js";
 import type { Id } from "@base/identity/id";
@@ -22,14 +22,12 @@ export class Binary implements ImplicitlyCopyable {
         this.right = right;
     }
 }
-
 export class Negated implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
     constructor(value: Id<Expression>) {
         this.value = value;
     }
 }
-
 export class Invoke implements ImplicitlyCopyable {
     readonly contract: boolean;
     readonly item: RoutineName;
@@ -42,7 +40,6 @@ export class Invoke implements ImplicitlyCopyable {
         this.inputs = inputs;
     }
 }
-
 export class ByteStep implements ImplicitlyCopyable {
     readonly text: Id<Binding>;
     readonly offset: Id<Expression>;
@@ -55,12 +52,16 @@ export class ByteStep implements ImplicitlyCopyable {
         this.code = code;
     }
 }
-
-export class Character implements ImplicitlyCopyable {
-    readonly scalar: uint32;
-    constructor(scalar: uint32) { this.scalar = scalar; }
+export class NarrowCode implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly byte: boolean;
+    readonly site: string;
+    constructor(value: Id<Expression>, byte: boolean, site: string) {
+        this.value = value;
+        this.byte = byte;
+        this.site = site;
+    }
 }
-
 export class TextValue implements ImplicitlyCopyable {
     readonly text: string;
     readonly ownedText: boolean;
@@ -69,7 +70,6 @@ export class TextValue implements ImplicitlyCopyable {
         this.ownedText = ownedText;
     }
 }
-
 export class AtomicMethod implements ImplicitlyCopyable {
     readonly name: string;
     readonly inputs: Run<Expression>;
@@ -312,7 +312,7 @@ export class OwnerSlot implements ImplicitlyCopyable {
     }
 }
 
-export type Expression = ByteStep | OwnerSlot | RuntimeOperation | VerifiedAccess | Detached | Callback | Converted | Tuple | NativeField | Lent | Global | Adapt | Rewrite | PatternValue | Launch | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | NativeResult | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | Character | TextValue | AtomicMethod | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export type Expression = NarrowCode | ByteStep | OwnerSlot | RuntimeOperation | VerifiedAccess | Detached | Callback | Converted | Tuple | NativeField | Lent | Global | Adapt | Rewrite | PatternValue | Launch | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | NativeResult | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | Character | TextValue | AtomicMethod | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
 
 export class Adapt implements ImplicitlyCopyable {
     readonly value: Id<Expression>;

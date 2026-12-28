@@ -154,26 +154,36 @@ function endArrow(out: mut<Writer>, row: Arrow): void {
 }
 
 function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
+    const path = concat("crate::tsonic_types::", row.name);
+    const stored = tree.usage.constructs(path);
+    const called = tree.usage.invokes(path) || row.form.sent;
     if (row.form.bound) bindingTrait(out, tree, row);
     typeSpelling(out, row.name);
     out.text("pub enum ");
     out.text(row.name);
     out.text(" { #[allow(dead_code)] Plain(fn(");
     signature(out, tree, row);
-    out.text("), Stored(Box<dyn Fn(");
-    signature(out, tree, row);
+    out.text(")");
     const close = row.form.sent ? " + Send>)" : ">)";
-    out.text(close);
+    if (stored) {
+        out.text(", Stored(Box<dyn Fn(");
+        signature(out, tree, row);
+        out.text(close);
+    }
     if (row.form.bound) out.text(concat(", Bound(Box<dyn Bound_", concat(row.name, close)));
     out.text(" }");
     out.line();
+    if (!stored && !called && !row.form.bound) return endArrow(out, row);
     out.text("impl ");
     out.text(row.name);
-    out.text(" { pub fn new(call: impl Fn(");
-    signature(out, tree, row);
-    if (row.form.sent) out.text(" + Send");
-    out.text(" + 'static) -> Self { Self::Stored(Box::new(call)) }");
-    out.line();
+    out.text(" { ");
+    if (stored) {
+        out.text("pub fn new(call: impl Fn(");
+        signature(out, tree, row);
+        if (row.form.sent) out.text(" + Send");
+        out.text(" + 'static) -> Self { Self::Stored(Box::new(call)) }");
+        out.line();
+    }
     if (row.form.bound) {
         out.text("pub fn bind<E: tsonic_runtime::TryRelease");
         if (row.form.sent) out.text(" + Send");
@@ -183,21 +193,24 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         out.text(" + 'static) -> Self { Self::Bound(Box::new((owner, call))) }");
         out.line();
     }
-    out.text("pub fn call(&self");
-    inputs(out, tree, row, true);
-    result(out, tree, row);
-    out.text(" { match self { Self::Plain(f) => ");
-    invoke(out, row.inputs.count, "f(", false);
-    out.text(", Self::Stored(f) => ");
-    invoke(out, row.inputs.count, "f(", false);
-    if (row.form.bound) invoke(out, row.inputs.count, ", Self::Bound(f) => f.call(", false);
-    out.text(" } } }");
+    if (called) {
+        out.text("pub fn call(&self");
+        inputs(out, tree, row, true);
+        result(out, tree, row);
+        out.text(" { match self { Self::Plain(f) => ");
+        invoke(out, row.inputs.count, "f(", false);
+        if (stored) invoke(out, row.inputs.count, ", Self::Stored(f) => f(", false);
+        if (row.form.bound) invoke(out, row.inputs.count, ", Self::Bound(f) => f.call(", false);
+        out.text(" } }");
+    }
+    out.text(" }");
     out.line();
     endArrow(out, row);
 }
 
 export function arrowType(out: mut<Writer>, tree: Tree, row: Arrow): void {
     if (row.form.typed && !row.form.pointer) return storedArrow(out, tree, row);
+    if (tree.application && !tree.usage.names(concat("crate::tsonic_types::", row.name))) return;
     typeSpelling(out, row.name);
     out.text("pub type ");
     out.text(row.name);

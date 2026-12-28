@@ -178,7 +178,7 @@ export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
     for (let i: uint32 = 0; i < row.methods.count; i += 1) method(out, tree, row, i, false);
     out.line();
     out.text("fn end(self: Box<Self>");
-    if (row.end.walk) out.text(", steps: &mut tsonic_runtime::Steps");
+    if (row.end.walk) out.text(type === null || row.end.visit ? ", steps: &mut tsonic_runtime::Steps" : ", _: &mut tsonic_runtime::Steps");
     out.text(") -> Result<(), tsonic_runtime::Failure>");
     if (type === null) out.text(";");
     else if (row.end.visit) out.text(" { steps.boxed(self); Ok(()) }");

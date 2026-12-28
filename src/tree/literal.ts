@@ -12,3 +12,8 @@ export class Literal implements ImplicitlyCopyable {
         this.low = low;
     }
 }
+
+export class Character implements ImplicitlyCopyable {
+    readonly scalar: uint32;
+    constructor(scalar: uint32) { this.scalar = scalar; }
+}

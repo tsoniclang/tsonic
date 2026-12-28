@@ -1,3 +1,4 @@
+import { Character } from "../../tree/literal.js";
 import type { Slot } from "@core/storage/slot";
 import { BuiltInTarget, type Call } from "@core/operations/call";
 import { type BuiltIn, builtParse, builtTrim, builtUpper, builtLower, builtIsEmpty, builtByteCount, builtCharacterCount, builtCompare, builtContains, builtStartsWith,
@@ -14,10 +15,10 @@ import { is, type mut, type uint32 } from "@platform/core";
 import { scalarAt, unitLength } from "@platform/strings";
 import { unitWidth } from "@platform/text";
 import type { Program } from "@program/rows/program";
-import { floating, kindBoolean, kindIndex, kindString, numeric } from "@types/domains/domains";
+import { floating, kindChar, kindBoolean, kindIndex, kindString, numeric } from "@types/domains/domains";
 import { rustContains, rustStartsWith, rustEndsWith } from "../../tree/operator.js";
 import { countOf } from "../operations/list.js";
-import { ByteStep, Binary, Method, Builtin, Character, type Expression, Template, TextValue } from "../../tree/expression.js";
+import { ByteStep, Binary, Method, Builtin, type Expression, Template, TextValue } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -33,7 +34,7 @@ function formatFloat(program: Program, code: Verified, value: Taken): boolean | 
     const kind = program.types.kind(code.body.slot(value).type);
     const domain = numeric(kind);
     if (domain !== null) return floating(domain);
-    return kind.same(kindBoolean) || kind.same(kindString) || kind.same(kindIndex) ? false : null;
+    return kind.same(kindChar) || kind.same(kindBoolean) || kind.same(kindString) || kind.same(kindIndex) ? false : null;
 }
 
 export function join(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Join): Assign | null {

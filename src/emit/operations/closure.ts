@@ -54,6 +54,7 @@ export class Closures {
         const form = native ? new ArrowForm(true, "once", false, false) : frame.layout.arrow(program, id);
         const value = new FunctionValue(arrowPath(id), closureName(row.body), body.signature.inputs.count, effect, form);
         if (row.captures.count === 0) return new Assign(frame.name(row.result), tree.expressions.add(value));
+        if (form.typed && !form.bound && !form.once) tree.usage.store(value.alias);
         let fields = new IdList<Initializer>();
         for (let i: uint32 = 0; i < row.captures.count; i += 1) {
             const field = code.body.capture(code.body.at(row.captures, i));

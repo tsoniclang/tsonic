@@ -10,7 +10,7 @@ import type { Slot } from "@core/storage/slot";
 import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
 import { is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { kindBoolean, kindIndex, kindEntry, kindInterface, kindUnion } from "@types/domains/domains";
+import { kindChar, kindBoolean, kindIndex, kindEntry, kindInterface, kindUnion } from "@types/domains/domains";
 import { IdList } from "@base/identity/list";
 import { nativeOwner } from "../../layout/class.js";
 import { absence } from "../../layout/union.js";
@@ -98,7 +98,7 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
 
 function copied(tree: mut<Tree>, frame: Frame, program: Program, type: TypeId, variable: Id<Expression>): Id<Expression> {
     const kind = program.types.kind(type);
-    if (kind.numeric() || kind.same(kindBoolean) || kind.same(kindIndex) || kind.same(kindEntry)) return variable;
+    if (kind.numeric() || kind.same(kindChar) || kind.same(kindBoolean) || kind.same(kindIndex) || kind.same(kindEntry)) return variable;
     if (kind.same(kindUnion) && (is<Lent>(tree.expressions.at(variable)) || !program.copies(type))) {
         return copyUnion(tree, frame, program, type, variable);
     }

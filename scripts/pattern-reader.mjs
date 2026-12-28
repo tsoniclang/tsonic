@@ -30,6 +30,8 @@ function programOf(api, files) {
     api.limitSource(source, 4096, 64 * 1024 * 1024, 4_000_000, 200);
     api.limitAnalysis(source, 512, 500_000_000, 100_000);
     api.limitEvaluation(source, 10_000_000, 256, 32 * 1024 * 1024);
+    api.beginAutoImports(source, instance, "tsonic.json", 0, 0);
+    api.useAmbient(source, instance, "lang:all", "tsonic.json", 0, 0);
     const pending = new Set([start]);
     for (const path of pending) {
         const file = files.get(path);

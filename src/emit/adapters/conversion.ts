@@ -74,7 +74,6 @@ function outgoing(tree: mut<Tree>, value: Id<Expression>, form: string, type: Ty
     if (form === "direct" || form === "never") return value;
     if (form === "usize" && type.name === "u64") return tree.expressions.add(new Cast(value, "u64"));
     if (form === "isize" && type.name === "i64") return tree.expressions.add(new Cast(value, "i64"));
-    if (form === "char" && type.name === "u32") return tree.expressions.add(new Cast(value, "u32"));
     if (form === "borrow" && type.name === "*const") return tree.expressions.add(new Adapt(value, form));
     if (form === "mut" && type.name === "*mut") return tree.expressions.add(new Adapt(value, form));
     if ((form === "option(borrow)" || form === "option(copy)") && type.name === "Option") return tree.expressions.add(new Adapt(value, form));

@@ -8,7 +8,7 @@ import { rowAt, rowCount } from "@platform/list";
 import type { ExecutorPlan } from "@program/targets/selection/executor";
 import type { Selection } from "@program/targets/selection/selection";
 import { CapturePart, type TypeContents } from "@program/types/type-contents";
-import { kindBoolean, kindCallable, kindTask, steps } from "@types/domains/domains";
+import { kindChar, kindBoolean, kindCallable, kindTask, steps } from "@types/domains/domains";
 import { type TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Body } from "@core/bodies/body";
 import type { Program } from "@program/rows/program";
@@ -46,7 +46,7 @@ function representation(program: Program, selected: Selection, type: TypeId, own
         const kind = program.types.kind(edge.type);
         const access = edge.access;
         if (body.waits || body.yields || access === null) return 0;
-        const scalar = kind.numeric() || kind.same(kindBoolean);
+        const scalar = kind.numeric() || kind.same(kindChar) || kind.same(kindBoolean);
         if (access.read() && scalar) continue;
         if (!access.owned() || owner.group(edge.type) !== null || parts.containsLoan(edge.type)) return 0;
         if (!driver && (parts.finish(edge.type) || owner.has(edge.type))) return 0;

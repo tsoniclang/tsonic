@@ -80,7 +80,11 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     const program: borrow<Program> = forms.program;
     const kind = program.types.kind(id);
     if (kind.same(kindInterface)) return new Type(concat("::std::boxed::Box<dyn ", concat(viewPath(id), ">")), null, null, null);
-    if (kind.same(kindCallable)) return new Type(arrowPath(id), null, null, null);
+    if (kind.same(kindCallable)) {
+        const path = arrowPath(id);
+        tree.usage.name(path);
+        return new Type(path, null, null, null);
+    }
     if (tagged(program, id)) {
         const choice = new Type(unionPath(id), null, null, null);
         if (!nullable(program, id)) return choice;

@@ -1,5 +1,5 @@
 import { ready, type ReadyTasks } from "@program/targets/control/ready";
-import { type ClassLayout, Cleanup, type Requirement } from "@core/storage/layout";
+import { Cleanup, type Requirement } from "@core/storage/layout";
 import type { Selection } from "@program/targets/selection/selection";
 import type { DeliveryKey, InstanceId } from "@core/storage/key";
 import { TypeContents } from "@program/types/type-contents";
@@ -182,11 +182,10 @@ export class Layout {
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
             const kind = program.types.kind(type);
-            // A native lifetime bound needs a proof even for an erased
-            // pointer. An external type can supply its own explicit marker.
-            const row: borrow<ClassLayout | null> = program.classLayout(type);
+            // Rustdoc publishes each lifetime and type parameter as a
+            // private loan or retained field. Include both through named edges.
             if (contents.containsLoan(type) || contents.functions(type) || contents.interfaces(type) ||
-                (row !== null && row.form.external !== null) || kind.same(kindSlice) ||
+                kind.same(kindSlice) ||
                 kind.same(kindTask) || steps(kind)) local.replace(i, 1);
             // A copied platform handle has native destruction. It does not
             // acquire the release trait of an owned resource by being external.

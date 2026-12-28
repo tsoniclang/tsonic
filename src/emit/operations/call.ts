@@ -14,7 +14,7 @@ import type { Slot } from "@core/storage/slot";
 import { atomicCall, sharedFunction } from "../values/shared.js";
 import { Forms } from "../types/typing.js";
 import { lift } from "../values/union.js";
-import { builtFound, builtStart, builtByteCount, builtIsEmpty, builtContains, builtPart, builtPartToChange, builtPop, builtGet, builtReplace, builtTake } from "@types/builtins/operations";
+import { builtCharCode, builtCode8, builtCode16, builtFound, builtStart, builtByteCount, builtIsEmpty, builtContains, builtPart, builtPartToChange, builtPop, builtGet, builtReplace, builtTake } from "@types/builtins/operations";
 import { unknownCall } from "../values/unknown.js";
 import { patternFunction } from "../values/pattern.js";
 import { textFunction, textMethod, walkMethod } from "../values/text.js";
@@ -25,11 +25,11 @@ import { SlotTarget, ValueTarget, BuiltInTarget, Call } from "@core/operations/c
 import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { externalName, externalWalk } from "../../selection/names.js";
+import { arrowPath, externalName, externalWalk } from "../../selection/names.js";
 import { Literal } from "../../tree/literal.js";
 import { rustEqual } from "../../tree/operator.js";
 import { Type } from "../../tree/type.js";
-import { Binary, NativeField, Rewrite, Dispatch, Indirect, Address, Builtin, type Expression, Invoke, TextValue } from "../../tree/expression.js";
+import { Cast, NarrowCode, Binary, NativeField, Rewrite, Dispatch, Indirect, Address, Builtin, type Expression, Invoke, TextValue } from "../../tree/expression.js";
 import { Assign, directSequence, Evaluate, runningIndependent, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Ending } from "../releases/ending.js";
@@ -93,6 +93,7 @@ export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
         if (type === null) return null;
         let indirect = new Indirect(fn, run, fails);
         indirect.form = frame.layout.arrow(program, type);
+        tree.usage.invoke(arrowPath(type));
         const result = tree.expressions.add(indirect);
         const slot = row.result;
         return slot === null ? new Evaluate(result) : new Assign(frame.name(slot), result);
@@ -239,6 +240,11 @@ function libraryCall(tree: mut<Tree>, ending: Ending, program: Program, id: Oper
     const direct = listMethod(tree, program, target, args, policy);
     if (direct !== null) return direct;
     const result = row.result;
+    const op = target.operation;
+    if (op.same(builtCharCode)) return tree.expressions.add(new Cast(args.at(0), "u32"));
+    if (op.same(builtCode8) || op.same(builtCode16)) {
+        return tree.expressions.add(new NarrowCode(args.at(0), op.same(builtCode8), placeText(program, operation.origin)));
+    }
     const step = walkMethod(tree, ending.frame, code, row, args);
     if (step !== null) return step;
     const presence = result !== null && ending.frame.uses.presenceOnly(result.position);

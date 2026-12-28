@@ -29,7 +29,7 @@ export class Selected {
 
 export function selectExports(program: Program, options: RustOptions): Selected | Refusal {
     let reports = new Reports();
-    const requests = reports.request(program, options.report, options.executor, options.idle);
+    const requests = reports.request(program, options.report, options.executor, options.idle, options.links);
     if (is<Refusal>(requests)) return requests;
     const result = selectWithProviders(program, options.entries, requests);
     if (is<ProviderIssue>(result)) return new Refusal("RUST_LINK", result.reason, null);

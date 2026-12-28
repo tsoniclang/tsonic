@@ -166,7 +166,11 @@ function variants(lib: mut<Library>, doc: Document, home: Home, type: string): v
             variant.text = "static " + variant.name + "(): " + type + ";";
             variant.link.result = type;
             variant.link.conversions.add("constant");
-            variant.operation(false);
+            variant.whole("fails", "no");
+            variant.whole("thread", "any");
+            variant.whole("requires", "nothing");
+            variant.whole("reenters", "no");
+            variant.whole("fixed", "yes");
         } else { variant.reason = "variant payload requires a closed union"; }
         lib.add(move(variant));
     }

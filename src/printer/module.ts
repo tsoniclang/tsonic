@@ -231,8 +231,11 @@ function start(out: mut<Writer>, item: Start): void {
     out.text("}");
 }
 
-function endpoints(out: mut<Writer>): void {
-    out.text("#[derive(Clone)] pub enum IoPayload { File(std::sync::Arc<std::fs::File>), Standard(i32) }");
+function endpoints(out: mut<Writer>, tree: Tree): void {
+    out.text("#[derive(Clone)] pub enum IoPayload { ");
+    if (tree.usage.file) out.text(tree.usage.readsFile ? "File(std::sync::Arc<std::fs::File>), " : "File { _file: std::sync::Arc<std::fs::File> }, ");
+    if (tree.usage.standard) out.text("Standard(i32), ");
+    out.text("}");
     out.line();
     out.text("#[derive(Clone)] pub struct IoEndpoint(pub(crate) std::sync::Arc<std::sync::Mutex<Option<IoPayload>>>);");
     out.line();
@@ -246,10 +249,10 @@ export function printModule(tree: Tree, publicTypes: Tree | null): string {
         out.report = publicTypes.fault !== null;
         prelude(out, tree, publicTypes);
     }
-    if (tree.endpoints) endpoints(out);
+    if (tree.endpoints) endpoints(out, tree);
     out.driver = tree.application;
     const driver = tree.driver;
-    if (driver !== null) printDriver(out, driver);
+    if (driver !== null) printDriver(out, driver, tree.usage);
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
         if (provided(out, tree, item)) continue;

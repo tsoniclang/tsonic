@@ -100,7 +100,7 @@ export async function commandPackage(directory, reader = null) {
         await write("src/" + path, text);
         if (rules !== null) await write("src/" + path.replace(/ts$/, "rules.json"), JSON.stringify(rules, null, 4) + "\n");
     }
-    await write("tsonic.json", JSON.stringify({ main, targets: ["js"] }) + "\n");
+    await write("tsonic.json", JSON.stringify({ main, autoImport: ["lang:all"], targets: ["js"] }) + "\n");
 }
 
 if (import.meta.main) {

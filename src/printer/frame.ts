@@ -1,3 +1,4 @@
+import type { Usage } from "../tree/usage.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import { Invoke } from "../tree/expression.js";
@@ -149,7 +150,7 @@ function enter(out: mut<Writer>, row: Driver): void {
     out.text("        Ok(ticket)\n    }\n");
 }
 
-export function printDriver(out: mut<Writer>, row: Driver): void {
+export function printDriver(out: mut<Writer>, row: Driver, usage: Usage): void {
     out.text("#[forbid(unsafe_code)]\nmod tsonic_driver {\n");
     out.text("    use std::{cell::{Cell, OnceCell}, future::Future, pin::Pin, rc::Rc, sync::Arc, task::{Context, Poll, Wake, Waker}};\n");
     out.text("    use tsonic_runtime::{Failure, task::{Delivery, close_frame}};\n");
@@ -163,9 +164,9 @@ export function printDriver(out: mut<Writer>, row: Driver): void {
     out.text("\n    }\n");
     if (out.driver) {
         reply(out);
-        waitForTask(out);
+        taskMethods(out, usage);
         beginTask(out);
-        background(out, row);
+        if (usage.background) background(out, row);
         const wait = row.subscription;
         if (wait !== null) suspension(out, row, wait);
         const calls = row.blocking;
@@ -235,19 +236,21 @@ function reply(out: mut<Writer>): void {
     out.text("    }\n");
 }
 
-function waitForTask(out: mut<Writer>): void {
+function taskMethods(out: mut<Writer>, usage: Usage): void {
     out.text("    impl<T: 'static> Task<T> {\n");
-    out.text("        pub async fn wait(mut self) -> Delivery<T> {\n");
-    out.text("            std::future::poll_fn(|cx| {\n");
-    out.text("                if tsonic_runtime::task::closing(cx) { return Poll::Ready(Delivery::Closed(self.finish())); }\n");
-    out.text("                if let Some(answer) = self.reply.answer.take() {\n");
-    out.text("                    self.ticket = None;\n");
-    out.text("                    return Poll::Ready(answer);\n");
-    out.text("                }\n");
-    out.text("                self.reply.wake.set(Some(cx.waker().clone()));\n");
-    out.text("                Poll::Pending\n");
-    out.text("            }).await\n");
-    out.text("        }\n");
+    if (usage.wait) {
+        out.text("        pub async fn wait(mut self) -> Delivery<T> {\n");
+        out.text("            std::future::poll_fn(|cx| {\n");
+        out.text("                if tsonic_runtime::task::closing(cx) { return Poll::Ready(Delivery::Closed(self.finish())); }\n");
+        out.text("                if let Some(answer) = self.reply.answer.take() {\n");
+        out.text("                    self.ticket = None;\n");
+        out.text("                    return Poll::Ready(answer);\n");
+        out.text("                }\n");
+        out.text("                self.reply.wake.set(Some(cx.waker().clone()));\n");
+        out.text("                Poll::Pending\n");
+        out.text("            }).await\n");
+        out.text("        }\n");
+    }
     out.text("        fn finish(&mut self) -> Result<(), Failure> {\n");
     out.text("            let ticket = self.ticket.take();\n");
     out.text("            self.reply.wake.set(None);\n");
@@ -258,26 +261,30 @@ function waitForTask(out: mut<Writer>): void {
     out.text("            }\n");
     out.text("        }\n");
     out.text("        pub fn close(mut self) -> Result<(), Failure> { self.finish() }\n");
-    out.text("        fn detach(mut self) -> Result<impl Fn() -> Result<(), Failure>, Failure> {\n");
-    out.text("            self.reply.wake.set(None);\n");
-    out.text("            let ticket = Cell::new(self.ticket.take());\n");
-    out.text("            let live = Rc::downgrade(&self.reply);\n");
-    out.text("            if let Some(answer) = self.reply.answer.take() {\n");
-    out.text("                ticket.set(None);\n");
-    out.text("                let release = self.reply.release;\n");
-    out.text("                enter(Box::pin(async move { answer }), release, move |value| finish(value, release), false, false)?;\n");
-    out.text("            } else {\n");
-    out.text("                self.reply.detached.set(true);\n");
-    out.text("            }\n");
-    out.text("            Ok(move || match (ticket.take(), live.upgrade()) {\n");
-    out.text("                (Some((id, close)), Some(_)) => close(id),\n");
-    out.text("                _ => Ok(()),\n");
-    out.text("            })\n");
-    out.text("        }\n");
-    out.text("        pub fn background(self, site: &'static str) -> Result<(), Failure> {\n");
-    out.text("            require(site)?;\n");
-    out.text("            self.detach().map(drop)\n");
-    out.text("        }\n");
+    if (usage.background || usage.launch) {
+        out.text("        fn detach(mut self) -> Result<impl Fn() -> Result<(), Failure>, Failure> {\n");
+        out.text("            self.reply.wake.set(None);\n");
+        out.text("            let ticket = Cell::new(self.ticket.take());\n");
+        out.text("            let live = Rc::downgrade(&self.reply);\n");
+        out.text("            if let Some(answer) = self.reply.answer.take() {\n");
+        out.text("                ticket.set(None);\n");
+        out.text("                let release = self.reply.release;\n");
+        out.text("                enter(Box::pin(async move { answer }), release, move |value| finish(value, release), false, false)?;\n");
+        out.text("            } else {\n");
+        out.text("                self.reply.detached.set(true);\n");
+        out.text("            }\n");
+        out.text("            Ok(move || match (ticket.take(), live.upgrade()) {\n");
+        out.text("                (Some((id, close)), Some(_)) => close(id),\n");
+        out.text("                _ => Ok(()),\n");
+        out.text("            })\n");
+        out.text("        }\n");
+    }
+    if (usage.launch) {
+        out.text("        pub fn background(self, site: &'static str) -> Result<(), Failure> {\n");
+        out.text("            require(site)?;\n");
+        out.text("            self.detach().map(drop)\n");
+        out.text("        }\n");
+    }
     out.text("    }\n");
     out.text("    impl<T> Drop for Task<T> {\n");
     out.text("        fn drop(&mut self) { if let Err(error) = self.finish() { report(&error); } }\n");

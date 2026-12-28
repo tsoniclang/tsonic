@@ -13,7 +13,7 @@ export function primitive(name: string, side: string): Form {
     if (!simple.isEmpty) { return direct(simple, true); }
     if (name === "usize") { return new Form("uint64", "usize"); }
     if (name === "isize") { return new Form("int64", "isize"); }
-    if (side === "result" && name === "char") { return new Form("uint32", "char"); }
+    if (name === "char") { return direct("char", true); }
     if (side === "result" && name === "never") { return new Form("never", "never"); }
     return missing("no " + side + " form for " + name);
 }

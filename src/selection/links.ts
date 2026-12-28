@@ -156,6 +156,14 @@ export class Link implements ImplicitlyCopyable {
 
 // A row becomes visible only once all its conversions and effects are present.
 export class Links {
+    private io: TextIndex;
+
+    ioError(id: string): boolean { return this.io.lookup(id) !== null; }
+
+    nativeIo(this: mut<Links>, id: string): void {
+        if (this.io.intern(id) === null) throw new Error("Too many native error bindings");
+    }
+
     ids: List<string>;
     private rows: List<Link>;
     private applications: PairIndex;
@@ -168,6 +176,7 @@ export class Links {
         this.ids = createList<string>();
         this.rows = createList<Link>();
         this.applications = new PairIndex();
+        this.io = new TextIndex(0xffff_fff0);
         this.templates = new TextIndex(0xffff_fff0);
         this.path = "";
         this.count = 0;
@@ -213,6 +222,9 @@ export class Links {
 
     finish(this: mut<Links>, error: string, completion: string | null, close: string | null, safety: string): void {
         if (!this.pending()) throw new Error("Missing linkFunction");
+        if (this.applications.count() === 0 && (error === "io" || completion === "io")) {
+            this.nativeIo(rowAt(this.ids, rowCount(this.rows)));
+        }
         const conversions = new Run<string>(rowCount(this.values) - this.count, this.count);
         appendRow(this.rows, new Link(this.path, conversions, new Effects(error, completion, close), safety));
     }

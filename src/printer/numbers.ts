@@ -1,9 +1,11 @@
+import { character } from "./words.js";
 import { concat, decimal, integerDigits } from "../platform/format.js";
 import type { Literal } from "../tree/literal.js";
 
 // Reinterpret the exact bits of constants, including negative zero and NaN.
 export function numberText(value: Literal, grouped: boolean): string {
     const name = value.type.name;
+    if (name === "char") return character(value.low);
     if (name === "bool") return value.low === 0 ? "false" : "true";
     if (name === "f64") return concat(concat("f64::from_bits(", integerDigits(value.high, value.low, false)), ")");
     if (name === "f32" || name === "tsonic_runtime::F16" || name === "tsonic_runtime::BF16") {

@@ -11,7 +11,9 @@ import { Entry, Plan } from "@command/project/plan";
 import { Question } from "@command/project/question";
 import { Fields } from "@command/settings/fields";
 import { Installed, Target } from "@command/target";
-import { join } from "node:path";
+import { join, relative } from "node:path";
+import { quoted } from "@command/output/json";
+import { forward } from "@command/settings/paths";
 import { createOptions } from "../src/index";
 import type { RustFile } from "../src/project/files";
 import { emitSelected, RustProject } from "../src/project/emission";
@@ -26,7 +28,7 @@ import { execFileSync, ExecFileSyncOptions } from "node:child_process";
 import { buildLine } from "./build";
 import { handbook, projectIssue, setup } from "./project";
 import { Reader } from "../libraries/describe";
-import { NativeFiles, reportEmission } from "./links";
+import { Bindings, reportEmission } from "./links";
 import { describe } from "./describe";
 import { manifestText } from "./manifest";
 import { readExports } from "@command/settings/exports";
@@ -52,7 +54,8 @@ function outputSystem(folder: string): string {
     const triple = env("CARGO_BUILD_TARGET") ?? compilerHost(folder);
     if (triple === "aarch64-apple-darwin") return "macos";
     if (triple.startsWith("x86_64-") && triple.contains("-linux-")) {
-        for (const code of triple) {
+        for (const ch of triple) {
+            const code = ch.code;
             if (code >= 48 && code <= 57 || code >= 65 && code <= 90 || code >= 97 && code <= 122) continue;
             if (code !== 45 && code !== 46 && code !== 95) throw new Error("Expected a Rust target triple");
         }
@@ -75,7 +78,6 @@ export class Rust implements Target {
     setup(): string { return setup(); }
     program(): string { return "tsonic-rust " + version(); }
     sourceEnding(): string { return ".rs"; }
-    ending(): string { return ".rs"; }
     input(content: owned<uint8[]>): InputBytes { return input(move(content)); }
     configure(this: mut<Rust>, own: mut<Fields>, plan: mut<Plan>): void {
         readExports(own, plan);
@@ -103,8 +105,8 @@ export class Rust implements Target {
         for (const entry of plan.entries) select(program, entry, options);
         this.reader.files.add(join(plan.folder, "Cargo.toml"));
         this.reader.files.add(join(plan.folder, "node_modules/@tsonic/rust/runtime/Cargo.toml"));
-        let files = new NativeFiles();
-        let selected = files.prepare(this.reader, program, options, plan, output);
+        let bindings = new Bindings();
+        let selected = bindings.prepare(this.reader, program, options, output);
         if (selected === null || output.failure !== null || output.refusals.count > 0) return;
         for (const file of this.reader.files) output.uses(file);
         const emission = emitSelected(program, options, selected);
@@ -118,10 +120,19 @@ export class Rust implements Target {
             if (projectGraph !== null) {
                 output.text("host-graph.json", projectGraph(program, failure));
             }
-            write(project, output, manifestText(project.manifest, this.program(), this.reader.crates), files.lines.join("\n"));
+            write(project, output, manifestText(project.manifest, this.program(), this.reader.crates), modules(plan, this.reader.sources));
         }
     }
 
+}
+
+function modules(plan: Plan, sources: string[]): string {
+    let lines: string[] = [];
+    for (let i: uint32 = 0; i < sources.count; i += 2) {
+        const path = forward(relative(plan.output, sources[i + 1]));
+        lines.add("#[path = " + quoted(path) + "] mod " + sources[i] + ";");
+    }
+    return lines.join("\n");
 }
 
 function write(project: RustProject, output: mut<Output>, manifest: string, native: string): void {

@@ -11,7 +11,7 @@ import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
-import { kindBoolean, kindCallable, kindVoid } from "@types/domains/domains";
+import { kindChar, kindBoolean, kindCallable, kindVoid } from "@types/domains/domains";
 import type { Link, Links, Providers } from "./links.js";
 import type { Layout } from "../layout/layout.js";
 
@@ -79,12 +79,12 @@ function direct(program: Program, layout: Layout, build: ClosureBuild): boolean 
     if (!layout.selection.index.body(body) || layout.selection.failures.body(body)) return false;
     if (closure.form.waits || closure.form.yields || !closure.signature.content.owned()) return false;
     const result = program.types.kind(closure.signature.result);
-    if (!result.numeric() && !result.same(kindBoolean) && !result.same(kindVoid)) return false;
+    if (!result.numeric() && !result.same(kindChar) && !result.same(kindBoolean) && !result.same(kindVoid)) return false;
     const code: borrow<Body> = closure.code.body;
     for (let i: uint32 = 0; i < code.captures.count; i += 1) {
         const slot = code.slot(code.at(code.captures, i));
         const kind = program.types.kind(slot.type);
-        if (!slot.content.owned() || (!kind.numeric() && !kind.same(kindBoolean)) || layout.releasing.has(slot.type)) return false;
+        if (!slot.content.owned() || (!kind.numeric() && !kind.same(kindChar) && !kind.same(kindBoolean)) || layout.releasing.has(slot.type)) return false;
     }
     return true;
 }

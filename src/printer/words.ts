@@ -1,3 +1,4 @@
+import { concat } from "../platform/format.js";
 import { Error, type mut, type uint32 } from "@platform/core";
 import { scalarAt, sliceUnits, unitLength } from "@platform/strings";
 import { unitWidth } from "@platform/text";
@@ -10,15 +11,15 @@ function digit(value: uint32): string {
 }
 
 // A Unicode escape also covers quotes, control characters and backslashes.
-export function character(out: mut<Writer>, scalar: uint32): void {
-    out.text("'\\u{");
+export function character(scalar: uint32): string {
+    let text = "'\\u{";
     let place: uint32 = 1;
     while (place <= scalar / 16) place *= 16;
     while (place !== 0) {
-        out.text(digit((scalar / place) % 16));
+        text = concat(text, digit((scalar / place) % 16));
         place /= 16;
     }
-    out.text("}'");
+    return concat(text, "}'");
 }
 
 function escape(scalar: uint32): string | null {
@@ -73,4 +74,11 @@ export function byteStep(out: mut<Writer>, text: string, row: ByteStep): void {
     out.text(row.previous ? "[..byte].chars().next_back()" : "[byte..].chars().next()");
     if (row.code) out.text(".map(u32::from) }");
     else out.text(row.previous ? ".map(|c| byte - c.len_utf8()) }" : ".map(|c| byte + c.len_utf8()) }");
+}
+
+export function narrow(out: mut<Writer>, byte: boolean, site: string, propagate: boolean): void {
+    out.text(byte ? " as u32 { n @ 0..=127 => Ok(n as u8), " : " as u32 { n @ 0..=65535 => Ok(n as u16), ");
+    out.text("_ => Err(tsonic_runtime::fault::conversion(");
+    quote(out, site);
+    out.text(propagate ? ")) }?" : ")) }");
 }

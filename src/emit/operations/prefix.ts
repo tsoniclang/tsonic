@@ -11,7 +11,7 @@ import type { Program } from "@program/rows/program";
 import { builtAdd, builtPart } from "@types/builtins/operations";
 import type { Outline } from "@program/rows/outline";
 import type { Run } from "../../tree/run.js";
-import { kindBoolean, kindIndex, kindList, kindUnion } from "@types/domains/domains";
+import { kindChar, kindBoolean, kindIndex, kindList, kindUnion } from "@types/domains/domains";
 import { Binding } from "../../tree/binding.js";
 import { Address, Builtin, type Expression, TextValue } from "../../tree/expression.js";
 import { Literal } from "../../tree/literal.js";
@@ -31,7 +31,7 @@ function fixed(code: Verified, write: OperationId, outline: Outline, program: Pr
     const type = code.body.place(op.place).type;
     if (!program.types.kind(type).same(kindList)) return false;
     const kind = program.types.kind(program.types.argument(type, 0));
-    if (!kind.numeric() && !kind.same(kindIndex) && !kind.same(kindBoolean)) return false;
+    if (!kind.numeric() && !kind.same(kindIndex) && !kind.same(kindChar) && !kind.same(kindBoolean)) return false;
     const block = outline.spot(write).block;
     const steps = code.prefix(write);
     for (let i: uint32 = 0; i < steps.count; i += 1) {

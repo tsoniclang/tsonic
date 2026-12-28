@@ -96,6 +96,7 @@ export function wait(tree: mut<Tree>, ending: Ending, program: Program, id: Oper
         const failed = ending.block(tree, paths.failed, false);
         const task = op.task;
         const direct = is<Id<Slot>>(task) && ending.frame.uses.localFrame(task.position) === immediateTask;
+        if (!direct) tree.usage.wait = true;
         const row = new Delivery(value, target === null ? null : ending.frame.name(target), failed, closed, direct);
         out.append(tree.addStatement(row));
     } else if (is<Yield>(op)) {
@@ -136,5 +137,6 @@ export function detach(tree: mut<Tree>, ending: Ending, program: Program, id: Op
     if (!is<Background>(op)) return null;
     const value = taken(tree, ending.frame, program, op.value);
     if (value === null) return null;
+    tree.usage.launch = true;
     return new Evaluate(tree.expressions.add(new Launch(value, placeText(program, row.origin), 0, true, null)));
 }

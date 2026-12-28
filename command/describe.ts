@@ -1,7 +1,8 @@
 import { Answer, OmittedInput, OmittedType } from "@command/project/answer";
 import { Question, Use } from "@command/project/question";
 import { mismatch } from "../libraries/cargo";
-import { Reader } from "../libraries/describe";
+import { dependency } from "../libraries/tool";
+import { Reader, applicationModules, installedSource } from "../libraries/describe";
 import { Fact, InputShape, Item, Library, Omission } from "../libraries/links";
 import { handbook } from "./project";
 
@@ -96,6 +97,78 @@ class Sources {
             this.pending.add(index);
             this.queue[index].queued = true;
         }
+    }
+
+    private file(this: mut<Sources>, reader: mut<Reader>, folder: string, lib: owned<Library>, answer: mut<Answer>): boolean {
+        if (lib.error.isEmpty) {
+            reader.remember(lib);
+            reader.register(folder, lib);
+        }
+        if (!lib.error.isEmpty) {
+            answer.refuse(lib.code, lib.error);
+            return false;
+        }
+        this.lookup.set(folder + "\u0000" + lib.module, this.queue.count);
+        let request = new Request(folder, lib.module);
+        request.all = true;
+        request.library = move(lib);
+        this.queue.add(move(request));
+        return true;
+    }
+
+    private references(this: mut<Sources>, folder: string): void {
+        let dependencies: { module: string, name: string }[] = [];
+        for (const request of this.queue) {
+            const lib: borrow<Library | null> = request.library;
+            if (lib === null) continue;
+            for (const row of lib.references) dependencies.add({ module: row.module, name: row.name });
+            for (const row of lib.forwards) dependencies.add({ module: row.module, name: row.target });
+        }
+        for (const row of dependencies) this.ask(folder, row.module, row.name);
+    }
+
+    files(this: mut<Sources>, reader: mut<Reader>, question: Question, answer: mut<Answer>): boolean {
+        let modules: string[] = [];
+        let selected = new Map<string, string>();
+        for (const use of question.uses) {
+            const file = use.source;
+            if (file === null || selected.has(file)) continue;
+            const reason = reader.tools.missing(question.folder, true);
+            if (reason !== null) {
+                answer.refuse("RUST_VERSION", reason);
+                return false;
+            }
+            reader.files.add(file);
+            if (use.instance === "project") {
+                const name = `ts0_native${modules.count}`;
+                selected.set(file, "crate::" + name);
+                modules.add(name);
+                modules.add(file);
+            } else {
+                const result = dependency(question.folder, use.folder);
+                if (!result[0].isEmpty) {
+                    answer.refuse("RUST_LINK", result[0]);
+                    return false;
+                }
+                let lib = installedSource(question.folder, result[1], use.folder, file, reader);
+                selected.set(file, lib.module);
+                if (!this.file(reader, question.folder, move(lib), answer)) return false;
+            }
+        }
+        if (modules.count !== 0) {
+            let libs = applicationModules(question.folder, modules, reader);
+            while (libs.count !== 0) if (!this.file(reader, question.folder, libs.remove(libs.count - 1), answer)) return false;
+            reader.sources = move(modules);
+        }
+        this.references(question.folder);
+        for (const use of question.uses) {
+            const file = use.source;
+            if (file === null) continue;
+            const key = question.folder + "\u0000" + selected[file];
+            const at = this.lookup[key];
+            this.lookup.set(use.folder + "\u0000" + use.specifier, at);
+        }
+        return true;
     }
 
     read(this: mut<Sources>, reader: mut<Reader>, answer: mut<Answer>): boolean {
@@ -240,7 +313,9 @@ export function describe(reader: mut<Reader>, question: Question, answer: mut<An
     reader.partial = true;
     for (const name of question.members) reader.members.add(name);
     let sources = new Sources();
+    if (!sources.files(reader, question, answer)) return;
     for (const use of question.uses) {
+        if (use.source !== null) continue;
         // A package prefix can reach us when shared did not find the module.
         if (use.specifier.replaceAll("::", "").contains(":")) continue;
         if (use.names.count === 0) sources.ask(use.folder, use.specifier, "");

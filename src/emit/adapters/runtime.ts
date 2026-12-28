@@ -33,6 +33,7 @@ export function runtimeBody(tree: mut<Tree>, forms: Forms, id: ExternalId, input
     const role = row.rules.effects.runtime;
     const site = siteOf(forms.program, row.origin);
     if (role === null) return internal("missing runtime role", site);
+    tree.usage.role(role);
     const raw = addresses(role);
     const task = tree.application && (role === "task.suspend" || role === "task.background" || role === "task.spawn");
     const slot = role === "loop.slot" || role === "process.slot";
