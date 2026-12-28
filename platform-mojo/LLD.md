@@ -403,8 +403,29 @@ for equal inputs, a difference at each end, and an empty input.
 Read the compiled traversal. Neither this barrier nor one release
 build provides a guarantee on timing.
 
-## Thread operations
+## 11. Thread operations
 
-The attributed declarations in `src/threads.ts` provide the dedicated handle, start and
-join declared in the [shared contract](../common/LLD-tasks.md#writer-contract).
-Applications use [`common:threads`](../common/README.md#running-work-on-another-thread). The writer uses the Mojo runtime’s common pthread entry for each dedicated start. A pooled job runs on the executor worker pool.
+Use the checked external declarations in `src/threads.ts` through
+[common:threads](../common/README.md#running-work-on-another-thread).
+The marker on each declaration supplies the platform contract.
+The ordinary dedicated handle, start and consuming join use the
+[shared contract](../common/LLD-tasks.md#writer-contract). A pooled
+job runs on the executor worker pool.
+
+Shared LLD 14 §4 binds the following two contracts. Mojo LLD 5 §14
+owns their implementation. The operations can run on any thread.
+
+* `scope.run` borrows a synchronous body for one fresh group. Its only
+  receiver operation `scope.spawn` transfers one owned job until join.
+  The `scope.group` token cannot leave this invocation. Join every
+  accepted job on either exit, preserving the first worker failure
+  in registration order ahead of a body failure.
+* `condition.create` borrows a mutex and returns a fresh, sendable and
+  shareable `condition.handle` wait set. It keeps no payload. Only
+  `condition.wait` can use the exclusive guard input. Return the same
+  locked guard even on failure. `condition.signal` and
+  `condition.signalAll` wake current waiters without transferring
+  the mutex. A condition has no public constructor.
+
+Check a payload reached only through a loan, independent predicates
+on one lock, wrong-guard failure and both exits of a scoped body.
