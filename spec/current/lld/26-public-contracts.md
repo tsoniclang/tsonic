@@ -147,7 +147,7 @@ duration of its arrow.
 ## 2. Interior state
 
 ```ts
-import { UnsafeCell, enclose, open, exclusive, access } from "lang:cell";
+import { UnsafeCell, enclose, open, exclusive, access, inspect } from "lang:cell";
 ```
 
 ```ts
@@ -155,16 +155,19 @@ declare function enclose<T>(v: owned<T>): UnsafeCell<T>;
 declare function open<T>(c: owned<UnsafeCell<T>>): T;
 declare function exclusive<T>(c: mut<UnsafeCell<T>>): mut<T, c>;
 declare function access<T>(c: UnsafeCell<T>): mut<T, c>;
+declare function inspect<T>(c: UnsafeCell<T>): borrow<T, c>;
 ```
 
 The cell owns one initialized T, ends it once unless opened and propagates
-its duties. Exclude implicit copy, Plain and structural sharing. `access`
-alone is raw. It can change the contents under a read grant on the cell.
+its duties. Exclude implicit copy, Plain and structural sharing. `inspect`
+and `access` are raw. The former permits concurrent readers and requires
+the caller to exclude writers for the full loan. The latter can change
+the contents under a read grant on the cell.
 The caller must exclude every other access to that content for the full
 loan, including callbacks, reentry, other threads and unwinding. The
 enclosing shared reference does not promise immutable bytes for this
 field. It still protects the cell's lifetime and location. No other field
-acquires this property. `exclusive` needs no raw proof. Neither path is
+acquires this property. `exclusive` needs no raw proof. None of these paths is
 atomic. A checked `Unsafe` thread claim must justify synchronization
 separately under part 9.
 

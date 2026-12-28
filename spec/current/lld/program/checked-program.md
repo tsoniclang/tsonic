@@ -506,6 +506,7 @@ the ends of the loans against the same region, including on failure.
 | `Resize` | edit list, own size, read fill | Grow by the selected clone, one element at a time. Shrink by detaching the suffix, ending last first. | Failed on clone failure with the committed prefix. FailedEnd after all detached ends on release failure. |
 | `Part` | read source, own start?, own limit? | With no bounds lend the whole source. With only start, require start ≤ count and use count as the limit. With both, require start ≤ limit first, then limit ≤ count. Lend the selected interval for reading. Give slice. | before lending, fail with Order for a reversed explicit interval or Bounds for a checked endpoint above count |
 | `PartToChange` | edit source, own start?, own limit? | Apply the same defaults and ordered checks as `Part`. Lend the selected interval for change. Give slice, restricting the parent. | failed as for Part before lend |
+| `FromCode` | own uint32 | Construct the character of this scalar. | conversion range for U+D800 through U+DFFF or above U+10FFFF |
 | `CharCode` | read character | Give its scalar number as uint32. | none |
 | `Code8` | read character | Give its only UTF-8 unit as uint8. | conversion range above U+007F |
 | `Code16` | read character | Give its only UTF-16 unit as uint16. | conversion range above U+FFFF |

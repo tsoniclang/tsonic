@@ -56,7 +56,7 @@ allow("types/domains/operators", `faultOverflow faultZeroDivisor faultShiftRange
     relationLessEqual relationGreater relationGreaterEqual compareTruth compareText compareIdentity compareExternal comparePosition
     CompareSubject positions orderOf Fault ArithmeticPolicy PlainSubject Relation`);
 allow("types/domains/value", `Scalar zeroBits truth`);
-allow("types/builtins/orders", "AtomicOrders MemoryOrder relaxed acquire release acquireRelease sequential");
+allow("types/builtins/orders", "AtomicOrders MemoryOrder Order relaxed acquire release acquireRelease sequential");
 allow("types/builtins/operations", `Family Inputs familyList familyText familyMap familyPlace builtShared builtAtomic builtMutex builtError builtNativeError builtErrorText
     builtWeaken builtUpgrade builtLoad builtStore builtAtomicExchange builtFetchAdd builtCompareExchange builtLock builtCount builtAdd builtInsert builtAppend
     builtAppendOwned builtPop builtRemove builtExchange builtClear builtReserve builtResize appends builtPart
@@ -95,6 +95,17 @@ allow("core/operations/parts", `Unpack NamedElement OtherElements UnpackList Par
 allow("core/operations/split", `Split`);
 allow("core/operations/transfer", `Move Copy Borrow Write Pin Unpin Transfer`);
 allow("core/operations/compute", `Arithmetic Unary Compare Not Convert Bound Test Find Compute`);
+allow("core/operations/machine", `MachineTarget MachineOp ReplaceValue
+    Storage StorageKind Allocate Capacity Put Read Edit Take End Transfer Slide Free
+    Interior InteriorKind Enclose Open Exclusive Access Inspect
+    Atomic AtomicKind Init Load Store Exchange CompareExchange FetchAdd
+    ListAction ListActionKind Len Push Insert Append AppendOwned Pop Remove Swap Clear Reserve Resize
+    SliceAction SliceActionKind Part PartToChange
+    ScalarUnit ScalarUnitKind CharCode Code8 Code16 FromCode
+    ErrorAction ErrorActionKind Error NativeError`);
+allow("types/rows/carrier", "Carrier CarrierKind Block UnsafeCell Word");
+allow("program/rows/driver", "Driver");
+allow("source/conditions", "ConditionEvidence Unknown None Required Stated");
 allow("core/operations/call", `SlotTarget ValueTarget BuiltInTarget Target bodyOfTarget externalOfTarget Call elementUse`);
 allow("core/bodies/function", `ordinaryForm taskForm sequenceForm asyncSequenceForm Application Instance Closure BodyForm`);
 allow("program/rows/boundary", `Overload External ModuleConstant ExportedAlias Entry Module Site`);

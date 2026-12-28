@@ -68,11 +68,11 @@ and order arguments are absent from the operand run.
 | Family | Complete action set and writer obligations |
 | --- | --- |
 | Storage | Allocate, Capacity, Put, Read, Edit, Take, End, Transfer, Slide, Free. Use [part 26 §1](../26-public-contracts.md#1-typed-storage) for slot order and initialized ranges. A Read or Edit lends the real slot. Only End can run a user release. End selects the element end even without another use of T. |
-| Interior | Enclose, Open, Exclusive, Access. Enclose takes T. Open transfers it out and consumes the empty cell. Both projections have cell backing. Access permits interior writes and grants no thread permission. |
+| Interior | Enclose, Open, Exclusive, Access, Inspect. Enclose takes T. Open transfers it out and consumes the empty cell. All three projections have cell backing. Inspect lends for reading and requires exclusion of writers. Access permits interior writes and grants no thread permission. |
 | Atomic | Init, Load, Store, Exchange, CompareExchange, FetchAdd. The last five have exactly one success order and only CompareExchange has a failure order. Validate the [matrix](../26-public-contracts.md#6-atomic-operations) against the closed width. Return the value before the update. |
 | ListAction | Len, Push, Insert, Append, AppendOwned, Pop, Remove, Swap, Clear, Reserve, Resize. Len includes arrays and slices. Swap also accepts their writable views. Reserve consumes an additional count. |
 | SliceAction | Part, PartToChange. The two Halves obligations use the existing two-destination Split operation, with its actual read or change rights. Never return a hidden pair. |
-| ScalarUnit | CharCode, Code8, Code16. Preserve early range refusal for a known scalar and the checked conversion edge for a variable. |
+| ScalarUnit | CharCode, Code8, Code16, FromCode. Preserve early range refusal for a known scalar and the checked conversion edge for a variable. |
 | ErrorAction | Error, NativeError. Build a normal error from the message or preserve the selected native identity and payload through conversion, including a single claim and its original site. |
 | ReplaceValue | Swap whole values and their carried origins without intermediate cleanup or failure. No overlapping read of the replacement after transfer. |
 
@@ -132,7 +132,7 @@ existing numeric, layout, effect and device rules of the cited chapters.
 | Old request | Disposition |
 | --- | --- |
 | `gpu.at`, `gpu.launch` | Device coordinate or checked launch in the part 25 plan. |
-| `simd.Packed`, `simd.pack`, `simd.lanes`, `simd.load`, `simd.store`, `simd.gather` | Part 29 vector layout or instruction with closed lanes and element. |
+| `simd.Packed`, `simd.pack`, `simd.lanes`, `simd.load`, `simd.store`, `simd.gather` | Part 29 vector layout or instruction with known vector width and element type. |
 | `memory.list`, `memory.array` | Part 30 unfilled storage and fill proof. |
 | `pointer.Pointer`, `pointer.address`, `pointer.copyPrefix`, `pointer.cast`, `pointer.read`, `pointer.write`, `pointer.offset` | Part 30 raw address layout and exact native operations. No raw address on JS. |
 | `task.suspend`, `task.uncaught` | Register a revocable continuation or route an unhandled task failure on the calling executor under part 9. |

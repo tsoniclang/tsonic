@@ -1,6 +1,6 @@
 // Shared LLD 9 §7 and checked-program, Atomic call facts.
 import { is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
-import { type Kind, kindInt8, kindInt16, kindInt32, kindInt64, kindUInt8, kindUInt16, kindUInt32, kindUInt64 } from "../domains/domains.js";
+import { type Kind, kindBoolean, kindNominal, kindInt8, kindInt16, kindInt32, kindInt64, kindUInt8, kindUInt16, kindUInt32, kindUInt64 } from "../domains/domains.js";
 import type { TypeId } from "../rows/type-rows.js";
 import { type BuiltIn, builtLoad, builtStore, builtAtomicExchange, builtCompareExchange, builtFetchAdd } from "./operations.js";
 
@@ -9,12 +9,19 @@ export function atomicInteger(kind: Kind): boolean {
         || kind.same(kindUInt8) || kind.same(kindUInt16) || kind.same(kindUInt32) || kind.same(kindUInt64);
 }
 
+export function atomicElement(kind: Kind, address: boolean): boolean {
+    return kind.same(kindBoolean) || atomicInteger(kind) || (kind.same(kindNominal) && address);
+}
+
 export class MemoryOrder implements ImplicitlyCopyable {
     readonly code: uint32;
 
     constructor(code: uint32) { this.code = code; }
     same(other: MemoryOrder): boolean { return this.code === other.code; }
 }
+
+// The existing static argument and the closed machine action share one order.
+export type Order = MemoryOrder;
 
 export const relaxed = new MemoryOrder(0);
 export const acquire = new MemoryOrder(1);
@@ -54,11 +61,20 @@ export function atomicValues(operation: BuiltIn): uint32 | null {
     return null;
 }
 
-export function permits(operation: BuiltIn, order: MemoryOrder): boolean {
-    if (order.code > sequential.code) return false;
-    if (operation.same(builtLoad)) return !order.same(release) && !order.same(acquireRelease);
-    if (operation.same(builtStore)) return !order.same(acquire) && !order.same(acquireRelease);
-    return atomicValues(operation) !== null;
+export function permitsLoad(order: Order): boolean {
+    return order.same(relaxed) || order.same(acquire) || order.same(sequential);
+}
+
+export function permitsStore(order: Order): boolean {
+    return order.same(relaxed) || order.same(release) || order.same(sequential);
+}
+
+export function permitsUpdate(order: Order): boolean { return order.code <= sequential.code; }
+
+export function permits(operation: BuiltIn, order: Order): boolean {
+    if (operation.same(builtLoad)) return permitsLoad(order);
+    if (operation.same(builtStore)) return permitsStore(order);
+    return atomicValues(operation) !== null && permitsUpdate(order);
 }
 
 export function mismatch(success: MemoryOrder): MemoryOrder {
@@ -68,7 +84,7 @@ export function mismatch(success: MemoryOrder): MemoryOrder {
 }
 
 export function permitsFailure(success: MemoryOrder, failure: MemoryOrder): boolean {
-    return permits(builtLoad, failure) && failure.code <= mismatch(success).code;
+    return permitsUpdate(success) && permitsLoad(failure) && failure.code <= mismatch(success).code;
 }
 
 export function selectOrders(operation: BuiltIn, success: OrderArgument, failure: OrderArgument | null): OrderChoice {

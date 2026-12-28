@@ -17,6 +17,7 @@
 | core/operations/transfer | Transfer, copy, lending, replacement and address stability | |
 | core/operations/compute | Scalar, membership and bound operations, including symbolic computation in a template | scalar rules in types |
 | core/operations/build | Value construction, unpacking, widening and compile-time syntax | native layout |
+| core/operations/machine | Closed machine targets, action families and operand counts | binding a source use |
 | core/operations/call | Calls and selected targets, including unresolved template calls | selection |
 | core/operations/control | Structured control, suspension and traversal | |
 | core/operations/operation | the union `Operation` and its row with the origin | which operation can fail: [part 8](../08-failure.md#2-which-operations-can-fail) |
@@ -54,6 +55,7 @@
 | program/loans/sources | `LoanSources`: what the loans of one body refer to, and the last use of each slot | the order of the operations |
 | program/types/type-contents | `TypeContents`: what a value of a closed type contains, and the groups of types that contain each other | |
 | program/types/type-text | the text of a type and of an instance of a program for people | how a type is written: `types/relations/type-text` |
+| program/rows/driver | Driver roots and selected ids | deciding demand |
 | program/rows/program | `ProgramRows`, which are filled once, and `Program`, which supplies closed layout facts to the type store and takes ownership of the rows. `findRuntime(instance, module, name)` looks up one installed function in those rows. Repeated paths to the same instance agree. Absence and distinct answers give null. | Checking a driver or broker signature |
 
 ## Intermediate forms

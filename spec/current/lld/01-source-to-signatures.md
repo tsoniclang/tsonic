@@ -227,10 +227,12 @@ After a syntax error, resume at a declaration start outside the braces of the fa
 | types/domains/domains | Numeric and primitive domains, library arity, atomics and conversions | resolving a spelling |
 | types/relations/keys | which types are keys of a map, how a key is passed, and whether an operation exists for a type | reporting a wrong key |
 | types/domains/operators | Arithmetic policy, scalar faults and selected numeric and comparison descriptors, and the operator behind an order | syntax lookup |
+| types/builtins/orders | Atomic element domains and legal order combinations | target capabilities |
 | types/builtins/operations | One constant for each operation of a type of the library: how inputs are passed, whether it fails, what it does with elements | names of members |
 | types/rows/type-names | Display names for types and scalar domains | equality by display name |
 | types/relations/type-text | the text of a whole type for people, also of an open one; it asks for the names of declarations | identity |
 | signatures/relations/declared-text | the text of a type before there is a program, for a finding | identity |
+| types/rows/carrier | Storage, cell and word kind with element id | wrapper recognition |
 | types/rows/type-rows | Type cases, interned row, typed ids, argument ranges, access and partition | constructing a second identity from an ordinal |
 | types/rows/sequences | Intern ordered runs of type ids and parameter modes | sorting callable inputs |
 | types/formation/static | Fits known integers into the required domain of a static input and retains open conversions | ordinary conversion or overload selection |

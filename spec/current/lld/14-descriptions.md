@@ -924,6 +924,7 @@ A reader can also describe a class for the types that the library names, as one 
 
 | File in tsonic/src | Owns | Excludes |
 | --- | --- | --- |
+| source/conditions | Reader evidence of absence, obligation or an explicit condition, distinct from missing evidence | comparing contracts |
 | source/facts | `Fact` as a union, one class for each row of section 4, and the names of their values | careful values |
 | source/items | the ids of a project with their names and statements, what was left out, and where the text of each id begins, for the `item` of an IN10 | the meaning of a statement |
 | project/descriptions | the form of an answer, the text of a module, the place of each id | meaning of a fact |

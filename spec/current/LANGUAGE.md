@@ -656,7 +656,10 @@ only the escapes below. Each `H` is one hexadecimal digit.
 | Physical LF, CR, CRLF, U+2028 or U+2029 | Line continuation contributing no character |
 
 A `char` is one Unicode scalar, held in 32 bits. Write `char("a")` or
-`char("😀")` with a literal of exactly one scalar. A string literal on its
+`char("😀")` with a literal of exactly one scalar. Or pass a `uint32`
+to `char(code)`. Reject a known surrogate or value above 0x10FFFF and
+raise a conversion range error for a dynamic one. A character in a text
+template or added to text contributes its scalar as text. A string literal on its
 own always has type `string`. There is no conversion from a variable or
 from a number. Compare two characters by scalar value or use character
 cases in a `switch`. Read `c.code` for the `uint32` number. Read `c.code8`
