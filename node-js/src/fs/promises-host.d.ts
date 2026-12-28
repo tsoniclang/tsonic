@@ -53,12 +53,12 @@ export declare function cpNative(from: string, to: string, settings: HostCopySet
 export declare class DirectoryCursor {
     private constructor();
     next(): Promise<HostEntryRecord | null>;
-    close(): Promise<void>;
+    close(): void;
 }
 export declare class GlobCursor {
     private constructor();
     next(): Promise<string | null>;
-    close(): Promise<void>;
+    close(): void;
 }
 export declare function directoryEntries(path: string): DirectoryCursor;
 export declare function globEntries(pattern: string, cwd: string | null, exclude?: string[]): GlobCursor;

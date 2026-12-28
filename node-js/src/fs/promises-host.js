@@ -1,3 +1,4 @@
+import { reportError } from "../events/kept.mjs";
 import { coded } from "../events/transport.mjs";
 import { statRecord, entryRecord } from "./from-node.mjs";
 import {
@@ -106,10 +107,10 @@ class Cursor {
         return null;
     }
 
-    async close() {
+    close() {
         const iterator = this.iterator;
         this.iterator = null;
-        await iterator?.return?.();
+        iterator?.return?.().catch(reportError);
     }
 }
 

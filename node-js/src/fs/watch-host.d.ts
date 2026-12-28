@@ -15,6 +15,6 @@ export interface HostWatchRecord {
 export declare class WatchCursor {
     private constructor();
     next(): Promise<HostWatchRecord | null>;
-    close(): Promise<void>;
+    close(): void;
 }
 export declare function watchIterableNative(path: string, persistent: boolean, recursive: boolean): WatchCursor;

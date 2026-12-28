@@ -12,7 +12,7 @@ class Lease {
 
     @drop
     release(this: mut<Lease>): void {
-        try { this.cursor.abandon(); } catch (error) { reportError(move(error)); }
+        try { this.cursor.close(); } catch (error) { reportError(move(error)); }
     }
 }
 
@@ -24,7 +24,7 @@ async function* read(lease: owned<Lease>): AsyncSequence<uint8[]> {
             yield move(bytes);
         }
     } finally {
-        await lease.cursor.close();
+        lease.cursor.close();
     }
 }
 
@@ -82,7 +82,7 @@ async function receive(pull: owned<Pull>): Task<uint8[] | null> {
 }
 
 class Producer {
-    readonly pull: Pull;
+    private readonly pull: Pull;
     private readonly stop: () => void;
 
     constructor(source: owned<AsyncSequence<uint8[]>>) {
@@ -90,6 +90,8 @@ class Producer {
         this.pull = copy(state);
         this.stop = background(produce(move(source), move(state)));
     }
+
+    next(): Task<uint8[] | null> { return receive(copy(this.pull)); }
 
     @drop
     release(this: mut<Producer>): void {
@@ -99,5 +101,5 @@ class Producer {
 
 export function sourceStream(source: owned<AsyncSequence<uint8[]>>): NativeReadableStream {
     const producer = new Producer(move(source));
-    return nativeReadableStreamFromSequence(move((): Task<uint8[] | null> => receive(copy(producer.pull))));
+    return nativeReadableStreamFromSequence(move((): Task<uint8[] | null> => producer.next()));
 }

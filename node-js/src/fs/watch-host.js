@@ -1,7 +1,7 @@
 import { watch } from "fs";
 import { watch as watchFiles } from "fs/promises";
 import { errorMonitor } from "events";
-import { keep } from "../events/kept.mjs";
+import { keep, reportError } from "../events/kept.mjs";
 import { coded, subscribe } from "../events/transport.mjs";
 
 export function startWatchNative(path, persistent, recursive) {
@@ -61,10 +61,10 @@ export function watchIterableNative(path, persistent, recursive) {
                 throw coded(error);
             }
         },
-        async close() {
+        close() {
             if (controller.signal.aborted) return;
             controller.abort();
-            await events.return();
+            events.return().catch(reportError);
         }
     };
 }

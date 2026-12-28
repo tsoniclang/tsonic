@@ -37,6 +37,6 @@ export async function* watchEventSequence(
             yield new WatchEvent(record.eventType(), record.filename());
         }
     } finally {
-        await reader.close();
+        reader.close();
     }
 }

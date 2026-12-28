@@ -99,7 +99,7 @@ async function* globEntries(
             yield name;
         }
     } finally {
-        await reader.close();
+        reader.close();
     }
 }
 
@@ -336,7 +336,7 @@ async function* opendirSequence(path: owned<string>): AsyncSequence<Dirent> {
             yield toDirent(readEntryRecord(entry));
         }
     } finally {
-        await reader.close();
+        reader.close();
     }
 }
 

@@ -121,13 +121,12 @@ export class ByteCursor {
         return null;
     }
 
-    async close() {
+    close() {
         const iterator = this.iterator;
         this.iterator = null;
-        await iterator?.return?.();
+        iterator?.return?.().catch(reportError);
     }
 
-    abandon() { this.close().catch(reportError); }
 }
 
 export function nativeReadableStreamValues(stream) {

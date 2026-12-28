@@ -97,8 +97,7 @@ export declare function nativePipeTo(source: NativeReadableStream, destination: 
 export declare class ByteCursor {
     private constructor();
     next(): Promise<Uint8Array | null>;
-    close(): Promise<void>;
-    abandon(): void;
+    close(): void;
 }
 export declare function nativeReadableStreamValues(stream: NativeReadableStream): ByteCursor;
 export declare function nativeReadableStreamFromSequence(next: () => Promise<Uint8Array | null>): NativeReadableStream;
