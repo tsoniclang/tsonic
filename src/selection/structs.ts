@@ -19,6 +19,27 @@ import { tagged } from "../layout/union.js";
 import { kindInterface, kindCallable, kindShared, kindWeak, kindMutex, kindGuard, kindTask, kindSequence, kindAsyncSequence, kindMap, kindSet, kindArray, kindList, kindSlice } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 
+// The shared rules establish the receiver, passing modes and result
+// origins. The selected Rust link supplies the exact native payload.
+function payloads(program: Program, providers: Providers, classes: Links): Refusal | null {
+    let file: TypeId | null = null;
+    for (let i: uint32 = 0; i < providers.externals.count(); i += 1) {
+        const row = program.external(providers.externals.at(i));
+        const role = row.rules.effects.runtime ?? "";
+        if (role !== "io.adopt" && role !== "io.file") continue;
+        const signature = row.signature;
+        const type = role === "io.file" ? signature.result : program.input(program.at(signature.inputs, 0)).type;
+        const layout: borrow<ClassLayout | null> = program.classLayout(type);
+        const id = layout === null ? null : layout.form.external;
+        const link = id === null ? null : classes.find(id);
+        if (link === null || link.path !== "std::fs::File" || program.copies(type) || (file !== null && file.position !== type.position)) {
+            return new Refusal("RUST_LINK", "The endpoint payload must be the same owned std::fs::File", siteOf(program, row.origin));
+        }
+        file = type;
+    }
+    return null;
+}
+
 // Only Rust public surface types need a separate ordering at the start of the list.
 export class OutputStructs {
     types: IdList<TypeRow>;
@@ -61,6 +82,8 @@ export class OutputStructs {
     }
 
     resolve(this: mut<OutputStructs>, program: Program, classes: Links, fields: List<FieldName>, selection: Selection, providers: Providers): Refusal | null {
+        let endpoint = false;
+        let lease = false;
         for (let i: uint32 = 0; i < this.types.count(); i += 1) {
             const layout: borrow<ClassLayout | null> = program.classLayout(this.types.at(i));
             const id = layout === null ? null : layout.form.external;
@@ -72,8 +95,14 @@ export class OutputStructs {
             const link = classes.find(id);
             if (role !== null) {
                 if (link !== null) return providers.classProblem(program, selection, this.types.at(i), "Runtime type already has a provider");
-                if (role !== "pointer.Pointer") return providers.classProblem(program, selection, this.types.at(i), concat("Unavailable Rust runtime type ", role));
-                appendRow(this.native, "core::ptr::NonNull");
+                if (role === "pointer.Pointer") appendRow(this.native, "core::ptr::NonNull");
+                else if (role === "io.endpoint" && !endpoint) {
+                    endpoint = true;
+                    appendRow(this.native, "IoEndpoint");
+                } else if (role === "io.lease" && !lease) {
+                    lease = true;
+                    appendRow(this.native, "IoPayload");
+                } else return providers.classProblem(program, selection, this.types.at(i), concat("Duplicate or unavailable Rust runtime type ", role));
                 continue;
             }
             if (link === null) {
@@ -87,7 +116,7 @@ export class OutputStructs {
             }
             appendRow(this.native, link.path);
         }
-        return null;
+        return payloads(program, providers, classes);
     }
 
     path(i: uint32): string { return rowAt(this.native, i); }

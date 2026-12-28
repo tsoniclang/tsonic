@@ -92,7 +92,14 @@ function satisfies(program: Program, layout: Layout, type: TypeId, trait: string
     if (kind.same(kindStaticValue)) return false;
     const row: borrow<ClassLayout | null> = program.classLayout(type);
     const id = row === null ? null : row.form.external;
-    if (row !== null && (row.form.runtime ?? "") === "pointer.Pointer") {
+    const role = row === null ? "" : row.form.runtime ?? "";
+    if (role === "io.endpoint" || role === "io.lease") {
+        if (trait === "core::marker::Send") return program.sendable(type);
+        if (trait === "core::marker::Sync") return program.shareable(type);
+        if (trait === "core::marker::Sized" || trait === "'static") return true;
+        return role === "io.endpoint" && (trait === "core::cmp::PartialEq" || (trait === "core::clone::Clone" && program.copies(type)));
+    }
+    if (role === "pointer.Pointer") {
         if (trait === "core::marker::Copy" || trait === "core::clone::Clone") return program.copies(type);
         return trait === "core::cmp::PartialEq" || trait === "core::marker::Sized" || trait === "'static";
     }

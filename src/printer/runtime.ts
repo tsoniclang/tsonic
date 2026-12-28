@@ -104,6 +104,56 @@ function address(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
     } else transfer(out, tree, row);
 }
 
+function badDescriptor(out: mut<Writer>, site: string): void {
+    out.text("tsonic_runtime::Failure::new(\"EBADF: Bad file descriptor\".into(), ");
+    quote(out, site);
+    out.text(")");
+}
+
+function endpoint(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
+    const input = argument(tree, row, 0);
+    if (row.key === "io.adopt" || row.key === "io.standard") {
+        const standard = row.key === "io.standard";
+        if (standard) {
+            out.text("{ let fd = ");
+            out.text(input);
+            out.text("; if !(0..=2).contains(&fd) { return Err(");
+            badDescriptor(out, row.site);
+            out.text("); } ");
+        }
+        out.text("crate::tsonic_types::IoEndpoint(std::sync::Arc::new(std::sync::Mutex::new(Some(crate::tsonic_types::IoPayload::");
+        if (standard) out.text("Standard(fd))))) }");
+        else {
+            out.text("File(std::sync::Arc::new(");
+            out.text(input);
+            out.text(".0))))))");
+        }
+    } else if (row.key === "io.acquire" || row.key === "io.close") {
+        out.text("{ let claim = ");
+        out.text(input);
+        out.text(".0.lock().unwrap()");
+        out.text(row.key === "io.acquire" ? ".clone()" : ".take()");
+        out.text(".ok_or_else(|| ");
+        badDescriptor(out, row.site);
+        out.text(")?; ");
+        out.text(row.key === "io.acquire" ? "tsonic_runtime::Native(claim) }" : "drop(claim) }");
+    } else {
+        const number = row.key === "io.descriptor";
+        out.text("match ");
+        out.text(input);
+        out.text(" { crate::tsonic_types::IoPayload::File(file) => ");
+        out.text(number ? "std::os::fd::AsRawFd::as_raw_fd(file.as_ref())" : "core::ptr::from_ref(file.as_ref())");
+        out.text(", crate::tsonic_types::IoPayload::Standard(fd) => ");
+        if (number) out.text("*fd");
+        else {
+            out.text("return Err(");
+            badDescriptor(out, row.site);
+            out.text(")");
+        }
+        out.text(" }");
+    }
+}
+
 export function runtimeExpression(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
     if (row.key === "target.linux") out.text("cfg!(target_os = \"linux\")");
     else if (row.key === "diagnostics.stack") out.text("tsonic_runtime::Text::from(std::backtrace::Backtrace::force_capture().to_string())");
@@ -115,7 +165,9 @@ export function runtimeExpression(out: mut<Writer>, tree: Tree, row: RuntimeOper
         out.text(".cast::<");
         printType(out, tree, element);
         out.text(">()");
-    } else address(out, tree, row);
+    } else if (row.key === "io.adopt" || row.key === "io.acquire" || row.key === "io.close"
+        || row.key === "io.standard" || row.key === "io.file" || row.key === "io.descriptor") endpoint(out, tree, row);
+    else address(out, tree, row);
 }
 
 export function processStart(out: mut<Writer>, tree: Tree, row: ProcessSlot): void {
