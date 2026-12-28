@@ -1,6 +1,17 @@
 {
   "rules": [
     {
+      "rule": "a mutable overload needs a writable place before ranking and gains no preference when it has one",
+      "cases": [
+        {"name": "read-only-place", "library": true, "accepted": ["run", "main"], "calls": [{"call": "run", "gives": 1}]},
+        {"name": "computed-input", "library": true, "accepted": ["run", "main"], "calls": [{"call": "run", "gives": 1}]},
+        {"name": "pending-number", "library": true, "accepted": ["run", "main"], "calls": [{"call": "run", "gives": 1}]},
+        {"name": "writable-tie", "refused": [{"code": "CALL04", "at": "pick(n)", "start": 172, "end": 179, "related": [{"at": "pick", "start": 54, "end": 58}]}]},
+        {"name": "single-illegal-grant", "refused": [{"code": "ACCESS01", "at": "v", "start": 134, "end": 135, "related": [{"at": "n: mut<T>", "start": 31, "end": 40}]}]},
+        {"name": "writable-record", "library": true, "accepted": ["run", "main"], "calls": [{"call": "run", "gives": 1}]}
+      ]
+    },
+    {
       "rule": "an open call binds once even if the substituted input would tie a different overload",
       "cases": [
         {

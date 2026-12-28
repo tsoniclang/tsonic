@@ -186,6 +186,21 @@ function bare(rows: TypedRows, value: TypedExpression): TypedExpression {
     return is<Shown>(form) ? rows.expressions.at(form.source) : value;
 }
 
+// No grant or flow change. An overload trial and the selected call use the same place test.
+function exactPlace(context: Context, value: TypedExpression, type: TypeId): boolean {
+    if (!value.type.same(type)) return false;
+    const meaning = value.meaning;
+    if (!is<View>(meaning)) return true;
+    // A type parameter can be a tagged union or absence even on a narrowed path.
+    const types = context.headers.types();
+    return meaning.payload && !types.kind(value.type).same(kindAbsence) && !types.arbitrary(value.type);
+}
+
+export function writableInput(context: Context, rows: TypedRows, value: TypedExpression, type: TypeId): boolean {
+    if (context.headers.types().kind(value.type).same(kindNever)) return true;
+    return exactPlace(context, value, type) && (rights(context, rows, value).writable || is<ArrowValue>(value.meaning));
+}
+
 export class Grant implements ImplicitlyCopyable {
     readonly mode: PassingMode;
     readonly type: TypeId;
@@ -251,11 +266,7 @@ export class Grant implements ImplicitlyCopyable {
         const meaning = value.meaning;
         const parameter = this.parameter;
         const related = parameter === null ? null : syntax.span(parameter);
-        const kind = context.headers.types().kind(value.type);
-        // A type parameter can be a union with a tag of its own, or absence.
-        const divided = kind.same(kindAbsence) || context.headers.types().arbitrary(value.type);
-        const view = is<View>(meaning) && (!meaning.payload || divided);
-        if (this.mode.mutable() && access.writable && (!value.type.same(this.type) || view)) {
+        if (this.mode.mutable() && access.writable && !exactPlace(context, value, this.type)) {
             reports.report(Finding.plain(issueACCESS02, site, related));
             return false;
         }
@@ -267,7 +278,7 @@ export class Grant implements ImplicitlyCopyable {
             return false;
         }
         if (this.mode.read()) return true;
-        if (value.type.same(this.type) && (access.writable || is<ArrowValue>(meaning))) return true;
+        if (writableInput(context, rows, value, this.type)) return true;
         const issue = access.writable ? issueACCESS02 : issueACCESS01;
         reports.report(Finding.plain(issue, site, related));
         return false;

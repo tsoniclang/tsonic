@@ -21,6 +21,7 @@ import { canAsk } from "../inference/claims.js";
 import type { Context } from "../context/context.js";
 import { note } from "./effects.js";
 import { Undecided } from "../rows/expressions.js";
+import { writableInput } from "../places/transfers.js";
 import { operandMismatch } from "../places/findings.js";
 import { Candidate, type Overloads } from "../inference/overloads.js";
 import type { Solution } from "./solutions.js";
@@ -42,7 +43,30 @@ class Grades {
 
     type(position: uint32): TypeId { return this.offered.at(position); }
 
+    private eligible(context: Context, rows: TypedRows, inputs: Solution): boolean {
+        const header = this.call.target.header;
+        const receiver = this.call.receiver;
+        const access = header.receiver;
+        if (receiver !== null && access !== null && access.mutable()) {
+            const value = rows.expressions.at(receiver);
+            if (!writableInput(context, rows, value, value.type)) return false;
+        }
+        const rest = inputs.invocation.gathered(context.bindings, this.call.target.declaration);
+        for (let i: uint32 = 0; i < this.offered.count(); i += 1) {
+            // Gathered operands supply elements. The call supplies the array itself.
+            if (rest !== null && i >= rest) break;
+            if (!context.headers.types().parameterAccess(header.signature, i).mutable()) continue;
+            const grant = this.call.grant(context, i);
+            const id = inputs.value(i);
+            if (id === null) {
+                if (inputs.arrow(i) === null || !this.type(i).same(grant.type)) return false;
+            } else if (!writableInput(context, rows, rows.expressions.at(grant.source(rows, id)), grant.type)) return false;
+        }
+        return true;
+    }
+
     record(this: mut<Grades>, context: mut<Context>, rows: TypedRows, inputs: Solution, reports: mut<Reports>): boolean {
+        if (!this.eligible(context, rows, inputs)) return false;
         const supplied = inputs.invocation.supplied;
         if (supplied !== null) staticGrades(context, supplied.of(inputs.invocation.call), this.call.target.actuals, this.values);
         for (let i: uint32 = 0; i < this.offered.count(); i += 1) {
