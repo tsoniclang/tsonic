@@ -929,9 +929,8 @@ therefore holds for those prefixes too.
 
 For `diagnostics.stack` collect the target's own Error trace at this
 operation. Return its complete text or an empty string when disabled.
-For `loop.idle` enable the existing poller's measurement idempotently.
-Return the cumulative nanoseconds as Int64. Never sum per-task clocks
-or reset an existing measurement.
+For `loop.idle` use the common counter in §34.4. Return cumulative
+nanoseconds as Int64. Never sum per-task clocks or reset a measurement.
 
 Check all six service-independent platform modules in one Release
 application. Use two distinct allocations with finally cleanup,
@@ -1059,7 +1058,9 @@ Register the plan with the same provider selection as failure
 reports before walking bodies. Check the failure factory by its
 own requests. The first provider need not be a failure provider.
 
-Use the five instance ids from the plan as private roots. Keep the
+Use the shared selection of the five private roots. Only emit an
+entry driver when the selected body index contains the plan's run
+instance. A configured wrapper alone selects nothing. Keep the
 callback and port types from that same plan for the adapter. Apply
 normal body selection, dependency order, naming, linking, release
 and failure rules. A private root gives no public entry, symbol
@@ -1083,7 +1084,7 @@ ordinary task result. Keep the existing launch for forms whose
 wake and close paths still belong to the native loop. Do not run
 both schedulers to advance one task.
 
-Use three private, zero-capture function values of the exact
+Use two private, zero-capture function values of the exact
 incoming types in §34.1. In each type take the next local number
 after the selected program suppliers, before native dispatch.
 There is no object to recover from an address. Invocation and
@@ -1098,13 +1099,13 @@ body failure through resume. No frame exists before invocation
 or survives its return, so end has no captured value to release.
 Cancellation before the first turn must not execute main.
 
-Offer the original failure to the program's installed listener
-once with the task flag. If refused or replaced, retain that
-failure in a typed owner slot and return false to the common
-loop. Deliver it to the existing final sink after the common
-loop drains and releases its handlers. A refusal already offered
-must not reenter the listener. Propagate startup failure without
-reporting completion. Keep the final exit status from the driver.
+Call the selected `run()` without a listener argument. The common
+loop owns listener delivery and its result. It propagates the complete
+unaccepted report on the ordinary failure exit after shutdown.
+Forward that report unchanged to the program's final sink. No extra
+callback, copy, second offer or refusal slot exists in the adapter.
+Propagate startup failure without reporting completion. On normal
+return keep the status from the driver.
 
 Check a successful and a failing main through the installed
 wrapper. Check that no source call is needed for the callback
@@ -1160,3 +1161,18 @@ the exclusive call returns.
 
 Check two claims on the same report through a rethrow. The first
 succeeds, the second does not, and the message and detail survive.
+
+### 34.4. The common loop and its idle counter
+
+Shared parts 9, 21 and 24 supply the broker and executor through the
+same wrapper. Register the checked executor at selection. Use the
+broker's selected `idle` function for `loop.idle`. It has no source
+arguments and returns Int64. Apply ordinary loop and failure passing
+to that instance. Read no separate native poll counter. Keep the
+identity in the output names alongside the executor plan.
+
+Check a program with no executor operations, one reading only idle
+time, a successful and a failing immediate main and an ordinary
+callback sharing the resume type. The installed command must still
+report only one final failure and must select no private driver for
+a synchronous main without executor work.
