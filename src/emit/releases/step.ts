@@ -11,7 +11,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { armTag } from "../../layout/union.js";
 import { ArmTest, Member, Reference } from "../../tree/expression.js";
 import type { Routine } from "../../tree/routine.js";
-import { If, ReleaseValue } from "../../tree/statement.js";
+import { ReleaseValue } from "../../tree/statement.js";
 
 function location(source: Reference): Reference {
     let result = new Reference(source.slot);
@@ -36,13 +36,13 @@ function arm(steps: Steps, type: TypeId, place: Reference, routine: mut<Routine>
     let active = new ArmTest(location(place));
     active.tags.add(armIndex);
     const yes = routine.child();
-    routine.add(new If(move(active), yes, null));
     routine.enter(yes);
     let child = location(place);
     child.fields.add(new Member("Data", null));
     child.fields.add(new Member("a", armIndex));
     stepRelease(steps, type, child, routine, group);
     routine.leave();
+    routine.branch(move(active), yes, null);
 }
 
 // Whole aggregates share the same field walk as collection elements.

@@ -28,7 +28,7 @@ import type { Block } from "@core/storage/block";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { LoopScope, type Routine } from "../tree/routine.js";
-import { Case, Switch, Return, Try, Guard, Raise, Unreachable, If, Label, Loop as While, giveResult } from "../tree/statement.js";
+import { Case, Switch, Return, Try, Guard, Raise, Unreachable, Label, Loop as While, giveResult } from "../tree/statement.js";
 import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
 import { UnpackList, Unpack } from "@core/operations/parts";
@@ -100,12 +100,7 @@ function choose(frame: Frame, id: OperationId, operation: Choose, routine: mut<R
     if (negative !== null) return negative;
     finishArm(frame.plan, exit, routine);
     routine.leave();
-    const hasYes = routine.blocks[yes].work;
-    const hasNo = routine.blocks[no].work;
-    if (!hasYes && !hasNo) return null;
-    let branch = new If(move(test), hasYes ? yes : no, hasYes && hasNo ? no : null);
-    branch.invert = !hasYes;
-    routine.add(move(branch));
+    routine.branch(move(test), yes, no);
     return null;
 }
 

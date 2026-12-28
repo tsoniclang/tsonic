@@ -259,7 +259,7 @@ export function main(): void {
         assert.equal((code.match(hint) ?? []).length, hints, code);
         assert.match(code, /return v\d+;\s*\} else \{[^]*return v\d+;\s*\}/, code);
     }
-    assert.doesNotMatch(find("int n, ref int mark"), hint);
+    assert.doesNotMatch(find("int n, ref int mark"), /AggressiveInlining|if \(way\d+[^)]*\) \{\s*\}/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
 });
 

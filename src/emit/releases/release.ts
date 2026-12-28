@@ -10,7 +10,7 @@ import { emitValue } from "../slots/placement.js";
 import { Write } from "@core/operations/transfer";
 import { Reference } from "../../tree/expression.js";
 import type { Routine } from "../../tree/routine.js";
-import { If, IfFlag, IfReleaseFailed, Propagate, RememberFailure } from "../../tree/statement.js";
+import { IfFlag, IfReleaseFailed, Propagate, RememberFailure } from "../../tree/statement.js";
 import type { Plan } from "../slots/plan.js";
 import { placeValue } from "../values/place.js";
 import { transfer } from "../operations/transfer.js";
@@ -209,18 +209,19 @@ export function release(plan: Plan, site: ScopeId | StartId | null, first: Actio
             if (!needed) continue;
             const yes = routine.child();
             const no = routine.child();
-            routine.add(new If(new IfFlag(work.flag.position), yes, no));
             routine.enter(yes);
             release(plan, site, work.yes, null, routine);
             routine.leave();
             routine.enter(no);
             release(plan, site, work.no, null, routine);
             routine.leave();
+            routine.branch(new IfFlag(work.flag.position), yes, no);
             continue;
         }
         const guard = is<RunEnd>(work) ? plan.code.release(work.step).when : null;
         if (is<ByFlag>(guard) && !needed && plan.projection.changes(id).count() === 0) continue;
-        if (is<ByFlag>(guard)) routine.conditional(new IfFlag(guard.flag.position));
+        const branch = is<ByFlag>(guard) ? routine.child() : null;
+        if (branch !== null) routine.enter(branch);
         on(plan, id, routine);
         // The detach and the mutation share one instruction, even for plain elements.
         if (needed || (is<EndRemaining>(work) && is<Range>(plan.code.remaining(work.parts).live))) {
@@ -228,7 +229,10 @@ export function release(plan: Plan, site: ScopeId | StartId | null, first: Actio
             workAt(plan, id, replace, routine);
             if (plan.projection.fails(id)) failedEnd(plan, handler, failure(plan, id), sharing ? suffix : null, routine);
         }
-        if (is<ByFlag>(guard)) routine.leave();
+        if (branch !== null && is<ByFlag>(guard)) {
+            routine.leave();
+            routine.branch(new IfFlag(guard.flag.position), branch, null);
+        }
     }
     if (suffix !== null) {
         const at = suffix.failed;

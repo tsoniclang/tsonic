@@ -19,7 +19,8 @@ export function automatic(row: Routine, scalarChoice: boolean): string {
         if (!slot.type.scalar || !slot.mode.isEmpty) return "";
     }
     let branches: uint32 = 0;
-    let assignments: uint32 = 0;
+    // Include the scalar result store bypassed by the two direct returns.
+    let assignments: uint32 = scalarChoice ? 1 : 0;
     let recursive = false;
     for (const item of row.nodes) {
         if (is<Line | Return | Unreachable>(item)) continue;

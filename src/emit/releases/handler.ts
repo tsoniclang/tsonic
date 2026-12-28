@@ -24,14 +24,18 @@ function arrive(frame: Frame, id: StartId, routine: mut<Routine>): void {
     const start = plan.code.start(id);
     const site = start.site;
     const waiting = start.waiting;
-    if (waiting !== null) routine.conditional(new When(binding(plan.code, waiting, start.closing)));
+    const branch = waiting === null ? null : routine.child();
+    if (branch !== null) routine.enter(branch);
     on(plan, id, routine);
     selectCases(plan, id, routine, null);
     const route = plan.code.route(answer.route);
     if (is<Replace | Shorten>(site)) release(plan, is<Replace>(site) ? id : null, route.first, null, routine);
     const leaving = is<Edge>(site) && site.way.same(wayLeft) && is<Returning | Breaking | Continuing>(route.reason);
     depart(plan.code, answer.route, leaving, routine);
-    if (waiting !== null) routine.leave();
+    if (waiting !== null && branch !== null) {
+        routine.leave();
+        routine.branch(new When(binding(plan.code, waiting, start.closing)), branch, null);
+    }
 }
 
 function delivered(signal: FrameSignal, way: EdgeWay): boolean {
@@ -166,9 +170,11 @@ export function handler(frame: Frame, scope: ScopeId, region: Region, routine: m
         for (let j: uint32 = 0; j < exits.count; j += 1) {
             const exit = frame.plan.code.exit(frame.plan.code.at(exits, j));
             if (!exit.scope.same(scope) || !localWork(exit)) continue;
-            routine.conditional(new SelectCase(scope.position, item.number, true));
+            const body = routine.child();
+            routine.enter(body);
             release(frame.plan, scope, exit.first, exit.after, routine);
             routine.leave();
+            routine.branch(new SelectCase(scope.position, item.number, true), body, null);
         }
     }
 }

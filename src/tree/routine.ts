@@ -1,7 +1,8 @@
+import type { Expression } from "./expression.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Attribute } from "./attribute.js";
-import { Line, type Round, type Statement, type Condition, If, Switch, Try, Guard,
-    Storage, Raise, Return, Passage, Goto, Continue, Break, Unreachable } from "./statement.js";
+import { Line, type Round, type Statement, type IfFlag, type When, type SelectCase, If, Switch, Try, Guard,
+    type RememberFailure, type IfReleaseFailed, type IfEnded, Storage, Raise, Return, Passage, Goto, Continue, Break, Unreachable } from "./statement.js";
 import type { Type } from "./type.js";
 
 // Blocks alone determine execution order. Node identities remain stable
@@ -134,7 +135,17 @@ export class Routine {
         if (!this.endsHere()) this.add(new Unreachable());
     }
 
-    conditional(this: mut<Routine>, test: Condition): void {
+    // Only a read can disappear with the last work in its arms.
+    branch(this: mut<Routine>, test: owned<Expression | IfFlag | When | SelectCase>, yes: uint32, no: uint32 | null): void {
+        const positive = this.blocks[yes].work;
+        const negative = no !== null && this.blocks[no].work;
+        if (!positive && !negative) return;
+        let branch = new If(move(test), positive || no === null ? yes : no, positive && negative ? no : null);
+        branch.invert = !positive;
+        this.add(move(branch));
+    }
+
+    conditional(this: mut<Routine>, test: RememberFailure | IfReleaseFailed | IfEnded): void {
         const yes = this.child();
         this.add(new If(test, yes, null));
         this.enter(yes);

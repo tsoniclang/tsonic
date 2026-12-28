@@ -155,6 +155,7 @@ function extend(symbols: Symbols, step: Extend): string {
 
 function branch(symbols: Symbols, row: Routine, value: If): string {
     const test: borrow<Expression | Condition> = value.test;
+    if (is<IfFlag>(test) && value.invert) return `if (!flag${test.flag}) {`;
     if (is<When>(test)) return `if (way${test.passage.guard} == ${test.passage.edge}) {`;
     if (is<IfEnded>(test)) return advance(symbols, row, test);
     if (is<Condition>(test)) return selection(test);
