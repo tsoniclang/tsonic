@@ -16,6 +16,27 @@ the fresh File until spawn completes or fails. Check source 3, an
 occupied 4, a bad descriptor, exhaustion and visibility after exec.
 Check the borrowed source still works after the duplicate closes.
 
+## Preparation before spawn
+
+Bind prepare in src/native.ts to the approved crate function in
+src/native.rs. Borrow Command mutably for this call only. Pass the
+source as int32 and detached as boolean. Skip the call if the source
+is absent and detached is false. Register one pre_exec hook capturing
+only those two scalar values. After fork call setsid if requested,
+then dup2 to descriptor 3 if a channel exists. Return the native error
+immediately on either failure. No Tsonic callback runs after fork.
+
+The caller owns the fresh close-on-exec File throughout the only spawn
+of this Command. Keep the owner in the same scope as spawn. Pass -1
+for no channel. An open source must be above 3 and reserved against
+close or reuse. Keep this obligation on the private native call. There
+is no general permission for callbacks or operations after fork.
+
+Check session identity in a detached child and inherited channel
+contents in a separate child. Test a combined launch. Keep the signal
+module intact. Pin the revised crate to the 61 approved lines with
+SHA-256 `6aafb971d51594462df9808158eae47df34665f64fd5a4376c75e63b23b550d5`.
+
 ## Launch and publication
 
 Keep one plan shape parametrized by the channel type. Use Endpoint for

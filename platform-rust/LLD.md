@@ -572,8 +572,8 @@ c_char. Type the large bounds at 64 bits before comparison or arithmetic.
 Each unsafe arrow acknowledges one projected operation. Keep the control
 flow, tests, ownership and cleanup in ordinary source. Use separate
 calls to set and restore the Darwin mask with no intervening work.
-A pre_exec callback acknowledges setsid and dup2 individually. Preserve
-the previous restriction on post-fork operations. A native record or
+The [native preparation](child-service.md#preparation-before-spawn)
+owns the two post-fork calls and their immediate error checks. A native record or
 pointer output stays inside its backing owner's lifetime. Only its
 projected use may cross into the next checked call. Copy account and
 address data before buffer growth or release. On every exit retire the
@@ -600,8 +600,8 @@ resource queries. Other native classes require their own justification.
 
 ## S4. Signal subscriptions
 
-The sole handwritten module is `platform-rust/src/native.rs`. Its two
-crate functions install and restore a disposition. The C handler can
+The sole handwritten module is `platform-rust/src/native.rs`. The signal
+functions install and restore a disposition. The C handler can
 interrupt any thread. Save and restore errno. Use a checked slot lookup,
 an acquire load and one nonblocking one-byte write. Never allocate, lock,
 retry, unwind or enter generated code in the handler. Use SA_RESTART,
@@ -680,9 +680,9 @@ type to rustdoc. Keep the handler private and its bytes unchanged.
 Make src/native.rs the library root of the platform_rust crate. Its
 Cargo.toml selects the 2024 edition and libc 0.2. Ship the manifest
 and the offline Cargo.lock with the package. The companion TS and
-rules share the native stem. Check exactly 47 lines and the approved
+rules share the native stem. Check exactly 61 lines and the approved
 digest at the crate root. No extra native module. Check offline build,
-the package inventory and selection of both functions by the writer.
+the inventory and selection of install, restore and prepare by the writer.
 
 ### S2.3. Operation selection and nullable OS errors
 
@@ -753,9 +753,8 @@ adoption, fcntl or changes to thread evidence for that work.
 For a child pipe destructure both owners. Convert each through OwnedFd
 to File without a duplicate. Give the child side to Stdio. Return the
 parent side. For the exit marker retain the reader and drop its writer.
-Pass the leased File directly to descriptor/duplicate. Use File.try_clone
-there for each independent owner. Keep low duplicate descriptors
-alive temporarily until the one passed to pre_exec is above 3.
+Use [channel duplication](child-service.md#channel-duplication) for a
+borrowed number. Keep the duplicate above 3 open until spawn returns.
 Otherwise dup2(3, 3) would leave close-on-exec set. Keep the ordinary
 pipe for child stdio. Its nonblocking parent still needs fcntl where
 the standard pipe has no equivalent. Use the same checked owner
