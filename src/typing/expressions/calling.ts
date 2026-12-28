@@ -466,8 +466,8 @@ export class Calls {
                 }
                 this.input(context, invocation, position, input);
             } else if (is<Pattern>(target)) this.stack.push(new Request(node, null, invocation.checked,false));
-            else if (is<CharacterCall>(target)) this.stack.push(new Request(node, null, invocation.checked,false));
-            else if (is<ScalarCall>(target)) this.stack.push(new Request(node, target.input(context, node), invocation.checked,false));
+            else if (is<CharacterCall>(target)) this.stack.push(new Request(node, target.codeInput(context, node), invocation.checked, false));
+            else if (is<ScalarCall>(target)) this.stack.push(new Request(node, target.input(context, node), invocation.checked, false));
             else {
                 // The type of `copy(2)` comes from its operand alone.
                 const outer = is<CheckedCall>(target);

@@ -127,7 +127,7 @@ export class Apply implements ImplicitlyCopyable {
             if (is<Faulty>(rows.expressions.at(operand).meaning)) return faulty(context, rows, node);
             const converted = is<ScalarCall>(target)
                 ? target.select(context, rows, operand, reports)
-                : target.literal(context, rows, operand, reports);
+                : target.character(context, rows, operand, reports);
             return converted === null ? faulty(context, rows, node) : converted;
         }
         if (is<PartialCall | Overloads>(target)) {

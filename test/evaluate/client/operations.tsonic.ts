@@ -1,12 +1,12 @@
 import { Id } from "../../../src/base/identity/id.js";
 import { Allocate, Capacity, Edit, End, Free, Put, Read, Slide, Storage, Take, Transfer, Access, Enclose, Exclusive, Inspect,
     Interior, Open, Atomic, CompareExchange, Exchange, FetchAdd, Init, Load, Store, Clear, Len, ListAction, Push, Remove, Resize,
-    MachineTarget, type MachineOp, ReplaceValue, Part, PartToChange, SliceAction } from "../../../src/core/operations/machine.js";
+    Error as MakeError, ErrorAction, MachineTarget, type MachineOp, ReplaceValue, Part, PartToChange, SliceAction } from "../../../src/core/operations/machine.js";
 import { acquire, acquireRelease, relaxed, release, sequential } from "../../../src/types/builtins/orders.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, Complete, InterfaceBuild, Widen } from "../../../src/core/operations/build.js";
 import { BuiltInTarget, Call, SlotTarget, type Target, ValueTarget } from "../../../src/core/operations/call.js";
-import { builtAtomic, builtCompareExchange, builtClear, builtError, type BuiltIn, builtLoad, builtLock, builtMap, builtMutex, builtPut, builtShared, builtStore,
+import { builtAtomic, builtCompareExchange, builtClear, type BuiltIn, builtLoad, builtLock, builtMap, builtMutex, builtPut, builtShared, builtStore,
     builtUpgrade, builtWeaken } from "../../../src/types/builtins/operations.js";
 import { Arithmetic, below, Bound, Compare, Convert, Not, Test, Unary } from "../../../src/core/operations/compute.js";
 import type { Constant } from "../../../src/core/storage/constant.js";
@@ -191,7 +191,6 @@ function builtIn(name: string): BuiltIn {
     if (name === "shared") return builtShared;
     if (name === "atomic") return builtAtomic;
     if (name === "mutex") return builtMutex;
-    if (name === "error") return builtError;
     if (name === "weaken") return builtWeaken;
     if (name === "upgrade") return builtUpgrade;
     if (name === "load") return builtLoad;
@@ -199,6 +198,10 @@ function builtIn(name: string): BuiltIn {
     return name === "store" ? builtStore : builtLock;
 }
 export function callsBuiltIn(draft: mut<Draft>, result: uint32, name: string, type: uint32): void {
+    if (name === "error") {
+        calls(draft, result, new MachineTarget(new ErrorAction(new MakeError()), typeAt(type), null));
+        return;
+    }
     calls(draft, result, new BuiltInTarget(builtIn(name), typeAt(type), null, null));
 }
 export function buildsArray(draft: mut<Draft>, result: uint32, type: uint32): void {

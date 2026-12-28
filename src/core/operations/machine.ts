@@ -125,6 +125,13 @@ export class ErrorAction implements ImplicitlyCopyable {
 export class ReplaceValue implements ImplicitlyCopyable {}
 export type MachineOp = Storage | Interior | Atomic | ListAction | SliceAction | ScalarUnit | ErrorAction | ReplaceValue;
 
+// Direct failure after handoff. Release of a detached element has its own edge.
+export function machineFails(operation: MachineOp, count: uint32): boolean {
+    if (is<ScalarUnit>(operation)) return !is<CharCode>(operation.action);
+    if (is<ListAction>(operation)) return is<Remove | Swap>(operation.action);
+    return is<SliceAction>(operation) && count > 1;
+}
+
 export function cloneOf(operation: MachineOp): InstanceId | null {
     return is<ListAction>(operation) ? operation.clone : null;
 }

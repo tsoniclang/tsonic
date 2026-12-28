@@ -24,12 +24,12 @@ import { call, grow, neededByCall, request } from "./call.js";
 import { compute } from "../operations/compute.js";
 import { control, deliver, fail } from "./control.js";
 import { codeOf } from "../state/frame.js";
-import { Atomic, type MachineOp, Interior, ListAction, MachineTarget, ReplaceValue, SliceAction, Storage } from "../../core/operations/machine.js";
+import { Atomic, type MachineOp, Interior, ListAction, MachineTarget, ReplaceValue, ScalarUnit, SliceAction, Storage } from "../../core/operations/machine.js";
 import { atomic } from "../operations/atomics.js";
 import { interior } from "../operations/interior.js";
 import { storage } from "../operations/storage.js";
 import { ListCall, memberAction } from "../operations/lists.js";
-import { TextCall } from "../operations/texts.js";
+import { scalarUnit, TextCall } from "../operations/texts.js";
 import { Instruction, otherMember } from "../state/location.js";
 import type { Machine } from "../state/machine.js";
 import { MapCall } from "../operations/maps.js";
@@ -128,7 +128,11 @@ function instruction(machine: mut<Machine>, source: Source, account: mut<Account
     if (is<Interior>(op)) return interior(machine, source, account, site, op.action);
     if (is<Atomic>(op)) return atomic(machine, source, account, site, op);
     if (is<ListAction>(op) || is<SliceAction>(op)) list(machine, source, account, site, op);
-    else if (is<ReplaceValue>(op)) {
+    else if (is<ScalarUnit>(op)) {
+        const fault = scalarUnit(machine, source, site, op.action);
+        if (fault !== null) fail(machine, source, account, site.id, fault);
+        else machine.advance(source);
+    } else if (is<ReplaceValue>(op)) {
         replace(machine, source, account, site.code, site.call);
         machine.advance(source);
     } else return call(machine, source, account, site.code, site.call);

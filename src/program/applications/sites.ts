@@ -1,3 +1,4 @@
+import { MachineTarget, ReplaceValue } from "../../core/operations/machine.js";
 import { boundReceiver } from "../../source/facts.js";
 import type { Arena } from "../../base/identity/arena.js";
 import { ungroup } from "../../names/modules/resolution.js";
@@ -394,7 +395,7 @@ export class BodyEvidence implements Evidence {
             const element = use.takes && !use.misses ? this.element(target.type) : null;
             return element === null || !this.isNever(element);
         }
-        if (is<EvaluationTarget | Id<InstanceKey>>(target)) return true;
+        if (is<EvaluationTarget | MachineTarget | Id<InstanceKey>>(target)) return true;
         if (is<Id<ExternalKey>>(target)) return this.rules(target).effects.ends ?? true;
         let signature = is<RequirementTarget>(target) ? target.signature : null;
         if (is<SlotTarget>(target) && callee !== null) signature = this.demand.promises.signatureOfSlot(callee, target.position);
@@ -421,7 +422,7 @@ export class BodyEvidence implements Evidence {
     }
 
     promiseCount(target: Target | null, callee: TypeId | null): uint32 {
-        if (is<EvaluationTarget>(target)) return 0;
+        if (is<EvaluationTarget | MachineTarget>(target)) return 0;
         if (is<BuiltInTarget>(target)) return target.operation.same(builtLock) || target.operation.effect.lends ? 1 : 0;
         return rowCount(this.promises(target, callee));
     }
@@ -476,6 +477,7 @@ export class BodyEvidence implements Evidence {
     independent(external: ExternalId): boolean { return this.rules(external).effects.independent; }
 
     replaces(target: Target, input: uint32): boolean {
+        if (is<MachineTarget>(target)) return input === 0 && is<ReplaceValue>(target.operation);
         if (is<BuiltInTarget>(target)) return input === 0 && target.operation.replaces();
         if (!is<Id<ExternalKey>>(target)) throw new Error("Unresolved call in a direct body");
         const rule = this.rules(target).input(input);
@@ -492,6 +494,7 @@ export class BodyEvidence implements Evidence {
 
     // The loan that a lock takes stays in the guard, which the result says.
     keeps(target: Target, input: uint32): boolean {
+        if (is<MachineTarget>(target)) return false;
         if (is<BuiltInTarget>(target)) return target.operation.effect.stores;
         if (!is<Id<ExternalKey>>(target)) throw new Error("Unresolved call in a direct body");
         return this.rules(target).input(input).retained;

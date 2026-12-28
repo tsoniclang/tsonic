@@ -1,3 +1,4 @@
+import { MachineTarget } from "../../core/operations/machine.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { BodyRows } from "../../core/bodies/body.js";
@@ -64,6 +65,7 @@ function permitted(program: Program, operation: Operation): boolean {
     if (!is<Call>(operation)) return true;
     const target = operation.target;
     if (is<SlotTarget>(target)) return false;
+    if (is<MachineTarget>(target)) return false;
     if (!is<BuiltInTarget>(target)) return true;
     const action = target.operation;
     if (action.same(builtReplaceValue)) return true;
@@ -175,7 +177,7 @@ class Inspection {
         if (!is<Call>(op)) return false;
         const external = externalOfTarget(op.target);
         if (external === null) {
-            if (!is<BuiltInTarget>(op.target) && instance.calls.lookup(id.position, 0) === null) {
+            if (!is<BuiltInTarget | MachineTarget>(op.target) && instance.calls.lookup(id.position, 0) === null) {
                 return this.visits.refuse(issueKERNEL02, origin, index, reports);
             }
             this.visits.follow(index, id, guard, 0);

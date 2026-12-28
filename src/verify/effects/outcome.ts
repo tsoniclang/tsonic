@@ -1,3 +1,4 @@
+import { machineFails, MachineTarget } from "../../core/operations/machine.js";
 import { Outcome } from "../../core/bodies/verified.js";
 import { Id } from "../../base/identity/id.js";
 import { bodyOfTarget, BuiltInTarget, Call, EvaluationTarget, externalOfTarget } from "../../core/operations/call.js";
@@ -40,8 +41,8 @@ function callOutcome(course: Course, row: Call): Outcome {
         const read = row.result;
         return read !== null && course.evidence.isNever(course.body.rows.slots.at(read).type) ? entered : completes;
     }
-    if (is<BuiltInTarget>(target)) {
-        const fails = target.operation.fails(row.inputs.count);
+    if (is<BuiltInTarget | MachineTarget>(target)) {
+        const fails = is<MachineTarget>(target) ? machineFails(target.operation, row.inputs.count) : target.operation.fails(row.inputs.count);
         return course.evidence.returns(target, null) ? continuing(fails) : new Outcome(true, fails, false);
     }
     const external = externalOfTarget(target);

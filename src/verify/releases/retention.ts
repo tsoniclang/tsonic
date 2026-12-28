@@ -1,3 +1,4 @@
+import { MachineTarget } from "../../core/operations/machine.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Body } from "../../core/bodies/body.js";
@@ -192,7 +193,7 @@ export function crossed(handover: mut<Handover>, records: Records): void {
 export function passed(handover: mut<Handover>, ledger: mut<Ledger>, held: Lending, row: Call): void {
     if (!handover.active) return;
     const target = row.target;
-    if (is<Id<ExternalKey> | BuiltInTarget>(target)) asked(handover, ledger, held, row);
+    if (is<Id<ExternalKey> | BuiltInTarget | MachineTarget>(target)) asked(handover, ledger, held, row);
     if (!is<Id<InstanceKey> | ValueTarget | SlotTarget>(target)) return;
     const body = bodyOfTarget(target);
     const callee = calleeOf(ledger.body, row);

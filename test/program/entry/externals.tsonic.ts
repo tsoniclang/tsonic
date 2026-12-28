@@ -1,3 +1,6 @@
+import type { Verified } from "../../../src/core/bodies/verified.js";
+import { Call } from "../../../src/core/operations/call.js";
+import { CharCode, Code8, Code16, ErrorAction, FromCode, MachineTarget, NativeError, ScalarUnit } from "../../../src/core/operations/machine.js";
 import type { Body } from "../../../src/core/bodies/body.js";
 import type { BodyRows } from "../../../src/core/bodies/body.js";
 import { Suppliers } from "../../../src/program/targets/suppliers.js";
@@ -23,6 +26,26 @@ import { type borrow, Error, is, type uint32 } from "../../../src/platform/core.
 import type { External } from "../../../src/program/rows/boundary.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { textOfType } from "../../../src/program/types/type-text.js";
+
+export function machineSteps(program: Program): string {
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    let result = createText();
+    for (let i: uint32 = 0; i < code.body.rows.operations.count(); i += 1) {
+        const id = new Id<OperationRow>(i);
+        const op = code.body.rows.operations.at(id).operation;
+        if (!is<Call>(op) || !is<MachineTarget>(op.target)) continue;
+        const action = op.target.operation;
+        if (is<ScalarUnit>(action)) {
+            if (is<FromCode>(action.action)) appendText(result, "FromCode");
+            if (is<CharCode>(action.action)) appendText(result, "CharCode");
+            if (is<Code8>(action.action)) appendText(result, "Code8");
+            if (is<Code16>(action.action)) appendText(result, "Code16");
+        }
+        if (is<ErrorAction>(action)) appendText(result, (is<NativeError>(action.action) ? "NativeError" : "Error"));
+        if (code.fails(id)) appendText(result, "!");
+    }
+    return finishText(result);
+}
 
 function at(program: Program, position: uint32): borrow<External, program> { return program.rows.externals.at(new Id<ExternalKey>(position)); }
 

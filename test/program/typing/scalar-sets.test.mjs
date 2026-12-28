@@ -36,6 +36,16 @@ function accepted(text, count, native) {
     return result.program;
 }
 
+test("the checked body publishes closed scalar and error actions with their own failure edges", () => {
+    for (const [source, steps] of [
+        ["(n:uint32):uint32{return char(n).code;}", "FromCode!CharCode"],
+        ["(c:char):uint8{return c.code8;}", "Code8!"],
+        ["(c:char):uint16{return c.code16;}", "Code16!"],
+        ["(message:string):Error{return new Error(message);}", "Error"],
+        ["():uint32{return char(1114111).code;}", ""],
+    ]) assert.equal(api.machineSteps(accepted("export function run" + source, null)), steps);
+});
+
 function refused(text, code, marked, member) {
     const result = check(text);
     assert.equal(result.issue, null);
@@ -50,6 +60,28 @@ function refused(text, code, marked, member) {
         assert.ok(row.related.length);
     }
 }
+
+test("evaluation checks both sides of the surrogate interval and the Unicode ceiling", () => {
+    accepted(`
+    function code(n:uint32):uint32 { return char(n).code; }
+    function rejected(n:uint32):boolean {
+        try { const c=char(n); } catch(e) { return true; }
+        return false;
+    }
+    function check():boolean {
+        if(code(0)!==0 || code(55295)!==55295 || code(57344)!==57344 || code(1114111)!==1114111) throw new Error("code");
+        if(!rejected(55296) || !rejected(57343) || !rejected(1114112)) throw new Error("scalar");
+        try { throw new Error("kept"); } catch(e) { return e.message==="kept"; }
+    }
+    const ok=check();
+    export function a():boolean{return ok;}
+  `, null);
+});
+
+test("a known invalid scalar is refused at its operand", () => {
+    for (const n of ["55296", "57343", "1114112"]) refused(`export function a():char{return char(${n});}`, "TEXT01", n);
+    refused("export function a(n:int32):char{return char(n);}", "TEXT01", "n");
+});
 
 const family = `
     function pick(x: string): string { return x; }

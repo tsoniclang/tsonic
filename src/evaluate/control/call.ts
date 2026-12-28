@@ -1,7 +1,7 @@
 import { Id } from "../../base/identity/id.js";
 import { cloneOf, MachineTarget, ErrorAction, NativeError } from "../../core/operations/machine.js";
 import { BuiltInTarget, type Call, EvaluationTarget, SlotTarget, ValueTarget } from "../../core/operations/call.js";
-import { type BuiltIn, builtError, builtErrorText } from "../../types/builtins/operations.js";
+import { type BuiltIn, builtErrorText } from "../../types/builtins/operations.js";
 import { CallableConstant, type ConstantId } from "../../core/storage/constant.js";
 import type { BodyForm } from "../../core/bodies/function.js";
 import type { ClosureId, ClosureKey, ExternalId, ExternalKey, InstanceId, InstanceKey } from "../../core/storage/key.js";
@@ -84,7 +84,7 @@ function immediate(form: BodyForm): boolean {
 function permitted(source: Source, target: InstanceId | ClosureId | BuiltIn): boolean {
     if (is<Id<InstanceKey>>(target)) return immediate(source.instance(target).form);
     if (is<Id<ClosureKey>>(target)) return immediate(source.closure(target).form);
-    return target.same(builtError) || target.same(builtErrorText);
+    return target.same(builtErrorText);
 }
 
 // The slots of a new body, or null if the account does not have enough.
@@ -221,7 +221,7 @@ export function call(machine: mut<Machine>, source: Source, account: mut<Account
     if (is<Id<InstanceKey>>(target)) enter(machine, source, account, operation, target);
     else if (is<Id<ClosureKey>>(target)) enter(machine, source, account, operation, target);
     else {
-        const cell = target.same(builtError) ? created(machine, source, code, operation) : told(machine, code, operation);
+        const cell = told(machine, code, operation);
         complete(machine, source, operation, cell);
     }
     return null;

@@ -1,3 +1,4 @@
+import { Code8, Code16, ErrorAction, FromCode, machineFails, MachineTarget, NativeError, ScalarUnit, validMachineShape } from "../../core/operations/machine.js";
 import { validDriverIds } from "../rows/driver.js";
 import { zeroBits } from "../../types/domains/value.js";
 import { contractConversion } from "../../types/relations/relations.js";
@@ -10,7 +11,7 @@ import { suspends } from "../../core/bodies/walk.js";
 import { Choose, Protect, Start, Yield } from "../../core/operations/control.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import { kindChar, kindAbsence, kindArray, kindAsyncSequence, kindBoolean, kindError, kindGuard, kindNever, kindSequence,
-    kindString, kindTask, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
+    kindNominal, kindString, kindTask, kindUInt8, kindUInt16, kindUInt32, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
 import { zeroOf } from "../../evaluate/state/constants.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { ConditionFacts } from "../../verify/places/conditions.js";
@@ -203,6 +204,31 @@ export function matchesConversion(program: Program, code: Verified, id: Operatio
     return sameTypeId(row.payload, sole ? payload : null);
 }
 
+function validMachineCall(program: Program, body: Body, op: Call, target: MachineTarget): boolean {
+    const types: borrow<Types> = program.types;
+    const type = target.type;
+    if (type.position >= types.count() || types.open(type) || types.patterned(type)) return false;
+    if (!validMachineShape(target, types.carrier(type), op.inputs.count)) return false;
+    const action = target.operation;
+    if (!is<ScalarUnit | ErrorAction>(action)) return true;
+    const result = op.result;
+    if (result === null || !body.slot(result).content.owned()) return false;
+    const output = body.slot(result).type;
+    const input = body.taken(body.at(op.inputs, 0));
+    const actual = is<Id<Slot>>(input) ? body.slot(input).type : storedType(program.value(input));
+    const owned = !is<Id<Slot>>(input) || body.slot(input).content.owned();
+    if (is<ErrorAction>(action)) {
+        if (!owned || !output.same(type) || !types.kind(type).same(kindError)) return false;
+        if (is<NativeError>(action.action)) return actual !== null && types.kind(actual).same(kindNominal);
+        return actual === null || types.kind(actual).same(kindString);
+    }
+    if (actual === null || !actual.same(type)) return false;
+    const unit = action.action;
+    if (is<FromCode>(unit)) return owned && types.kind(type).same(kindUInt32) && types.kind(output).same(kindChar);
+    const kind = is<Code8>(unit) ? kindUInt8 : is<Code16>(unit) ? kindUInt16 : kindUInt32;
+    return types.kind(type).same(kindChar) && types.kind(output).same(kind);
+}
+
 class ClosedConditions implements ConditionFacts, ClosedOperations {
     readonly program: borrow<Program, program>;
     readonly contents: borrow<TypeContents, contents>;
@@ -249,6 +275,10 @@ class ClosedConditions implements ConditionFacts, ClosedOperations {
         const body: borrow<Body> = this.code.body;
         const target = op.target;
         if (openTarget(target) !== null) return false;
+        if (is<MachineTarget>(target)) {
+            if (this.code.reached(id) && machineFails(target.operation, op.inputs.count) && !this.code.fails(id)) return false;
+            return validMachineCall(program, body, op, target);
+        }
         const external = externalOfTarget(target);
         const direct = bodyOfTarget(target);
         let signature: CallSignature;

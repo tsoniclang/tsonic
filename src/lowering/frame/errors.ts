@@ -1,6 +1,6 @@
 import { IdList } from "../../base/identity/list.js";
-import { BuiltInTarget, Call } from "../../core/operations/call.js";
-import { builtError, builtNativeError } from "../../types/builtins/operations.js";
+import { Call } from "../../core/operations/call.js";
+import { Error, ErrorAction, MachineTarget, NativeError } from "../../core/operations/machine.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import type { Taken } from "../../core/storage/place.js";
@@ -14,6 +14,7 @@ export function createError(frame: mut<Frame>, row: TypedExpression, source: Tak
     inputs.append(frame.builder.rows.taken.add(source));
     const run = frame.builder.rows.pool.run(inputs);
     const result = frame.temporary(row.type);
-    frame.emit(new Origin(row.node, roleWritten), new Call(result, new BuiltInTarget(native ? builtNativeError : builtError, row.type, null, null), run));
+    const target = new MachineTarget(new ErrorAction(native ? new NativeError() : new Error()), row.type, null);
+    frame.emit(new Origin(row.node, roleWritten), new Call(result, target, run));
     return result;
 }

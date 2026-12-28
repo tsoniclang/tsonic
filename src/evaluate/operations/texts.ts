@@ -1,3 +1,4 @@
+import { Code8, Code16, FromCode, type ScalarUnitKind } from "../../core/operations/machine.js";
 import { commonUnits, orderAt } from "../../base/text/text-order.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { toInside, toOutside } from "../../base/text/units.js";
@@ -12,7 +13,7 @@ import { findUnits, lastUnits, scalarAt, sliceUnits, unitLength } from "../../pl
 import { SourceText, unitWidth, width8 } from "../../platform/text.js";
 import { appendScalar, appendText, createText, finishText } from "../../platform/unicode.js";
 import { kindAbsence, numeric, type Kind, kindString, kindUInt8 } from "../../types/domains/domains.js";
-import { builtAfter, builtAt8, builtAt16, builtByteCount, builtCharacterCount, builtCode, builtCharCode, builtCode8, builtCode16, builtCompare, builtContains,
+import { builtAfter, builtAt8, builtAt16, builtByteCount, builtCharacterCount, builtCode, builtCompare, builtContains,
     builtEnd, builtEndsWith, builtFind, builtFindLast, builtFromBytes, builtFromCode, builtIsEmpty, builtJoin, builtLower, builtNext,
     builtOffset8, builtOffset16, builtParse, builtPrevious, builtReplaceAll, builtSlice, builtSplit, builtStart, builtStartsWith, builtToBytes, builtTrim,
     builtUpper } from "../../types/builtins/operations.js";
@@ -24,7 +25,7 @@ import { isUnion, zeroOf } from "../state/constants.js";
 import { numberIn } from "../../types/domains/numbers.js";
 import { numberText } from "./digits.js";
 import { before, lowerText, upperText } from "./letters.js";
-import { give, present, takeFlat, takeLoan, elementAt, inputOf, resultOf } from "../state/location.js";
+import { give, type Instruction, present, takeFlat, takeLoan, elementAt, inputOf, resultOf } from "../state/location.js";
 import { countAt, location } from "./lists.js";
 import type { Machine } from "../state/machine.js";
 import type { Source } from "../state/source.js";
@@ -120,6 +121,23 @@ function decoded(bytes: Uint32Vector): string | null {
         position += size;
     }
     return finishText(output);
+}
+
+export function scalarUnit(machine: mut<Machine>, source: Source, site: Instruction, action: ScalarUnitKind): Fault | null {
+    const code: borrow<Verified> = site.code;
+    const value = takeFlat(machine, source, code, inputOf(code, site.call, 0));
+    if (!is<Scalar>(value)) throw new Error("Expected a scalar");
+    const unit = value.bits.word3;
+    const result = resultOf(site.call);
+    if (is<FromCode>(action)) {
+        if (!scalarValue(unit)) return faultConversionRange;
+        give(machine, result, plainCell(Scalar.character(unit)));
+    } else {
+        if (is<Code8>(action) && unit > 127 || is<Code16>(action) && unit > 65535) return faultConversionRange;
+        const domain = is<Code8>(action) ? domainUInt8 : is<Code16>(action) ? domainUInt16 : domainUInt32;
+        give(machine, result, plainCell(numberOf(unit, domain)));
+    }
+    return null;
 }
 
 function numberOf(value: uint32, domain: NumericDomain): Scalar { return Scalar.number(domain, new NumericBits(0, 0, 0, value)); }
@@ -402,12 +420,6 @@ export class TextCall {
 
     run(machine: mut<Machine>, source: Source, account: mut<Account>): Fault | null {
         const operation = this.target.operation;
-        if (operation.same(builtCharCode) || operation.same(builtCode8) || operation.same(builtCode16)) {
-            const value = this.number(machine, source, 0);
-            if (operation.same(builtCode8) && value > 127 || operation.same(builtCode16) && value > 65535) return faultConversionRange;
-            const domain = operation.same(builtCode8) ? domainUInt8 : operation.same(builtCode16) ? domainUInt16 : domainUInt32;
-            return this.give(machine, source, numberOf(value, domain));
-        }
         if (operation.same(builtJoin)) return this.together(machine, source, account);
         if (operation.same(builtFromBytes)) return this.fromBytes(machine, source, account);
         if (operation.same(builtFromCode)) {

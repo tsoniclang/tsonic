@@ -122,8 +122,6 @@ export type { BuiltIn };
 export const builtShared = new BuiltIn("create Shared", familyResource, given, storing);
 export const builtAtomic = new BuiltIn("create Atomic", familyResource, given, storing);
 export const builtMutex = new BuiltIn("create Mutex", familyResource, given, storing);
-export const builtError = new BuiltIn("create Error", familyResource, given, harmless);
-export const builtNativeError = new BuiltIn("convert native error", familyResource, given, harmless);
 export const builtErrorText = new BuiltIn("error text", familyResource, reading, harmless);
 export const builtWeaken = new BuiltIn("weaken", familyResource, reading, harmless);
 export const builtUpgrade = new BuiltIn("upgrade", familyResource, reading, harmless);
@@ -200,6 +198,7 @@ export const builtAt16 = new BuiltIn("at 16", familyText, readingValue, harmless
 export const builtAfter = new BuiltIn("after", familyText, reading, harmless);
 export const builtNext = new BuiltIn("next", familyText, reading, harmless);
 export const builtPrevious = new BuiltIn("previous", familyText, reading, harmless);
+export const builtCharacter = new BuiltIn("character", familyText, given, fallible);
 export const builtCharCode = new BuiltIn("char code", familyText, reading, harmless);
 export const builtCode8 = new BuiltIn("code8", familyText, reading, fallible);
 export const builtCode16 = new BuiltIn("code16", familyText, reading, fallible);

@@ -57,14 +57,14 @@ allow("types/domains/operators", `faultOverflow faultZeroDivisor faultShiftRange
     CompareSubject positions orderOf Fault ArithmeticPolicy PlainSubject Relation`);
 allow("types/domains/value", `Scalar zeroBits truth`);
 allow("types/builtins/orders", "AtomicOrders MemoryOrder Order relaxed acquire release acquireRelease sequential");
-allow("types/builtins/operations", `Family Inputs familyList familyText familyMap familyPlace builtShared builtAtomic builtMutex builtError builtNativeError builtErrorText
+allow("types/builtins/operations", `Family Inputs familyList familyText familyMap familyPlace builtShared builtAtomic builtMutex builtErrorText
     builtWeaken builtUpgrade builtLoad builtStore builtAtomicExchange builtFetchAdd builtCompareExchange builtLock builtCount builtAdd builtInsert builtAppend
     builtAppendOwned builtPop builtRemove builtExchange builtClear builtReserve builtResize appends builtPart
     builtPartToChange builtHalves builtHalvesToChange builtMap builtSet builtHas builtGet builtLook builtPut
     builtReplace builtTake builtInclude builtExclude builtFound builtJoin builtIsEmpty builtByteCount
     builtCharacterCount builtCompare builtContains builtStartsWith builtEndsWith builtSplit builtReplaceAll
     builtTrim builtUpper builtLower builtToBytes builtStart builtEnd builtFind builtFindLast builtSlice
-    builtOffset8 builtAt8 builtOffset16 builtAt16 builtAfter builtNext builtPrevious builtCode builtCharCode builtCode8 builtCode16 builtParse builtFromCode builtFromBytes
+    builtOffset8 builtAt8 builtOffset16 builtAt16 builtAfter builtNext builtPrevious builtCode builtCharacter builtCharCode builtCode8 builtCode16 builtParse builtFromCode builtFromBytes
     builtRegExp builtTest builtMatch builtMatches builtSwap builtSwapAll builtRewrite builtRewriteAll builtDivide
     builtMatchText builtMatchStart builtMatchEnd builtGroup builtGroupStart builtGroupEnd builtNamed builtNamedStart
     builtNamedEnd builtUnknown builtAsText builtAsTruth builtAsNumber builtIsAbsent builtReplaceValue ElementUse

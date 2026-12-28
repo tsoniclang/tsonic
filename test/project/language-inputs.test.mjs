@@ -158,6 +158,7 @@ function characters(accepted, cases) {
 }
 
 characters(true, {
+  numeric:'export function a():char{return char(65);}',
   literal:'export function a(): char { return char("😀"); }',
   loop:'export function a(text: string): uint32 {let n:uint32=0;for (const c of text) n+=c.code;return n;}',
   compare:'export function a(c: char, d: char): boolean {return c === d || c !== d || c < d || c > d || c <= d || c >= d;}',
@@ -192,7 +193,6 @@ characters(false, {
   math:'export function a(c:char):uint32{return c+1;}',
   coerced:'export function a(c:char):uint32{return c;}',
   cast:'export function a(c:char):uint32{return uint32(c);}',
-  numeric:'export function a():char{return char(65);}',
   empty:'export function a():char{return char("");}',
   two:'export function a():char{return char("ab");}',
   combined:'export function a():char{return char("e\\u0301");}',

@@ -1,3 +1,4 @@
+import { MachineTarget } from "../../core/operations/machine.js";
 import { UseEvidence } from "../places/chains.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -208,7 +209,7 @@ export class Handover {
         const target = row.target;
         const body = bodyOfTarget(target);
         const owner = body === null ? null : ownerOf(body);
-        const asked = is<Id<ExternalKey> | BuiltInTarget>(target);
+        const asked = is<Id<ExternalKey> | BuiltInTarget | MachineTarget>(target);
         for (let position: uint32 = 0; position < row.inputs.count; position += 1) {
             const value: Taken = ledger.body.rows.taken.at(ledger.body.rows.pool.at(row.inputs, position));
             if (!is<Id<Slot>>(value) || ledger.storage.bare(value) || (asked && !ledger.evidence.replaces(target, position))) continue;

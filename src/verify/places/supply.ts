@@ -1,3 +1,4 @@
+import { MachineTarget } from "../../core/operations/machine.js";
 import type { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { noMembers } from "../../base/identity/sets.js";
@@ -79,7 +80,7 @@ export function callLoans(ledger: mut<Ledger>, held: Lending, row: Call, loans: 
         const value = inputOf(ledger.body, row, promise.input);
         if (!is<Id<Slot>>(value)) continue;
         // An operation of the language lends the place itself, or a part of a list.
-        const exact = is<BuiltInTarget>(row.target);
+        const exact = is<BuiltInTarget | MachineTarget>(row.target);
         const support = provided(ledger, held, value, promise.source, new Handed(promise.access.read(), exact, null));
         join(ledger, loans, promise.result, support);
     }

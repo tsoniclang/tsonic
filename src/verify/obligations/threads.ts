@@ -1,3 +1,4 @@
+import { MachineTarget } from "../../core/operations/machine.js";
 import { inputOf } from "../effects/course.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
@@ -275,7 +276,7 @@ class Reader {
 
     call(this: mut<Reader>, records: Records, row: Call, site: Span): void {
         const target = row.target;
-        if (is<EvaluationTarget>(target)) return;
+        if (is<EvaluationTarget | MachineTarget>(target)) return;
         if (is<BuiltInTarget>(target)) {
             const element = target.operation.effect.elements.releases ? this.course.evidence.element(target.type) : null;
             if (element !== null) {

@@ -1,5 +1,6 @@
+import { CharCode, Code8, Code16, FromCode, MachineTarget, ScalarUnit } from "../../core/operations/machine.js";
 import { Id } from "../../base/identity/id.js";
-import { BuiltInTarget, Call } from "../../core/operations/call.js";
+import { BuiltInTarget, Call, type Target } from "../../core/operations/call.js";
 import { Bound, Find, through as inclusive } from "../../core/operations/compute.js";
 import { Choose } from "../../core/operations/control.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
@@ -8,7 +9,7 @@ import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { is, type mut } from "../../platform/core.js";
 import { type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import { kindAbsence, kindBoolean, kindEntry } from "../../types/domains/domains.js";
-import { builtFound, builtHas, builtInsert, builtLook } from "../../types/builtins/operations.js";
+import { builtCharacter, builtCharCode, builtCode8, builtCode16, builtFound, builtHas, builtInsert, builtLook } from "../../types/builtins/operations.js";
 import { ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { ResourceCall, TypedExpression } from "../../typing/rows/expressions.js";
@@ -90,6 +91,16 @@ function admit(frame: mut<Frame>, row: TypedExpression, call: ResourceCall, valu
     frame.emit(site, new Bound(index, limit, inclusive, true, false));
 }
 
+function targetOf(call: ResourceCall): Target {
+    const op = call.operation;
+    if (op.same(builtCharacter)) return new MachineTarget(new ScalarUnit(new FromCode()), call.type, null);
+    if (op.same(builtCharCode)) return new MachineTarget(new ScalarUnit(new CharCode()), call.type, null);
+    if (op.same(builtCode8)) return new MachineTarget(new ScalarUnit(new Code8()), call.type, null);
+    if (op.same(builtCode16)) return new MachineTarget(new ScalarUnit(new Code16()), call.type, null);
+    const last = call.input;
+    return new BuiltInTarget(op, call.type, last === null ? null : last.view, call.orders);
+}
+
 export function operate(frame: mut<Frame>, row: TypedExpression, call: ResourceCall, values: mut<List<Taken | null>>): SlotId | null {
     if (call.operation.same(builtHas)) return has(frame, row, values);
     if (call.operation.same(builtLook)) return look(frame, row, call.type, values);
@@ -98,8 +109,6 @@ export function operate(frame: mut<Frame>, row: TypedExpression, call: ResourceC
     if (run === null) return null;
     const mode = call.operation.effect.lends ? call.operation.inputs.at(0) : ownedPassing;
     const result = resultOfExpression(frame, row.type, mode);
-    const last = call.input;
-    const target = new BuiltInTarget(call.operation, call.type, last === null ? null : last.view, call.orders);
-    frame.emit(new Origin(row.node, roleWritten), new Call(result, target, run));
+    frame.emit(new Origin(row.node, roleWritten), new Call(result, targetOf(call), run));
     return result;
 }
