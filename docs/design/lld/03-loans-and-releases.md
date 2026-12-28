@@ -409,6 +409,17 @@ the filter or replace that cause. Exhaustion still terminates.
 A filter runs no language cleanup. Nested releases cannot overwrite
 the saved text. Part 5 handles uncaught errors.
 
+The CLR searches for a handler before unwinding finally blocks. When
+a checked cleanup can propagate a replacement, surround its entire
+try and finally with a local catch that immediately rethrows. This
+stops the search before it reaches an outer filter or the unhandled
+report. The original finally still runs once on every path. Only the
+surviving exception leaves the catch, with its original stack. The
+checked Propagate in the cleanup block supplies this fact, including
+inside selector branches. A nonthrowing cleanup needs no catch.
+A yield protected by such a catch uses the existing producer frame,
+since a CLR iterator cannot yield inside a try with a catch.
+
 Use a native `try` and filtered `catch` for an ordinary handler, and a
 `finally` for always-run cleanup that cannot redirect control. A user
 finalizer can replace a jump, return or error. For this case store the
