@@ -189,6 +189,13 @@ Follow the storage group in [Forms in C#](../lowering.md). Query
 `needs(group(selected.loans.nodes.slot(body, slot)))` from part 24 §3.
 Null selects array and count. Every owner of a group uses one layout.
 Pass a synchronous unretained read input by ReadOnlySpan over that layout.
+If the input projects a range for a managed slice consumer, carry the
+owner and bounds in Slice instead. A stack span cannot supply its owner.
+For an array actual use the selected array and its length. A counted
+array supplies its current range. Pass an existing slice directly.
+For example, in `describe(xs: string[]) { return listed(xs); }` where
+`listed` joins a Slice of strings, the read parameter keeps the backing
+for that call without copying elements or extending access rights.
 A visible item end or independent item copy uses the checked policy.
 Use the same element policy in all containers.
 Plain elements, including text, require no release operation.

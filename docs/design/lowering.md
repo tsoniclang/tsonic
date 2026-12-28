@@ -61,7 +61,7 @@ An ordinary program compiles without AllowUnsafeBlocks. The selected runtime, ge
 
 An assignment to an element never requires growth. Use the fixed-extent rule of [part 2 §5](lld/02-values.md#5-fixed-arrays) for T[N]. Use an array for a list whose group never changes length or requests extra capacity. An empty list can use `Array.Empty<T>()`. A growing list whose elements are only read or replaced by value can use `List<T>`. A group that grows and also lends an element, lends a range, projects a mutable struct field or needs a retained element uses a managed array and count. Never copy a list to simulate an alias.
 
-A read argument whose interval ends within the call takes `ReadOnlySpan<T>`. An element-only mutable argument takes `Span<T>`. Arrays and counted arrays expose both directly. `List<T>` cannot without a copy or CollectionsMarshal, which is forbidden. A call needing either span therefore rules out List for a growable actual. Pass a retained range as Memory or a typed owner and evaluated offsets. Keep direct list parameters for resize operations. Ref-like arguments cannot be stored in an async frame.
+A read argument whose interval ends within the call takes `ReadOnlySpan<T>` unless a managed range needs the backing owner under [part 2](lld/02-values.md). An element-only mutable argument takes `Span<T>`. Arrays and counted arrays expose both directly. `List<T>` cannot without a copy or CollectionsMarshal, which is forbidden. A call needing either span therefore rules out List for a growable actual. Pass a retained range as Memory or a typed owner and evaluated offsets. Keep direct list parameters for resize operations. Ref-like arguments cannot be stored in an async frame.
 
 
 
