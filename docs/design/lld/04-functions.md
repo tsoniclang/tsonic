@@ -238,30 +238,26 @@ Each function type of the output has a name in `tsonic_types.rs`:
 
 ### R2. Private call tables
 
-In `layout/deliveries` choose a single result convention for each closed
-callable type and for each requirement of a closed interface. Use the
-selected bodies, reached closure builds, selected callable constants
-and selected deliveries. Require at least one producer. A fallible
-producer rules out a plain result regardless of visitation order. A
-synchronous body contributes its verified effect, an external its checked
-call rule. Starting a task can fail. Creating a sequence does not step it.
-Keep `Result` for every type crossing the program boundary in either
-direction and every callback passed to a runtime builtin expecting it.
-An absent producer or unknown origin cannot prove a plain result.
+Use shared part 24 §2 `Selection.failures` once for this selection.
+Read `value(type)` for an arrow, `requirement(id)` for a method and
+`body(number)` for an ordinary entry, including a closure. Use the same
+body number for the routine, returns, direct calls, adapters, hook calls,
+program start, exports and manifest. Keep the verified execution and
+close contracts of delayed bodies. A Rust task adapter must start the
+task at its checked position and deliver a startup error there.
 
-In `layout/layout` keep this decision for the whole emission. Use it
-for the type, each adapter, and each indirect call. In `emit/types/arrow`
-and `interface`, `emit/adapters/plain`, `emit/operations/closure` and
-`call`, pass the same answer through `tree/item` and `tree/expression`
-to `printer/types`, `struct` and `code`. Use a plain result without
-`Ok` or an unwrap for an infallible table. In `emit/body` omit only the
-impossible invocation failure branch of a plain table. Keep the call at
-its checked position, all normal transfers, shortened input ends, release
-failures and later task and sequence effects. The shared verifier owns body
-effects. Do not narrow a body, direct call, export or manifest on the
-strength of a Rust table decision. Test mixed deliveries in either order,
-private and external types, captures, slots with different effects, task
-starts, and failure during release in `test/output/deliveries.test.mjs`.
+The call table and the individual call can differ. Use
+`operation(program, number, id)` at the call. A plain table needs
+neither an `Ok` nor an unwrap. A known plain operation on a mixed table
+still receives its table's result. A runtime pattern replacement accepts
+a fallible callback. Adapt a plain table there without changing any
+other use of the same function. Preserve independent shortening and
+release failures, handlers, control transfers and delayed execution.
+The Rust writer must not scan suppliers to infer a failure contract.
+
+Check the private chain through a function value, both orders of mixed
+deliveries, boundary values, captures, method slots, task starts and
+release failures in `test/output/deliveries.test.mjs`.
 
 ## 7. Interface values
 
