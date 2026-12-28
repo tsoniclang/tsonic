@@ -217,6 +217,7 @@ A finding of the frontend at a place in the settings has the path `tsonic.json` 
     export interface Target {
         name(): string;                                                 // "js"
         program(): string;                                              // "tsonic-js 0.3.0"
+        sourceEnding(): string;                                 // explicit source imports, e.g. ".js"
         ending(): string;                                               // of native files: ".mjs"
         input(content: owned<uint8[]>): InputBytes;                     // bytes for the frontend
         configure(this: mut<this>, own: mut<Fields>, plan: mut<Plan>): void;
@@ -339,7 +340,7 @@ The package of the command is the instance `project`. One round answers every op
 - The compiler asks again about nothing that is described, so this happens once.
 - `checkSource` follows, unless collecting has findings of its own. It is the only place that reports findings in sources.
 
-**The source of a request.** Give the frontend the selected native extension before its first round. Each `Use` carries the importing installation and folder. For an ordinary library name `source` is null. For an explicit native file `source` is the absolute checked file path inside that installation's source root and `specifier` is the canonical `./` path from that root. Resolve active files after [system selection](13-modules.md#7-collecting). Never ask the installed package resolver about a relative native file. Retain the original span for a missing file or failed description. Include source files in output collision checks.
+**The source of a request.** Give the frontend `Target.sourceEnding()` before its first round. Require the extension of imported files in the target language, `.js`, `.cs`, `.rs` or `.mojo`. Each `Use` carries the importing installation and folder. For an ordinary library name `source` is null. For an explicit native file `source` is the absolute checked file path inside that installation's source root and `specifier` is the canonical `./` path from that root. Resolve active files after [system selection](13-modules.md#7-collecting). Never ask the installed package resolver about a relative native file. Retain the original span for a missing file or failed description. Include source files in output collision checks.
 
 **The answer.** `Answer` has a function for each row of part 14, section 2: `module`, `item`, `type`, `member`, `refer`, `pass`, `omit`, one for each kind of fact, and for each row of the question `found(row, instance, module)` or `missing(row, reason)`. It passes them on to the frontend at once and keeps no copy of the description. The target never sees the project. Unless the target refuses the whole question, a row that gets no answer, or two, is a defect of the target.
 
