@@ -271,7 +271,6 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       links.ts                the links of the reader as calls of the backend
       manifest.ts             platform fields in the shared JSON format
       main.ts                 tsonic-rust: makes the target and runs the shared command
-      requests.ts             check the native declarations requested by the program under part 7 §11
       target.ts               the class that implements Target
     test/                     part 8, section 1
       architecture/

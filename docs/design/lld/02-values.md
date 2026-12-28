@@ -244,7 +244,19 @@ For a fixed suffix of individual scalar additions in the same block, each additi
 
 Read UTF-8 by scalar boundary. Use part 24, Tables of Unicode, for case and trim. Convert UTF-16 offsets by counting encoded units. Use strict decoding and `char::from_u32`. Apply part 0, Results, for all position and conversion cases.
 
-**`Position`** has the text and the offset in bytes. An offset is always at the beginning of a character. A position of an unequal text fails with the fault of the language. The comparison of two texts looks at the two addresses and counts first, and at the bytes only if these differ. `next`, `previous`, `after`, `code`, `find`, `findLast`, `offset16` and `at16` are functions of `runtime/text/position`. Retain both source claims even for two local searches of the same receiver. Check the sources and bounds order at the original operations.
+**`Position`** has the text and the offset in bytes. An offset is always at the beginning of a character. A position of an unequal text fails with the fault of the language. The comparison of two texts looks at the two addresses and counts first, and at the bytes only if these differ. `next`, `previous`, `after`, `code`, `find`, `findLast`, `offset16`, `at16`, `offset8` and `at8` are functions of `runtime/text/position`. Retain both source claims even for two local searches of the same receiver. Check the sources and bounds order at the original operations.
+
+In src/emit/values/text.ts select the two byte operations by their
+checked builtins. Keep the site of offset8. In runtime/text/position.rs
+reuse checked to require equal text and list::count to convert the
+stored byte number. For at8 use str::is_char_boundary, which accepts
+zero and the end and rejects interior bytes and offsets past the end.
+Only construct a position after that check. Neither conversion scans
+for an offset, builds a table or copies the bytes. The two functions
+are the six lines approved for the private representation. Update the
+exact file digest in test/architecture/native.test.mjs. Check the
+boundaries of `a😀b` and a position of another text in
+test/output/offsets.test.mjs.
 
 For R15 read shared part 24 §5 `textWalks(program, code)` once per
 body. A non-null `source(slot)` identifies an unchanged borrowed text

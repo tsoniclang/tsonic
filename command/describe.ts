@@ -223,7 +223,7 @@ class Sources {
         for (let i: uint32 = 0; i < question.uses.count; i += 1) {
             const use: borrow<Use> = question.uses[i];
             const index = this.find(use.folder, use.specifier);
-            if (index === null) answer.missing(i, "No Rust crate for " + use.specifier);
+            if (index === null) answer.missing(i, "No Rust file for module " + use.specifier);
             else answer.found(i, this.modules[index].instance, this.modules[index].module);
         }
     }
@@ -237,6 +237,8 @@ export function describe(reader: mut<Reader>, question: Question, answer: mut<An
     for (const name of question.members) reader.members.add(name);
     let sources = new Sources();
     for (const use of question.uses) {
+        // A package prefix can reach us when shared did not find the module.
+        if (use.specifier.replaceAll("::", "").contains(":")) continue;
         if (use.names.count === 0) sources.ask(use.folder, use.specifier, "");
         for (const name of use.names) sources.ask(use.folder, use.specifier, name);
     }
