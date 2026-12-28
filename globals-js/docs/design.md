@@ -311,7 +311,7 @@ operations. Do not split a host-backed class solely to share a declaration.
 
 Run `npm run check:native` with the shared compiler checkout beside this
 repository or set `TSONIC_ROOT` to that checkout. The repository check in
-`../../test/architecture/native-files.test.mjs` calls `checkNativeFiles` from
+`../test/architecture/native-files.test.mjs` calls `checkNativeFiles` from
 the compiler's `test/architecture/native-files.mjs` under LLD 12.
 It holds two literal lists covering the entire repository, including
 tests. Approved rows require the decision of all three core reviewers.

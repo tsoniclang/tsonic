@@ -7,15 +7,15 @@
     "repository": {
         "type": "git",
         "url": "git+https://github.com/tsoniclang/libs.git",
-        "directory": "standard/node"
+        "directory": "node-native"
     },
     "files": [
         "src",
         "tsonic.json"
     ],
     "scripts": {
-        "check:native": "node ../../test/architecture/native-files.test.mjs",
-        "prepublishOnly": "node ../../test/architecture/native-files.test.mjs --publish"
+        "check:native": "node ../test/architecture/native-files.test.mjs",
+        "prepublishOnly": "node ../test/architecture/native-files.test.mjs --publish"
     },
     "dependencies": {
         "@tsonic/globals-native": "0.3.0"

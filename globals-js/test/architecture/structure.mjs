@@ -8,7 +8,7 @@ import { checkRetention } from "./retention.mjs";
 
 const own = fileURLToPath(new URL("../../", import.meta.url));
 const root = process.argv[2] ?? own;
-const host = process.env.TSONIC_ROOT ?? join(own, "../../../tsonic");
+const host = process.env.TSONIC_ROOT ?? join(own, "../../tsonic");
 const ts = createRequire(join(host, "package.json"))("typescript");
 const text = file => readFileSync(join(root, file), "utf8");
 const files = folder => readdirSync(join(root, folder), { recursive: true, withFileTypes: true })
