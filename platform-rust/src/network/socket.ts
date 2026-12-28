@@ -6,15 +6,25 @@ import {
     getpeername, getsockname, shutdown, recvmsg, msghdr, iovec, MSG_TRUNC, sendto, send as sendFd, fcntl, sockaddr, sockaddr_storage,
     AF_UNSPEC, sa_family_t, SOCK_STREAM, SOCK_DGRAM, SOCK_NONBLOCK, SOCK_CLOEXEC,
     F_SETFD, FD_CLOEXEC, F_GETFL, F_SETFL, O_NONBLOCK, SO_NOSIGPIPE, SHUT_WR,
-    EAGAIN, EWOULDBLOCK, EINPROGRESS, EALREADY, SOL_SOCKET, SO_ERROR, MSG_NOSIGNAL
+    EAGAIN, EWOULDBLOCK, EINPROGRESS, EALREADY, SOL_SOCKET, SO_SNDBUF, SO_RCVBUF, SO_ERROR, MSG_NOSIGNAL
 } from "libc";
 import { Endpoint, Lease } from "../io";
 import { linux } from "../system/host";
-import { Address, Packet } from "./types";
+import { Address, Packet, Option } from "./types";
 import { nativeAddress, addressFrom, domain, storageSize } from "./layout";
-import { readOption, integerOption } from "./options";
+import { readOption, integerOption, applyOption } from "./options";
 
-export { setOption, bufferSize } from "./options";
+export function bufferSize(port: Endpoint, sending: boolean): uint32 {
+    const lease = port.acquire();
+    const size = readOption(lease.descriptor(), sending ? SO_SNDBUF : SO_RCVBUF);
+    if (size < 0) throw new Error("EOVERFLOW: Negative socket buffer size");
+    return uint32(size);
+}
+
+export function setOption(port: Endpoint, request: Option): void {
+    const lease = port.acquire();
+    applyOption(lease.descriptor(), request);
+}
 
 // The descriptor comes exclusively from successful socket or accept here.
 function publish(fd: int32): Endpoint {
