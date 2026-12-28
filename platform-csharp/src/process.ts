@@ -18,3 +18,11 @@ export function executablePath(): string {
 export function changeDirectory(path: string): void {
     Directory.SetCurrentDirectory(path);
 }
+
+export function abortProgram(): never {
+    Environment.FailFast("Program aborted");
+}
+
+export function finishProgram(code: int32): never {
+    Environment.Exit(code);
+}
