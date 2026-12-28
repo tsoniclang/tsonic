@@ -1,4 +1,0 @@
-src/printer/native.ts	"unsafe { /* Static policy addresses live for the program. */ " + statement + "; }";
-src/printer/publication.ts	output.calls.add("        unsafe {");
-src/printer/publication.ts	this.pins.add(`        fixed (${slot.scalar.keyword}* p${i} = a${i})`);
-src/printer/publication.ts	this.pins.add(`        fixed (${slot.type.keyword}* p${i} = &a${i})`);

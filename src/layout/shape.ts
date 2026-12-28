@@ -161,7 +161,7 @@ export function handleValue(shapes: Shapes, id: TypeId): Type | null {
     if (item === null || (item.storage() && !backedElement(program, arg, item)) || item.view || item.keyword === "void" || is<Cleanup>(program.cleanup(arg))) return null;
     const owner = shapes.owners.get(program.site(row.origin).module.position);
     if (owner === null) return null;
-    const storage = count === null ? "" : wide(shapes, id) ? ", nint" : `, V${count}<${item.keyword}>`;
+    const storage = count === null ? "" : wide(shapes, id) ? `, ${item.keyword}[]` : `, V${count}<${item.keyword}>`;
     let result = new Type(`${owner}.${className(row.name)}<${item.keyword}${storage}>`);
     result.retained = wide(shapes, id);
     result.smallElement = item.small();
@@ -264,6 +264,7 @@ export function sequenceStorage(shapes: Shapes, type: TypeId, backing: boolean):
     result.retainedElement = part.storage();
     result.block = !view;
     result.view = view;
+    result.viewItem = part.keyword;
     result.smallElement = part.small() || part.smallElement;
     return result;
 }

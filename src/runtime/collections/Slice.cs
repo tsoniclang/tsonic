@@ -23,6 +23,8 @@ internal readonly struct Slice<T> where T : struct
     internal Slice(T[]? data, uint count) => range = data.AsMemory(0, (int)count);
     private Slice(Memory<T> values) => range = values;
 
+    public static implicit operator Span<T>(Slice<T> slice) => slice.range.Span;
+    public static implicit operator ReadOnlySpan<T>(Slice<T> slice) => slice.range.Span;
     internal Span<T> Span() => range.Span;
     internal ReadOnlySpan<T> ReadOnlySpan() => range.Span;
     internal Memory<T> Range() => range;
@@ -60,5 +62,56 @@ internal readonly struct Slice<T> where T : struct
         T saved = a;
         a = b;
         b = saved;
+    }
+}
+
+// Call-only views can refer to a CLR caller's stack. The checks below
+// preserve the source error and site before using the CLR range.
+internal static class BorrowedRange
+{
+    internal static uint Count<T>(this ReadOnlySpan<T> value) => (uint)value.Length;
+    internal static uint Count<T>(this Span<T> value) => (uint)value.Length;
+    internal static ref readonly T Element<T>(this ReadOnlySpan<T> value, uint index) => ref value[(int)index];
+    internal static ref T Element<T>(this Span<T> value, uint index) => ref value[(int)index];
+    internal static ReadOnlySpan<T> ReadOnlySpan<T>(this ReadOnlySpan<T> value) => value;
+    internal static ReadOnlySpan<T> ReadOnlySpan<T>(this Span<T> value) => value;
+    internal static Span<T> Span<T>(this Span<T> value) => value;
+    internal static Span<T> Part<T>(this Span<T> value) => value;
+    internal static ReadOnlySpan<T> Part<T>(this ReadOnlySpan<T> value) => value;
+    internal static Span<T> Window<T>(this Span<T> value, uint first) => value[(int)first..];
+    internal static ReadOnlySpan<T> Window<T>(this ReadOnlySpan<T> value, uint first) => value[(int)first..];
+    internal static Span<T> Window<T>(this Span<T> value, uint first, uint end) => value[(int)first..(int)end];
+    internal static ReadOnlySpan<T> Window<T>(this ReadOnlySpan<T> value, uint first, uint end) => value[(int)first..(int)end];
+
+    private static Range Checked(uint first, uint end, uint count, uint site)
+    {
+        if (end < first) throw Fault.At(site, Messages.Order);
+        Bounds.Through(end, count, site);
+        return (int)first..(int)end;
+    }
+
+    internal static Span<T> Part<T>(this Span<T> value, uint first, uint end, uint site) =>
+        value[Checked(first, end, (uint)value.Length, site)];
+
+    internal static ReadOnlySpan<T> Part<T>(this ReadOnlySpan<T> value, uint first, uint end, uint site) =>
+        value[Checked(first, end, (uint)value.Length, site)];
+
+    internal static Span<T> Part<T>(this Span<T> value, uint first, uint site)
+    {
+        Bounds.Through(first, (uint)value.Length, site);
+        return value[(int)first..];
+    }
+
+    internal static ReadOnlySpan<T> Part<T>(this ReadOnlySpan<T> value, uint first, uint site)
+    {
+        Bounds.Through(first, (uint)value.Length, site);
+        return value[(int)first..];
+    }
+
+    internal static void Exchange<T>(this Span<T> value, uint first, uint second, uint site)
+    {
+        Bounds.Below(first, (uint)value.Length, site);
+        Bounds.Below(second, (uint)value.Length, site);
+        (value[(int)first], value[(int)second]) = (value[(int)second], value[(int)first]);
     }
 }

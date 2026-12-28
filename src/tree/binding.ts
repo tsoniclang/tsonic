@@ -11,6 +11,7 @@ export class Transport implements ImplicitlyCopyable {
     readonly armIndex: uint32;
     mode: string;
     byReference: boolean;
+    kept: boolean;
     native: string;
     spelling: string;
     conversion: string;
@@ -30,6 +31,7 @@ export class Transport implements ImplicitlyCopyable {
         this.spelling = native;
         this.mode = "";
         this.byReference = false;
+        this.kept = false;
         this.conversion = "";
         this.extent = null;
         this.callback = null;

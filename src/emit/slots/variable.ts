@@ -21,6 +21,7 @@ export function variable(slot: Slot, type: Type, origins: ResultBinding, receive
 export function parameter(type: Type, access: PassingMode, scope: uint32, bits: boolean): Variable {
     if (type.union && access.read()) return new Variable(new Type("UnionLoan"), "", scope);
     let slot = type;
+    slot.writableView = type.view && access.mutable();
     slot.borrowed = access.read() && type.keyword === "Binding";
     const value = type.view || slot.borrowed || (access.read() && bits);
     return new Variable(slot, value ? "" : mode(access), scope);

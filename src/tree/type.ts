@@ -11,6 +11,8 @@ export class Type implements ImplicitlyCopyable {
     inlineStorage: string;
     emptyArray: boolean;
     view: boolean;
+    writableView: boolean;
+    viewItem: string;
     borrowed: boolean;
     elementHandle: string;
     policy: uint32 | null;
@@ -48,6 +50,8 @@ export class Type implements ImplicitlyCopyable {
         this.inlineStorage = "";
         this.emptyArray = false;
         this.view = false;
+        this.writableView = false;
+        this.viewItem = "";
         this.borrowed = false;
         this.textElement = false;
         this.elementHandle = "";

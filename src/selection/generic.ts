@@ -66,7 +66,7 @@ export function arrayArguments(shapes: Shapes, row: External, element: TypeId | 
         const type = i === sig.inputs.count ? sig.result : program.input(program.at(sig.inputs, i)).type;
         if (!program.types.kind(type).same(kindArray) || (element !== null && element.same(type))) continue;
         const array = sequenceType(shapes, type);
-        if (array !== null) args.types.add(array.inlineStorage.isEmpty ? "(nint, uint)" : array.inlineStorage);
+        if (array !== null) args.types.add(array.inlineStorage.isEmpty ? `global::System.Memory<${array.viewItem}>` : array.inlineStorage);
     }
 }
 
@@ -77,7 +77,7 @@ export function range(program: Program, layout: mut<Layout>, id: TypeId): Transp
     const type = layout.select(program, id);
     if (item === null || type === null) return null;
     if (!type.inlineStorage.isEmpty) return inlineArray(type, item);
-    let result = new Transport(type, item, 0, "(nint, uint)");
+    let result = new Transport(type, item, 0, `global::System.Memory<${item.keyword}>`);
     result.conversion = "Range";
     return result;
 }
@@ -104,8 +104,8 @@ export function bufferResult(program: Program, layout: mut<Layout>, id: TypeId):
     const block = layout.select(program, id);
     if (scalar === null || block === null || block.policy !== null) return null;
     if (!block.inlineStorage.isEmpty) return inlineArray(block, scalar);
-    let result = new Transport(block, scalar, 0, "(nint, uint)");
-    result.conversion = scalar.storage() ? "AdoptZeroed" : "Adopt";
+    let result = new Transport(block, scalar, 0, scalar.keyword + "[]");
+    result.conversion = "Adopt";
     if (kind.same(kindArray)) {
         const count = program.types.size(program.types.extent(id));
         if (count === null) return null;

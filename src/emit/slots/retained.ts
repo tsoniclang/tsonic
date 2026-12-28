@@ -1,8 +1,11 @@
+import { Refusal } from "@program/targets/refusal";
+import type { Publication } from "../../tree/publication.js";
+import { Type } from "../../tree/type.js";
 import { Graph } from "@base/order/graph";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { Tree, Dispatch } from "../../tree/tree.js";
 import type { Routine } from "../../tree/routine.js";
-import { type Expression, type Operand, Environment, Invoke, Reference, View, Widening } from "../../tree/expression.js";
+import { type Expression, type Operand, CollectionCall, Environment, Invoke, Reference, View, Widening } from "../../tree/expression.js";
 import { Assign, Return, type Statement } from "../../tree/statement.js";
 
 // These edges select storage, never permissions. The checked operations
@@ -15,12 +18,16 @@ class Nodes {
     readonly starts: uint32[];
     readonly inputs: Map<string, uint32[]>;
     readonly aliases: Set<uint32>;
+    readonly results: Map<string, uint32>;
+    ranges: Graph;
+    spans: Uint32Vector;
     edges: Graph;
     held: Uint32Vector;
 
     constructor(tree: Tree) {
         let starts: uint32[] = [];
         let inputs = new Map<string, uint32[]>();
+        let results = new Map<string, uint32>();
         let aliases = new Set<uint32>();
         let next: uint32 = 0;
         for (const row of tree.methods) {
@@ -32,6 +39,10 @@ class Nodes {
             }
             inputs.set(`F${row.method}`, move(args));
             next += row.slots.count;
+            if (row.result.view) {
+                results.set(`F${row.method}`, next);
+                next += 1;
+            }
         }
         for (const table of tree.dispatches) {
             let args: uint32[] = [];
@@ -40,11 +51,19 @@ class Nodes {
                 args.add(next);
                 next += 1;
             }
-            inputs.set(key(table.id, table.slot), move(args));
+            const name = key(table.id, table.slot);
+            inputs.set(name, move(args));
+            if (table.result.view) {
+                results.set(name, next);
+                next += 1;
+            }
         }
         this.aliases = move(aliases);
         this.starts = move(starts);
         this.inputs = move(inputs);
+        this.results = move(results);
+        this.ranges = new Graph(next);
+        this.spans = zeros(next);
         this.edges = new Graph(next);
         this.held = zeros(next);
     }
@@ -55,8 +74,15 @@ class Nodes {
         for (const target of table.targets) {
             const actuals = this.inputs.get(`F${target}`);
             if (actuals === null) throw new Error("Missing implementation nodes");
+            const result = this.results.get(`F${target}`);
+            const output = this.results.get(key(table.id, table.slot));
+            if (result !== null && output !== null) this.ranges.connect(result, output);
             const offset: uint32 = table.slot === null ? 0 : 1;
             for (let i: uint32 = 0; i < formals.count; i += 1) {
+                if (table.inputs[i].type.view) {
+                    this.ranges.connect(formals[i], actuals[i + offset]);
+                    this.ranges.connect(actuals[i + offset], formals[i]);
+                }
                 this.edges.connect(formals[i], actuals[i + offset]);
                 this.edges.connect(actuals[i + offset], formals[i]);
             }
@@ -69,15 +95,21 @@ class Nodes {
         if (parameter !== null && this.aliases.has(parameter)) this.edges.connect(parameter, base + value.slot);
     }
 
-    call(this: mut<Nodes>, base: uint32, invoke: Invoke): void {
+    call(this: mut<Nodes>, base: uint32, invoke: Invoke, target: Reference | null): void {
         const name = invoke.direct ? `F${invoke.method}` : key(invoke.method, invoke.slot);
+        const result = this.results.get(name);
+        if (!invoke.native && result !== null && target !== null) this.ranges.connect(result, base + target.slot);
         for (let i: uint32 = 0; i < invoke.arguments.count; i += 1) {
             let parameter: uint32 | null = null;
             if (!invoke.native) {
                 const args = this.inputs.get(name);
                 if (args !== null) parameter = args[i];
             }
-            this.argument(base, invoke.arguments[i], parameter);
+            const value: borrow<Operand> = invoke.arguments[i];
+            if (parameter !== null && is<Reference>(value) && !value.constant && value.fields.count === 0) {
+                this.ranges.connect(base + value.slot, parameter);
+            }
+            this.argument(base, value, parameter);
         }
     }
 
@@ -87,7 +119,9 @@ class Nodes {
             if (row.outcome !== null && row.immediate === null && row.slots[input].mode !== "") this.held.replace(base + input, 1);
         }
         for (const slot of row.nativeSlots) if (row.slots[slot].mode !== "") this.held.replace(base + slot, 1);
+        const output = this.results.get(`F${row.method}`);
         for (const item of row.statements) {
+            if (is<Return>(item) && output !== null && item.slot !== null) this.ranges.connect(base + item.slot, output);
             if (is<Return>(item) && (row.outcome ?? row.result).address && item.slot !== null) this.held.replace(base + item.slot, 1);
             if (!is<Assign>(item)) continue;
             const target: borrow<Reference | null> = item.target;
@@ -95,18 +129,51 @@ class Nodes {
             if (is<Environment>(value)) {
                 for (const cap of value.captures) if (cap.loan) this.held.replace(base + cap.source, 1);
             } else if (is<View>(value) && !value.own && !value.type.view) this.held.replace(base + value.source, 1);
-            else if (is<Invoke>(value)) this.call(base, value);
+            else if (is<Invoke>(value)) this.call(base, value, target);
+            else if (is<CollectionCall>(value) && value.slot !== null && target !== null && row.slots[target.slot].type.view) {
+                this.ranges.connect(base + value.slot, base + target.slot);
+            }
             else if (is<Reference>(value) && !value.constant) {
                 this.argument(base, value, null);
+                if (target !== null && value.fields.count === 0 && row.slots[target.slot].type.view) {
+                    this.ranges.connect(base + value.slot, base + target.slot);
+                }
                 if (target !== null && target.address) this.held.replace(base + value.slot, 1);
                 if (target !== null && item.bind) this.edges.connect(base + target.slot, base + value.slot);
             } else if (is<Widening>(value)) this.argument(base, value.source, null);
         }
     }
 
-    install(row: mut<Routine>, at: uint32): void {
+    exportInputs(this: mut<Nodes>, rows: mut<Publication[]>): void {
+        for (let i: uint32 = 0; i < rows.count; i += 1) {
+            let row: mut<Publication> = rows[i];
+            const args = this.inputs.get(`F${row.id}`);
+            if (args === null) throw new Error("Missing public method");
+            for (let j: uint32 = 0; j < row.inputs.count; j += 1) {
+                const node = args[j];
+                if (row.inputs[j].mode === "span") this.spans.replace(node, 1);
+                if (this.aliases.has(node) && this.held.at(node) !== 0) row.inputs[j].kept = true;
+            }
+        }
+        this.ranges.spread(this.spans);
+    }
+
+    result(name: string, type: Type): Type {
+        const node = this.results.get(name);
+        return node !== null && this.spans.at(node) !== 0 ? stackView(type) : type;
+    }
+
+    install(row: mut<Routine>, at: uint32): Refusal | null {
         const base = this.starts[at];
+        if (row.result.view) row.result = this.result(`F${row.method}`, row.result);
         for (let i: uint32 = 0; i < row.slots.count; i += 1) {
+            if (row.slots[i].type.view && this.spans.at(base + i) !== 0) {
+                if (row.nativeSlots.has(i) || row.slots[i].captured || this.held.at(base + i) !== 0) {
+                    return new Refusal("CSHARP_EXPORT", "A caller's span would enter managed storage. Supply a managed backing for this slice.", null);
+                }
+                const view = stackView(row.slots[i].type);
+                row.slots[i].type = view;
+            }
             if (this.held.at(base + i) === 0) continue;
             row.kept.add(i);
             if (row.directPlaces.has(i)) {
@@ -125,24 +192,46 @@ class Nodes {
                 if (this.held.at(args[n]) !== 0 && this.aliases.has(args[n])) invoke.modes[n] = "loan";
             }
         }
+        return null;
     }
 }
 
-export function retained(tree: mut<Tree>): void {
+function stackView(type: Type): Type {
+    const kind = type.writableView ? "Span" : "ReadOnlySpan";
+    let result = new Type(`global::System.${kind}<${type.viewItem}>`);
+    result.view = true;
+    result.viewItem = type.viewItem;
+    result.writableView = type.writableView;
+    return result;
+}
+
+export function retained(tree: mut<Tree>, exports: mut<Publication[]>): Refusal | null {
     let nodes = new Nodes(tree);
     for (const table of tree.dispatches) nodes.join(table);
     for (let i: uint32 = 0; i < tree.methods.count; i += 1) nodes.record(tree.methods[i], i);
     nodes.edges.spread(nodes.held);
-    for (let i: uint32 = 0; i < tree.methods.count; i += 1) nodes.install(tree.methods[i], i);
+    nodes.exportInputs(exports);
+    for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
+        const issue = nodes.install(tree.methods[i], i);
+        if (issue !== null) return issue;
+    }
     for (let i: uint32 = 0; i < tree.dispatches.count; i += 1) {
         let table: mut<Dispatch> = tree.dispatches[i];
         const inputs = nodes.inputs.get(key(table.id, table.slot));
         if (inputs === null) throw new Error("Missing dispatch arguments");
         for (let j: uint32 = 0; j < inputs.count; j += 1) if (nodes.held.at(inputs[j]) !== 0) table.kept.add(j);
+        for (let j: uint32 = 0; j < inputs.count; j += 1) {
+            if (table.inputs[j].type.view && nodes.spans.at(inputs[j]) !== 0) {
+                const view = stackView(table.inputs[j].type);
+                table.inputs[j].type = view;
+            }
+        }
+        if (table.result.view) table.result = nodes.result(key(table.id, table.slot), table.result);
         if (table.slot === null) continue;
         for (const target of table.targets) {
             const args = nodes.inputs.get(`F${target}`);
             if (args !== null && nodes.held.at(args[0]) !== 0) table.receiversKept.add(target);
         }
     }
+    return null;
 }

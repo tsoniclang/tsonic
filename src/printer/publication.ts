@@ -23,7 +23,6 @@ class Arguments {
     writes: string[];
     leases: string[];
     locals: string[];
-    pins: string[];
     waits: boolean;
     constructor() {
         this.inputs = [];
@@ -35,7 +34,6 @@ class Arguments {
         this.writes = [];
         this.leases = [];
         this.locals = [];
-        this.pins = [];
         this.waits = false;
     }
 
@@ -49,13 +47,13 @@ class Arguments {
         if (slot.handleId !== null) {
             if (waits && slot.mode !== "") this.waits = true;
             this.leases.add(`        using var lease${i} = a${i}.Encoded_Cell.Acquire(${slot.mode !== "in "});`);
-            this.args.add(slot.mode === "" ? `lease${i}.Take()` : `${slot.mode}lease${i}.Value`);
+            const place = slot.kept ? `Loan.Of(() => ref lease${i}.Value)` : `${slot.mode}lease${i}.Value`;
+            this.args.add(slot.mode === "" ? `lease${i}.Take()` : place);
             if (mutable && slot.type.indirect) this.writes.add(`            a${i} = ${slot.native}.Encoded_Receive(lease${i}.Take());`);
             return;
         }
         if (slot.mode === "span") {
-            this.pins.add(`        fixed (${slot.scalar.keyword}* p${i} = a${i})`);
-            this.args.add(`new ${slot.type.keyword}(p${i}, (uint)a${i}.Length)`);
+            this.args.add(`a${i}`);
             return;
         }
         if (slot.mode === "writeSlice" || slot.mode === "readSlice") {
@@ -72,26 +70,25 @@ class Arguments {
             this.conversions.add(`            if (a${i} >= ${width}U) throw new global::System.ArgumentOutOfRangeException("${parameter}");`);
         }
         if (waits && slot.conversion === "LentDelegate") this.waits = true;
-        const stable = waits && slot.mode !== "";
-        if (!stable && !slot.type.storage() && slot.armIndex === 0 && slot.type.keyword !== "BFloat" && !slot.conversion.startsWith("Projection")) {
-            if (mutable) {
-                this.pins.add(`        fixed (${slot.type.keyword}* p${i} = &a${i})`);
-                this.args.add(`ref *p${i}`);
-            } else this.args.add(`${slot.mode}a${i}`);
+        if (slot.mode === "ref " && slot.native === slot.type.keyword && slot.conversion.isEmpty) {
+            this.args.add(`ref a${i}`);
             return;
         }
         const type = slot.type.keyword;
-        const name = stable ? `t${i}.Data<${type}>()` : `t${i}`;
-        if (stable) {
-            this.waits = true;
-            this.locals.add(`        Owner t${i} = Owner.Create<${type}>();`);
-            this.ends.add(`            t${i}.End();`);
-        } else this.locals.add(`        ${type} t${i} = default;`);
+        if (!slot.kept && slot.native === type && slot.armIndex === 0 && slot.conversion.isEmpty) {
+            this.args.add(`${slot.mode}a${i}`);
+            return;
+        }
+        if (waits && slot.mode !== "") this.waits = true;
+        const name = slot.kept ? `t${i}.Value` : `t${i}`;
+        if (slot.kept) this.locals.add(`        var t${i} = new Cell<${type}>(default!);`);
+        else this.locals.add(`        ${type} t${i} = default!;`);
         const source = slot.conversion === "LentDelegate" ? `Binding.Lend(a${i})` : returned(slot, `a${i}`);
         this.conversions.add(`            ${name} = ${source};`);
         if (slot.type.storage()) this.ends.add(`            ${name}.End();`);
         if (mutable) this.writes.add(`            a${i} = ${converted(slot, name)};`);
-        if (slot.type.union && slot.mode === "in ") this.args.add(`UnionLoan.Of(${name}.Tag, in ${name}.Data)`);
+        if (slot.type.union && slot.mode === "in ") this.args.add(`UnionLoan.From(Loan.Snapshot(${name}))`);
+        else if (slot.kept) this.args.add(`Loan.Of(t${i})`);
         else if (slot.type.storage() && slot.mode === "" && slot.conversion !== "LentDelegate") this.args.add(`${name}.Take()`);
         else this.args.add(`${slot.mode}${name}`);
     }
@@ -122,12 +119,6 @@ function method(output: mut<Output>, row: Publication, hosted: boolean, notice: 
     if (hosted) output.calls.add("        Loop.Current.CheckContext();");
     for (const lease of plan.leases) output.calls.add(lease);
     for (const local of plan.locals) output.calls.add(local);
-    if (plan.pins.count !== 0) {
-        output.calls.add("        // Borrowed locations stay pinned through the synchronous call and writeback.");
-        output.calls.add("        unsafe {");
-    }
-    for (const pin of plan.pins) output.calls.add(pin);
-    if (plan.pins.count !== 0) output.calls.add("        {");
     if (plan.ends.count !== 0) output.calls.add("        try {");
     for (const convert of plan.conversions) output.calls.add(convert);
     if (plan.writes.count !== 0) output.calls.add("            try {");
@@ -156,7 +147,6 @@ function method(output: mut<Output>, row: Publication, hosted: boolean, notice: 
         for (let i = plan.ends.count; i !== 0; i -= 1) output.calls.add(plan.ends[i - 1]);
         output.calls.add("        }");
     }
-    if (plan.pins.count !== 0) output.calls.add("        } }");
     output.calls.add("    }");
 }
 

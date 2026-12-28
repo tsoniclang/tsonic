@@ -15,7 +15,7 @@ function decode(text) {
 }
 
 // Templates contain C# inside quoted strings. Inspect their literal text too.
-// Keep the exact old source lines until their producing mechanisms disappear.
+// Recognize only the signed scalar stub at its own emission site.
 function template(path, rows) {
     const lines = readFileSync(path, "utf8").split(/\r?\n/);
     for (const [i,line] of lines.entries()) {
@@ -55,11 +55,6 @@ export function inspectManaged(file, source) {
     if (!hit) return;
     const line = text.slice(0,hit.index).split("\n").length;
     throw new Error(file + ":" + line + " forbidden in managed C# " + hit[0]);
-}
-
-const inventory = new URL("./remaining.tsv", import.meta.url);
-export function previous() {
-    return readFileSync(inventory, "utf8").split("\n").filter(Boolean);
 }
 
 // Only the separate C entry file can contain the approved attribute.

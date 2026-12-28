@@ -10,7 +10,7 @@ export class Routine {
     element: uint32 | null;
     elementBinding: boolean;
     readonly method: uint32;
-    readonly result: Type;
+    result: Type;
     outcome: Type | null;
     iterator: boolean;
     asyncIterator: boolean;
@@ -80,7 +80,7 @@ export class Routine {
 }
 
 export class Variable implements ImplicitlyCopyable {
-    readonly type: Type;
+    type: Type;
     readonly mode: string;
     captured: boolean;
     readonly scope: uint32;

@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { inspectManaged, inspectOutput, previous, remaining } from "./managed.mjs";
+import { inspectManaged, inspectOutput, remaining } from "./managed.mjs";
 
-test("the remaining native access sites are exactly the recorded sites", () => {
-    assert.deepEqual(remaining(), previous());
+test("the ordinary printer and runtime have no native access sites", () => {
+    assert.deepEqual(remaining(), []);
 });
 
 test("ordinary output rejects raw C# and library access even when the compiler allows it", () => {

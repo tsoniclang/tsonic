@@ -57,9 +57,11 @@ export function maybe(value: owned<Error | null>): Error | null { return move(va
 });
 
 test("spans borrow scalar data and converted slices write back before release", () => {
-    const cwd = library(["first","write","replaceWord"], `
-export function first(xs: Slice<int32>): int32 { return xs[0]; }
+    const cwd = library(["first","write","replaceWord","add"], `
+function head(xs: Slice<int32>): int32 { return xs[0]; }
+export function first(xs: Slice<int32>): int32 { return head(xs); }
 export function write(xs: mut<Slice<int32>>): void { xs[0] = 19; }
+export function add(n:mut<int32>):void { n+=1; }
 export function replaceWord(xs: mut<Slice<string>>): void { xs[0] = "after"; }`);
     run(cwd,`class Probe {
     static void Main() {
@@ -67,6 +69,8 @@ export function replaceWord(xs: mut<Slice<string>>): void { xs[0] = "after"; }`)
         if (Api.first(xs[1..]) != 13) throw new Exception("read");
         Api.write(xs);
         if (xs[0] != 19) throw new Exception("write");
+        Api.add(ref xs[0]);
+        if (xs[0] != 20) throw new Exception("ref");
         string[] words = ["before", "kept"];
         Api.replaceWord(words);
         if (words[0] != "after" || words[1] != "kept") throw new Exception("convert");

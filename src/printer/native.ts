@@ -48,7 +48,7 @@ export function returned(output: Transport, call: string): string {
     if (output.type.keyword === "BFloat") return `SmallFloat.ToBFloat((double)${call})`;
     if (output.conversion === "Descriptor") return call;
     if (output.conversion === "Range") return `${typeName(output.type)}.Restore(${call})`;
-    if (output.conversion === "Adopt" || output.conversion === "AdoptZeroed") {
+    if (output.conversion === "Adopt") {
         const count = output.extent;
         const extent = count === null ? "" : `, ${count}U`;
         return `${typeName(output.type)}.${output.conversion}(${call}${extent})`;
@@ -224,7 +224,7 @@ export function adapter(lines: mut<string[]>, row: Adapter): void {
         before.add(`receiver = ${inputs[0]};`);
         before.add("loaded = true;");
         inputs[0] = "receiver";
-        cleanup.add("if (loaded) a0.Set(Managed.Wrap(receiver));");
+        cleanup.add("if (loaded) a0 = Managed.Wrap(receiver);");
     }
     if (!row.impossible) additional(row, inputs);
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
@@ -239,9 +239,7 @@ export function adapter(lines: mut<string[]>, row: Adapter): void {
         row.access === "write" ? `${row.name} = ${inputs[0]}` : row.name;
     const expression = row.impossible ? "throw new global::System.Diagnostics.UnreachableException()" : row.outputs.count === 0 ? callResult(row, call) : collect(row, call, before);
     const statement = row.impossible || result === "void" ? expression : "return " + expression;
-    // Only the invocation takes the addresses of static policy functions.
-    const action = row.elementPolicy.isEmpty || row.impossible ? statement + ";" :
-        "unsafe { /* Static policy addresses live for the program. */ " + statement + "; }";
+    const action = statement + ";";
     lines.add(`    private static ${result} N${row.id}(${signature.join(", ")})`);
     lines.add("    {");
     writebacks(lines, row, cleanup);
@@ -297,7 +295,7 @@ function additional(row: Adapter, inputs: mut<string[]>): void {
     }
     for (const number of row.values) inputs.add(`${number}U`);
     if (!row.elementPolicy.isEmpty) {
-        inputs.add(`&StoredItems<${row.elementPolicy}>.Copy`);
-        inputs.add(`&StoredItems<${row.elementPolicy}>.End`);
+        inputs.add(`StoredItems<${row.elementPolicy}>.Copy`);
+        inputs.add(`StoredItems<${row.elementPolicy}>.End`);
     }
 }

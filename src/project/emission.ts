@@ -1,3 +1,4 @@
+import { retained } from "../emit/slots/retained.js";
 import { nativeSymbols } from "../printer/symbol.js";
 import { Notices } from "../printer/attribute.js";
 import type { Tree } from "../tree/tree.js";
@@ -87,7 +88,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     const table = prepareShapes(program, selected, options.names.owners);
     const shapes = new Shapes(program, table, selected, options.names.owners);
     const space = "Tsonic.Exports." + (options.identity.isEmpty ? "Unnamed" : "Package" + encoded(options.identity));
-    const exports: Publication[] | Refusal = selection.main === null && !options.internalOnly ? publications(shapes, selected.entries, space) : [];
+    let exports: Publication[] | Refusal = selection.main === null && !options.internalOnly ? publications(shapes, selected.entries, space) : [];
     if (is<Refusal>(exports)) return refused(exports);
     let layout = new Layout(shapes, options.test, options.sourceRoot);
     const adapters = buildAdapters(program, layout, options.names, links);
@@ -100,6 +101,8 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     const missing = emitModule(program, selected, layout, tree);
     if (missing !== null) return refused(missing);
     if (types.count !== layout.structs.count) return refused(internal("late aggregate layout", null));
+    const invalid = retained(tree, exports);
+    if (invalid !== null) return refused(invalid);
     const issue = applyAttributes(program, options, layout, tree, types);
     if (issue !== null) return refused(issue);
     let used = new Runtime();
