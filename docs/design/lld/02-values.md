@@ -9,6 +9,7 @@ Numbers with an id such as J1 are in the [measurements](https://github.com/tsoni
 | File | Owns | Excludes |
 | --- | --- | --- |
 | layout/layout | `Layout`, which holds the answers of the files above | |
+| layout/classes | closed native constructor and method bindings, compatible interface slots ([lowering §§1–4](../lowering.md#1-private-classes)) | selection of instances and deliveries |
 | layout/model/shape | the JavaScript form of a closed type, and whether two forms can be told apart by `typeof` | |
 | layout/model/union | which unions carry a tag, the tag of each arm | tests as code |
 | layout/model/memory | how many bytes a value takes in shared memory, and which types fit there | code |
