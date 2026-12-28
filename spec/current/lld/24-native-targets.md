@@ -121,8 +121,12 @@ For selection, `Callers` and the checked control view, `releasedElement` in `pro
 **Code that is not known counts as reaching everything.** This is
 
 - a call and the release of a value of a function type or of an interface, if a library or an outside caller can give one to the program (below),
-- the release of a `Task`, a `Sequence`, an `AsyncSequence` or a class of a library, and `await`, `for…of` and `for await` of one, because they run a body,
+- the release of a `Task`, a `Sequence`, an `AsyncSequence` or an opaque library value without a checked native identity, and `await`, `for…of` and `for await` of one, because they run a body,
 - a call of an external function with an input that contains a function or an interface value. The library can call it, now or later, with what it got from this call.
+
+**Native release.** A native destructor cannot name a program body directly. It can call or release program code handed to the platform. For `startsTask`, connect the release of every checked native class to one common set of possible callbacks and retained releases. Keep its ordinary hook and field dependencies. For `uses` a native destructor can itself depend on native objects. Keep that dependency conservative. Do not infer a thread capability from either answer. See [thread checks](09-concurrency.md#6-threads).
+
+Use the same directed edges as `Outside`. Mark the inputs a selected external operation may keep, the results handed out through entries and callbacks, and values that can flow back out through received values, including shared mutable storage. A callback borrowed just for a call can still hand over its result. Include release of retained types, calls of retained function types and every declared slot of retained interfaces. Follow the existing type-wide sets of possible implementations, including unknowns and captured owners. Without a path back, releasing a native error alone cannot start a task. A callback that starts a task and can be retained makes that release count even if the error came from another module.
 
 The program is closed, and a function type never becomes another one, so all function values of a type and all classes behind an interface are known. The one who calls a value does not know which of them it is. So the answer that both sides use is that of the type: `value` for all functions of this type, and `requirement` for all functions at this position. A function whose own answer is no gets a small function of the backend in front where the answer of the type is yes.
 
@@ -148,7 +152,7 @@ Something is reached by one of two questions exactly if one of the answers says 
     function each(list: Person[], f: (p: Person) => void): void { … f(p); … }     // yes, if one function of this type in the program does
     class Job { readonly task: Task<void>; … }                                    // its release: yes
 
-Use one node for each body, each external function, each constant and each requirement, and two for each type: its release and a call of a value. One pass answers each question.
+Use one node for each body, each external function, each constant and each requirement, two for each type (its release and a call of a value) and one for native release dependencies. One pass answers each question.
 
 Answer Outside.gives by receipt and crosses by either direction. Compute `Selection.outside` once for the selection. Loans, delivered duties, Callers and targets read that same answer. Targets cannot construct Outside. Use the part 0 loan graph directly for accesses, crossings, supports and last uses. A stopped edge limits storage propagation only. The earlier `const n=list.count` cannot be delayed across `change(list)` when `use(n)` follows. Always keep the original temporary if the part 0 nesting proof fails.
 
