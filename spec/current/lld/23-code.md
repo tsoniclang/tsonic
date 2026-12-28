@@ -263,6 +263,8 @@ The tables have each function in `names`, `signatures`, `typing` and `program` t
 | --- | --- |
 | `typeOrder`, `declareContents`, `declareLayouts`, `PathRequest.descend`, `SignatureFormation.declareAggregate`, `Storage.declare`, `Storage.components`, `Frame.take`, `collect`, `HeaderTasks.inferParts`, `checkConstructors`, `Contracts.add` | only classes, interfaces, their members and aliases |
 | `declareCapabilities`, `preventsClaim`, `checkCapabilities`, `Witnesses.check`, `provide`, `requirements`, `headersOf`, `reliedMethods`, `Derivation.project` | only what belongs to a class or an interface, or implements one |
+| `checkPublicForms`, `Surface.declaration` | a generated function adds no public export or member to the common module signatures |
+| `publishClassForms` | a generated function declares no class whose form must be published |
 | `checkOverloads` | a made function has no name, so it is in no family |
 | `declareNumbers`, `expectDefaults` | only the bound and the default of a written type parameter: the names of a text have neither, and the parameters around it are closed |
 | `checkContents`, `checkCallbacks` | only external declarations, and a text can name only those that are there |
@@ -275,13 +277,14 @@ A loop over all declarations is not the only way to miss a late function. An old
 
 | Function | What |
 | --- | --- |
+| `Discovery.activeUses` | choose dependencies of the supplied modules and automatic imports before checking bodies. A generated function cannot add an import |
 | `asked` | whether some source has a name behind a point. A target was asked for these names, and never for one that only a text has |
 
 **Not needed**, because it is over before the first text comes:
 
 | Function | What |
 | --- | --- |
-| `Heads` | the language identities available to links of the home module |
+| `Heads.languageNames` | the language identities available to links of the home module |
 | `stateLanguage` | the facts about the functions of the AST |
 
 **Only the size of a table**, which grows:
