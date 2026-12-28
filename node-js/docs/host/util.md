@@ -30,7 +30,7 @@ export class FormatOptions {
     numericSeparator: boolean | null;
 }
 
-export class ParseArgsOption implements ImplicitlyCopyable {
+export class ParseArgsOption implements Copy {
     constructor(type: string);
     type: string;
     short: string | null;

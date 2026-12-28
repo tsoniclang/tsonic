@@ -5,7 +5,7 @@
 ```ts
 export function isatty(fd: int32): boolean;
 
-export class WindowSize implements ImplicitlyCopyable {
+export class WindowSize implements Copy {
     readonly columns: uint32;
     readonly rows: uint32;
     constructor(columns: uint32, rows: uint32);

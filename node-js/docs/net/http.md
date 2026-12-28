@@ -5,7 +5,7 @@ HTTP/1.1 servers and clients. This module owns `Headers`, `RequestOptions`, `Inc
 ## node:http
 
 ```ts
-export class AgentOptions implements ImplicitlyCopyable {
+export class AgentOptions implements Copy {
     constructor();
     keepAlive: boolean | null;
     keepAliveMsecs: uint32 | null;
@@ -15,7 +15,7 @@ export class AgentOptions implements ImplicitlyCopyable {
     timeout: uint32 | null;
     scheduling: string | null;
 }
-export class Agent implements Copyable {
+export class Agent implements Clone {
     constructor();
     constructor(options: AgentOptions);
     constructor(slot: AgentSlot);
@@ -449,8 +449,8 @@ ones that outlive close. Keep the server available for further requests.
 Test two late failures after close, with and without an error listener,
 and check that completion of the first leaves the second observed.
 
-An `Agent` is a `Copyable` handle to a mutable connection pool. Use
-`copy(agent)` to share it with request options while retaining the
+An `Agent` is a `Clone` handle to a mutable connection pool. Use
+`agent.clone()` to share it with request options while retaining the
 original handle. Both refer to the same pool.
 
 ### Files of http

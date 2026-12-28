@@ -29,7 +29,7 @@ export interface StreamStage {
     close(): void;
 }
 
-export class Readable implements ReadableSource, StreamCompletion, Copyable {
+export class Readable implements ReadableSource, StreamCompletion, Clone {
     constructor(source: owned<AsyncSequence<uint8[]>>);
     constructor(source: owned<ReadableSource>);
     isDisturbed(): boolean;
@@ -44,7 +44,7 @@ export class Readable implements ReadableSource, StreamCompletion, Copyable {
     close(): void;
     isClosed(): boolean;
 }
-export class Writable implements WritableSink, StreamCompletion, Copyable {
+export class Writable implements WritableSink, StreamCompletion, Clone {
     constructor(sink: owned<WritableSink>);
     write(data: owned<uint8[]>): Task<void>;
     write(data: string): Task<void>;
@@ -54,7 +54,7 @@ export class Writable implements WritableSink, StreamCompletion, Copyable {
     writableEnded(): boolean;
     isClosed(): boolean;
 }
-export class Duplex implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Copyable {
+export class Duplex implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Clone {
     constructor(reader: owned<ReadableSource>, writer: owned<WritableSink>);
     constructor(reader: owned<ReadableSource>, writer: owned<WritableSink>, completion: Completion);
     read(): Task<uint8[] | null>;
@@ -66,7 +66,7 @@ export class Duplex implements ReadableSource, WritableSink, StreamStage, Stream
     close(): void;
     isClosed(): boolean;
 }
-export class Transform implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Copyable {
+export class Transform implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Clone {
     constructor(duplex: owned<Duplex>);
     constructor(transform: owned<(chunk: owned<uint8[]>) => Task<uint8[]>>);
     constructor(transform: owned<(chunk: owned<uint8[]>) => Task<uint8[]>>, flush: owned<() => Task<uint8[]>>);
@@ -79,7 +79,7 @@ export class Transform implements ReadableSource, WritableSink, StreamStage, Str
     close(): void;
     isClosed(): boolean;
 }
-export class PassThrough implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Copyable {
+export class PassThrough implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Clone {
     constructor();
     read(): Task<uint8[] | null>;
     values(): AsyncSequence<uint8[]>;

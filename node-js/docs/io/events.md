@@ -9,7 +9,7 @@ export class EventSubscription {
     isClosed(): boolean;
 }
 
-export class EventEmitter<T extends Copyable> {
+export class EventEmitter<T extends Clone> {
     constructor();
     on(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>;
     once(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>;
@@ -26,12 +26,12 @@ export class EventEmitter<T extends Copyable> {
     setMaxListeners(count: uint32): void;
 }
 
-export function once<T extends Copyable>(emitter: EventEmitter<T>, event: string): Task<T>;
-export function on<T extends Copyable>(emitter: EventEmitter<T>, event: string): AsyncSequence<T>;
+export function once<T extends Clone>(emitter: EventEmitter<T>, event: string): Task<T>;
+export function on<T extends Clone>(emitter: EventEmitter<T>, event: string): AsyncSequence<T>;
 export function defaultMaxListeners(): uint32;
 ```
 
-`T` is the payload of one event name and is bounded by `Copyable`. Each listener receives a copy made by `copy(value)`. A `Copyable` handle keeps the identity of its resource. A move-only handle requires a typed subscription from its owner. Events with no payload use `EventEmitter<null>`. Heterogeneous payloads on one emitter are an omission below.
+`T` is the payload of one event name and is bounded by `Clone`. Each listener receives a value made by `value.clone()`. A `Clone` handle keeps the identity of its resource. A move-only handle requires a typed subscription from its owner. Events with no payload use `EventEmitter<null>`. Heterogeneous payloads on one emitter are an omission below.
 
 ### Ownership and dispatch
 
@@ -73,7 +73,7 @@ Tsonic separates `onError` and `emitError` from payload listeners.
 - `EventEmitter.captureRejections`, `captureRejectionSymbol`, `errorMonitor`, `EventEmitterAsyncResource`: symbols and promise-rejection hooks are not part of the form (design section 4, no `Symbol`/subclass/prototype); no program need.
 - `EventEmitter` target as a base class and custom event maps: no subclassing; heterogeneous event payloads on one emitter would need a typed event-map language feature (compiler request: generic classes over a map of event names to payload types).
 - `addAbortListener`, `setMaxListeners` options with `AbortSignal`: no abort-signal type in the form; cancellation is `EventSubscription.close()`.
-- Error payload as a generic `T`: `Error` is not `Copyable`; the dedicated `onError`/`emitError` channel keeps Node's throwing semantics without a shared or borrowed error value.
+- Error payload as a generic `T`: `Error` is not `Clone`; the dedicated `onError`/`emitError` channel keeps Node's throwing semantics without a shared or borrowed error value.
 - Move-only payloads cannot supply each listener with a copy. Their owners provide concrete subscription methods.
 
 **Installed clients.** `contract/cases/events/` contains `dispatch.ts`, `errors.ts`,
@@ -102,7 +102,7 @@ Use the runtime suspension operation for registration and detachment.
 No JavaScript promise wrapper holds a second registration.
 
 ```ts
-export class Wake implements Copyable {
+export class Wake implements Clone {
     constructor();
     wait(): Task<void>;
     wake(): void;

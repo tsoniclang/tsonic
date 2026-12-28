@@ -101,8 +101,8 @@ Only the provider holds these handles. Applications use the public operations ab
 
 ## node:http
 
-    export class AgentOptions implements ImplicitlyCopyable { constructor(); keepAlive: boolean | null; keepAliveMsecs: uint32 | null; maxSockets: uint32 | null; maxTotalSockets: uint32 | null; maxFreeSockets: uint32 | null; timeout: uint32 | null; scheduling: string | null }
-    export class Agent implements Copyable { constructor(); constructor(options: AgentOptions); constructor(slot: AgentSlot); select(slot: mut<AgentSlot>): void; destroy(): void }
+    export class AgentOptions implements Copy { constructor(); keepAlive: boolean | null; keepAliveMsecs: uint32 | null; maxSockets: uint32 | null; maxTotalSockets: uint32 | null; maxFreeSockets: uint32 | null; timeout: uint32 | null; scheduling: string | null }
+    export class Agent implements Clone { constructor(); constructor(options: AgentOptions); constructor(slot: AgentSlot); select(slot: mut<AgentSlot>): void; destroy(): void }
     export function globalAgent(): Agent;
     export function METHODS(): string[];
     export function STATUS_CODES(): Map<uint32, string>;

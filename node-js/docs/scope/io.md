@@ -168,5 +168,5 @@ Only the provider holds these handles. Applications use the public operations ab
 
 ## node:tty
 
-    export class WindowSize implements ImplicitlyCopyable { readonly columns: uint32; readonly rows: uint32; constructor(columns: uint32, rows: uint32) }
+    export class WindowSize implements Copy { readonly columns: uint32; readonly rows: uint32; constructor(columns: uint32, rows: uint32) }
     export function isatty(fd: int32): boolean;

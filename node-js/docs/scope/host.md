@@ -3,7 +3,7 @@
 ## node:util
 
     export class FormatOptions { colors: boolean | null; depth: int32 | null; showHidden: boolean | null; compact: boolean | null; breakLength: int32 | null; maxArrayLength: int32 | null; maxStringLength: int32 | null; sorted: boolean | null; getters: boolean | null; numericSeparator: boolean | null; constructor() }
-    export class ParseArgsOption implements ImplicitlyCopyable { type: string; short: string | null; multiple: boolean | null; default: string | null; constructor(type: string) }
+    export class ParseArgsOption implements Copy { type: string; short: string | null; multiple: boolean | null; default: string | null; constructor(type: string) }
     export class ParseArgsOptionsConfig { readonly options: Map<string, ParseArgsOption>; allowPositionals: boolean | null; strict: boolean | null; constructor(options: Map<string, ParseArgsOption>) }
     export class ParseArgsResult { readonly values: Map<string, string[]>; readonly positionals: string[]; constructor(values: owned<Map<string, string[]>>, positionals: owned<string[]>); get(name: string): string | null; getAll(name: string): string[] }
     export function parseEnv(content: string): Map<string, string>;
