@@ -26,10 +26,18 @@ export function shelf(position: uint32): string {
 
 ## Check the position before the read
 
-Use `Index<3>.from(position)` to check a position once. It returns an
+Use `Index.from<3>(position)` to check a position once. It returns an
 `Index<3>` for 0, 1 or 2. Any other input throws `The index is out of range`.
 No position fits an empty array. The class comes from `common:index`,
 which `common:prelude` re-exports.
+
+```ts {file="check.ts" call="label(1)" gives='"middle"'}
+export function label(position: uint32): string {
+    const names = ["bottom", "middle", "top"];
+    const checked = Index.from<3>(position);
+    return checked.of(names);
+}
+```
 
 If a missing position is ordinary input, test it first.
 
@@ -77,4 +85,4 @@ export function shortfall(
 ```
 
 For `counts` equal to `[1, 2, 5]` and `targets` equal to `[2, 5, 5]`,
-passing `Index<3>.from(1)` gives a shortfall of 3.
+passing `Index.from<3>(1)` gives a shortfall of 3.

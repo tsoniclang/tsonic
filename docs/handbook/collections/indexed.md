@@ -49,7 +49,7 @@ class Colours {
     private i: uint32;
     constructor(items: Slice<string>) { this.items = items; this.i = 0; }
 
-    [operators.next](this: mut<Colours>): borrow<string | null, this.items> {
+    [operators.next](this: mut<Colours>): borrow<string | null, items> {
         if (this.i === this.items.len()) { return null; }
         const at = this.i;
         this.i += 1;
@@ -76,7 +76,8 @@ export function names(): string {
 }
 ```
 
-The origin `this.items` says that the item comes from the borrowed slice.
+The origin `items` says that the item comes from the borrowed slice.
+If the method also had an input named `items`, the origin would be ambiguous and the compiler would refuse it.
 A cursor cannot lend a temporary that the next step would overwrite.
 Each loop gets a fresh cursor. On an early exit the loop ends the item,
 then the cursor, then any temporary collection.

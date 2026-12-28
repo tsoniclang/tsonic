@@ -18,6 +18,13 @@ handing a named owner to a new owner.
 | `Option<i32>` | `int32 \| null` when absence is the only alternative |
 | `&[i32]` | `Slice<int32>` |
 | `Vec<i32>` | `int32[]` |
+| `Result<T, E>` and `?` | `throw new Error("Empty")` raises an error. A call propagates it unless a `catch` handles it. |
+| `trait` and `impl` | Define `interface Readable` and write `class Book implements Readable`. |
+| `Drop` | An `@drop` method runs when the owner ends. |
+| `Iterator` | `[operators.iterate]` makes a cursor. `[operators.next]` advances it. |
+| `match` | Use `switch` with a type test such as `case is<Book>:`. |
+| `RefCell<T>` | Use `Cell<T>` for local replacement or `Mutex<T>` for a guarded change. |
+| `async fn` | An `async` call starts its `Task` immediately. Use `await` to get the result. |
 
 ## Return a borrow
 

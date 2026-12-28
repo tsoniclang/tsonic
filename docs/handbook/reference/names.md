@@ -152,7 +152,7 @@ export function ticket(line: string): string {
 
 | Name | Example | Use |
 | --- | --- | --- |
-| `Index` | `Index<4>.from(position)` | [Check a position](../collections/indexes.md) against a fixed size |
+| `Index` | `Index.from<4>(position)` | [Check a position](../collections/indexes.md) against a fixed size |
 | `Slice` | `Slice<uint8>` | [Read part](../collections/slices.md) of an array or list |
 | `operators.iterate` | `[operators.iterate](this: Palette)` | [Return a cursor](../collections/indexed.md) |
 | `Map` | `new Map<string, int32>()` | [Find a value by key](../collections/maps.md) |
