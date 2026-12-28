@@ -1563,3 +1563,54 @@ alongside the native output. Run the build for that entry on JavaScript
 and require the declared diagnostic instead of skipping the example.
 Keep native-only pointer and binding examples together across the three
 native targets. Do not simulate missing providers or hardware.
+
+## Shared contracts for values, native files and synchronization
+
+Use one list in `test/contracts/features.json`. Each record names one entry
+relative to that directory, the expected result and a wall time in
+milliseconds. Run each program in a fresh process on each target. Copy the
+entry unchanged to `src/main.ts`. Install its imported library packages.
+When a record names companion files, copy only the selected target's files
+under their indicated names in `src`. Select the corresponding SDK or
+crate references as in the target's other applications. A passed program
+must exit successfully with empty output. A diagnostic must be reported
+at compilation. Check any required hint as well. Only a missing JavaScript
+provider changes the expected result to JS_PROVIDER. Never simulate a
+thread, raw memory or a native layout to make the test pass.
+
+The target runner enforces each record's timeout on the whole process
+including its workers. A blocked join, condition wait or suspended task
+cannot time itself out on that thread. Kill the process group on expiry
+and count that as a failure. No test assumes a scheduler delay.
+
+* In `values/`, `packed.ts` exercises logical copies and field access on
+  every target. `layout.ts` observes byte size, alignment and element
+  stride on native storage for pack 1, pack 2, nested and aligned values.
+  Both use `headers.ts`. `wide.ts` checks both 128-bit domains and checked
+  failures. `words.ts` uses owned stable storage and neighboring words to
+  check all eight volatile overloads. `mapped.ts` round-trips an address,
+  checks the first and last byte and rejects invalid ranges before any
+  dereference. Use `address/{rust,csharp,mojo}.ts` as the binding of the
+  user's `address.rs`, `Address.cs` or `address.mojo` and `__init__.mojo`
+  in the same directory. `binding.ts` calls the same operation on all
+  four targets through `pairs/{rust,csharp,mojo,js}.ts` and the user's
+  `count.rs`, `Counts.cs`, `count.mojo` with `__init__.mojo`, or
+  `count.js` with `count.d.ts`. Only these imports and signatures vary.
+* In `threads/`, keep the existing spawn, pool, channel, condition and
+  slot cases. Add `atomic-workers.ts`, `publication.ts`, `mutex-workers.ts`,
+  `broadcast.ts`, `channel-drops.ts`, `scope-failures.ts`, `slot-release.ts`,
+  `slot-once.ts` and `forwarded.ts`. Start workers before joining them.
+  Check totals and independent drop counts, order publication through
+  release and acquire, and hold the predicate mutex across registration.
+  Check worker failure in registration order and its precedence over
+  body failure. Count slot creation under contention and destruction at
+  owner exit. Exercise a forwarded one-shot job through both a call and
+  a capture. Reuse `common/thread-jobs.ts` for pool and detached results.
+* In `refusals/`, isolate each invalid operation. `pool.ts`, `scope.ts`,
+  `share.ts`, `shape.ts`, `field.ts`, `external.ts`, `guard.ts`,
+  `loan.ts`, `record.ts` and `atomic.ts` cover transfer, capability,
+  suspension, packing and width diagnostics. Reuse the failing spawn,
+  channel, slot and condition programs under `threads/`. Check positive
+  capability proofs in `claims.ts` and `mobile.ts`. In `fence.ts` require
+  the library to reject Relaxed on a native target. This is a thrown
+  argument error because the order is a uint8 value.
