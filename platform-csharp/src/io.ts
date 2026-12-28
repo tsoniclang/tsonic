@@ -1,7 +1,6 @@
 import { SafeFileHandle } from "Microsoft.Win32.SafeHandles";
 import { RandomAccess } from "System.IO";
 import { Socket, SocketFlags } from "System.Net.Sockets";
-import { selectSockets } from "./network/select";
 import { readSome, writeSome, readAt, writeAt, waitReady as hostWait } from "./descriptor";
 
 export declare function standard(fd: int32): Endpoint;
@@ -40,7 +39,8 @@ export function read(port: Endpoint, data: mut<Slice<uint8>>, position: int64 | 
         return uint32(RandomAccess.Read(file(lease), data, position));
     }
     if (is<SafeFileHandle>(lease.file())) return readSome(lease.descriptor(), data);
-    return uint32(socket(lease).Receive(data, SocketFlags.None()));
+    // The lease covers the synchronous call. Receive writes only the exclusive initialized slice.
+    return uint32(unsafe(() => socket(lease).Receive(data, SocketFlags.None())));
 }
 
 export function write(port: Endpoint, data: Slice<uint8>, position: int64 | null): uint32 | null {
@@ -48,7 +48,8 @@ export function write(port: Endpoint, data: Slice<uint8>, position: int64 | null
     const lease = port.acquire();
     if (position !== null) return writeAt(lease.descriptor(), data, position) ?? 0;
     if (is<SafeFileHandle>(lease.file())) return writeSome(lease.descriptor(), data) ?? 0;
-    return uint32(socket(lease).Send(data, SocketFlags.None()));
+    // The lease covers the synchronous call. Send reads the slice without retaining it.
+    return uint32(unsafe(() => socket(lease).Send(data, SocketFlags.None())));
 }
 
 export function waitReady(ports: Slice<Endpoint>, writing: Slice<boolean>, milliseconds: int32): uint32[] {
@@ -56,17 +57,10 @@ export function waitReady(ports: Slice<Endpoint>, writing: Slice<boolean>, milli
     let leases: Lease[] = [];
     leases.reserve(ports.count);
     for (const port of ports) leases.add(port.acquire());
-    let allSockets = true;
-    for (const item of leases) {
-        if (!is<Socket>(item.file())) allSockets = false;
-    }
-    if (!allSockets) {
-        let descriptors: int32[] = [];
-        descriptors.reserve(leases.count);
-        for (const item of leases) descriptors.add(item.descriptor());
-        return hostWait(descriptors, writing, milliseconds);
-    }
-    return selectSockets(leases, writing, milliseconds);
+    let descriptors: int32[] = [];
+    descriptors.reserve(leases.count);
+    for (const item of leases) descriptors.add(item.descriptor());
+    return hostWait(descriptors, writing, milliseconds);
 }
 
 export declare function ready(port: Endpoint, writing: boolean): Task<void>;
