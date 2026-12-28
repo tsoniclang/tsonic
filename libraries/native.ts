@@ -304,7 +304,7 @@ function select(lib: Library, declaration: Declaration, supplied: string[] | nul
     return compareTypes(closeLink(template, actuals), declaration, true);
 }
 
-export function compareTypes(matched: owned<Match>, declaration: Declaration, checkBounds: boolean): Match {
+function compareTypes(matched: owned<Match>, declaration: Declaration, checkBounds: boolean): Match {
     const link: borrow<Link | null> = matched.link;
     if (link === null) { return new Match(null, matched.error); }
     const reason = difference(declaration, link, checkBounds);
