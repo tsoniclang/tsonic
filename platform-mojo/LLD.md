@@ -467,5 +467,9 @@ A driver owns one Executor with wake and slot storage. Close its slots
 before retiring its thread. Foreign threads use the thread exit hook.
 Process roots have no cleanup job or shutdown. Detached threads may still
 clone their values after the driver returns. The caller’s ets broker
-accounts for idle time. Diagnostics owns the described HostFailure value
-with the selected HostKind and optional numeric or text code.
+accounts for idle time. Diagnostics projects only a native Fault with kind ordinal,
+numeric code and name. Use the shared ordinal table and preserve missing
+values, zero and empty names. Common owns the nominal HostFailure and HostKind.
+Executor.enter invokes the body once on this thread with the receiver as
+its executor. Close once after all work, including on failure. End the thread
+only in its outermost exit handler, never between jobs or on leaving an entry.
