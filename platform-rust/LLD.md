@@ -1091,23 +1091,25 @@ exclusive receiver. Neither form can consume the slice.
 
 Use part 14, Linking a function from a platform module, and part 16,
 Functions in platform modules. Declare just the closed libc calls used
-by worker paths. Put equal forms in src/system/worker.ts. Keep distinct
-forms in src/system/linux.ts and src/system/darwin.ts, each with adjacent
-rules. Select the call with linux(). Use signed Linux and unsigned
-Darwin clock ids, the reverse for getrlimit and 64 or 32 bit poll
-counts respectively. Name the original callable, including statfs,
-in the row even if the local identifier differs. Import each native type from its defining module. Keep the original ordinary
-imports for constants, value operations, calls outside the worker path
+by worker paths. Put forms common to both installations in
+src/system/worker.ts with adjacent rules. All imported declarations
+are checked on both systems. A branch cannot hide a foreign row.
+Keep ordinary libc imports for target-only calls and for clock_gettime,
+getrlimit and poll. Their widths follow the selected system. Record
+any unsatisfied worker demand. Never widen a thread contract through
+an inactive branch. Name the original callable, including statfs,
+in the row even if the local identifier differs. Import each native
+type from its defining module. Keep the original ordinary imports
+for constants, value operations, calls outside the worker path
 and forms the reader cannot yet prove. Leave those unresolved forms
 visible to checking. Do not grant permission to a library or a name.
 
-* Bind the exact projection for a clock, a zone conversion with caller
-  storage, a borrowed transfer, a poll array, path and time operations,
-  a watch, name and interface lists, a reentrant account lookup, a
-  process or machine observation, terminal size or a child wait.
+* Bind the exact projection for zone conversion with caller storage,
+  a borrowed transfer, path and time operations, name and interface
+  lists, a reentrant account lookup, a process or machine observation,
+  terminal size or a child wait.
   Check the selected installation and its count, clock and resource
-  widths. No wider generic. Only the integer close-on-exec request for
-  fcntl and the writable winsize for ioctl.
+  widths. No wider generic. Bind only the writable winsize for ioctl.
 * Give each declaration its own premise about live storage, bounds,
   rights and retained results. Keep unsafe at the call. Preserve every
   write mode and escape restriction. Keep the host return value and
