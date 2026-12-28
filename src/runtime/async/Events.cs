@@ -35,7 +35,7 @@ internal sealed partial class Events
         lock (ready)
         {
             if (operations == 0) throw new InvalidOperationException("Unmatched operation");
-            if (--operations == 0) Monitor.Pulse(ready);
+            if (--operations == 0) Pulse();
         }
     }
 
@@ -51,7 +51,7 @@ internal sealed partial class Events
             if (stopped || external && ending) return false;
             if (reopen) batch = -1;
             ready.Enqueue(resume);
-            Monitor.Pulse(ready);
+            Pulse();
             return true;
         }
     }
@@ -62,10 +62,19 @@ internal sealed partial class Events
         {
             if (stopped || ending) throw new Fault("Dispatcher ended");
             microtasks.Enqueue(callback);
-            Monitor.Pulse(ready);
+            Pulse();
         }
     }
 
+    private void Pulse()
+    {
+        WakeDescriptors();
+        Monitor.Pulse(ready);
+    }
+
+    partial void WakeDescriptors();
+    partial void CloseDescriptors();
+    partial void PollDescriptors(int timeout, ref bool polled);
     partial void Expire(ref int timeout);
 
     internal bool Next(bool required = true)
@@ -83,6 +92,8 @@ internal sealed partial class Events
                     resume = microtasks.Dequeue();
                     break;
                 }
+                bool polled = false;
+                if (ready.Count != 0) PollDescriptors(0, ref polled);
                 if (!required && operations == 0)
                 {
                     // Capture pending reports once. A repeating source cannot
@@ -97,7 +108,8 @@ internal sealed partial class Events
                     break;
                 }
                 long start = Stopwatch.GetTimestamp();
-                Monitor.Wait(ready, timeout);
+                PollDescriptors(timeout, ref polled);
+                if (!polled) Monitor.Wait(ready, timeout);
                 Interlocked.Add(ref waited, Stopwatch.GetTimestamp() - start);
             }
         }
@@ -108,7 +120,19 @@ internal sealed partial class Events
     internal void Finish()
     {
         lock (ready) stopped = true;
-        while (microtasks.TryDequeue(out var run)) run();
-        while (ready.TryDequeue(out var resume)) resume();
+        Exception? first = null;
+        try
+        {
+            while (microtasks.TryDequeue(out var next) || ready.TryDequeue(out next))
+            {
+                try { next(); }
+                catch (Exception error) when (error is not OutOfMemoryException)
+                {
+                    first ??= error;
+                }
+            }
+        }
+        finally { CloseDescriptors(); }
+        if (first != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(first);
     }
 }

@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -12,6 +13,7 @@ internal sealed class LocalEndpoint
 {
     private readonly Cell<Managed> resource;
     private int active;
+    private HashSet<Lease>? interests;
     private bool closed;
     private volatile bool referenced = true;
 
@@ -30,22 +32,24 @@ internal sealed class LocalEndpoint
     private SafeHandle Handle => resource.Value.Value is Socket socket
         ? socket.SafeHandle : (SafeFileHandle)resource.Value.Value!;
 
-    internal Lease Acquire()
+    internal Lease Acquire(Action<Fault?>? revoke = null)
     {
         lock (resource)
         {
             if (closed) throw new Fault("Endpoint is closed");
             int next = checked(active + 1);
-            var lease = new Lease(this, Handle);
+            var lease = new Lease(this, Handle, revoke);
+            if (revoke != null) (interests ??= new()).Add(lease);
             active = next;
             return lease;
         }
     }
 
-    private void Release()
+    private void Release(Lease lease)
     {
         lock (resource)
         {
+            interests?.Remove(lease);
             if (--active != 0 || !closed) return;
         }
         DisposeResource();
@@ -53,13 +57,19 @@ internal sealed class LocalEndpoint
 
     internal void Close()
     {
+        HashSet<Lease>? pending;
+        bool dispose;
         lock (resource)
         {
             if (closed) return;
             closed = true;
-            if (active != 0) return;
+            dispose = active == 0;
+            pending = interests;
+            interests = null;
         }
-        DisposeResource();
+        if (pending != null)
+            foreach (var lease in pending) lease.Revoke();
+        if (dispose) DisposeResource();
     }
 
     private void DisposeResource()
@@ -73,8 +83,9 @@ internal sealed class LocalEndpoint
     {
         private LocalEndpoint? owner;
         private readonly SafeHandle handle;
+        private readonly Action<Fault?>? revoke;
 
-        internal Lease(LocalEndpoint endpoint, SafeHandle handle)
+        internal Lease(LocalEndpoint endpoint, SafeHandle handle, Action<Fault?>? revoke)
         {
             bool acquired = false;
             try { handle.DangerousAddRef(ref acquired); }
@@ -84,8 +95,11 @@ internal sealed class LocalEndpoint
                 throw;
             }
             this.handle = handle;
+            this.revoke = revoke;
             owner = endpoint;
         }
+
+        internal void Revoke() => revoke?.Invoke(new Fault("Endpoint is closed"));
 
         private LocalEndpoint Owner => owner ?? throw new Fault("Endpoint lease is closed");
         internal Loan<Managed> File() => new(Owner.resource);
@@ -109,7 +123,7 @@ internal sealed class LocalEndpoint
             var endpoint = Interlocked.Exchange(ref owner, null);
             if (endpoint == null) return;
             try { handle.DangerousRelease(); }
-            finally { endpoint.Release(); }
+            finally { endpoint.Release(this); }
         }
     }
 }
