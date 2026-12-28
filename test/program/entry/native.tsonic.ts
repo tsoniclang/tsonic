@@ -2,7 +2,7 @@ import { Id } from "../../../src/base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { ClosureBuild, InterfaceBuild } from "../../../src/core/operations/build.js";
-import { Await, Loop, Protect } from "../../../src/core/operations/control.js";
+import { Await, BreakExit, Choose, Leave, Loop, Protect, Scope } from "../../../src/core/operations/control.js";
 import { Call } from "../../../src/core/operations/call.js";
 import { type Constant, TextConstant } from "../../../src/core/storage/constant.js";
 import { Fillers } from "../../../src/core/bodies/fillers.js";
@@ -11,7 +11,8 @@ import type { ExternalKey, InstanceKey } from "../../../src/core/storage/key.js"
 import type { InterfaceLayout, Requirement } from "../../../src/core/storage/layout.js";
 import type { OperationRow } from "../../../src/core/operations/operation.js";
 import { selector } from "../../../src/core/storage/place.js";
-import { type LivePlace, LoopBody } from "../../../src/core/bodies/release.js";
+import { Edge, wayFailed } from "../../../src/core/bodies/edge.js";
+import { AfterLoop, type FlagChange, type LivePlace, LoopBody, LoopStep, Next, Possible, type Start, type StartId } from "../../../src/core/bodies/release.js";
 import type { Run } from "../../../src/core/storage/run.js";
 import { localSlot, type Slot, type SlotId, SlotUse } from "../../../src/core/storage/slot.js";
 import type { Borrow } from "../../../src/core/operations/transfer.js";
@@ -20,8 +21,8 @@ import { type borrow, Error, is, move, type uint32 } from "../../../src/platform
 import { appendRow, createList } from "../../../src/platform/list.js";
 import type { Entry } from "../../../src/program/rows/boundary.js";
 import { ById, type Choice, select, type Selection, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
-import { storage, type StorageNeeds } from "../../../src/program/targets/selection/storage.js";
-import { guard } from "../../../src/program/reads/guard.js";
+import { storage, type StorageNeeds, type StorageUses } from "../../../src/program/targets/selection/storage.js";
+import { guard, type LoopGuard } from "../../../src/program/reads/guard.js";
 import { late, nesting, ordered } from "../../../src/program/reads/nesting.js";
 import { BodyList } from "../../../src/program/rows/body-list.js";
 import { Callers, Nodes, type Reached } from "../../../src/program/targets/callers.js";
@@ -284,25 +285,32 @@ export function loanOrigin(program: Program, type: uint32, slot: uint32): uint32
     return program.types.binding(signature.origins).at(0).parameter;
 }
 
-export function listNeeds(program: Program, body: uint32, name: string): StorageNeeds | null {
-    const selected = selectedEntries(program, null);
-    if (selected === null) throw new Error("Expected a selection");
+export function listGroups(program: Program, selected: Selection): StorageUses {
+    return storage(program, selected);
+}
+
+export function listGroup(program: Program, selected: Selection, uses: StorageUses, body: uint32, name: string): uint32 {
     const code: borrow<Verified> = selected.bodies.code(program, body);
-    const uses = storage(program, selected);
     for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
         const slot = new Id<Slot>(i);
-        if (called(code.body.slot(slot), name)) return uses.needs(uses.group(selected.loans.nodes.slot(body, slot)));
+        if (called(code.body.slot(slot), name)) return uses.group(selected.loans.nodes.slot(body, slot));
     }
     throw new Error("Expected a named slot");
+}
+
+export function groupNeeds(uses: StorageUses, group: uint32): StorageNeeds | null {
+    return uses.needs(group);
 }
 
 export function loopPhase(program: Program, body: uint32, delayed: boolean): string | null {
     const code: borrow<Verified> = new BodyList(program).code(program, body);
     const placement = nesting(code, delayed ? late : ordered);
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        if (!is<Loop>(code.body.row(id).operation)) continue;
+        const loop = code.body.row(id).operation;
+        if (!is<Loop>(loop)) continue;
         const found = guard(code, placement, id);
         if (found === null) return null;
+        checkHeader(code, loop, found);
         return is<LoopBody>(found.phase) ? "body" : "step";
     }
     throw new Error("Expected a reached loop");
@@ -328,4 +336,84 @@ export function immediateTask(program: Program, tasks: ReadyTasks, body: uint32,
         seen += 1;
     }
     throw new Error("Expected a reached await");
+}
+
+// Check the two exits a native header would use against the checked routes.
+// Scan the original flag writes directly, independently of the placement index.
+function silent(code: Verified, start: StartId): void {
+    const answer = code.answer(start);
+    if (!is<Possible>(answer)) return;
+    const before = code.start(start);
+    const site = before.site;
+    if (is<Edge>(site) && site.way.same(wayFailed)) return;
+    if (code.route(answer.route).first !== null) throw new Error("A header lost cleanup");
+    for (let i: uint32 = 0; i < code.changeCount(); i += 1) {
+        const at = code.change(new Id<FlagChange>(i)).at;
+        if (is<Id<Start>>(at) && at.same(start)) throw new Error("A header lost a flag write");
+    }
+    const after = code.arrival(answer.route);
+    const waiting = before.waiting;
+    const closing = before.closing;
+    const pending = after.waiting;
+    const close = after.closing;
+    if (waiting === null ? pending !== null : pending === null || !waiting.same(pending)) throw new Error("Changed pending exit");
+    if (closing === null ? close !== null : close === null || !closing.same(close)) throw new Error("Changed close");
+}
+
+function checkHeader(code: Verified, loop: Loop, header: LoopGuard): void {
+    const phase = header.phase;
+    if (is<LoopBody>(phase) && !phase.loop.same(loop.mark)) throw new Error("Wrong body owner");
+    if (is<LoopStep>(phase) && !phase.loop.same(loop.mark)) throw new Error("Wrong step owner");
+    const before = is<LoopBody>(phase);
+    const block = before ? loop.body : loop.step;
+    const at: uint32 = before ? 0 : block.count - 1;
+    if (!code.body.operation(block, at).same(header.scope)) throw new Error("Skipped body or step");
+    const scope = code.body.row(header.scope).operation;
+    const choice = code.body.row(header.choice).operation;
+    const leave = code.body.row(header.exit).operation;
+    if (!is<Scope>(scope) || !is<Choose>(choice) || !is<Leave>(leave)) throw new Error("Missing guard operations");
+    if (!code.body.operation(scope.body, scope.body.count - 1).same(header.choice)) throw new Error("Moved test");
+    if (choice.yes.count !== 0 || choice.no.count !== 1 || !code.body.operation(choice.no, 0).same(header.exit)) {
+        throw new Error("A header discarded an arm");
+    }
+    const reason = leave.exit;
+    if (!is<BreakExit>(reason) || !reason.loop.same(loop.mark)) throw new Error("Wrong break target");
+    const boundaries = code.boundaries(scope.mark);
+    for (let i: uint32 = 0; i < boundaries.count; i += 1) silent(code, code.at(boundaries, i));
+    for (let i: uint32 = 0; i < scope.body.count; i += 1) {
+        const starts = code.starts(code.body.operation(scope.body, i));
+        for (let j: uint32 = 0; j < starts.count; j += 1) silent(code, code.at(starts, j));
+    }
+    for (let arm: uint32 = 0; arm < 2; arm += 1) {
+        const starts = code.starts(arm === 0 ? header.exit : header.scope);
+        for (let j: uint32 = 0; j < starts.count; j += 1) {
+            const start = code.at(starts, j);
+            silent(code, start);
+            const answer = code.answer(start);
+            if (!is<Possible>(answer)) continue;
+            const to = code.route(answer.route).to;
+            if (arm === 0) {
+                if (!is<AfterLoop>(to) || !to.loop.same(loop.mark)) throw new Error("Wrong false exit");
+            } else if (!before) {
+                if (!is<LoopBody>(to) || !to.loop.same(loop.mark)) throw new Error("Step did not reach the next round");
+            } else if (block.count === 1) {
+                if (!is<LoopStep>(to) || !to.loop.same(loop.mark)) throw new Error("Empty round skipped a step");
+            } else if (!is<Next>(to) || !to.operation.same(code.body.operation(block, 1))) throw new Error("Wrong true exit");
+        }
+    }
+}
+
+export function headerCount(program: Program, body: uint32, delayed: boolean): uint32 {
+    const code: borrow<Verified> = new BodyList(program).code(program, body);
+    const placement = nesting(code, delayed ? late : ordered);
+    let count: uint32 = 0;
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const op = code.body.row(id).operation;
+        const header = guard(code, placement, id);
+        if (header === null) continue;
+        if (!is<Loop>(op)) throw new Error("Guard on a non-loop");
+        checkHeader(code, op, header);
+        count += 1;
+    }
+    return count;
 }

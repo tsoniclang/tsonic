@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
+import { nameAll } from "../../../bootstrap/statements.mjs";
 import { compileClient } from "../build.mjs";
 
 let api;
@@ -7,12 +8,16 @@ before(async () => {
     api = await compileClient("test/program/entry/native.tsonic.ts", { roots: ["src/index.ts"] });
 });
 
-function compile(text) {
+function compile(text, external = null) {
     const project = api.createProject(false);
     api.limitSource(project, 10, 1000000, 100000, 100);
     api.limitAnalysis(project, 128, 100000000, 1000);
     api.limitEvaluation(project, 10000, 128, 100000);
     api.addModule(project, "app", "entry.ts", Buffer.from(text));
+    if (external !== null) {
+        api.addModule(project, "app", "native.ts", Buffer.from(external.text));
+        nameAll(api, project, { instance: "app", module: "native.ts" }, external.text, external.named);
+    }
     api.addRoot(project, "app", "entry.ts");
     const result = api.checkSource(project);
     assert.deepEqual([...result.diagnostics].map(row => [row.code, row.site.line, row.site.column, row.reason]), []);
@@ -25,10 +30,20 @@ function body(program, name) {
     assert.fail("Missing body " + name);
 }
 
+function storageOf(program) {
+    const selected = api.selectedEntries(program, null);
+    assert.ok(selected);
+    const uses = api.listGroups(program, selected);
+    return (name, local) => {
+        const group = api.listGroup(program, selected, uses, body(program, name), local);
+        const answer = api.groupNeeds(uses, group);
+        const marks = ["lengthChange", "capacity", "removal", "readProjection", "changeProjection"];
+        return { group, needs: answer === null ? null : marks.filter(key => answer[key]) };
+    };
+}
+
 function needs(program, name, local) {
-    const answer = api.listNeeds(program, body(program, name), local);
-    if (answer === null) return null;
-    return ["lengthChange", "capacity", "removal", "readProjection", "changeProjection"].filter(key => answer[key]);
+    return storageOf(program)(name, local).needs;
 }
 
 test("read views share a parameter without joining independent lists", () => {
@@ -258,4 +273,132 @@ test("a waiting producer prevents proof and a background call supplies no await"
     const at = immediate(program);
     assert.equal(at("app"), null);
     assert.deepEqual(at("app", 1), ["leaf", false]);
+});
+
+test("walk each holder independently to compare groups and directed read demands", () => {
+    const program = compile(`
+        function size(xs: int32[]): uint32 { return xs.count; }
+        function grow(values: mut<int32[]>): void { values.resize(5, 0); }
+        function relay(arg: mut<int32[]>): void { grow(arg); }
+        export function run(p: boolean): uint32 {
+            let a: int32[] = [1];
+            let b: int32[] = [2];
+            let c: int32[] = [3];
+            let d: int32[] = [4];
+            let dest = move(a);
+            if (p) dest = move(b);
+            relay(dest);
+            c.reserve(8);
+            return size(c) + size(dest) + d.count;
+        }`);
+    const at = storageOf(program);
+    const holders = ["run.a", "run.b", "run.dest", "run.c", "run.d", "relay.arg", "grow.values", "size.xs"];
+    const results = new Map(holders.map(key => [key, at(...key.split("."))]));
+    const transfers = [["run.a", "run.dest"], ["run.b", "run.dest"], ["run.dest", "relay.arg"], ["relay.arg", "grow.values"]];
+    const reads = [["run.c", "size.xs"], ["run.dest", "size.xs"]];
+    const demands = new Map([["run.c", ["capacity"]], ["grow.values", ["lengthChange", "removal"]]]);
+    for (const start of holders) {
+        const same = new Set([start]);
+        for (const here of same) {
+            for (const [a, b] of transfers) {
+                if (a === here) same.add(b);
+                if (b === here) same.add(a);
+            }
+        }
+        const actual = results.get(start);
+        for (const [other, view] of results) assert.equal(view.group === actual.group, same.has(other), start + " and " + other);
+        const marks = new Set();
+        for (const here of same) {
+            for (const mark of demands.get(here) ?? []) marks.add(mark);
+            if (reads.some(([from]) => from === here)) marks.add("readProjection");
+        }
+        assert.deepEqual(new Set(actual.needs), marks, start);
+        assert.notEqual(actual.needs, null, start);
+    }
+});
+
+test("field, capture, indirect call and external change all require general list storage", () => {
+    const program = compile(`
+        import { update } from "./native.js";
+        class Bag {
+            items: int32[];
+            constructor(items: owned<int32[]>) { this.items = move(items); }
+        }
+        export function run(callback: (arg: mut<int32[]>) => void): uint32 {
+            let field: int32[] = [1];
+            const bag = new Bag(move(field));
+            const captured: int32[] = [2];
+            const read = (): uint32 => captured.count;
+            let indirect: int32[] = [3];
+            callback(indirect);
+            let outside: int32[] = [4];
+            update(outside);
+            return read() + bag.items.count;
+        }`, {
+        text: "export declare function update(xs: mut<int32[]>): void;",
+        named: [{ id: "native#update", name: "update", facts: {
+            fails: false, thread: "any", requires: "nothing", inputs: [{ keeps: false, escapes: "no" }],
+        } }],
+    });
+    const at = storageOf(program);
+    for (const name of ["field", "captured", "indirect", "outside"]) assert.equal(at("run", name).needs, null, name);
+});
+
+test("a header preserves the first check, a nonempty step and the destinations of labelled exits", () => {
+    const program = compile(`
+        function more(n: int32): boolean { return n < 4; }
+        export function zero(): int32 {
+            let n = 5;
+            while (n < 4) n += 1;
+            return n;
+        }
+        export function tested(a: int32): int32 {
+            let n = a;
+            while (more(n)) n += 1;
+            return n;
+        }
+        export function steps(n: int32): int32 {
+            let sum = 0;
+            for (let i = 0; i < n; i += 1) { if (i === 2) continue; sum += i; }
+            return sum;
+        }
+        export function labelled(n: int32): int32 {
+            let i = 0;
+            outer: while (i < n) {
+                for (;;) { if (i === 3) break outer; i += 1; break; }
+            }
+            return i;
+        }
+        export function replaced(n: int32): int32 {
+            let i = 0;
+            do {
+                i += 1;
+                try { continue; } finally { if (i === 3) break; }
+            } while (i < n);
+            return i;
+        }`);
+    for (const delayed of [false, true]) {
+        for (const name of ["zero", "steps", "labelled", "replaced"]) {
+            assert.equal(api.headerCount(program, body(program, name), delayed), 1, name);
+        }
+        assert.equal(api.loopPhase(program, body(program, "replaced"), delayed), "step");
+    }
+    // The ordered placement permits the call in the test. A late read
+    // may require a separate statement before it.
+    assert.equal(api.loopPhase(program, body(program, "tested"), false), "body");
+});
+
+test("the false path cannot bypass the end of a temporary in the condition", () => {
+    const program = compile(`
+        class Check {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+            @drop end(this: mut<Check>): void { this.n += 1; }
+        }
+        function more(x: Check): boolean { return x.n > 0; }
+        export function run(): void {
+            let n: int32 = 3;
+            while (more(new Check(n))) n -= 1;
+        }`);
+    for (const delayed of [false, true]) assert.equal(api.headerCount(program, body(program, "run"), delayed), 0);
 });
