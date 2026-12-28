@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { settings as authorSettings } from "../examples/outside/build.mjs";
 import * as api from "../dist/index.js";
-import { generateDetached, generateHost } from "../scripts/generate.mjs";
+import { generateHost } from "../scripts/combined.mjs";
+import { generateDetached } from "../scripts/generate.mjs";
 
 const outside = new URL("../examples/outside/", import.meta.url);
 const settings = JSON.parse(readFileSync(new URL("tsonic.json", outside)));
@@ -9,9 +11,7 @@ const pkg = JSON.parse(readFileSync(new URL("package.json", outside)));
 const selection = Object.entries(settings.targets.rust.exports);
 const source = { instance: "common", module: "failure.ts", factory: "makeReport" };
 export const options = {
-    identity: pkg.name, version: pkg.version, instance: "project", prefix: "service",
-    provider: "sample:", consumerPackage: "@example/client", consumers: ["csharp", "mojo"], systems: ["linux", "macos"],
-    resources: [{ retire: "credits.retire", closed: { kind: "Other", code: "CLOSED", message: "Closed credit" } }]
+    ...authorSettings(["linux", "macos"]), identity: pkg.name, version: pkg.version, instance: "project"
 };
 
 function example() {

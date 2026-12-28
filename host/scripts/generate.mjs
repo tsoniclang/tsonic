@@ -1,5 +1,5 @@
 import { configuration } from "./configuration.mjs";
-import { plan } from "./plan.mjs";
+import { plan, detachedSource } from "./plan.mjs";
 import { lower } from "./layout.mjs";
 import { failureLayout } from "./failure.mjs";
 import { project } from "./projection.mjs";
@@ -44,9 +44,9 @@ function packageFiles(shared, operations, options) {
     shared.set("tsonic.json", document({ name: provider, targets: consumers, archives: { [archiveKey]: archives } }));
 }
 
-export function generateHost(program, manifest, inputs) {
+export function generateSource(source, manifest, inputs) {
     const options = configuration(inputs);
-    const { operations, issues, failure, resources } = plan(program, manifest, options, lower);
+    const { operations, issues, failure, resources } = plan(source, manifest, options, lower);
     const info = failureLayout(failure);
     const files = new Map(), shared = new Map();
     rust(files, operations, info, options.symbols, resources);
@@ -59,5 +59,5 @@ export function generateHost(program, manifest, inputs) {
 
 export function generateDetached(records, manifest, inputs) {
     if (manifest.start !== "lib.rs") throw Error("Expected the writer's library root");
-    return generateHost(null, manifest, { ...inputs, detached: records });
+    return generateSource(detachedSource(records), manifest, inputs);
 }

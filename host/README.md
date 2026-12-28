@@ -1,6 +1,6 @@
 # Building a library for C# and Mojo
 
-This is the author API on the work branch. The public command name and settings file remain open. Pin the writer, host and author tool together. Use a clean directory for each build. A consumer installs the resulting package and the compiler for its target. All Cargo work belongs to the producer.
+The [author module](index.mjs) and its [types](index.d.mts) are available on the work branch. See the [handbook draft](docs/handbook/libraries/sharing-a-rust-build.md) for a complete example. The public command name and settings file remain open. Pin the writer, host and author tool together. Use a clean directory for each build. A consumer installs the resulting package and the compiler for its target. All Cargo work belongs to the producer.
 
 ## Outside example
 
@@ -8,32 +8,14 @@ This is the author API on the work branch. The public command name and settings 
 
 Prepare the author's ordinary Rust dependencies, including the exact runtime of that writer. Give Cargo its library path and both crate types as in [Cargo.toml](examples/outside/Cargo.toml). Use a committed lockfile or prepare one in the private project before emission. The build needs unwinding for caught native panics.
 
-Build the reader with the matching writer using `node scripts/build.mjs /path/to/tsonic-rust` from this directory. For the detached path, pass the absolute path of `src/index.ts` as the second argument of the writer's `commandPackage` when staging the Rust command. Build that command with the JavaScript bootstrap. Run its `out/js/start.mjs build` in the author project. Its normal Rust output includes `manifest.json` and the optional reader supplies `host-graph.json`. The two files and all emitted sources must come from this one build.
+From this module call `await stageCommand(commandPackage, freshCommand)` with the pinned writer’s `commandPackage` function and a new directory. This gives the Rust command its projection. Build that command with the JavaScript bootstrap. Run its `out/js/start.mjs build` in the author project. Its normal Rust output includes `manifest.json` and the optional reader supplies `host-graph.json`. The two files and all emitted sources must come from this one build.
 
 ## Preparing and packing
 
-Call the author API from the build driver. The following example uses one supported system. `producer` is the checked project directory and `fresh` is a path that does not exist. Choose the installation name and provider prefix for the generated package.
+Run the [build driver](examples/outside/build.mjs) from this directory with a checked producer and a new destination. It uses the exported operations of `index.mjs`. The example supplies the consumer package name, provider prefix, native symbol prefix, local system, consumer targets and the action for retiring a credit.
 
-```js
-import { execFileSync } from "node:child_process";
-import { prepareLibrary, packLibrary } from "./scripts/author.mjs";
-
-const build = prepareLibrary(producer, fresh, {
-    prefix: "service",
-    systems: [process.platform === "darwin" ? "macos" : "linux"],
-    consumers: ["csharp", "mojo"],
-    consumerPackage: "@example/client",
-    provider: "sample:",
-    resources: [{
-        retire: "credits.retire",
-        closed: { kind: "Other", code: "CLOSED", message: "Closed credit" }
-    }]
-});
-const messages = execFileSync("cargo", [
-    "build", "--locked", "--offline", "--message-format=json"
-], { cwd: build.project, encoding: "utf8" });
-const product = packLibrary(build, messages);
-console.log(product.directory);
+```sh
+node examples/outside/build.mjs "$producer" "$fresh"
 ```
 
 The tool stages the library in `fresh/project`. It copies the Cargo inputs, the selected Rust modules and the writer runtime, then installs the selected failure module into the private runtime. Use `output` or `runtime` for other project-relative layouts. List additional project-relative Cargo dependencies under `dependencies`. Paths must be confined to the staging tree. The tool never writes into the installed runtime.
@@ -63,4 +45,4 @@ A selected unsupported type, ambiguous public projection, missing failure plan o
 
 ## Focused checks
 
-Run `node test/checked.mjs` against a freshly built reader for checked and detached plan equivalence. Run `node test/author.mjs /path/to/staged/runtime` with Node 26.13.1 and a matching local Cargo cache in a resource-limited environment to exercise the private build and the Linux foreign calls. The Node test uses the experimental FFI module. Native tests do not cover the target compiler’s own import lowering.
+Only the conformance tests need a combined build. Run `node scripts/build.mjs /path/to/tsonic-rust` with the same pinned writer, then `node test/checked.mjs` against a freshly built reader for checked and detached plan equivalence. Run `node test/author.mjs /path/to/staged/runtime` with Node 26.13.1 and a matching local Cargo cache in a resource-limited environment to exercise the private build and the Linux foreign calls. The Node test uses the experimental FFI module. Native tests do not cover the target compiler’s own import lowering.

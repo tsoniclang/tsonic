@@ -4,9 +4,8 @@ function component(text) {
     return bytes.length + "_" + bytes.toString("hex");
 }
 
-export function configuration(inputs) {
-    const { identity, version, instance, prefix, systems, consumers } = inputs;
-    if (typeof instance !== "string" || !instance.length) throw Error("Missing checked package instance");
+export function validateOptions(inputs) {
+    const { prefix, systems, consumers } = inputs;
     if (typeof prefix !== "string" || !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(prefix)) throw Error("Invalid symbol prefix");
     if (!Array.isArray(systems) || !systems.length || systems.some(name => !["linux", "macos"].includes(name))) {
         throw Error("Expected archive systems");
@@ -18,7 +17,13 @@ export function configuration(inputs) {
         throw Error("Repeated archive system or consumer");
     }
     if (typeof inputs.consumerPackage !== "string" || !inputs.consumerPackage.length) throw Error("Missing package name");
-    if (typeof inputs.provider !== "string" || !inputs.provider.endsWith(":")) throw Error("Missing provider prefix");
+    if (typeof inputs.provider !== "string" || !/^[^:/\s\\\0]+:$/u.test(inputs.provider) || !inputs.provider.isWellFormed()) throw Error("Invalid provider prefix");
+}
+
+export function configuration(inputs) {
+    const { identity, version, instance, prefix, systems } = inputs;
+    if (typeof instance !== "string" || !instance.length) throw Error("Missing checked package instance");
+    validateOptions(inputs);
     const archiveKey = "library";
     const scope = component(identity) + component(version);
     const role = name => prefix + "_v2_" + name + "_" + scope;

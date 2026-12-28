@@ -1,28 +1,24 @@
 import { resourceTypes } from "./resources.mjs";
-import { checkedAliases, checkedFailure, checkedOperations, checkedShape } from "../dist/index.js";
 
 function moduleName(name) {
     return name.endsWith(".ts") ? name.slice(0, -3).replaceAll("/", ".") : name;
 }
 
-function graphSource(program, detached) {
-    if (!detached) return {
-        operations: checkedOperations(program), aliases: checkedAliases(program),
-        shape: id => checkedShape(program, id)
-    };
+export function detachedSource(detached) {
     const shapes = new Map();
     for (const item of detached.shapes) {
         if (!Number.isSafeInteger(item.id) || item.id < 0 || shapes.has(item.id)) throw Error("Invalid detached shape id");
         shapes.set(item.id, item);
     }
-    return { operations: detached.operations, aliases: detached.aliases ?? [], shape: id => shapes.get(id) };
+    return { operations: detached.operations, aliases: detached.aliases ?? [],
+        failurePlan: detached.failurePlan, shape: id => shapes.get(id) };
 }
 
 function order(a, b) {
     return Buffer.compare(Buffer.from(a), Buffer.from(b));
 }
 
-export function checkedGraph(program, source = graphSource(program), instance = null) {
+function checkedGraph(source, instance) {
     const aliases = new Map();
     for (const alias of source.aliases) {
         if (instance !== null && alias.instance !== instance) continue;
@@ -95,25 +91,21 @@ function describe(key, entry, binding, read, symbols) {
         fails: binding.fails, call: "crate::" + binding.symbol };
 }
 
-function selectedFailure(program, options, read, operations) {
-    const source = options.failure;
-    const plan = options.detached ? options.detached.failurePlan :
-        source ? checkedFailure(program, source.instance, source.module, source.factory) : null;
+function selectedFailure(plan, options, read, operations) {
     if (plan == null) {
-        if (source || operations.some(row => row.fails)) throw Error("Missing checked failure plan");
+        if (options.failure || operations.some(row => row.fails)) throw Error("Missing checked failure plan");
         return null;
     }
     return { plan, report: read(plan.report, "failure report"), detail: read(plan.detail, "failure detail") };
 }
 
-export function plan(program, manifest, options, lower) {
+export function plan(source, manifest, options, lower) {
     if (manifest.start !== false && manifest.start !== "lib.rs") throw Error("Expected a Rust library");
-    const source = graphSource(program, options.detached);
     const entries = index(source.operations.filter(entry => entry.instance === options.instance), "program entry");
     const bindings = index(manifest.exports, "Rust export");
     if (bindings.size === 0) throw Error("No library exports selected");
-    source.opaque = new Set(options.resources?.map(item => entries.get(item.retire)?.inputs[0]?.type));
-    const read = checkedGraph(program, source, options.instance);
+    const opaque = new Set(options.resources?.map(item => entries.get(item.retire)?.inputs[0]?.type));
+    const read = checkedGraph({ ...source, opaque }, options.instance);
     const resources = resourceTypes(options, entries, bindings, manifest, read);
     const operations = [], issues = [];
     for (const key of [...bindings.keys()].sort(order)) {
@@ -130,7 +122,7 @@ export function plan(program, manifest, options, lower) {
         symbols.add(item.symbol);
     }
     if (!options.development && issues.length) throw Error(issues.join("\n"));
-    const failure = selectedFailure(program, options, read, operations);
+    const failure = selectedFailure(source.failurePlan, options, read, operations);
     for (const owner of resources.values()) {
         if (!operations.some(row => row.key === owner.retire)) throw Error(owner.retire + " missing retirement");
     }
