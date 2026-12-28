@@ -1,12 +1,9 @@
 // One checked producer, one Cargo invocation and one reader package for the common run.
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-import { stageCommand } from "../host/index.mjs";
 import { createProducer } from "./producer.mjs";
-import { compileCommand } from "./command.mjs";
+import { serviceCommand } from "./command.mjs";
 import { prepareLocalService } from "./stage.mjs";
 
 const libs = dirname(import.meta.dirname);
@@ -43,28 +40,17 @@ function install(producer, rust, stageBackend) {
     return join(packages, "platform-rust");
 }
 
-function compile(command, cwd) {
-    execFileSync(process.execPath, [command, "build"], { cwd, stdio: ["ignore", 2, 2] });
-}
-
 export async function buildService(checkout, destination) {
     const system = machine();
     const rust = realpathSync(checkout);
-    const require = createRequire(join(rust, "package.json"));
-    const host = resolve(dirname(require.resolve("@tsonic/host/build")), "..");
-    const javascript = realpathSync(join(rust, "node_modules/@tsonic/javascript"));
-    const { stageBackend } = await import(pathToFileURL(join(host, "launcher/release.mjs")));
-    const { commandPackage, commandSources } = await import(pathToFileURL(join(rust, "scripts/command-package.mjs")));
     mkdirSync(resolve(destination));
     const root = realpathSync(destination);
-    const command = join(root, "command");
-    await stageCommand(commandPackage, command);
-    await compileCommand(javascript, command, await commandSources());
+    const { stageBackend, compile } = await serviceCommand(rust, join(root, "command"));
 
     const producer = join(root, "producer");
     createProducer(producer);
     const platform = install(producer, rust, stageBackend);
-    compile(join(command, "out/js/start.mjs"), producer);
+    compile(producer);
 
     const build = prepareLocalService(producer, join(root, "service"), system);
     const messages = execFileSync("cargo", [
