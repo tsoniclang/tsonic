@@ -218,7 +218,7 @@ export async function main(): Task<void> { elapsed(); }
     assert.doesNotMatch(emitted, /tsonic_runtime::start::run|wait::idle_time/);
 }
 
-function suspension(dir, cli) {
+function suspensionSource(dir) {
     writeFileSync(join(dir, "src/main.ts"), `import { suspend, background } from "common:tasks";
 import { Wake } from "common:tasks/completion";
 import { blocking } from "common:tasks/blocking";
@@ -278,6 +278,10 @@ async function observe(): Task<void> {
 }
 export function main(): void { background(observe()); }
 `);
+}
+
+function suspension(dir, cli) {
+    suspensionSource(dir);
     run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build");
     const root = readFileSync(join(dir, "out/rust/main.rs"), "utf8");
     const types = readFileSync(join(dir, "out/rust/tsonic_types.rs"), "utf8");
