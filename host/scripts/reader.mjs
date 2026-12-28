@@ -1,4 +1,5 @@
-import { packOption, decodeResult, typesOf } from "./unpack.mjs";
+import { argument, writer } from "./encode.mjs";
+import { decodeResult, typesOf } from "./unpack.mjs";
 import { fixed, zeroed } from "./fixed.mjs";
 
 const cursor = `import { stop } from "./failure";
@@ -157,25 +158,11 @@ function report(info) {
     ].join("\n");
 }
 
-function argument(input, lines) {
-    if (input.kind === "optional") return packOption(input, lines);
-    if (input.kind === "boolean") return [input.name + " ? 1 : 0"];
-    if (!input.span) return [input.name];
-    let value = input.name;
-    if (input.kind === "string") {
-        value = input.id + "Bytes";
-        lines.push("const " + value + " = " + input.name + ".toBytes();");
-    }
-    const size = input.id + "Count";
-    lines.push("const " + size + " = uint64(" + value + ".count);");
-    return [input.shape.family === "slice" ? value : value + ".slice(0)", size];
-}
-
 function reader(row, index, context) {
     const params = row.inputs.map(input => input.name + ": " +
-        (input.mode === "read" ? input.shape.label : input.mode + "<" + input.shape.label + ">"));
+        (input.mode === "read" ? input.label : input.mode + "<" + input.label + ">"));
     const lines = [zeroed(row.capacity)];
-    const args = row.inputs.flatMap(input => argument(input, lines));
+    const args = row.inputs.flatMap(input => argument(input, lines, context));
     args.push("reply.slice(0)", String(row.capacity));
     lines.push("// Stable initialized ranges have exact counts. Each writable range and the fresh reply are exclusive.");
     lines.push("const status = unsafe(() => entry" + index + "(" + args.join(", ") + "));");
@@ -191,13 +178,13 @@ function reader(row, index, context) {
     ].join("\n");
 }
 
-function moduleText(rows, wire) {
+function moduleText(rows, wire, files) {
     const imports = new Map([
         ["fixed", ["padding", "flag", "unsigned", "signed"]],
         ["response", ["unexpected", "response"]], ["failure", ["stop"]]
     ]);
     const methods = [];
-    const context = { index: 0, helpers: [] };
+    const context = { index: 0, helpers: [], generated: new Map() };
     const { aliases, bits } = typesOf(rows);
     imports.set("reader", ["Reader"]);
     if (bits.size) imports.set("bits", [...bits].flatMap(n => ["floatOf" + n, "bitsOf" + n]));
@@ -207,6 +194,10 @@ function moduleText(rows, wire) {
         imports.get(group).push("entry" + index);
         methods.push(reader(row, index, context));
     }
+    if (context.writer) {
+        files.set("src/wire/writer.ts", writer);
+        imports.set("writer", ["putWord", "putBytes"]);
+    }
     const header = [...imports].map(([name, bindings]) =>
         'import { ' + [...new Set(bindings)].join(", ") + ' } from "' + wire + name + '";');
     return [...header, "", ...aliases, "", ...context.helpers, ...methods].join("\n");
@@ -214,6 +205,7 @@ function moduleText(rows, wire) {
 
 export function readers(files, operations, info) {
     files.set("src/wire/fixed.ts", fixed);
+
     files.set("src/wire/reader.ts", cursor);
     const response = info ? tickets : tickets.replace('import { failed } from "./report";', "")
         .replace("if (status === 2) failed(payload);", "if (status === 2) invalid();");
@@ -228,6 +220,6 @@ export function readers(files, operations, info) {
     for (const [path, rows] of modules) {
         const depth = path.split("/").length - 1;
         const wire = (depth ? "../".repeat(depth) : "./") + "wire/";
-        files.set("src/" + path + ".ts", moduleText(rows, wire));
+        files.set("src/" + path + ".ts", moduleText(rows, wire, files));
     }
 }

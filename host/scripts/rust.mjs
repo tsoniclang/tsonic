@@ -1,3 +1,4 @@
+import { inputReader } from "./input.mjs";
 import { packet, packed, composite } from "./pack.mjs";
 import { append, exported, failure, service } from "./service.mjs";
 
@@ -39,7 +40,7 @@ function rustExport(row, i) {
     }
     params.push("target: *mut u8", "count: u64");
     const groups = values => values.map(list => "[" + list.join(", ") + "]").join(", ");
-    const lines = [...invoke(row), ...success(row.result)];
+    const lines = [...row.inputs.flatMap(arg => arg.prepare ?? []), ...invoke(row), ...success(row.result)];
     return exported(row.symbol, "entry_" + i + "(" + params.join(", ") + ")", [
         "if count != " + row.capacity + " { return Err(BAD); }",
         "transfer(" + groups(spans) + ", target, count, |" + groups(names) + ", output| {",
@@ -50,6 +51,7 @@ function rustExport(row, i) {
 
 export function rust(files, operations, info, symbols) {
     const top = [service(symbols)];
+    if (operations.some(row => row.inputs.some(arg => arg.prepare))) top.push(inputReader);
     if (operations.some(row => composite(row.result))) top.push(packet);
     const fails = operations.some(row => row.fails);
     if (fails || operations.some(row => row.result.span && !composite(row.result))) top.push(append);

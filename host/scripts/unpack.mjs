@@ -1,27 +1,6 @@
-import { expression, zeroed } from "./fixed.mjs";
+import { expression } from "./fixed.mjs";
 
 const packed = new Set(["record", "optional", "fixed", "list"]);
-
-export function packOption(input, lines) {
-    const { id, item, name, width, none, some } = input;
-    const buffer = id + "Bytes";
-    lines.push(zeroed(width).replace("reply", buffer), "if (" + name + " === null) {",
-        "    " + buffer + "[0] = " + none + ";", "} else {", "    " + buffer + "[0] = " + some + ";");
-    if (item.kind === "boolean") lines.push("    " + buffer + "[4] = " + name + " ? 1 : 0;");
-    else {
-        const bits = id + "Word";
-        let cast = "uint64(" + name + ")";
-        if (item.kind.startsWith("int")) {
-            cast = name + " < 0 ? 0xffffffffffffffff - uint64(-1 - int64(" + name + ")) : " + cast;
-        }
-        if (item.kind.startsWith("float")) cast = "uint64(bitsOf" + item.kind.slice(5) + "(" + name + "))";
-        lines.push("    const " + bits + ": uint64 = " + cast + ";",
-            "    for (let i: uint32 = 0; i < " + item.width + "; i += 1) {",
-            "        " + buffer + "[4 + i] = uint8((" + bits + " >> (i * 8)) & 255);", "    }");
-    }
-    lines.push("}");
-    return [buffer + ".slice(0)", String(width)];
-}
 
 function next(type) {
     switch (type.kind) {
@@ -41,12 +20,17 @@ function next(type) {
 
 function one(type, context, fixed, offset) {
     if (!packed.has(type.kind)) return fixed ? expression(type, offset) : next(type);
+    const key = (fixed ? "fixed:" : "dynamic:") + type.typeId + ":" + type.label;
+    const args = fixed ? "(reply, " + offset + ")" : "(reader)";
+    const previous = context.generated.get(key);
+    if (previous) return previous + args;
     const name = "decodePart" + context.index++;
+    context.generated.set(key, name);
     const params = fixed ? "reply: Slice<uint8>, at: uint32" : "reader: mut<Reader>";
     const lines = body(type, context, fixed);
     context.helpers.push(["function " + name + "(" + params + "): " + type.label + " {",
         ...lines.map(line => "    " + line), "}", ""].join("\n"));
-    return name + (fixed ? "(reply, " + offset + ")" : "(reader)");
+    return name + args;
 }
 
 function body(type, context, fixed) {
