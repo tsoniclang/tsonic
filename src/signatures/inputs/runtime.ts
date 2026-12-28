@@ -326,6 +326,7 @@ function access(key: string, types: Types, signature: TypeId): boolean {
         const mode = types.parameterAccess(signature, index);
         const take = key === "task.suspend" || key === "task.spawn" || key === "task.background"
             || key === "task.microtask" || slotOperation(key) || key === "io.adopt";
+        if (key === "pointer.address" && index === 0 && mode.read()) continue;
         const change = (index === 0 && (key === "pointer.address" || key === "pointer.edit"))
             || (index === 1 && key === "simd.store");
         if (take ? !mode.owned() : change ? !mode.mutable() : !mode.read()) return false;

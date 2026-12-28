@@ -459,6 +459,35 @@ test("machine pointer members bind the receiver element and require the caller p
     compile(entry, { native, named, refused: ["EXTERNAL02"] });
 });
 
+test("the address of a slice keeps the checked read or mutable mode and needs unsafe", () => {
+    const native = `export declare class Address<T extends Plain> implements ImplicitlyCopyable {}
+        export declare function first<T extends Plain>(data: Slice<T>): Address<T>;`;
+    const entry = `import { first } from "./native.ts";
+        export function run(data: Slice<uint8>): void {
+            const ptr = unsafe(() => first<uint8>(data));
+        }`;
+    const types = [{ takes: "any" }];
+    const named = [
+        { name: "Address", id: "p", facts: { runtime: "pointer.Pointer", category: "handle", identity: true, types } },
+        { name: "first", id: "a", facts: { ...whole, types, runtime: "pointer.address", reenters: false,
+            requires: { text: "Preserve lifetime, stability, bounds and access." }, inputs: [{ escapes: "no" }] } }
+    ];
+    compile(entry, { native, named });
+    compile(entry.replace("unsafe(() => first<uint8>(data))", "first<uint8>(data)"), { native, named, refused: ["UNSAFE01"] });
+    const unused = 'import { first } from "./native.ts"; export function run(): void {}';
+    compile(unused, { native: native.replace("Slice<T>", "owned<Slice<T>>"), named, refused: ["SIG11"] });
+    compile(unused, { native: native.replace("Slice<T>", "Slice<uint8>"), named, refused: ["EXTERNAL02"] });
+    const writable = native.replace("Slice<T>", "mut<Slice<T>>");
+    named[1].facts.inputs[0].writes = ["none", "none"];
+    compile(entry, { native: writable, named, refused: ["ACCESS01"] });
+    const changed = entry.replace("data: Slice<uint8>", "data: mut<Slice<uint8>>");
+    compile(changed, { native: writable, named });
+    compile(changed.replace("unsafe(() => first<uint8>(data))", "first<uint8>(data)"),
+        { native: writable, named, refused: ["UNSAFE01"] });
+    named[1].facts.requires = "nothing";
+    compile(unused, { native: writable, named, refused: ["EXTERNAL02"] });
+});
+
 test("one GPU launch uses the checked position and the same grid", () => {
     const native = `export declare class Stream implements ImplicitlyCopyable {}
 export class Axes implements Plain, ImplicitlyCopyable {
