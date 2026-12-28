@@ -7,7 +7,7 @@ import { scalarAt, findUnits, sliceUnits, startsAt, unitLength } from "@platform
 import { concat, decimal } from "../platform/format.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { enumeration } from "./enum.js";
-import { attributes } from "./attributes.js";
+import { attributes, exportName } from "./attributes.js";
 import { quote } from "./words.js";
 import { expression, taskResult } from "./code.js";
 import { type Boundary, SliceView, NativeAlias, LoanEnum, StaticValue, Notice, Pattern, Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
@@ -24,16 +24,13 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
         out.text("#[allow(unconditional_recursion)]");
         out.line();
     }
-    const c = attributes(out, tree, row.effects.attributes, null);
-    if (row.effects.inline && !c) {
+    const symbol = attributes(out, tree, row.effects.attributes, null);
+    if (row.effects.inline) {
         out.text("#[inline]");
         out.line();
     }
-    if (c) out.text("pub extern \"C\" fn ");
-    else {
-        out.text(row.effects.waits && !row.effects.yields ? "pub async " : "pub ");
-        out.text(row.effects.contract ? "unsafe fn " : "fn ");
-    }
+    out.text(row.effects.waits && !row.effects.yields ? "pub async " : "pub ");
+    out.text(row.effects.contract ? "unsafe fn " : "fn ");
     out.text(row.name);
     out.text("(");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
@@ -54,6 +51,39 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
         out.text(" ");
         block(out, tree, row.body);
     }
+    if (symbol !== null) fixedExport(out, tree, row, symbol);
+}
+
+function fixedExport(out: mut<Writer>, tree: Tree, row: Routine, symbol: string): void {
+    out.line();
+    out.text("mod ts0_export_");
+    out.text(row.name);
+    out.text(" {");
+    out.depth += 1;
+    out.line();
+    exportName(out, symbol);
+    out.text("pub extern \"C\" fn entry(");
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        if (i !== 0) out.text(", ");
+        out.text("a");
+        out.text(decimal(i));
+        out.text(": ");
+        printType(out, tree, tree.parameters.at(tree.parameters.item(row.inputs, i)).type);
+    }
+    out.text(") -> ");
+    printType(out, tree, row.result);
+    out.text(" { super::");
+    out.text(row.name);
+    out.text("(");
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        if (i !== 0) out.text(", ");
+        out.text("a");
+        out.text(decimal(i));
+    }
+    out.text(") }");
+    out.depth -= 1;
+    out.line();
+    out.text("}");
 }
 
 // Both storage forms enter the very same future. Only the adapter

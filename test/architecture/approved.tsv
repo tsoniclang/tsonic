@@ -15,3 +15,5 @@ test/support/heap.rs	dealloc	unsafe { System.dealloc(value, layout); }
 test/support/heap.rs	dealloc	unsafe { release(value, layout); }
 | Rust | row 25: unsafe(() => xs[i]) | exactly this index, ordinary build only |
 src/printer/code.ts	place	out.text(row.mutable ? "unsafe { xs.get_unchecked_mut(at) } })" : "unsafe { xs.get_unchecked(at) } })");
+| Rust | row 24: fixed C name, attr(cname("score")) | one attribute on an isolated entry, only scalars, cannot fail |
+src/printer/attributes.ts	exportName	out.text("#[unsafe(export_name = ");

@@ -277,7 +277,6 @@ src/emit/adapters/conversion.ts	outgoing	if (form === "mut" && type.name === "*m
 src/emit/routine.ts	environmentInput	inputs.append(tree.parameters.add(new Parameter(id, new Type("*mut", record, null, null))));
 src/emit/types/typing.ts	contentType	return new Type(input ? "&" : "*const", inner, null, null);
 src/emit/types/typing.ts	contentType	return new Type(mode.mutable() ? "*mut" : "*const", row, null, null);
-src/printer/attributes.ts	attributes	out.text("unsafe(export_name = ");
 src/printer/code.ts	adapt	if (name === "optional-copy") out.text(".map(|item| unsafe { core::clone::Clone::clone(item.as_ref()) })");
 src/printer/code.ts	common	else if (field.boxed) out.text(row.write ? " => &raw mut (*payload.payload().cast_mut())." : " => &raw const (*payload.payload()).");
 src/printer/code.ts	common	if (lent) out.text(" => &raw const (*payload.as_ptr()).");
