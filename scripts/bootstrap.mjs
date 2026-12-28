@@ -49,7 +49,7 @@ export async function bootstrap(action, sources, links, selected, output) {
         const path = module.slice(4);
         const text = sources.get(path);
         if (text === undefined) return null;
-        return { instance, module, bytes: Buffer.from(text), autoImport: compilerImports };
+        return { instance, module, bytes: Buffer.from(text), autoImport: compilerImports, named: null };
     });
     const context = { output, hosts, modules: [], uses: [] };
     const roots = Object.keys(selected).map(path => source("project", path));
