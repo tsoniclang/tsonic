@@ -81,6 +81,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           finalizer.ts          save the selected waiting payload and render one finalizer
           suspend.ts            waits, items, and requests of a sequence
         frame/                the state of the writer for one body
+          choices.ts            shared ordered tests and their Rust patterns
           frame.ts              the state of one body: names, open expressions, statements
           link.ts               names from other modules, and the use lines they need
           source.ts             slot uses, operand placement and temporaries that only name a place
@@ -267,7 +268,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         access.mjs            owners of native access and calling conventions
       output/
         lending.test.mjs      explicit copies and read loans
-        places.test.mjs       immediate updates and exact call arguments from part 3
+        places.test.mjs       direct places from part 3 and ordered tests from part 4
         entry.test.mjs        restrictions on single-probe map updates
         generators.test.mjs   producer delivery, claim and close
         offsets.test.mjs      source identity and search offsets
@@ -379,7 +380,7 @@ Give each output module a Tree. Rows refer to positions and lists in a pool. Emi
 | Kind | Rows |
 | --- | --- |
 | expression | reference, intrinsic, literal, member, element, load (`*p`), borrow (`&p`, `&mut p`), reference binding or input under G2 (`&p`, `&mut p`), call, call that can fail with its way out, a type as a function, struct with fields, arm of an enum, unary, binary, `as`, choice (`if c { a } else { b }`), array, `.await` |
-| statement | evaluate, declare (`let x: T;`, `let mut x: T = …;`), assign, return, if, for or loop with a label, break and continue with a label, block with a label, choice of a finalizer (`match`) |
+| statement | evaluate, declare (`let x: T;`, `let mut x: T = …;`), assign, return, if, for or loop with a label, break and continue with a label, block with a label, ordered patterns or choice of a finalizer (`match`) |
 | type | name with arguments, reference, array with its count, function pointer, `dyn` |
 | item | use, struct, enum, trait, impl block, function, `const`, `static`, type name |
 

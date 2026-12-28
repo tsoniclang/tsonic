@@ -245,7 +245,8 @@ results in `Ok`. The implementation selects the call convention for its slot, ju
 | Operation | Rust |
 | --- | --- |
 | `Choose` | `if`, `else`; `if c { a } else { b }` as a value if both sides are short expressions |
-| two or more `Choose` linked by a final `Choose` in the `no` block | Follow the chain iteratively. Emit one labelled block of successive `if` statements. A taken arm that finishes locally leaves this block. Keep the false edge and preparation for the next test after that `if`. |
+| ordered tests granted by part 24 §5 | one `match` with the selected place as subject |
+| remaining `Choose` linked by a final `Choose` in the `no` block | Follow the tests iteratively. Emit one labelled block of successive `if` statements. A taken arm that finishes locally leaves this block. Keep the false edge and preparation for the next test after that `if`. |
 | Test | evaluate the place even for an always true or false match |
 | ordinary Loop | For the body guard granted by part 24 §5 use `while test { … }`. Otherwise use `loop { … }`. |
 | `Loop` with a step | Put the step last in the loop. When a body continue must reach that step, label the body and use `break 'next`. A continue in the step goes directly to the loop head. |
@@ -261,7 +262,11 @@ Before making a jump, inspect the checked destination and the origin of this rou
 
 A label is written only where a way needs it. Labels have the names `loop`, `next`, `ok`, `failed`, `choice` and `finally` with a number. Names of labels are apart from all others in Rust.
 
-For `switch(f()){case 1: return a; default: return b}` Rust may emit `let n=f(); if n==1 {return a} else {return b}`. Keep each test of a union and its own reborrow. A compiler might combine comparisons. No shared threshold or optimizer behavior is assumed.
+Use `chain(program, code, nesting, choice)` from `program/reads/chain` with the same Late placement as section 4. Consult the outer choice first. Before declaring temporaries or emitting operations, `frame/choices` assigns each granted test, placed observation and predicate store to the match. Keep the first observation at its granted position. Emit no comparison or temporary for a consumed operation. Preserve all preceding work including the evaluation of a switch operand.
+
+Use Rust integer patterns at the checked width, boolean patterns, string literals on `as_str()` and single variant patterns on a closed union or option. A variant pattern ignores the payload so the arm can still borrow or move it. Keep the checked body, start and exits of each original choice. A miss takes the final false edge to the original remainder, including its first preparation. Omit a wildcard only when the native patterns exhaust the type and the remaining edge cannot run. For a null answer or a key without an equivalent Rust pattern keep ordinary control. No target search for equal tests.
+
+For `switch(f()){case 1: return a; case 2: return b; default: return c}` the result of `f()` can feed `match n { 1 => return a, 2 => return b, _ => return c }`. A subsequent case that calls another function stays on the miss path.
 
 For a chain assigning `x`, emit `'choice0: { if a { x = 1; break 'choice0; } let b = test(); if b { x = 2; break 'choice0; } x = 3; }`. Keep every edge action and outward transfer. Test 1,000 integer cases and 1,000 text cases with ordinary Rust stack settings. Neither writer recursion nor Rust nesting grows with the number of arms.
 

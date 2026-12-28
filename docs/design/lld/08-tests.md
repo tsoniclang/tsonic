@@ -42,7 +42,7 @@ Exercise the cursor with a match at an empty boundary and a native iterator. Che
 | `architecture/safety.test.mjs` | exact site comparison, emitted examples, lint coverage and negative controls | contract approval |
 | `architecture/approved.tsv` | isolated sites grouped by the exact row in [approved cases](../lowering.md#approved-cases) | new decisions |
 | `architecture/remaining.tsv` | outstanding source sites during conversion | approved cases |
-| `output/places.test.mjs` | atomic scalar widths, strong comparison on success, failure and argument error, ordered record construction and failure, guarded and post-tested loops, continue through a step, failure at a repeated condition, integer widths, exact arguments and direct updates from [part 3](03-loans-and-releases.md#3-which-form-a-loan-gets) | |
+| `output/places.test.mjs` | ordered integer, boolean, text and tag patterns, duplicate keys, changed places, effectful suffix and long switches, atomic scalar widths, strong comparison on success, failure and argument error, ordered record construction and failure, guarded and post-tested loops, continue through a step, failure at a repeated condition, integer widths, exact arguments and direct updates from [part 3](03-loans-and-releases.md#3-which-form-a-loan-gets) | |
 | `architecture/access.mjs` | inspect tree constructors, reference marks and raw pointer spellings with the shared test parser | loan proofs |
 | `support/adapter.mjs` | entries of a checked program and links of the shared tests | expected results |
 | `support/boundary` | native operations used by shared cases, as Rust, and their links | outcomes |
