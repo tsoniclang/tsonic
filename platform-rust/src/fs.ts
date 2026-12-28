@@ -1,8 +1,15 @@
 import {
     metadata, symlink_metadata, Metadata, read_link, read_dir, FileType,
-    remove_file, remove_dir, remove_dir_all, hard_link, rename as renamePath, DirBuilder
+    remove_file, remove_dir, remove_dir_all, hard_link, rename as renamePath, DirBuilder,
+    OpenOptions, Permissions, set_permissions
 } from "std::fs";
 import { chown, lchown, symlink } from "std::os::unix::fs";
+import { CString } from "std::ffi";
+import { Error as IoError } from "std::io";
+import { zeroed } from "std::mem";
+import { access, statfs, timespec, utimensat, AT_FDCWD, AT_SYMLINK_NOFOLLOW, O_SYNC } from "libc";
+import { Endpoint } from "./io";
+import { now } from "./clock";
 
 export type Entries = { names: string[], kinds: uint8[] };
 
@@ -72,4 +79,83 @@ export function directoryEntries(path: string): Entries {
         kinds.add(kind(entry.file_type()));
     }
     return { names: move(names), kinds: move(kinds) };
+}
+
+export function open(path: string, flags: uint32, mode: uint32): Endpoint {
+    let options = new OpenOptions();
+    options.read((flags & 1) !== 0);
+    options.write((flags & 2) !== 0);
+    options.create((flags & 4) !== 0);
+    options.truncate((flags & 8) !== 0);
+    options.append((flags & 16) !== 0);
+    options.create_new((flags & 32) !== 0);
+    if ((flags & 64) !== 0) options.custom_flags(O_SYNC);
+    options.mode(mode);
+    const file = options.open(path);
+    return new Endpoint(move(file));
+}
+
+export function statFile(port: Endpoint): int64[8] {
+    const lease = port.acquire();
+    return numbers(lease.file().metadata());
+}
+
+export function truncateOpen(port: Endpoint, length: int64): void {
+    if (length < 0) throw new Error("EINVAL: Negative file length");
+    const lease = port.acquire();
+    lease.file().set_len(uint64(length));
+}
+
+export function syncFile(port: Endpoint): void {
+    const lease = port.acquire();
+    lease.file().sync_all();
+}
+
+export function changeMode(file: string | Endpoint, mode: uint32): void {
+    const permissions = Permissions.from_mode(mode);
+    if (is<string>(file)) {
+        set_permissions(file, move(permissions));
+        return;
+    }
+    const lease = file.acquire();
+    lease.file().set_permissions(move(permissions));
+}
+
+export function accessPath(path: string, mode: uint32): void {
+    const name = new CString(path);
+    if (unsafe(() => access(name, int32(mode))) < 0) throw IoError.last_os_error();
+}
+
+function fileTime(seconds: int64, nanos: int64, sample: int64): timespec {
+    if (seconds === 0 && nanos === -1) {
+        const rest = sample % int64(1000000000);
+        const part = rest < 0 ? rest + int64(1000000000) : rest;
+        const whole = sample / int64(1000000000);
+        return {
+            tv_sec: rest < 0 ? whole - int64(1) : whole,
+            tv_nsec: part - part % int64(1000000)
+        };
+    }
+    if (nanos < 0 || nanos >= 1000000000) throw new Error("EINVAL: Invalid nanoseconds");
+    return { tv_sec: seconds, tv_nsec: nanos };
+}
+
+export function changeTimes(path: string, times: int64[4], follow: boolean): void {
+    const name = new CString(path);
+    const sampled = (times[0] === 0 && times[1] === -1) || (times[2] === 0 && times[3] === -1);
+    const sample: int64 = sampled ? now(true) : 0;
+    const pair: timespec[2] = [fileTime(times[0], times[1], sample), fileTime(times[2], times[3], sample)];
+    const flags = follow ? 0 : AT_SYMLINK_NOFOLLOW;
+    if (unsafe(() => utimensat(AT_FDCWD, name, pair, flags)) < 0) throw IoError.last_os_error();
+}
+
+export function fileSystemNumbers(path: string): int64[7] {
+    const name = new CString(path);
+    // The statfs output contains only integer fields and fixed buffers.
+    let value = unsafe(() => zeroed<statfs>());
+    if (unsafe(() => statfs(name, value)) < 0) throw IoError.last_os_error();
+    return [
+        int64(value.f_type), int64(value.f_bsize), int64(value.f_blocks), int64(value.f_bfree),
+        int64(value.f_bavail), int64(value.f_files), int64(value.f_ffree)
+    ];
 }
