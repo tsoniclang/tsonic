@@ -1357,3 +1357,30 @@ Supply the field even in a private provider used by an application
 without workers. The immediate one-turn test provider raises on
 any worker claim. Check that it links an immediate program without
 making one. This fixture cannot check a real worker completion.
+
+## 35. Mixed functions and tasks (16)
+
+### 35.1. Function alternatives without captures
+
+A function value with only local suppliers and no captures stores
+only its existing dispatch number. A function declaration, an
+imported routine taken as a constant and a capture-free arrow all
+qualify. A direct call still follows §4. Do not allocate a place,
+supply a placeholder address or introduce an origin for the tag.
+A value copied or moved into a list or another record has the same
+representation. No separate lifetime or generation exists for a
+number carried in the value itself.
+
+Compute the need for an environment with the other closure storage
+facts. Count every selected creation with captures, even when the
+environment stays local. Use the shared outside answers for incoming
+function values. If either kind can supply the type, preserve room
+for the environment for every alternative of that type. An
+interface uses its receiver layout, independently of this rule.
+Spread origin requirements from the actual fields, including the
+fields of containing types. Use the same answer at declaration,
+construction and call. Do not change release duties.
+
+Check a returned function, a choice between local suppliers through
+a record, and a function type with both a captured and an empty
+alternative. Inspect the generated types and run the chosen calls.
