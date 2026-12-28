@@ -1,11 +1,10 @@
 import { File } from "std::fs";
+import { Error as IoError } from "std::io";
+import { fcntl, F_DUPFD_CLOEXEC } from "libc";
 
-export function aboveChannel(source: File): File {
-    // Keep any low duplicates occupied until dup2 has a distinct source.
-    let low: File[] = [];
-    while (true) {
-        const file = source.try_clone();
-        if (file.as_raw_fd() > 3) return move(file);
-        low.add(move(file));
-    }
+export function aboveChannel(source: int32): File {
+    // The caller holds the source lease and only the fresh close-on-exec duplicate above 3 becomes a File.
+    const duplicate = unsafe(() => fcntl(source, F_DUPFD_CLOEXEC, 4));
+    if (duplicate < 0) throw IoError.last_os_error();
+    return unsafe(() => File.from_raw_fd(duplicate));
 }
