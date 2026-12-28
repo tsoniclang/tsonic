@@ -13,8 +13,6 @@ export declare class Lease {
 
 export declare function standard(fd: int32): Endpoint;
 export declare function close(port: Endpoint): void;
-export declare function ready(port: Endpoint, writing: boolean): Task<void>;
-export declare function reference(port: Endpoint, enabled: boolean): void;
 
 // The caller owns the temporary lease through the entire transfer.
 function readInto(lease: Lease, data: mut<Slice<uint8>>, position: int64 | null): uint32 | null {

@@ -953,3 +953,36 @@ and signalSource in bridge/signal.ts. All share the §P4 owners and
 §P4.1 admission rules. Service selection joins the checked exports under
 transfer. Opening a file requires neither a signal hook nor a rights
 operation. Verify separate selection before checking all roots together.
+
+### P4.3. Worker buffers under the call
+
+Give each iovec its own slice from zero over the original payload.
+Borrow the aligned control words at element zero and cast that address
+to bytes. No address on a zero control length. Keep the words and
+payload stationary through the last control access. No whole-buffer
+move from the caller. On direct reception remove the next file from
+the front of the bounded packet and adopt it once. Preserve order
+without a second reversal. Check partial writes, simultaneous handles
+and an untouched receive suffix. The reader must still project the
+iovec and cmsghdr pointer fields for the target.
+
+### S2.9. Socket lengths and family records
+
+Use one initialized uint32 cell and lend its full slice to native
+socklen_t outputs. Validate its returned value before decoding. Keep
+the full aligned sockaddr capacity even for the peer address ignored
+by accept. Pass pointers to actual option storage. Restrict the local
+setsockopt helper to Plain layouts, with the selected type's byte size.
+Give recvmsg a fresh writable payload slice and its original extent.
+
+Use the typed read and write of the family record on checked storage.
+Check room and alignment before a whole record access. The storage is
+zero-initialized even for a short Unix name. Validate the reported
+length before reading any name byte. Add the optional trailing byte
+in uint32. Copy the exact UTF-8 prefix as bytes, independent of the
+target's char signedness. Use copyPrefix on the checked resolver row.
+Keep the allocation until the last copy. Compare IPv6 addresses by
+their sixteen octets without a wider integer type. Do not copy across
+a short Darwin interface record. Check loopback on both families,
+a multibyte path, abstract names, invalid extents and option size.
+Reader projection of native traits and pointer fields stays separate.

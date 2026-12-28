@@ -122,3 +122,46 @@ both mode alternatives, file status, truncation, sync and I/O. Verify a
 short reply prevents opening, a successful transfer yields a usable file,
 and both resource tables reject a retired generation. Exercise both forms
 of the library before admitting the package.
+
+## Process observations and directory walk
+
+Select the directory walk with the clock, descriptor, file and terminal
+operations after the synchronous walk passes. In the same package select
+programArguments, executablePath, changeDirectory, abortProgram,
+finishProgram, processNumber, identityNumber, signalProcess, setNumber,
+groupNumbers, setSupplementary, initializeGroups, addressLimit,
+resourceNumbers, taskSnapshot, fileMask and accountNumber in process.
+Select system/accounts lookup and resolve and date zone. Use the supplier
+declarations for Resources, TaskInfo, Account and Zone. Do not import
+the platform in the consumer. Track each group once in selection.mjs.
+Admit a group only after its actual checked readers and both libraries
+build together. Hold fileMask out until the runtime permits a synchronous
+call outside a task loop.
+
+Run the process checks in private children for each form. Check process
+and parent ids, the current user and groups, executable, arguments,
+working directory, zero signal to self, resource records, account lookup
+and resolution, and a fixed time zone. Keep identity and group changes
+confined to a child and use the existing identity or invalid inputs.
+Exercise exit and abort in their own children. Check the exit code and
+the termination signal. Suppress core files. No operation signals or
+changes an unrelated process.
+
+## Producer application
+
+Build the private application in `producer` against the installed
+`@tsonic/platform-rust`. The producer owns the exported symbols. Use
+its manifest identity for staging and testing. Keep the public package
+identity `@tsonic/service`. The producer depends on the Rust writer and
+platform and uses their installed paths. Include the platform crate
+when staging the locked Rust build. Never copy the platform sources
+into the application. That would register runtime types twice.
+
+Use the keys and exports in selection.mjs to write application modules
+in a new source directory. Re-export operations by name from platform
+and give each exported record its original alias in the owning module.
+Keep checked declarations and implementations in platform. A classifier
+for signalSource is bound only in the producer application, from the
+common process/native-code leaf, and never crosses the boundary.
+Check the generated paths, names and origins through the ordinary
+compiler and writer. Put the author inputs outside the release list.

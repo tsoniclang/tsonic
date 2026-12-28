@@ -163,3 +163,13 @@ In the outside example, check the shared class source in the producer and instal
 ### Reader placement
 
 An ordinary consumer module can combine functions that take public classes with functions already expressed by transferable types. Allow the author to place a generated reader at a different logical module with `readers`, a map from a selected module to its installed module. Use the destination only when reserving package paths, computing relative imports, writing the file and checking `internal`. The original checked identity still owns the symbols, retirement operation and type bindings. Reject unknown sources and any repeated destination. This lets a wrapper re-export unmodified functions without creating any forwarding function in the producer. Check a nested destination and the case of a public wrapper taking the reader's original place.
+
+## Nonreturning operations
+
+Recognize a checked never result only at the operation boundary. Validate
+all argument ranges and the reply area before making the single call.
+No success payload or success status exists. Preserve the ordinary failure
+path for a fallible supplier. A plain diverging call is the last expression
+of the invocation. Preserve never in the generated reader and reject any
+unexpected return through the existing status handler. Exercise normal exit
+and abort only in separate children with core files disabled.

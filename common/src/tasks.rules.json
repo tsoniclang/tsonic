@@ -1,5 +1,6 @@
 {
-    "suspend": {
+    "suspend(owned<Register>,owned<Detach>)": {
+        "runtime": "task.suspend",
         "thread": "program",
         "requires": "nothing",
         "reenters": true,
@@ -11,7 +12,22 @@
             {"keeps": true, "calls": ["later"], "accepts": "native"}
         ]
     },
+    "suspend(owned<Register>,owned<Detach>,owned<Referenced>)": {
+        "runtime": "task.suspend",
+        "thread": "program",
+        "requires": "nothing",
+        "reenters": true,
+        "fails": true,
+        "failslater": true,
+        "failsclose": true,
+        "inputs": [
+            {"keeps": false, "calls": ["during"], "accepts": "native"},
+            {"keeps": true, "calls": ["later"], "accepts": "native"},
+            {"keeps": true, "calls": ["later", "repeated"], "accepts": "native"}
+        ]
+    },
     "background": {
+        "runtime": "task.background",
         "thread": "program",
         "requires": "nothing",
         "reenters": false,
@@ -21,6 +37,7 @@
         ]
     },
     "uncaught": {
+        "runtime": "task.uncaught",
         "thread": "program",
         "requires": "nothing",
         "reenters": true,
@@ -30,6 +47,7 @@
         ]
     },
     "microtask": {
+        "runtime": "task.microtask",
         "thread": "program",
         "requires": "nothing",
         "reenters": false,
