@@ -325,6 +325,22 @@ function checkClass(reader: Reader, item: Item): void {
     }
 }
 
+function checkNativeCallback(reader: mut<Reader>): void {
+    const owners: string[] = ["Command"];
+    const library = reader.select(".", "std::process", owners);
+    if (!library.error.isEmpty) throw new Error(library.error);
+    for (const item of library.items) {
+        if (item.name !== "pre_exec") continue;
+        if (!item.link.unsafe || item.link.conversions[1] !== "io-FnMut") throw new Error(item.text);
+        let facts = new Set<string>();
+        for (const fact of item.facts) if (fact.subject === "input") facts.add(fact.name + "=" + fact.value);
+        if (!facts.has("accepts=native") || !facts.has("keeps=yes") || !facts.has("calls=later")) throw new Error(item.text);
+        return;
+    }
+    for (const omission of library.omissions) if (omission.name === "pre_exec") throw new Error(omission.reason);
+    throw new Error("missing native IO callback");
+}
+
 function checkOwner(reader: Reader, item: Item): void {
     const owner = reader.find(item.owner);
     if (owner === null) throw new Error("missing declaring type");
@@ -407,6 +423,7 @@ function checkMarkers(reader: mut<Reader>): void {
     checkConversions(reader);
     checkPrimitives(reader);
     checkCarried(reader);
+    checkNativeCallback(reader);
     const attributes: string[] = ["cold", "must_use"];
     const core = reader.select(".", "core", attributes);
     if (!core.error.isEmpty) { throw new Error(core.error); }

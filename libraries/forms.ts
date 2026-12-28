@@ -545,9 +545,11 @@ export class Forms {
         let result = this.read(j.get(sig, "output"), "result");
         if (!result.error.isEmpty) { return move(result); }
         if (!result.origin.isEmpty) { return missing("callback with a borrowed result"); }
-        if (result.failure !== "failure") { return missing("callback must return Result<T, tsonic_runtime::Failure>"); }
+        const io = result.failure === "io" && result.text === "void" && !result.waits && params.count === 0;
+        if (!io && result.failure !== "failure") { return missing("callback must return Result<T, tsonic_runtime::Failure>"); }
         conversions.add(this.leaf(result));
-        let fn = new Form("(" + params.join(", ") + ") => " + result.text, kind + "(" + conversions.join(",") + ")");
+        const conversion = io ? "io-" + kind : kind + "(" + conversions.join(",") + ")";
+        let fn = new Form("(" + params.join(", ") + ") => " + result.text, conversion);
         for (const dependency of result.dependencies) paths.add(dependency);
         fn.dependencies = move(paths);
         fn.callback = kind;
