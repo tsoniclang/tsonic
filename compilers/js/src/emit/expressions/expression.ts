@@ -91,11 +91,11 @@ import { closure } from "./closures.js";
 import { appendRange, installField, installGroup } from "./construction.js";
 import { observe, save } from "./places.js";
 
-export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef): Stored {
+export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef, passLocation: boolean): Stored {
     const site = source.body.expression(id).site;
     const mark = frame.link.tree.current;
     frame.link.from(source.program, site);
-    const result = selected(frame, source, id);
+    const result = selected(frame, source, id, passLocation);
     frame.link.tree.from(mark);
     return result;
 }
@@ -105,7 +105,7 @@ export function writeUse(frame: mut<Frame>, source: Source, use: Use): Stored {
 }
 
 function operand(frame: mut<Frame>, source: Source, use: Use, passLocation: boolean): Stored {
-    const value = writeExpression(frame, source, use.expression);
+    const value = writeExpression(frame, source, use.expression, passLocation);
     const child = source.body.expression(use.expression);
     if (source.program.types.kind(child.type).same(kindTask)) {
         const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = child.kind;
@@ -118,7 +118,7 @@ function operand(frame: mut<Frame>, source: Source, use: Use, passLocation: bool
 }
 
 export function transferUse(frame: mut<Frame>, source: Source, use: Use): Stored {
-    const value = writeExpression(frame, source, use.expression);
+    const value = writeExpression(frame, source, use.expression, true);
     return observedUse(frame, source, use, value, true);
 }
 
@@ -202,8 +202,14 @@ export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionR
     return new Stored(result, null);
 }
 
-export function writeCast(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Cast<Use>): Stored {
-    const input = writeUse(frame, source, node.value);
+export function writeCast(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: Cast<Use>,
+    passLocation: boolean,
+): Stored {
+    const input = operand(frame, source, node.value, passLocation || node.delivery !== null);
     const to = source.body.expression(id).type;
     const numeric = node.numeric;
     if (numeric !== null) {
@@ -287,15 +293,27 @@ export function writeCompare(frame: mut<Frame>, source: Source, id: ExpressionRe
     return new Stored(binary(frame.link.tree, relation(node.relation), args.at(0), args.at(1)), null);
 }
 
-export function writePrefix(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Prefix<Use>): Stored {
+export function writePrefix(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: Prefix<Use>,
+    passLocation: boolean,
+): Stored {
     for (let i: uint32 = 0; i < rowCount(node.effects); i += 1) {
         const value = writeUse(frame, source, rowAt(node.effects, i));
         frame.effect(value.value);
     }
-    return writeUse(frame, source, node.result);
+    return operand(frame, source, node.result, passLocation);
 }
 
-export function writeConditional(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Conditional<Use>): Stored {
+export function writeConditional(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: Conditional<Use>,
+    passLocation: boolean,
+): Stored {
     const given = writeUse(frame, source, node.test);
     const test = decision(frame, source, node.test.decision, given, false);
     const type = source.body.expression(id).type;
@@ -303,18 +321,18 @@ export function writeConditional(frame: mut<Frame>, source: Source, id: Expressi
     if (known !== null) {
         frame.effect(test.value);
         if (known) {
-            const chosen = writeUse(frame, source, node.yes);
+            const chosen = operand(frame, source, node.yes, passLocation);
             return writeAs(frame, source, node.yes, type, chosen);
         }
-        const chosen = writeUse(frame, source, node.no);
+        const chosen = operand(frame, source, node.no, passLocation);
         return writeAs(frame, source, node.no, type, chosen);
     }
     frame.enter();
-    const yesValue = writeUse(frame, source, node.yes);
+    const yesValue = operand(frame, source, node.yes, passLocation);
     const yes = writeAs(frame, source, node.yes, type, yesValue);
     let first = frame.leave();
     frame.enter();
-    const noValue = writeUse(frame, source, node.no);
+    const noValue = operand(frame, source, node.no, passLocation);
     const no = writeAs(frame, source, node.no, type, noValue);
     let second = frame.leave();
     if (first.count() === 0 && second.count() === 0 && yes.key === null && no.key === null) {
@@ -335,11 +353,17 @@ export function writeShortCircuit(
     id: ExpressionRef,
     node: ShortCircuit<Use>,
 ): Stored {
-    return shortcut(frame, source, node.left, node.right, node.decisive);
+    return shortcut(frame, source, node, false);
 }
 
-export function writeCoalesce(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Coalesce<Use>): Stored {
-    return shortcut(frame, source, node.left, node.fallback, null);
+export function writeCoalesce(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: Coalesce<Use>,
+    passLocation: boolean,
+): Stored {
+    return shortcut(frame, source, node, passLocation);
 }
 
 export function writeConstruct(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Construct<Use>): Stored {
@@ -459,7 +483,7 @@ export function writeCall(
     let first: uint32 = 0;
     const callee: borrow<Use | null> = node.callee;
     if (callee !== null) {
-        const callable = writeExpression(frame, source, callee.expression);
+        const callable = writeExpression(frame, source, callee.expression, false);
         const name = observedUse(frame, source, callee, callable, false);
         // Calling a member would bind its base as this. Read the function first.
         const direct = frame.link.tree.isName(name.value);
@@ -546,14 +570,21 @@ export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     }
     const promise = native ? task.value : frame.link.invoke1(runtimeTakeTask, task.value);
     const waiting: borrow<Suspension> = node.waiting;
-    const position = activeCase(frame, source, waiting);
-    suspend(frame, source, waiting);
+    const at = eventAt(source.body, waiting.point);
+    if (at.reachable) {
+        suspend(frame, source, waiting);
+    }
     const effect = source.program.types.kind(source.body.expression(id).type).same(kindVoid);
     frame.enter();
     const value = unary(frame.link.tree, operatorAwait, promise);
-    const result = delivery(frame, source, eventAt(source.body, waiting.point), new Stored(value, null), effect);
+    const result = delivery(frame, source, at, new Stored(value, null), effect);
     frame.enter();
-    resume(frame, source, waiting, rowAt(waiting.cases, position));
+    if (at.reachable) {
+        const position = activeCase(frame, source, waiting);
+        resume(frame, source, waiting, rowAt(waiting.cases, position));
+    } else {
+        complete(frame, source, waiting.ready);
+    }
     const after = frame.leave();
     const saved = after.count() === 0 ? result : held(frame, result);
     for (let i: uint32 = 0; i < after.count(); i += 1) {
@@ -562,7 +593,7 @@ export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     return saved;
 }
 
-function selected(frame: mut<Frame>, source: Source, id: ExpressionRef): Stored {
+function selected(frame: mut<Frame>, source: Source, id: ExpressionRef, passLocation: boolean): Stored {
     const row = source.body.expression(id);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
     if (is<Literal>(kind)) {
@@ -578,7 +609,7 @@ function selected(frame: mut<Frame>, source: Source, id: ExpressionRef): Stored 
         return writeTypeTest(frame, source, id, kind);
     }
     if (is<Cast<Use>>(kind)) {
-        return writeCast(frame, source, id, kind);
+        return writeCast(frame, source, id, kind, passLocation);
     }
     if (is<Scalar<Use>>(kind)) {
         return writeScalar(frame, source, id, kind);
@@ -590,16 +621,16 @@ function selected(frame: mut<Frame>, source: Source, id: ExpressionRef): Stored 
         return writeCompare(frame, source, id, kind);
     }
     if (is<Prefix<Use>>(kind)) {
-        return writePrefix(frame, source, id, kind);
+        return writePrefix(frame, source, id, kind, passLocation);
     }
     if (is<Conditional<Use>>(kind)) {
-        return writeConditional(frame, source, id, kind);
+        return writeConditional(frame, source, id, kind, passLocation);
     }
     if (is<ShortCircuit<Use>>(kind)) {
         return writeShortCircuit(frame, source, id, kind);
     }
     if (is<Coalesce<Use>>(kind)) {
-        return writeCoalesce(frame, source, id, kind);
+        return writeCoalesce(frame, source, id, kind, passLocation);
     }
     if (is<Construct<Use>>(kind)) {
         return writeConstruct(frame, source, id, kind);
@@ -689,8 +720,17 @@ function assign(frame: mut<Frame>, items: mut<IdList<Statement>>, result: Stored
     }
 }
 
-function shortcut(frame: mut<Frame>, source: Source, left: Use, right: Use, decisive: boolean | null): Stored {
-    const given = writeUse(frame, source, left);
+function shortcut(
+    frame: mut<Frame>,
+    source: Source,
+    node: ShortCircuit<Use> | Coalesce<Use>,
+    passLocation: boolean,
+): Stored {
+    // The two nodes declare distinct left members.
+    const left: borrow<Use> = is<ShortCircuit<Use>>(node) ? node.left : node.left;
+    const right: borrow<Use> = is<ShortCircuit<Use>>(node) ? node.right : node.fallback;
+    const decisive: boolean | null = is<ShortCircuit<Use>>(node) ? node.decisive : null;
+    const given = operand(frame, source, left, passLocation);
     const initial = decision(frame, source, left.decision, given, decisive === null);
     const known = knownDecision(frame, source, left.decision);
     if (known !== null) {
@@ -698,10 +738,10 @@ function shortcut(frame: mut<Frame>, source: Source, left: Use, right: Use, deci
             return initial;
         }
         frame.effect(initial.value);
-        return writeUse(frame, source, right);
+        return operand(frame, source, right, passLocation);
     }
     frame.enter();
-    const alternative = writeUse(frame, source, right);
+    const alternative = operand(frame, source, right, passLocation);
     let items = frame.leave();
     if (items.count() === 0 && initial.key === null && alternative.key === null) {
         const op = decisive === null ? operatorCoalesce : decisive ? operatorOr : operatorAnd;
@@ -867,7 +907,7 @@ export function writeAs(frame: mut<Frame>, source: Source, use: Use, target: Typ
 function callInput(frame: mut<Frame>, source: Source, invocation: Invocation, use: Use, index: uint32): Stored {
     const target: borrow<Target> = invocation.target;
     if (is<MachineTarget>(target)) {
-        return writeUse(frame, source, use);
+        return operand(frame, source, use, index !== 0 || !is<ListAction>(target.operation));
     }
     const signature: borrow<CallSignature | TypeId> = invocation.signature;
     let pass = true;

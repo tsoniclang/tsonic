@@ -1,3 +1,5 @@
+import { AsyncSequence, Task } from "@program/targets/control/bodies";
+import { copied } from "../adapters/helper.js";
 import { Path } from "@program/targets/control/events";
 import { closeEnds, openEnd } from "../cleanup/ordered.js";
 import {
@@ -22,7 +24,7 @@ import {
     CloseBody,
     Offer,
 } from "@core/bodies/statements";
-import { type BindingRef, type StatementRef, Leave } from "@core/bodies/structure";
+import { type BindingRef, type StatementRef, Leave, Observe } from "@core/bodies/structure";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import type { Event, Location, ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 import type { Frame } from "../frame/frame.js";
@@ -103,7 +105,9 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     for (let i: uint32 = 0; i < rowCount(node.children); i += 1) {
         const child = rowAt(node.children, i);
         writeStatement(frame, source, child);
-        openEnd(frame, source, node.scope, child);
+        if (i + 1 < rowCount(node.children)) {
+            openEnd(frame, source, node.scope, child);
+        }
     }
     const end = eventAt(source.body, node.fallthrough);
     if (end.reachable && !end.resumesWaiting) {
@@ -226,6 +230,15 @@ export function writePatternCheck(frame: mut<Frame>, source: Source, id: Stateme
 
 export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, node: Store<Use>): void {
     const destination = selectedAddress(frame, source, node.place);
+    const previous = node.previous;
+    if (previous !== null) {
+        const old = content(frame.link.tree, destination);
+        const event = eventAt(source.body, previous.old);
+        const type = source.body.binding(previous.saved).type;
+        const input = is<Observe>(event.phase) ? copied(frame.link, source.layout, type, old) : old;
+        declare(frame, source, previous.saved, new Stored(input, null));
+        complete(frame, source, previous.old);
+    }
     const condition = node.condition;
     if (condition === null) {
         const value = writeUse(frame, source, node.value);
@@ -304,7 +317,8 @@ export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef,
         frame.effect(test.value);
         const selected = known ? node.yes : node.no;
         if (selected !== null) {
-            writeStatement(frame, source, selected);
+            const chosen = block(frame, source, selected);
+            frame.statement(new Group(null, chosen));
         }
         return;
     }
@@ -468,7 +482,9 @@ export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, 
     const active = rowAt(waiting.cases, index);
     const event = eventAt(source.body, waiting.point);
     const answer = outcomesAt(event, frame.context, source.cleanup);
-    frame.link.report(checkDelivery(source.program, source.layout, answer, event.site));
+    if (is<AsyncSequence>(source.body.form)) {
+        frame.link.report(checkDelivery(source.program, source.layout, answer, event.site));
+    }
     complete(frame, source, node.transfer);
     suspend(frame, source, waiting);
     const offer = frame.link.tree.addExpression(new YieldValue(value.value, node.delegated));
@@ -597,7 +613,9 @@ function leave(frame: mut<Frame>, source: Source, id: StatementRef): BindingRef 
         if (is<Leave>(event.phase) && event.reachable) {
             applyChanges(frame, event.changes);
             const outcomes = outcomesAt(event, frame.context, source.cleanup);
-            frame.link.report(checkDelivery(source.program, source.layout, outcomes, event.site));
+            if (is<Task>(source.body.form)) {
+                frame.link.report(checkDelivery(source.program, source.layout, outcomes, event.site));
+            }
             onExit(frame, source, outcomes.left);
             if (is<Path>(outcomes.left)) {
                 return outcomes.left.transfer.pending.payload;

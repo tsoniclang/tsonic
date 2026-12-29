@@ -1,3 +1,4 @@
+import { cell } from "../../layout/loans/forms.js";
 import { declare } from "../frame/bindings.js";
 import { type borrow, Error, is, type mut } from "@platform/core";
 import { CopyValue, Lend, type Location, SelectOnly, type Use } from "@program/targets/control/events";
@@ -39,7 +40,7 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: Stored)
     }
     declare(frame, source, id, value);
     if (value.key === null) {
-        return new Stored(frame.homes.value(id), null);
+        return new Stored(cell(source.body.binding(id)) ? frame.homes.value(id) : frame.homes.base(id), null);
     }
     const slot = frame.homes.key(id);
     if (slot === null) {
