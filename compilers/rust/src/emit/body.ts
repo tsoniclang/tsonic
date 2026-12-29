@@ -17,7 +17,7 @@ import { homes, retained } from "./frame/bindings.js";
 import { Frame } from "./frame/frame.js";
 import { marks, compatible } from "./attributes.js";
 import { writeStatement } from "./statements/statement.js";
-import { projectCleanup } from "./cleanup/entries.js";
+import { projectCleanup, enterRegion } from "./cleanup/entries.js";
 import { closeUnopened } from "./suspension/close.js";
 import { sealRoutine, needsFrame } from "./routine.js";
 
@@ -64,6 +64,12 @@ export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Rout
     const page = new Source(link.program, link.layout, body, move(cleanup));
     let frame = new Frame(link.tree, body, move(storage));
     frame.environment = environment;
+    for (let i: uint32 = 0; i < rowCount(page.cleanup.regions); i += 1) {
+        const region = rowAt(page.cleanup.regions, i);
+        if (region !== null && region.enter === null) {
+            enterRegion(frame, region);
+        }
+    }
     for (let i: uint32 = 0; i < rowCount(signature.homes); i += 1) {
         const home = rowAt(signature.homes, i);
         const owner = frame.name(home.home);

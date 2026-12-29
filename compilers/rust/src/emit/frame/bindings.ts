@@ -1,9 +1,6 @@
 import { publicIdentifier } from "../../selection/names.js";
 import { pointer } from "../../layout/loan.js";
 import type { Storage as SharedStorage } from "@program/targets/control/bodies";
-import { is } from "@platform/core";
-import { AsyncSequence, SequenceBody } from "@program/targets/control/bodies";
-import { needsFrame } from "../routine.js";
 import { rowAt, rowCount, appendRow, createList } from "@platform/list";
 import { move } from "@platform/core";
 import { Binding as Name, LocalName, Member } from "../../tree/binding.js";
@@ -18,12 +15,10 @@ import type { Layout } from "../../layout/layout.js";
 import type { Program } from "@program/rows/program";
 
 export class Home {
-    readonly field: uint32 | null;
     readonly explicitEnd: boolean;
 
     readonly vacant: boolean;
-    constructor(field: uint32 | null, explicitEnd: boolean, vacant: boolean) {
-        this.field = field;
+    constructor(explicitEnd: boolean, vacant: boolean) {
         this.explicitEnd = explicitEnd;
         this.vacant = vacant;
     }
@@ -41,16 +36,11 @@ export function homes(
     environment: Id<Name> | null,
 ): List<Home> {
     let result = createList<Home>();
-    let next: uint32 = 0;
     const captures: borrow<List<BindingRef>> = body.signature.captures;
     for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
         const id = new BindingRef(body.owner, i);
         const row = binding(body, id);
         const store: borrow<SharedStorage> = row.storage;
-        const field = store.suspended && needsFrame(body) && is<SequenceBody | AsyncSequence>(body.form) ? next : null;
-        if (field !== null) {
-            next += 1;
-        }
         const vacant = store.replacesInput && layout.ends(row.type) && !layout.drops(program, row.type);
         const explicitEnd = row.mode.owned() && layout.ends(row.type);
         const word = row.name;
@@ -68,7 +58,7 @@ export function homes(
         if (pointer(program, row.type, row.mode, layout)) {
             tree.markReference(home);
         }
-        appendRow(result, new Home(field, explicitEnd, vacant));
+        appendRow(result, new Home(explicitEnd, vacant));
     }
     return move(result);
 }

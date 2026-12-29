@@ -43,7 +43,7 @@ export function projectCleanup(body: SelectedBody, retained: List<BindingRef>): 
     return body.cleanup(retained);
 }
 
-export function finishScope(frame: mut<Frame>, region: Region | null): void {
+export function enterRegion(frame: mut<Frame>, region: Region | null): void {
     if (region === null) {
         return;
     }
@@ -61,7 +61,11 @@ export function enterCleanup(frame: mut<Frame>, page: Source, departure: Departu
 }
 
 export function entryBlock(frame: mut<Frame>, page: Source, key: EntryKey, input: CleanupInput): void {
-    const entry = rowAt(page.cleanup.entries, key.position);
+    const effective = page.cleanup.first(key);
+    if (!is<NextEntry>(effective)) {
+        return;
+    }
+    const entry = rowAt(page.cleanup.entries, effective.position);
     if (entry.key.owner.serial !== key.owner.serial) {
         throw new Error("Rust end in the wrong activation");
     }

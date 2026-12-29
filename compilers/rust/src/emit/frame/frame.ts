@@ -9,6 +9,8 @@ import { StatementRef } from "@core/bodies/structure";
 
 import { Binding } from "../../tree/binding.js";
 import { Type } from "../../tree/type.js";
+import { environmentName } from "../../layout/environment.js";
+import { concat } from "../../platform/format.js";
 import { Forms, contentType } from "../types/typing.js";
 import type { Source } from "./source.js";
 import type { Guard } from "@program/targets/control/events";
@@ -92,6 +94,10 @@ export class Frame {
         return id;
     }
     type(this: mut<Frame>, page: Source, id: BindingRef): Type {
+        const closure = this.directTarget(id);
+        if (closure !== null) {
+            return new Type(concat("crate::tsonic_types::", environmentName(closure)), null, null, null);
+        }
         const binding = page.body.binding(id);
         const forms = new Forms(page.program, page.layout);
         const type = contentType(this.tree, forms, binding.type, binding.mode, false);

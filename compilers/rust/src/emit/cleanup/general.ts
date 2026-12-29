@@ -13,7 +13,7 @@ import { is, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { Guarded, Install } from "@program/targets/control/cleanup";
 import { Branch } from "../../tree/statement.js";
-import { afterEmpty, finishInterval, depart } from "../statements/exits.js";
+import { finishInterval, depart } from "../statements/exits.js";
 import { install } from "../statements/stores.js";
 import type { InstallValue } from "@program/targets/control/cleanup";
 import { Error } from "@platform/core";
@@ -86,7 +86,11 @@ function commonInstall(frame: mut<Frame>, page: Source, step: Action, failed: De
     if (next === null || !is<Raise>(failed.pending.reason)) {
         return false;
     }
-    const entry = rowAt(page.cleanup.entries, failed.entry.position);
+    const effective = page.cleanup.first(failed.entry);
+    if (is<Arrive>(effective)) {
+        return false;
+    }
+    const entry = rowAt(page.cleanup.entries, effective.position);
     const start = entry.start;
     if (!is<StepRef>(start) || rowCount(entry.sample) !== 0 || rowCount(entry.changes) !== 0) {
         return false;
@@ -129,7 +133,7 @@ function commonInstall(frame: mut<Frame>, page: Source, step: Action, failed: De
         is<Finish>(failed.arrival) &&
         rowCount(failed.continuation) === 0 &&
         !is<Task | AsyncSequence | SequenceBody>(page.body.form) &&
-        is<Arrive>(afterEmpty(page, following));
+        is<Arrive>(following);
     let residual: Block | null = null;
     if (!direct) {
         frame.begin();

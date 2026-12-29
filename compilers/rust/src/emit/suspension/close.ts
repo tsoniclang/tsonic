@@ -14,7 +14,7 @@ import {
 } from "@program/targets/control/cleanup";
 import { End as EndCall, CloseResult } from "../../tree/statement.js";
 import { location } from "../expressions/places.js";
-import { directFinish, afterEmpty } from "../statements/exits.js";
+import { directFinish } from "../statements/exits.js";
 import type { Source } from "../frame/source.js";
 import type { borrow } from "@platform/core";
 import type { Outcome } from "@program/targets/control/events";
@@ -63,7 +63,11 @@ export function childSuffix(page: Source, transfer: Departure, active: Resumptio
     ) {
         return null;
     }
-    const first = rowAt(page.cleanup.entries, transfer.entry.position);
+    const effective = page.cleanup.first(transfer.entry);
+    if (is<Arrive>(effective)) {
+        return null;
+    }
+    const first = rowAt(page.cleanup.entries, effective.position);
     const start = first.start;
     if (
         !is<StepRef>(start) ||
@@ -89,7 +93,7 @@ export function childSuffix(page: Source, transfer: Departure, active: Resumptio
     if (failure !== null && !reportsClose(page, failure)) {
         return null;
     }
-    const next = afterEmpty(page, first.success);
+    const next = first.success;
     // An error path that skips the remaining work must keep its own route.
     return failure === null || is<Arrive>(next) ? next : null;
 }

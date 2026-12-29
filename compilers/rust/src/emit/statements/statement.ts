@@ -70,7 +70,7 @@ import { placeText } from "../frame/link.js";
 import { writeUse, writeExpression, operand } from "../expressions/expression.js";
 import { assembleReceiver } from "../expressions/construction.js";
 import { arithmetic, checked } from "../values/number.js";
-import { finishScope } from "../cleanup/entries.js";
+import { enterRegion } from "../cleanup/entries.js";
 import { suspend, terminalAwait } from "../suspension/resume.js";
 import { save } from "../expressions/places.js";
 import { replace } from "./stores.js";
@@ -171,7 +171,9 @@ export function writeStatement(frame: mut<Frame>, page: Source, id: StatementRef
 
 function writeSequence(frame: mut<Frame>, page: Source, id: StatementRef, node: Sequence): void {
     const region = rowAt(page.cleanup.regions, node.scope.position);
-    finishScope(frame, region);
+    if (region !== null && region.enter !== null) {
+        enterRegion(frame, region);
+    }
     point(frame, page, node.enter);
     const first = chainStart(frame, page, node);
     for (let i: uint32 = 0; i < first; i += 1) {
@@ -196,10 +198,9 @@ function writeEvaluate(frame: mut<Frame>, page: Source, id: StatementRef, node: 
 
 function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: Declare<Use>): void {
     const initial: borrow<Use | null> = node.initial;
-    if (initial !== null && initial.save === null) {
-        const home = rowAt(frame.storage, node.binding.position);
+    if (initial !== null) {
         const binding = page.body.binding(node.binding);
-        if (binding.storage.directCallOnly && !binding.storage.conditional && home.field === null) {
+        if (binding.storage.directCallOnly) {
             const source = page.body.expression(initial.expression);
             const fn: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
             if (is<FunctionValue<Use>>(fn) && rowCount(fn.captures) > 0) {

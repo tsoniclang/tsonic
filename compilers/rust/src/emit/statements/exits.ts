@@ -50,7 +50,7 @@ import {
     CatchError,
     Hold,
 } from "../../tree/statement.js";
-import { Arrive, NoWork } from "@program/targets/control/cleanup";
+import { Arrive } from "@program/targets/control/cleanup";
 import { assembleReceiver } from "../expressions/construction.js";
 import { enterCleanup } from "../cleanup/entries.js";
 
@@ -63,27 +63,7 @@ export function directFinish(page: Source, exit: Departure): boolean {
 }
 
 export function unchanged(page: Source, exit: Departure): boolean {
-    return is<Arrive>(afterEmpty(page, exit.entry));
-}
-
-export function afterEmpty(page: Source, first: EntryKey | Arrive): EntryKey | Arrive {
-    let key = first;
-    for (let i: uint32 = 0; i <= rowCount(page.cleanup.entries); i += 1) {
-        if (is<Arrive>(key)) {
-            return key;
-        }
-        const entry = rowAt(page.cleanup.entries, key.position);
-        if (
-            !is<NoWork>(entry.start) ||
-            entry.install !== null ||
-            rowCount(entry.sample) !== 0 ||
-            rowCount(entry.changes) !== 0
-        ) {
-            return key;
-        }
-        key = entry.success;
-    }
-    throw new Error("Cycle of empty cleanup entries");
+    return is<Arrive>(page.cleanup.first(exit.entry));
 }
 
 export function depart(
@@ -190,7 +170,7 @@ function terminalEnd(page: Source, node: Sequence, exit: Departure): boolean {
 }
 
 export function lastEnd(page: Source, scope: ScopeRef, first: EntryKey, closing: boolean): boolean {
-    const key = afterEmpty(page, first);
+    const key = page.cleanup.first(first);
     if (is<Arrive>(key)) {
         return false;
     }
