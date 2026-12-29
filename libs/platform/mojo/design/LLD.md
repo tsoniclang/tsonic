@@ -512,9 +512,13 @@ allocation and frozen upload through graph destruction or completion.
 
 Checkpoint records an event after all earlier copies and fault snapshots.
 Claim on the owner partitions snapshots at the point's sequence number.
-Only this owned claim may cross to a worker. Synchronize consumes it,
-waits for that event and returns the first code, place and optional stamp.
-It never calls an executor or touches a caller's list. The caller in
+Keep Entries, including issued pins, clock buffers and retained device
+graphs, on the owner. Send only the event wait. Synchronize returns
+proof of completion for that event. Inspect checks the match on the
+owner and reads the first code, place and optional stamp. On any other
+exit drain the event before releasing entries. Publish snapshots only
+after successful fault copy and reset. A recording failure leaves all
+submitted owners with the stream for retry or shutdown. The caller in
 common owns the subscription, failure mapping, timing and materialization.
 Graph capture borrows the callback for one synchronous build and restores
 the queue on either exit. Test the contract and compile the host operations
