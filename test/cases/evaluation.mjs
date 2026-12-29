@@ -107,7 +107,7 @@ function declared(project, root, name, files) {
 }
 
 // A function that calls the case and compares, and a constant that asks for it.
-function check(types, { call, with: given = [], gives, throws }, index) {
+function check(types, { call, with: given = [], gives, throws }, index, error) {
     const locals = [];
     const inputs = given.map((value, i) => {
         const { type = "", mutable } = types.inputs[i] ?? {};
@@ -117,7 +117,7 @@ function check(types, { call, with: given = [], gives, throws }, index) {
         return "input" + i;
     });
     const use = `${call}(${inputs.join(", ")})`;
-    const answer = "answer" + index, wrong = condition => `if (${condition}) throw new Error("wrong");`;
+    const answer = "answer" + index, wrong = condition => `if (${condition}) throw new ${error}("wrong");`;
     // A task cannot be evaluated, and comparing the task with its eventual result is ill-typed.
     let body = use + ";";
     if (throws !== undefined) {
@@ -134,12 +134,15 @@ export function evaluated(content, by = current) {
     const project = projectOf(content), [instance, module] = project.roots[0];
     const root = project.modules.find(row => row.instance === instance && row.module === module);
     const forwarded = new Set(), files = new Map();
+    let error = "CheckError";
+    while (root.text.includes(error)) error += "_";
     const checks = content.calls.map((row, index) => {
         const types = declared(project, root, row.call, files);
         if (!types.local) forwarded.add(row.call);
-        return check(types, types.local ? row : { ...row, call: "forwarded_" + row.call }, index);
+        return check(types, types.local ? row : { ...row, call: "forwarded_" + row.call }, index, error);
     });
     let text = root.text + "\n";
+    if (checks.some(body => body.includes(`new ${error}(`))) text += `import { Error as ${error} } from "lang:basics";\n`;
     if (forwarded.size > 0) {
         const names = [...forwarded].map(name => name + " as forwarded_" + name);
         text += `import { ${names.join(", ")} } from "./${basename(root.logical)}";\n`;

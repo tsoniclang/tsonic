@@ -14,6 +14,10 @@ import { later as none } from "./turn";
 ${counterLog("int32", ["n", "live", "made"])}
 ${items}
 ${fixture.handles?.source ?? owner + `
+class MakerView<T> {
+    readonly value: borrow<Maker<T>, value>;
+    constructor(value: Maker<T>) { this.value = value; }
+}
 type Held = Logs;
 function holdValue(log: Logs): Held { return log.clone(); }`}
 function note(log: Logs, k: int32): void { recordCount(log.value.n, (countOf(log.value.n) * 31 + k) % 1000003); }
@@ -43,7 +47,8 @@ class Circle {
     constructor(log: Logs, deep: int32) { this.b = new Bad(log); this.next = []; if (deep > 0) this.next.push(new Circle(log, deep - 1)); }
 }
 class Box<T extends Clone> implements Clone { v: T; constructor(v: owned<T>) { this.v = move(v); } }
-class Maker<T> { f: () => T; constructor(f: owned<() => T>) { this.f = move(f); } }
+class Maker<T> { f: (input: Logs) => T; constructor(f: owned<(input: Logs) => T>) { this.f = move(f); } }
+function produce<T>(maker: MakerView<T>, input: Logs): origins<T, input> { return maker.value.f(input); }
 @reference class Cell<T extends Clone> { v: T; constructor(v: owned<T>) { this.v = move(v); } }
 function idOf(b: Bad): int32 { return b.id; }
 function thing(b: owned<Item>): Thing { return move(b); }

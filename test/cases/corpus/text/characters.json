@@ -24,7 +24,7 @@
         },
           {
           "name": "a-character-is-not-text", "library": true,
-          "refused": [{ "code": "BODY03", "at": "c", "start": 86, "end": 87, "related": [{ "at": "all", "start": 80, "end": 83 }], "expected": "String", "actual": "Char" }]
+          "refused": [{ "code": "BODY02", "at": "c", "start": 86, "end": 87, "related": [{ "at": "all", "start": 48, "end": 51 }], "expected": "String", "actual": "Char" }]
         },
           {
           "name": "the-character-is-a-constant", "library": true,

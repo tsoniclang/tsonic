@@ -55,13 +55,14 @@ class Program {
     value(type) { return this.copyable ? this.values[type] : `[${this.values[type]}]`; }
 
     inputs() {
-        if (this.kind === "plain") return "(log: Logs, x: mut<⟨T⟩[]>, make: () => ⟨T⟩): int32";
+        if (this.kind === "plain") return "(log: Logs, x: mut<⟨T⟩[]>, make: (input: Logs) => ⟨T⟩): int32";
         return `(log: owned<Logs>, xs: owned<⟨T⟩[]>, mk: owned<Owner<Maker<⟨T⟩>>>): ${this.kind === "async" ? "Task" : "Sequence"}<int32>`;
     }
 
     define(name, parameters, body) {
         const text = `${words[this.kind]} ${name}${parameters}${this.inputs()} ${body}`;
-        return this.kind === "plain" ? text : text.replaceAll("make()", this.fixture.handles?.invoke ?? "mk.share().f()");
+        const invoke = this.kind === "plain" ? "make(log)" : this.fixture.handles?.invoke ?? "mk.share().f(log)";
+        return text.replaceAll("make()", invoke);
     }
 
     // The function that uses the last body with each type. `callee` gives the name for a type.
@@ -73,13 +74,18 @@ ${uses.map(use => `{ note(log, 77); try { ${use} } catch (e) { note(log, 99); ou
 return \`\${out}\${countOf(log.value.n)} live \${countOf(log.value.live)}\`; }`;
     }
 
+    // The log is an input of the callback. A value made from it can carry that loan.
+    callback(type) {
+        return `(input: Logs): ${this.shape(type)} => ${this.value(type).replace(/\blog\b/g, "input")}`;
+    }
+
     use(type, callee) {
-        return `let x: ${this.shape(type)}[] = []; x.push(${this.value(type)}); const r = ${callee}(log, x, (): ${this.shape(type)} => ${this.value(type)}); out += \`r\${r} \`;`;
+        return `let x: ${this.shape(type)}[] = []; x.push(${this.value(type)}); const r = ${callee}(log, x, ${this.callback(type)}); out += \`r\${r} \`;`;
     }
 
     start(type, callee) {
         const shape = this.shape(type), value = this.value(type), call = `${callee}(log.clone(), [${value}], move(m))`;
-        const maker = `const l = log.clone(); const m = new Owner<Maker<${shape}>>(new Maker<${shape}>(move((): ${shape} => ${value.replace(/\blog\b/g, "l")})));`;
+        const maker = `const m = new Owner<Maker<${shape}>>(new Maker<${shape}>(move(${this.callback(type)})));`;
         if (this.kind === "sequence") return `${maker} let n: int32 = 0; for (const r of ${call}) { out += \`\${r} \`; n += 1; if (n > ${this.seed % 7}) break; }`;
         if (this.seed % 5 !== 0) return `${maker} const r = await ${call}; out += \`r\${r} \`;`;
         return `${maker} const r = ${call}; await none(); await none(); note(log, 8);${this.fixture.await("r")}`;

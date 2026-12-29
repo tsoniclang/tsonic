@@ -39,7 +39,7 @@ const box = new Box(new Point(1));`;
         `function ${route}(flag: boolean, tag: int32 | null): ${value} { ${body} }`);
     // A literal in the caller needs local storage even when both module texts escape.
     const local = name === "text";
-    if (local) lines.push('function direct(v: string | null): int32 { const s = (v ?? "local").split("?").join(""); return s === "one" ? 1 : s === "local" ? 7 : 0; }');
+    if (local) lines.push('function direct(v: string | null): int32 { const s = v ?? "local"; return s === "one" ? 1 : s === "local" ? 7 : 0; }');
     const source = `import { later } from "./turn";
 ${declarations}
 ${callable ? "" : `const first: ${storage} = ${first};

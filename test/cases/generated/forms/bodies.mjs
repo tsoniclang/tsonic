@@ -186,16 +186,16 @@ export class Body {
         const type = way === 0 ? "⟨T⟩" : this.copyable ? arg : `${arg}[]`;
         if (this.kind !== "plain") return this.handOver(block, name, { call: callee, arg }, type, value);
         if (way === 0) block.add("note(log, ", { call: callee, arg }, "(log, x, make));");
-        else block.add(`let ${name}: ${type}[] = [${value}]; note(log, `, { call: callee, arg }, `(log, ${name}, () => ${value}));`);
+        else block.add(`let ${name}: ${type}[] = [${value}]; note(log, `, { call: callee, arg }, `(log, ${name}, (input: Logs) => ${value.replace("make()", "make(input)")}));`);
     }
 
     // The same for a task or a sequence, which owns its inputs.
     handOver(block, name, callee, type, value) {
         const made = this.name(), maker = this.name(), inputs = `(log.clone(), [${value}], move(${maker}))`;
-        const keep = this.fixture.handles?.keep ?? "mk.share()";
-        const invoke = this.fixture.handles?.invoke.replace("mk.", made + ".") ?? made + ".f()";
+        const keep = this.fixture.handles?.keep ?? "new MakerView<⟨T⟩>(mk.share())";
+        const invoke = `produce<⟨T⟩>(${made}, input)`;
         block.add(`{ const ${made} = ${keep}; const ${maker} = new Owner<Maker<${type}>>(new Maker<${type}>(`
-            + `move((): ${type} => ${value.replace("make()", invoke)}))); `);
+            + `move((input: Logs): ${type} => ${value.replace("make()", invoke)}))); `);
         if (this.kind === "sequence") {
             const use = this.random.of(["if (flip(log)) break;", "", `yield ${name};`, "break;"]);
             block.add(`for (const ${name} of `, callee, `${inputs}) { note(log, ${name}); ${use} } }`);

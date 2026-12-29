@@ -16,7 +16,7 @@
       },
       {
         "name": "returned", "library": true,
-        "refused": [{ "code": "BODY04", "at": "items[0]", "start": 50, "end": 58, "related": [{ "start": 50, "end": 55, "at": "items" }], "expected": "Copy", "actual": "Variable", "actualSource": "T", "reason": "T can be a type that is not copied. Write <T extends Clone> and copy(…), lend it with borrow<T>, or take it as owned<T>." }]
+        "refused": [{ "code": "BODY04", "at": "items[0]", "start": 50, "end": 58, "related": [{ "start": 50, "end": 55, "at": "items" }], "expected": "Copy", "actual": "Variable", "actualSource": "T", "reason": "T can be a type that is not copied. Write <T extends Clone> and value.clone(), lend it with borrow<T>, or take it as owned<T>." }]
       }
     ]
   }]

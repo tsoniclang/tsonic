@@ -1,0 +1,33 @@
+{
+  "rules": [
+    {
+      "rule": "an authored native declaration states its thread and caller obligations",
+      "cases": [
+        {
+          "name": "no-thread",
+          "library": true,
+          "refused": [
+            {
+              "code": "EXTERNAL02",
+              "at": "export declare function size(path: strin…",
+              "start": 101,
+              "end": 151
+            }
+          ]
+        },
+        {
+          "name": "no-condition",
+          "library": true,
+          "refused": [
+            {
+              "code": "EXTERNAL02",
+              "at": "export declare function size(path: strin…",
+              "start": 95,
+              "end": 145
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

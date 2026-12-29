@@ -136,6 +136,20 @@ function asked(body, names) {
 
 const domain = parameter => /^comptime<(\w+)>$/.exec(parameter.constraint?.getText())?.[1];
 
+// In new T[N]() the empty argument list fixes the only possible count.
+function emptyCounts(body) {
+    const names = new Set();
+    function visit(node) {
+        if (ts.isNewExpression(node) && node.arguments?.length === 0 && ts.isElementAccessExpression(node.expression)) {
+            const count = node.expression.argumentExpression;
+            if (ts.isIdentifier(count)) names.add(count.text);
+        }
+        ts.forEachChild(node, visit);
+    }
+    visit(body);
+    return names;
+}
+
 // Lists of types for the type parameters, or none if nothing is known that has what a bound asks for.
 function choices(declaration, aliases) {
     const names = declaration.typeParameters.map(row => row.name.text), nodes = declaration.typeParameters.map(row => row.constraint);
@@ -145,8 +159,9 @@ function choices(declaration, aliases) {
     if (own.some(row => row?.length === 0) || fixed.some(kind => kind && (!scalars.has(kind) || kind === "string"))) return [];
     const throwing = bound => bound === "" ? "Sequence<int32>" : null;
     const shapes = asked(declaration.body, names), plain = ["int32", ...shapes, ...shapes.map(shape => `${shape} | { other: int32 }`)];
-    const constant = (kind, seed) => kind === "boolean" ? String(seed % 2 === 0) : String(seed + 1);
-    const row = (type, seed) => bounds.map((_, i) => fixed[i] ? constant(fixed[i], seed) : own[i] ? own[i][seed % own[i].length] : type);
+    const empty = emptyCounts(declaration.body);
+    const constant = (i, seed) => fixed[i] === "boolean" ? String(seed % 2 === 0) : empty.has(names[i]) ? "0" : String(seed + 1);
+    const row = (type, seed) => bounds.map((_, i) => fixed[i] ? constant(i, seed) : own[i] ? own[i][seed % own[i].length] : type);
     const most = Math.max(plain.length, ...own.map(types => types?.length ?? 0)), lists = [];
     for (let seed = 0; seed < most; seed += 1) lists.push(row(plain[seed % plain.length], seed));
     for (const type of plain) for (let at = 0; at < names.length; at += 1) {
@@ -218,9 +233,8 @@ export function* pairs(text) {
 
 // It runs until somebody stops it.
 const endless = "generics/instances/templates:generic-function-that-loops";
-// Another function of the same name takes the call, or an instance has an array of another length.
+// Another function of the same name takes the call.
 const otherwise = new Set([
-    "arrays/build:only-length-decided-at-specialization-8",
     "functions/overloads/slot-overloads:typed-named-constants-choose-their-1",
     "functions/overloads/slot-overloads:ordinary-string-overload-selected-independently-1",
     "functions/overloads/slot-overloads:ordinary-string-overload-selected-independently-2",

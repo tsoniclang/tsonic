@@ -1,0 +1,155 @@
+{
+  "rules": [
+    {
+      "rule": "the use selects a projection and a repeated projection has its own result",
+      "cases": [
+        {
+          "name": "receiver",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 3
+            }
+          ]
+        },
+        {
+          "name": "receiver-read-only",
+          "library": true,
+          "refused": [
+            {
+              "code": "ACCESS01",
+              "at": "g.value",
+              "start": 455,
+              "end": 462,
+              "related": [
+                {
+                  "at": "this: mut<C>",
+                  "start": 107,
+                  "end": 119
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "index",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 3
+            }
+          ]
+        },
+        {
+          "name": "index-read-only",
+          "library": true,
+          "refused": [
+            {
+              "code": "ACCESS01",
+              "at": "r[0]",
+              "start": 469,
+              "end": 473,
+              "related": [
+                {
+                  "at": "this: mut<C>",
+                  "start": 107,
+                  "end": 119
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "local",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 3
+            }
+          ]
+        },
+        {
+          "name": "local-read-only",
+          "library": true,
+          "refused": [
+            {
+              "code": "ACCESS01",
+              "at": "g.value",
+              "start": 471,
+              "end": 478
+            }
+          ]
+        },
+        {
+          "name": "below-field",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 3
+            }
+          ]
+        },
+        {
+          "name": "below-field-read-only",
+          "library": true,
+          "refused": [
+            {
+              "code": "ACCESS01",
+              "at": "b.g.value",
+              "start": 513,
+              "end": 522,
+              "related": [
+                {
+                  "at": "this: mut<C>",
+                  "start": 107,
+                  "end": 119
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "saved-test",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1
+            }
+          ]
+        },
+        {
+          "name": "repeated-test",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "xs",
+              "start": 509,
+              "end": 511
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

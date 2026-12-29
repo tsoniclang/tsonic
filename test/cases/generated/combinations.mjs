@@ -133,7 +133,7 @@ export function combinations(thread) {
                 rows.push({ name: name + " / separate", ...stageCase(true), calls: observations(place, true) });
             }
             if (pause && holder === "guard") {
-                rows.push({ name: name + " / forbidden", ...stageCase(false), refused: ["SUSPEND03", "SUSPEND03"] });
+                rows.push({ name: name + " / forbidden", ...stageCase(false), refused: ["SUSPEND03"] });
             } else {
                 rows.push({ name, ...stageCase(false), calls: observations(place, false) });
             }
