@@ -2,7 +2,6 @@ import { Convert as ConvertPhase, Observe as ObservePhase } from "../../core/bod
 import { Arithmetic, Compare, Convert, Not, OpenCompute, Unary } from "../../core/operations/compute.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import type { Taken } from "../../core/storage/place.js";
-import { Viewed } from "../places/transfers.js";
 import { Error, is, type mut } from "../../platform/core.js";
 import {
     Calculation,
@@ -14,7 +13,7 @@ import {
     UnaryCalculation,
 } from "../../typing/rows/expressions.js";
 import type { Frame } from "../frame/frame.js";
-import { operand } from "./values.js";
+import { Viewed, operand } from "./values.js";
 
 export function unary(frame: mut<Frame>, row: TypedExpression, value: Taken | null): Viewed | null {
     if (value === null) {

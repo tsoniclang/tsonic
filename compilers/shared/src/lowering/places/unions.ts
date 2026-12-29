@@ -15,8 +15,7 @@ import { truth } from "../../types/domains/value.js";
 import type { Tested, TypedExpression } from "../../typing/rows/expressions.js";
 import type { Frame } from "../frame/frame.js";
 import { through } from "./places.js";
-import { Viewed } from "./transfers.js";
-import { constant, install } from "../values/values.js";
+import { Viewed, constant, install } from "../values/values.js";
 
 export function converts(frame: Frame, from: TypeId, to: TypeId): boolean {
     return !from.same(to) && (frame.targets.kind(to).same(kindUnion) || frame.targets.convertsContract(from, to));

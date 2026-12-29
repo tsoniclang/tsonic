@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { projectOf, readFileOfCases } from "../../cases/read.mjs";
 import { build } from "../../cases/current.mjs";
-
-const signals = ["completed", "failed", "left", "yes", "no", "exhausted", "closed", "replacement"];
+import { signals } from "../bodies/outcomes.mjs";
 
 async function subject(api, file, name, wanted) {
     const cases = await readFileOfCases(new URL("../../cases/corpus/", import.meta.url), file);
