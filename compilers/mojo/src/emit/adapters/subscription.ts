@@ -36,6 +36,7 @@ import {
     typeValue,
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
+import { movedOut } from "../slots/moved.js";
 import { ending } from "../releases/ending.js";
 import { nativeCode } from "../types/callbacks.js";
 import { valueOf } from "../types/receiver.js";
@@ -137,7 +138,7 @@ function retire(link: mut<Link>, id: ExternalId, stop: TypeId): ExpressionId {
     work.append(link.tree.addStatement(new If(check, cancel, null)));
     let cleanup = new IdList<Statement>();
     const place = reference(link.tree, action);
-    const moved = take(link.tree, place);
+    const moved = movedOut(link, stop, place);
     const release = ending(link, stop, moved, loop);
     cleanup.append(link.tree.addStatement(release));
     const run = link.tree.block(work);
@@ -165,7 +166,7 @@ function adapter(link: mut<Link>, id: ExternalId, install: InstanceId): Id<Bindi
         const name = link.tree.bindings.add(new Binding(concat("arg", decimal(i))));
         inputs.append(link.tree.parameters.add(new Parameter(form.convention, name, form.type)));
         const place = reference(link.tree, name);
-        const moved = take(link.tree, place);
+        const moved = movedOut(link, row.type, place);
         given.append(i === 2 ? someValue(link, row.type, question, moved) : moved);
     }
     if (signature.inputs.count === 2) {

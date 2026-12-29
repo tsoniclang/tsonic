@@ -28,7 +28,7 @@ import { move, type mut, type uint32 } from "../../src/platform/core.js";
 import { appendRow, createList } from "../../src/platform/list.js";
 import { BodyList } from "../../src/program/rows/body-list.js";
 import { Entry, External, Module, Overload, Site } from "../../src/program/rows/boundary.js";
-import { type Demand, DemandIndex } from "../../src/program/rows/demand.js";
+import { type Demand, DemandIndex, type UseSite } from "../../src/program/rows/demand.js";
 import { DriverBodies, EntryPoints, noDriver } from "../../src/program/rows/driver.js";
 import { Program, ProgramRows } from "../../src/program/rows/program.js";
 import { Context } from "../../src/program/targets/selection/cycles.js";
@@ -159,7 +159,14 @@ export function endDemand(action: string): uint32 {
     const context = new Context(program, bodies, contents);
     let discovery = new Discovery(demand, context);
     discovery.roots(context, entries);
-    const index = new DemandIndex(program, bodies, entries, demand, new DriverBodies(null, null, null));
+    const index = new DemandIndex(
+        program,
+        bodies,
+        entries,
+        demand,
+        new DriverBodies(null, null, null, null),
+        createList<UseSite>(),
+    );
     const outside = new Outside(program, bodies, contents, index);
     const dispatch = new Dispatch(program, bodies, index);
     const scope = new CallScope(bodies, contents, dispatch, outside, true);

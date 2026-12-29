@@ -1,3 +1,4 @@
+import bridge from "../package.json" with { type: "json" };
 import { configuration } from "./configuration.mjs";
 import { plan, detachedSource } from "./plan.mjs";
 import { lower } from "./layout.mjs";
@@ -50,7 +51,11 @@ function packageFiles(shared, bits, options) {
             shared.set(directory + "bits." + target + ".ts", bitConversions(bits, target));
         }
     }
-    shared.set("package.json", document({ name: consumerPackage, version, files: ["src", "lib", "tsonic.json"] }));
+    const dependencies = Object.fromEntries(consumers.map(target => ["@tsonic/platform-" + target, bridge.version]));
+    shared.set(
+        "package.json",
+        document({ name: consumerPackage, version, dependencies, files: ["src", "lib", "tsonic.json"] }),
+    );
     shared.set(
         "tsonic.json",
         document({ name: provider, targets: consumers, internal, archives: { [archiveKey]: archives } }),

@@ -1,6 +1,6 @@
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { runtime } from "../support/build.mjs";
 
@@ -25,7 +25,7 @@ impl<'s, 'e> Workers<'s, 'e> {
 `;
 
 export function boundedFixture() {
-    const folder = mkdtempSync(join(tmpdir(), "rust bounded inputs "));
+    const folder = temporaryDirectory("rust bounded inputs ");
     mkdirSync(join(folder, "src"));
     writeFileSync(join(folder, "src/inputs.rs"), source);
     writeFileSync(

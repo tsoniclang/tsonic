@@ -157,6 +157,7 @@ Forward every declared driver input by declaration id.
 | executor | `common:executor/driver` | `Executor` |
 | install | `common:tasks/install` | `install` |
 | frame | `common:tasks/frame` | `frame` |
+| report | `common:executor/loop` | `reportUncaught` |
 | host | `common:host-failure` | `raise` |
 | claim | `common:host-failure` | `claim` |
 
@@ -176,7 +177,7 @@ with equal module paths but different instance ids.
 ### 8.1. First command imports
 
 The four first command builds use the same installed source resolver.
-Register launch, executor, install, frame, host and claim with
+Register launch, executor, install, frame, report, host and claim with
 the project before asking for imports. Add each module once using the
 installed package identity and variant. These entries are driver inputs,
 never extra public roots. A source-only compiler bootstrap has no installed

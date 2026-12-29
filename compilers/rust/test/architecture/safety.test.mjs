@@ -1,10 +1,9 @@
+import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
-import { mkdtemp } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join, matchesGlob } from "node:path";
 import { emit } from "../output/source.mjs";
 
@@ -189,7 +188,7 @@ test("the test allocator rejects layout mismatches and stays out of products", a
             assert.ok(!matchesGlob(path, pattern), pattern);
         }
     }
-    const dir = await mkdtemp(join(tmpdir(), "rust-heap-"));
+    const dir = temporaryDirectory("rust-heap-");
     const bin = join(dir, "heap");
     const limits = { encoding: "utf8", timeout: 30000, maxBuffer: 1024 * 1024 };
     const build = spawnSync("rustc", ["--edition=2024", "--test", "test/support/heap.rs", "-o", bin], limits);

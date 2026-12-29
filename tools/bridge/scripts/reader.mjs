@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { names as privateNames } from "./plan.mjs";
 import { tokenClass } from "./resources.mjs";
 import { argument, writer } from "./encode.mjs";
@@ -6,7 +7,7 @@ import { fixed, zeroed } from "./fixed.mjs";
 
 const cursor = `import { stop } from "./failure";
 import { unsigned } from "./fixed";
-import { fromBytes } from "common:text/utf8";
+import { fromBytes } from "./utf8";
 
 export function invalid(): never {
     return stop("Invalid shared service transfer");
@@ -402,7 +403,7 @@ function moduleText(rows, wire, resources, support) {
     if (rows.some(([, row]) => !automatic(row))) {
         header.unshift(languageImport(local, "unsafe", "unsafe"));
         if (context.text) {
-            header.unshift("import { " + imported("toBytes") + ' } from "common:text/utf8";');
+            header.unshift("import { " + imported("toBytes") + ' } from "' + wire + 'utf8";');
         }
     }
     return [...header, "", ...aliases, "", ...context.helpers, ...methods].join("\n");
@@ -416,6 +417,7 @@ export function readers(files, operations, info, resources, { support: folder, g
     }
     files.set(directory + "fixed.ts", fixed);
 
+    files.set(directory + "utf8.ts", readFileSync(new URL("./utf8.ts", import.meta.url), "utf8"));
     files.set(directory + "reader.ts", cursor);
     const response = ticketReader(
         info,

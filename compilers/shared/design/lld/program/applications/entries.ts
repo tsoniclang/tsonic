@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Application main and library exports
+ * Validate report as an ordinary closed driver function and reserve its private instance.
  * Excludes: Repeating name resolution
  */
 

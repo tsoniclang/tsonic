@@ -192,6 +192,17 @@ function checkPrivatePaths() {
     assert(internal.includes("wire2/reader") && internal.includes("wire2/handles") && internal.includes("wire2/bits"));
     assert(facts.bindings.every(binding => internal.includes(binding.module.slice(4, -3))));
     assert(internal.includes(facts.restore.module.slice(4, -3)));
+    assert(internal.includes("wire2/utf8"));
+    assert.match(shared.get("src/wire2/reader.ts"), /from "\.\/utf8"/);
+    assert.deepEqual(JSON.parse(shared.get("package.json")).dependencies, {
+        "@tsonic/platform-csharp": "0.3.0",
+        "@tsonic/platform-mojo": "0.3.0",
+    });
+    for (const [file, text] of shared) {
+        if (file.endsWith(".ts")) {
+            assert.doesNotMatch(String(text), /from "common:/, file);
+        }
+    }
     const entry = shared.get("src/wire/reader.ts");
     assert.match(entry, /export function narrow/);
     assert.match(entry, /from "\.\.\/wire2\/bits"/);

@@ -422,8 +422,9 @@ native build as well. Application auto imports belong to that project.
 The installed wrapper registers frame from common:tasks/frame with
 export frame beside install. Its selected id, its caller requirements
 and the result fields come from the same checked driver as launch.
-The common frame offers failures to its executor. Register no
-separate hook for that operation.
+The common frame offers failures from poll and end to its executor.
+Register `reportUncaught` from `common:executor/loop` as `report`
+for a background statement whose admission fails before polling.
 
 For the native reader request the exported `Pointer` from
 `common:pointers` using `plan.sourceType` on this wrapper. Publish

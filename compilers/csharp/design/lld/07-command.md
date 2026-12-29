@@ -434,7 +434,8 @@ publication. A missing platform operation has no implicit binary fallback.
 Keep `system` unset for portable output. Pass the registered exports
 through the shared project as [driver inputs](../../../shared/design/hld/writers.md).
 Register the [installed slots](../../../shared/design/hld/writers.md#installed-driver-inputs)
-from the C# wrapper, including `frame` from `common:tasks/frame`.
+from the C# wrapper, including `frame` from `common:tasks/frame` and
+`report` from `common:executor/loop` for failed background admission.
 In the same installation request `Pointer` from
 `common:pointers` as a private source type. When a native signature
 mentions a pointer, refer to that exact instance, module and export after

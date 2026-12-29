@@ -1,6 +1,6 @@
+import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -165,7 +165,7 @@ function line(group, entry) {
 }
 
 function client(group, project, emit = line) {
-    const dir = mkdtempSync(join(tmpdir(), "rust-cost-"));
+    const dir = temporaryDirectory("rust-cost-");
     for (const row of project.files) {
         const path = join(dir, row.path);
         mkdirSync(dirname(path), { recursive: true });

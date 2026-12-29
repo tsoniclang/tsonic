@@ -76,6 +76,11 @@ Compile the reader in the same compilation as the Rust writer. A program handle 
 For a checked root supplied as a relative file name, its path without the final .ts is the module path. Named dotted roots already carry the public module. Detect conflicts after normalizing the two ways of registering a root.
 ## Staged readers
 
+Each generated package names the platform package of each selected consumer
+at the bridge version. Its private UTF-8 module retains an initial BOM and
+rejects truncated, overlong, surrogate or out-of-range sequences. Readers
+use only local modules and the platform for these operations.
+
 Generate one typed ETS reader for both consuming targets under the package src directory, retaining the contract path, argument spellings and public name. Keep the checked operation and its transfer distinct. The reader owns encoding, strict decoding, status and lifetime. The only target-dependent sites are a statically bound system operation with checked input and output ranges and the checked construction of a failure at its original place. Never generate a native supplier for each function. Project through the ordinary foreign binding of the consuming compiler. Until both linked projections are available, keep the required facts as build inputs, diagnose missing links, and refuse release.
 
 Pass a byte list by a call-local read range plus an exact UInt64 count. A fresh initialized output list supplies the exclusive range. Each matching projection carries the declaration identity, target, archive, static symbol, system convention, parameter order, ranges, status-specific output initialization, UInt32 result and non-retention, no-reentry and nonthrowing facts. Keep the typed declaration and its facts beside the binding input. Use the same mechanism for take and release. No unchecked call by text.

@@ -1,11 +1,13 @@
+import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildCommand } from "../../build/bootstrap.mjs";
 
+// All tests in this file share one staged command. Register its lifetime at file scope.
+const command = process.env.TSONIC_RUST_COMMAND ? null : temporaryDirectory("rust command ");
 let staged;
 export async function executable() {
     if (process.env.TSONIC_RUST_COMMAND) {
@@ -14,7 +16,6 @@ export async function executable() {
     if (staged) {
         return staged;
     }
-    const command = mkdtempSync(join(tmpdir(), "rust command "));
     staged = await buildCommand(command);
     return staged;
 }

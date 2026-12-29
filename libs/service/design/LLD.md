@@ -4,10 +4,10 @@
 
 Follow shared part 21 section 12 and the [author tool](../../../tools/bridge/design/HLD.md).
 C# and Mojo pin one installation of `@tsonic/service` at 0.3.0. It supplies
-`service:`. Rust and JavaScript do not depend on it. Generated readers may import
-only `common:text/utf8` and `common:host-failure` from common. Use the
-library codec and the platform diagnostic contract. Keep the reader
-independent of any library operation implemented through the service.
+`service:`. Rust and JavaScript do not depend on it. The generated
+reader package pins each consuming platform at the tool version for
+`platform:diagnostics`. Its private wire module encodes text and strictly
+decodes UTF-8. Neither readers nor their support modules import common.
 
 One checked Rust project supplies the public operations. Its producer
 uses the existing common implementations for child processes, file
@@ -216,8 +216,10 @@ compiler and writer. Put the author inputs outside the release list.
 The private producer depends on common. For process and bridge/signal
 bind platform signalSource to common:process/native-code.nativeCode.
 Both exported forms take only number of type int32. In process return
-the service Endpoint. In bridge/signal return the fresh int32 descriptor
-and re-export that reader from transfer. Only process exports
+the service Endpoint. Only bridge/signal imports signalDescriptor from
+common:process/subscriptions. It uses the same process registration as
+the local endpoint and returns the fresh int32 descriptor. Re-export
+that reader from transfer. Only process exports
 releaseSignal. Both sources and the release take their thread rules from
 the matching process contract. The classifier can run inside the
 subscription. No callback or additional dependency reaches the reader.
