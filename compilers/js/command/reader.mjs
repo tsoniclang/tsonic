@@ -361,29 +361,46 @@ export function named(folder, paths) {
     );
 }
 
-// Native files have no second signature. Keep their shape and import identity together.
-function nativeModules(folder, uses, inputs) {
+// A local JavaScript implementation supplies a shape even when it has adjacent types.
+// All modules of one package share the same snapshot, including files reached by re-exports.
+function addShapes(folder, modules, uses, inputs) {
     const { contentOf, digest } = load("../reader/homes.mjs");
-    const result = [];
+    const packages = new Map();
     for (const [runtime, group] of Map.groupBy(uses, row => row.library.runtime)) {
         const libraries = group.map(row => row.library);
-        const { source, from, native } = libraries[0];
+        const { source, from, native, types } = libraries[0];
         const files = new Set();
         const root = sourceModule(runtime, files);
         const names = new Set(group.flatMap(row => row.names));
-        const bindings = [],
-            links = [];
-        const module = relative(from, runtime).replaceAll("\\", "/");
-        const instance = "js-native-" + digest(relative(folder, from).replaceAll("\\", "/"), module);
+        let home = modules.find(row => row.libraries.includes(libraries[0]));
+        if (!home) {
+            const module = relative(from, runtime).replaceAll("\\", "/");
+            home = {
+                instance: "js-native-" + digest(relative(folder, from).replaceAll("\\", "/"), module),
+                module,
+                native,
+                libraries,
+                origin: { folder: from, files: [], sources: [] },
+                links: [],
+                items: [],
+                refers: [],
+                passes: [],
+                omitted: [],
+                facts: [],
+            };
+            modules.push(home);
+        }
+        const { instance, module, origin, links } = home;
+        home.bindings ??= [];
         for (const name of names) {
             const value = resolveExport(root, name);
             if (!value?.form) {
                 continue;
             }
-            const access = { source, types: null, files: new Set([runtime]), module: native, how: "named", name };
+            const access = { source, types, files: new Set([runtime]), module: native, how: "named", name };
             function add(owner, name, { form, arity }) {
-                const id = digest(instance, module, owner, name, form);
-                bindings.push({ id, owner, name, form, arity });
+                const id = digest("binding", instance, module, owner, name, form);
+                home.bindings.push({ id, owner, name, form, arity });
                 if (form !== "class") {
                     links.push({ id, name, kind: "native", form, access });
                 }
@@ -395,27 +412,26 @@ function nativeModules(folder, uses, inputs) {
                 }
             }
         }
+        if (!packages.has(instance)) {
+            packages.set(instance, { origin, sources: new Set(origin.sources) });
+        }
+        const { sources } = packages.get(instance);
         for (const file of files) {
             inputs.add(file);
+            sources.add(relative(origin.folder, file));
         }
-        const origin = { folder: from, files: [], sources: [...files].sort().map(path => relative(from, path)) };
-        result.push({
-            instance,
-            module,
-            native,
-            libraries,
-            origin,
-            content: contentOf(origin),
-            bindings,
-            links,
-            items: [],
-            refers: [],
-            passes: [],
-            omitted: [],
-            facts: [],
-        });
     }
-    return result;
+    for (const state of packages.values()) {
+        state.origin.sources = [...state.sources].sort();
+        state.content = contentOf(state.origin);
+    }
+    for (const row of modules) {
+        const state = packages.get(row.instance);
+        if (state) {
+            row.origin = state.origin;
+            row.content = state.content;
+        }
+    }
 }
 
 // The installed command and its first build use one description and one resolution of emitted imports.
@@ -430,12 +446,11 @@ export function readLibraries(folder, requests, members, inputs) {
         typed.length === 0
             ? []
             : supported(load("../reader/describe.mjs").describe(folder, typed, members, inputs), support);
-    modules.push(
-        ...nativeModules(
-            folder,
-            uses.filter(row => row.library.types === null),
-            inputs,
-        ),
+    addShapes(
+        folder,
+        modules,
+        uses.filter(row => row.library.source != null),
+        inputs,
     );
     // Reject a requested, unsupported export at the import itself. A bad
     // sibling in the same package cannot hide a usable name.
@@ -444,7 +459,12 @@ export function readLibraries(folder, requests, members, inputs) {
             return library;
         }
         const home = modules.find(row => row.libraries.includes(library));
-        const absent = home.omitted.find(item => item.owner === null && requests[index].names.includes(item.name));
+        const absent = home.omitted.find(
+            item =>
+                item.owner === null &&
+                requests[index].names.includes(item.name) &&
+                !home.bindings?.some(binding => binding.owner === null && binding.name === item.name),
+        );
         return absent ? { found: false, reason: absent.reason } : library;
     });
     return { modules, found: answers };

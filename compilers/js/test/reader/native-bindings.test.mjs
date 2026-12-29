@@ -66,3 +66,45 @@ test("a noncallable export supplies no native function and a malformed program i
     writeFileSync(source, "export function read(");
     assert.equal(read().found[0].found, false);
 });
+
+test("a typed local module also gives the actual shapes and checks re-exported bytes", () => {
+    const folder = mkdtempSync(join(tmpdir(), "tsonic-paired-"));
+    const source = join(folder, "index.js");
+    const inner = join(folder, "inner.js");
+    writeFileSync(join(folder, "package.json"), '{"type":"module"}');
+    writeFileSync(source, 'export {read, put} from "./inner.js";');
+    writeFileSync(inner, 'throw Error("do not execute"); export function read(a, b) {} export function put() {}');
+    writeFileSync(join(folder, "index.d.ts"), "export function read(key: string): string;");
+    const use = { folder, instance: "app", specifier: "./index.js", source, names: ["read", "put"] };
+    const inputs = new Set();
+    const { modules, found } = readLibraries(folder, [use], [], inputs);
+    assert.equal(found[0].found, true);
+    assert.equal(modules.length, 1);
+    const [home] = modules;
+    assert.deepEqual(
+        home.items.map(item => item.name),
+        ["read"],
+    );
+    assert.deepEqual(
+        home.bindings.map(row => [row.name, row.arity]),
+        [
+            ["read", 2],
+            ["put", 0],
+        ],
+    );
+    assert.notEqual(home.items[0].id, home.bindings[0].id);
+    assert.ok(inputs.has(inner));
+    const sites = [home.items[0], ...home.bindings].map(({ id, name }) => ({
+        id,
+        name,
+        instance: "app",
+        module: "wrapper.ts",
+    }));
+    const links = () => [...libraryLinks(folder, [use], sites, modules)];
+    assert.deepEqual(
+        links().map(step => step[0]),
+        ["function", "value", "value", "function", "function"],
+    );
+    writeFileSync(inner, "export function read(a) {} export function put() {}");
+    assert.equal(links()[0][0], "refuse");
+});
