@@ -27,11 +27,13 @@ export const traversals = [
             return total;
         }`,
         protocol: "elements",
-        access: "copy",
+        access: "lend",
+        requiresBacking: false,
         unchanged: true,
     },
     {
-        name: "loan of a copyable element",
+        name: "returning a loan of the same integer preserves its backing",
+        requiresBacking: true,
         source: `export function first(xs: int32[], fallback: int32): borrow<int32, xs | fallback> {
             for (const x of xs) {
                 if (x > 0) return x;
@@ -119,7 +121,7 @@ export const traversals = [
 ];
 
 export function checkTraversals(api) {
-    for (const { name, source, protocol, access, unchanged } of traversals) {
+    for (const { name, source, protocol, access, unchanged, requiresBacking } of traversals) {
         const project = projectOf({ library: true, source, ambient: { app: ["lang:all"] } });
         const result = api.checkSource(build(api, project));
         assert.deepEqual(result.diagnostics, [], name);
@@ -128,6 +130,9 @@ export function checkTraversals(api) {
         const actual = api.readDelivery(result.assembly);
         assert.equal(actual.protocol, protocol, name);
         assert.equal(actual.access, access, name);
+        if (requiresBacking !== undefined) {
+            assert.equal(actual.requiresBacking, requiresBacking, name);
+        }
         if (unchanged !== undefined) {
             assert.equal(actual.unchanged, unchanged, name);
         }

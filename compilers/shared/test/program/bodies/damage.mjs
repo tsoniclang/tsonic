@@ -26,7 +26,7 @@ export const nested = `
         if (b === 0) throw new Error("parse");
         return b;
     }
-    function save(f: owned<File>, n: int32): int32 {
+    function save(f: owned<File>, n: owned<int32>): int32 {
         if (n === 1) throw new Error("save");
         return f.n;
     }

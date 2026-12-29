@@ -17,8 +17,10 @@ export class Delivery {
     readonly protocol: string;
     readonly access: string;
     readonly unchanged: boolean;
+    readonly requiresBacking: boolean;
 
-    constructor(loop: Walk) {
+    constructor(loop: Walk, requiresBacking: boolean) {
+        this.requiresBacking = requiresBacking;
         const answer = loop.deliver;
         if (is<Elements>(loop.protocol)) {
             this.protocol = "elements";
@@ -62,7 +64,7 @@ export function delivery(body: SelectedBody): Delivery {
         if (item.scope.owner.serial !== body.owner.serial) {
             throw new Error("Item binding belongs to a different body");
         }
-        return new Delivery(statement.kind);
+        return new Delivery(statement.kind, item.storage.addressRequired || item.storage.escapes);
     }
     throw new Error("Expected a root traversal");
 }
