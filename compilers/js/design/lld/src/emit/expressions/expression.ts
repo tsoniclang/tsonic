@@ -104,7 +104,7 @@ export function writePrefix(
     design();
 }
 
-/** [lld] Write the test once. Keep each value and any statements inside its own arm. Use the conditional operator where both arms fit. Reserve a companion if either evaluated arm can deliver a key. A never arm throws before any assignment. */
+/** [lld] Write the test once. Each arm already contains its conversion. Emit it directly, keeping any statements inside that arm. Use the conditional operator where both arms fit. Reserve a companion if either evaluated arm can deliver a key. A never arm throws before any assignment. */
 export function writeConditional(
     frame: mut<Frame>,
     source: Source,
