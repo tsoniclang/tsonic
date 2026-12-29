@@ -168,6 +168,40 @@ class G {
     [operators.indexMut](this: mut<G>, k: string): mut<uint32, this> { this.calls += 1; return this.n; }
 }`;
 
+test("replace prepares one mutable projection and preserves its receiver restrictions", () => {
+    const inputs = 'import { replace } from "lang:storage";\n' + projections;
+    check(
+        inputs +
+            `
+        function run(): uint32 {
+            let g = new G();
+            const a = replace(g.value, 7);
+            const b = replace(g["x"], 9);
+            if (a !== 3 || b !== 7 || g.value !== 9 || g.calls !== 2) throw new Error("replace");
+            return b;
+        }
+        export const result = run();`,
+    );
+    check(inputs + "export function read(g:G):uint32 { return replace(g.value, 1); }", "ACCESS01");
+});
+
+test("replace selects the changing receiver through a projected field", () =>
+    check(`
+    import { operators } from "lang:arithmetic";
+    import { replace } from "lang:storage";
+    class Cell {
+        value: uint32 | null;
+        constructor() { this.value = 3; }
+    }
+    class Guard {
+        cell: Cell;
+        constructor() { this.cell = new Cell(); }
+        [operators.deref](this: Guard): borrow<Cell, this> { return this.cell; }
+        [operators.derefMut](this: mut<Guard>): mut<Cell, this> { return this.cell; }
+    }
+    export function take(g: mut<Guard>): uint32 | null { return replace(g.value.value, null); }
+`));
+
 test("a projection calls one method for a compound update and one for a read", () =>
     check(
         projections +
