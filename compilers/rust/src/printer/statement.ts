@@ -1,4 +1,4 @@
-import { endCall, endTail } from "./step.js";
+import { endCall, endTail } from "./release/header.js";
 import { opening, jump, stepLabel, openConsumer, closeConsumer } from "./loop.js";
 import { pinned } from "./frame.js";
 import { Literal } from "../tree/literal.js";

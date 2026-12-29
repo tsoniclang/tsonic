@@ -36,7 +36,7 @@ function cases(text) {
 
 function inventory(file, text) {
     const sites = [];
-    const native = file.endsWith(".rs") || file.startsWith("src/printer/") || file === "src/machine/write.ts";
+    const native = file.endsWith(".rs") || file.startsWith("src/printer/");
     let owner = "module";
     for (const [line, source] of text.split("\n").entries()) {
         const code = source.trim();

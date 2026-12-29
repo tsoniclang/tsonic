@@ -1,11 +1,11 @@
 import type { RustOptions } from "../../selection/options.js";
 import { satisfies } from "../../selection/arguments.js";
-import { callerParameter, externalExecutor } from "../../machine/driver.js";
+import { callerParameter, externalExecutor } from "../../layout/driver.js";
 import { addresses, runtimeBody } from "./runtime.js";
 import { boundFresh, boundReceiver } from "@source/external";
 import { concat } from "../../platform/format.js";
 import { once } from "../../selection/once.js";
-import { lendsInput } from "../../layout/loan.js";
+import { lendsInput } from "../../layout/origins.js";
 import { internal } from "../../selection/diagnostic.js";
 import type { Run } from "../../tree/run.js";
 import type { Id } from "@base/identity/id";
@@ -338,6 +338,7 @@ function argumentsOf(
         }
         let side = new Side(input.type, type, true, !lendsInput(program, signature, i), null);
         side.executor = external.rules.input(i).executor;
+        side.retained = external.rules.input(i).retained;
         // A by-value native parameter may receive a read loan of a Copy
         // handle. The source call retains its grant until this call ends.
         const conversion = links.conversion(link, i);

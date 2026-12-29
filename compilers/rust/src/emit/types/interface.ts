@@ -1,5 +1,5 @@
 import type { Requirement } from "@core/storage/layout";
-import { bodyExecutor, executorReference } from "../../machine/driver.js";
+import { bodyExecutor, executorReference } from "../../layout/driver.js";
 import { sendable, shareable } from "@names/declarations/standard";
 import { invocationEffect } from "../adapters/plain.js";
 import type { Releasing } from "@program/targets/releasing";
@@ -14,7 +14,8 @@ import { kindSlice } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { viewName } from "../../layout/view.js";
 import { routinePath } from "../../selection/members.js";
-import { callerLoan, lendsInput } from "../../layout/loan.js";
+import { callerLoan } from "../../layout/loan.js";
+import { lendsInput } from "../../layout/origins.js";
 import { SliceView, Trait, TraitEnd, TraitCall, TraitMethod } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";

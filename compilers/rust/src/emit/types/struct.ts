@@ -1,4 +1,4 @@
-import { callerArgument, bodyExecutor } from "../../machine/driver.js";
+import { callerArgument, bodyExecutor } from "../../layout/driver.js";
 import { packing } from "./packing.js";
 import { publicWord } from "../../selection/names.js";
 import { internal } from "../../selection/diagnostic.js";

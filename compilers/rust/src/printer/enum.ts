@@ -1,7 +1,8 @@
 import { concat } from "../platform/format.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { typeSpelling } from "./names.js";
-import { endCall, endTail, enumStep, releaseHeader } from "./step.js";
+import { endCall, endTail, releaseHeader } from "./release/header.js";
+import { enumStep } from "./release/step.js";
 import { LoanEnum, type Enumeration } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
 import { printType } from "./types.js";

@@ -29,9 +29,9 @@ const approved = [
     ],
     [
         "runtime/async/task.rs",
-        892,
-        "8f0fc09fc6bc4e0e6bfac24312d1af5d8997bc3099a75a6acd345fa5c0c992b4",
-        "Claude 518, Ada A-2904, Rust LLD 8. Frame roots, ticket handoff and close on the owner.",
+        944,
+        "d411ea0fd8c887889979e6819e9513c25c838720402fab0ae5416abdc7b14980",
+        "Claude 528, Ada A-2908, Rust LLD 8. Wait for the consumer before converting a native answer.",
     ],
     [
         "runtime/fault.rs",
@@ -41,9 +41,9 @@ const approved = [
     ],
     [
         "runtime/lib.rs",
-        73,
-        "33362bcc1e57c2d8f4fede163bfe670a37a5d82b6913f22e4cff11309b4f54b3",
-        "Claude 518, Ada A-2904, Rust LLD 8. Retire the superseded map, mutex, reference counts and pattern modules.",
+        71,
+        "915b8c131d0847fd6bd801c58d27ff3bf9252960747c52a4add507cbcea88efd",
+        "Claude 528, Ada A-2908, Rust LLD 8. Remove the retired Unicode module.",
     ],
     [
         "runtime/numbers/number.rs",
@@ -96,8 +96,8 @@ const approved = [
     [
         "runtime/storage/guard.rs",
         143,
-        "8e7a5afedf3d3680315a3d6832ee2ac55c4e6f529d97e667357938804d438bdf",
-        "Claude 518, Ada A-2904, Rust LLD 8. Native completion on the selected executor.",
+        "460124d66241ceb60d4be1db61835d54be713c464ce2e788be06f23afa0b6574",
+        "Claude 528, Ada A-2908, Rust LLD 8. Check conversion of a native failure at delivery.",
     ],
     [
         "runtime/storage/machine.rs",
@@ -116,6 +116,12 @@ const approved = [
         228,
         "731371ebd3d144501cb6a001157aaac2341935aa78c1261aace5581a5293e53c",
         "Claude 511, Ada A-2901 and A-2902, Rust LLD 8. Remove the retired pattern fixture.",
+    ],
+    [
+        "runtime/text/words.rs",
+        73,
+        "55a28d079f4b9dbaf3d7d58a7a1420c1c8a9c8c6e997832c49b03ec582698167",
+        "Claude 528, Ada A-2908, Rust LLD 8. Keep case mapping in the common text library.",
     ],
     [
         "test/cost/lists/hand.rs",
@@ -163,8 +169,6 @@ const remaining = [
     ["runtime/text/needle.rs", 74, "9d162a04dd340aca1a413d75844c76bc25614132b6650de8c0a7b362625f9388"],
     ["runtime/text/position.rs", 194, "be7359c1cbf08b2542d988bba6ab7087d8149a13ba5ff76db3b434dab805b9d3"],
     ["runtime/text/split.rs", 53, "814c195789bae43bf5fa0e70022186d64ebf2a1e1b29bac779bbc83f1ce3e541"],
-    ["runtime/text/unicode.rs", 457, "6e562fb3aec6eadb68bd28950ec5397810ab0abf88583d976e6f1474bf995e0b"],
-    ["runtime/text/words.rs", 129, "ab8fd0ee1a50a1dac38a0bd74b9a9e7198bfe99363525308546afad3e47e7c16"],
     ["test/cost/basics/hand.rs", 48, "cb4e98966c1338550bdcfd6716a19bcacedacd4836a58935bc77dd8211f32f96"],
     ["test/cost/growth/hand.rs", 16, "1042a824ce4eaa40a8723e4f4beda633638e034910f4781abe69d062937e60e4"],
     ["test/cost/measure.rs", 58, "707e0124b5527d1f6f31863f84169aa9543c62413d291087e1900e29eb43dc09"],

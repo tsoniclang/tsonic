@@ -13,7 +13,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "@platform/lis
 import type { Program } from "@program/rows/program";
 import { wholeBacking } from "@program/targets/control/storage";
 import type { Selection } from "@program/targets/selection/selection";
-import { lendsInput } from "./loan.js";
+import { lendsInput } from "./origins.js";
 import { tagged } from "./union.js";
 
 class Delivery implements ImplicitlyCopyable {
