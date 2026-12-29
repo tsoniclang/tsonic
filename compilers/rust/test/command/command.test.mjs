@@ -175,7 +175,8 @@ test("an installed package accepts a detached future but refuses one capturing i
     write(root + "src/native.rs", "pub mod left; pub mod right;");
     const future = (name, fails) =>
         markers +
-        `attr(native({ fails: ${fails}, thread: "program", requires: "nothing", reenters: false }));
+        `import { attr, native } from "lang:attributes";
+attr(native({ fails: ${fails}, thread: "program", requires: "nothing", reenters: false }));
 export declare function ${name}(text: string): Task<void>;`;
     for (const name of ["left", "right"]) {
         write(root + "src/" + name + ".ts", future(name, false));
@@ -245,7 +246,9 @@ function nativeFiles(write) {
     write(
         "src/data.ts",
         markers +
-            `attr(native({ category: "value" }));
+            `import { Copy } from "lang:capabilities";
+import { attr, native } from "lang:attributes";
+attr(native({ category: "value" }));
 export declare class Pair implements Copy { left: int32; }`,
     );
     write("src/data.rs", "#[derive(Clone, Copy)] pub struct Pair { pub left: i32 }");
@@ -264,7 +267,8 @@ test("a macro implementation discharges the bound only for its closed scalar", a
     write(
         "src/lane.ts",
         markers +
-            `attr(native({ types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: "nothing" }));
+            `import { attr, native } from "lang:attributes";
+attr(native({ types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function width<T extends int32 | int64>(): uint32;`,
     );
     write(
@@ -298,7 +302,8 @@ test("a native closure can borrow a function during the call", async () => {
     write(
         "src/run.ts",
         markers +
-            `attr(native({ thread: "program", requires: "nothing" }),
+            `import { attr, native } from "lang:attributes";
+attr(native({ thread: "program", requires: "nothing" }),
     { visit: native({ escapes: "no", calls: ["during", "repeated"], accepts: "passes" }) });
 export declare function run(visit: (word: string) => void): void;`,
     );
@@ -329,7 +334,8 @@ test("static methods with the same name retain distinct owners without instances
         markers +
             names
                 .map(
-                    n => `attr(native({ category: "owner", release: "platform" }),
+                    n => `import { attr, native } from "lang:attributes";
+attr(native({ category: "owner", release: "platform" }),
     { constructor: ${operation}, read: ${operation} });
 export declare class ${n} { private constructor(); static read(): int32; }`,
                 )
@@ -385,7 +391,8 @@ test("native Send and Sync need the corresponding closed language proof", async 
         write(
             "src/lane.ts",
             markers +
-                `attr(native({ types: [{ takes: "any" }], thread: "any", requires: "nothing" }));
+                `import { attr, native } from "lang:attributes";
+attr(native({ types: [{ takes: "any" }], thread: "any", requires: "nothing" }));
 export declare function width<T extends ${bound}>(): uint32;`,
         );
         write(
@@ -415,7 +422,9 @@ test("the adapter lends a temporary option containing a copied native handle", a
     write(
         "src/port.ts",
         markers +
-            `attr(native({ category: "handle", identity: true }), { constructor: ${operation} });
+            `import { Copy } from "lang:capabilities";
+import { attr, native } from "lang:attributes";
+attr(native({ category: "handle", identity: true }), { constructor: ${operation} });
 export declare class Port implements Copy { private constructor(); }
 attr(${operation});
 export declare function make(): Port;
@@ -447,7 +456,8 @@ test("owned nullable scalars use Rust Option by value", async () => {
     write(
         "src/set.ts",
         markers +
-            `attr(native({ thread: "any", requires: "nothing" }));
+            `import { attr, native } from "lang:attributes";
+attr(native({ thread: "any", requires: "nothing" }));
 export declare function set(flag: owned<boolean | null>, size: owned<uint32 | null>): void;`,
     );
     write("src/set.rs", "pub fn set(_flag: Option<bool>, _size: Option<u32>) {}");
@@ -466,7 +476,8 @@ test("native Text distinguishes a shared read from a consumed handle", async () 
     write(
         "src/path.ts",
         markers +
-            `attr(native({ thread: "any", requires: "nothing" }));
+            `import { attr, native } from "lang:attributes";
+attr(native({ thread: "any", requires: "nothing" }));
 export declare function put(a: string, b: owned<string>): void;`,
     );
     write("src/path.rs", "use tsonic_runtime::Text; pub fn put(_a: &Text, _b: Text) {}");
@@ -519,7 +530,8 @@ test("private containment needs no Rust field but a public readonly field does",
     const write = project(app);
     write(
         "src/data.ts",
-        `export declare class Pair implements Copy {
+        `import { Copy } from "lang:capabilities";
+export declare class Pair implements Copy {
         readonly left: int32;
         private holds: int32;
     }`,
@@ -730,7 +742,8 @@ pub fn render(n:i32)->i32 { n }
 #[doc(hidden)] #[unsafe(export_name="occupied")] fn private() {}
 `,
         );
-        const main = name => `import { render } from "./render";
+        const main = name => `import { attr, cname } from "lang:attributes";
+import { render } from "./render";
 attr(cname("${name}")); export function twice(n: int32): int32 { return n + n; }
 export function main(): void { const x = render(twice(1)); }`;
         write("src/main.ts", main("available"));

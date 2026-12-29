@@ -40,7 +40,7 @@ test("a moved task can be awaited", () => {
 });
 
 test("checked operations carry the source and propagate errors", () => {
-    const { project, diagnostic } = emit("export function div(a: int32, b: int32): int32 { return checked(a / b); }");
+    const { project, diagnostic } = emit("export function div(a: int32, b: int32): int32 { return a / b; }");
     assert.equal(diagnostic, null);
     assert.equal(project.manifest.exports[0].fails, true);
     checkClient(
@@ -60,7 +60,7 @@ test("templates count and format parts without treating source braces as syntax"
 
 test("list growth, bounds and element reads preserve operation order", () => {
     const { project, diagnostic } = emit(
-        "export function last(i: uint32): int32 { let a: int32[] = [1]; a.add(2); return a[i]; }",
+        "export function last(i: uint32): int32 { let a: int32[] = [1]; a.push(2); return a[i]; }",
     );
     assert.equal(diagnostic, null);
     checkClient(
@@ -93,7 +93,8 @@ test("constructors initialize storage before moving the result", () => {
 });
 
 test("hook cleanup follows both the normal and error edges", () => {
-    const text = `
+    const text = `import { drop } from "lang:classes";
+
         class Log {
             n: mut<int32>;
             constructor(n: mut<int32>) { this.n = n; }
@@ -112,7 +113,8 @@ test("hook cleanup follows both the normal and error edges", () => {
 });
 
 test("a single complete leaf hook runs by Drop on both returns", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { drop } from "lang:classes";
+
         class Ticket {
             id: int32;
             constructor(id: int32) { this.id = id; }
@@ -126,7 +128,8 @@ test("a single complete leaf hook runs by Drop on both returns", () => {
 });
 
 test("a conditional move leaves only one owner to release", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { drop } from "lang:classes";
+
         class Ticket {
             id: int32;
             constructor(id: int32) { this.id = id; }
@@ -188,7 +191,7 @@ test("a finalizer runs once before returning or propagating an error", () => {
     const { project, diagnostic } = emit(`
         export function finish(n: int32, log: mut<int32[]>): int32 {
             try { return 12 / n; }
-            finally { log.add(42); }
+            finally { log.push(42); }
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
@@ -400,7 +403,8 @@ test("an immediate wait uses the caller frame and propagates the result", () => 
 });
 
 test("a generator starts on request and advances through the verified end block", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { Sequence } from "lang:sequences";
+
         function* numbers(): Sequence<int32> { yield 3; yield 4; }
         export function sum(): int32 {
             let n: int32 = 0;
@@ -437,7 +441,8 @@ test("a named task starts before its wait and a detached task stays on the entry
 });
 
 test("stacked attributes attach to the next function and quote Rust text", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { attr, deprecated, inline } from "lang:attributes";
+
         attr(inline);
         // The declaration still follows the attribute.
         attr(deprecated("use next"));
@@ -465,7 +470,8 @@ test("cname checks the ABI and attaches a symbol on the declaration", () => {
 });
 
 test("only the acknowledged subscript loses its check, and only outside test mode", () => {
-    const source = `
+    const source = `import { unsafe } from "lang:unsafe";
+
         export function read(values: int32[], i: uint32, j: uint32): int32 {
             return unsafe(() => values[i]) + values[j];
         }
@@ -536,7 +542,8 @@ test("a copied prefix and one element reuse the destination list", () => {
 });
 
 test("parameter deprecation stays local to the named parameter", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { attr, deprecated } from "lang:attributes";
+
         attr({ count: deprecated("use size") });
         export function old(count: int32): int32 { return count; }
     `);
@@ -547,7 +554,8 @@ test("parameter deprecation stays local to the named parameter", () => {
 });
 
 test("a recursive optional field uses stable arm storage and iterative release", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { reference } from "lang:classes";
+
         @reference class Node {
             next: Node | null;
             constructor() { this.next = null; }
@@ -570,7 +578,8 @@ test("position equality checks that both texts are equal", () => {
 });
 
 test("reference comparison uses live object identity", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(`import { reference } from "lang:classes";
+
         @reference class Cell { constructor() {} }
         export function same(left: Cell, right: Cell): boolean { return left === right; }
     `);

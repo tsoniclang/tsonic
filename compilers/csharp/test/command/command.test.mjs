@@ -91,7 +91,8 @@ test("test mode restores the acknowledged bound without changing nested checks",
     application(cwd);
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `function update(a: mut<int32[]>, b: uint32[], i: uint32): int32 {
+        `import { unsafe } from "lang:unsafe";
+function update(a: mut<int32[]>, b: uint32[], i: uint32): int32 {
     unsafe(() => a[b[i]] += 1);
     return unsafe(() => a[i]);
 }
@@ -120,7 +121,8 @@ test("the selected CLR attribute overload and inline request have no runtime cal
     execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `import { Description } from "System.ComponentModel";
+        `import { attr, inline } from "lang:attributes";
+import { Description } from "System.ComponentModel";
 attr(inline);
 attr(Description("double"));
 function twice(n: int32): int32 { return n + n; }
@@ -140,7 +142,8 @@ test("deprecation survives parameter and structural erasure without leaking to e
     application(cwd);
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `attr(deprecated("old alias"), { value: deprecated("old field") });
+        `import { attr, deprecated } from "lang:attributes";
+attr(deprecated("old alias"), { value: deprecated("old field") });
 type Old = { value: int32 };
 type Fresh = { value: int32 };
 attr({ input: deprecated("use the new input") });
@@ -200,12 +203,14 @@ export function main(): void {
     if (Left.read() !== 1 || Right.read() !== 2) throw new Error("wrong class");
 }`,
     );
-    const read = `attr(native({category:"value"}), {
+    const read = `import { attr, native } from "lang:attributes";
+attr(native({category:"value"}), {
     read:native({thread:"any",requires:"nothing",fails:false})
 });`;
     writeFileSync(
         join(cwd, "src/answer.ts"),
-        `import { attr, native } from "lang:attributes";
+        `import { Copy } from "lang:capabilities";
+import { attr, native } from "lang:attributes";
 ${read}
 export declare class Left implements Copy { static read(): int32; }
 ${read}
@@ -522,7 +527,8 @@ test("field-only metadata on a large value uses its native field cell", () => {
     const names = Array.from({ length: 257 }, (_, i) => "n" + i);
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `import { NonSerialized } from "System";
+        `import { attr } from "lang:attributes";
+import { NonSerialized } from "System";
 attr({ n256: NonSerialized() });
 class Big {
     ${names.map(name => name + ": int32;").join("\n")}
@@ -547,7 +553,8 @@ test("managed alignment requires a CLR guarantee at the marker", () => {
     const file = join(cwd, "src/main.ts");
     writeFileSync(
         file,
-        `attr(align(8));
+        `import { attr, align } from "lang:attributes";
+attr(align(8));
 class Small { n: int32; constructor(n: int32) { this.n = n; } }
 export function main(): void { const small = new Small(7); if (small.n !== 7) throw new Error("alignment"); }`,
     );
@@ -556,7 +563,9 @@ export function main(): void { const small = new Small(7); if (small.n !== 7) th
     assert.match(types, /private ulong alignment;/);
     writeFileSync(
         file,
-        `attr(align(64));
+        `import { Clone } from "lang:capabilities";
+import { attr, align } from "lang:attributes";
+attr(align(64));
 class Row implements Clone { n: int32; constructor(n: int32) { this.n = n; } }
 export function main(): void { const row = new Row(7); }`,
     );
@@ -604,7 +613,8 @@ test("mutable exports write through on failure and check Index before calling", 
     );
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `export function change(n: mut<int32>, s: mut<string>, i: Index<3>): void {
+        `import { Index } from "common:index";
+export function change(n: mut<int32>, s: mut<string>, i: Index<3>): void {
         n = 9;
         s = "changed";
         throw new Error("failed");

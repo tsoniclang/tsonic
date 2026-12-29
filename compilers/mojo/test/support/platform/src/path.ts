@@ -16,7 +16,7 @@ function reduced(path: string): string {
         }
         if (part !== "..") {
             kept.add(part);
-        } else if (kept.count > 0 && kept[kept.count - 1] !== "..") {
+        } else if (kept.len() > 0 && kept[kept.len() - 1] !== "..") {
             kept.pop();
         } else if (!absolute) {
             kept.add("..");
@@ -63,15 +63,15 @@ export function relative(from: string, to: string): string {
     const left = parts(from);
     const right = parts(to);
     let shared: uint32 = 0;
-    while (shared < left.count && shared < right.count && left[shared] === right[shared]) {
+    while (shared < left.len() && shared < right.len() && left[shared] === right[shared]) {
         shared += 1;
     }
     let result: string[] = [];
-    for (let index = shared; index < left.count; index += 1) {
-        result.add("..");
+    for (let index = shared; index < left.len(); index += 1) {
+        result.push("..");
     }
-    for (let index = shared; index < right.count; index += 1) {
-        result.add(right[index]);
+    for (let index = shared; index < right.len(); index += 1) {
+        result.push(right[index]);
     }
     return result.join("/");
 }

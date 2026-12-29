@@ -396,7 +396,8 @@ class Client {
 
 test("a C export may reach an any-thread source operation but cannot require the program thread", () => {
     const project = loopProject(
-        `import { get } from "./Provider";
+        `import { attr, cname } from "lang:attributes";
+import { get } from "./Provider";
 attr(cname("read_number"));
 export function read(): int32 { return get(); }`,
         ["read"],

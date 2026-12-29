@@ -10,43 +10,30 @@ import type { Wake } from "./drive";
 export type Posted = { port: Port; ticket: uint64; task: Task<void> };
 
 // Numeric posts cannot block the thread which makes the next turn possible.
-export class Port implements Clone {
+export class PostQueue implements Clone {
     private readonly inbox: Arc<Mutex<Inbox<uint64>>>;
-    private readonly writer: Wake;
 
-    private constructor(inbox: owned<Arc<Mutex<Inbox<uint64>>>>, writer: owned<Wake>) {
+    private constructor(inbox: owned<Arc<Mutex<Inbox<uint64>>>>) {
         this.inbox = move(inbox);
-        this.writer = move(writer);
     }
 
-    [operators.clone](this: Port): Port {
-        return new Port(this.inbox.clone(), this.writer.clone());
+    [operators.clone](this: PostQueue): PostQueue {
+        return new PostQueue(this.inbox.clone());
     }
 
-    constructor(writer: owned<Wake>) {
+    constructor() {
         this.inbox = new Arc<Mutex<Inbox<uint64>>>(new Mutex<Inbox<uint64>>(new Inbox<uint64>(4294967295)));
-        this.writer = move(writer);
     }
 
-    post(ticket: uint64): void {
-        try {
-            let notify = false;
-            {
-                let guard = this.inbox.value.lock();
-                if (guard.value.closed()) {
-                    return;
-                }
-                if (guard.value.full()) {
-                    throw new Error("Channel capacity exceeded");
-                }
-                notify = guard.value.admit(ticket);
-            }
-            if (notify) {
-                this.writer.signal();
-            }
-        } catch {
-            damaged("Cannot post a ticket to the sleeping executor");
+    admit(ticket: uint64): boolean {
+        let guard = this.inbox.value.lock();
+        if (guard.value.closed()) {
+            return false;
         }
+        if (guard.value.full()) {
+            throw new Error("Channel capacity exceeded");
+        }
+        return guard.value.admit(ticket);
     }
 
     take(): uint64[] | null {
@@ -59,19 +46,57 @@ export class Port implements Clone {
         return guard.value.pending();
     }
 
-    retire(force: boolean): boolean {
-        {
-            let guard = this.inbox.value.lock();
-            if (guard.value.closed()) {
-                return true;
-            }
-            if (!force && guard.value.pending()) {
-                return false;
-            }
-            guard.value.abandon();
+    // Only the caller that closes the queue must ring the writer.
+    retire(force: boolean): boolean | null {
+        let guard = this.inbox.value.lock();
+        if (guard.value.closed()) {
+            return null;
         }
-        this.writer.signal();
+        if (!force && guard.value.pending()) {
+            return false;
+        }
+        guard.value.abandon();
         return true;
+    }
+}
+
+export class Port implements Clone {
+    private readonly queue: PostQueue;
+    private readonly writer: Wake;
+
+    constructor(writer: owned<Wake>, queue: owned<PostQueue>) {
+        this.writer = move(writer);
+        this.queue = move(queue);
+    }
+
+    [operators.clone](this: Port): Port {
+        return new Port(this.writer.clone(), this.queue.clone());
+    }
+
+    post(ticket: uint64): void {
+        try {
+            if (this.queue.admit(ticket)) {
+                this.writer.signal();
+            }
+        } catch {
+            damaged("Cannot post a ticket to the sleeping executor");
+        }
+    }
+
+    take(): uint64[] | null {
+        return this.queue.take();
+    }
+
+    pending(): boolean {
+        return this.queue.pending();
+    }
+
+    retire(force: boolean): boolean {
+        const closed = this.queue.retire(force);
+        if (closed === true) {
+            this.writer.signal();
+        }
+        return closed !== false;
     }
 }
 

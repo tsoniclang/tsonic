@@ -1,3 +1,4 @@
+import { drop } from "lang:classes";
 import { closed } from "./events.ts";
 
 export class Pixel {

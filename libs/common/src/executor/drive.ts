@@ -1,10 +1,36 @@
 import { now } from "platform:clock";
 import { eventOwner } from "../events/program";
 import { notifyEnding } from "../process/status";
-import { wait, shutdown } from "./broker";
+import { operators } from "lang:arithmetic";
+import { Clone } from "lang:capabilities";
+import { Wake as Writer, arm as open, posted as register, wait, shutdown } from "./broker";
+import { Port, type Posted } from "./posts";
 import type { Loop } from "./loop";
 
-export { Wake, arm } from "./broker";
+export class Wake implements Clone {
+    private readonly writer: Writer;
+
+    private constructor(writer: owned<Writer>) {
+        this.writer = move(writer);
+    }
+
+    static arm(): Wake {
+        return new Wake(open());
+    }
+
+    static posted(): Posted {
+        const { queue, writer, ticket, task } = register();
+        return { port: new Port(new Wake(move(writer)), move(queue)), ticket, task: move(task) };
+    }
+
+    [operators.clone](this: Wake): Wake {
+        return new Wake(this.writer.clone());
+    }
+
+    signal(): void {
+        this.writer.signal();
+    }
+}
 
 export function timeNow(): int64 {
     return now(false);

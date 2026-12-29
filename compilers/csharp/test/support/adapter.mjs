@@ -73,11 +73,20 @@ export function adapter(api) {
                 api.supplySourceClass(options, type.id, "System.Threading.CancellationTokenSource");
             }
         }
-        for (const { id, instance, source, name, constructs } of api.externals(program)) {
-            if (instance !== "app" || (source !== "boundary" && !(source === "turn" && name === "later"))) {
+        for (const site of api.externals(program)) {
+            const { id, instance, source, constructs } = site;
+            const described = id.startsWith("boundary#");
+            const authored =
+                instance === "app" && (source === "boundary" || (source === "turn" && site.name === "later"));
+            if (!described && !authored) {
                 continue;
             }
-            api.supplySerialSource(program, options, id, "CaseProvider", constructs ? "constructor" : name);
+            const name = described
+                ? id.slice("boundary#".length).split("(")[0].split(".").at(-1)
+                : constructs
+                  ? "constructor"
+                  : site.name;
+            api.supplySerialSource(program, options, id, "CaseProvider", name);
         }
         return options;
     }

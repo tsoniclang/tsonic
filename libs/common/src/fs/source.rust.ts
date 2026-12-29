@@ -200,8 +200,11 @@ export class Watch {
     readonly port: Endpoint;
     private readonly tree: Mutex<Tree>;
 
-    constructor(port: Endpoint, tree: owned<Tree>) {
-        this.port = port;
+    constructor(path: string, name: string, recursive: boolean) {
+        const file = notifications();
+        let tree = new Tree(path, name, recursive);
+        tree.start(fileDescriptor(file));
+        this.port = adopt(move(file));
         this.tree = new Mutex<Tree>(move(tree));
     }
 
@@ -213,10 +216,7 @@ export class Watch {
 }
 
 export function watchOpen(path: string, name: string, recursive: boolean): Watch {
-    const file = notifications();
-    let tree = new Tree(path, name, recursive);
-    tree.start(fileDescriptor(file));
-    return new Watch(adopt(move(file)), move(tree));
+    return new Watch(path, name, recursive);
 }
 
 export function watchNext(source: Watch): WatchRecord | null {

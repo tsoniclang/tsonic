@@ -1,4 +1,5 @@
 // The files that a target makes. Nothing is written here.
+import { Refusal, SourceSite } from "@program/targets/refusal";
 import { Archives } from "../package/archives";
 import { cleaned, joined, staysInside } from "../settings/paths";
 
@@ -18,25 +19,6 @@ export class LinkedFolder {
 }
 
 export type Contents = string | uint8[] | CopiedFile | LinkedFolder;
-
-// Something that a target cannot build. Without a module it is about the whole package.
-export class Refusal {
-    readonly instance: string;
-    readonly module: string | null;
-    readonly start: uint32;
-    readonly code: string;
-    readonly sentence: string;
-    related: uint32 | null;
-
-    constructor(instance: string, module: string | null, start: uint32, code: string, sentence: string) {
-        this.instance = instance;
-        this.module = module;
-        this.start = start;
-        this.code = code;
-        this.sentence = sentence;
-        this.related = null;
-    }
-}
 
 export class Output {
     private archives: Archives;
@@ -93,16 +75,12 @@ export class Output {
         this.failure = message;
     }
     refuse(this: mut<Output>, code: string, sentence: string): void {
-        this.refusals.push(new Refusal("", null, 0, code, sentence));
+        this.refusals.push(new Refusal(code, sentence, null));
     }
 
     // `start` is an offset in the source of the module.
     refuseAt(this: mut<Output>, instance: string, module: string, start: uint32, code: string, sentence: string): void {
-        this.refusals.push(new Refusal(instance, module, start, code, sentence));
-    }
-
-    relate(this: mut<Output>, start: uint32): void {
-        this.refusals[this.refusals.len() - 1].related = start;
+        this.refusals.push(new Refusal(code, sentence, new SourceSite(instance, module, start)));
     }
 
     next(this: mut<Output>, line: string): void {

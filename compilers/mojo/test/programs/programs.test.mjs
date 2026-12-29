@@ -293,7 +293,8 @@ function background(source) {
 }
 
 builds("background work outlives main and can start more work", [memory], options => {
-    const folder = background(`
+    const folder = background(`import { drop } from "lang:classes";
+
         class Result { @drop end(this: mut<Result>): void { print("released"); } }
         async function child(): Task<void> { await sleep(2); print("child"); }
         async function save(): Task<Result> { print("begin"); await sleep(1); print("saved"); child(); return new Result(); }

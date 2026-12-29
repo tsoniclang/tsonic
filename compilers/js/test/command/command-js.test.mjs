@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { compilerIndex, loadCompiler } from "../../build/load-compiler.mjs";
 import { startText } from "../../build/first-command.mjs";
 import { unicodeError, unicodeSource } from "../support/mappings.mjs";
-import { command as program, installCommand } from "../support/project.mjs";
+import { command as program, installCommand, preludeModules } from "../support/project.mjs";
 
 const shared = path => import(new URL("../../../cli/command/test/" + path, import.meta.resolve("@tsonic/host/build")));
 const { casesOf, exercise, launch } = await shared("cases.mjs");
@@ -29,6 +29,7 @@ const { version } = JSON.parse(await readFile("package.json", "utf8"));
 const { checkPackages } = await shared("packages.mjs");
 checkPackages(folder, {
     name: "js",
+    preludeModules,
     version,
     command,
     handbook: "javascript",
@@ -38,7 +39,13 @@ checkPackages(folder, {
 });
 
 for (const file of (await readdir(contract)).sort()) {
-    const cases = casesOf(await readFile(join(contract, file), "utf8"));
+    const text = await readFile(join(contract, file), "utf8");
+    const cases = casesOf(
+        text.replace(
+            /^> Checked prelude \+ (\d+) modules$/gm,
+            (_, count) => `> Checked ${preludeModules + Number(count)} modules`,
+        ),
+    );
     test("the cases of " + file, { concurrency: 4 }, async context => {
         await Promise.all(
             cases.map((row, number) =>
@@ -114,7 +121,8 @@ if (native) {
         await writeFile(
             join(at, "src/native.ts"),
             `import { attr, native } from "lang:attributes";
-attr(native({ fails: false, thread: "any", requires: "nothing" }));
+import { show as hostShow } from "./native.mjs";
+attr(native({ binds: hostShow, fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function show(value: int32): void;`,
         );
         await writeFile(join(at, "src/native.mjs"), "export function show(value) { console.log(value); }");
@@ -140,7 +148,7 @@ export declare function show(value: int32): void;`,
 }
 
 test("the shared two-arrows case emits host calls without a device or kernel function", async () => {
-    const { readCases } = await shared("../read.mjs");
+    const { readCases } = await import(new URL("../test/cases/read.mjs", import.meta.resolve("@tsonic/host/build")));
     const [
         {
             content: { modules },
@@ -155,10 +163,8 @@ test("the shared two-arrows case emits host calls without a device or kernel fun
     await writeFile(join(at, "src", entry.module), entry.text);
     await writeFile(
         join(at, "src", host.module),
-        `import { attr, native } from "lang:attributes";
-attr(native({ fails: false, reenters: false, thread: "program", requires: "nothing" }),
-    { f: native({ escapes: "no", accepts: "kernel", calls: ["during", "repeated"] }) });
-${host.text}`,
+        'import { each as hostEach } from "./native.mjs";\n' +
+            host.text.replace("attr(native({", "attr(native({ binds: hostEach,"),
     );
     await writeFile(
         join(at, "src/native.mjs"),
@@ -185,9 +191,11 @@ test("a checked kernel supplies no JavaScript callable, while a shared helper st
     await writeFile(
         join(at, "src/kernel.ts"),
         `import { attr, native } from "lang:attributes";
+import { Copy } from "lang:capabilities";
+import { launch as hostLaunch } from "./kernel.mjs";
 attr(native({ category: "value", device: true }));
 export declare class At implements Copy { readonly index: uint32; }
-attr(native({ thread: "program", requires: "nothing", fails: true, reenters: false }),
+attr(native({ binds: hostLaunch, thread: "program", requires: "nothing", fails: true, reenters: false }),
     { fn: native({ escapes: "no", calls: ["during", "repeated"], accepts: "kernel" }) });
 export declare function launch(n: uint32, fn: (at: At) => void): void;
 attr(native({ thread: "any", requires: "nothing", fails: false, reenters: false, device: true }));
@@ -238,6 +246,7 @@ async function sourceProject(name, source) {
 
 test("deprecated declarations keep their name and parameter position and cannot end a comment", async () => {
     const at = await sourceProject("attributes", [
+        'import { attr, deprecated, align, inline } from "lang:attributes";',
         'const note: string = "old */ name\\u2028second line";',
         'attr(deprecated("old type"), { x: deprecated("old field") });',
         "type Row = { x: int32 };",
@@ -279,16 +288,21 @@ test("deprecated declarations keep their name and parameter position and cannot 
 });
 
 test("JavaScript refuses a requested C symbol at its marker", async () => {
-    const at = await sourceProject("cname", ['attr(cname("run_application"));', "export function main(): void {}"]);
+    const at = await sourceProject("cname", [
+        'import { attr, cname } from "lang:attributes";',
+        'attr(cname("run_application"));',
+        "export function main(): void {}",
+    ]);
     const result = await command(at, ["build"]);
     assert.notEqual(result.code, 0);
     assert.match(result.errors, /JS_ATTR/);
     assert.match(result.errors, /JavaScript does not support attribute cname/);
-    assert.match(result.errors, /main\.ts:1:6/);
+    assert.match(result.errors, /main\.ts:2:6/);
 });
 
 test("an acknowledged read leaves the next read checked and test mode checks both", async () => {
     const at = await sourceProject("bounds", [
+        'import { unsafe } from "lang:unsafe";',
         "function twice(values: int32[], i: uint32): int32 {",
         "    const a = unsafe(() => values[i]);",
         "    return a + values[i];",
@@ -352,10 +366,7 @@ for (const kind of ["direct", "link into output", "link in output"]) {
         await mkdir(src, { recursive: true });
         await mkdir(output, { recursive: true });
         await writeFile(join(output, ".tsonic"), "js\ntsonic-js 0.3.0\n");
-        await writeFile(
-            join(at, "tsonic.json"),
-            JSON.stringify({ main: "src/main.ts", targets: ["js"], native: "{target}/{path}" }),
-        );
+        await writeFile(join(at, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
         await writeFile(
             join(at, "src/main.ts"),
             'import { now } from "./bell"; export function main(): void { now(); }',
@@ -363,7 +374,8 @@ for (const kind of ["direct", "link into output", "link in output"]) {
         await writeFile(
             join(at, "src/bell.ts"),
             `import { attr, native } from "lang:attributes";
-attr(native({ fails: false, reenters: false, thread: "any", requires: "nothing" }));
+import { now as hostNow } from "./js/bell.mjs";
+attr(native({ binds: hostNow, fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function now(): float64;`,
         );
         const inside = join(output, "essential.mjs"),

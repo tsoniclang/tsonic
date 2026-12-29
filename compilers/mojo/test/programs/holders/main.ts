@@ -1,3 +1,7 @@
+import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { Mutex } from "common:mutex";
+import { drop } from "lang:classes";
 import { sleep } from "./later.js";
 
 interface Read {
@@ -6,11 +10,11 @@ interface Read {
 
 class Token implements Read {
     value: int32;
-    ends: Shared<Atomic<int32>>;
+    ends: Arc<Atomic<int32>>;
 
-    constructor(value: int32, ends: Shared<Atomic<int32>>) {
+    constructor(value: int32, ends: Arc<Atomic<int32>>) {
         this.value = value;
-        this.ends = copy(ends);
+        this.ends = ends.clone();
     }
 
     read(): int32 {
@@ -22,7 +26,7 @@ class Token implements Read {
 }
 
 // Each worker makes the holder on its own stack. No function or loan crosses to it.
-function exercise(which: int32, n: int32, ends: Shared<Atomic<int32>>): int32 {
+function exercise(which: int32, n: int32, ends: Arc<Atomic<int32>>): int32 {
     if (which === 0) {
         const item = new Token(n, ends);
         const read = (): int32 => item.value;
@@ -48,15 +52,15 @@ function exercise(which: int32, n: int32, ends: Shared<Atomic<int32>>): int32 {
     }
     const gate = new Mutex<Token>(new Token(0, ends));
     {
-        using held = gate.lock();
+        let held = gate.lock();
         held.value.value = n;
     }
-    using again = gate.lock();
+    let again = gate.lock();
     return again.value.value;
 }
 
 export async function run(which: owned<int32>): Task<int32> {
-    const ends = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    const ends = new Arc<Atomic<int32>>(new Atomic<int32>(0));
     await sleep(0);
     const value = exercise(which, which + 4, ends);
     return value * 10 + ends.value.load();

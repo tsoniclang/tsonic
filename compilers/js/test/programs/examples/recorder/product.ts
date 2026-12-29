@@ -1,3 +1,4 @@
+import { comptime } from "lang:comptime";
 import { Matrix } from "./matrix.ts";
 
 export function product<M extends comptime<uint32>, K extends comptime<uint32>, N extends comptime<uint32>>(

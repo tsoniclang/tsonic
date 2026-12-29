@@ -18,6 +18,7 @@ const args = [
 ];
 
 const main = `import { Bag, File } from "./native";
+import { Sequence, AsyncSequence } from "lang:sequences";
 export { twice as double } from "./other";
 /** Private source comment. */
 export type Row = { grams: uint32, name: string | null };
@@ -26,7 +27,6 @@ export function bits(a: uint64, b: float32): boolean { return b > 0; }
 export function fixed(a: int32[2]): void {}
 export function list(a: int32[]): void {}
 export function bytes(a: uint8[], b: uint8[2]): void {}
-export function maps(a: Map<string, int32>, b: Set<int32>): void {}
 export function consume(f: (a: int32) => string): string { return f(1); }
 export function choose(a: string | int32 | null): void {}
 export function update(n: mut<int32>): void { n += 1; }
@@ -65,7 +65,6 @@ export declare function bits(a: bigint, b: number): boolean;
 export declare function fixed(a: globalThis.Array<number> & { readonly length: 2 }): void;
 export declare function list(a: globalThis.Array<number>): void;
 export declare function bytes(a: { data: globalThis.Uint8Array; count: number }, b: globalThis.Uint8Array & { readonly length: 2 }): void;
-export declare function maps(a: globalThis.Map<string, { key: string; value: number }>, b: globalThis.Set<number>): void;
 export declare function consume(f: ((arg0: number) => string)): string;
 export declare function choose(a: null | string | number): void;
 export declare function update<$Key0 extends string | number>(n: globalThis.Record<$Key0, number>, $key0: $Key0): void;
@@ -107,7 +106,6 @@ api.reader(view);
 api.release(view);
 api.useBag(api.bag());
 api.consume(x => x.toString());
-api.maps(new Map([["one", { key: "one", value: 1 }]]), new Set([1]));
 api.list([1, 2]);
 api.fixed([1, 2]);
 api.lower([1], 0, { size: 3 }, "size", []);
@@ -127,7 +125,8 @@ api.box().read();
 
 test("selected library declarations agree with direct and package imports", () => {
     const classes = ["Bag", "File"].map(
-        name => `attr(native({ category: "handle", identity: true }),
+        name => `import { ${name} as Native${name} } from "./native.mjs";
+attr(native({ binds: Native${name}, category: "handle", identity: true }),
     { constructor: native({ fails: true, reenters: false, thread: "any", requires: "nothing" }) });
 export declare class ${name} implements Copy { constructor(); }`,
     );
@@ -138,7 +137,6 @@ export declare class ${name} implements Copy { constructor(); }`,
         "fixed",
         "list",
         "bytes",
-        "maps",
         "consume",
         "choose",
         "update",
@@ -163,7 +161,11 @@ export declare class ${name} implements Copy { constructor(); }`,
         {
             "main.ts": main,
             "other.ts": "export function twice(a: int64): int64 { return a * 2; }",
-            "native.ts": ['import { attr, native } from "lang:attributes";', ...classes].join("\n"),
+            "native.ts": [
+                'import { attr, native } from "lang:attributes";',
+                'import { Copy } from "lang:capabilities";',
+                ...classes,
+            ].join("\n"),
             "native.mjs": "export class Bag {} export class File {}",
         },
         { names },

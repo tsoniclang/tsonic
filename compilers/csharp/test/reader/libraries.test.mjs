@@ -77,14 +77,14 @@ export function main(): void {
     let names: string[] = ["File"];
     const methods: string[] = ["Exists", "ReadAllBytes"];
     const library = reader.read("System.IO", names, methods);
-    if (!library.error.isEmpty) { throw new Error(library.error); }
+    if (!library.error.isEmpty()) { throw new Error(library.error); }
     let found = false;
     for (const item of library.items) {
         if (item.name !== "Exists") { continue; }
         found = item.text === "static Exists(arg0: string | null): boolean;"
             && item.link.method !== 0 && item.link.conversions[0] === "text";
     }
-    if (!found || library.references.count === 0) { throw new Error("missing method or array"); }
+    if (!found || library.references.len() === 0) { throw new Error("missing method or array"); }
     const spans = reader.read("System", ["BitConverter"], ["TryWriteBytes"]);
     let changed = false;
     for (const entry of spans.items) {
@@ -108,12 +108,12 @@ export function main(): void {
         if (item.text === "export declare function DefaultValue(value: string): void;") { first = item.id; }
         if (item.text === "export declare function DefaultValue(value: int32): void;") { second = item.id; }
     }
-    if (first.isEmpty || second.isEmpty || first === second) { throw new Error("same-arity overloads"); }
+    if (first.isEmpty() || second.isEmpty() || first === second) { throw new Error("same-arity overloads"); }
     if (tables[0].sites !== 4 || columns[0].sites !== 384 || tables[0].parameters[0] !== "string") {
         throw new Error("wrong usage");
     }
     const description = columns[0].describe("Column");
-    if (description.link.sites !== 384 || description.facts.count < 4) { throw new Error("named arguments"); }
+    if (description.link.sites !== 384 || description.facts.len() < 4) { throw new Error("named arguments"); }
     reader.assemblies.add(files[4], true);
     const linq: string[] = ["Enumerable"];
     const filters: string[] = ["Where"];
@@ -445,14 +445,14 @@ export function main(): void {
     let reader = new Reader(50000000, 1000000);
     for (const file of files) reader.assemblies.add(file, true);
     const surface = reader.read("System.Net.Sockets", ["Socket"], ["Receive", "Select"]);
-    if (!surface.error.isEmpty) throw new Error(surface.error);
+    if (!surface.error.isEmpty()) throw new Error(surface.error);
     let lists = "";
     let buffers = "";
     for (const ref of surface.references) {
         if (ref.link.owner === "System.Collections.IList") lists = ref.name;
         if (ref.link.owner === "System.Collections.Generic.IList\\u00601") buffers = ref.name;
     }
-    if (lists.isEmpty || buffers.isEmpty || lists === buffers) throw new Error("IList identities");
+    if (lists.isEmpty() || buffers.isEmpty() || lists === buffers) throw new Error("IList identities");
     let selected = false;
     let received = false;
     for (const item of surface.items) {
