@@ -149,10 +149,35 @@ export function directUnits(files: readonly string[]): Map<string, Set<string>> 
     return units;
 }
 
+// Resolve paths in the test harness, without inspecting source text in test inputs.
+function testPath(file: string, base: string, name: string): void {
+    const path = posix.join(base, name.replaceAll("\\", "/"));
+    assert.ok(!name.startsWith("/") && path !== ".." && !path.startsWith("../"),
+        file + " reads outside this repository through " + name);
+}
+
 // Read actual imports, including types, without interpreting the programs in test strings.
 export function relativeImports(file: string, text: string): string[] {
     const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest), found: string[] = [];
     function visit(node: ts.Node): void {
+        if ((ts.isNewExpression(node) || ts.isCallExpression(node)) && node.arguments?.length) {
+            const first = node.arguments[0];
+            const prefix = ts.isStringLiteralLike(first) ? first.text :
+                ts.isTemplateExpression(first) ? first.head.text : "";
+            const call = node.expression.getText(tree);
+            if (call === "URL" && node.arguments[1]?.getText(tree) === "import.meta.url") {
+                testPath(file, posix.dirname(file), decodeURIComponent(prefix));
+            } else if (["join", "resolve"].includes(call) && first.getText(tree) === "import.meta.dirname") {
+                const parts: string[] = [];
+                for (const part of node.arguments.slice(1)) {
+                    if (!ts.isStringLiteralLike(part)) break;
+                    parts.push(part.text);
+                }
+                testPath(file, posix.dirname(file), parts.join("/"));
+            } else if (["readFile", "readFileSync", "readdir", "readdirSync"].includes(call) && prefix) {
+                testPath(file, ".", prefix);
+            }
+        }
         if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
             node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) found.push(node.moduleSpecifier.text);
         if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
@@ -169,6 +194,7 @@ export function checkTestImports(files: string[], supplied: ReadonlySet<string>)
     for (const file of files) {
         if (!/\.(?:[cm]?js|ts)$/.test(file)) continue;
         for (const name of relativeImports(file, readFileSync(file, "utf8"))) {
+            testPath(file, posix.dirname(file), name);
             const path = posix.join(posix.dirname(file), name);
             const suffix = file.endsWith(".d.ts") ? ".d.ts" : ".ts";
             const extension = posix.extname(path);

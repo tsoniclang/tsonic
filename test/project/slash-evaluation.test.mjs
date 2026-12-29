@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import * as api from "@tsonic/host";
 
-const grammar = readFileSync(new URL("../../../libs/test/contracts/library-classes/stranger/grammar.ts", import.meta.url), "utf8");
+const grammar = readFileSync(new URL("./grammar.tsonic.ts", import.meta.url), "utf8");
 const problem = "type Problem = { flags: boolean, offset: uint32, reason: string };";
 const record = problem + `
 type Pair = { pattern: string, flags: string };

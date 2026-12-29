@@ -1,10 +1,9 @@
 import { readFileSync } from "node:fs";
 
-export const graphFiles = ["ast", "ast/types", "ast/functions", "ast/expressions"].map(file => {
-    const url = new URL(`../../../libs/common/src/${file}.ts`, import.meta.url);
-    return [file.replace("ast", "model") + ".ts", readFileSync(url, "utf8").replaceAll("./ast/", "./model/")];
+export const graphFiles = ["model", "model/types", "model/functions", "model/expressions", "expose"].map(file => {
+    const url = new URL(`./reader/${file}.tsonic.ts`, import.meta.url);
+    return [file + ".ts", readFileSync(url, "utf8")];
 });
-graphFiles.push(["expose.ts", 'export * from "./model";']);
 
 export const schemaBytes = graphFiles.reduce((total, [, text]) => total + Buffer.byteLength(text), 0);
 
