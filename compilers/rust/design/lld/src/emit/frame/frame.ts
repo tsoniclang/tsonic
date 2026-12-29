@@ -15,7 +15,7 @@ import { Binding } from "../../tree/binding.js";
 import type { Type } from "../../tree/type.js";
 import type { FinalizeAt, Guard } from "@program/targets/control/events";
 import type { ClosureId } from "@core/storage/key";
-import type { BindingRef, ExpressionRef, Point } from "@core/bodies/structure";
+import type { BindingRef, ExpressionRef, Point, ScopeRef } from "@core/bodies/structure";
 import type { mut, owned, uint32 } from "@platform/core";
 import type { List } from "@platform/list";
 import type { Emission, SelectedBody } from "@program/targets/control/bodies";
@@ -87,6 +87,10 @@ export class Frame {
     }
     /** [lld] Name the closure item bound to this local, if it has a direct representation. */
     directTarget(home: BindingRef): ClosureId | null {
+        design();
+    }
+    /** [lld] Query the body-local index of scopes that own at least one binding. */
+    binds(scope: ScopeRef): boolean {
         design();
     }
     /** [lld] Native local identifier for a stamped binding. */

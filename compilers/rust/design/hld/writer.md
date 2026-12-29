@@ -141,7 +141,7 @@ For a constant text switch, match the subject’s as_str() against the given str
 
 Discarding a value preserves its computation. Do not emit an isolated None literal after its effects have already been written. An unused borrow is explicitly discarded. For an evaluated local whose value must be consumed, move it into a scoped discard binding so its lifetime ends at the statement. A record pattern uses Rust shorthand when the field and binding spellings coincide, retaining any required mutability.
 
-A Sequence directly nested as a child of another Sequence keeps its lexical braces. A later statement in the parent must see the parent's bindings even if an inner declaration used the same spelling. Emit the inner block as a scoped Group. Bodies of branches and loops already have braces. Groups used only to splice a protected body or a continuation into its enclosing block stay flat.
+A Sequence directly nested as a child of another Sequence keeps braces exactly when some selected Binding.scope equals that Sequence.scope. Frame indexes the binding scopes once per body. A grouping for destructuring with all bindings in the parent stays flat so that subsequent uses see the acquired values. A later statement in the parent must see the parent's bindings even if an inner declaration used the same spelling. Emit the inner block as a scoped Group. Bodies of branches and loops already have braces. Groups used only to splice a protected body or a continuation into its enclosing block stay flat.
 
 ### Read delivery and predicates
 
