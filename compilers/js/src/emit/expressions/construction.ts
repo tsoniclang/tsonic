@@ -117,7 +117,7 @@ export function installGroup(frame: mut<Frame>, source: Source, group: FieldGrou
     }
 }
 
-export function denseRange(source: Source, part: AppendRange<Use>): borrow<Use | null, source> {
+export function denseRange(source: Source, part: AppendRange<Use>): boolean {
     const row = source.body.expression(part.source.expression);
     const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
     if (
@@ -129,27 +129,36 @@ export function denseRange(source: Source, part: AppendRange<Use>): borrow<Use |
         call.target.fails ||
         row.kernel !== null
     ) {
-        return null;
+        return false;
     }
     const target: borrow<Target> = call.target.target;
     if (!is<MachineTarget>(target)) {
-        return null;
+        return false;
     }
     const op = target.operation;
     if (!is<SliceAction>(op) || !op.action.same(slicePart)) {
-        return null;
+        return false;
     }
     const input = rowAt(call.inputs, 0);
     const shape = source.layout.shapes.at(source.body.expression(input.expression).type);
     if (!(is<ListShape>(shape) && !shape.packed) && !is<ArrayShape>(shape)) {
-        return null;
+        return false;
     }
     if (
         rowCount(eventAt(source.body, call.handoff).changes) !== 0 ||
         rowCount(eventAt(source.body, call.invoke).changes) !== 0 ||
         rowCount(eventAt(source.body, part.source.observe).changes) !== 0
     ) {
-        return null;
+        return false;
     }
-    return input;
+    return true;
+}
+
+export function rangeInput(source: Source, part: AppendRange<Use>): borrow<Use, source> {
+    const row = source.body.expression(part.source.expression);
+    const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
+    if (!is<Call<Use, Invocation>>(call)) {
+        throw new Error("Full spread without the selected Part");
+    }
+    return rowAt(call.inputs, 0);
 }

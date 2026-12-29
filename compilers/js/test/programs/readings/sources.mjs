@@ -1,3 +1,4 @@
+import { entry as shutdown, surroundings } from "./broker.mjs";
 import { readFileSync } from "node:fs";
 
 // The approved source blocks are the test inputs. Supply only their surrounding declarations.
@@ -63,7 +64,7 @@ export const names = [
     "sum",
     "run",
     "processFile",
-    "retire",
+    "shutdown",
     "accumulate",
     "direction",
     "remainder",
@@ -78,6 +79,7 @@ export const names = [
 
 export function reading(number) {
     const source = sources.get(number);
+    if (number === 4) return surroundings + source + shutdown;
     const entry = number === 11 ? source.slice(source.indexOf("function visit")) : source;
     return (support.get(number) ?? "") + "\n" + (entry.startsWith("export ") ? entry : "export " + entry);
 }

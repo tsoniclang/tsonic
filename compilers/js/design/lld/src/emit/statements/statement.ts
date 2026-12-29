@@ -1,3 +1,4 @@
+import type { ExpressionId } from "../frame/expression.js";
 /** [lld] Dispatch the selected statement directly. Keep recursion in this file and use native fragments for children requiring preparation. */
 import { design } from "../../../design.js";
 import type {
@@ -22,7 +23,7 @@ import type {
     Offer,
 } from "@core/bodies/statements";
 import type { StatementRef } from "@core/bodies/structure";
-import type { mut } from "@platform/core";
+import type { uint32, mut } from "@platform/core";
 import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -47,7 +48,7 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
     design();
 }
 
-/** [lld] Use ArrayPattern for equivalent dense bindings. Otherwise bind once, preserving selectors, holes, defaults, checks, acquisitions and rest in the selected order. */
+/** [lld] Save count at acquisition, hold skipped positions and any unclaimed tail in source order. Use ArrayPattern for dense consecutive immutable destinations without acquisition work or holes. Otherwise bind once, preserving selectors, holes, defaults, checks, acquisitions and rest in the selected order. */
 export function writeDestructure(frame: mut<Frame>, source: Source, id: StatementRef, node: Destructure<Use>): void {
     design();
 }
@@ -62,7 +63,7 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
     design();
 }
 
-/** [lld] Save the address, observe the old value, evaluate the right child and compute at the named points before replacement. */
+/** [lld] Save the address, observe the old value inline only when no intervening statements or changes precede the computation, evaluate the right child and compute at the named points before replacement. */
 export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef, node: Update<Use>): void {
     design();
 }
@@ -77,7 +78,7 @@ export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef,
     design();
 }
 
-/** [lld] Observe one subject. Write switch for equivalent labels, otherwise ordered conditional tests. Check keys until a match, guard only on a match, and miss only when needed. */
+/** [lld] Observe one subject. Write switch only for unguarded Arm.constants using native strict equality. A default shares the miss child. Otherwise use keys as ordered boolean tests against the saved subject. Check keys until a match, guard only on a match, and miss only when needed. */
 export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef, node: Choose<Use>): void {
     design();
 }
@@ -97,7 +98,7 @@ export function writeTraversal(
     design();
 }
 
-/** [lld] Use native try, catch and finally when they carry the exact waiting context. Bind the selected error and retain a pending payload when displacement has work. */
+/** [lld] Use native try, catch and finally when they carry the exact waiting context. Allocate the selected cell at catch entry when required. Bind the selected error and retain a pending payload when displacement has work. */
 export function writeProtected(frame: mut<Frame>, source: Source, id: StatementRef, node: Protected): void {
     design();
 }
@@ -129,5 +130,10 @@ export function writeCloseBody(frame: mut<Frame>, source: Source, id: StatementR
 
 /** [lld] Evaluate the offer once. Transfer on delivery, delegate only when selected and end any held offer on its supplied close path. */
 export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, node: Offer<Use, Suspension>): void {
+    design();
+}
+
+/** [lld] Copy the owned interval into a new list. Native slice clamps an optional position to the acquired length. */
+function interval(frame: mut<Frame>, value: ExpressionId, first: uint32, limit: uint32 | null): ExpressionId {
     design();
 }

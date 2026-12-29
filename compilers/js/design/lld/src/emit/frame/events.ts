@@ -4,7 +4,7 @@ import { design } from "../../../design.js";
 import type { Point } from "@core/bodies/structure";
 import type { borrow } from "@platform/core";
 import type { SelectedBody } from "@program/targets/control/bodies";
-import type { Context, Event, Outcomes } from "@program/targets/control/events";
+import type { Departure, Outcome, Context, Event, Outcomes } from "@program/targets/control/events";
 
 /** [lld] Select the statement or expression by point.node, then its event by point.phase. Use the original site including any foreign module. */
 export function eventAt(body: SelectedBody, point: Point): borrow<Event, body> {
@@ -13,5 +13,15 @@ export function eventAt(body: SelectedBody, point: Point): borrow<Event, body> {
 
 /** [lld] Read the direct row or the exact waiting and closing case. Use native finally for multiple cases only when none needs explicit work or distinct delivery. A missing required case is an internal error. */
 export function outcomesAt(event: Event, active: Context, cleanup: Cleanup): borrow<Outcomes, event> {
+    design();
+}
+
+/** [lld] A native path needs no emitted statements only when every entry through success has no actions, samples or changes and the transfer changes nothing. */
+export function silentTransfer(cleanup: Cleanup, departure: Departure): boolean {
+    design();
+}
+
+/** [lld] Local and impossible outcomes need no transfer code. For Path use the complete projected chain. */
+export function silent(cleanup: Cleanup, signal: Outcome | null): boolean {
     design();
 }

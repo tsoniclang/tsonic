@@ -1,38 +1,87 @@
-import { resolve } from "node:path";
-import { described, installedSources, step } from "../../../build/first-command.mjs";
-import { accepted, collect, emitted, position, prepared, providers } from "../../../build/project.mjs";
-import { libraryLinks } from "../../../command/reader.mjs";
+// JS hosts do not offer the native platform:io broker. Supply the types
+// around the reviewed retire body. The cursor and guard are ordinary source
+// so the compiler selects their bodies and the real replacement operations.
+export const surroundings = `
+import { replace } from "lang:storage";
+import { operators } from "lang:arithmetic";
+import { drop } from "lang:classes";
+type Resume = (error: owned<Error | null>) => void;
+type Ticket = { resume: Resume };
+type Item<K, V> = { key: K; value: V };
+type Entry<K, V> = { key: borrow<K>; value: borrow<V> };
 
-// shutdown is the public entry that directly calls retire. Keep the real broker and its driver graph.
-export async function broker(api) {
-    const name = "@tsonic/common";
-    const packages = new Map([
-        [name, resolve("../../libs/common")],
-        ["@tsonic/platform-js", resolve("../../libs/platform/js")],
-        ["@tsonic/node-js", resolve("node_modules/@tsonic/node-js")],
-    ]);
-    const { source, library, requests } = installedSources(packages);
-    const path = "executor/broker.ts";
-    const root = source(name, path);
-    let uses = [],
-        modules = [];
-    const input = await collect(api, false, [root], {
-        source,
-        library,
-        slots: api.javaScriptSlots(),
-        others(project, rows) {
-            uses = requests(rows);
-            modules = described(api, project, uses);
-        },
-    });
-    const assembly = accepted(api, input);
-    const choices = api.createChoices();
-    api.selectName(choices, position(api, assembly, name, path), "shutdown");
-    const request = prepared(api, assembly, choices);
-    const options = api.createOptions(false);
-    const sites = providers(api, request).map(site => ({ ...site, module: site.source }));
-    for (const row of libraryLinks(resolve(".temp"), uses, sites, modules)) {
-        step(api, options, row);
+class Entries<K, V> {
+    private readonly source: borrow<Item<K, V>[], source>;
+    private index: uint32;
+    constructor(source: Item<K, V>[]) {
+        this.source = source;
+        this.index = 0;
     }
-    return emitted(api, request, options);
+    [operators.next](this: mut<Entries<K, V>>): origins<Entry<K, V> | null, source> {
+        const at = this.index;
+        if (at >= this.source.len()) return null;
+        this.index += 1;
+        const row = this.source[at];
+        return { key: row.key, value: row.value };
+    }
 }
+
+class Map<K, V> {
+    rows: Item<K, V>[];
+    constructor() { this.rows = []; }
+    [operators.iterate](this: Map<K, V>): origins<Entries<K, V>, this> {
+        return new Entries<K, V>(this.rows);
+    }
+}
+
+function check(error: owned<Error | null>): void {
+    if (error === null || error.message !== "Executor ended") throw new Error("delivery");
+}
+class Book {
+    tickets: Ticket[];
+    notifications: Map<uint64, Resume>;
+    budget: uint32;
+    armed: boolean;
+    ended: boolean;
+    constructor() {
+        this.tickets = [{ resume: check }, { resume: check }];
+        this.notifications = new Map<uint64, Resume>();
+        this.budget = 2;
+        this.armed = true;
+        this.ended = false;
+    }
+}
+class Guard {
+    value: Book;
+    constructor() { this.value = new Book(); }
+    @drop unlock(this: mut<Guard>): void {}
+}
+class Registry {
+    lock(): Guard { return new Guard(); }
+}
+class Posts {
+    retire(ending: boolean): boolean | null { return ending; }
+}
+class Broker {
+    readonly book: Registry;
+    readonly posts: Posts;
+    readonly driver: int32;
+    constructor() {
+        this.book = new Registry();
+        this.posts = new Posts();
+        this.driver = 1;
+    }
+    retire(keepPair: boolean): void {
+        if (keepPair) throw new Error("registration");
+    }
+}
+function ring(driver: int32): void {
+    if (driver !== 1) throw new Error("ring");
+}
+`;
+
+export const entry = `
+export function shutdown(): void {
+    retire(new Broker(), null, true);
+}
+`;

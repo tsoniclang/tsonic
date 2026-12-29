@@ -39,8 +39,7 @@ import type { Source } from "../frame/source.js";
 
 import { IdList } from "@base/identity/list";
 import { type List, appendRow, createList, popRow, rowAt, rowCount } from "@platform/list";
-import { NoWork } from "@program/targets/control/cleanup";
-import { BoundCheck, EntryKey, type Event, Path } from "@program/targets/control/events";
+import { BoundCheck, type Event, Path } from "@program/targets/control/events";
 import { ArrayShape, ListShape, SliceShape } from "../../layout/model/shape.js";
 import { runtimeBackground, runtimeTakeTask } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
@@ -59,7 +58,7 @@ import { applyChanges } from "../cleanup/ends.js";
 import { onExit, protectedWork } from "../cleanup/entries.js";
 import { releaser } from "../cleanup/release.js";
 import { named } from "../frame/bindings.js";
-import { eventAt, outcomesAt } from "../frame/events.js";
+import { eventAt, outcomesAt, silent, silentTransfer } from "../frame/events.js";
 import { list, binary, type ExpressionId, integer, member, object, reference, unary } from "../frame/expression.js";
 import { FaultSite } from "../frame/frame.js";
 import { activeCase, resume, suspend } from "../suspension/resume.js";
@@ -72,7 +71,7 @@ import { buildView } from "../values/view.js";
 import { checkBound } from "./bounds.js";
 import { handoff, invoke } from "./calls.js";
 import { closure } from "./closures.js";
-import { denseRange, appendRange, installField, installGroup } from "./construction.js";
+import { rangeInput, denseRange, appendRange, installField, installGroup } from "./construction.js";
 import { observe, save } from "./places.js";
 
 export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef): Stored {
@@ -587,22 +586,14 @@ function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored
     frame.link.report(checkDelivery(source.program, source.layout, outcomes, event.site));
     const failed: borrow<Outcome | null> = outcomes.failed;
     let result = value;
-    if (is<Path>(failed)) {
-        const entry = rowAt(source.cleanup.entries, failed.transfer.entry.position);
-        if (
-            !is<NoWork>(entry.start) ||
-            is<EntryKey>(entry.success) ||
-            rowCount(failed.transfer.changes) !== 0 ||
-            rowCount(entry.changes) !== 0
-        ) {
-            result = temporary(frame, value.key !== null);
-            let items = new IdList<Statement>();
-            assign(frame, items, result, value);
-            const block = frame.link.tree.block(items);
-            protectedWork(frame, source, block, failed.transfer, null);
-        }
+    if (is<Path>(failed) && !silentTransfer(source.cleanup, failed.transfer)) {
+        result = temporary(frame, value.key !== null);
+        let items = new IdList<Statement>();
+        assign(frame, items, result, value);
+        const block = frame.link.tree.block(items);
+        protectedWork(frame, source, block, failed.transfer, null);
     }
-    if (rowCount(event.changes) !== 0 || is<Path>(outcomes.completed)) {
+    if (rowCount(event.changes) !== 0 || !silent(source.cleanup, outcomes.completed)) {
         result = held(frame, result);
         applyChanges(frame, event.changes);
         onExit(frame, source, outcomes.completed);
@@ -626,8 +617,7 @@ function directList(source: Source, node: Construct<Use>): boolean {
             return false;
         }
         if (is<AppendRange<Use>>(part)) {
-            const input = denseRange(source, part);
-            if (input === null || !simpleItem(source, input)) {
+            if (!denseRange(source, part) || !simpleItem(source, rangeInput(source, part))) {
                 return false;
             }
         } else if (!simpleItem(source, part.value)) {
@@ -651,10 +641,7 @@ function literalList(frame: mut<Frame>, source: Source, node: Construct<Use>): S
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         if (is<AppendRange<Use>>(part)) {
-            const input = denseRange(source, part);
-            if (input === null) {
-                throw new Error("Expected the selected dense range");
-            }
+            const input = rangeInput(source, part);
             const value = writeUse(frame, source, input);
             items.append(frame.link.tree.expressions.add(new Spread(value.value)));
         } else if (!is<FieldGroup<Use>>(part)) {

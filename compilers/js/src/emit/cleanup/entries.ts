@@ -1,3 +1,4 @@
+import { silentTransfer } from "../frame/events.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { appendRow, popRow, rowAt, rowCount } from "@platform/list";
@@ -34,6 +35,13 @@ export function protectedWork(
     failure: Departure,
     install: Block | null,
 ): void {
+    if (silentTransfer(source.cleanup, failure)) {
+        for (let i: uint32 = 0; i < body.count; i += 1) {
+            const item = frame.link.tree.identity(body, i);
+            frame.include(item);
+        }
+        return;
+    }
     const error = frame.link.tree.bindings.add(new Binding("error"));
     frame.enter();
     enterCleanup(frame, source, failure, install);

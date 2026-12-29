@@ -36,6 +36,11 @@ export function installGroup(frame: mut<Frame>, source: Source, group: FieldGrou
 }
 
 /** [lld] For a direct list literal, select the full range operand of a Part with no intermediate obligation. No selector or check may be lost. */
-export function denseRange(source: Source, part: AppendRange<Use>): borrow<Use | null, source> {
+export function denseRange(source: Source, part: AppendRange<Use>): boolean {
+    design();
+}
+
+/** [lld] Read the sole source of an eligible full range directly from the selected call. */
+export function rangeInput(source: Source, part: AppendRange<Use>): borrow<Use, source> {
     design();
 }

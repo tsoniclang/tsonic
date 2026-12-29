@@ -685,7 +685,7 @@ export class Code {
         this.out.text(": ");
     }
 
-    // A prepared test needs a block inside its else. All these scopes end together.
+    // Only the last in a run of labels has a body.
     private cases(this: mut<Code>, row: Switch): void {
         this.out.text("switch (");
         this.expression(row.value, sequenceStrength);
@@ -697,11 +697,11 @@ export class Code {
             this.out.line();
             this.out.text("case ");
             this.expression(arm.key, sequenceStrength);
-            this.out.text(": ");
-            this.block(arm.body);
-            const last = arm.body.count === 0 ? null : this.tree.statement(arm.body, arm.body.count - 1);
-            if (last === null || !is<Return | Raise | Continue>(last)) {
-                this.out.text(" break;");
+            this.out.text(":");
+            const body = arm.body;
+            if (body !== null) {
+                this.out.text(" ");
+                this.caseBody(body, true);
             }
             const next = arm.next;
             if (next === null) {
@@ -713,9 +713,26 @@ export class Code {
         if (otherwise !== null) {
             this.out.line();
             this.out.text("default: ");
-            this.block(otherwise);
+            this.caseBody(otherwise, false);
         }
         this.out.close();
+    }
+
+    private caseBody(this: mut<Code>, body: Block, stop: boolean): void {
+        const last = body.count === 0 ? null : this.tree.statement(body, body.count - 1);
+        if (last !== null && is<Return | Raise | Continue | Break>(last)) {
+            if (body.count === 1) {
+                const id = this.tree.identity(body, 0);
+                this.statement(id);
+            } else {
+                this.block(body);
+            }
+            return;
+        }
+        this.block(body);
+        if (stop) {
+            this.out.text(" break;");
+        }
     }
 
     private branch(this: mut<Code>, first: If): void {

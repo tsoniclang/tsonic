@@ -1,8 +1,9 @@
-import { is, type mut, type uint32 } from "@platform/core";
+import { rowAt, rowCount } from "@platform/list";
+import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import { Store, type Update } from "@core/bodies/statements";
 import { type Point } from "@core/bodies/structure";
-import { InstallValue } from "@program/targets/control/cleanup";
-import type { Use } from "@program/targets/control/events";
+import { type Work, Action, Install, InstallValue, StepRef } from "@program/targets/control/cleanup";
+import { EntryKey, type Use } from "@program/targets/control/events";
 import type { Block } from "../../tree/block.js";
 import { Assign } from "../../tree/expression.js";
 import { applyChanges } from "../cleanup/ends.js";
@@ -24,10 +25,12 @@ export function replace(
     const event = eventAt(source.body, before);
     const entry = outcomesAt(event, frame.context, source.cleanup).replacement;
     // The right operand is observed even if ending the old owner subsequently fails.
-    const prepared = entry === null ? value : new Stored(frame.keep(value.value, "next"), value.key);
+    const simple = entry === null || direct(source, entry);
+    const prepared =
+        simple && rowCount(event.changes) === 0 ? value : new Stored(frame.keep(value.value, "next"), value.key);
     applyChanges(frame, event.changes);
     const assignment = install(frame, source, destination, prepared, after);
-    if (entry !== null) {
+    if (entry !== null && !simple) {
         enterCleanup(frame, source, entry, assignment);
         return;
     }
@@ -52,4 +55,25 @@ export function install(
     applyChanges(frame, eventAt(source.body, at).changes);
     const items = frame.leave();
     return frame.link.tree.block(items);
+}
+
+function direct(source: Source, key: EntryKey): boolean {
+    const entry = rowAt(source.cleanup.entries, key.position);
+    const start = entry.start;
+    if (
+        !is<StepRef>(start) ||
+        rowCount(entry.sample) !== 0 ||
+        rowCount(entry.changes) !== 0 ||
+        is<EntryKey>(entry.success) ||
+        entry.onFailure !== null
+    ) {
+        return false;
+    }
+    const plan = rowAt(source.cleanup.generals, start.plan.position);
+    const step = rowAt(plan.steps, start.position);
+    if (!is<Action>(step) || rowCount(step.before) !== 0 || step.success !== null || step.failure !== null) {
+        return false;
+    }
+    const work: borrow<Work> = step.work;
+    return is<Install>(work) && work.entry.owner.serial === key.owner.serial && work.entry.position === key.position;
 }

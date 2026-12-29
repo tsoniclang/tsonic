@@ -63,10 +63,10 @@ export class Raise implements ImplicitlyCopyable {
 
 export class Case implements ImplicitlyCopyable {
     readonly key: Id<Expression>;
-    readonly body: Block;
+    readonly body: Block | null;
     readonly next: Id<Case> | null;
 
-    constructor(key: Id<Expression>, body: Block, next: Id<Case> | null) {
+    constructor(key: Id<Expression>, body: Block | null, next: Id<Case> | null) {
         this.key = key;
         this.body = body;
         this.next = next;

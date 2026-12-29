@@ -42,6 +42,11 @@ export class Code {
         design();
     }
 
+    /** [lld] Print consecutive labels with one shared body. A single terminating transfer can follow its label directly. Use a block for declarations and a break for normal completion before another arm. */
+    private caseBody(this: mut<Code>, body: Block, stop: boolean): void {
+        design();
+    }
+
     block(this: mut<Code>, block: Block): void {
         design();
     }

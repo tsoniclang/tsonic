@@ -33,7 +33,7 @@ export async function collect(
     api,
     application,
     roots,
-    { source = () => null, library = () => null, others, slots = null },
+    { source = () => null, library = () => null, others, drivers, slots = null },
 ) {
     const project = api.createProject(application),
         added = new Set();
@@ -71,6 +71,7 @@ export async function collect(
         add(row);
         api.addRoot(project, row.instance, row.module);
     }
+    drivers?.(api, project);
     if (library.drivers) {
         for (const { slot, row, exported } of library.drivers()) {
             add(row);

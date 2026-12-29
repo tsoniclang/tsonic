@@ -22,3 +22,14 @@ export function enterCleanup(
 ): void {
     design();
 }
+
+/** [lld] Emit a handler only when failure has native work before propagation. Native throw already preserves the original error across a silent chain. */
+export function protectedWork(
+    frame: mut<Frame>,
+    source: Source,
+    body: Block,
+    failure: Departure,
+    install: Block | null,
+): void {
+    design();
+}

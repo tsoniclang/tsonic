@@ -1,5 +1,5 @@
 import { type Cleanup, NoWork } from "@program/targets/control/cleanup";
-import { EntryKey, type Outcome, Path } from "@program/targets/control/events";
+import { type Departure, EntryKey, type Outcome, Path } from "@program/targets/control/events";
 import { Point, StatementRef } from "@core/bodies/structure";
 import { Error, type borrow, is, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
@@ -116,14 +116,18 @@ export function matches(left: Context, right: Context): boolean {
 
 // A native finally can keep the pending payload and successor on the JS stack.
 // All of its incoming edges must be silent in the projected cleanup.
-function silent(cleanup: Cleanup, signal: Outcome | null): boolean {
+export function silent(cleanup: Cleanup, signal: Outcome | null): boolean {
     if (!is<Path>(signal)) {
         return true;
     }
-    if (rowCount(signal.transfer.changes) !== 0) {
+    return silentTransfer(cleanup, signal.transfer);
+}
+
+export function silentTransfer(cleanup: Cleanup, departure: Departure): boolean {
+    if (rowCount(departure.changes) !== 0) {
         return false;
     }
-    let id = signal.transfer.entry;
+    let id = departure.entry;
     while (true) {
         const entry = rowAt(cleanup.entries, id.position);
         if (!is<NoWork>(entry.start) || rowCount(entry.changes) !== 0 || rowCount(entry.sample) !== 0) {

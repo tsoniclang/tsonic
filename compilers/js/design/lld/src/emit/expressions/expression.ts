@@ -23,7 +23,7 @@ import type {
 } from "@core/bodies/expressions";
 import type { ExpressionRef } from "@core/bodies/structure";
 import type { mut } from "@platform/core";
-import type { Suspension, Use } from "@program/targets/control/events";
+import type { Event, Suspension, Use } from "@program/targets/control/events";
 import type { Forward, Invocation, Submissions } from "@program/targets/control/bodies";
 import type { Stored } from "../values/place.js";
 import type { Frame } from "../frame/frame.js";
@@ -148,5 +148,10 @@ export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef,
 
 /** [lld] Evaluate the task once. Use the ready, pending and resumed paths with their exact turn, close and error requirements. */
 export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Wait<Use, Suspension>): Stored {
+    design();
+}
+
+/** [lld] Leave a result inline through silent success. Evaluate into a temporary before a required success action or inside a protected call when failure needs work. */
+function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored): Stored {
     design();
 }

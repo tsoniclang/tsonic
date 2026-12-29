@@ -1,4 +1,3 @@
-import { broker } from "./broker.mjs";
 import { addFrame, addExecutor } from "../../../../shared/test/program/entry/executor.mjs";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -7,13 +6,9 @@ import { accepted, collect, emitted, prepared, providers, write } from "../../..
 import { names, reading } from "./sources.mjs";
 
 export async function compileReading(api, number) {
-    if (number === 4) return broker(api);
     const root = { instance: "app", module: "file.ts", bytes: Buffer.from(reading(number)), autoImport: ["lang:all"] };
-    const input = await collect(api, false, [root], {});
-    if (number === 9 || number === 14) {
-        addFrame(api, input);
-        addExecutor(api, input);
-    }
+    const drivers = number === 4 || number === 9 || number === 14 ? registerDrivers : undefined;
+    const input = await collect(api, false, [root], { drivers });
     const assembly = accepted(api, input);
     const choices = api.createChoices();
     api.selectName(choices, 0, names[number]);
@@ -34,4 +29,9 @@ export async function loadReading(number, project) {
     const row = project.exports.find(entry => entry.name === name);
     const module = await import(pathToFileURL(join(output, row.module)));
     return module[name];
+}
+
+function registerDrivers(api, project) {
+    addFrame(api, project);
+    addExecutor(api, project);
 }
