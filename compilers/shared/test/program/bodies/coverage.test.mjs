@@ -53,6 +53,7 @@ import {
     nestedReading,
 } from "./readings.mjs";
 import { include, measure, summary, totals } from "./readings/counts.mjs";
+import { taskPrefixes, prefixCases } from "./readings/task-prefix.mjs";
 import { missingDeparture } from "./readings/outcomes.mjs";
 import { directOperands, lentOperand, preservedOperand, strictArguments } from "./readings/operands.mjs";
 import { damageCases, missingAccess, rejectDamaged } from "./damage.mjs";
@@ -193,6 +194,8 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("mark reached offers in each protected child", () => protectedOffers(api));
     await context.test("compare whole-owner presence across finalizer entries", () => finalizerStorage(api));
     await context.test("report conditional occupancy even without a replacement", () => conditionalStorage(api));
+    await context.test("split eager tasks after input loans and before suspension", () => taskPrefixes(api));
+    await context.test("locate the first suspension of the borrowed prefix cases", () => prefixCases(api));
     await context.test("initialize owned input homes once before suspension", () => entryHomes(api));
     await context.test("await takes fresh tasks with both owned and scalar results", () => awaitedAccess(api));
     await context.test("call order and replacement failures", () => compareCalls(api));
