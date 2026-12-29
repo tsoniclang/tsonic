@@ -80,7 +80,7 @@ The parts give the owner of each file in a row beginning with its path below `sr
 | syntax/tree | Retrieves complete syntax and source ranges from the stored tree | events grammar nodes tokens | expression-data tree | — | 01 | syntax |
 | syntax/expressions | Parses the operand structure of expressions and patterns | events grammar nodes tokens tree | destructuring expressions operands | records | 01 20 | syntax |
 | syntax/declarations | Parses complete units of code in a declaration or a statement | events expressions grammar nodes tokens | computed declarations | members statements | 01 23 | syntax |
-| names/declarations | Defines which names can be introduced and what each one denotes | — | captures core declaration destructuring fields language outline standard symbol | — | 01 10 13 20 | architecture |
+| names/declarations | Defines which names can be introduced and what each one denotes | — | captures core declaration destructuring fields language outline standard symbol | — | 01 13 20 | architecture |
 | names/bindings | Assigns each newly introduced name to a scope and its enclosing declaration | declarations | ambient arguments closure heads inputs locals members quoted selectors | — | 01 13 22 | binding |
 | names/modules | Resolves paths, components, exports and namespaces between modules | bindings declarations | ambient-names discovery links namespaces paths relative resolution stars | components | 01 13 | binding |
 | names/resolution | Resolves occurrences and orders type names, including generated code | bindings declarations modules | computed scopes type-order | class-constants resolve-names | 01 13 23 | binding |
