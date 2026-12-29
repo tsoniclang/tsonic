@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { build } from "../../cases/current.mjs";
 import { projectOf } from "../../cases/read.mjs";
+import { fileExecution } from "./scope-order.mjs";
 import { nested } from "./damage.mjs";
 import { runVerified } from "./verified-order.mjs";
 import { runSelected } from "./selected-order.mjs";
@@ -8,6 +9,10 @@ import { runSelected } from "./selected-order.mjs";
 // The callees are the boundary of the experiment. Each walker gets a fresh
 // environment. Neither walker can ask which order the fixture expects.
 class Calls {
+    constructor(files) {
+        this.files = files;
+    }
+
     events = [];
     held = new Set();
 
@@ -16,7 +21,9 @@ class Calls {
         const [first, second] = args;
         switch (name) {
             case "load": {
-                if (first === 0) return { raised: "load" };
+                if (first === 0) {
+                    return { raised: "load" };
+                }
                 const file = { n: first };
                 this.held.add(file);
                 return { returned: file };
@@ -32,10 +39,10 @@ class Calls {
         }
     }
 
-    end(file, owner) {
+    end(file, owner, hook) {
         assert.ok(this.held.delete(file), "ending an unknown or previously ended file");
         this.events.push("end " + owner);
-        return file.n === 2 ? { raised: "close" } : null;
+        return this.files.end(file.n, hook);
     }
 }
 
@@ -49,8 +56,8 @@ const cases = [
     [[7, 8], ["call load", "call parse", "call save", "end callee"], { returned: 7 }],
 ];
 
-function observe(run) {
-    const calls = new Calls();
+function observe(files, run) {
+    const calls = new Calls(files);
     const result = run(calls);
     assert.equal(calls.held.size, 0, "file outlived the operation");
     return { events: calls.events, result };
@@ -70,10 +77,12 @@ export function compareCalls(api) {
         assert.equal(api.variantBody(target.id), "Instance");
         targets.set(target.id.value.position, name);
     }
+    const proofFiles = fileExecution(api, assembly, null);
+    const selectedFiles = fileExecution(api, assembly, selected);
     for (const [inputs, events, result] of cases) {
         const expected = { events, result };
-        const proof = observe(calls => runVerified(verified, names, inputs, calls));
-        const tree = observe(calls => runSelected(api, body, targets, inputs, calls));
+        const proof = observe(proofFiles, calls => runVerified(verified, names, inputs, calls));
+        const tree = observe(selectedFiles, calls => runSelected(api, body, targets, inputs, calls));
         assert.deepEqual(proof, expected, "verified " + inputs);
         assert.deepEqual(tree, expected, "selected " + inputs);
     }

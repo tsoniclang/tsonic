@@ -28,10 +28,14 @@ export function proofNumber(program: Program, facts: Facts, number: uint32, doma
     }
     const host = facts.kernels.hostInstance(number);
     if (host === null) {
-        if (number >= facts.bodies.count) throw new Error("Additional host has no kernel instance");
+        if (number >= facts.bodies.count) {
+            throw new Error("Additional host has no kernel instance");
+        }
         return number;
     }
-    if (facts.kernels.hostNumber(host) !== number) throw new Error("Kernel host numbering is not reversible");
+    if (facts.kernels.hostNumber(host) !== number) {
+        throw new Error("Kernel host numbering is not reversible");
+    }
     return rowAt(program.kernels.hosts, host).body;
 }
 
@@ -40,18 +44,26 @@ function matches(value: uint32 | null, expected: uint32): boolean {
 }
 
 function captures(program: Program, facts: Facts, instance: KernelInstance, code: Body, body: SelectedBody): void {
-    if (rowCount(body.signature.captures) !== code.captures.count) throw new Error("Changed device capture count");
+    if (rowCount(body.signature.captures) !== code.captures.count) {
+        throw new Error("Changed device capture count");
+    }
     for (let i: uint32 = 0; i < code.captures.count; i += 1) {
         const slot = code.at(code.captures, i);
         const ref = rowAt(body.signature.captures, i);
-        if (ref.position !== slot.position) throw new Error("Reordered device captures");
+        if (ref.position !== slot.position) {
+            throw new Error("Reordered device captures");
+        }
         const fixed = program.kernels.fixed(instance.bindings, slot);
         const supplier = body.binding(ref).supplier;
         if (fixed === null) {
-            if (supplier !== null) throw new Error("Unexpected device supplier");
+            if (supplier !== null) {
+                throw new Error("Unexpected device supplier");
+            }
             continue;
         }
-        if (supplier === null) throw new Error("Missing fixed device supplier");
+        if (supplier === null) {
+            throw new Error("Missing fixed device supplier");
+        }
         const fn = rowAt(program.kernels.functions, fixed);
         const env = rowAt(facts.kernels.environments, supplier.layout);
         const closure = env.closure;
@@ -59,7 +71,9 @@ function captures(program: Program, facts: Facts, instance: KernelInstance, code
             throw new Error("Wrong device closure for the selected layout");
         }
         const proof: borrow<Body> = facts.bodies.code(program, fn.body).body;
-        if (rowCount(env.fields) !== proof.captures.count) throw new Error("Changed environment width");
+        if (rowCount(env.fields) !== proof.captures.count) {
+            throw new Error("Changed environment width");
+        }
         for (let j: uint32 = 0; j < proof.captures.count; j += 1) {
             const captured = proof.at(proof.captures, j);
             const original = proof.slot(captured);
@@ -79,18 +93,23 @@ function captures(program: Program, facts: Facts, instance: KernelInstance, code
         const destination = supplier.invocation;
         if (destination !== null) {
             const called = rowAt(program.kernels.devices, facts.kernels.devices.at(destination).position);
-            if (called.body !== fn.body || called.bindings !== fn.bindings)
+            if (called.body !== fn.body || called.bindings !== fn.bindings) {
                 throw new Error("Wrong device supplier invocation");
+            }
         }
     }
 }
 
 function calls(facts: Facts, instance: KernelInstance, code: Body, body: SelectedBody): void {
     for (let i: uint32 = 0; i < instance.calls.count(); i += 1) {
-        if (instance.calls.rightAt(i) !== 0) continue;
+        if (instance.calls.rightAt(i) !== 0) {
+            continue;
+        }
         const operation = new Id<OperationRow>(instance.calls.leftAt(i));
         const occurrence = code.structure().link(operation).point.node;
-        if (!is<ExpressionRef>(occurrence)) throw new Error("Kernel call has no expression");
+        if (!is<ExpressionRef>(occurrence)) {
+            throw new Error("Kernel call has no expression");
+        }
         const expression = body.expression(new ExpressionRef(body.owner, occurrence.position));
         const target = instance.calls.valueAt(i);
         if (is<Device>(body.domain)) {
@@ -119,7 +138,9 @@ export function checkKernelBody(program: Program, facts: Facts, code: Body, body
         calls(facts, instance, code, body);
     } else {
         const index = facts.kernels.hostInstance(body.number);
-        if (index !== null) calls(facts, rowAt(program.kernels.hosts, index), code, body);
+        if (index !== null) {
+            calls(facts, rowAt(program.kernels.hosts, index), code, body);
+        }
     }
 }
 
@@ -144,7 +165,9 @@ export function checkLaunches(program: Program, selected: Selection): void {
         const proof: borrow<Body> = facts.bodies.code(program, instance.body).body;
         const point = proof.structure().link(launch.operation).point;
         const node = point.node;
-        if (!is<ExpressionRef>(node)) throw new Error("Launch has no submitting expression");
+        if (!is<ExpressionRef>(node)) {
+            throw new Error("Launch has no submitting expression");
+        }
         const expression = body.expression(new ExpressionRef(body.owner, node.position));
         if (
             !is<Call<Use, Invocation>>(expression.kind) ||

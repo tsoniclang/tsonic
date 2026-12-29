@@ -17,8 +17,12 @@ export function verifiedStores(api, code, names, literal, inputs, env) {
     const args = run => positions(run).map(i => taken(rows.taken.rows[i]));
     function write(position, value) {
         const name = rows.slots.rows[position].name?.text;
-        if (name && slots.has(position)) env.install(name);
-        if (value?.items && name) value.name = name;
+        if (name && slots.has(position)) {
+            env.install(name);
+        }
+        if (value?.items && name) {
+            value.name = name;
+        }
         slots.set(position, value);
     }
 
@@ -57,13 +61,17 @@ export function verifiedStores(api, code, names, literal, inputs, env) {
                 write(root(work.place), taken(work.value));
             }
         }
-        if (result?.raised) assert.ok(path.to.value.error, "failure must escape");
+        if (result?.raised) {
+            assert.ok(path.to.value.error, "failure must escape");
+        }
         return result;
     }
 
     function call(target, values) {
         const kind = api.variantTarget(target);
-        if (kind === "Instance") return env.invoke(names[target.value.position], values);
+        if (kind === "Instance") {
+            return env.invoke(names[target.value.position], values);
+        }
         assert.equal(kind, "MachineTarget");
         const { action } = target.value.operation.value;
         const [list, item, source] = values;
@@ -101,7 +109,9 @@ export function verifiedStores(api, code, names, literal, inputs, env) {
                 }
             } else if (op.comparison) {
                 const error = env.check(operand(op.index), operand(op.length));
-                if (error) return route(index, "failed", error);
+                if (error) {
+                    return route(index, "failed", error);
+                }
             } else if (op.place && op.value) {
                 result = route(index, "write", null);
             } else if (op.place && op.result) {
@@ -110,7 +120,9 @@ export function verifiedStores(api, code, names, literal, inputs, env) {
                 write(op.result.position, { items: args(op.elements) });
             } else if (op.target) {
                 const value = call(op.target, args(op.inputs));
-                if (op.result) write(op.result.position, value);
+                if (op.result) {
+                    write(op.result.position, value);
+                }
             } else if (op.relation) {
                 assert.equal(op.relation.label, "less");
                 write(op.result.position, operand(op.left) < operand(op.right));
@@ -122,7 +134,9 @@ export function verifiedStores(api, code, names, literal, inputs, env) {
             } else {
                 assert.fail("unsupported verified store operation " + index);
             }
-            if (result !== null) return result;
+            if (result !== null) {
+                return result;
+            }
         }
         return null;
     }
