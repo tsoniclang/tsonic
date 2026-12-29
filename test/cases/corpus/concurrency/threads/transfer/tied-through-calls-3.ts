@@ -1,4 +1,4 @@
-function send<T extends Sendable>(t: T): void {}
+function send<T extends Send>(t: T): void {}
 export function f(own: A): void { send(own); }
 class A { constructor() {} m(k: () => void): void { one(k, 9); } }
 function one(k: () => void, n: int32): void { if (n > 0) two(k, n - 1); }

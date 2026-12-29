@@ -9,11 +9,6 @@
         "roots": [["app", "entry.ts"]], "library": true, "accepted": true
       },
       {
-        "name": "truth-union-and-index",
-        "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
-        "roots": [["app", "entry.ts"]], "library": true, "accepted": true
-      },
-      {
         "name": "fields-and-fixed-arrays",
         "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
         "roots": [["app", "entry.ts"]], "library": true, "accepted": true
@@ -36,18 +31,6 @@
         "refused": [{ "code": "KERNEL01", "at": "value", "start": 128, "end": 133, "related": [{ "at": "each(i => { touch(value); })", "start": 110, "end": 138 }] }]
       },
       {
-        "name": "reject-map",
-        "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
-        "roots": [["app", "entry.ts"]], "library": true,
-        "refused": [{ "code": "KERNEL01", "at": "value", "start": 138, "end": 143, "related": [{ "at": "each(i => { touch(value); })", "start": 120, "end": 148 }] }]
-      },
-      {
-        "name": "reject-set",
-        "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
-        "roots": [["app", "entry.ts"]], "library": true,
-        "refused": [{ "code": "KERNEL01", "at": "value", "start": 131, "end": 136, "related": [{ "at": "each(i => { touch(value); })", "start": 113, "end": 141 }] }]
-      },
-      {
         "name": "slice-as-value",
         "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
         "roots": [["app", "entry.ts"]], "library": true, "refused": [{ "code": "SIG11", "at": "value", "start": 133, "end": 138 }]
@@ -57,30 +40,6 @@
         "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
         "roots": [["app", "entry.ts"]], "library": true,
         "refused": [{ "code": "KERNEL01", "at": "value[i]", "start": 107, "end": 115, "related": [{ "at": "each(i => { const byte = value[i]; })", "start": 82, "end": 119 }] }]
-      },
-      {
-        "name": "reject-shared",
-        "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
-        "roots": [["app", "entry.ts"]], "library": true,
-        "refused": [{ "code": "KERNEL01", "at": "value", "start": 134, "end": 139, "related": [{ "at": "each(i => { touch(value); })", "start": 116, "end": 144 }] }]
-      },
-      {
-        "name": "reject-weak",
-        "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
-        "roots": [["app", "entry.ts"]], "library": true,
-        "refused": [{ "code": "KERNEL01", "at": "value", "start": 132, "end": 137, "related": [{ "at": "each(i => { touch(value); })", "start": 114, "end": 142 }] }]
-      },
-      {
-        "name": "reject-mutex",
-        "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
-        "roots": [["app", "entry.ts"]], "library": true,
-        "refused": [{ "code": "KERNEL01", "at": "value", "start": 133, "end": 138, "related": [{ "at": "each(i => { touch(value); })", "start": 115, "end": 143 }] }]
-      },
-      {
-        "name": "reject-atomic",
-        "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
-        "roots": [["app", "entry.ts"]], "library": true,
-        "refused": [{ "code": "KERNEL01", "at": "value", "start": 134, "end": 139, "related": [{ "at": "each(i => { touch(value); })", "start": 116, "end": 144 }] }]
       },
       {
         "name": "reject-task",

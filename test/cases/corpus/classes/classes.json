@@ -32,7 +32,7 @@
           "name": "decorator-authority-comes-only-from-3",
           "refused": [{ "code": "BIND05", "at": "reference", "start": 1, "end": 10, "related": [{ "at": "reference", "start": 33, "end": 42 }] }]
         },
-        { "name": "decorator-authority-comes-only-from-4", "refused": [{ "code": "BIND05", "at": "checked", "start": 1, "end": 8 }] },
+        { "name": "decorator-authority-comes-only-from-4", "refused": [{ "code": "BIND05", "at": "move", "start": 1, "end": 5 }] },
         { "name": "decorator-authority-comes-only-from-5", "refused": [{ "code": "BIND05", "at": "int32", "start": 1, "end": 6 }] },
         { "name": "decorator-authority-comes-only-from-6", "refused": [{ "code": "BIND05", "at": "missing", "start": 1, "end": 8 }] },
         { "name": "decorator-authority-comes-only-from-7", "refused": [{ "code": "SYN06", "at": "(", "start": 10, "end": 11 }] },

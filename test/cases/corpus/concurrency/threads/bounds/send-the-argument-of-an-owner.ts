@@ -1,5 +1,5 @@
-function send<T extends Sendable>(x: owned<T>): T { return move(x); }
-class Holder<T extends Sendable> {
+function send<T extends Send>(x: owned<T>): T { return move(x); }
+class Holder<T extends Send> {
     x: T;
     constructor(x: owned<T>) { this.x = send(move(x)); }
 }

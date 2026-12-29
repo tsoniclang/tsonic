@@ -1,8 +1,8 @@
-class Box<T extends ImplicitlyCopyable> {
+class Box<T extends Copy> {
     value: T;
     constructor(value: T) { this.value = value; }
     run<U>(x: U, op: (arg: U) => U): origins<U, x> { return op(x); }
-    static [operators.add]<A extends ImplicitlyCopyable>(b: Box<A>, op: (arg: A) => A): origins<A, b> { return op(b.value); }
+    static [operators.add]<A extends Copy>(b: Box<A>, op: (arg: A) => A): origins<A, b> { return op(b.value); }
 }
 function next(x: int8): int8 { return x + 1; }
 export function run(): int32 {

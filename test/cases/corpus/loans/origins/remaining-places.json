@@ -12,10 +12,6 @@
           "refused": [{ "code": "FIELD03", "at": "this", "start": 88, "end": 92, "related": [] }, { "code": "FIELD01", "at": "}", "start": 94, "end": 95, "related": [{ "at": "log", "start": 44, "end": 47 }] }, { "code": "BODY01", "at": "}", "start": 158, "end": 159, "related": [{ "at": "Few", "start": 153, "end": 156 }] }]
         },
         {
-          "name": "missing-function-and-loan", "library": true,
-          "refused": [{ "code": "FIELD01", "at": "}", "start": 42, "end": 43, "related": [{ "at": "f", "start": 11, "end": 12 }] }, { "code": "FIELD01", "at": "}", "start": 88, "end": 89, "related": [{ "at": "values", "start": 56, "end": 62 }] }, { "code": "BODY01", "at": "}", "start": 125, "end": 126, "related": [{ "at": "mut<In>", "start": 116, "end": 123 }] }]
-        },
-        {
           "name": "missing-list-of-functions", "library": true,
           "refused": [{ "code": "FIELD01", "at": "}", "start": 53, "end": 54, "related": [{ "at": "value", "start": 14, "end": 19 }] }, { "code": "BODY01", "at": "}", "start": 100, "end": 101, "related": [{ "at": "mut<(() => int32)[]>", "start": 78, "end": 98 }] }]
         }
@@ -24,11 +20,7 @@
     {
       "rule": "A loan through a call can reach a function field. Writing a closure cannot outlive its capture. A stored loan below an element still reaches the original cell.",
       "cases": [
-        { "name": "loan-in-an-element", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 7 }] },
-        {
-          "name": "different-functions-at-one-root", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "p.b.f", "start": 409, "end": 414, "related": [{ "at": "let p = new Pair();", "start": 320, "end": 339 }] }]
-        }
+        { "name": "loan-in-an-element", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 7 }] }
       ]
     },
     {

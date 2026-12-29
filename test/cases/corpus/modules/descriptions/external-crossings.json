@@ -12,12 +12,12 @@
           "name": "the-loan-ends-before-the-result",
           "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true,
-          "refused": [{ "code": "LOAN02", "at": "v", "start": 255, "end": 256, "related": [{ "at": "let v: View | null = null;", "start": 168, "end": 194 }] }, { "code": "LOAN02", "at": "v.text", "start": 278, "end": 284, "related": [{ "at": "let v: View | null = null;", "start": 168, "end": 194 }] }]
+          "refused": [{ "code": "LOAN02", "at": "v", "start": 257, "end": 258, "related": [{ "at": "let v: View | null = null;", "start": 168, "end": 194 }] }, { "code": "LOAN02", "at": "v.text", "start": 275, "end": 281, "related": [{ "at": "let v: View | null = null;", "start": 168, "end": 194 }] }]
         },
         {
           "name": "a-loan-that-no-input-gives",
           "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
-          "roots": [["app", "entry.ts"]], "library": true, "refused": [{ "code": "LINK10", "at": "make<View>()", "start": 171, "end": 183 }]
+          "roots": [["app", "entry.ts"]], "library": true, "refused": [{ "code": "LINK10", "at": "make<View>()", "start": 167, "end": 179 }]
         },
         {
           "name": "a-loan-in-a-list-that-no-input-gives",
@@ -114,7 +114,7 @@
           "name": "generic-a-loan-that-no-input-gives",
           "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true,
-          "refused": [{ "code": "LINK10", "at": "make<T>()", "start": 158, "end": 167, "related": [{ "at": "wrap<View>()", "start": 215, "end": 227 }] }]
+          "refused": [{ "code": "LINK10", "at": "make<T>()", "start": 158, "end": 167, "related": [{ "at": "wrap<View>()", "start": 211, "end": 223 }] }]
         },
         {
           "name": "generic-an-input-for-reading-gives-no-loan-for-change",
@@ -126,7 +126,7 @@
           "name": "generic-two-steps",
           "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true,
-          "refused": [{ "code": "LINK10", "at": "make<T>()", "start": 158, "end": 167, "related": [{ "at": "twice<View>()", "start": 260, "end": 273 }] }]
+          "refused": [{ "code": "LINK10", "at": "make<T>()", "start": 158, "end": 167, "related": [{ "at": "twice<View>()", "start": 256, "end": 269 }] }]
         },
         {
           "name": "generic-never-applied",

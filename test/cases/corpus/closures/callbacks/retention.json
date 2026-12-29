@@ -31,7 +31,7 @@
         {
           "name": "only-nonretaining-foreign-function-can-2",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
-          "refused": [{ "code": "ORIGIN02", "at": "foreign", "start": 472, "end": 479, "related": [{ "at": "v:owned<View>", "start": 422, "end": 435 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "foreign", "start": 469, "end": 476, "related": [{ "at": "v:owned<View>", "start": 419, "end": 432 }] }]
         },
         {
           "name": "nonretaining-foreign-forward-control", "library": true,
@@ -44,21 +44,21 @@
       "rule": "covering only one field of an owned pair still requires independence",
       "cases": [{
         "name": "covering-only-one-field-owned",
-        "refused": [{ "code": "ORIGIN02", "at": "new Pair(new View(x),new View(x))", "start": 509, "end": 542, "related": [{ "at": "x:int8", "start": 480, "end": 486 }] }, { "code": "ORIGIN02", "at": "new Pair(new View(x),new View(x))", "start": 544, "end": 577, "related": [{ "at": "x:int8", "start": 480, "end": 486 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "new Pair(new View(x),new View(x))", "start": 506, "end": 539, "related": [{ "at": "x:int8", "start": 477, "end": 483 }] }, { "code": "ORIGIN02", "at": "new Pair(new View(x),new View(x))", "start": 541, "end": 574, "related": [{ "at": "x:int8", "start": 477, "end": 483 }] }]
       }]
     },
     {
       "rule": "Task<int8> callback cannot detach a borrowed input",
       "cases": [{
         "name": "task-int8-callback-cannot-detach",
-        "refused": [{ "code": "ORIGIN02", "at": "new View(x)", "start": 266, "end": 277, "related": [{ "at": "x:int8", "start": 249, "end": 255 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "new View(x)", "start": 263, "end": 274, "related": [{ "at": "x:int8", "start": 246, "end": 252 }] }]
       }]
     },
     {
       "rule": "Sequence<int8> callback cannot detach a borrowed input",
       "cases": [{
         "name": "sequence-int8-callback-cannot-detach",
-        "refused": [{ "code": "ORIGIN02", "at": "new View(x)", "start": 270, "end": 281, "related": [{ "at": "x:int8", "start": 253, "end": 259 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "new View(x)", "start": 267, "end": 278, "related": [{ "at": "x:int8", "start": 250, "end": 256 }] }]
       }]
     }
   ]

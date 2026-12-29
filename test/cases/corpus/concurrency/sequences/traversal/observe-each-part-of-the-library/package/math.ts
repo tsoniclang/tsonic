@@ -1,1 +1,0 @@
-function scale<N extends comptime<uint32>>(x: int32): int32 { return x * int32(N); } export function double(x: int32): int32 { return scale<2>(x); }

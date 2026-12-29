@@ -1,4 +1,4 @@
-function send<T extends Sendable>(x: owned<T>): T { return move(x); }
+function send<T extends Send>(x: owned<T>): T { return move(x); }
 class A {
     go(): int32 {
         let g: () => int32;

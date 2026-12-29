@@ -128,7 +128,7 @@
         { "name": "rule-05a", "library": true, "accepted": true },
         {
           "name": "rule-05b", "library": true,
-          "refused": [{ "code": "CAP04", "at": "r", "start": 221, "end": 222, "related": [{ "at": "copy", "start": 216, "end": 220 }] }]
+          "refused": [{ "code": "CAP04", "at": "r", "start": 216, "end": 217, "related": [{ "at": "clone", "start": 218, "end": 223 }] }]
         },
         { "name": "rule-06a", "library": true, "accepted": true },
         {
@@ -143,22 +143,22 @@
         { "name": "rule-09a", "library": true, "accepted": true },
         {
           "name": "rule-09b", "library": true,
-          "refused": [{ "code": "BODY04", "at": "settings", "start": 190, "end": 198, "related": [{ "at": "settings", "start": 160, "end": 168 }] }]
+          "refused": [{ "code": "BODY04", "at": "settings", "start": 187, "end": 195, "related": [{ "at": "settings", "start": 157, "end": 165 }] }]
         },
         { "name": "rule-10a", "library": true, "accepted": true },
         {
           "name": "rule-10b", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "w.n", "start": 294, "end": 297, "related": [{ "at": "const w = copy(alias);", "start": 228, "end": 250 }] }]
+          "refused": [{ "code": "LOAN02", "at": "w.n", "start": 293, "end": 296, "related": [{ "at": "const w = alias.clone();", "start": 225, "end": 249 }] }]
         },
         { "name": "rule-11a", "library": true, "accepted": true },
         {
           "name": "rule-11b", "library": true,
-          "refused": [{ "code": "CAP04", "at": "xs", "start": 79, "end": 81, "related": [{ "at": "copy", "start": 74, "end": 78 }] }]
+          "refused": [{ "code": "CAP04", "at": "xs", "start": 74, "end": 76, "related": [{ "at": "", "start": 74, "end": 74 }] }]
         },
         { "name": "rule-13a", "library": true, "accepted": true },
         {
           "name": "rule-13b", "library": true,
-          "refused": [{ "code": "BODY04", "at": "a", "start": 198, "end": 199, "related": [{ "at": "a", "start": 174, "end": 175 }] }]
+          "refused": [{ "code": "BODY04", "at": "a", "start": 195, "end": 196, "related": [{ "at": "a", "start": 171, "end": 172 }] }]
         },
         { "name": "rule-14a", "library": true, "accepted": true },
         {
@@ -249,13 +249,6 @@
           "name": "rule-34b", "library": true,
           "refused": [{ "code": "LOAN02", "at": "q.a", "start": 223, "end": 226, "related": [{ "at": "const q = part(p);", "start": 186, "end": 204 }] }]
         },
-        { "name": "rule-35a", "library": true, "accepted": true },
-        {
-          "name": "rule-35b", "library": true,
-          "refused": [{ "code": "MOVE01", "at": "x", "start": 192, "end": 193, "related": [{ "at": "move", "start": 187, "end": 191 }] }]
-        },
-        { "name": "rule-36a", "library": true, "accepted": true },
-        { "name": "rule-36b", "library": true, "refused": [{ "code": "LOAN01", "at": "m.get(k)", "start": 88, "end": 96 }] },
         { "name": "rule-37a", "library": true, "accepted": true },
         {
           "name": "rule-37b", "library": true,
@@ -297,11 +290,6 @@
         {
           "name": "rule-46b", "library": true,
           "refused": [{ "code": "ACCESS03", "at": "o", "start": 531, "end": 532, "related": [{ "at": "o.a.n", "start": 512, "end": 517 }] }]
-        },
-        { "name": "rule-47a", "library": true, "accepted": true },
-        {
-          "name": "rule-47b", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "new View(a)", "start": 233, "end": 244, "related": [{ "at": "let a = `a${1}`;", "start": 172, "end": 188 }] }]
         },
         { "name": "rule-48a", "library": true, "accepted": true },
         {
@@ -378,12 +366,7 @@
         { "name": "rule-64a", "library": true, "accepted": true },
         {
           "name": "rule-64b", "library": true,
-          "refused": [{ "code": "BODY04", "at": "xs", "start": 182, "end": 184, "related": [{ "at": "xs", "start": 118, "end": 120 }] }]
-        },
-        { "name": "rule-65a", "library": true, "accepted": true },
-        {
-          "name": "rule-65b", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "v", "start": 161, "end": 162, "related": [{ "at": "const v = m.get(k);", "start": 107, "end": 126 }] }]
+          "refused": [{ "code": "BODY04", "at": "xs", "start": 179, "end": 181, "related": [{ "at": "xs", "start": 115, "end": 117 }] }]
         },
         { "name": "rule-66a", "library": true, "accepted": true },
         {
@@ -395,20 +378,10 @@
           "name": "rule-67b", "library": true,
           "refused": [{ "code": "LOAN02", "at": "xs", "start": 80, "end": 82, "related": [{ "at": "xs", "start": 74, "end": 76 }] }]
         },
-        { "name": "rule-68a", "library": true, "accepted": true },
-        {
-          "name": "rule-68b", "library": true,
-          "refused": [{ "code": "FIELD06", "at": "value", "start": 68, "end": 73, "related": [{ "at": "h", "start": 66, "end": 67 }] }]
-        },
         { "name": "rule-71a", "library": true, "accepted": true },
         {
           "name": "rule-71b", "library": true,
           "refused": [{ "code": "FINISH02", "at": "risky(c)", "start": 198, "end": 206, "related": [{ "at": "const tx = new Tx();", "start": 177, "end": 197 }] }]
-        },
-        { "name": "rule-78a", "library": true, "accepted": true },
-        {
-          "name": "rule-78b", "library": true,
-          "refused": [{ "code": "SUSPEND03", "at": "await tick()", "start": 121, "end": 133, "related": [{ "at": "using g = m.lock();", "start": 101, "end": 120 }] }]
         },
         { "name": "rule-79a", "library": true, "accepted": true },
         {
@@ -418,7 +391,7 @@
         { "name": "rule-80a", "library": true, "accepted": true },
         {
           "name": "rule-80b", "library": true,
-          "refused": [{ "code": "SEND01", "at": "() => xs.len()", "start": 149, "end": 163, "related": [{ "at": "T extends Sendable", "start": 16, "end": 34 }] }]
+          "refused": [{ "code": "SEND01", "at": "() => xs.len()", "start": 145, "end": 159, "related": [{ "at": "T extends Send", "start": 16, "end": 30 }] }]
         },
         { "name": "rule-81a", "library": true, "accepted": true },
         {

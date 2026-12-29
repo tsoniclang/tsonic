@@ -42,13 +42,13 @@
           "name": "a-write-invalidates-the-second-field",
           "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true,
-          "refused": [{ "code": "LOAN02", "at": "p.second.text", "start": 241, "end": 254, "related": [{ "at": "const p = pair<View>(new View(a));", "start": 181, "end": 215 }] }]
+          "refused": [{ "code": "LOAN02", "at": "p.second.text", "start": 236, "end": 249, "related": [{ "at": "const p = pair<View>(new View(a));", "start": 181, "end": 215 }] }]
         },
         {
           "name": "a-write-invalidates-the-first-field",
           "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true,
-          "refused": [{ "code": "LOAN02", "at": "p.first.text", "start": 241, "end": 253, "related": [{ "at": "const p = pair<View>(new View(a));", "start": 181, "end": 215 }] }]
+          "refused": [{ "code": "LOAN02", "at": "p.first.text", "start": 236, "end": 248, "related": [{ "at": "const p = pair<View>(new View(a));", "start": 181, "end": 215 }] }]
         },
         {
           "name": "two-applications",

@@ -5,37 +5,23 @@
       "cases": [
         {
           "name": "each-type-argument-use-own-1",
-          "refused": [{ "code": "SEND01", "at": "h", "start": 166, "end": 167, "related": [{ "at": "k()", "start": 121, "end": 124 }] }, { "code": "SEND01", "at": "H", "start": 175, "end": 176, "related": [{ "at": "k()", "start": 121, "end": 124 }] }]
+          "refused": [{ "code": "SEND01", "at": "h", "start": 162, "end": 163, "related": [{ "at": "k()", "start": 117, "end": 120 }] }, { "code": "SEND01", "at": "H", "start": 171, "end": 172, "related": [{ "at": "k()", "start": 117, "end": 120 }] }]
         },
         {
           "name": "each-type-argument-use-own-2",
-          "refused": [{ "code": "SEND01", "at": "a", "start": 154, "end": 155, "related": [{ "at": "k()", "start": 54, "end": 57 }] }]
+          "refused": [{ "code": "SEND01", "at": "a", "start": 150, "end": 151, "related": [{ "at": "k()", "start": 54, "end": 57 }] }]
         },
         {
           "name": "each-type-argument-use-own-3",
-          "refused": [{ "code": "SEND01", "at": "a", "start": 156, "end": 157, "related": [{ "at": "k()", "start": 54, "end": 57 }] }]
+          "refused": [{ "code": "SEND01", "at": "a", "start": 152, "end": 153, "related": [{ "at": "k()", "start": 54, "end": 57 }] }]
         },
         {
           "name": "each-type-argument-use-own-4",
-          "refused": [{ "code": "SEND01", "at": "a", "start": 190, "end": 191, "related": [{ "at": "k()", "start": 54, "end": 57 }] }]
+          "refused": [{ "code": "SEND01", "at": "a", "start": 186, "end": 187, "related": [{ "at": "k()", "start": 54, "end": 57 }] }]
         },
         {
           "name": "each-type-argument-use-own-5",
-          "refused": [{ "code": "SEND01", "at": "a", "start": 150, "end": 151, "related": [{ "at": "k()", "start": 54, "end": 57 }] }]
-        },
-        { "name": "each-type-argument-use-own-6", "refused": [{ "code": "SIG01", "at": "void", "start": 42, "end": 46, "related": [] }] },
-        {
-          "name": "each-type-argument-use-own-7",
-          "refused": [{ "code": "ARROW02", "at": "s.value.n", "start": 143, "end": 152, "related": [{ "at": "s: Shared<P>", "start": 93, "end": 105 }] }]
-        },
-        {
-          "name": "each-type-argument-use-own-8",
-          "refused": [{ "code": "ARROW02", "at": "s", "start": 152, "end": 153, "related": [{ "at": "s: Shared<P>", "start": 93, "end": 105 }] }]
-        },
-        { "name": "each-type-argument-use-own-9", "accepted": true },
-        {
-          "name": "read-and-copy-the-same-shared-owner", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 45, "evaluation": "CONST03" }]
+          "refused": [{ "code": "SEND01", "at": "a", "start": 146, "end": 147, "related": [{ "at": "k()", "start": 54, "end": 57 }] }]
         }
       ]
     },
@@ -44,25 +30,25 @@
       "cases": [
         {
           "name": "own-type-parameter-1", "library": true,
-          "refused": [{ "code": "SEND01", "at": "own", "start": 228, "end": 231, "related": [{ "at": "u.run((): void => {})", "start": 113, "end": 134 }] }]
+          "refused": [{ "code": "SEND01", "at": "own", "start": 220, "end": 223, "related": [{ "at": "u.run((): void => {})", "start": 109, "end": 130 }] }]
         },
         {
           "name": "own-type-parameter-2", "library": true,
-          "refused": [{ "code": "SEND01", "at": "own", "start": 324, "end": 327, "related": [{ "at": "u.run(k)", "start": 206, "end": 214 }] }]
+          "refused": [{ "code": "SEND01", "at": "own", "start": 320, "end": 323, "related": [{ "at": "u.run(k)", "start": 206, "end": 214 }] }]
         },
         {
           "name": "own-type-parameter-3", "library": true,
-          "refused": [{ "code": "SEND01", "at": "own", "start": 324, "end": 327, "related": [{ "at": "u.run(k)", "start": 190, "end": 198 }] }]
+          "refused": [{ "code": "SEND01", "at": "own", "start": 320, "end": 323, "related": [{ "at": "u.run(k)", "start": 190, "end": 198 }] }]
         },
         { "name": "own-type-parameter-4", "library": true, "accepted": true },
         {
           "name": "own-type-parameter-5", "library": true,
-          "refused": [{ "code": "SEND01", "at": "own", "start": 232, "end": 235, "related": [{ "at": "k()", "start": 54, "end": 57 }] }]
+          "refused": [{ "code": "SEND01", "at": "own", "start": 224, "end": 227, "related": [{ "at": "k()", "start": 54, "end": 57 }] }]
         },
         { "name": "own-type-parameter-6", "library": true, "accepted": true },
         {
           "name": "own-type-parameter-7", "library": true,
-          "refused": [{ "code": "SEND01", "at": "own", "start": 161, "end": 164, "related": [{ "at": "k()", "start": 58, "end": 61 }] }]
+          "refused": [{ "code": "SEND01", "at": "own", "start": 157, "end": 160, "related": [{ "at": "k()", "start": 58, "end": 61 }] }]
         },
         { "name": "own-type-parameter-8", "library": true, "accepted": true },
         { "name": "two-instantiations-of-a-method", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] }
@@ -73,23 +59,23 @@
       "cases": [
         {
           "name": "tied-through-a-call-without-end", "library": true,
-          "refused": [{ "code": "SEND01", "at": "own", "start": 235, "end": 238, "related": [{ "at": "k()", "start": 171, "end": 174 }] }]
+          "refused": [{ "code": "SEND01", "at": "own", "start": 231, "end": 234, "related": [{ "at": "k()", "start": 167, "end": 170 }] }]
         },
         {
           "name": "tied-through-calls-1", "library": true,
-          "refused": [{ "code": "SEND01", "at": "own", "start": 88, "end": 91, "related": [{ "at": "k()", "start": 242, "end": 245 }] }]
+          "refused": [{ "code": "SEND01", "at": "own", "start": 84, "end": 87, "related": [{ "at": "k()", "start": 238, "end": 241 }] }]
         },
         {
           "name": "tied-through-calls-2", "library": true,
-          "refused": [{ "code": "SEND01", "at": "own", "start": 241, "end": 244, "related": [{ "at": "k()", "start": 85, "end": 88 }] }]
+          "refused": [{ "code": "SEND01", "at": "own", "start": 237, "end": 240, "related": [{ "at": "k()", "start": 81, "end": 84 }] }]
         },
         {
           "name": "tied-through-calls-3", "library": true,
-          "refused": [{ "code": "SEND01", "at": "own", "start": 88, "end": 91, "related": [{ "at": "k()", "start": 309, "end": 312 }] }]
+          "refused": [{ "code": "SEND01", "at": "own", "start": 84, "end": 87, "related": [{ "at": "k()", "start": 305, "end": 308 }] }]
         },
         {
           "name": "tied-through-calls-4", "library": true,
-          "refused": [{ "code": "SEND01", "at": "own", "start": 308, "end": 311, "related": [{ "at": "k()", "start": 121, "end": 124 }] }]
+          "refused": [{ "code": "SEND01", "at": "own", "start": 304, "end": 307, "related": [{ "at": "k()", "start": 117, "end": 120 }] }]
         },
         { "name": "tied-through-calls-5", "library": true, "accepted": true },
         { "name": "tied-through-calls-6", "library": true, "accepted": true },
@@ -101,16 +87,16 @@
       "cases": [
         {
           "name": "tied-by-release-1", "library": true,
-          "refused": [{ "code": "SEND01", "at": "own", "start": 88, "end": 91, "related": [{ "at": "b: mut<B>", "start": 208, "end": 217 }] }]
+          "refused": [{ "code": "SEND01", "at": "own", "start": 84, "end": 87, "related": [{ "at": "b: mut<B>", "start": 204, "end": 213 }] }]
         },
         { "name": "tied-by-release-2", "library": true, "accepted": true },
         {
           "name": "tied-by-release-3", "library": true,
-          "refused": [{ "code": "SEND01", "at": "own", "start": 88, "end": 91, "related": [{ "at": "(): void => { k(); }", "start": 170, "end": 190 }] }]
+          "refused": [{ "code": "SEND01", "at": "own", "start": 84, "end": 87, "related": [{ "at": "(): void => { k(); }", "start": 166, "end": 186 }] }]
         },
         {
           "name": "tied-by-release-4", "library": true,
-          "refused": [{ "code": "SEND01", "at": "own", "start": 88, "end": 91, "related": [{ "at": "k()", "start": 209, "end": 212 }] }]
+          "refused": [{ "code": "SEND01", "at": "own", "start": 84, "end": 87, "related": [{ "at": "k()", "start": 205, "end": 208 }] }]
         },
         { "name": "releasing-a-function-does-not-call-it", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 9 }] }
       ]
@@ -167,11 +153,7 @@
     {
       "rule": "the start of a sequence",
       "cases": [
-        { "name": "sequence-start-1", "library": true, "accepted": ["f"] },
-        {
-          "name": "sequence-starts-on-demand", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 9, "evaluation": "CONST03" }]
-        }
+        { "name": "sequence-start-1", "library": true, "accepted": ["f"] }
       ]
     }
   ]

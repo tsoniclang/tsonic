@@ -25,7 +25,7 @@
         },
         {
           "name": "explicit-copy-retains-core-operation-3",
-          "refused": [{ "code": "CAP04", "at": "item", "start": 92, "end": 96, "related": [{ "at": "", "start": 92, "end": 92 }] }]
+          "refused": [{ "code": "CAP04", "at": "item", "start": 96, "end": 100, "related": [{ "at": "", "start": 96, "end": 96 }] }]
         },
         { "name": "change-of-an-explicit-copy", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 12 }] }
       ]

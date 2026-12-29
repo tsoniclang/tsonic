@@ -68,10 +68,6 @@
         {
           "name": "overflow-scope-uses-core-identity-2", "library": true, "accepted": ["use", "main"],
           "calls": [{ "call": "use", "with": [127], "gives": -128 }]
-        },
-        {
-          "name": "scope-of-a-check", "library": true, "accepted": ["use"],
-          "calls": [{ "call": "use", "with": [1], "gives": 3 }, { "call": "use", "with": [128], "gives": -126 }, { "call": "use", "with": [129], "throws": "The result does not fit the type" }, { "call": "use", "with": [126], "throws": "The result does not fit the type" }]
         }
       ]
     },

@@ -1,4 +1,4 @@
-function send<T extends Sendable>(x: owned<T>): T { return move(x); }
+function send<T extends Send>(x: owned<T>): T { return move(x); }
 class A {
     m(k: () => void): void { const g = (): void => { k(); }; }
 }

@@ -1,6 +1,6 @@
 import { attr, native } from "lang:attributes";
 
-class View implements Copyable {
+class View implements Clone {
     value: borrow<int8, x>;
     constructor(x: int8) { this.value = x; }
 }

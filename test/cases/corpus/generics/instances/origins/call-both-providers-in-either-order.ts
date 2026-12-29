@@ -1,10 +1,10 @@
 type Left<T> = (x: T, y: T) => borrow<T, x>;
 type Right<T> = (x: T, y: T) => borrow<T, y>;
-function a<T extends ImplicitlyCopyable>(fn: Left<T> | Right<T>, x: T, y: T): origins<T, x | y> {
+function a<T extends Copy>(fn: Left<T> | Right<T>, x: T, y: T): origins<T, x | y> {
     if (is<Left<T>>(fn)) return fn(x, y);
     return fn(x, y);
 }
-function b<T extends ImplicitlyCopyable>(fn: Right<T> | Left<T>, x: T, y: T): origins<T, x | y> {
+function b<T extends Copy>(fn: Right<T> | Left<T>, x: T, y: T): origins<T, x | y> {
     if (is<Right<T>>(fn)) return fn(x, y);
     return fn(x, y);
 }

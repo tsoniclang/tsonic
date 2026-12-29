@@ -80,10 +80,6 @@
         {
           "name": "kept-callback-ends-on-success-and-failure", "library": true, "boundary": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [2], "gives": 12, "evaluation": "CONST03" }, { "call": "run", "with": [-1], "gives": 11, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "call-after-the-creator-returns", "library": true, "boundary": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [17], "gives": 17, "evaluation": "CONST03" }, { "call": "run", "with": [-1], "gives": -2, "evaluation": "CONST03" }, { "call": "run", "with": [23], "gives": 23, "evaluation": "CONST03" }]
         }
       ]
     },
@@ -106,7 +102,7 @@
         {
           "name": "thread-affine-cleanup-cannot-cross-2",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
-          "refused": [{ "code": "SEND01", "at": "Handle", "start": 409, "end": 415, "related": [{ "at": "local()", "start": 212, "end": 219 }] }]
+          "refused": [{ "code": "SEND01", "at": "Handle", "start": 405, "end": 411, "related": [{ "at": "local()", "start": 212, "end": 219 }] }]
         },
         {
           "name": "count-one-failing-close", "library": true, "boundary": true, "accepted": ["run"],

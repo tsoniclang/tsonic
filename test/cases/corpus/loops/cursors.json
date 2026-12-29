@@ -35,7 +35,7 @@
           "name": "two-bounds",
           "library": true,
           "refused": [
-            {"code": "LOOP03", "at": "items", "start": 617, "end": 622, "expected": "Iterable", "actual": "Variable"}
+            {"code": "LOOP03", "at": "items", "start": 612, "end": 617, "expected": "Iterable", "actual": "Variable"}
           ]
         },
         {
@@ -69,21 +69,21 @@
           "name": "a-change-inside",
           "library": true,
           "refused": [
-            {"code": "LOAN02", "at": "bag.items", "start": 649, "end": 658, "related": [{"at": "bag", "start": 644, "end": 647}]}
+            {"code": "LOAN02", "at": "bag.items", "start": 644, "end": 653, "related": [{"at": "bag", "start": 644, "end": 647}]}
           ]
         },
         {
           "name": "a-change-behind-the-interface",
           "library": true,
           "refused": [
-            {"code": "LOAN02", "at": "items.items", "start": 765, "end": 776, "related": [{"at": "seen", "start": 759, "end": 763}]}
+            {"code": "LOAN02", "at": "items.items", "start": 760, "end": 771, "related": [{"at": "seen", "start": 754, "end": 758}]}
           ]
         },
         {
           "name": "an-item-that-leaves",
           "library": true,
           "refused": [
-            {"code": "LOAN01", "at": "let last: borrow<int32>;", "start": 605, "end": 629}
+            {"code": "LOAN01", "at": "let last: borrow<int32>;", "start": 600, "end": 624}
           ]
         },
         {
@@ -95,7 +95,7 @@
           "name": "a-wait-inside",
           "library": true,
           "refused": [
-            {"code": "LOCAL01", "at": "next", "start": 698, "end": 702, "related": [{"at": "next: owned<Task<void>>", "start": 622, "end": 645}]}
+            {"code": "LOCAL01", "at": "next", "start": 693, "end": 697, "related": [{"at": "next: owned<Task<void>>", "start": 617, "end": 640}]}
           ]
         },
         {
@@ -130,7 +130,7 @@
           "name": "a-value-that-the-body-moved",
           "library": true,
           "refused": [
-            {"code": "FINISH02", "at": "items", "start": 727, "end": 732, "related": [{"at": "const item = new Item();", "start": 686, "end": 710}]}
+            {"code": "FINISH02", "at": "items", "start": 722, "end": 727, "related": [{"at": "const item = new Item();", "start": 681, "end": 705}]}
           ]
         },
         {

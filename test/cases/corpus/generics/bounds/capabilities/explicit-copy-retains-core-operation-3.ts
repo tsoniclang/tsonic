@@ -1,1 +1,1 @@
-class Point{x:int32;constructor(x:int32){this.x=x;}}function clone(item:Point):Point{return item.clone();}export function main(): void {}
+class Point{x:int32;constructor(x:int32){this.x=x;}}function duplicate(item:Point):Point{return item.clone();}export function main(): void {}

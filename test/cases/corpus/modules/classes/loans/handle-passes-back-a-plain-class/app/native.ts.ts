@@ -1,3 +1,3 @@
 import { attr, native } from "lang:attributes";
 attr(native({ category: "handle" }), { constructor: native({ fails: false, thread: "any", requires: "nothing" }), get: [native({ fails: false, thread: "any", requires: "nothing", receiver: { escapes: "no" } }), { x: native({ keeps: false, escapes: "result" }) }] });
-export declare class Cell implements ImplicitlyCopyable { constructor(); get<T>(x: owned<T>): origins<T, x>; }
+export declare class Cell implements Copy { constructor(); get<T>(x: owned<T>): origins<T, x>; }

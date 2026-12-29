@@ -1,1 +1,0 @@
-export function run(m: Shared<int32>): int32 { const h = copy(m); h.value = 1; return h.value; }

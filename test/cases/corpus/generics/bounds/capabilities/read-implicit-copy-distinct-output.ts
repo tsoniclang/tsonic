@@ -3,7 +3,7 @@ class Picture implements Copy {
   constructor(x: int32) { this.pixel = new Point(x); }
   duplicate(): Picture { return this; }
   read(): Point { return this.pixel; }
-  clone(): Picture { return this.clone(); }
+  explicit(): Picture { return this.clone(); }
 }
 class Point implements Copy {
   x: int32;
@@ -19,7 +19,7 @@ export function run(n: int32): int32 {
   b.pixel.x = n + 60;
   let dupVal: int32 = dup.pixel.x;
   let c = new Picture(n);
-  let cloned: Picture = c.clone();
+  let cloned: Picture = c.explicit();
   c.pixel.x = n + 70;
   let cloneVal: int32 = cloned.pixel.x;
   return readVal + dupVal * 10 + cloneVal * 100;

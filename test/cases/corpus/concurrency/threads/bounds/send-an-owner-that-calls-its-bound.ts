@@ -5,7 +5,7 @@ class A<T extends Run> {
     constructor(t: owned<T>) { this.t = move(t); }
     m(k: () => int32): int32 { return this.t.run(k); }
 }
-function send<T extends Sendable>(value: owned<T>): T { return move(value); }
+function send<T extends Send>(value: owned<T>): T { return move(value); }
 export function run(): int32 {
     const a = send(new A<G>(new G()));
     return a.m(() => 99);

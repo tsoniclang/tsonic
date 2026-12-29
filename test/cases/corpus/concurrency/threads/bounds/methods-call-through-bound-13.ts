@@ -1,4 +1,4 @@
 class H { constructor() {} run(k: () => void): void { k(); } }
-class B<T extends Sendable> { constructor() {} }
+class B<T extends Send> { constructor() {} }
 function f(b: B<H>): void { }
 export function main(): void {}

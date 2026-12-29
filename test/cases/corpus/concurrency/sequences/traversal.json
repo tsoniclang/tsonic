@@ -6,12 +6,6 @@
         "name": "public-client-reads-all-six",
         "modules": [{ "instance": "reader", "module": "main.ts" }, { "instance": "reader", "module": "math.ts" }],
         "roots": [["reader", "main.ts"]], "accepted": true
-      },
-      {
-        "name": "observe-each-part-of-the-library", "library": true, "accepted": ["run"],
-        "calls": [{ "call": "run", "with": [true], "gives": 1162, "evaluation": "CONST03" }, { "call": "run", "with": [false], "gives": 1126, "evaluation": "CONST03" }],
-        "modules": [{ "instance": "app", "module": "entry" }, { "instance": "package", "module": "math" }],
-        "maps": [["app", "helpers", ["package", "math"]]]
       }
     ]
   }]

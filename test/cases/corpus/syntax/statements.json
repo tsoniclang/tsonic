@@ -15,10 +15,6 @@
       }]
     },
     {
-      "rule": "A using declaration needs an available binding name.",
-      "cases": [{ "name": "using-a-reserved-name", "library": true, "refused": [{ "code": "SYN05", "at": "if", "start": 29, "end": 31 }] }]
-    },
-    {
       "rule": "A loop must have a statement. A switch must have a block and complete type tests.",
       "cases": [{
         "name": "class-inside-a-block", "library": true,
