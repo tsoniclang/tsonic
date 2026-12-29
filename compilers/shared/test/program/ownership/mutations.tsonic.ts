@@ -125,7 +125,7 @@ import type { ResultBinding } from "../../../src/types/rows/origins.js";
 import { mutablePassing, ownedPassing, readPassing, type TypeRow } from "../../../src/types/rows/type-rows.js";
 import { validateBody, validOperands, validTree } from "../../../src/verify/checks/coverage.js";
 
-import { twistIntervals } from "./ticket-uses.tsonic.js";
+import { twistIntervals } from "./ticket/uses.tsonic.js";
 import { ticketBody, ticketCandidate, ticketFacts } from "./ticket.tsonic.js";
 
 function add(rows: mut<BodyRows>, op: Operation): OperationId {
