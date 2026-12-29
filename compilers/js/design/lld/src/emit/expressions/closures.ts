@@ -23,8 +23,8 @@ export function closure(
     design();
 }
 
-/** [lld] Use an owned snapshot, private mutable binding or cell for an owned capture. Preserve each borrowed base and key. */
-function home(frame: mut<Frame>, binding: Binding, value: Stored): Stored {
+/** [lld] Use the same typed cell decision as other homes for an owned capture. Otherwise use an owned snapshot or a private mutable binding. Preserve each borrowed base and key. */
+function home(frame: mut<Frame>, source: Source, binding: Binding, value: Stored): Stored {
     design();
 }
 
