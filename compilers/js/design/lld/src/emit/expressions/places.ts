@@ -18,7 +18,7 @@ export function wholeBinding(use: Use): BindingRef | null {
     design();
 }
 
-/** [lld] Pass the selected address intact. Only a whole direct object certified for contents-only use can occupy a fresh one-element carrier at a keyed boundary. Its only key is zero. */
+/** [lld] Pass the selected address intact. Only a whole direct object certified for contents-only use can occupy a fresh one-element carrier at a keyed boundary. Its only key is zero. Reference resources such as Error hold the same object at both sides. Inline cells and words retain the selected native address. */
 export function keyedLoan(frame: mut<Frame>, source: Source, use: Use, address: Address): Stored {
     design();
 }
