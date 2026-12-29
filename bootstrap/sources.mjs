@@ -37,7 +37,7 @@ export const sources = [
     "names/bindings/heads.ts", "names/bindings/selectors.ts", "names/bindings/inputs.ts", "names/declarations/language.ts", "names/modules/links.ts", "names/bindings/locals.ts", "names/bindings/members.ts", "names/modules/namespaces.ts",
     "names/declarations/outline.ts", "names/modules/paths.ts", "names/bindings/quoted.ts", "names/modules/relative.ts", "names/modules/resolution.ts", "names/resolution/resolve-names.ts", "names/resolution/scopes.ts",
     "names/declarations/standard.ts", "names/modules/stars.ts", "names/declarations/symbol.ts", "names/resolution/type-order.ts",
-    "patterns/characters.ts", "patterns/name-rows.ts", "patterns/pattern.ts", "patterns/property-names.ts",
+    "syntax/tokens/characters.ts", "syntax/tokens/name-rows.ts",
     "platform/bits.ts", "platform/text.ts", "platform/vocabulary.ts",
     "program/applications/requirements.ts",
     "program/rows/demand.ts", "program/rows/driver.ts", "program/targets/selection/demand.ts",

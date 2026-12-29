@@ -46,7 +46,7 @@ export const modules = {
     "types/domains/domains.ts": "Kind kindBoolean kindList kindInt16 kindInt32 kindInt8 kindNever kindNominal kindString kindVoid",
     "names/declarations/standard.ts": "TransferCapability NumericDomain domainFloat16 domainBFloat16 domainFloat32 domainFloat64 domainInt16 domainInt32 domainInt64 domainInt8 domainUInt16 domainUInt32 domainUInt64 domainUInt8",
     "types/rows/type-names.ts": "typeName",
-    "patterns/characters.ts": "identifierPart identifierStart",
+    "syntax/tokens/characters.ts": "identifierPart identifierStart",
     "platform/bits.ts": "NumericBits",
     "platform/choice.ts": "Choice",
     "platform/input.ts": "ByteWidth InputBytes",

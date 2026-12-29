@@ -44,7 +44,7 @@ test("part 24 permits reading the shared answers and writing target-owned data",
         import type { SlotAccess } from "@program/reads/slot-access";
         import type { Supply } from "@program/targets/supply";
         import type { LoanFlow } from "@program/loans/flow";
-        import { identifierStart } from "@patterns/characters";
+        import { identifierStart } from "@syntax/tokens/characters";
         export function read(body: Checked, p: Program, t: TypeId, links: Supply, slots: SlotAccess, flow: LoanFlow) {
             const local = { rows: 0 };
             local.rows += 1;

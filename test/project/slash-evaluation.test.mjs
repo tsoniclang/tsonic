@@ -70,7 +70,7 @@ test("the setting is checked before use, absence only at the delimiter", () => {
     for (const factory of [
         grammar.replace("pattern: string", "pattern: owned<string>"),
         grammar.replace("literal(", "literal<T>("),
-        grammar.replace("offset: uint32", "offset: int32"),
+        grammar.replace("offset: uint32", "offset: int32").replace("offset: n,", "offset: 0,"),
         grammar.replace("value: uint32", "value: uint32 | null"),
         grammar + "export function literal(n: int32): int32 { return n; }",
     ]) {

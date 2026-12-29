@@ -33,7 +33,7 @@ allow("base/text/scalar-rows", `numberAt rowOf has`);
 allow("base/text/text-index", `TextIndex`);
 allow("platform/bits", `NumericBits`);
 allow("platform/text", `unitWidth width16 usesUtf16 length16 width8 hasScalar SourceText`);
-allow("patterns/characters", `decimal identifierStart identifierPart`);
+allow("syntax/tokens/characters", `decimal identifierStart identifierPart`);
 allow("names/declarations/standard", `NumericDomain domainInt8 domainInt16 domainInt32 domainInt64 domainInt128 domainUInt8 domainUInt16 domainUInt32 domainUInt64 domainUInt128
     domainFloat16 domainBFloat16 domainFloat32 domainFloat64 numericTypes domainAt Library libraryArray libraryList
     librarySlice libraryIndex libraryAtomic libraryTask
