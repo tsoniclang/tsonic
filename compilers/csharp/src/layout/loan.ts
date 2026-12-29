@@ -55,6 +55,8 @@ export function resultType(type: Type, read: boolean, ownedResult: boolean, nati
 // The saved value of a read loan already contains the address.
 
 export function lend(use: Use, binding: Binding): boolean {
-    return is<Lend>(use.access) && (use.mode.mutable() || binding.storage.addressRequired ||
-        binding.storage.escapes || binding.storage.sharedCell);
+    return (
+        is<Lend>(use.access) &&
+        (use.mode.mutable() || binding.storage.addressRequired || binding.storage.escapes || binding.storage.sharedCell)
+    );
 }

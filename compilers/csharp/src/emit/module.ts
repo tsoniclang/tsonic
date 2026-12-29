@@ -52,7 +52,6 @@ export function emitModule(
     layout: mut<Layout>,
     tree: mut<Tree>,
 ): Refusal | null {
-
     const data = lentConstants(program, layout, tree);
     if (data !== null) {
         return data;

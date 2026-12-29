@@ -1,4 +1,10 @@
+import { Cursor } from "@core/bodies/statements";
+import { CopyValue } from "@program/targets/control/events";
+import { armTag } from "../../layout/union.js";
 import { armType } from "../../layout/shape.js";
+import { FunctionValue, type ExpressionKind } from "@core/bodies/expressions";
+import type { Invocation } from "@program/targets/control/bodies";
+import { LocalFunction } from "../../tree/statement.js";
 import { Leave } from "@core/bodies/structure";
 import { writeExpression } from "../expressions/expression.js";
 import { observe } from "../expressions/places.js";
@@ -30,8 +36,24 @@ import { depart } from "./exits.js";
 import { distinct } from "../../tree/item.js";
 import { Type } from "../../tree/type.js";
 import { FieldAccess, Reference, Syntax } from "../../tree/expression.js";
-import { Assign, BlockStatement, Declare as NativeDeclare, Evaluate as NativeEvaluate, If, Case, Switch,
-    While, For, ForEach, Try, Return, Raise, Break, Continue, Yield } from "../../tree/statement.js";
+import {
+    Assign,
+    BlockStatement,
+    Declare as NativeDeclare,
+    Evaluate as NativeEvaluate,
+    If,
+    Case,
+    Switch,
+    While,
+    For,
+    ForEach,
+    Try,
+    Return,
+    Raise,
+    Break,
+    Continue,
+    Yield,
+} from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { StatementRef } from "@core/bodies/structure";
@@ -168,17 +190,27 @@ export function writeEvaluate(frame: mut<Frame>, source: Source, id: StatementRe
 export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef, node: Declare<Use>): void {
     const initial: borrow<Use | null> = node.initial;
     const home = frame.homes.local(node.binding);
-    const value = initial === null ? null : writeUse(frame, source, initial);
-    frame.emit(new NativeDeclare(home, value, false));
+    const method = frame.homes.functions.get(node.binding.position);
+    if (method !== null && initial !== null) {
+        const declaration = new LocalFunction(method);
+        const expression = source.body.expression(initial.expression);
+        const closure: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
+        if (!is<FunctionValue<Use>>(closure)) {
+            throw new Error("Expected a local closure initializer");
+        }
+        for (let i: uint32 = 0; i < rowCount(closure.captures); i += 1) {
+            writeUse(frame, source, rowAt(closure.captures, i));
+        }
+        applyChanges(frame, source, eventAt(source.body, initial.observe).changes);
+        frame.emit(move(declaration));
+    } else {
+        const value = initial === null ? null : writeUse(frame, source, initial);
+        frame.emit(new NativeDeclare(home, value, false));
+    }
     applyChanges(frame, source, eventAt(source.body, node.complete).changes);
 }
 
-export function writeDestructure(
-    frame: mut<Frame>,
-    source: Source,
-    id: StatementRef,
-    node: Destructure<Use>,
-): void {
+export function writeDestructure(frame: mut<Frame>, source: Source, id: StatementRef, node: Destructure<Use>): void {
     const input = writeUse(frame, source, node.source);
     const base = node.source.save === null ? frame.keep(input) : input;
     const owner = frame.routine.expressionTypes[base];
@@ -201,14 +233,17 @@ export function writeDestructure(
         const selector: borrow<Use | null> = item.selector;
         const target = item.binding;
         const position = field ?? i;
-        const index = selector === null ? frame.add(new Syntax([`${position}U`], [])) : writeUse(frame, source, selector);
+        const index =
+            selector === null ? frame.add(new Syntax([`${position}U`], [])) : writeUse(frame, source, selector);
         if (target !== null) {
             const home = frame.homes.local(target);
             if (item.rest) {
                 collectTail(frame, base, home, position);
             } else {
-                const value = field !== null && !owner.block && !owner.view ?
-                    frame.add(new FieldAccess(base, owner.keyword, field)) : elementOf(frame, base, index, take);
+                const value =
+                    field !== null && !owner.block && !owner.view
+                        ? frame.add(new FieldAccess(base, owner.keyword, field))
+                        : elementOf(frame, base, index, take);
                 frame.emit(new NativeDeclare(home, value, false));
             }
         } else if (skipped !== null) {
@@ -223,12 +258,7 @@ export function writeDestructure(
     applyChanges(frame, source, eventAt(source.body, node.complete).changes);
 }
 
-export function writePatternCheck(
-    frame: mut<Frame>,
-    source: Source,
-    id: StatementRef,
-    node: PatternCheck<Use>,
-): void {
+export function writePatternCheck(frame: mut<Frame>, source: Source, id: StatementRef, node: PatternCheck<Use>): void {
     const length = writeUse(frame, source, node.limit);
     const check: borrow<Fault | BoundCheck | null> = eventAt(source.body, node.check).check;
     if (is<BoundCheck>(check)) {
@@ -243,8 +273,10 @@ export function writePatternCheck(
         const previous = frame.type;
         frame.type = type;
         const origin = frame.add(new Reference(staged));
-        const value = type.storage() && source.body.binding(delivery.staged).mode.owned() ?
-            frame.add(new Syntax(["", ".Take()"], [origin])) : origin;
+        const value =
+            type.storage() && source.body.binding(delivery.staged).mode.owned()
+                ? frame.add(new Syntax(["", ".Take()"], [origin]))
+                : origin;
         frame.emit(new NativeDeclare(binding, value, false));
         frame.type = previous;
         applyChanges(frame, source, eventAt(source.body, delivery.acquire).changes);
@@ -405,7 +437,12 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
     frame.emit(new While(actual, body, node.testAfterBody));
 }
 
-export function writeTraversal(frame: mut<Frame>, source: Source, id: StatementRef, node: Traversal<Use, Suspension, ItemDelivery>): void {
+export function writeTraversal(
+    frame: mut<Frame>,
+    source: Source,
+    id: StatementRef,
+    node: Traversal<Use, Suspension, ItemDelivery>,
+): void {
     const collection = writeUse(frame, source, node.source);
     const body = frame.routine.child();
     const item = frame.homes.local(node.item);
@@ -415,7 +452,11 @@ export function writeTraversal(frame: mut<Frame>, source: Source, id: StatementR
     const storage = frame.routine.expressionTypes[collection];
     const span = storage.view || (storage.block && storage.listForm.isEmpty()) || !storage.inlineStorage.isEmpty();
     const liveSpan = is<Elements>(protocol) && span && source.body.canSuspend;
-    const each = unchanged && !liveSpan && !element.storage.addressRequired && !element.mode.mutable() &&
+    const each =
+        unchanged &&
+        !liveSpan &&
+        !element.storage.addressRequired &&
+        !element.mode.mutable() &&
         ((is<Elements>(protocol) && protocol.index === null) || is<Scalars>(protocol) || is<Producer>(protocol));
     frame.loops.push(id.position);
     frame.loopBlocks.push(body);
@@ -441,6 +482,8 @@ export function writeTraversal(frame: mut<Frame>, source: Source, id: StatementR
         writeStatement(frame, source, node.body);
         frame.routine.leave();
         frame.emit(new For(zero, condition, advance, body));
+    } else if (is<Cursor<Use>>(protocol)) {
+        writeCursor(frame, source, node, collection, body);
     } else {
         const producer = frame.keep(collection);
         const scope = frame.routine.child();
@@ -475,17 +518,12 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
     frame.emit(new Try(body, fault, caught, finalizer));
 }
 
-export function writeReturnValue(
-    frame: mut<Frame>,
-    source: Source,
-    id: StatementRef,
-    node: ReturnValue<Use>,
-): void {
+export function writeReturnValue(frame: mut<Frame>, source: Source, id: StatementRef, node: ReturnValue<Use>): void {
     const value: borrow<Use | null> = node.value;
     const index = value === null ? null : writeUse(frame, source, value);
     const mode = source.body.signature.result.mode;
     const byRef = !frame.routine.result.refReturn.isEmpty();
-    const access = byRef ? mode.read() ? "in " : "ref " : "";
+    const access = byRef ? (mode.read() ? "in " : "ref ") : "";
     const result = leaving(frame, source, id, index, access);
     frame.emit(new Return(result, byRef));
 }
@@ -585,7 +623,13 @@ function testInBody(frame: mut<Frame>, block: uint32, test: uint32): void {
     frame.emit(new If(failed, stop, null));
 }
 
-function leaving(frame: mut<Frame>, source: Source, id: StatementRef, payload: uint32 | null, mode: string): uint32 | null {
+function leaving(
+    frame: mut<Frame>,
+    source: Source,
+    id: StatementRef,
+    payload: uint32 | null,
+    mode: string,
+): uint32 | null {
     const events: borrow<List<Event>> = source.body.statement(id).events;
     for (let i: uint32 = 0; i < rowCount(events); i += 1) {
         const event = rowAt(events, i);
@@ -700,11 +744,62 @@ function collectTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint3
         frame.emit(new NativeEvaluate(action));
         return;
     }
-    const span = from.listForm === "list" ?
-        frame.add(new Syntax(["global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(", ")"], [base])) :
-        enumerate(frame, base);
+    const span =
+        from.listForm === "list"
+            ? frame.add(new Syntax(["global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(", ")"], [base]))
+            : enumerate(frame, base);
     const before = type.listForm.isEmpty() ? type.keyword + ".Adopt(" : "[.. ";
     const after = type.listForm.isEmpty() ? ".ToArray())" : "]";
     const result = frame.add(new Syntax([before, `[${first}..]${after}`], [span]));
     frame.emit(new NativeDeclare(home, result, false));
+}
+
+function writeCursor(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    cursor: uint32,
+    body: uint32,
+): void {
+    const guarded = loop.close !== null;
+    const scope = frame.routine.child();
+    if (guarded) {
+        frame.routine.enter(scope);
+    }
+    frame.routine.enter(body);
+    const advance = request(frame, source, loop, cursor);
+    const result = frame.keep(advance);
+    const empty = frame.add(new Syntax(["", ".Tag == 0U"], [result]));
+    const stop = frame.routine.child();
+    frame.routine.enter(stop);
+    exhaust(frame, source, loop);
+    frame.emit(new Break(""));
+    frame.routine.leave();
+    frame.emit(new If(empty, stop, null));
+    const item = source.body.binding(loop.item);
+    const tag = armTag(source.program, item.type);
+    const type = frame.routine.variables[frame.homes.local(loop.item)].type;
+    const access = loop.deliver.access;
+    let suffix = "";
+    if (type.storage()) {
+        if (is<MoveValue>(access)) {
+            suffix = ".Take()";
+        } else if (is<CopyValue>(access) && type.copyMethod()) {
+            suffix = ".Copy()";
+        }
+    }
+    const value = frame.add(new Syntax(["", `.Data.a${tag}${suffix}`], [result]));
+    deliver(frame, source, loop, value);
+    writeStatement(frame, source, loop.body);
+    frame.routine.leave();
+    const condition = frame.add(new Syntax(["true"], []));
+    frame.emit(new While(condition, body, false));
+    if (guarded) {
+        frame.routine.leave();
+        const finalizer = frame.routine.child();
+        frame.routine.enter(finalizer);
+        close(frame, source, loop, cursor);
+        frame.routine.leave();
+        frame.emit(new Try(scope, null, null, finalizer));
+    }
 }

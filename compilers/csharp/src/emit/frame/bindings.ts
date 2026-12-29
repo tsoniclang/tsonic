@@ -1,3 +1,10 @@
+import type { Selection } from "@program/targets/control/select";
+import { Id } from "@base/identity/id";
+import type { ClosureKey } from "@core/storage/key";
+import { Read, FunctionValue, type ExpressionKind } from "@core/bodies/expressions";
+import { Declare, type StatementKind } from "@core/bodies/statements";
+import { Lend, type Use, type ItemDelivery, type Suspension } from "@program/targets/control/events";
+import { Ordinary, Host, type Invocation } from "@program/targets/control/bodies";
 import type { Shapes } from "../../layout/size.js";
 import type { Program } from "@program/rows/program";
 import type { Signature } from "@program/targets/control/bodies";
@@ -22,13 +29,20 @@ export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, bod
 export function listHome(layout: Layout, binding: Binding, type: Type): Type {
     const needs = binding.storage.list;
     const shapes: borrow<Shapes> = layout.shapes;
-    if (needs === null || binding.storage.requiresBacking || !type.block ||
-        !shapes.program.types.kind(binding.type).same(kindList)) {
+    if (
+        needs === null ||
+        binding.storage.requiresBacking ||
+        !type.block ||
+        !shapes.program.types.kind(binding.type).same(kindList)
+    ) {
         return type;
     }
     const element = shapes.program.types.argument(binding.type, 0);
-    if (type.ownsElements() || shapes.selected.facts.hasDuty(element) ||
-        shapes.table.platformEnd.at(element.position) !== 0) {
+    if (
+        type.ownsElements() ||
+        shapes.selected.facts.hasDuty(element) ||
+        shapes.table.platformEnd.at(element.position) !== 0
+    ) {
         return type;
     }
     const grows = needs.lengthChange || needs.capacity || needs.removal;
@@ -49,19 +63,23 @@ export function listHome(layout: Layout, binding: Binding, type: Type): Type {
 
 export class Homes {
     variables: uint32[];
+    functions: Map<uint32, uint32>;
     releases: List<BindingRef>;
 
     issue: Refusal | null;
 
     constructor(body: SelectedBody, layout: mut<Layout>, routine: mut<Routine>) {
         this.variables = [];
+        this.functions = new Map<uint32, uint32>();
         this.releases = createList<BindingRef>();
         this.issue = null;
         for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
             const id = new BindingRef(body.owner, i);
             const row = body.binding(id);
             const program: borrow<Program> = layout.shapes.program;
-            const type = program.types.kind(row.type).same(kindNever) ? new Type("byte") : layout.select(program, row.type);
+            const type = program.types.kind(row.type).same(kindNever)
+                ? new Type("byte")
+                : layout.select(program, row.type);
             if (type === null) {
                 this.issue = internal("binding representation", row.site);
                 return;
@@ -74,11 +92,7 @@ export class Homes {
                 local.name = distinct(className(name), routine.taken);
             }
             this.variables.push(routine.variables.len());
-            layout.requests.runtime.type(local.type);
             routine.variables.push(local);
-            if (row.mode.owned() && actual.storage() && !actual.plainCollection()) {
-                appendRow(this.releases, id);
-            }
         }
         for (let i: uint32 = 0; i < routine.variables.len(); i += 1) {
             if (routine.variables[i].name.isEmpty()) {
@@ -87,6 +101,38 @@ export class Homes {
             }
         }
         const signature: borrow<Signature> = body.signature;
+        const lexical: borrow<string[] | null> = layout.locals.get(routine.method);
+        if (lexical !== null) {
+            routine.lexical = true;
+            routine.authored = lexical[0];
+            for (let i: uint32 = 0; i < rowCount(signature.captures); i += 1) {
+                const slot = this.local(rowAt(signature.captures, i));
+                routine.variables[slot].name = lexical[i + 1];
+                routine.taken.insert(lexical[i + 1]);
+            }
+        }
+        for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
+            const id = new BindingRef(body.owner, i);
+            const row = body.binding(id);
+            const slot = this.local(id);
+            if (row.storage.directCallOnly) {
+                const local = reserveLocal(body, layout, routine, id);
+                if (local !== null) {
+                    this.functions.set(i, local);
+                    continue;
+                }
+            }
+            const type = routine.variables[slot].type;
+            layout.requests.runtime.type(type);
+            if (row.mode.owned() && type.storage() && !type.plainCollection()) {
+                appendRow(this.releases, id);
+            }
+            if (row.storage.sharedCell && row.mode.owned() && row.declaration !== null) {
+                layout.requests.runtime.addresses = true;
+                const backing = distinct(routine.variables[slot].name, routine.taken);
+                routine.variables[slot].backing = backing;
+            }
+        }
         const receiver = signature.receiver;
         if (receiver !== null) {
             routine.receiver = this.local(receiver);
@@ -120,7 +166,6 @@ export function parameter(type: Type, access: PassingMode, scope: uint32, bits: 
     return new Variable(slot, value ? "" : mode(access, slot.interior), scope);
 }
 
-
 export function mode(content: PassingMode, interior: boolean): string {
     if (content.owned()) {
         return "";
@@ -136,8 +181,14 @@ export function reserveMember(layout: mut<Layout>, row: mut<Routine>): void {
     }
     const type = row.variables[receiver].type;
     const key = memberKey(row, receiver);
-    row.explicitReceiver = layout.detached.contains(row.method) || type.scalar || type.view ||
-        type.block || type.indirect || type.union || !layout.members.insert(key);
+    row.explicitReceiver =
+        layout.detached.contains(row.method) ||
+        type.scalar ||
+        type.view ||
+        type.block ||
+        type.indirect ||
+        type.union ||
+        !layout.members.insert(key);
 }
 
 // CLR signatures do not include the return type, readonly receiver or
@@ -157,4 +208,67 @@ function memberKey(row: Routine, receiver: uint32): string {
     }
     const member = row.constructs ? ".ctor" : row.authored;
     return `${row.variables[receiver].type.keyword}.${member}(${inputs.join(",")})`;
+}
+
+function reserveLocal(body: SelectedBody, layout: mut<Layout>, row: Routine, id: BindingRef): uint32 | null {
+    const at = body.binding(id).declaration;
+    if (at === null) {
+        return null;
+    }
+    const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = body.statement(at).kind;
+    if (!is<Declare<Use>>(node)) {
+        return null;
+    }
+    const initial: borrow<Use | null> = node.initial;
+    if (initial === null || initial.save !== null) {
+        return null;
+    }
+    const declaration = body.expression(initial.expression);
+    const op: borrow<ExpressionKind<Use, Invocation, Suspension>> = declaration.kind;
+    if (!is<FunctionValue<Use>>(op) || declaration.kernel !== null) {
+        return null;
+    }
+    const target = op.functionId;
+    if (!is<Id<ClosureKey>>(target)) {
+        return null;
+    }
+    const selected: borrow<Selection> = layout.shapes.selected;
+    const method = selected.facts.bodies.closure(target);
+    const nested = selected.body(method, new Host());
+    if (!is<Ordinary>(nested.form) || rowCount(nested.signature.captures) !== rowCount(op.captures)) {
+        return null;
+    }
+    let names: string[] = [row.variables[id.position].name];
+    for (let i: uint32 = 0; i < rowCount(op.captures); i += 1) {
+        const name = capturedName(body, row, rowAt(op.captures, i));
+        if (name === null) {
+            return null;
+        }
+        names.push(name);
+    }
+    layout.locals.set(method, move(names));
+    return method;
+}
+
+function capturedName(body: SelectedBody, row: Routine, use: Use): string | null {
+    if (!is<Lend>(use.access) || use.save !== null) {
+        return null;
+    }
+    const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = body.expression(use.expression).kind;
+    if (!is<Read>(node)) {
+        return null;
+    }
+    const root = node.root;
+    if (!is<BindingRef>(root)) {
+        return null;
+    }
+    const item = row.variables[root.position];
+    if (
+        item.type.stackOnly ||
+        !item.mode.isEmpty() ||
+        (body.signature.receiver !== null && body.signature.receiver.position === root.position)
+    ) {
+        return null;
+    }
+    return item.backing.isEmpty() ? item.name : item.backing + ".Value";
 }

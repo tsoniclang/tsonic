@@ -48,8 +48,12 @@ export function emitMachine(
     if (method.owner === "Interior" && method.name === "Value") {
         return frame.add(new Syntax(["", ".cell"], [values[0]]));
     }
-    let code = new MachineUnit(method, owner === null ? "" : owner.keyword,
-        owner === null ? "" : owner.viewItem, source.layout.test);
+    let code = new MachineUnit(
+        method,
+        owner === null ? "" : owner.keyword,
+        owner === null ? "" : owner.viewItem,
+        source.layout.test,
+    );
     if (carrier !== null) {
         const element = carrier.element;
         if (method.owner === "Word") {
@@ -57,8 +61,10 @@ export function emitMachine(
             code.booleanWord = source.program.types.kind(element).same(kindBoolean);
             code.pointerWord = layout !== null && rolePointer.same(layout.form.runtime);
         }
-        if (method.name === "End" &&
-            (source.layout.shapes.selected.facts.hasDuty(element) || storage(source.layout.shapes, element))) {
+        if (
+            method.name === "End" &&
+            (source.layout.shapes.selected.facts.hasDuty(element) || storage(source.layout.shapes, element))
+        ) {
             code.release = element.position;
         }
     }

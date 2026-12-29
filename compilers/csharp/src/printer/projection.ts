@@ -20,9 +20,13 @@ function publicUnion(api: mut<string[]>, shape: Projection): void {
         types.push(field);
         api.push(`    internal ${field} a${tag};`);
         if (!shape.unionPattern) {
-            api.push(`    public static ${name} From${tag}(${field} value) => new() { Tag = ${tag}U, a${tag} = value };`);
+            api.push(
+                `    public static ${name} From${tag}(${field} value) => new() { Tag = ${tag}U, a${tag} = value };`,
+            );
             api.push(`    public readonly bool Is${tag} => Tag == ${tag}U;`);
-            api.push(`    public readonly ${field} As${tag} => Is${tag} ? a${tag} : throw new global::System.InvalidOperationException();`);
+            api.push(
+                `    public readonly ${field} As${tag} => Is${tag} ? a${tag} : throw new global::System.InvalidOperationException();`,
+            );
         }
     }
     if (shape.unionPattern) {
@@ -46,7 +50,9 @@ function importVariant(lines: mut<string[]>, shape: Projection): void {
         const input = pattern ? "item" : `source.a${tag}`;
         const value = returned(field, input);
         const match = pattern ? field.native + " item" : `${tag}U`;
-        lines.push(`        ${match} => new ${type} { Tag = ${tag}U, Data = new ${type}.Payload { a${tag} = ${value} } },`);
+        lines.push(
+            `        ${match} => new ${type} { Tag = ${tag}U, Data = new ${type}.Payload { a${tag} = ${value} } },`,
+        );
     }
     if (!shape.absent && pattern) {
         lines.push("        null => throw new global::System.ArgumentException(nameof(source)),");

@@ -1,6 +1,18 @@
 import { rowAt, rowCount, type List } from "@platform/list";
 import { StatementRef } from "@core/bodies/structure";
-import { BreakTo, ContinueAt, Normal, Raise, ReturnResult, Closing, CatchAt, FinalizeAt, Finish, type Reason, type Arrival } from "@program/targets/control/events";
+import {
+    BreakTo,
+    ContinueAt,
+    Normal,
+    Raise,
+    ReturnResult,
+    Closing,
+    CatchAt,
+    FinalizeAt,
+    Finish,
+    type Reason,
+    type Arrival,
+} from "@program/targets/control/events";
 import { Point } from "@core/bodies/structure";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import { type Context, type Event, Outcomes } from "@program/targets/control/events";
@@ -27,8 +39,12 @@ export function outcomesAt(event: Event, active: Context): borrow<Outcomes, even
     throw new Error("No outcome for this waiting and closing context");
 }
 function samePoint(a: Point, b: Point): boolean {
-    return a.phase === b.phase && a.node.position === b.node.position &&
-        is<StatementRef>(a.node) === is<StatementRef>(b.node) && a.node.owner.serial === b.node.owner.serial;
+    return (
+        a.phase === b.phase &&
+        a.node.position === b.node.position &&
+        is<StatementRef>(a.node) === is<StatementRef>(b.node) &&
+        a.node.owner.serial === b.node.owner.serial
+    );
 }
 
 function sameReason(a: Reason, b: Reason): boolean {
@@ -38,8 +54,12 @@ function sameReason(a: Reason, b: Reason): boolean {
     if (is<ContinueAt>(a)) {
         return is<ContinueAt>(b) && a.loop.position === b.loop.position;
     }
-    return (is<Normal>(a) && is<Normal>(b)) || (is<ReturnResult>(a) && is<ReturnResult>(b)) ||
-        (is<Raise>(a) && is<Raise>(b)) || (is<Closing>(a) && is<Closing>(b));
+    return (
+        (is<Normal>(a) && is<Normal>(b)) ||
+        (is<ReturnResult>(a) && is<ReturnResult>(b)) ||
+        (is<Raise>(a) && is<Raise>(b)) ||
+        (is<Closing>(a) && is<Closing>(b))
+    );
 }
 
 function sameArrival(a: Arrival, b: Arrival): boolean {
@@ -76,9 +96,14 @@ function sameContext(a: Context, b: Context): boolean {
         const y = rowAt(b.waiting, i);
         const p = x.pending.payload;
         const q = y.pending.payload;
-        if (!samePoint(x.protect, y.protect) || !sameReason(x.pending.reason, y.pending.reason) ||
-            !x.pending.mode.same(y.pending.mode) || (p === null ? q !== null : q === null || p.position !== q.position) ||
-            rowCount(x.resume) !== rowCount(y.resume) || !samePoints(x.closing, y.closing)) {
+        if (
+            !samePoint(x.protect, y.protect) ||
+            !sameReason(x.pending.reason, y.pending.reason) ||
+            !x.pending.mode.same(y.pending.mode) ||
+            (p === null ? q !== null : q === null || p.position !== q.position) ||
+            rowCount(x.resume) !== rowCount(y.resume) ||
+            !samePoints(x.closing, y.closing)
+        ) {
             return false;
         }
         for (let j: uint32 = 0; j < rowCount(x.resume); j += 1) {

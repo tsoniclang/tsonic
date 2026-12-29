@@ -4,11 +4,7 @@ import type { Cleanup } from "@program/targets/control/cleanup";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../../layout/layout.js";
 
-export function selectedBody(
-    selection: Selection,
-    number: uint32,
-    domain: Domain,
-): borrow<SelectedBody, selection> {
+export function selectedBody(selection: Selection, number: uint32, domain: Domain): borrow<SelectedBody, selection> {
     return selection.body(number, domain);
 }
 

@@ -13,9 +13,9 @@ import { Invoke, Child } from "../../tree/expression.js";
 import { emitMachine } from "./machine.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Call } from "@core/bodies/expressions";
+import { Read, type Call, type ExpressionKind } from "@core/bodies/expressions";
 import { type Invocation, Forward, Submissions } from "@program/targets/control/bodies";
-import type { Location, Use } from "@program/targets/control/events";
+import type { Location, Use, Suspension } from "@program/targets/control/events";
 
 export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, values: uint32[]): void {
     const event = eventAt(source.body, call.handoff);
@@ -62,9 +62,18 @@ export function invoke(
         if (callee === null) {
             throw new Error("A callable invocation requires a callee");
         }
-        code.callee = new Child(values[0]);
-        code.direct = false;
-        code.method = source.body.expression(callee.expression).type.position;
+        const expression = source.body.expression(callee.expression);
+        const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
+        const root = is<Read>(node) ? node.root : null;
+        const local = is<BindingRef>(root) ? frame.homes.functions.get(root.position) : null;
+        if (local !== null) {
+            code.method = local;
+            code.lexical = true;
+        } else {
+            code.callee = new Child(values[0]);
+            code.direct = false;
+            code.method = expression.type.position;
+        }
         first = 1;
     }
     code.retainsTask = invocation.retainsTask;
@@ -82,8 +91,7 @@ export function invoke(
         const type = frame.routine.expressionTypes[value];
         code.arguments.push(new Child(value));
         const place: borrow<Location | null> = use.place;
-        const byref = place !== null && is<BindingRef>(place.root) &&
-            lend(use, source.body.binding(place.root));
+        const byref = place !== null && is<BindingRef>(place.root) && lend(use, source.body.binding(place.root));
         code.modes.push(use.mode.read() && (!byref || type.view || type.union) ? "" : mode(use.mode, type.interior));
     }
     return frame.add(move(code));

@@ -29,7 +29,6 @@ function field(symbols: Symbols, lines: mut<string[]>, row: Routine, i: uint32):
     const name = symbols.spelling(typeName(slot.type));
     if (slot.mode === "") {
         lines.push(`        internal ${name} ${symbols.slots[i]};`);
-
     } else {
         lines.push(`        internal Loan<${name}> loan${i};`);
         lines.push(`        internal ref ${name} ${symbols.slots[i]} => ref loan${i}.Value;`);
@@ -52,9 +51,7 @@ export function activation(symbols: Symbols, lines: mut<string[]>, row: Routine,
     }
     for (const id of row.inputs) {
         if (row.variables[id].mode === "") {
-            lines.push(
-                `        flow.${symbols.slots[id]} = ${symbols.slots[id]};`,
-            );
+            lines.push(`        flow.${symbols.slots[id]} = ${symbols.slots[id]};`);
         } else {
             lines.push(`        flow.loan${id} = loan${id};`);
         }

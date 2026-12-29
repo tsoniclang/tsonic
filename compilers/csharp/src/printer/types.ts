@@ -19,6 +19,8 @@ export class Symbols {
     readonly constructors: Map<uint32, string>;
     readonly members: Set<uint32>;
     readonly methods: Map<uint32, string>;
+    rows: Map<uint32, uint32>;
+    backing: string[];
     patternLocal: string;
     cleanupFailure: string;
     taskFailure: string;
@@ -62,6 +64,10 @@ export class Symbols {
             taken.insert("AdmitRoot");
         }
         for (const row of tree.methods) {
+            if (row.lexical) {
+                names.set(row.method, row.authored);
+                continue;
+            }
             if (row.authored.isEmpty()) {
                 continue;
             }
@@ -95,6 +101,8 @@ export class Symbols {
         this.policies = new Map<uint32, string>();
         this.offsets = new Map<uint32, uint32>();
         this.slots = ["v0"];
+        this.rows = new Map<uint32, uint32>();
+        this.backing = [""];
         this.defaults = ["v0 = default!"];
         this.constants = new Map<uint32, string>();
         for (const item of tree.constants) {
@@ -105,7 +113,10 @@ export class Symbols {
 
     private positions(this: mut<Symbols>, tree: Tree): void {
         let next: uint32 = 0;
+        let index: uint32 = 0;
         for (const row of tree.methods) {
+            this.rows.set(row.method, index);
+            index += 1;
             if (row.expressionSites.len() !== 0) {
                 this.offsets.set(row.method, next);
             }
@@ -113,6 +124,7 @@ export class Symbols {
             while (this.slots.len() < row.variables.len()) {
                 const name = `v${this.slots.len()}`;
                 this.slots.push(name);
+                this.backing.push("");
                 this.defaults.push(name + " = default!");
             }
         }
@@ -196,6 +208,11 @@ export class Symbols {
             const slot = row.variables[i];
             taken.insert(slot.name);
             this.slots[i] = !row.explicitReceiver && row.receiver !== null && row.receiver === i ? "this" : slot.name;
+            this.backing[i] = slot.backing;
+            if (!slot.backing.isEmpty()) {
+                taken.insert(slot.backing);
+                this.slots[i] = slot.backing + ".Value";
+            }
             this.defaults[i] = this.slots[i] + " = default!";
             if (!slot.optional.isEmpty()) {
                 this.nullable.insert(i);

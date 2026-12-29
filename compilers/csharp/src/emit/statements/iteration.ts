@@ -23,8 +23,9 @@ export function request(
     applyChanges(frame, source, eventAt(source.body, loop.request).changes);
     const protocol: borrow<Protocol<Use>> = loop.protocol;
     const waiting: borrow<Suspension | null> = loop.waiting;
-    const request = is<Cursor<Use>>(protocol) ? writeUse(frame, source, protocol.advance) :
-        frame.add(new Syntax(["", waiting === null ? ".MoveNext()" : ".MoveNextAsync()"], [producer]));
+    const request = is<Cursor<Use>>(protocol)
+        ? writeUse(frame, source, protocol.advance)
+        : frame.add(new Syntax(["", waiting === null ? ".MoveNext()" : ".MoveNextAsync()"], [producer]));
     return waiting === null ? request : suspend(frame, source, waiting, request, is<Cursor<Use>>(protocol));
 }
 
@@ -61,8 +62,10 @@ export function close(
         const action = writeUse(frame, source, close);
         frame.emit(new Evaluate(action));
     } else if (is<Producer>(loop.protocol)) {
-        const finish = loop.waiting === null ? frame.add(new Syntax(["", ".Dispose()"], [value])) :
-            frame.add(new Syntax(["await ", ".DisposeAsync()"], [value]));
+        const finish =
+            loop.waiting === null
+                ? frame.add(new Syntax(["", ".Dispose()"], [value]))
+                : frame.add(new Syntax(["await ", ".DisposeAsync()"], [value]));
         frame.emit(new Evaluate(finish));
     }
 }

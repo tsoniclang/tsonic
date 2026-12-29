@@ -12,23 +12,23 @@ export function depart(frame: mut<Frame>, source: Source, departure: Departure):
 }
 
 export function arrive(frame: mut<Frame>, source: Source, transfer: Transfer): void {
-        const arrival = transfer.arrival;
-        if (!is<Finish>(arrival)) {
-            // A local point resumes in its block. CLR protection owns handler and finally arrivals.
-            return;
-        }
-        const pending = transfer.pending;
-        const payload = pending.payload;
-        const reason = pending.reason;
-        if (is<ReturnResult>(reason)) {
-            const index = payload === null ? null : frame.homes.local(payload);
-            const result = index === null ? null : frame.add(new Reference(index));
-            frame.emit(new Return(result, !pending.mode.owned()));
-        } else if (is<Raise>(reason)) {
-            const index = payload === null ? null : frame.homes.local(payload);
-            const value = index === null ? null : frame.add(new Reference(index));
-            frame.emit(new Throw(value));
-        } else if (is<Closing>(reason)) {
-            frame.emit(new Yield(null));
-        }
+    const arrival = transfer.arrival;
+    if (!is<Finish>(arrival)) {
+        // A local point resumes in its block. CLR protection owns handler and finally arrivals.
+        return;
+    }
+    const pending = transfer.pending;
+    const payload = pending.payload;
+    const reason = pending.reason;
+    if (is<ReturnResult>(reason)) {
+        const index = payload === null ? null : frame.homes.local(payload);
+        const result = index === null ? null : frame.add(new Reference(index));
+        frame.emit(new Return(result, !pending.mode.owned()));
+    } else if (is<Raise>(reason)) {
+        const index = payload === null ? null : frame.homes.local(payload);
+        const value = index === null ? null : frame.add(new Reference(index));
+        frame.emit(new Throw(value));
+    } else if (is<Closing>(reason)) {
+        frame.emit(new Yield(null));
+    }
 }

@@ -23,8 +23,9 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
         const value = location(frame, source, end.value);
         const hook = end.hook;
         if (hook !== null) {
-            const method = is<Id<ExternalKey>>(hook) ? hook.position :
-                source.layout.shapes.selected.facts.bodies.instance(hook);
+            const method = is<Id<ExternalKey>>(hook)
+                ? hook.position
+                : source.layout.shapes.selected.facts.bodies.instance(hook);
             let call = new Invoke(method);
             call.native = is<Id<ExternalKey>>(hook);
             call.arguments.push(new Child(value));

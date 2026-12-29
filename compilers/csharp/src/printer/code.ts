@@ -180,7 +180,7 @@ export function projection(symbols: Symbols, row: Routine | null, base: string, 
 
 export function invocation(symbols: Symbols, row: Routine, value: Invoke, entry: string): string {
     let args: string[] = [];
-    if (symbols.executor.passes(value)) {
+    if (!value.lexical && symbols.executor.passes(value)) {
         args.push("__executor");
     }
     const callee: borrow<Operand | null> = value.callee;
@@ -208,17 +208,19 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke, entry:
         }
     }
     const slot = value.slot;
-    const name = member
-        ? `${operand(symbols, row, value.arguments[0])}.${symbols.method(value.method)}`
-        : ctor !== null
-          ? "new " + ctor
-          : slot !== null
-            ? `I${value.method}_${slot}`
-            : value.native
-              ? `N${value.method}`
-              : !value.direct
-                ? `D${value.method}`
-                : `M0.${symbols.method(value.method)}`;
+    const name = value.lexical
+        ? symbols.method(value.method)
+        : member
+          ? `${operand(symbols, row, value.arguments[0])}.${symbols.method(value.method)}`
+          : ctor !== null
+            ? "new " + ctor
+            : slot !== null
+              ? `I${value.method}_${slot}`
+              : value.native
+                ? `N${value.method}`
+                : !value.direct
+                  ? `D${value.method}`
+                  : `M0.${symbols.method(value.method)}`;
     const call = `${name}(${args.join(", ")})`;
     if (value.retainsTask) {
         return `${call}.Retain(${symbols.admission()})`;
@@ -555,7 +557,9 @@ function environment(symbols: Symbols, value: Environment): string {
         const input = capture.loan
             ? value.stack
                 ? "ref " + slot
-                : `loan${capture.source}`
+                : symbols.backing[capture.source].isEmpty()
+                  ? `${symbols.support("Loan")}.Snapshot(${slot})`
+                  : symbols.backing[capture.source]
             : capture.take
               ? slot + ".Take()"
               : slot;

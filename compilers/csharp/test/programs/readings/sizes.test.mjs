@@ -9,7 +9,9 @@ import { names } from "./sources.mjs";
 function declarations(project) {
     const result = new Map();
     for (const { path, text } of project.files) {
-        if (!/^generated\/(?:M\d+|Module\d+|Types\d+)(?:_\d+)?\.cs$/.test(path)) continue;
+        if (!/^generated\/(?:M\d+|Module\d+|Types\d+)(?:_\d+)?\.cs$/.test(path)) {
+            continue;
+        }
         const lines = text.split(/(?<=\n)/);
         for (let i = 0; i < lines.length; ++i) {
             const head = lines[i].trim();
@@ -20,9 +22,13 @@ function declarations(project) {
             const type = /\b(?:struct|class) @?(\w+)\b/.exec(head);
             const method = /\b(\w+)\([^()]*\)$/.exec(head);
             const name = (type ?? method)?.[1];
-            if (!name || name === "M0") continue;
+            if (!name || name === "M0") {
+                continue;
+            }
             let end = i + 2;
-            while (end < lines.length && lines[end].trimEnd() !== indent + "}") ++end;
+            while (end < lines.length && lines[end].trimEnd() !== indent + "}") {
+                ++end;
+            }
             assert.ok(end < lines.length, "missing closing brace of " + head);
             const key = type ? "type " + name : name;
             const copies = result.get(key) ?? [];
@@ -43,8 +49,12 @@ function spans(number, project) {
         for (const part of text) {
             for (const [candidate, members] of definitions) {
                 const helper = candidate.replace(/^type /, "");
-                if (!/^(?:A|Ready|Items|F|E|D)\d+$/.test(helper) || charged.has(candidate)) continue;
-                if (!new RegExp("\\b" + helper + "\\b").test(part)) continue;
+                if (!/^(?:A|Ready|Items|F|E|D)\d+$/.test(helper) || charged.has(candidate)) {
+                    continue;
+                }
+                if (!new RegExp("\\b" + helper + "\\b").test(part)) {
+                    continue;
+                }
                 charged.add(candidate);
                 text.push(...members);
             }
@@ -55,8 +65,9 @@ function spans(number, project) {
         include("accumulate");
         const local = definitions.get("add");
         const closures = [...definitions].filter(([key]) => /^F\d+$/.test(key));
-        if (local) include("add");
-        else {
+        if (local) {
+            include("add");
+        } else {
             assert.equal(closures.length, 1, "expected one closure for add");
             include(closures[0][0], "add");
         }

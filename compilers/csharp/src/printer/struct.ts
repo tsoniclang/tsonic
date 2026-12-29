@@ -35,8 +35,11 @@ export function printTypes(
             );
         }
         const stored = item.type.retained && item.type.copyMethod();
-        const policy = stored ? ` : StoredValue<${item.type.keyword}>` :
-            item.unionPattern ? " : global::System.Runtime.CompilerServices.IUnion" : "";
+        const policy = stored
+            ? ` : StoredValue<${item.type.keyword}>`
+            : item.unionPattern
+              ? " : global::System.Runtime.CompilerServices.IUnion"
+              : "";
         if (item.unionPattern) {
             lines.push("[global::System.Runtime.CompilerServices.Union]");
         }
@@ -303,7 +306,13 @@ function lend(lines: mut<string[]>, item: Struct): void {
     lines.push("}");
 }
 
-export function unionMembers(lines: mut<string[]>, name: string, tags: uint32[], fields: string[], nested: boolean): void {
+export function unionMembers(
+    lines: mut<string[]>,
+    name: string,
+    tags: uint32[],
+    fields: string[],
+    nested: boolean,
+): void {
     const prefix = nested ? "Data." : "";
     let cases: string[] = [];
     for (let i: uint32 = 0; i < tags.len(); i += 1) {
@@ -313,7 +322,9 @@ export function unionMembers(lines: mut<string[]>, name: string, tags: uint32[],
         const set = nested ? `Data = new Payload { a${tag} = value }` : `${slot} = value`;
         const check = type === "string" ? "global::System.ArgumentNullException.ThrowIfNull(value); " : "";
         lines.push(`    public ${name}(${type} value) { ${check}Tag = ${tag}U; ${set}; }`);
-        lines.push(`    public readonly bool TryGetValue(out ${type} value) { value = ${slot}; return Tag == ${tag}U; }`);
+        lines.push(
+            `    public readonly bool TryGetValue(out ${type} value) { value = ${slot}; return Tag == ${tag}U; }`,
+        );
         cases.push(`${tag}U => ${slot}`);
     }
     lines.push("    public readonly bool HasValue => Tag != 0;");

@@ -54,9 +54,14 @@ export class Requirements {
 
     adapter(this: mut<Requirements>, row: Adapter, site: SourceSite): void {
         this.runtime.adapter(row);
-        if ((row.access === "raw" && row.values.len() !== 0) || row.operation === "Pin" ||
-            row.operation === "CopyPrefix" || row.operation === "Offset" ||
-            row.operation === "Load" || row.operation === "Store") {
+        if (
+            (row.access === "raw" && row.values.len() !== 0) ||
+            row.operation === "Pin" ||
+            row.operation === "CopyPrefix" ||
+            row.operation === "Offset" ||
+            row.operation === "Load" ||
+            row.operation === "Store"
+        ) {
             this.raw.insert(row.values[0]);
             if (row.operation === "Load") {
                 this.loads.insert(row.values[0]);

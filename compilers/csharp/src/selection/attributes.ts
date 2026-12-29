@@ -106,8 +106,14 @@ function symbol(program: Program, layout: mut<Layout>, row: Request, method: mut
         }
     }
     const instance = program.instance(new Id<InstanceKey>(method.method));
-    if (!entry || !method.executor.isEmpty() || facts.needsProgramThread(method.method) ||
-        method.fallible || instance.form.waits || instance.form.yields) {
+    if (
+        !entry ||
+        !method.executor.isEmpty() ||
+        facts.needsProgramThread(method.method) ||
+        method.fallible ||
+        instance.form.waits ||
+        instance.form.yields
+    ) {
         return false;
     }
     if (method.result.keyword !== "void" && !scalarAbi(method.result.keyword)) {
@@ -151,8 +157,12 @@ export function methodAttributes(
             }
             continue;
         }
-        if (row.place.same(attrClass) || row.place.same(attrRecord) || row.place.same(attrField) ||
-            (core !== null && core.same(attrDeprecated) && row.place.same(attrParameter))) {
+        if (
+            row.place.same(attrClass) ||
+            row.place.same(attrRecord) ||
+            row.place.same(attrField) ||
+            (core !== null && core.same(attrDeprecated) && row.place.same(attrParameter))
+        ) {
             continue;
         }
         let index = row.parameter;
@@ -161,8 +171,11 @@ export function methodAttributes(
         }
         const result = build(program, options, row, index);
         if (result === null) {
-            return new Refusal("CSHARP_ATTRIBUTE", `${row.label} has no compatible CLR ${row.place.name} for ${row.marker}.`,
-                siteOf(program, row.site));
+            return new Refusal(
+                "CSHARP_ATTRIBUTE",
+                `${row.label} has no compatible CLR ${row.place.name} for ${row.marker}.`,
+                siteOf(program, row.site),
+            );
         }
         method.attributes.push(move(result));
     }
@@ -242,11 +255,7 @@ function declarations(
                 }
                 {
                     const physical = types[i].fields[index];
-                    if (
-                        physical.storage() ||
-                        physical.address ||
-                        needsAddress(layout, type, index)
-                    ) {
+                    if (physical.storage() || physical.address || needsAddress(layout, type, index)) {
                         return false;
                     }
                 }
@@ -336,9 +345,7 @@ export function applyAttributes(
             );
         }
         const shape = row.place.same(attrClass) || row.place.same(attrField);
-        const ok = shape
-            ? declarations(program, options, row, layout, types)
-            : !row.place.same(attrRecord);
+        const ok = shape ? declarations(program, options, row, layout, types) : !row.place.same(attrRecord);
         if (!ok) {
             const why = row.place.same(attrRecord)
                 ? "has no distinct CLR type"

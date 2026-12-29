@@ -8,7 +8,12 @@ import type { Publication } from "../../tree/publication.js";
 import type { Dispatch } from "../../tree/tree.js";
 import type { Adapter } from "../../tree/binding.js";
 
-export function executorInputs(selected: Selection, type: string, admission: boolean, exports: mut<Publication[]>): void {
+export function executorInputs(
+    selected: Selection,
+    type: string,
+    admission: boolean,
+    exports: mut<Publication[]>,
+): void {
     for (let i: uint32 = 0; i < exports.len(); i += 1) {
         const publishes = exports[i].waits || exports[i].result.needsFrame;
         if (selected.facts.needsExecutor(exports[i].id) || (publishes && admission)) {
@@ -49,8 +54,10 @@ export function adapterInputs(program: Program, selected: Selection, type: strin
 export function dispatchInput(program: Program, selected: Selection, type: string, row: mut<Dispatch>): void {
     const id = new Id<TypeRow>(row.id);
     const slot = row.slot;
-    const needed = slot === null ? selected.facts.needsExecutorValue(id) :
-        selected.facts.needsExecutorRequirement(program.requirementAt(id, slot));
+    const needed =
+        slot === null
+            ? selected.facts.needsExecutorValue(id)
+            : selected.facts.needsExecutorRequirement(program.requirementAt(id, slot));
     if (needed) {
         row.executor = type;
     }

@@ -20,10 +20,22 @@ export function variant(program: Program, layout: Layout, type: TypeId): Struct 
         }
         result.tags.push(armIndex);
         let field = armType(layout.shapes, arm);
-        if (field.storage() || field.stackOnly || field.address || field.borrowed || field.view || field.union ||
-            field.indirect || field.block || field.moveOnly || field.keyword.endsWith("?") ||
-            facts.hasDuty(arm) || facts.contents.hasRestrictedField(arm) || facts.contents.hasExplicitHook(arm) ||
-            !names.insert(field.keyword)) {
+        if (
+            field.storage() ||
+            field.stackOnly ||
+            field.address ||
+            field.borrowed ||
+            field.view ||
+            field.union ||
+            field.indirect ||
+            field.block ||
+            field.moveOnly ||
+            field.keyword.endsWith("?") ||
+            facts.hasDuty(arm) ||
+            facts.contents.hasRestrictedField(arm) ||
+            facts.contents.hasExplicitHook(arm) ||
+            !names.insert(field.keyword)
+        ) {
             eligible = false;
         }
         result.fields.push(field);

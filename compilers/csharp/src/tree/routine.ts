@@ -58,6 +58,7 @@ export class Routine {
     readonly method: uint32;
     executor: string;
     authored: string;
+    lexical: boolean;
     flow: string;
     execute: string;
     symbol: string | null;
@@ -123,6 +124,7 @@ export class Routine {
         this.taken = new Set<string>();
         this.executor = "";
         this.authored = "";
+        this.lexical = false;
         this.flow = "";
         this.execute = "";
         this.symbol = null;
@@ -162,6 +164,7 @@ export class Variable implements ImplicitlyCopyable {
     optional: string;
     readonly mode: string;
     captured: boolean;
+    backing: string;
     readonly scope: uint32;
 
     constructor(type: Type, mode: string, scope: uint32) {
@@ -169,6 +172,7 @@ export class Variable implements ImplicitlyCopyable {
         this.name = "";
         this.optional = "";
         this.captured = false;
+        this.backing = "";
         this.mode = mode;
         this.scope = scope;
     }

@@ -4,8 +4,24 @@ import { AsyncTask } from "../tree/routine.js";
 import { Reference, Literal } from "../tree/expression.js";
 import { typeName } from "./types.js";
 import { operand, childCode } from "./code.js";
-import { Declare, Evaluate, Assign, If, While, For, ForEach, Switch, Try, Break, Continue,
-    Return, Raise, Yield, Goto, ReleaseValue } from "../tree/statement.js";
+import {
+    Declare,
+    Evaluate,
+    Assign,
+    If,
+    While,
+    For,
+    ForEach,
+    Switch,
+    Try,
+    Break,
+    Continue,
+    Return,
+    Raise,
+    Yield,
+    Goto,
+    ReleaseValue,
+} from "../tree/statement.js";
 import type { Routine } from "../tree/routine.js";
 import { type Symbols } from "./types.js";
 import { Label, type Statement } from "../tree/statement.js";
@@ -25,6 +41,10 @@ export function statement(symbols: Symbols, row: Routine, value: Statement): str
         const type = symbols.spelling(typeName(variable.type));
         const name = symbols.slots[value.variable];
         const initial = value.initial;
+        if (!variable.backing.isEmpty()) {
+            const source = initial === null ? "default" : childCode(symbols, row, initial);
+            return `var ${variable.backing} = ${symbols.support("Loan")}.Of(new ${symbols.support("Cell")}<${type}>(${source}));`;
+        }
         const byref = variable.mode === "in " ? "ref readonly " : variable.mode;
         const prefix = value.usingValue ? "using " : byref;
         if (initial === null) {

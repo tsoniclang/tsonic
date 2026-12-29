@@ -143,6 +143,7 @@ export class View implements ImplicitlyCopyable {
 }
 
 export class Invoke {
+    lexical: boolean;
     retainsTask: boolean;
     slot: uint32 | null;
     native: boolean;
@@ -154,6 +155,7 @@ export class Invoke {
     address: boolean;
     constructor(method: uint32) {
         this.retainsTask = false;
+        this.lexical = false;
         this.slot = null;
         this.native = false;
         this.direct = true;

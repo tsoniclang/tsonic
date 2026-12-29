@@ -79,7 +79,9 @@ export const names = [
 
 export function reading(number) {
     const source = sources.get(number);
-    if (number === 4) return surroundings + source + shutdown;
+    if (number === 4) {
+        return surroundings + source + shutdown;
+    }
     const entry = number === 11 ? source.slice(source.indexOf("function visit")) : source;
     return (support.get(number) ?? "") + "\n" + (entry.startsWith("export ") ? entry : "export " + entry);
 }

@@ -28,11 +28,21 @@ export function replace(
     }
     const entry = rowAt(source.cleanup.entries, replacement.position);
     const start = entry.start;
-    if (is<StepRef>(start) && is<Arrive>(entry.success) &&
-        rowCount(entry.sample) === 0 && rowCount(entry.changes) === 0) {
+    if (
+        is<StepRef>(start) &&
+        is<Arrive>(entry.success) &&
+        rowCount(entry.sample) === 0 &&
+        rowCount(entry.changes) === 0
+    ) {
         const step = rowAt(rowAt(source.cleanup.generals, start.plan.position).steps, start.position);
-        if (is<Action>(step) && is<Install>(step.work) && step.success === null && step.failure === null &&
-            rowCount(step.before) === 0 && rowCount(at.changes) === 0) {
+        if (
+            is<Action>(step) &&
+            is<Install>(step.work) &&
+            step.success === null &&
+            step.failure === null &&
+            rowCount(step.before) === 0 &&
+            rowCount(at.changes) === 0
+        ) {
             install(frame, source, node.install, location, value);
             return;
         }
@@ -54,14 +64,8 @@ export function replace(
     frame.emit(new Try(body, null, null, finalizer));
 }
 
-export function install(
-    frame: mut<Frame>,
-    source: Source,
-    at: Point,
-    location: uint32,
-    value: uint32,
-): uint32 {
-        frame.emit(new Assign(location, value, "="));
-        applyChanges(frame, source, eventAt(source.body, at).changes);
-        return location;
+export function install(frame: mut<Frame>, source: Source, at: Point, location: uint32, value: uint32): uint32 {
+    frame.emit(new Assign(location, value, "="));
+    applyChanges(frame, source, eventAt(source.body, at).changes);
+    return location;
 }

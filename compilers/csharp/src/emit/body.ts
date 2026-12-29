@@ -65,8 +65,10 @@ export function writeBody(
     if (is<Task>(body.form)) {
         const payload = program.types.argument(signature.result.type, 0);
         const kind = program.types.kind(payload);
-        const inner = kind.same(kindVoid) || kind.same(kindNever)
-            ? new Type("global::Tsonic.Runtime.Unit") : layout.select(program, payload);
+        const inner =
+            kind.same(kindVoid) || kind.same(kindNever)
+                ? new Type("global::Tsonic.Runtime.Unit")
+                : layout.select(program, payload);
         if (inner === null) {
             return internal("selected task outcome", site);
         }
@@ -85,7 +87,7 @@ export function writeBody(
         return attributeIssue;
     }
     layout.requests.runtime.type(routine.result);
-    if (routine.captures.len() !== 0) {
+    if (!routine.lexical && routine.captures.len() !== 0) {
         layout.requests.runtime.addresses = true;
         const end = environmentEnd(layout, number, choices.consuming.contains(number));
         if (end !== null) {
@@ -114,8 +116,12 @@ export function writeBody(
     }
     writeStatement(frame, source, body.root);
     const form = execution(source, frame.routine);
-    if (is<AsyncTask>(form) && form.fields.len() === 0 && frame.routine.receiver === null &&
-        frame.routine.captures.len() === 0) {
+    if (
+        is<AsyncTask>(form) &&
+        form.fields.len() === 0 &&
+        frame.routine.receiver === null &&
+        frame.routine.captures.len() === 0
+    ) {
         let local = true;
         for (const home of frame.routine.inputs) {
             if (!frame.routine.variables[home].mode.isEmpty()) {
@@ -133,7 +139,6 @@ export function writeBody(
     return move(frame).finish(layout);
 }
 
-
 function initializeInputs(frame: mut<Frame>, signature: Signature): void {
     const previous = frame.type;
     for (let i: uint32 = 0; i < rowCount(signature.homes); i += 1) {
@@ -143,8 +148,7 @@ function initializeInputs(frame: mut<Frame>, signature: Signature): void {
         const type = frame.routine.variables[home].type;
         frame.type = type;
         const value = frame.add(new Reference(input));
-        const initial = type.storage() && type.copyMethod() ?
-            frame.add(new Syntax(["", ".Copy()"], [value])) : value;
+        const initial = type.storage() && type.copyMethod() ? frame.add(new Syntax(["", ".Copy()"], [value])) : value;
         frame.emit(new Declare(home, initial, false));
     }
     frame.type = previous;

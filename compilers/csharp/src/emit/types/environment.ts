@@ -21,8 +21,14 @@ export function environment(
 ): uint32 {
     const id = node.functionId;
     const bodies: borrow<BodyList> = source.layout.shapes.selected.facts.bodies;
-    const method = forward !== null ? forward.number : is<Id<ClosureKey>>(id)
-        ? bodies.closure(id) : is<Id<InstanceKey>>(id) ? bodies.instance(id) : id.position;
+    const method =
+        forward !== null
+            ? forward.number
+            : is<Id<ClosureKey>>(id)
+              ? bodies.closure(id)
+              : is<Id<InstanceKey>>(id)
+                ? bodies.instance(id)
+                : id.position;
     let result = new Environment(method, null);
     for (let i: uint32 = 0; i < rowCount(node.captures); i += 1) {
         const use = rowAt(node.captures, i);

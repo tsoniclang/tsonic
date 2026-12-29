@@ -43,13 +43,7 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
     return frame.add(new Reference(index));
 }
 
-export function checkBound(
-    frame: mut<Frame>,
-    source: Source,
-    check: BoundCheck,
-    index: uint32,
-    length: uint32,
-): void {
+export function checkBound(frame: mut<Frame>, source: Source, check: BoundCheck, index: uint32, length: uint32): void {
     if (is<Proven>(check.policy) || is<TestOnly>(check.policy)) {
         return;
     }

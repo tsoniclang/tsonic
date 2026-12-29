@@ -29,7 +29,9 @@ export function projection(frame: mut<Frame>, source: Source, part: Component, r
     }
     if (is<SavedIndex>(part)) {
         const key = part.index;
-        const item = is<BindingRef>(key) ? new Reference(frame.homes.local(key)) : constantOperand(source.layout.shapes, key);
+        const item = is<BindingRef>(key)
+            ? new Reference(frame.homes.local(key))
+            : constantOperand(source.layout.shapes, key);
         if (item === null) {
             throw new Error("No operand for a saved index");
         }

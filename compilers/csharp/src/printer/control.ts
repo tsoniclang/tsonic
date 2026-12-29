@@ -1,27 +1,56 @@
 import type { Case, Statement } from "../tree/statement.js";
-import { While, For, ForEach, Switch, BlockStatement, If, Try, Raise, Return, Break, Continue, Goto } from "../tree/statement.js";
+import type { Tree } from "../tree/tree.js";
+import { typeName } from "./types.js";
+import {
+    LocalFunction,
+    While,
+    For,
+    ForEach,
+    Switch,
+    BlockStatement,
+    If,
+    Try,
+    Raise,
+    Return,
+    Break,
+    Continue,
+    Goto,
+} from "../tree/statement.js";
 import { childCode } from "./code.js";
 import { statement } from "./statement.js";
 import type { Routine } from "../tree/routine.js";
 import type { Symbols } from "./types.js";
 
-export function control(symbols: Symbols, lines: mut<string[]>, row: Routine, indent: string, block: uint32): void {
+export function control(
+    symbols: mut<Symbols>,
+    lines: mut<string[]>,
+    row: Routine,
+    indent: string,
+    tree: Tree | null,
+): void {
     let stack: Piece[] = [];
-    pushNodes(stack, row, indent, block);
-    render(symbols, lines, row, stack);
+    pushNodes(stack, row, indent, 0);
+    render(symbols, lines, row, stack, tree);
 }
 
-export function actions(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
+export function actions(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine): void {
     const nodes: borrow<uint32[]> = row.blocks[0].nodes;
     for (let i: uint32 = 0; i < nodes.len(); i += 1) {
         lines.push(`            case ${i}:`);
         let stack: Piece[] = [new Piece("                ", "", nodes[i])];
-        render(symbols, lines, row, stack);
+        render(symbols, lines, row, stack, null);
         lines.push("                break;");
     }
 }
 
-function render(symbols: Symbols, lines: mut<string[]>, row: Routine, stack: mut<Piece[]>): void {
+function render(
+    symbols: mut<Symbols>,
+    lines: mut<string[]>,
+    origin: Routine,
+    stack: mut<Piece[]>,
+    tree: Tree | null,
+): void {
+    let current = origin.method;
     while (stack.len() !== 0) {
         const next = stack.pop();
         if (next === null) {
@@ -33,7 +62,26 @@ function render(symbols: Symbols, lines: mut<string[]>, row: Routine, stack: mut
             lines.push(prefix + next.text);
             continue;
         }
+        const owner = next.owner ?? origin.method;
+        const position = symbols.rows.get(owner);
+        const row: borrow<Routine> = tree !== null && position !== null ? tree.methods[position] : origin;
+        if (owner !== current) {
+            symbols.enter(row);
+            current = owner;
+        }
         const value: borrow<Statement> = row.statements[id];
+        if (is<LocalFunction>(value)) {
+            const index = symbols.rows.get(value.method);
+            if (tree === null || index === null) {
+                throw new Error("Missing lexical C# routine");
+            }
+            const nested: borrow<Routine> = tree.methods[index];
+            symbols.enter(nested);
+            current = nested.method;
+            lines.push(prefix + localHeader(symbols, nested));
+            braces(stack, nested, prefix, 0);
+            continue;
+        }
         if (is<BlockStatement>(value)) {
             braces(stack, row, prefix, value.block);
             continue;
@@ -90,10 +138,12 @@ class Piece {
     readonly indent: string;
     readonly text: string;
     readonly node: uint32 | null;
+    owner: uint32 | null;
     constructor(indent: string, text: string, node: uint32 | null) {
         this.indent = indent;
         this.text = text;
         this.node = node;
+        this.owner = null;
     }
 }
 
@@ -110,7 +160,9 @@ function pushNodes(stack: mut<Piece[]>, row: Routine, indent: string, block: uin
             return;
         }
         i -= 1;
-        stack.push(new Piece(indent, "", nodes[i]));
+        let item = new Piece(indent, "", nodes[i]);
+        item.owner = row.method;
+        stack.push(move(item));
     }
 }
 
@@ -128,7 +180,10 @@ function cases(stack: mut<Piece[]>, symbols: Symbols, row: Routine, prefix: stri
         i -= 1;
         const arm: borrow<Case> = value.arms[i];
         const nodes: borrow<uint32[]> = row.blocks[arm.body].nodes;
-        if (nodes.len() === 0 || !is<Return | Raise | Break | Continue | Goto>(row.statements[nodes[nodes.len() - 1]])) {
+        if (
+            nodes.len() === 0 ||
+            !is<Return | Raise | Break | Continue | Goto>(row.statements[nodes[nodes.len() - 1]])
+        ) {
             stack.push(new Piece(nested, "    break;", null));
         }
         pushNodes(stack, row, nested + "    ", arm.body);
@@ -145,4 +200,15 @@ function cases(stack: mut<Piece[]>, symbols: Symbols, row: Routine, prefix: stri
         }
     }
     stack.push(new Piece(prefix, "{", null));
+}
+
+function localHeader(symbols: Symbols, row: Routine): string {
+    let args: string[] = [];
+    for (const index of row.inputs) {
+        const slot = row.variables[index];
+        const name = symbols.spelling(typeName(slot.type));
+        args.push(`${slot.mode}${name} ${symbols.slots[index]}`);
+    }
+    const result = symbols.spelling(typeName(row.result));
+    return `${result} ${row.authored}(${args.join(", ")})`;
 }

@@ -1,8 +1,16 @@
 import type { Fault } from "@types/domains/operators";
 import type { ExpressionKind, ThroughLoan } from "@core/bodies/expressions";
 import { rowAt, rowCount } from "@platform/list";
-import { type PlainSubject, compareText, compareIdentity, relationEqual, relationNotEqual,
-    relationLess, relationLessEqual, relationGreater } from "@types/domains/operators";
+import {
+    type PlainSubject,
+    compareText,
+    compareIdentity,
+    relationEqual,
+    relationNotEqual,
+    relationLess,
+    relationLessEqual,
+    relationGreater,
+} from "@types/domains/operators";
 import { floating } from "@types/domains/domains";
 import { BindingRef } from "@core/bodies/structure";
 import { BoundCheck, Proven } from "@program/targets/control/events";
@@ -17,7 +25,15 @@ import { view } from "../values/view.js";
 import { armType } from "../../layout/shape.js";
 import { className } from "../../layout/platform.js";
 import { armTag } from "../../layout/union.js";
-import { Binary, Child, Conditional as NativeConditional, DefaultValue, Reference, Syntax, FieldAccess } from "../../tree/expression.js";
+import {
+    Binary,
+    Child,
+    Conditional as NativeConditional,
+    DefaultValue,
+    Reference,
+    Syntax,
+    FieldAccess,
+} from "../../tree/expression.js";
 import { Declare, Evaluate, Assign, If } from "../../tree/statement.js";
 import { observe, save, checkBound } from "./places.js";
 import { invoke, handoff } from "./calls.js";
@@ -143,12 +159,7 @@ export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     return frame.add(move(value));
 }
 
-export function writeProjection(
-    frame: mut<Frame>,
-    source: Source,
-    id: ExpressionRef,
-    node: Projection<Use>,
-): uint32 {
+export function writeProjection(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Projection<Use>): uint32 {
     const receiver = writeUse(frame, source, node.base);
     const part: borrow<Field | SharedField | ArmValue | Element<Use> | ThroughLoan> = node.part;
     if (is<Field>(part)) {
@@ -211,9 +222,17 @@ export function writeCompare(frame: mut<Frame>, source: Source, id: ExpressionRe
     const left = writeUse(frame, source, node.left);
     const right = writeUse(frame, source, node.right);
     const relation = node.relation;
-    const op = relation.same(relationEqual) ? "==" : relation.same(relationNotEqual) ? "!=" :
-        relation.same(relationLess) ? "<" : relation.same(relationGreater) ? ">" :
-        relation.same(relationLessEqual) ? "<=" : ">=";
+    const op = relation.same(relationEqual)
+        ? "=="
+        : relation.same(relationNotEqual)
+          ? "!="
+          : relation.same(relationLess)
+            ? "<"
+            : relation.same(relationGreater)
+              ? ">"
+              : relation.same(relationLessEqual)
+                ? "<="
+                : ">=";
     let value = new Binary(new Child(left), op, new Child(right), null);
     const subject = node.subject;
     if (is<PlainSubject>(subject)) {
@@ -233,12 +252,7 @@ export function writePrefix(frame: mut<Frame>, source: Source, id: ExpressionRef
     return writeUse(frame, source, node.result);
 }
 
-export function writeConditional(
-    frame: mut<Frame>,
-    source: Source,
-    id: ExpressionRef,
-    node: Conditional<Use>,
-): uint32 {
+export function writeConditional(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Conditional<Use>): uint32 {
     const condition = writeUse(frame, source, node.test);
     const yes = frame.routine.child();
     frame.routine.enter(yes);
@@ -293,15 +307,17 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
             incremental = true;
         } else {
             const at = eventAt(source.body, part.install);
-            if (at.check !== null || rowCount(at.changes) !== 0 ||
-                (is<AppendRange<Use>>(part) && frame.type.listForm.isEmpty())) {
+            if (
+                at.check !== null ||
+                rowCount(at.changes) !== 0 ||
+                (is<AppendRange<Use>>(part) && frame.type.listForm.isEmpty())
+            ) {
                 incremental = true;
             }
         }
     }
     if (incremental) {
-        const empty = frame.type.listForm.isEmpty() ? frame.add(new DefaultValue()) :
-            frame.add(new Syntax(["[]"], []));
+        const empty = frame.type.listForm.isEmpty() ? frame.add(new DefaultValue()) : frame.add(new Syntax(["[]"], []));
         frame.emit(new Declare(slot, empty, false));
     }
     const receiver = frame.add(new Reference(slot));
@@ -335,12 +351,7 @@ export function writeFill(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     return array(frame, source, node, []);
 }
 
-export function writeInterpolate(
-    frame: mut<Frame>,
-    source: Source,
-    id: ExpressionRef,
-    node: Interpolate<Use>,
-): uint32 {
+export function writeInterpolate(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Interpolate<Use>): uint32 {
     let values: uint32[] = [];
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         values.push(writeUse(frame, source, rowAt(node.parts, i)));
@@ -404,8 +415,12 @@ function lazy(frame: mut<Frame>, source: Source, left: uint32, use: Use, operato
         return frame.add(new Binary(new Child(left), operator, new Child(right), null));
     }
     const result = frame.keep(left);
-    const condition = operator === "&&" ? result : operator === "||"
-        ? frame.add(new Syntax(["!", ""], [result])) : frame.add(new Syntax(["", " is null"], [result]));
+    const condition =
+        operator === "&&"
+            ? result
+            : operator === "||"
+              ? frame.add(new Syntax(["!", ""], [result]))
+              : frame.add(new Syntax(["", " is null"], [result]));
     frame.routine.enter(block);
     frame.emit(new Assign(result, right, "="));
     frame.routine.leave();

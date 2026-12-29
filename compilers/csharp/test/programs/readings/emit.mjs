@@ -14,7 +14,9 @@ export function compileReading(api, number) {
     api.beginAutoImports(project, "app", "tsonic.json", 0, 12);
     api.useAmbient(project, "app", "lang:all", "tsonic.json", 1, 11);
     api.addRoot(project, "app", "file.ts");
-    if ([4, 9, 14].includes(number)) api.installCaseDriver(project);
+    if ([4, 9, 14].includes(number)) {
+        api.installCaseDriver(project);
+    }
     const check = api.checkSource(project);
     assert.ok(check.assembly, JSON.stringify([check.issue, check.limit, check.diagnostics]));
     const { assembly } = check;
@@ -53,6 +55,8 @@ export async function readings(outputDirectory) {
             failures.push(new Error("Reading " + number + " " + names[number], { cause: error }));
         }
     }
-    if (failures.length) throw new AggregateError(failures, "C# readings failed");
+    if (failures.length) {
+        throw new AggregateError(failures, "C# readings failed");
+    }
     return projects;
 }

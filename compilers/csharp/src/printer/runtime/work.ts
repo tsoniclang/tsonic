@@ -4,7 +4,7 @@ import { typeName, type Symbols } from "../types.js";
 
 // A top-level action, including a whole tag test, is one resume point.
 // A push always ends that action. Advance before it can grow the buffer.
-export function work(symbols: Symbols, lines: mut<string[]>, row: Routine, environment: boolean): void {
+export function work(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, environment: boolean): void {
     const action = environment ? `partial struct E${row.method}` : `readonly struct S${row.method}`;
     lines.push(`    private ${action} : global::Tsonic.Runtime.PendingAction`);
     lines.push("    {");
@@ -15,7 +15,7 @@ export function work(symbols: Symbols, lines: mut<string[]>, row: Routine, envir
     lines.push("    }");
 }
 
-function body(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
+function body(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine): void {
     if (!row.executor.isEmpty()) {
         lines.push(`        var __executor = pending.Caller<${row.executor}>();`);
     }
@@ -41,7 +41,7 @@ function body(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
 }
 
 // The same plan releases a list element, map value or final shared payload.
-export function policy(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
+export function policy(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine): void {
     const type = typeName(row.result);
     const demanded = !row.executor.isEmpty();
     const owner = demanded ? `(${row.executor} caller)` : "";
@@ -65,7 +65,7 @@ export function policy(symbols: Symbols, lines: mut<string[]>, row: Routine): vo
     if (row.collecting) {
         lines.push("            global::Tsonic.Runtime.Fault? releaseError = null;");
     }
-    control(symbols, lines, row, "            ", 0);
+    control(symbols, lines, row, "            ", null);
     lines.push("            v0 = default;");
     if (row.collecting) {
         lines.push("            if (releaseError != null) throw releaseError;");

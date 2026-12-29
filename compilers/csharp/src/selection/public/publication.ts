@@ -451,10 +451,22 @@ class Forms {
             }
             names.set(field.native, arm);
             const facts: borrow<Facts> = shapes.selected.facts;
-            if (field.type.address || field.type.borrowed || field.type.block || field.type.indirect ||
-                field.type.view || field.type.union || field.type.stackOnly || field.type.moveOnly ||
-                field.needsFrame || field.exportOnly || field.native.endsWith("[]") ||
-                facts.hasDuty(arm) || facts.contents.hasRestrictedField(arm) || facts.contents.hasExplicitHook(arm)) {
+            if (
+                field.type.address ||
+                field.type.borrowed ||
+                field.type.block ||
+                field.type.indirect ||
+                field.type.view ||
+                field.type.union ||
+                field.type.stackOnly ||
+                field.type.moveOnly ||
+                field.needsFrame ||
+                field.exportOnly ||
+                field.native.endsWith("[]") ||
+                facts.hasDuty(arm) ||
+                facts.contents.hasRestrictedField(arm) ||
+                facts.contents.hasExplicitHook(arm)
+            ) {
                 shape.unionPattern = false;
             }
             description.parts.push(field.native);

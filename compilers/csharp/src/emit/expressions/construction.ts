@@ -24,8 +24,9 @@ export function installField(
         frame.emit(new Evaluate(append));
     } else {
         const access = owner.inlineStorage.isEmpty() ? "" : ".Part()";
-        const target = owner.block ? frame.add(new Syntax(["", `${access}[${item.position}]`], [receiver])) :
-            frame.add(new FieldAccess(receiver, owner.keyword, item.position));
+        const target = owner.block
+            ? frame.add(new Syntax(["", `${access}[${item.position}]`], [receiver]))
+            : frame.add(new FieldAccess(receiver, owner.keyword, item.position));
         frame.emit(new Assign(target, value, "="));
     }
     applyChanges(frame, source, eventAt(source.body, item.install).changes);
@@ -44,9 +45,10 @@ export function appendRange(
     const ownedInput = is<MoveValue>(item.source.access) && input.block && input.listForm.isEmpty();
     const method = ownedInput ? "AppendOwned" : "Append";
     const values = ownedInput || !item.whole ? value : enumerate(frame, value);
-    const call = target.listForm === "list" ?
-        frame.add(new Syntax([`ListOps.${method}(`, `, ${item.remaining}U, `, ")"], [receiver, values])) :
-        frame.add(new Syntax(["", `.${method}(${item.remaining}U, `, ")"], [receiver, values]));
+    const call =
+        target.listForm === "list"
+            ? frame.add(new Syntax([`ListOps.${method}(`, `, ${item.remaining}U, `, ")"], [receiver, values]))
+            : frame.add(new Syntax(["", `.${method}(${item.remaining}U, `, ")"], [receiver, values]));
     frame.emit(new Evaluate(call));
     applyChanges(frame, source, eventAt(source.body, item.install).changes);
 }
