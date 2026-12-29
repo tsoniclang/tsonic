@@ -367,6 +367,25 @@ factory, keep the body well typed for a malformed signature. To test a
 malformed offset, return a position inside a surrogate pair. This exercises
 the factory error of [part 19](19-regular-expressions.md) directly.
 
+Exercise part 26 §4 with a mutable receiver on a dereference, an index
+and a projection below a field. Bind a mutable local to the projection
+as well. Pair each use with a read-only base. Compare testing a saved
+value with testing one projection and reading another. For missing native
+thread or condition facts, distinguish an unavailable reader description
+at the call from an incomplete authored declaration under part 14.
+
+Keep the graph imports on requests and the program-thread operation in
+the function reached by a quoted call. An interface test of failure must
+reach an implementation that can throw. The interpreter supplies its own
+error binding without changing the project's packages. Count a suspension
+refusal once for each surviving slot at each wait.
+
+Give generated makers the log as a parameter so a returned loan has an
+origin. Keep scoped uses in shared and independent handles with the
+libraries. Compare a zero-argument fixed array constructor only at zero
+length. Exercise the constant text choice here and its split and join
+operations with the library clients.
+
 ### Groups
 
 | Folder in `test/cases/corpus` | Subject |
