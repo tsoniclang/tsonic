@@ -1,5 +1,6 @@
-/** [lld] Publish the selected callback sets without exposing the private supply graph. */
+/** [lld] Publish the selected callback sets and task-root requirement at the producing call. */
 import { design } from "../../../design.js";
+import type { OperationId } from "../../../core/operations/operation.js";
 import type { Point } from "../../../core/bodies/structure.js";
 import type { List } from "../../../platform/list.js";
 import type { Suppliers } from "../selection/suppliers.js";
@@ -17,5 +18,15 @@ export function callbacks(
     suppliers: Suppliers,
     invoke: Point,
 ): List<List<CallbackSupplier> | null> {
+    design();
+}
+
+/** [lld] Resolve exactly one call at this proof invoke point, including an indirect or provider call. */
+export function producer(view: Observations, invoke: Point): OperationId {
+    design();
+}
+
+/** [lld] Use selected demand at the producer. A direct await is not a separate root. */
+export function retainsTask(view: Observations, invoke: Point): boolean {
     design();
 }
