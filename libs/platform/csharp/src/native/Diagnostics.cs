@@ -14,16 +14,18 @@ public sealed class Fault : Owner
 {
     private readonly uint category;
     private readonly int? number;
+    private readonly string? text;
 
-    internal Fault(uint category, int? number)
+    internal Fault(uint category, int? number, string? text = null)
     {
         this.category = category;
         this.number = number;
+        this.text = text;
     }
 
     public uint kind() => category;
     public int? code() => number;
-    public string? name() => null;
+    public string? name() => text;
     public override void Dispose() { }
 }
 
@@ -37,6 +39,10 @@ public static class Diagnostics
     // host exception. An ordinary language error carries no such cause.
     public static Fault? fault(Exception error)
     {
+        if (error is IHostFailure { Kind: uint kind } report)
+        {
+            return new Fault(kind, report.Number, report.Code);
+        }
         if (error.InnerException is not { } cause) return null;
         while (cause.InnerException is { } next && cause is not Win32Exception)
             cause = next;
