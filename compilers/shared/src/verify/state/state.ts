@@ -15,10 +15,21 @@ const noFinish: uint32 = 4;
 const declared: uint32 = 8;
 const building: uint32 = 16;
 const earlier: uint32 = 32;
+const withdrawn: uint32 = 64;
 
 export function empty(): StateId {
     return new Id<State>(absent);
 }
+// Both kinds of vacancy include absence. Only a consumed occupant
+// witnesses an earlier installation when no live alternative remains.
+export function vacated(): StateId {
+    return new Id<State>(absent | withdrawn);
+}
+
+export function priorWrite(state: StateId): boolean {
+    return (state.position & (noDuty | noFinish | declared | withdrawn)) !== 0;
+}
+
 export function idle(): StateId {
     return new Id<State>(noDuty);
 }
@@ -60,7 +71,7 @@ export function lenient(state: StateId): boolean {
     return (state.position & (declared | building | earlier)) === 0;
 }
 export function present(state: StateId): boolean {
-    return state.position !== absent;
+    return (state.position & (noDuty | noFinish | declared | building | earlier)) !== 0;
 }
 export function unsure(state: StateId): boolean {
     return present(state) && (state.position & absent) !== 0;

@@ -55,6 +55,7 @@ import {
     Completion,
     ContinueAt,
     Event,
+    EventProof,
     EventSite,
     FinalizeAt,
     Outcomes,
@@ -453,7 +454,7 @@ function answer(variant: uint32): Outcomes {
 
 export function selectContext(second: uint32, wanted: uint32, single: boolean, explicit: boolean): uint32 {
     const at = new Point(new StatementRef(new BodyStamp(1), 0), 0);
-    const siteOf = new EventSite(at, new Enter(), site(0), true, false);
+    const siteOf = new EventSite(at, new Enter(), site(0), new EventProof(true, false, false));
     let rows = createList<Outcomes>();
     appendRow(rows, answer(0));
     appendRow(rows, answer(second));

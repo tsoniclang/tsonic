@@ -335,6 +335,7 @@ export class Facts {
     // and the frame both cite it. Keep its origin out of target queries.
     saved: PairIndex;
     receiverCompletions: PairIndex;
+    priorWrites: PairIndex;
     live: Arena<LivePlace>;
     frames: Arena<Frame>;
     deliveries: Arena<FrameDelivery>;
@@ -375,6 +376,7 @@ export class Facts {
         this.supports = new Arena<Support>();
         this.saved = new PairIndex();
         this.receiverCompletions = new PairIndex();
+        this.priorWrites = new PairIndex();
         this.live = new Arena<LivePlace>();
         this.frames = new Arena<Frame>();
         this.deliveries = new Arena<FrameDelivery>();
@@ -588,6 +590,10 @@ export class Verified {
     conditionalReceiver(start: StartId): boolean {
         const state = this.facts.receiverCompletions.lookup(start.position, 0);
         return state !== null && state === 2;
+    }
+
+    priorWrite(operation: OperationId): boolean {
+        return this.facts.priorWrites.lookup(operation.position, 0) !== null;
     }
 
     replaced(start: StartId): Replacement {
