@@ -89,7 +89,7 @@ export class Mojo implements Target {
         for (const entry of plan.entries) {
             select(program, entry, options, output);
         }
-        if (output.refusals.count > 0) {
+        if (output.refusals.len() > 0) {
             return;
         }
         const selection = selectExports(program, options.entries);
@@ -99,7 +99,7 @@ export class Mojo implements Target {
         const order = new OutputOrder(program, selection);
         supplied(program, order, options, this.reader);
         const archives = link(program, order, plan, options, output);
-        if (output.refusals.count > 0) {
+        if (output.refusals.len() > 0) {
             return;
         }
         const emission = emitSelected(program, order, options);

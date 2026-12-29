@@ -46,16 +46,16 @@ export function describe(reader: mut<Reader>, question: Question, answer: mut<An
     }
     let requests: uint32[] = [];
     let names = new Map<string, string[]>();
-    for (let row: uint32 = 0; row < question.uses.count; row += 1) {
+    for (let row: uint32 = 0; row < question.uses.len(); row += 1) {
         const use: borrow<Use> = question.uses[row];
         const key = request(use);
-        if (!names.has(key)) {
+        if (!names.containsKey(key)) {
             names.set(key, []);
-            requests.add(row);
+            requests.push(row);
         }
         for (const name of use.names) {
             if (!has(names[key], name)) {
-                names[key].add(name);
+                names[key].push(name);
             }
         }
     }
@@ -78,9 +78,9 @@ export function describe(reader: mut<Reader>, question: Question, answer: mut<An
     for (const entry of rows.modules) {
         module(entry.value, question, answer);
     }
-    for (let row: uint32 = 0; row < question.uses.count; row += 1) {
+    for (let row: uint32 = 0; row < question.uses.len(); row += 1) {
         const key = request(question.uses[row]);
-        if (instances.has(key)) {
+        if (instances.containsKey(key)) {
             answer.found(row, instances[key], question.uses[row].specifier);
         } else {
             answer.missing(row, missing[key]);
@@ -150,7 +150,7 @@ function leave(row: DescribedOmission, owner: string | null, answer: mut<Answer>
     }
     let inputs: OmittedInput[] = [];
     for (let position: uint32 = 0; position < row.apart; position += 1) {
-        inputs.add(new OmittedInput([]));
+        inputs.push(new OmittedInput([]));
     }
     answer.omitCall(row.id, owner, row.name, inputs, row.reason);
 }
@@ -204,7 +204,7 @@ function declare(row: DescribedFunction, method: boolean, local: boolean, answer
         answer.item(row.id, row.name, row.native, row.text);
     }
     answer.fact(row.id, "whole", 0, "fails", row.fails ? "yes" : "no");
-    if (!row.boundary.isEmpty) {
+    if (!row.boundary.isEmpty()) {
         return bounded(row, method, answer);
     }
     if (row.fromReceiver) {
@@ -217,7 +217,7 @@ function declare(row: DescribedFunction, method: boolean, local: boolean, answer
         answer.fact(row.id, "type", 0, "takes", "plain");
     }
     condition(row, answer);
-    for (let position: uint32 = 0; position < row.changes.count; position += 1) {
+    for (let position: uint32 = 0; position < row.changes.len(); position += 1) {
         const receiver = method && position === 0;
         const subject = receiver ? "receiver" : "input";
         const index: uint32 = method && !receiver ? position - 1 : position;

@@ -18,7 +18,7 @@ def lend[T: AnyType](ref place: T) -> Pointer[T, Read]:
     return Pointer(to=place).unsafe_mut_cast[False]()
 
 
-def constantplace[T: Movable & Deinitable, name: StaticString, make: def() thin -> T]() -> Pointer[T, Read]:
+def constantplace[T: Movable, name: StaticString, make: def() thin -> T]() -> Pointer[T, Read]:
     comptime Storage = _Global[name, make]
     try:
         var slot = Storage.get_or_create_ptr()

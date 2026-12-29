@@ -42,6 +42,8 @@ Enumerate selected executable work with nextReached. Keep structural walks separ
 
 ## 2. The frame
 
+Use the selected executor as the associated type of a suspended frame or unopened request. Borrow it for each step, start and close. Where the frame type is erased, pass the generated thin step or close function that dispatches by frame number. The typed Pending handoff stays at the native boundary. There is no writer-owned event loop.
+
 A waiting or yielding body has a typed record with its control point, active request, delivery, error, inputs and live fields. For `load(name)` move name once into its initialized field. Enter the first step immediately for a task. A generator waits at Start for the first request. Pass the selected executor loan to a demanding step each time.
 
 - **Fixed storage.** Use the shared containment answer for a frame that ends inside its caller. Store an independently admitted frame in a stable typed owner. Do not move a frame with live projections. Frame declaration, opener and resumer must agree on the same placement.
@@ -121,7 +123,7 @@ A task makes progress without being awaited. In this example A must go on althou
 
 The handle carries the result type, kind and live claim. Dispatch by kind because a single result type can come from a local routine, a method, a closure, a native producer or a subscription. Give each reached producer its own typed entry. Do not inspect a result value to choose a producer.
 
-Use typed storage for parked owners and for successful results. A ticket contains a nonzero UInt64 generation. Allocate it once in its owning table and stop before wrap. Test identity on every use, removal, delivery and cancellation. A retired ticket cannot designate a later owner. A handle moves through arguments, returns, lists or interfaces without moving its frame. Never publish an address as identity.
+Use typed storage for parked owners and for successful results. The package alone issues and invalidates tickets. The writer carries the checked stop and wake rights. A handle moves through arguments, returns, lists or interfaces without moving its frame. Never publish an address as identity.
 
 On completion publish the typed outcome before waking the waiter. A task may complete without any waiter. Preserve its outcome until taken or closed. A waiting frame owns one awaited handle and one waiting point. Recheck readiness on entry. Clear the holding on take. A failed body delivers an error at the original await. A failure while closing follows the end route. Never step a terminal frame.
 
@@ -141,7 +143,7 @@ failure to its caller and returns a stop right only on success.
 Move the prepared task into the single holding. Check completion at the original point. On a pending result save the continuation before relinquishing control. Resume with the supplied arrival route. A close during this interval takes the checked close route. The immediate and resumed paths use the same result conversion. A waiting Advance uses its own producer holding.
 - Enter `waits` only on the initial test for a pause. Apply Suspend changes only on the pending path. A queued resumption skips the handoff. On a completed task continue inline, including in a loop of ready tasks.
 - `received` takes the holding once, transfers the value or the original error and consumes its frame. Deliver Value to completed or Error to failed. Store an error that arrives before its await. Never consume it merely to record notification.
-- Queue a waiting frame for a later turn when the task finishes. This bounds native stack use across a long chain.
+- Poll from the root to the active leaf. On delivery follow waiter links iteratively to the next pending child or the completed root. No parent resumes recursively.
 
 ## 5. The loop of a thread
 
@@ -157,7 +159,7 @@ A missing reference predicate counts as true. Otherwise query the live predicate
 
 ## 6. Closing
 
-Use `Frame.close` on the owning thread. Close and resume are mutually exclusive. Remove the frame from the queue and disconnect its waiter token before running user cleanup. Detachment alone consumes no request, item or answer.
+Use `Frame.close` on the owning thread. Close and resume are mutually exclusive. After package retirement, disconnect notifications and reverse the child chain once before running user cleanup from leaf to root. Detachment alone consumes no request, item or answer.
 
 | Native state | Entry and first action |
 | --- | --- |

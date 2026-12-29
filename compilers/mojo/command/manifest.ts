@@ -16,7 +16,7 @@ export function manifestText(
         const row: borrow<MojoExport> = rowAt(manifest.exports, position);
         const flags = `"fails": ${row.fails ? "true" : "false"}, "waits": ${row.waits ? "true" : "false"}`;
         const source = `"root": ${quoted(row.root)}, "name": ${quoted(row.name)}`;
-        entries.add(`{ ${source}, "module": ${quoted(row.module)}, "symbol": ${quoted(row.symbol)}, ${flags} }`);
+        entries.push(`{ ${source}, "module": ${quoted(row.module)}, "symbol": ${quoted(row.symbol)}, ${flags} }`);
     }
     let types: string[] = [];
     for (let position: uint32 = 0; position < rowCount(manifest.types); position += 1) {
@@ -25,11 +25,11 @@ export function manifestText(
         const origin = site === null ? "null" : quoted(site);
         const names = `"module": ${quoted(row.module)}, "name": ${quoted(row.name)}, "aliases": ${texts(row.aliases)}`;
         const shape = `"kind": ${quoted(row.kind)}, "parts": ${texts(row.parts)}, "origin": ${origin}`;
-        types.add(`{ ${names}, ${shape}, "extended": ${row.extended ? "true" : "false"} }`);
+        types.push(`{ ${names}, ${shape}, "extended": ${row.extended ? "true" : "false"} }`);
     }
     let sources: string[] = [];
     for (const row of packages) {
-        sources.add(
+        sources.push(
             `{ "name": ${quoted(row.name)}, "version": ${quoted(row.version)}, "content": ${quoted(row.content)} }`,
         );
     }

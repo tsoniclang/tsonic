@@ -1,6 +1,6 @@
 {
   "approved": [
-    ["runtime/sharing/Bounded.cs", 93, "882fc58ab45f51c80179fa0df8f082224f65ed0a4f5a2eca4b5240288189f976", "Claude and Ada, 29 December 2026, 340–341 and A-2540. LLD 5a and 6, bounded entry and managed condition capabilities."],
+    ["runtime/sharing/Bounded.cs", 47, "43e78bd169ac78aa86d5e4e60c914ae7ce68cfa0cdd6dcfb84567e8510683d70", "Claude and Ada, 29 December 2026, host failure interface"],
     ["runtime/sharing/Mutex.cs", 163, "a2c2581926dc793c62ea80a5766030e32f851e29cbfc656544e1d2a8f703e18c", "Claude and Ada, 29 December 2026, 340–341 and A-2540. LLD 5a and 6, bounded entry and managed condition capabilities."],
     ["runtime/sharing/Entry.cs", 169, "0d334affddcfdf8a67f929a001733bfadf0485dadaa5a6eeeefc19d789b3632c", "Claude and Ada, 29 December 2026, 340–341 and A-2540. LLD 5a and 6, bounded entry and managed condition capabilities."],
     ["runtime/async/Native.cs", 100, "ed90350f7d0b0e1a8226d065aa207508ec98a9e3a561bc671bddb11d615819ce", "Claude and Ada, 28 December 2026, 313 and A-2505. LLD 5a, dedicated completion and pooled job ownership."],
