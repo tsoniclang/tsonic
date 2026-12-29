@@ -1,15 +1,14 @@
 # 10. The shared machine interface
 
-This chapter governs rows published by [the shared writer contract](https://github.com/tsoniclang/tsonic/blob/329b9bdb1/spec/current/lld/program/writers.md)
-and parts 0, 3, 8, 9 and 26. The earlier chapters describe the old producer until
-it switches. The two producers never have discretion over the same call.
+This chapter governs rows published by [the shared writer contract](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/program/writers.md)
+and parts 0, 3, 8, 9 and 26. Resolve each reached call with `selection.index.target(body, operation, call)`. For a MachineTarget dispatch only on its typed operation. No second table of names participates.
 Use program.types.carrier(id) for both the type of a value and the
 carrier of a machine call. Consult the row even for a noncarrier place
 with a narrowed outgoing view. A name cannot substitute for that query.
 
-## Input and ownership
+## 1. Input and ownership
 
-Use the closed Carrier on the type row and the operation on MachineTarget.
+`lang:storage` supplies Block and replace, `lang:cell` supplies UnsafeCell and `lang:atomic` supplies Word. Read the closed Carrier on the type row and the operation on MachineTarget.
 Validate shape against the shared predicates before writing a tree. Reject an
 unsupported width, address space or alignment before emission. Types, orders,
 view and clone id come from the row. They occupy no actual argument.
@@ -32,12 +31,7 @@ even when no operation reads the word. Tell the author to keep an index
 or a number in the word. A lock or an integer cast cannot supply the
 missing pointer instruction.
 
-Word and UnsafeCell lie inline in their containing struct or array element.
-Neither allocates. One Arc allocation contains a header with both counts and
-the content. The platform supplies Allocation[H, T] with that single layout.
-Take transfers the content once while the header stays live for weak owners.
-Release transfers the header and frees storage without running either end.
-Library code owns the transitions, counts and ends.
+Word and UnsafeCell lie inline in their enclosing value. Preserve stable aligned identity while published. A library allocation containing a header and a payload is an ordinary selected type. Only its own code interprets the header.
 
 Use typed initialization and destructive moves even for elements with no
 data bytes. Logical indices, counts and obligations survive a zero stride.
@@ -46,7 +40,7 @@ follows the generated end for its concrete type, including its error path.
 Carriers keep all element origins. A cell grants neither synchronization nor
 permission to cross threads.
 
-## Actions
+## 2. Actions
 
 | Storage | Mojo action |
 | --- | --- |
@@ -99,8 +93,7 @@ Carried loans follow the result slot through every move and exchange.
 
 Use ListAction alone for sequence length and changes. A temporary loan
 consumed by Len before a subscript takes no element. Use SliceAction for
-both kinds of part. Split keeps two destinations. Only tables still
-publish built-in count, clear and reserve. Dispatch them as table calls.
+both kinds of part. Split keeps two destinations with their original rights.
 Use ReplaceValue alone for whole-place exchange, including a narrowed
 outgoing alternative.
 
@@ -110,26 +103,22 @@ place. Otherwise keep the fill stable throughout growth and detach any
 suffix before its first language end. Retain the available capacity on
 shrink. Reserve adds room to the current length even after a prior
 reservation. Preserve the checked append room and the loan on each
-spread. Compare old and new timings on the same source per class before
-retiring the old dispatch.
+spread. Compare the same program on the same machine for each class of operations. The cost ceiling is 1.10 times the reference time.
 
 | Other actions | Mojo action |
 | --- | --- |
 | CharCode, Code8, Code16, FromCode | Read the UInt32 scalar. Reject above 0x7f or 0xffff on narrowing. Reject surrogates and values above 0x10ffff on construction. |
 | Error, NativeError | Move the message into the ordinary error. For a native error preserve the original site and payload, calling the selected host conversion and exclusive claim once where required. |
+| Message | Borrow one Error and return its message as an owned String. No site input, claim or failure. |
 | ReplaceValue | Exchange the entire writable place with the consumed value and return the old one without ending it. The optional narrowed view applies only to the outgoing value. Keep the two sets of origins distinct. |
 
 Use ScalarUnit alone for dynamic char construction and scalar code reads.
 FromCode names its UInt32 input. The other three name their char input.
 Keep the call site on each checked conversion. A folded literal has no
 call. Text construction from a code still produces a string.
-ErrorAction names the result type. Select the ordinary report factory
-for Error at its instruction site and pass the consumed input and the
-original site to the corresponding constructor for each action. Keep the
-shared failure edges. Measure each change on identical input against the
-previous writer and its matching producer, with the 1.10 limit below.
+ErrorAction names the closed Error type on all three instructions. For a construction, attach the original site and follow the checked edges. See [part 4](04-functions.md#11-errors) for delivery.
 
-## Driver and external evidence
+## 3. Driver and external evidence
 
 Consume selection.driver by id. Start the selected zero-argument synchronous
 wrapper once for an application requiring it. Otherwise enter synchronous main
@@ -140,8 +129,7 @@ to pass the current executor. A driver id cannot distinguish the overloads. Rout
 claim for native failure conversion. Reject a missing required id. Pass the
 current executor exactly for a selected body or closed external needing it,
 including a zero-argument call. Preserve it through callbacks and returns.
-Only Executor.enter binds its owned synchronous callback to the receiver
-executor. Workers have their own executor. The package owns scheduling and
+The checked Receiver input binds its callback to the receiver executor. Workers have their own executor. The package owns scheduling and
 shutdown. Executor cleanup precedes thread cleanup at the true thread exit.
 Process roots stay live for detached readers. The platform projects the raw
 kind, numeric code or name from the retained native cause. The common package
@@ -153,7 +141,7 @@ condition. Required records an obligation without prose. Stated keeps either
 the minimum bound or the nonempty residual text. Never infer thread, failure,
 reentry or caller executor facts from a condition.
 
-## Closed selection and instruction dispatch
+## 4. Closed selection and instruction dispatch
 
 Use one selection for entry, ordinary calls, callback signatures and
 cleanup. Read needsExecutor on a body number, needsExecutorValue on the
@@ -180,70 +168,15 @@ explicitly on its right. std.atomic forwards both separately to cmpxchg.
 Preserve the failure load and the success update independently. The
 shared checker owns order admission.
 
-Keep previous provider code only for classes still awaiting a paired
-measurement within the 1.10 ceiling. These paths use the previous rows
-and their runtime loop. They cannot select an action for a MachineTarget
-or supply a second driver for a selected start.
+Read the closed MemoryOrder fields independently. Init takes neither. Load permits Relaxed, Acquire or SeqCst. Store permits Relaxed, Release or SeqCst. Read-modify-write admits all five. Only CompareExchange has a failure order, chosen from the load set. Strengthen the native operation if necessary, preserving both guarantees. No order appears as a runtime argument. Use an aligned boolean byte or signed or unsigned 8, 16, 32 or 64 bit word. Only integers admit FetchAdd. Do not mix plain and atomic reads, including for a single-threaded client.
 
-## Retirement when the shared producer switches
+Mojo 1.3 has no public scalar swap. For Exchange take a relaxed load, then use strong CompareExchange with the requested success order and relaxed failure. Retry with the observed bits on mismatch. Only the successful update takes effect. Check mismatch, all fifteen order pairs, wrapping at the smallest width, publication to another thread and refusal of a pointer word before writing a module.
 
-The names below are under `src` unless qualified. For mixed files only the
-listed special case leaves. Keep ordinary representation, release, device,
-pointer and foreign-call support.
+Inspect allows concurrent readers and excludes writers. Access excludes every competing loan. Both results are tied to the cell until last use. Exclusive uses the change receiver. A Block read or edit retains the live, aligned slot. Check zero stride, a live hole on each side of a slide, empty ranges, one-past bounds, overlapping moves in both directions and failing End. Check generated code for a single commit and a single detach, including on the exceptional route. A raw operation is limited to the carrier and range named by the checked instruction. The author proves slot state and exclusion throughout each loan. [Part 8A](08a-dependencies.md) governs native admission.
 
-| Old owner | Successor |
-| --- | --- |
-| `emit/operations/map.ts`, `runtime/collections/map.mojo` | Ordinary library table, iteration, hashing and release bodies. |
-| Built-in dispatch of `emit/operations/list.ts` | ListAction and SliceAction with the typed List and Span helpers. |
-| `emit/values/shared.ts`, `emit/types/cell.ts` | Ordinary library fields, loans and calls over Storage, Interior and Atomic. |
-| The weak-count continuation of `runtime/sharing/block.mojo`, `count.mojo`, `shared.mojo` | Library ownership counts and upgrade over Block and Word. |
-| `runtime/sharing/mutex.mojo`, `futex.mojo`, `unfair.mojo` | Library synchronization over platform lock and wait functions. |
-| `emit/values/unknown.ts`, `runtime/storage/unknown.mojo` | Ordinary library payloads and selected interop bindings. |
-| `runtime/text/position.mojo` | Library position and cursor bodies. |
-| `emit/values/pattern.ts`, `runtime/text/pattern.mojo`, `pattern_create.mojo`, `pattern_matches.mojo`, `pattern_search.mojo`, `pattern_steps.mojo`, `scripts/pattern-reader.mjs` | Constant data and ordinary pattern code. |
-| Text methods of `emit/values/text.ts`, `text-range.ts`, `runtime/text/text.mojo`, `unicode.mojo` | Library text bodies and selected native primitives. ScalarUnit retains scalar conversions. |
-| Checked arithmetic, index and formatting cases of `runtime/numbers/number.mojo`, `number_text.mojo` and numeric emission | Scalar instructions, library checks and conversions. |
-| Discovery in `selection/driver.ts`, `emit/types/driver.ts` and `emit/adapters/executor.ts`, `background.ts`, `subscription.ts`, `runtime.ts` | Selected ids and executor facts. Keep frame plumbing. |
-| `runtime/async/loop.mojo`, `events.mojo`, `epoll.mojo`, `kqueue.mojo`, `poller.mojo`, `pool.mojo` | Driver package and its selected native services. |
+## 5. Source and package declarations
 
-The cost ceiling is 1.10 times the current time for each moved class. SA
-fixtures establish no performance result.
-
-For a fresh job input, use the shared launch wrapper only when the job
-needs an executor. Pass the job unchanged otherwise. The child never
-inherits the parent's executor or ends thread slots between pool jobs.
-
-For a void pool submission, the native pool accepts ownership under its
-queue lock. It secures a worker before publishing the first job. On
-refusal, release the lock before dropping the unaccepted input. A live
-worker can still take the job if an additional worker cannot start.
-The shared driver owns delivery of results and its timer. Native executor
-storage contains only slots and their reverse publication order.
-
-## Target source and native traits
-
-Use the shared language names Clone, Copy, Send and Sync in the Tsonic
-sources of the writer and in the Tsonic input of examples. Use replace
-from lang:storage. The platform core binding exposes the same Copy as
-the compiler. A move needs no capability bound. These changes concern
-Tsonic name resolution only. Native declarations, native trait paths and
-the Mojo strings printed by the writer keep the names of their Mojo
-traits, including Movable, Copyable and ImplicitlyCopyable. A source
-compiled by a pinned seed uses the vocabulary of that seed.
-
-## Thread retirement
-
-The pthread registry owns closing admission and draining thread cells.
-Pair each cell with its consuming end. Keep the last failure while
-popping every cell, and clear the key before handing the result back.
-A dedicated job replaces its previous outcome on retirement failure
-before notifying join. The initial thread applies this same precedence
-before reporting. The native entry of a worker with no joiner and the
-pthread destructor of a foreign thread can report only the final outcome.
-
-## S6. Library ownership at the writer boundary
-
-The [shared S6 ledger](../../../../tsonic/spec/current/lld/details/shared-build.md#s6-ownership-of-the-former-library-handlers)
+The [shared S6 ledger](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/details/shared-build.md#s6-atomic-instructions-pure-data-and-packages)
 governs these subjects throughout the writer, including the layouts,
 loans, adapters, cleanup, runtime catalog and tests in earlier chapters.
 Resolve each package declaration through its ordinary selected identity.
@@ -263,30 +196,26 @@ No private library shape, optimization by library name, release step,
 runtime import, generated pattern reader or native test fixture may
 supply a second implementation. Package behavior belongs to package
 tests. Writer tests exercise retained instructions and ordinary source
-declarations. Runtime dependencies of tasks and sequences remain until
-the driver change. Application startup and the command have their own
-separate contract.
+declarations. Preserve ordinary returned loan coordinates, the SharedStep of a common union field and the control state of a finalizer.
 
-The completion record shared by a dedicated worker and its sole joiner
-is private task storage. Use a native ArcPointer to keep it alive until
-both rights end. Access the record under its existing lock. Publish
-the outcome after thread retirement and consume it once. Keep the
-thread registry and executor state needed by the task runtime. Remove
-the adapters that manufactured a Shared result for slot factories.
-The storage package now supplies the owner and its cleanup.
+Use Clone, Copy, Send and Sync in Tsonic. A move needs no trait. Mojo declarations and trait paths retain Movable, Copyable and ImplicitlyCopyable.
 
-Keep returned loan paths, common fields of a union and the pending
-exit of a finalizer. Their internal names refer to positions, shared
-fields and guards respectively. None implements a package type.
+## 6. Block operations awaiting core admission
 
-A pooled task and a dedicated thread each transfer one Outcome.
-Use one native Publication with an initially empty result and one
-lock. Only the worker publishes. Only its owner takes the result.
-Hold the lock through each test, write or take. A mutable pointer
-to the result stays inside that critical section. The pooled job and
-the loop table each own one ArcPointer. The job unlocks before it
-posts the ticket. An early poll returns empty and restores the claim.
-Only a dedicated thread needs a condition variable. Its joiner waits
-on the same lock and tests readiness again after each wake. The
-worker keeps its reference until it has signalled. Closing either
-side early leaves the other reference valid.
+**Admission is open.** These are the requirements for `src/runtime/storage/slots.mojo`. This list grants no permission. Keep the unchecked operations blocked in [the native inventory](08a-dependencies.md#safety-inventory) until core signs each required site. The raw author maintains the initialized set and excludes conflicting loans on every exit. The native boundary proves the representation and checks the ranges before computing addresses.
+
+| Lines | Native use | Required evidence |
+| --- | --- | --- |
+| 2, 12, 56 | typed allocator import and private untracked base and address result | The unique Block keeps the allocation live. No raw base escapes the implementation. Neither import nor representation admits any access by itself. |
+| 22 | `unsafe_dangling` | Typed, aligned sentinel only. No allocated bytes at zero capacity or zero stride. Count logical operations on zero-sized elements without reading, writing or freeing bytes at the sentinel. |
+| 28 | `unsafe_alloc` and `unsafe_origin_cast` | Nonzero count and stride, power-of-two alignment, aligned stride and product representable in native Int. Allocate T slots, retain the original allocator and confine the origin to this owner. |
+| 42 | `unsafe_free` | The author leaves no live elements or loans. Free exactly once for an actual allocation using its original base. |
+| 61 | `unsafe_offset` | The helper checks start ≤ capacity and count ≤ capacity − start first. Offset by elements inside the requested nonempty range with positive stride. |
+| 74 | `unsafe_write` | One aligned vacant slot under a change loan. Consume the input and commit once, with no intervening exit. |
+| 84 | `unsafe_mut_cast[False]` and `unsafe_origin_cast` | A live aligned slot with writers excluded. Weaken access to read and bind the result to this loan of the Block. |
+| 92 | `unsafe_origin_cast` | A live aligned slot with exclusive access. The result cannot extend the change loan of this Block. |
+| 102 | `unsafe_take_pointee` | One live slot under exclusive access. Leave it empty before invoking any end. No second take or implicit drop, including on failure. |
+| 118 | `unsafe_write_move_from` for Transfer | Distinct allocations, both ranges checked, source live and destination vacant throughout the requested length. Each moved source becomes a hole. |
+| 140 | `unsafe_write_move_from` for Slide | Both ranges checked in one Block. Skip empty and identical moves. Vacate overlapping destinations by direction. Only destination outside the source starts empty and only source outside the destination becomes empty. |
+
+No hook, failure or allocation can interrupt either range transfer. The optional live bitmap checks the raw author's obligations without replacing them. This inventory covers no other native storage, projection or generated expression.

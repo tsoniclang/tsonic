@@ -1,6 +1,6 @@
 # High-level design
 
-[Shared part 0](https://github.com/tsoniclang/tsonic/blob/checked-program/spec/current/lld/00-core-and-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/checked-program/spec/current/lld/24-native-targets.md) supplies target queries.
+[Shared part 0](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/program/checked-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/24-native-targets.md) supplies target queries.
 
 ## 1. Task
 
@@ -17,23 +17,23 @@ Mojo and Pixi build the emitted modules. The native libraries `globals-mojo` and
 | types | `Int32`, `String`, `List`, `Array`, `Span`, `Optional`, structs in place |
 | memory | values in place; Mojo frees a value after its last use; no collector |
 | scheduling | eager task entry, inline completed awaits, queued wakeups and immediate close on the owning thread |
-| threads | [Dedicated threads and pooled jobs](lld/05-tasks-and-threads.md#13-thread-jobs-and-background-owners) share one native start. Only pooled work depends on the caller's executor. Use Mojo atomics for shared ownership. |
+| threads | [Bounded inputs](lld/05-tasks-and-threads.md#14-bounded-library-calls) transfer one job. The supplied package controls worker creation. A fresh job never inherits the parent executor. |
 | errors | `raises` with a typed error |
 | calls | functions of Mojo with their conventions for reading, changing and owning |
 
 **Native callbacks.** The native package declares a trait for the signature it uses. Only the argument at a native call is wrapped in a struct with that trait. For incoming functions and interfaces use the selected outside dispatch case. Mojo checks calls and moves. [Part 4](lld/04-functions.md#6-function-values) defines the methods and [part 6](lld/06-libraries.md#8-native-files) defines the link.
 
-**Build host.** Node 26.13.1 on Linux x64 or macOS on Apple silicon builds the initial compiler. The [source checkouts](https://github.com/tsoniclang/tsonic-mojo/blob/f91e8c3756b46a9af58c46ecdcc1ee8b7260f6f2/README.md#requirements) supply the shared compiler, the JavaScript target and the Node library. The finished native command runs without Node.
+**Build host.** Node 26.13.1 on Linux x64 or macOS on Apple silicon builds the initial compiler. The [source checkouts](../../README.md#requirements) supply the shared compiler, the JavaScript target and the Node library. The finished native command runs without Node.
 
 **Version.** Mojo 1.3.0. It is pinned, and a newer version replaces it after all tests have passed with it. There is one version at a time and no code for older ones. Only names that the manual or the documentation of the library describes are used. The backend uses documented methods such as `__init__` and avoids private intrinsics such as `__mlir_op`.
 
-Unqualified part numbers refer to this target. P numbers refer to the recorded [measurements](https://github.com/tsoniclang/tsonic-mojo/blob/f91e8c3756b46a9af58c46ecdcc1ee8b7260f6f2/docs/design/measurements.md).
+Unqualified part numbers refer to this target. P numbers refer to the recorded [measurements](measurements.md).
 
 ## 2. From Program to the native program
 
-Read shared rows through the selection. A call refers to a particular instance, slot, value, external or built-in. A native signature can add an event loop or a storage parameter. It cannot change access or dispatch. [Output §3](lld/01-output.md#3-what-is-read-from-program) maps each input to its native reader. The [manifest](lld/07-command.md#5-manifest) records generated names.
+Read one closed selection. A call has the selected ordinary target or one [machine instruction](lld/10-machine.md). Only selected executor demand adds an executor loan. The [output plan](lld/01-output.md#3-what-is-read-from-program) and [manifest](lld/07-command.md#5-manifest) use the same identities.
 
-For `for (const x of xs) use(x)` take the Advance from `request(loop)` and emit the corresponding native while. For `s=s+part()` take the prefix links at Write. Use `canGive` at Replace or ordinary Copy and Join. See [part 4 §9](lld/04-functions.md#9-loops-over-values) and [part 2 §7](lld/02-values.md#7-text-and-positions).
+For `for (const x of xs) use(x)` take the Advance from `request(loop)` and emit the corresponding native while. For `s=s+part()` take the prefix links at Write. Use `canGive` at Replace or ordinary Copy and Join. See [part 4 §9](lld/04-functions.md#9-loops-over-values) and [part 2 §7](lld/02-values.md#7-text).
 
     Program + Selection → native bindings and layout → storage and names
             → Mojo tree → modules → mojo build
@@ -59,11 +59,11 @@ The [tests](lld/08-tests.md) are part 8.
 
 `/` needs no check for zero here, because `Program` says that it cannot fail. `quotient` is a function of the runtime, because `//` of Mojo rounds down.
 
-**Who proves consumption.** Shared proves access, transfers, obligations, destinations and the order of ends. Mojo checks ordinary typed moves. It cannot prove our timing or see inside raw storage. Preserve a visible end by generating a last use at that action. For `const w=x.weak(); return w.upgrade()!==null` compute `var ok=upgradeweak(w)` before `endvalue(x^)`. A destructor after making w would change the answer.
+**Consumption.** Shared supplies transfers, obligations, destinations and order of ends. Mojo checks typed moves. Preserve every observable end by emitting the last use at its action. In `let w=x.weak(); return w.upgrade()!==null` evaluate the ordinary upgrade before ending x.
 
-Start with ordinary variables. Use [manual storage](lld/03-loans-and-releases.md#7-releases) for holes, invisible dependencies and control joins Mojo cannot track. A cell holds bytes. The prescribed action controls the end.
+Use native variables for whole values. [Conditional storage](lld/03-loans-and-releases.md#7-releases) represents holes, dependent loans and joins that require an explicit state.
 
-Use ordered accesses and the projected answer for each departure. Keep the two supplied guards for independent moves. Store pending transfers and supporting addresses across waits. No second flow analysis.
+Use the projected answer at each departure. Retain owners and evaluated coordinates across suspension. A library class has ordinary fields, methods and cleanup. Its spelling grants no representation or effect.
 
 **Size of cleanup code.** Preserve the checked order and the last failure. Keep a fixed run or independent conditional ends linear in the number of owners per exit. Share repeated suffixes of the action graph. A partial object can also need tests of acquisition order. Use native joins for shared Select tails. Keep each emitted field end once per distinct behavior. Measure comparisons separately from the code for ends. Never expand a graph into paths or nest its tail inside a Mojo `finally`.
 
@@ -73,7 +73,7 @@ Trace every change of owner through all writers. For `x = fresh()` shared decide
 
 ## 3. Native forms
 
-[Lowering](lowering.md) governs the native forms and the complete set of permitted unchecked boundaries. Use the native operation when it preserves the checked observations. For iteration read [Advance](lld/04-functions.md#9-loops-over-values) directly. For growing assignments read [prefix(write)](lld/02-values.md#6-lists-and-slices). A loan stays tied to its backing.
+[Coverage](coverage.md) links each native choice to its owner. Preserve the checked observations with ordinary Mojo forms. Use the published [traversal](lld/04-functions.md#9-loops-over-values) and [prefix](lld/02-values.md#6-lists-and-slices) answers.
 
 | Subject | Form | Reason | Part |
 | --- | --- | --- | --- |
@@ -84,15 +84,15 @@ Trace every change of owner through all writers. For `x = fresh()` shared decide
 | the release of a type that can contain itself | a loop with a list of pending work, never nested calls | The work list avoids growing the native stack with the depth of the tree. P19 measures the cost per node and compares the order and last error. | [3](lld/03-loans-and-releases.md#9-deep-structures) |
 | an input lent by address | `x: T`, `ref` for a fixed address, or `mut x: T` | native | [3](lld/03-loans-and-releases.md#3-which-form-a-loan-gets) |
 | a loan for reading of a number or truth value | the value | nobody can change the place meanwhile, and a number has no address that a program can see | [3](lld/03-loans-and-releases.md#3-which-form-a-loan-gets) |
-| a loan for reading of a function or an interface value | typed receiver or selected typed environment | the chosen implementation must see the actual owner | [Lowering](lowering.md) |
+| a loan for reading of a function or an interface value | typed receiver or selected typed environment | the chosen implementation must see the actual owner | [4](lld/04-functions.md) |
 | a loan for reading of a union | the value for scalar arms, otherwise an optional or tagged loan of the selected arm | A loan of `A` becomes one of `A \| B` without a copy, so the object keeps its address (P26). | [3](lld/03-loans-and-releases.md#4-loans-that-can-be-missing) |
-| a stored loan | checked origin or saved projection | preserve the supporting owner, access and interval | [Lowering](lowering.md) |
+| a stored loan | checked origin or saved projection | preserve the supporting owner, access and interval | [3](lld/03-loans-and-releases.md) |
 | one value type together with `null` | `Optional` | native | [2](lld/02-values.md#4-absence-and-unions) |
 | errors | `raises Failure` | a typed error of Mojo | [4](lld/04-functions.md#11-errors) |
 | `await` of a task that has ended | the body goes on at once | native, and faster than a queue (P17) | [5](lld/05-tasks-and-threads.md#4-await) |
 | frames | Fixed caller storage with containment, independent block otherwise | stable addresses through close | [5](lld/05-tasks-and-threads.md#2-the-frame) |
-| constants made of numbers, and patterns | `comptime` values in static memory | native | [2](lld/02-values.md#11-constants) |
-| constants with texts or lists | made once, kept by the loop of the thread | Mojo puts only values without a pointer into static memory (P28) | [2](lld/02-values.md#11-constants) |
+| constants made of numbers | `comptime` values in static memory | native | [2](lld/02-values.md#11-constants) |
+| constants with texts or lists | typed constant storage with its declared lifetime | Mojo puts only values without a pointer into static memory (P28) | [2](lld/02-values.md#11-constants) |
 | the runtime | source that is copied | a compiled package works only with one version of Mojo | [1](lld/01-output.md#7-runtime) |
 
 **Forms of our own**
@@ -101,19 +101,15 @@ Trace every change of owner through all writers. For `x = fresh()` shared decide
 | --- | --- | --- |
 | `Failure` | `Error` | It preserves message and source location through cleanup. P10 compares the cost of raising both types. |
 | numeric text | `String(x)` | Use shared Results through the digit routines of part 2 §7 (P4). |
-| trim and case mapping | native methods | P4 differs from shared part 0, Language faults. |
 | division, conversion and remainder | unchecked native operators | P4 differs from shared part 0, Scalar operations. |
-| `OrderedMap` | `Dict` | Keep the insertion cursor and both projections valid through finalizers. |
 | move-only or borrowed union | untyped storage | Fields retain ownership and origins through each projection. |
 | recursive storage | inline payload | Break infinite layout with typed indirection. |
-| fallible last end | plain reference count alone | A unique final claimant must report an error. |
 | function and interface values | closures and traits of Mojo | A closure has a type of its own, so two cannot be stored in one field. A trait has no value that hides its type. |
-| tasks, sequences, the loop | coroutines of Mojo | A task must release its inputs even if nobody awaits it. Mojo 1.3.0 offers no such close for an unawaited coroutine and fails to compile some nested awaits (P34). The loop of each thread owns delivery. |
-| pattern engine | none in the native library | Use the common reader and the matcher of part 4 §13 for shared part 0, Language faults. |
+| tasks and sequences | native coroutines | A frame preserves close even without a first request. Use the selected driver for delivery. |
 
 ### When to use Mojo's native async
 
-Use one frame implementation today. For `await f()` record the point and the request before giving up control. On close, drive the checked close path to completion and report its last failure. A platform coroutine is a simpler replacement only if it also preserves eager start, no first generator step before demand, every delivery, reentry, early close before a first request, release order and close failure. Test the [nested and unawaited probes](https://github.com/tsoniclang/tsonic-mojo/blob/f91e8c3756b46a9af58c46ecdcc1ee8b7260f6f2/docs/design/measurements.md) (P34) on each toolchain change at `-O0` and `-O3`. Compare latency, allocation and code size. Change the implementation as a whole only after equivalence and cost review.
+Use one frame implementation today. For `await f()` record the point and the request before giving up control. On close, drive the checked close path to completion and report its last failure. A platform coroutine is a simpler replacement only if it also preserves eager start, no first generator step before demand, every delivery, reentry, early close before a first request, release order and close failure. Test the [nested and unawaited probes](measurements.md) (P34) on each toolchain change at `-O0` and `-O3`. Compare latency, allocation and code size. Change the implementation as a whole only after equivalence and cost review.
 
 The affected code is `selection/frames`, `emit/types/{activation,frames,sequence}`, `emit/control/{suspend,resume,finalizer}`, `emit/slots/{field,home,point}`, `emit/frame`, `project/start` and `runtime/async`. The shared compiler gives suspension points, live places, background transfers and call identities. It has no Mojo frame layout.
 
@@ -121,7 +117,7 @@ For `send()` in Background register the handle. For `const t=send()` follow the 
 
 ## 4. What the platform does not give
 
-A native boundary must uphold the contract of its declaration. [Lowering §1](lowering.md#1-choice-of-representation) restricts which operations can leave native checking. No other rule extends this permission.
+A native boundary must uphold its declaration. [Part 8A](lld/08a-dependencies.md) limits and inventories unchecked operations.
 
 These differences are not reported by Mojo. Each has one owner here and tests of its own.
 
@@ -129,14 +125,14 @@ These differences are not reported by Mojo. Each has one owner here and tests of
 | --- | --- | --- |
 | A late read in `a + bump(a)` can see the new a (P3). | Name the prepared value at its operation. | `emit/frame/source` |
 | A product and a sum may fuse (P5). | Permit native default fusion and platform floating power under shared part 0, Where targets may differ. Disable reassociation. | `emit/values/number` |
-| A move can invalidate a projected address. | Retain the support and the complete saved position across suspension. | [Lowering](lowering.md) |
+| A move can invalidate a projected address. | Retain the support and the complete saved position across suspension. | [3](lld/03-loans-and-releases.md) |
 | **Small types are passed by value**, also where a pointer to the input is returned (P18). | A loan of a number is its value, and one of a union is a value too. An input that must preserve its address uses `ref`. | `layout/loan`, `emit/types/typing` |
-| **`store` of an `Atomic` asks for access for change**, which the language does not (P29). | one function of the runtime, only for `Atomic` and `Mutex` | `runtime/storage/place` |
+| Atomic change through a read receiver requires interior storage (P29). | Preserve alignment and exclude plain accesses to a published Word. | [10](lld/10-machine.md) |
 | **A Mojo closure can outlive a loan captured through a wildcard** (P25). | Pass a wrapper with the declared access. Its trait defines invocation and release. | `emit/adapters/foreign`, `emit/types/dispatch` |
 | **Division rounds down**, `%` follows it, and a float that does not fit gives an arbitrary integer (P4). | functions in the runtime, checks in place | `emit/values/number` |
-| **Checks of containers go away** with the option `ASSERT=none` of the user (P20). | the checks of the language are our own | `emit/operations/list`, `emit/operations/map` |
+| **Checks of containers go away** with the option `ASSERT=none` of the user (P20). | the checks of the language are our own | `emit/operations/list` |
 | **Two search paths may provide the same package.** Mojo takes the first (P16). | Resolve each module once in the application's Pixi environment. | `command/describe`, `libraries/find` |
-| **There are no variables outside of functions.** | the loop is a hidden input, and constants are `comptime` or kept by the loop | `emit/operations/call`, `emit/values/constant` |
+| Mojo has no variables at module scope. | Use typed constant accessors and the selected caller executor only where demanded. | `emit/values/constant`, `layout/executor` |
 
 ## 5. Limits and refusals
 
@@ -162,14 +158,14 @@ A refusal has a code, a message and, where a source caused it, a site. The comma
 | a library function does not say whether it is safe | the program acknowledges the call, except for written rules and our list ([part 6](lld/06-libraries.md#6-facts)) |
 | four shared libraries of Mojo are needed to run a program | they come with the package `mojo` |
 
-The packaged commands support Linux x64 with glibc 2.38 or later and macOS on Apple silicon. The Mojo runtime uses system calls available on macOS 11.0. Node 26.13.1 for the launcher and bootstrap requires macOS 13.5. Mojo selects the native loop and lock at compile time. Check both systems on each release.
+The packaged commands support Linux x64 with glibc 2.38 or later and macOS on Apple silicon. The Mojo runtime uses system calls available on macOS 11.0. Node 26.13.1 for the launcher and bootstrap requires macOS 13.5. Check both systems on each release.
 
 ## 6. State
 
-Native validation remains due. Provider coverage belongs to [node:](https://github.com/tsoniclang/node-mojo) and [js:](https://github.com/tsoniclang/globals-mojo).
+Use [coverage](coverage.md) for responsibilities. Native validation belongs to the corresponding program, package and target checks.
 
 ## 7. Target access
 
-Mojo chooses same-thread eager entry, inline completion for an already answered task and queued wakes otherwise. It runs main and drains background work until the first unaccepted failure. Then it closes a waiting main and all remaining tasks. It closes tasks and producers immediately on the owning thread. A failed iterator close supersedes the escaping body error. Use [part 5](lld/05-tasks-and-threads.md) for races and shutdown. Foreign errors enter as scalar text with their original message. Typed task and callable values retain their identities.
+Enter synchronous main or the selected launch wrapper once. The package owns scheduling and shutdown. The writer retains eager entry, inline completed awaits, revocation, typed transfer and immediate close on the owning thread. A failed close supersedes an escaping error. See [part 5](lld/05-tasks-and-threads.md).
 
 Use [part 1](lld/01-output.md) for sites. Locate link failures at first selected use and public field mismatches at the declaration. Preserve module and UTF-16 position. [Device execution](lld/09-kernels.md) requires a compatible Linux host. Mac supports CPU code only.

@@ -1,6 +1,6 @@
 # 4. Functions
 
-[Shared part 0](https://github.com/tsoniclang/tsonic/blob/checked-program/spec/current/lld/00-core-and-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/checked-program/spec/current/lld/24-native-targets.md) supplies target queries.
+[Shared part 0](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/program/checked-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/24-native-targets.md) supplies target queries.
 
 How a verified body becomes a function of Mojo: `src/emit` without the bodies that wait, which are in [part 5](05-tasks-and-threads.md). Loans and releases are in [part 3](03-loans-and-releases.md).
 
@@ -27,44 +27,43 @@ How a verified body becomes a function of Mojo: `src/emit` without the bodies th
 | `emit/control/control`, `emit/control/jump` | branches, loops and jumps to enclosing loops | releases |
 | `emit/operations/parts` | `Unpack`, `UnpackList`, `Split` | |
 | `layout/raising` | Mojo signatures and `try` sites from the selected effects and routes | the language effect of a call or release |
-| `emit/values/pattern`, `runtime/text/pattern`, `pattern_matches`, `pattern_steps`, `pattern_search` | patterns | the grammar of a pattern |
+| `emit/operations/machine`, `emit/operations/word` | [machine instructions](10-machine.md#2-actions) | ordinary package code |
 | `emit/module`, `emit/frame/link` | what a module contains and imports | names, which the printer chooses |
 
-`build`, `array`, `constant`, `union`, `list`, `map`, `text`, `shared`, `unknown` and `struct` are in [part 2](02-values.md#1-files), `transfer`, `place`, `release` and `flags` in [part 3](03-loans-and-releases.md#1-files), the files for bodies that wait in [part 5](05-tasks-and-threads.md#1-files), `library` in [part 6](06-libraries.md#1-files).
+See [part 2](02-values.md) for construction, arrays, constants, unions, lists, text and structs.
 
 ## 2. Operations
 
 Array literals use the closed result type. A typed variable supplies it even for a discarded result.
 
-Cover all 36 operation tags of shared part 0, Operations. Apply `reached` before emitting anything, including imports. Use `completes` for ordinary continuations.
+Cover each operation tag of shared part 0, Operations. Apply `reached` before emitting anything, including imports. Use `completes` for ordinary continuations.
 
 | Operation | Output | File | Section |
 | --- | --- | --- | --- |
 | `Move` | `x^`, `x` for a plain value, or `takefrom(place)` | transfer | [3.6](03-loans-and-releases.md#6-moves-stores-and-exchange) |
-| `Copy` | `x` if the bits are enough, else the copy of the type | transfer | [2.10](02-values.md#10-copies) |
+| `Copy` | duplicate the permitted representation, preserving read origins | transfer | [2.10](02-values.md#10-copies) |
 | `Borrow` | the place, a native reference, a view or a value, or the loan of a union | transfer | [3.3](03-loans-and-releases.md#3-which-form-a-loan-gets) |
 | `Write` | assignment or a fill, after any required release | transfer | [3.6](03-loans-and-releases.md#6-moves-stores-and-exchange) |
 | `Pin`, `Unpin` | no runtime operation. Hold the checked address dependencies across intervening reads, calls and failures. In `a[i]+=f()` evaluate the index once and preserve the granted destination until the write | transfer | 4 |
-| `Arithmetic`, `Unary` | the operator, or a function of the runtime | number | 12 |
-| `Compare` | the operator; object addresses or `is` for native identity; for positions a function that can fail | compute | 12 |
+| `Arithmetic`, `Unary` | native operator or width-specific helper. Unary reads once and always proceeds. | number | 12 |
+| `Compare` | compare in the supplied domain, retaining native identity where required | number | 12 |
 | `Not` | `not x` | compute | |
 | `Convert` | `T(x)` or a checked runtime conversion | number | 12 |
 | `Bound` | unsigned Below uses `i < n`, Through uses `i <= n`. Bind both once. Check when fails and (test, evaluation or unacknowledged). Keep the failed route even when omitted. | list | 11 |
-| `Find` | one search for the entry. `fails` requires a hit. `misses` allows the caller to test for a miss before lending the value | map | [2.8](02-values.md#8-maps-and-sets), [3.4](03-loans-and-releases.md#4-loans-that-can-be-missing) |
 | `Test` | `x is not None`, or a comparison of the tag | union | [2.4](02-values.md#4-absence-and-unions) |
 | `Begin`, `Complete` | field assembly and change of state. Use the shared receiver. Constructor delivery follows part 0, Construction. | build | [2.3](02-values.md#3-classes-and-records) |
 | `ArrayBuild`, `ArrayFill` | a list in brackets, or `Array[T, N]()` | array | [2.5](02-values.md#5-fixed-arrays) |
 | `Unpack`, `UnpackList`, `Split` | the parts into their slots | parts | 10 |
 | `ClosureBuild` | an environment and a function value | closure | 6 |
 | `InterfaceBuild` | a delivery number, an object pointer and any slice count | view | 7 |
-| `Widen` | nothing if the form is the same. Else for a value the wider struct with the same tag, and for a loan the arm or its words with the tag. | union | [2.4](02-values.md#4-absence-and-unions), [3.4](03-loans-and-releases.md#4-loans-that-can-be-missing) |
-| `Join` | a join or a checked in-place suffix append | text | [2.7](02-values.md#7-text-and-positions) |
+| `Widen` | nothing if the form is the same. Else for a value the wider struct with the same tag, and for a loan the arm or its typed loan with the tag. | union | [2.4](02-values.md#4-absence-and-unions), [3.4](03-loans-and-releases.md#4-loans-that-can-be-missing) |
+| `Join` | a join or a checked in-place suffix append | text | [2.7](02-values.md#7-text) |
 | `Call` of a function of the program | `f(a, b)`; the receiver is the first input | call | 5 |
-| `Call` of a function value | `f.call(loop, a)` when a loop is needed, or the known function | closure | 6 |
-| `Call` through an interface | `x.call_0(loop, a)` for method zero with a loop | view | 7 |
+| `Call` of a function value | direct supplier or `f.call(executor, a)` when required | closure | 6 |
+| `Call` through an interface | selected requirement with its receiver and any executor | view | 7 |
 | `Call` of an external function | the link with its conversions | library | [6.7](06-libraries.md#7-links-and-calls) |
-| `Call` with BuiltInTarget | dispatch by operation and type | call | 5 |
-| `Background` | `background(task^.leave(), loop)` | suspend | [part 5](05-tasks-and-threads.md) |
+| `Call` with MachineTarget | [dispatch by typed operation](10-machine.md#2-actions) | machine | 5 |
+| `Background` | hand off the task at the marked operation | suspend | [part 5](05-tasks-and-threads.md) |
 | `Start`, `Await`, `Yield` | frame point | suspend, resume | [part 5](05-tasks-and-threads.md) |
 | `Advance` | native request. Only waiting Produce has a frame point here | control, suspend | 9 |
 | `Scope` | nothing; its slots are declared inside | control | 8 |
@@ -82,7 +81,7 @@ optional case, start the tag comparison with the first selected arm.
 ## 3. Instances
 
 - Emit a function for each selected instance, or an initializer for a constructor. A closure with captures takes its environment first. Use only the freshly verified closed body. A folded arm can leave a block empty. Read its Empty start. Never reuse generic operation positions or template effects. In `try { const x=make<T>() } catch { recover() }` the instantiated end of x alone can select `except failure: recover()`.
-- A generated function is an instance. Use its supplied origin for diagnostics.
+- Ask `key.made()` before reading a declaration. A made copy body has only the closed owner key, without a declaration, quotes or type arguments. Name it from that type. Use the published module of the class or the first requesting module of a record or union and the first request site in program order. Emit the checked instance once even for multiple call sites and Resize. Keep its ordinary callees, failure and cleanup.
 - A slot can be without a name. Then the binding has none either, and the printer makes one.
 - An arrow with fewer inputs than its type has all inputs in core. The ones that are left out are declared without a name of the program.
 
@@ -144,87 +143,174 @@ else:
 - Source inputs keep the order of `Call.inputs`. The receiver is at position 0. Only an origin counts it separately.
 - A result that is a loan has the form of [part 3](03-loans-and-releases.md#3-which-form-a-loan-gets): a `Pointer` with the access that the signature states, the loan of a union, a view, or the value of a number.
 - Prepare disjoint projected addresses from the granted supports before using `mut`. Never lend a whole base instead of its two disjoint parts.
-- Use the loop answer from part 1 §3. Pass the loop after any environment or constructor selector and before source inputs.
+- Use the selected executor loan after the environment or constructor selector and before source inputs, including a call with no source arguments. See [part 10 §4](10-machine.md#4-closed-selection-and-instruction-dispatch).
 - Follow an inline marker when supported. Part 5 §7 covers generator helpers.
 - Prepare all inputs by G1–G7 in part 3, including the receiver. For `fn(row[i],row[j])` evaluate the indices and checks in order, then pass the separately prepared places. A known closure, interface entry or native wrapper must use that same preparation. Keep the prepared function value live through inputs and the call. Never take its environment to invoke it. A known target may omit only the dispatch.
 
-InstanceId calls the emitted routine. SlotTarget indexes the first input's delivery. ValueTarget reads its callee slot or constant without taking it. A known instance, closure or external calls the routine, environment entry or provider directly. A direct call without an environment needs no descriptor read. Keep any evaluation and cleanup of its producer at the supplied cuts. Null uses dispatch. ExternalId uses part 6. BuiltInTarget dispatches once below. The 84 cases execute the corresponding rows of shared part 0, Steps of built-in calls and Results. Preserve all failure and transfer cuts.
+Read `selection.index.target(body, operation, call)` at every reached call. An instance names its one routine. A slot selects the delivery of the first input. A function value uses the supplied target or the stored callable. An external keeps its checked identity, native ABI and conversions. The [machine action](10-machine.md#2-actions) consumes the same prepared inputs. Imported receivers and order overloads are resolved before emission.
 
-| Operation | Mojo implementation |
-| --- | --- |
-| `builtShared`, `builtAtomic`, `builtMutex` | shared block, atomic cell or lock constructor |
-| `builtError`, `builtErrorText` | Failure construction or text read (§11) |
-| `builtWeaken`, `builtUpgrade`, `builtLoad`, `builtStore`, `builtLock` | weak reference, optional strong claim, atomic load or store, or checked acquisition |
-| `builtCount`, `builtAdd`, `builtInsert`, `builtAppend`, `builtAppendOwned` | count, list insertion or copied or consuming extension (part 2 §6) |
-| `builtPop`, `builtRemove`, `builtExchange` | take last, take indexed or swap in native storage |
-| `builtClear`, `builtReserve`, `builtResize` | clear, reserve or resize. Use Shorten and EndRemaining for detached parts |
-| `builtPart`, `builtPartToChange` | construct read or mutable Span |
-| `builtMap`, `builtSet`, `builtGet`, `builtPut`, `builtReplace`, `builtTake`, `builtInclude`, `builtExclude`, `builtFound` | map and set operations of part 2 §8. Found reads the saved Entry. Put keeps its held replacement through EndRemaining |
-| `builtJoin`, `builtIsEmpty`, `builtByteCount`, `builtCharacterCount`, `builtCompare`, `builtContains`, `builtStartsWith`, `builtEndsWith`, `builtSplit`, `builtReplaceAll`, `builtTrim`, `builtUpper`, `builtLower`, `builtToBytes` | String operations, UTF-8 helpers and Unicode tables (part 2 §7) |
-| `builtStart`, `builtEnd`, `builtFind`, `builtFindLast`, `builtSlice`, `builtOffset16`, `builtAt16`, `builtAfter`, `builtNext`, `builtPrevious`, `builtCode` | position operations on the retained text with byte offsets |
-| `builtParse`, `builtFromCode`, `builtFromBytes` | numeric reader (part 2 §7), scalar or UTF-8 decoder |
-| `builtRegExp`, `builtTest`, `builtMatch`, `builtMatches`, `builtSwap`, `builtSwapAll`, `builtRewrite`, `builtRewriteAll`, `builtDivide` | pattern reader, search and replacement (§13) |
-| `builtMatchText`, `builtMatchStart`, `builtMatchEnd`, `builtGroup`, `builtGroupStart`, `builtGroupEnd`, `builtNamed`, `builtNamedStart`, `builtNamedEnd` | match register access by number or name (§13) |
-| `builtUnknown`, `builtAsText`, `builtAsTruth`, `builtAsNumber`, `builtIsAbsent` | box and projections (part 6) |
-| `builtReplaceValue` | exchangeplace (part 3 §6) |
+Define a direct synchronous receiver method in the object's own struct. Bind the first input to `self` with the original access, then pass the other inputs in order. Keep the source name in that scope. Exclude published functions, specializations, callbacks, hooks and receiver types whose native declaration belongs elsewhere. Do not emit a second forwarding function.
+
+### Two changes in a call
+
+Pass one mutable collection and two saved indices for two directly borrowed mutable elements of the same list or fixed array. Shared access checking refuses overlapping loans, including two arbitrary dynamic indices without proof. Require two different constant indices in this form. No movement is necessary. Do not turn a declared unchecked subscript into a checked access. The indirect call and a loan returned through a result have their own rules.
+
+Select the form from the two temporary borrows in the verified body. Use the shared producers and steps, including a leading dereference of a borrowed collection. Preserve the two checks and their failure routes in input order. Keep each index where the source computed it. Neither temporary needs an address. At the call supply the owner once before the first index. The indices take the positions of the original element parameters. Preserve other inputs, including the loop if present.
+
+In the owning module, write one form for the target, the two argument positions and the collection type. Bind its two original inputs to native subscripts of the mutable parameter. Use the same body writer, outcomes, release plan and calling module import rules. A second ordinary use or public entry keeps its ordinary declaration. A private free function reached only through that pair needs no ordinary copy. Do not duplicate an exported symbol on a specialized declaration. Verify in-place updates in both index orders, a failure before the call, a failure inside it, an ordinary use beside a pair and a second module.
+
+Apply the direct rule to the ordinary synchronous method too. Keep the receiver and pass the collection once with the two checked positions. Exclude receiver aliases and preserve the normal entry for any ordinary call.
+
+### Indirect calls
+
+At an indirect call apply the direct call's two checked, distinct constant
+subscripts to a single direct, exclusive list root. Require exactly
+these two mutable inputs and an ordinary synchronous scalar or void
+result by value. The arguments must be temporary loans used only
+at this call. Accept a local owner or a mutable list parameter
+with no other loan of that root in the body. Exclude a retained
+address or a pin of an element. A pin of the collection during
+index evaluation does not move any element. Use the verified
+producers, access modes and uses. Never infer that a third element
+is free to move from the difference of the first two indices.
+
+Keep the function value, original bounds and argument order. At
+the call, save both indices and the last index. Exchange the second
+element with the last and pop it into a local. If the first index
+was last, the first element now occupies the second index. Pass the
+list element there or at its unchanged position, and the local,
+to the original function value. No reference to either moved
+element may survive the exchange. Keep the selected executor argument
+and ordinary failure channel.
+
+In one finally block append the changed local and undo the
+exchange. Pop keeps capacity, so append cannot allocate. Restore
+the list before exposing the result or the failure to the caller.
+Do not copy the elements or shorten the list during input checks.
+Check each order, neither index last, a mutation followed by a
+throw, a failed second bound and a returned value. A live loan
+of element two at a call with zero and one in a three-element
+list excludes this form even when the two arguments are disjoint.
+
+* **8 and 23.** Use only proved distinct element positions. A constant
+  stored in a temporary is usable through its unique initialization
+  as well as directly. Preserve the original evaluation and the
+  shared joint activation requirement. Neither two distinct variable
+  names nor two active loans permit moving a third element. Keep the
+  indirect rule above.
 
 ## 6. Function values
 
-[Fixed functions](../lowering.md#4-fixed-functions-4) need no binding, descriptor construction, disposal or declaration when the only uses are direct calls and vacuous ends. Keep any effects of evaluation and projected flag changes. An unknown supplier keeps the full obligation.
+Part 0 publishes the called body and the supplier at an end. A direct call with no environment needs only its routine. The variable plan already excludes those callee reads and ends. After all other reads are known it may omit the empty build and its initial installation together. Require an empty capture list, one direct producer to installation edge, an unused whole local and no displaced value. A bare unread construction needs no installation. Run all edge actions in either case. Never erase argument work, a replacement end, the filling of a returned value or construction of a real environment.
 
-A closed example without outside suppliers uses a dispatch number and an environment pointer. The example number is private.
+A function type needed only for checking a direct call has no physical descriptor. The module linker records first use of each callable type while it assigns native bindings. Root the common declarations at actual uses in program and frame modules, exported aliases, native suppliers, public types, other stored types and end steps. Writing a descriptor can require another one through its signature. Follow those uses once per type, including cycles. Numbering of indirect calls and selected routines is unchanged. Omit an empty common module. No test of printed text participates in selection.
 
-    struct Function_3[origin_r: ImmOrigin](Movable, TrivialRegisterPassable):
-        var code: UInt32
-        var object: Pointer[NoneType, Self.origin_r]      # the environment
+Output checks distinguish a local direct call from a function that leaves the body. A producer passed to unknown code must still supply its full value.
 
-        def call(self, n: Int32) raises Failure -> Int32:
-            if self.code == 0:
-                return total_closure(known[Captures[Read]](self.object), n)
-            return plus(n)
+### Alternatives without captures
 
-- **Why a number.** Mojo 1.3.0 refuses a function whose address is needed to instantiate that function. A recursive function that makes a closure around a call of itself can create such a cycle. Direct calls in a cycle are allowed. [P31](https://github.com/tsoniclang/tsonic-mojo/blob/f91e8c3756b46a9af58c46ecdcc1ee8b7260f6f2/docs/design/measurements.md) compares five numbered alternatives with calls through an address.
-- Number selected alternatives. Use part 1 §3 for the loop and the checked effects for failure. A known supplier permits direct invocation.
-- Read copies the descriptor bits. Change points to the variable. Only the owner ends the environment.
+A function value with only local suppliers and no captures stores
+only its existing dispatch number. A function declaration, an
+imported routine taken as a constant and a capture-free arrow all
+qualify. A direct call still follows the direct rule. Do not allocate a place,
+supply a placeholder address or introduce an origin for the tag.
+A value copied or moved into a list or another record has the same
+representation. No separate lifetime or generation exists for a
+number carried in the value itself.
+
+Compute the need for an environment with the other closure storage
+facts. Count every selected creation with captures, even when the
+environment stays local. Use the shared outside answers for incoming
+function values. If either kind can supply the type, preserve room
+for the environment for every alternative of that type. An
+interface uses its receiver layout, independently of this rule.
+Spread origin requirements from the actual fields, including the
+fields of containing types. Use the same answer at declaration,
+construction and call. Do not change release duties.
+
+Check a returned function, a choice between local suppliers through
+a record, and a function type with both a captured and an empty
+alternative. Inspect the generated types and run the chosen calls.
+- **Why a number.** Mojo 1.3.0 refuses a function whose address is needed to instantiate that function. A recursive function that makes a closure around a call of itself can create such a cycle. Direct calls in a cycle are allowed. [P31](../measurements.md) compares five numbered alternatives with calls through an address.
+- Number selected alternatives. Use part 1 §3 for executor demand and the checked effects for failure. A known supplier permits direct invocation.
+- Lend the selected environment by its typed origin. A change loan addresses the variable. Only the owner ends the environment.
 - **Storage.** With `inside` use one stable caller slot per build, in the frame across waits. Otherwise use an independent block. Give local and independent storage distinct dispatch numbers, even for one delivery. Transfer prepared captures in order. Never reread `Capture.source`. Empty environments need no allocation.
-- **Incoming values.** When `Selection.outside.gives(type)` holds, reserve code `0xffff_ffff` for an incoming supplier, even with no local cases. Test local numbers before this case. The descriptor points to `Native_<descriptor>` in the same module. Its fields are a context of the descriptor's erased pointer type, one thin address per call (`call` or `call_N`) and one for `release`. Each takes context first, then the exact method inputs including any loop. Keep the method result, access and failure channel. A mismatched required binding gives MOJO_LINK at first use.
-- Lend a stable record with `objectof`. Transfer an owned one with `newobject`. Read its entry with `known`. On an owned end, including a release step, use `takeobject` to remove the record before invoking its consumer. A consuming receiver transfers its context the same way to the selected method. No second end on failure. Test an external increment and an interface method, alone and beside a local supplier, including call and end failures.
+- Use Outside.gives on the closed type to admit an incoming supplier. Give it a typed receiver, a call entry and one consuming end. Preserve the source signature, results, failure and executor answers for each entry.
+- Lend the existing typed record or transfer its owner. Keep the capture address stable through its last access. Use the tag to select the matching field before a read, call or consuming end.
 - Dispatch end once at the checked action, even without invocation. For `move(()=>f(a,b))` end b then a, including on error. Free only a separate block.
 - Store each capture by position as `capture_N`, including loans. The routine beside its environment takes that pointer first. Omit both for an empty environment.
-- A function value that is stored in a field, a list or a map is the same two fields.
+- A callable has the same closed representation when stored in an aggregate or passed as an argument.
 
 The same descriptor covers all suppliers of one closed signature. Use `Outside.crosses` for boundary representation. Only `gives` introduces a native supplier.
 
 **Function inputs of native files (P33).** A call to such a file constructs `Edge_3(f)` at the argument. Emit one struct per combination of the function type, native trait and ownership. Its only field holds the ordinary function representation. The module of function types imports the trait, which depends on the runtime and native declarations alone. The function type itself has no native traits and never changes when a use is added. A loan wraps the same two fields for reading for the duration of the call. The native function cannot consume the borrowed argument, including when the callback changes its captures.
 
-- `invoke(self, mut loop: Loop, …) raises Failure` takes the declared inputs after the loop. It loads the address of the ordinary `call` method and invokes it with exactly the inputs that method takes, including the loop only when required. A failure leaves through the same typed error. There is no change to calls made by the program itself.
-- `end(deinit self, mut loop: Loop) raises Failure` consumes the function. With a planned release it calls that release once with its ordinary arguments. The wrapper for an owner is `not Deinitable`, so native code must end it or transfer it on every exit. With no planned release the method needs no operation.
-- **Recursive registration (P31).** A library may take the address of its own generic handler. Instantiating the handler reaches `invoke` or `end`, which can enter user code and register a handler of the very same type. Mojo can then require the address before it has finished instantiating that function. Break this cycle at the native boundary for every callback. Store the typed call address once per function type, plus the address of its release if an owner needs one, in one table per loop. The wrapper reads the corresponding address before passing the loop to it. The function itself still uses a number for ordinary dispatch. Only loop construction takes addresses. See [part 5](05-tasks-and-threads.md).
-- `emit/types/callbacks` takes the receiver convention, parameter run and outcome from the method itself. Its thin signature includes the concrete receiver type.
+- Invoke uses the declared receiver and parameters. A consuming end takes the function once, even if the native code never called it. Each method has its own selected executor and failure answers.
+- For recursive registration (P31) keep one typed thin entry per method where direct generic instantiation would recur. Use the method signature including its receiver. Initialize the closed entries before registration. Preserve native access, return and failure in both directions. No casting an address to bypass the signature.
 - P33 measures the trait call against a direct call, and checks the import, the move-only type and the bound in the document of the native module.
 
 ## 7. Interface values
 
-Use [lowering §29.1](../lowering.md#291-interfaces-supplied-by-read-loans) for a closed interface supplied exclusively by local reads. One receiver needs no dispatch number. Several receivers share the dispatch number with exactly one typed optional receiver. The following rules for storage in §6 apply to the owning and external cases.
+Choose one representation for each selected closed interface. Read
+the reached InterfaceBuild operations and their deliveries from the
+same selection used for dispatch. A nonempty set of local read
+deliveries with read receivers, no owner and no incoming native case
+needs only a typed view. Resolve it once before output. Keep the
+source owner live through every read. Never take the address of a copy
+of an object or of a temporary slice descriptor.
+
+One delivery needs just its receiver. Store a typed read pointer to
+the existing object with the receiver origin, or the read span itself
+for a slice. Use the ordinary checked pointer constructor. For several
+deliveries keep the existing dispatch number with one optional typed
+field per delivery. The constructor sets exactly that field and leaves
+the rest absent. Select a field only in its matching arm. Read the
+concrete object through the typed pointer. A slice already carries
+its element type, length and origin. Keep one evaluation of the source
+and the existing requirement order. No untyped address, cast, backing
+allocation or separate count belongs to this view.
+
+A loan of an owner still needs to represent the live owner. Do not
+apply this representation to an ownership transfer, a mutable
+receiver, or a separately supplied native implementation. Test a
+single receiver, two unrelated receivers, two generic applications
+and a slice, with calls across a module boundary and on failure.
+
+* **9 and 16.** A closed local read view needs only the selected typed
+  arms. A concrete value cannot enter a mutable interface slot by
+  conversion (shared part 5). An existing interface keeps its own
+  access. Never turn an incoming or owning receiver into a read.
+  Preserve the storage of each consuming capture and its zero-call
+  end under part 5 §13. A temporary callable used only in a known
+  call can pass its environment directly when no owner or published
+  callback retains it.
 
 - Use `InterfaceLayout.requirements` by position. Match native members by their supplied ids. Local cases use `Delivery.methods`. With `Outside.gives` include the incoming case of §6 with a typed entry per requirement, respecting receiver access, and an owned end. A slot with neither kind is unreachable.
 - **A call that never returns** has the result `Never`, also through a function value or an interface value. Mojo then knows that nothing follows it.
 - For owning InterfaceBuild use §6 storage by `inside`. Move the object once. End it before reclaiming storage.
-- **A loan for reading from an owner** has the same type and fields as the owner. Its object is the place that is lent. From an owned value it is a copy of the fields. So nothing is stored for a loan, and it can leave the function, also as an arm of a union:
+- A read of an owner refers to the live object. Preserve that reference, also when returned through a union arm.
 
       function either(a: Tile): borrow<Shape | Dot, a> { return a; }
 
 - A Change loan of an existing interface variable points to that variable and can replace the owned descriptor. For InterfaceBuild use its actual access. Own transfers the object, Read preserves a read view, Change retains the original mutable backing for the granted projection. Never point into a temporary descriptor for a returned right. If a native provider cannot preserve a required replacement through its representation, report MOJO_LINK at that use.
-- **From a slice beside owners or external suppliers.** A slice as `Indexed<T>` has no object that a pointer could name, because a loan of it is the view itself. If `delivery` has a slice for an interface type, the struct has a third field, the count, and `object` is the address of the first element. For every other class behind this interface the count is 0.
+- A slice delivery retains the typed span, length and origin. No pointer to a temporary span descriptor can leave the call.
 - A branch gives the object the access of the receiver.
 - An interface as a bound of a type parameter needs none of this: the instance is closed and calls the function directly.
 - Traits of Mojo are not used, because a trait has no value that hides its type.
 
 ## 8. Control flow
 
-[Ordinary control and results](../lowering.md#5-ordinary-control-and-results-6-r5-r6-r13) governs the direct return, native loop guard, match, known alternatives and a single return through a finalizer. The explicit forms below apply where additional work requires them.
+Shared part 24 supplies the placement at each ordered read, with late operand reads in Mojo. Use it for an expression, including consecutive producers inside an argument. A direct return is the handoff of the already prepared result. Do not count its own Leave as a second consumer. Keep a saved result if any write cannot go straight to that return, if any other read or cleanup needs it, if it crosses a finalizer, or if the native result needs storage. Do not move evaluation past an end. Keep an explicit type where inference would change numeric or optional conversion.
 
-[Lowering §18](../lowering.md#18-ordered-cases-from-the-shared-choice-proof-6) owns selection of a native match from the shared ordered choice query. Keep branch bindings and failure routes in the ordinary body writer.
+Ask `guard(code, nesting, loop)` for an ordinary loop, using the same placement answers as the body. A Body answer permits spelling the existing first test as `while condition:` when the native block starts with only that exit. A Step answer leaves the test at the end. Mojo has no post-test loop syntax. Its continue executes the step too. Null grants no movement. Traversals use §9. A body reached through a resume cannot repeat the original guard.
+
+Select a single reached way without spelling a discarded boolean literal or an empty alternative. A discarded computation with effects still runs exactly once. A selected branch needs separate lexical scope only when flattening could change a declaration's lifetime. The tree represents a native `match` for a chain of distinct literal integer equalities on the same stable binding. Evaluate the subject once. Require at least two cases, no test work between them and no change of conversions, labels or exits. Retain a wildcard for the remaining path.
+
+A single terminal return through a non-suspending finalizer with one returning continuation needs neither a one-trip loop nor a numeric selector. Keep the result before the finalizer. Emit the finalizer once, then perform its published resume actions and return. If the finalizer fails or replaces the result, the original loss and failure edges still apply. Distinct transfers, loops crossed by a jump, competing errors and pauses keep the saved control state. Tests require the old result after the finalizer changes its input, both branch outcomes, fall-through to the next iteration and one evaluation of an effectful operand.
+
+Ask shared part 24 §5, `chain(program, code, nesting, choice)`, before writing the alternatives. The proof owns equality, order, distinctness, stability and the right to omit intermediate observations. Use the initial checked comparison's nonliteral operand once, on either side of an integer literal. Keep ordinary control on a missing proof, a noninteger label, an already selected branch, a device specialization or a resume point. The target must not infer a chain by scanning completed statements.
+
+For each supplied branch use its original choice, yes edge and body. Retain the last no edge and the whole remaining block as the default. Preserve the original starts, exits and ends. A branch carrying a pending value assigns the same typed result binding before it exits. Empty cases have their usual statement block. The tree records a subject expression, an ordered run of literal and block pairs and a default. The printer spells this decision without inspecting conditions. Check ordinary and reversed operands, duplicates, a changing subject and an effect in the default.
 
 | Operation | Mojo |
 | --- | --- |
@@ -247,29 +333,25 @@ Closing with an error is a failing transfer. At the end of a finalizer resume ex
 
 ## 9. Loops over values
 
-`request(loop)` is the sole switch. Null uses §8 with the actual operations, including any count and at calls. Otherwise use the named Advance and its Item. Keep one prepared source per activation. The examples show rounds without extra exit actions. Element and Entry use addressable record payloads here. Scalar loans can use value bindings. The exhaustion break abbreviates the ended route into the end block and its Leave. A break in the body follows its own left edge. At each item emit completed before the supplied bindings. Run all actions of those routes. Fallthrough or a surviving local continue enters the empty step before another request.
+`request(loop)` is the sole switch. Null uses §8 with the actual operations, including any count and at calls. Otherwise use the named Advance and its Item. Keep one prepared source per activation. The examples show rounds without extra exit actions. Element uses addressable record payloads here. Scalar loans can use value bindings. The exhaustion break abbreviates the ended route into the end block and its Leave. A break in the body follows its own left edge. At each item emit completed before the supplied bindings. Run all actions of those routes. Fallthrough or a surviving local continue enters the empty step before another request.
 
-**Element.** For `for (const x of slice) use(x)` take the view including its offset. Apply [the read-round rule](../lowering.md#3-read-rounds-and-presence-1-3-7-12). Retain explicit progress when the frame needs a position or exhaustion has additional work. In that case save the position before advancing and use `view[Int(at)]` after the test.
+Shared part 0, Traversal, gives one private source, the first request in a round, a position meaningful only for projection of that source and exclusion of mutation until exit. The target takes these facts from `request(loop)` and `Advance`. It does not rediscover a source loop from text.
+
+* An immutable private loan of a named collection uses that name. Bind a computed place by `ref` at its installation. Neither form copies the collection or takes a pointer with an unknown origin. A stored source across a wait belongs to row 24.
+* With an Element request for a read, no pause, no work before the request and only a local break on exhaustion, emit `for item in source:`. In this form the native item represents every element projection by that private position. Do not write out a count, advance or conversion to an index. For a direct, immutable scalar binding, the native item takes the source name. Retain a binding where the program owns a distinct value, changes it, destructures or converts it. Decide the representation before emitting any progress or body statement from the shared request, its exit routes and suspension facts, binding the native item directly to the private position.
+* Keep the normal completed route, user body and every exit from the round. A request with extra work on exhaustion or a pause needs explicit progress. Only an ordinary iterator supplies the item directly. Scalar advances by character width and Produce uses the sequence protocol.
+* An arm, request result or pending error whose presence was established on the selected edge uses `value()` to keep it and `take()` to consume it. Preserve the existing check and its position. A present outer item may contain an absent value. Native presence checks never stand in for a source branch or its failure route.
+
+The native tree has a distinct iteration statement with binding, view and body. Its printer only spells the statement. The writer owns the decision and the binding of the verified projection. Tests exercise direct, nested, mutable-local, early-exit and optional reads.
+
+**Element.** Retain the actual span including its original offset.
 
 ```mojo
 for x in view:
     use(x)
 ```
 
-**Entry.** For `for (const [k,v] of m) use(k,v)` skip holes in insertion order. A set omits the value. A finally uses the same at through the end of that round.
-
-```mojo
-var progress = 0
-while True:
-    while progress < len(m.keys) and m.keys[progress] is None:
-        progress += 1
-    if progress == len(m.keys): break
-    var at = progress
-    progress += 1
-    ref k = m.keyat(at)
-    ref v = m.valueat(at)
-    use(k, v)
-```
+**User iteration.** Preserve the supplied source and cursor scopes, ordinary advance call, absence branch, fresh binding, substituted backing and every departure. A table walk uses the package body.
 
 **Scalar.** For `for (const c of text) use(c)` obtain a flat UTF-8 view once. Keep the private byte cursor separate from the uint32 result. Use native Int for byte offsets and lengths in the decoder.
 
@@ -286,7 +368,7 @@ while True:
 
 ```mojo
 while True:
-    var found = rows^.next(loop)
+    var found = rows^.next(executor)
     if found is None: break
     rows = Sequence_2(found.value())
     var row = takeitem[Row](found.value())
@@ -308,13 +390,25 @@ When a body pauses, save progress with its live source and current indices with 
 | `Test` with several arms | [part 2](02-values.md#4-absence-and-unions) |
 
 For `const [x]=move(xs)` with two strings, `takeelement` gives the first. Destroy the second before freeing empty storage. An empty list gives absence. A tail beginning at width excludes all prior gaps. Use one pass over transferred and remaining elements. Keep a failed split or bound at its own site. No additional language failure arises from the native partition.
+### Whole unpack
+
+Mojo rejects field moves out of a local even when every field moves.
+For a checked complete unpack with ordinary destruction and no
+interior loans, give the declaring struct one consuming method if a
+field needs to move. The method takes `deinit self` and returns the field
+or a tuple of the fields in layout order. Mojo permits only one
+`out` parameter. Bind all tuple members in one declaration before
+giving any one of them to the checked destinations. Reserve the method
+name in the same scope as the user's methods and fields. Plain scalar
+reads and the separate plan for explicit ends stay unchanged. Only a
+complete unpack may call the consuming method.
 
 ## 11. Errors
 
 - `effect()` selects no escaping error for NeverFails and a failure channel for ReleaseFailureOnly or WrittenFailurePossible. Use `fails(operation)` at each direct step and the action's own failure answer at cleanup. A linked native entry can narrow the failure bound as in part 6 §8. Omit its impossible failed edge both at the call and when finding the sources of a handler. Emit an except for a checked Handler destination, including one reached only from a failed end or resumed transfer. A synchronous routine uses `raises Failure`, a waiting body delivers through its result.
-- At a failed language check select the exact string by check kind from shared part 0, Language faults, including the shared reader's first reason. For example zero division uses `Division by zero`. Store immutable text and the operation origin in Failure. No provider prefix. Forward the same error across callback, await, cleanup and rethrow.
-- `builtError` calls `makefailure(text, place)` at construction. `builtErrorText` reads the text alone. The private offered bit only records notification.
-- [P10](https://github.com/tsoniclang/tsonic-mojo/blob/f91e8c3756b46a9af58c46ecdcc1ee8b7260f6f2/docs/design/measurements.md) compares the cost of raising `Failure` with Mojo’s `Error`.
+- At a failed language check select the exact string by check kind from shared part 0, Language faults. For example zero division uses `Division by zero`. Store immutable text and the operation origin in Failure. No provider prefix. Forward the same error across callback, await, cleanup and rethrow.
+- ErrorAction constructs the typed Failure at the source site. Message reads it without consuming it or changing its offer state. NativeError preserves the signed host code, original payload and identity. Use the selected host and claim ids where required. Transfer the complete error through each handler. A new failure supersedes and ends the displaced one. Claim once through exclusive access before the first offer.
+- [P10](../measurements.md) compares the cost of raising `Failure` with Mojo’s `Error`.
 - For a provider error use part 6, Errors. Preserve the text even when a provider supplied no message.
 - **What nobody caught** is in [part 5](05-tasks-and-threads.md#11-an-entry-that-waits).
 
@@ -353,14 +447,14 @@ Use shared part 0, Scalar operations at the closed width of part 2 §2. Generate
 
 | Selector | Mojo |
 | --- | --- |
-| Exact, Wrapping, Checked, IEEE | exact-width instruction, low bits, checked helper or native floating operation respectively. Preserve the check at its given cut. |
-| Add, Subtract, Multiply, Positive, Negate | native arithmetic or checked helper. Positive evaluates its input once. |
+| Exact, Wrapping, IEEE | exact-width operation, low bits or native floating operation |
+| Add, Subtract, Multiply, Positive, Negate | evaluate each operand once. Preserve native floating rules or wrap integer bits at the domain width. Unary has no failure field. |
 | Divide, Remainder | signed magnitude helper below, unsigned `//` or `%` after zero check, floating division or truncated remainder helper |
-| Power | integer exponentiation by squaring with the selected product checks, or platform floating power |
+| Power | exponentiation by squaring with each integer product reduced at its width, or native floating power |
 | BitAnd, BitOr, BitXor, Complement | native bit operators |
-| ShiftLeft, ShiftRight, ShiftRightUnsigned | check count before the shift where required, check the left product under Checked, use unsigned bits for zero fill then restore the domain |
-| Preserve, IntegerModulo, RoundInteger, TruncateOrFault, RoundFloat | exact cast, narrow or checked cast, direct one-round conversion, checked truncation below, destination rounding. Use a bit conversion helper if an intermediate native cast would round twice. |
-| Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual | `==`, `!=`, `<`, `<=`, `>`, `>=`. Use the domain or checked Position comparison. Truth, Text and Identity permit equality tests alone. Compare text by value and identity by address or native `is`. |
+| ShiftLeft, ShiftRight, ShiftRightUnsigned | check the count at the specified operation. Discard high shifted bits. Use the unsigned representation for logical right shift. |
+| Preserve, IntegerModulo, RoundInteger, TruncateOrFault, RoundFloat | exact conversion, low bits, one rounding from the exact integer, finite truncation and bounds check, or one rounding to the selected width |
+| Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual | compare in the checked domain. Preserve IEEE unordered results and UTF-8 scalar order. |
 
 **Division.** `//` of Mojo rounds down, and Tsonic rounds toward zero. The function of the runtime divides the magnitudes as unsigned numbers and sets the sign. It uses only documented operations:
 
@@ -370,76 +464,41 @@ Use shared part 0, Scalar operations at the closed width of part 2 §2. Generate
 | 64 bits, unknown divisor | 1.39 | 1.38 to 1.39 | |
 | 32 bits, divided by 10 | 0.75 to 0.76 | 0.49 to 0.55 | 1.65 |
 
-[P4](https://github.com/tsoniclang/tsonic-mojo/blob/f91e8c3756b46a9af58c46ecdcc1ee8b7260f6f2/docs/design/measurements.md) runs 200 million operations per measurement in `P4_div2` and `P4_div3`. Only the comparison uses `__mlir_op`.
+[P4](../measurements.md) runs 200 million operations per measurement in `P4_div2` and `P4_div3`. Only the comparison uses `__mlir_op`.
 
 **Integers from floats.** `Int32(3e10)` gives 0 and `Int32(nan)` an arbitrary number (P4), so the check comes first: truncate toward zero, then require the integer part to be at least the minimum and strictly below the exclusive upper bound. NaN fails this test.
 
-**Rounding.** Follow shared part 0, Scalar operations and Where targets may differ. Permit only the stated default fusion and floating power latitude. For `-5.5 % 2.0` require `-1.5`. Preserve order, signed zero and subnormals. Convert directly to half widths with guard and sticky bits. Use the [same native reduction](../lowering.md#8-host-runtime-boundary-21-27-28) of unsigned significands on host and device, including the half widths.
+**Rounding.** Preserve operation order, signed zero and subnormals. Only the specified fusion and floating power latitude apply. For `-5.5 % 2.0` require `-1.5`.
 
-## 13. Regular expressions
+For remainder use a common exact reduction on host and device. Interpret the absolute significands as unsigned integers, align by the exponent difference and reduce modulo the nonzero divisor in shifts that fit the working width. Normalize the residue and restore the sign of the dividend, including zero. A zero divisor, a nonfinite dividend or a NaN divisor produces NaN. A finite dividend modulo infinity returns the dividend. Apply the same rule to both half widths. Check large finite inputs, subnormals, ties at exponent boundaries and negative zero against independent bit patterns.
 
-Use the reader, dialect and Unicode version of shared part 0, Language faults. The runtime implements that same reader for dynamic arguments.
+A host Float64 fast path is permissible only for finite operands with nonzero divisor under round-to-nearest and gradual underflow. Require a measured improvement. Work on magnitudes. When the rounded quotient is below 2^53, truncating it gives the floor of the exact quotient or the next integer. Every integer in that range is representable. A rounded division cannot cross one without first rounding to it. Use a single fused multiply-add to subtract that integer times the divisor from the dividend. A negative residue identifies the one-step overshoot. Add the divisor once in that case. Both the difference and the corrected residue are integer multiples of the divisor's least significant place and smaller in magnitude than the divisor, hence exact. For a smaller dividend return it directly. Restore the dividend sign, including zero. Use the exact integer reduction outside the proved range. Compare both paths on bit patterns before admitting an optimization. A separate multiply and subtract is never equivalent.
 
-| File | Owns | Excludes |
-| --- | --- | --- |
-| `runtime/text/pattern_steps` | from the text of a pattern and its flags to its table | whether the pattern is right |
-| `runtime/text/pattern_search` | one search from a place in a text | what is done with the match |
-| `runtime/text/pattern` | RegExp, Match and the pattern calls of §5 | |
-| `runtime/text/pattern_matches` | the frame of `findAll` | |
-| `runtime/text/unicode` | the characters of each property, and the simple case folding, of Unicode 17.0 | |
-| `emit/values/pattern` | the calls, and the constants of the literals | |
+### Wide integers
 
-**Steps.** Use wide offsets for positions and instruction distances. Compare normalized decimal digit runs before encoding a repetition. Preserve a large finite bound as digits with a counter of the required width. A large finite upper bound never denotes infinity. For example `a{2147483649,2147483648}` is invalid. The instruction table has four numbers at the front (the number of groups, the number of registers, the flags, the place of the names), then steps and group names. A step is a kind and its numbers, and every distance in it counts from its own place. So the steps of a part can be moved as they are, and a part around it is written after it.
+Use shared LLD 1, details 01 §§1–3. Map the two integer domains to
+Mojo Int128 and UInt128, including DType selection and the native
+reader. Publish the four words most significant first. Form a wide
+scalar from two exact unsigned halves and cast at the destination
+width. For narrower negative values sign-extend from the declared
+width. Floating values, characters, booleans and indices use only
+their checked low words. Do not truncate through a machine Int.
 
-| Step | Does |
-| --- | --- |
-| a character, a set, any character | takes one character. Each has a form that goes backwards, for a look behind. |
-| the start and the end of a group | writes a register |
-| a fork, a jump | alternatives, in their order |
-| a run | a greedy repetition of one step that takes a character: it takes all it can, and gives them back one by one. It needs one entry in the list of forks, for any length. |
-| the beginning, the head and the end of a repetition | all other repetitions, with one register for the count and one for the place where the round began. The head sets the groups of the round to "took no part". |
-| a reference back, `^`, `$`, `\b`, `\B` | as the edition says |
-| the beginning and the end of a look | the end of a positive look gives up the forks inside of it and keeps its groups. The end of a negative one goes back to the beginning, and the way fails. |
-| the end | a match |
+Keep all sixteen bytes through division, shifts, wrapping power, formatting and conversion. Check zero divisors before division and use unsigned magnitudes including minimum divided by minus one. Preserve the low result bits on overflow. Foreign scalars require matching size, alignment and domain. Use low byte first on the typed bridge. Check extrema, high-only words, signed shifts and exact midpoint rounding.
 
-- **A set** has 128 bits for the characters of ASCII, where the answer is complete, then sorted ranges, then references to the ranges of properties in `unicode`. A property has a start and a count. Membership is tested in the shared table.
-- **With `i`** a character of the pattern is folded here and one of the text in the search. The ranges of a set get the folded form of each character that has another one. In a look behind the parts of a sequence are written in the opposite order, as the edition says.
+## 13. Source operations
 
-**Search.** It goes from character to character on the bytes of UTF-8, never into the middle of one. It tries the ways in the order of the edition and goes back to the last fork when one fails. The open forks and the previous values of the registers are in one list on the heap, so neither a long text nor 256 nested groups need a deep native stack. An empty round fails once the minimum is met. A literal character in the first step allows a first-byte search when case folding is off. Some patterns need very long for some texts.
-
-**`RegExp`** is a pointer to the table, and the owner of the table if it is on the heap.
-
-- **A literal** is computed when the program is built: `literalpattern["ab+c", "i"]()` has its table as a `comptime` value in static memory. A program does not read the text of a literal while it runs. The same form ran with a small list of steps (P24). Literals with the same text and flags are one constant, because they are one instance of this function.
-- **A pattern with a name outside of functions** is kept by the loop like a text ([part 2](02-values.md#11-constants)), because a loan of it can leave a function.
-- **`new RegExp(text, flags)`** makes the table at run time, in a block that `ArcPointer` of Mojo counts. It is atomic, because a `RegExp` can go to another thread. Copying a literal counts nothing.
-- At a dynamic call run the same checks in the same order and report the first reason verbatim. A literal already passed.
-
-**`Match`** has the text that was searched, start and end in bytes, a list of registers containing group ranges and any repetition or lookaround state, and the `RegExp` for the names. The text of a group is made when it is asked for.
-
-| Operation | Function of the runtime |
-| --- | --- |
-| `r.test(t)`, `r.find(t)`, `r.find(t, from)` | `testpattern`, `searchpattern`, `searchfrom`. With a position first the check that it belongs to the text. What stands before it can be seen by `^`, `\b` and a look behind. |
-| `r.findAll(t)` | a frame of the runtime with the number 0, which owns text, pattern and place, and searches only when the next item is asked for. The struct of `Sequence<Match>` knows it beside the generators of the program. |
-| `t.replace`, `t.replaceAll` with a text | `swapfirst` or `swapevery`, copying literal spans |
-| the same with a function | a loop in the program over `Rewriting`, a type of the runtime with the text, the place and the parts so far: `next` finds a match, `put` takes the text for it, `finish` gives the result. The program calls the function between them, because the runtime cannot call a function value. If it fails, the error goes on. |
-| `t.split(r)` | separate piece and search offsets for Divide |
-| `m.text`, `m.start`, `m.end` | a new text; positions |
-| `m.group`, `groupStart`, `groupEnd` with a number or a name | text or position, or absence. Raise `missinggroup` if the pattern has no such group |
-
-Implement Matches, Swap, Rewrite and Divide by shared part 0, Results. Keep the search cursor distinct from text still owed after an empty hit.
-
-**Limits.** Apply the reader limits in shared part 0, Language faults. Saved byte positions and captures use Int32, reserving the negative sentinel for an unmatched group. Before searching a text longer than 2,147,483,647 bytes, stop with the explicit size error from `checklength`.
-
+Ordinary source calls implement library functions. Preserve any selected native declaration at its actual boundary. [Part 10 §5](10-machine.md#5-source-and-package-declarations) specifies the division of responsibility.
 ## 14. Tests
 
 | Proof | Group |
 | --- | --- |
 | the text of small bodies | output |
-| every shared case with calls gives the results that it states: calls, loops, unions, errors, finalizers, function and interface values, `UnpackList`, patterns | cases |
+| every shared case with calls gives the results that it states: calls, loops, unions, errors, finalizers, function and interface values, `UnpackList` | cases |
 | a function of a library as a value, an environment with captures that end in steps beside others, an owner behind an interface that slices have too | programs: `foreign` |
 | boundary samples of the integer domains, shifts, narrowing and conversion from floats | runtime |
 | calls, loops, divisions against Mojo written by hand | cost |
-| the engine against a list of patterns, texts, matches and groups, including random samples. Omit random rows when the reference takes 5 ms or more. `test/support/patterns` writes the list with a version of Node that has Unicode 17.0. Node also finds matches between the two halves of a character, which the edition does not allow, so the list asks for each place by itself | runtime |
+| made clones of records and unions, a user hook failing during growth, same-spelled source methods, ordinary cursor and projected update | output and cases |
 
 **Example.**
 
@@ -456,36 +515,41 @@ has this shape, with generated names shortened
 
     def total(rows: Span[Int32, ImmUnsafeAnyOrigin], limit: Int32) raises Failure -> Int32:
         var sum: Int32 = 0
-        var i = 0
-        while i < len(rows):
-            var row = rows[i]
+        for row in rows:
             if row == limit:
                 raise makefailure("limit", "main.ts:4:31")
             sum += quotient(row, 2)
-            i += 1
         return sum
 
+### Call selection
 
-### Two mutable elements
+For §5, `selection/elements` owns the selected shapes and uses. A private shape lives in the callee module and has a distinct local name when the ordinary shape also has users. `emit/operations/call` passes the common owner and indices. `emit/slots/incoming` and `emit/routine` give the two places to the ordinary body. The writer never rechecks or relaxes a loan.
 
-For [lowering §14](../lowering.md#14-two-distinct-elements-at-a-known-call-8), `selection/elements` owns the selected shapes and uses. A private shape lives in the callee module and has a distinct local name when the ordinary shape also has users. `emit/operations/call` passes the common owner and indices. `emit/slots/incoming` and `emit/routine` give the two places to the ordinary body. The writer never rechecks or relaxes a loan.
+### Traversal exits
 
-### Common fault construction
+An element traversal can leave its loop by a handler that consumes
+the list, or keep borrowing it through another iteration. If the
+source owns a list with manual cleanup, use the existing `Space`
+for that source. Fill it at initialization, borrow from it for
+iteration and take it only on the selected release path. A later
+throw then leaves the empty storage. The checked release actions
+still decide the order and which failure escapes. A borrowed list
+or a list with automatic destruction needs no such storage.
 
-For [lowering §20](../lowering.md#20-a-selected-failure-report-and-the-private-rust-service-21),
-register the closed checked factory at each origin and the checked
-decoder at the corresponding external adapter. Handle provider issues
-before ordinary entry selection issues. The source instance returned
-for each reached request supplies its function identity and signature.
-Require one class identity for all report results. No absent request can
-justify emitting an operation. Keep the checked constructors total.
+The loop keeps a loan even for a list that a call just returned.
+Follow that loan through its unique assignment
+with `Fillers.lent`. For a loan of a whole temporary put the
+owned temporary in `Space` when its release is planned. Never
+transfer the obligation to the loan or end a caller's list.
 
-In the generated fault module alias `Failure` to that class. Give the
-factory owned text, the place at the origin and an optional detail.
-The standard fault strings and errors constructed by users carry no
-detail. A typed host call constructs its own report at the origin. A
-private `hostFailure` projection takes a loan and returns an independent
-optional copy of the detail. Carry that report through handlers and
-pending storage without extracting its fields for transfer. End a
-displaced report once. Keep the initial offered flag false, even for
-a repeated literal. Reading the public message observes text alone.
+Mojo's `List` iterator requires a copyable element. Use the
+native loop only when the program permits copying the element
+and the existing exit and suspension conditions hold. Otherwise
+use the checked index and the original element access, including
+for an immutable loan. Never add a copy operation to a ticket.
+
+**Two direct loans.** For an owned root, use shared `jointActivation`
+to establish the common call interval. Distinct proved positions of
+one collection are still required. Keep the existing separate case
+for a borrowed input. A saved named loan gets no new permission,
+and the fact grants no right to move a third element.

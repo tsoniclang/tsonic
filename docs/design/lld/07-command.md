@@ -1,10 +1,10 @@
 # 7. Command
 
-[Shared part 0](https://github.com/tsoniclang/tsonic/blob/checked-program/spec/current/lld/00-core-and-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/checked-program/spec/current/lld/24-native-targets.md) supplies target queries.
+[Shared part 0](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/program/checked-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/24-native-targets.md) supplies target queries.
 
 The Mojo command configures package discovery, emission and output. Build settings and installed packages cannot change any checked row.
 
-Report target-specific input paths to the [shared writer](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md#7-writing-the-output).
+Report target-specific input paths to the [shared writer](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/21-command.md#7-writing-the-output).
 Its single ordered set includes every installation path and the resolved
 package folder, even when several paths identify the same installation.
 Keep the actual path at each read of a conda record, a native dependency’s `pixi.toml`
@@ -32,7 +32,7 @@ For both `check` and `build` pass the command test setting to the Mojo options. 
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `exports` | none | Convert shared settings into ordered ByName requests. Preserve repeated spellings for `select`. |
-| `output` | `out/mojo` | [part 13](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/13-modules.md#3-form-of-a-package) of the specification |
+| `output` | `out/mojo` | [part 13](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/13-modules.md#3-form-of-a-package) of the specification |
 
     { "targets": { "mojo": { "exports": { "src/greet.ts": ["greet", "leave"] } } } }
 
@@ -59,14 +59,15 @@ manifest or task and invokes no platform command.
 
 | Function of `Target` | Here |
 | --- | --- |
-| `name`, `program`, `ending` | `mojo`, `tsonic-mojo` with its version, `.mojo` |
+| `name`, `program`, `sourceEnding` | `mojo`, `tsonic-mojo` with its version, `.mojo` |
 | `input` | transfer owned file bytes to the platform’s `InputBytes` |
-| `configure` | the fields of section 2 |
+| `configure` | §2 settings and the selected native system before collection |
 | `installed` | the shared npm resolver of part 13 returns each direct dependency with its identity and real folder |
-| `describe` | runs `mojo --version` once even with no imports, checks all reached npm packages for missing or incompatible native dependencies (MOJO_DEPENDENCY), then runs `mojo doc` once per imported Mojo package or explicit file (part 6 §2.1) |
+| `describe` | verify Mojo once and read the shared Question under [part 6](06-libraries.md#11-functions-of-the-interface) |
 | `emit` | shared selection, provider matching in part 6, files, runtime and manifest |
 | `setup`, `handbook` | platform commands and `mojo`, for the build page of the target |
- Inspect installed dependencies and imported declarations in either command. Inspect reached native implementation files only during emit. Resolve sources before provider matching. Keep native files in place and check the identities used by the reader. A stale document cannot supply a current link. Generating metadata can run third-party code. Use trusted inputs. See [the reader](06-libraries.md#3-reading).
+
+Inspect installed dependencies and imported declarations in either command. Inspect reached native implementation files only during emit. Resolve sources before provider matching. Keep native files in place and check the identities used by the reader. A stale document cannot supply a current link. Generating metadata can run third-party code. Use trusted inputs. See [the reader](06-libraries.md#3-reading).
 - For applications and libraries with selected entries, `check` and `build` both emit and check the destination. Only `build` writes the output. A source library with no selected entry stops after checking. Its `build` reports that there is nothing to build and exits with code 2.
 - **`build`** writes the folder of [part 1](01-output.md#9-files-of-a-build), with a link to each source root of explicit imports (part 6 §2.1) and to the native files of each provider package (`output.link`), and never starts `mojo build` (rule B1).
 - **The next step.** For an application the target gives the whole line for `mojo build` with `output.next`, and the command prints it. There is no command that prints only the options.
@@ -99,7 +100,7 @@ Use shared output/json helpers and the reader’s package identities. Read `root
 - The command tests use a JavaScript build on Node. `TSONIC_MOJO_COMMAND` can supply its absolute path to reuse one build.
 - For the native command, compile the same sources with `tsonic-mojo build` in the package that `scripts/command-package.mjs` writes, then `mojo build -O3`. `scripts/native-command.mjs` does both and puts the program and its files into a new folder, in the layout of its npm binary package: `bin/tsonic-mojo`, and `share/tsonic-mojo` with `version` and `mojo/tsonic_runtime`. The program finds them through its own path.
 - The same builder currently takes the sources of the JavaScript target.
-  The [compiler build plan](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/10-self-build.md#native-commands) distinguishes this release from later builds.
+  The [compiler build plan](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/10-self-build.md#native-commands) distinguishes this release from later builds.
   Both commands use `libraries/installation.mojo` for their directory and version (resolve `/proc/self/exe` on Linux and the path from `_NSGetExecutablePath` on Darwin through `realpath`), `command/package/metadata.ts` for metadata and `platform/backend/bytes.ts` for input. The builder resolves `@mojo/bytes` to the input source. The JavaScript command owns its reader and its files in `share/tsonic-js`, specified in part 7 of that target. Only a request that needs JavaScript analysis or Node resolution starts the reader process.
 - **`platform`** keeps the replacements for the shared compiler at the top level and those for the Mojo backend in `backend/`. It has for Mojo what the shared compiler and `src` declare and leave to the platform. The package has these files in the place of the declarations, with the same names. What the language can say is written in Tsonic, and only the rest has a native file.
 
@@ -176,7 +177,7 @@ The compiler never appends these flags to a user's build line.
 
 `launcher/archives.mjs` in the shared compiler stages both backend packages
 and checks the runtime libraries, licences and notices. The [release
-design](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md#release-archives)
+design](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/21-command.md#release-archives)
 specifies which files may appear in the archives and how to check the installed packages.
 
 The shared packager runs `scripts/editor.mjs` on staged Tsonic library
@@ -209,10 +210,18 @@ Exercise both check and build with a read path leading into an earlier output. R
 
 ## 8. Language inputs and selected device methods
 
-This section replaces the filename-based provider search in §4 and
-part 6. It applies to the language and kernel tables of shared
-`d96f43f5b`. The other provider checks and host calling rules remain
-in force.
+The native command builds for its machine. Resolve the output system
+once in configure. Supply linux for Linux x64, macos for Darwin arm64
+to the shared plan before collection. An unsupported build machine
+cannot supply an archive. Never guess its system. The command uses the
+same plan for native name collection and for the archive table. The
+shared question chooses active names before the reader sees them.
+Keep the ordinary target query in generated code. Do not repeat the
+branch analysis in the writer.
+
+Supply `plan.driver(wrapper, slot, specifier, exported)` only for installed registrations. Preserve their identity through the shared resolver. An executor registration requires launch. Shared owns private module admission and makes the closed selection. Emit from that one selection, including the actual entry, executor type and failure links. Never discover roots by inspecting source or package names.
+
+Use shared part 21 for editor paths. Give the command the target name and source suffix. Preserve compatible direct installation order, declarations before source. Check application and library creation without a platform installation. Neither @types/node nor undici-types is a target dependency.
 
 **Sources and providers.** Resolve language names in shared. Omission
 of `autoImport` selects `lang:defaults`. An explicit list replaces
@@ -231,42 +240,6 @@ link. The compiler bootstrap supplies an explicit mapping from the
 compiler platform and tool modules to their host implementations.
 It must not restore sibling discovery for applications.
 
-**Character representation.** A `char` is one Unicode scalar. Use
-`UInt32` for its low word, zero initialization, value passing, equality,
-order and cases. It remains a separate source type. A native variant
-containing another arm with the same representation needs distinct
-wrappers as in lowering §19. Text iteration consumes one complete
-scalar and commits the next byte position before the body. `code`
-reads the scalar. For `code8` and `code16` evaluate the receiver once,
-check against 127 or 65535, then narrow. An excess follows the ordinary
-conversion-range failure and cleanup route at the source operation.
-A text position still returns an optional code. A character adds no
-general arithmetic, foreign layout permission or implicit conversion.
+The scalar value of a character is distinct from UInt32. [Part 10](10-machine.md#2-actions) owns the conversions. See [part 2A](02a-alternatives.md) for coincident representations.
 
-**Device method calls.** Use the closed method body only on the
-device. Look up the child at `(operation, 0)` in the current kernel
-instance. Pass the device context, receiver and each written argument
-once in order. Append the diagnostic site of the original method
-call exactly when `devicePlace` requires it. No executable native
-binding is needed for this wrapper. The helper's selected callbacks,
-primitive leaves, features and barrier checks are those of shared
-part 25. Host calls retain their original route.
-
-Assign a scratch identifier to each pair of original method site
-and inner allocation site. An ordinary allocation has a distinct
-absent method site. Repeated visits to a pair must reuse its number.
-Keep the element and extent in the native specialization. A diagnostic
-location is independent of scratch identity.
-
-Compile the command with the matching JavaScript seed. Cover the
-character boundaries, control flow, explicit input selection and
-marker refusal. Compile device helpers and inspect their binding,
-site arguments and distinct scratch specializations without running
-on a graphics card. Exercise the installed modules available on the
-matching library branch.
-
-**Two direct loans.** For an owned root, use shared `jointActivation`
-to establish the common call interval. Distinct proved positions of
-one collection are still required. Keep the existing separate case
-for a borrowed input. A saved named loan gets no new permission,
-and the fact grants no right to move a third element.
+See [part 9](09-kernels.md) for selected device methods and [part 4](04-functions.md#5-calls-and-results) for joint activation.

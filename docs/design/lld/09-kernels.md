@@ -1,6 +1,6 @@
 # 9. Kernel output
 
-[Shared part 0](https://github.com/tsoniclang/tsonic/blob/checked-program/spec/current/lld/00-core-and-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/checked-program/spec/current/lld/24-native-targets.md) supplies target queries.
+[Shared part 0](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/program/checked-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/24-native-targets.md) supplies target queries.
 
 A local kernel function has the number of its device entry binding in its name. Mojo checks these names across all branches of the enclosing submit method.
 
@@ -52,7 +52,7 @@ Compute this property while forming the output type. Pack only at the
 outer boundary so the ordinary field paths stay intact on the device.
 Keep a scalar union intact through capture and access. Its arms need no
 projection. Use the same typed tests and reads on both sides of the launch
-([lowering §19](../lowering.md#19-scalar-alternatives-with-the-same-representation-2)).
+([part 2A](02a-alternatives.md)).
 For a union with projected arms, encode only the active payload. An optional keeps its conditional
 payload. A tagged union keeps the usual tags and sizes its words for the
 projected alternatives, without a host release or a host loan.
@@ -153,3 +153,27 @@ Test before forming an address. Skip an invalid store. Read zero or lend zeroed 
 | `libraries/document.ts`, `src/selection/links.ts` | Identify the native trait of a device input |
 | `src/emit/adapters/combine.ts` | Direct calls from native operations |
 | `src/tree/item.ts`, `src/tree/expression.ts`, `src/printer/struct.ts`, `src/emit/frame/expression.ts` | Associated type declarations and member parameters |
+
+## Selected device methods
+
+**Device method calls.** Use the closed method body only on the
+device. Look up the child at `(operation, 0)` in the current kernel
+instance. Pass the device context, receiver and each written argument
+once in order. Append the diagnostic site of the original method
+call exactly when `devicePlace` requires it. No executable native
+binding is needed for this wrapper. The helper's selected callbacks,
+primitive leaves, features and barrier checks are those of shared
+part 25. Host calls retain their original route.
+
+Assign a scratch identifier to each pair of original method site
+and inner allocation site. An ordinary allocation has a distinct
+absent method site. Repeated visits to a pair must reuse its number.
+Keep the element and extent in the native specialization. A diagnostic
+location is independent of scratch identity.
+
+Compile the command with the matching JavaScript seed. Cover the
+character boundaries, control flow, explicit input selection and
+marker refusal. Compile device helpers and inspect their binding,
+site arguments and distinct scratch specializations without running
+on a graphics card. Exercise the installed modules available on the
+matching library branch.

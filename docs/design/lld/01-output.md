@@ -1,9 +1,9 @@
 # 1. Output
 
-[Shared part 0](https://github.com/tsoniclang/tsonic/blob/release-0.3.0/spec/current/lld/program/checked-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/release-0.3.0/spec/current/lld/24-native-targets.md) supplies target queries. From `Program` to the files that `mojo build` reads: `src/tree`, `src/printer`, `src/runtime`, `src/selection` and `src/project`. The form of values is in [part 2](02-values.md), the translation of functions in [part 4](04-functions.md).
+[Shared part 0](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/program/checked-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/24-native-targets.md) supplies target queries. From `Program` to the files that `mojo build` reads: `src/tree`, `src/printer`, `src/runtime`, `src/selection` and `src/project`. The form of values is in [part 2](02-values.md), the translation of functions in [part 4](04-functions.md).
 
 ## 1. Directory structure
-Each folder holds at most 20 direct units. Files sharing a stem, including `.test.mjs` companions, count once. Subfolders have their own counts. The same limit applies to tests, scripts and the native platform. Files have at most 600 lines. Prefer 500 and split by subject. Generated `unicode.mojo` has long rows. Functions have at most five explicit inputs and span at most 60 lines.
+Each folder holds at most 20 direct units. Files sharing a stem, including `.test.mjs` companions, count once. Subfolders have their own counts. The same limit applies to tests, scripts and the native platform. Files have at most 600 lines. Prefer 500 and split by subject. Functions have at most five explicit inputs and span at most 60 lines.
 
 This is the complete list. `test/architecture/structure.test.mjs` compares it with the disk in both directions. A planned file has the mark at the end of its line, and the commit that adds the file takes the mark away. A folder without files in this list can contain any. A folder marked `(fixtures)` also admits test inputs and answers ending in `.ts`, `.mojo`, `.json` or `.txt` below it. List its drivers and helpers individually.
 
@@ -40,49 +40,31 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         files.ts              module names used by the catalog
         async/                tasks, suspension and threads
           callback.mojo         the common end of a native callback
-          epoll.mojo            Linux descriptor waits and event counter
-          inbox.mojo            what arrives from other threads, and the lock
-          kqueue.mojo           Darwin descriptor waits and user event
           producer.mojo         a synchronous sequence from a native file
           frame.mojo            the frame of a body that waits, tasks and async sequences
-          loop.mojo             the loop of a thread
-          events.mojo           the two hooks of the first thread
-          poller.mojo           waiting for descriptors
-          pool.mojo             the threads for blocking work
           task.mojo             results from native code, tasks in a block
-        collections/          lists, slices and maps
+        collections/          lists and slices
           list.mojo             what a list needs beside those of Mojo
-          map.mojo              the map in the order of its keys
           slice.mojo            parts of a list
         numbers/              numbers and conversions
-          number.mojo           division, conversions, checked arithmetic, scalar numeric type to DType
-          number_text.mojo      numbers as text, and back
-        sharing/              shared ownership and locking
+          number.mojo           scalar conversions, quotient, remainder and shifts
+          number_text.mojo      number formatting for interpolation
+        sharing/              iterative destruction
           block.mojo            a block with one owner, and the list of a release by steps
-          count.mojo            the two counts of a block with several owners
-          futex.mojo            Linux lock
-          mutex.mojo            lock and guard
-          unfair.mojo           Darwin lock
-          shared.mojo           `Shared` and `Weak`
-        text/                 text and patterns
-          pattern.mojo          `RegExp`, `Match` and their operations
-          pattern_create.mojo   `new RegExp`
-          pattern_matches.mojo  the sequence of `findAll`
-          pattern_search.mojo   the search of a pattern in a text
-          pattern_steps.mojo    from the text of a pattern to its steps
-          position.mojo         places in a text
+        text/                 strings and scalar operations
           text.mojo             operations on texts
-          unicode.mojo          tables of Unicode 17.0
         storage/              addresses and representation
-          arm.mojo              the words and the loans of a union with a tag
-          object.mojo           objects whose type only a number says
+          arm.mojo              typed alternatives and origins
+          object.mojo           typed environment and receiver storage
           place.mojo            the functions that make a loan
-          unknown.mojo          values of a library without a type
+          packed.mojo           native lane operations
+          slots.mojo            typed Block and interior access
       layout/                 how values and loans are represented
         pending.ts              storage groups for recursive release traversal
         box.ts                boxes for cycles in inline storage
         class.ts              the struct of a class or a record: fields, traits
         constant.ts           where a constant is
+        executor.ts           closed executor types for selected signatures
         environment.ts        owned capture storage and its native field layout
         layout.ts             the answers of all files
         loan.ts               the native form of a checked loan
@@ -90,19 +72,20 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         release.ts            which types Mojo releases by itself
         shape.ts              the type of Mojo for a closed type
         step.ts               native step numbers for selected release groups
-        thread.ts             native gates and thread boundary types
+        thread.ts             selected transfer facts and native thread bounds
         union.ts              tag, size and arms of a union
         view.ts               the classes behind each interface
       selection/              what is emitted, into which file, under which name
-        driver.ts               private entry and driver callback selection
         position.ts             returned positions and their owners
-        report.ts               shared failure provider requests
+        paths.ts              owner paths and indices for returned loans
         constructors.ts       Mojo initializer names for selected constructors
         exports.ts            the functions that a caller of the output can use
         frames.ts             the names and numbers of the frames
         attributes.ts         target placements, storage alignment and C symbol eligibility
         arguments.ts          native class arguments and bounds at selected uses
         links.ts              external operations and what implements them
+        methods.ts            native method names and receiver forms
+        select.ts             closed external links and supported widths
         modules.ts            which module becomes which file
         qualification.ts      native module paths and qualification of public names
         elements.ts           selected calls on disjoint elements
@@ -120,14 +103,14 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         routine.ts            the function of a body
         adapters/             calling the runtime and native code
           archive.ts              checked archive calls
-          executor.ts             executor slots and their end actions
-          fault.ts                common failure constructors
-          host.ts                 host error kinds
-          local.ts                local platform operations
+          mixed.ts              typed parked frames and results by producer
+          driver.ts             selected application and executor inputs
+          entry.ts              receiver callback invocation
+          fault.ts                typed errors and native conversion
+          local.ts                raw address instructions
           runtime.ts              checked runtime roles
           subscription.ts         subscription tickets and delivery
-          worker.ts               a closed Work implementation for a checked transfer
-          background.ts           stop callback for a background ticket
+          background.ts           background task handoff
           apply.ts              calls of functions of the runtime
           checks.ts             device bounds, places and integer division
           combine.ts            native device function arguments
@@ -163,7 +146,8 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           compute.ts            arithmetic, comparisons and tests as an operation
           element.ts            check one bound at its source operation before the projection
           list.ts               operations of lists and slices
-          map.ts                operations of maps and sets
+          machine.ts            typed machine actions and operand handoff
+          word.ts               atomic instructions and closed memory orders
           parts.ts              taking a record, an array or a list apart
           transfer.ts           moves, copies, loans, stores
         releases/             the release plan and its edges
@@ -192,29 +176,26 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           variable.ts           where the variable of each slot is declared
         values/               operations on values and places
           fields.ts               construction and use of typed alternatives
-          text-range.ts           checked text positions and byte ranges
           arm.ts                an owned value as an arm of a union
           choice.ts             typed scalar alternatives and conversion
           array.ts              arrays and lists from their elements
           constant.ts           constants in place and of a module
+          packed.ts             vector values and operations
+          position.ts           encoding and reading saved loan paths
           guard.ts              the statements around the body of a `try` with a finalizer
           number.ts             arithmetic, comparison, conversion and their checks
-          pattern.ts            operations of patterns
           place.ts              a place as an expression of Mojo
-          shared.ts             `Shared`, `Weak`, `Atomic`, `Mutex`
           text.ts               texts from parts, operations on texts
           union.ts              tests of an arm, a value in a wider union
-          unknown.ts            operations of `Unknown`
           view.ts               interface values
         types/                native types, function values and frames
-          cell.ts                 types of shared owners and observers
-          driver.ts               private driver and entry dispatch
           fields.ts               typed fields of an owned alternative
+          carrier.ts            Block, UnsafeCell and Word layout
           receiver.ts             typed interface receiver slots
           activation.ts         the frame of a body that waits, its step, and the function that makes it
           traversal.ts          run entry, relay and one erased consumer bridge
           arrow.ts              the code of an arrow
-          callbacks.ts          thin method addresses for native callbacks, taken when a loop is made
+          callbacks.ts          typed native callbacks and release methods
           dispatch.ts           the structs of function types and interfaces, with their branches
           device.ts             device representations and encoding
           fixed.ts              concrete environments of device functions
@@ -233,6 +214,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       bytes.ts                an input of the compiler. `platform/backend/bytes.ts` has the code for Mojo.
       bytes.mjs               the same function on Node
       describe.ts             the answer to the shared compiler
+      conditions.ts           native condition evidence
       digest.mojo             SHA-256 for `tool.mojo`
       document.ts             what `mojo doc` gives, as rows
       find.ts                 from a name to a package on the disk
@@ -265,10 +247,9 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
     scripts/                  building with the published compiler
       build.mjs               builds `dist`
       native-command.mjs      the finished command: its program and the files beside it
-      pattern-reader.mjs      `pattern_reader.mojo` from `src/patterns` of the shared compiler
+      node-command.mjs      bootstrap launcher
       command-package.mjs     the command, `libraries`, `src` and the shared compiler as one package of Tsonic
       target.mjs              what the build of the shared compiler has to know about this package
-      unicode.mjs             writes `unicode.mojo` from the tables of the shared compiler
     command/
       build.ts                the build line for an application
       describe.ts             the answers of the reader as calls of the shared command
@@ -280,15 +261,15 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       architecture/
         dependencies.test.mjs  dependency closure and native runtime inventory
         packages.mjs          shared package discovery for both inventories
-        native.test.mjs       admission of handwritten code, lowering section 11
+        native.test.mjs       admission of native files under part 8A
         approved.tsv          core decisions on native source
         replacement.tsv       unapproved native source held for replacement
         functions.mjs         function lengths and explicit inputs of Mojo
-        gates.tsonic.ts       native spelling of mutex and guard gates
         rules.ts              the rules of sections 1 and 2 for the shared architecture test
         structure.test.mjs
       output/
         control.test.mjs      output and behavior of ordinary control
+        device-methods.test.mjs  device methods and captures
         safety.mjs            inventory of native operations
         safety.test.mjs       classification and rejection
         pending.tsv           outstanding unchecked operations
@@ -298,13 +279,17 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         lower.mjs
         shape.mjs
         shape.py
-      selection/selection.test.mjs      selected entries, output paths and programmatic links
+      selection/
+        selection.test.mjs    selected entries, paths and links
+        machine.test.mjs      closed machine operations
       runtime/                Mojo tests of runtime operations (fixtures)
         runtime.test.mjs        builds and runs the tests of the runtime
-      self/self.test.mjs           the finished command compiles itself
+      self/
+        self.test.mjs         self compilation
       programs/               one folder for each program: sources, expected output, order of releases (fixtures)
         programs.test.mjs       whole programs
-        ticket/proof.mjs        release counts of the ticket program
+        ticket/                (fixtures)
+          proof.mjs            release counts of the ticket program
         lifetimes.test.mjs      combinations, lifetime proofs and thread transfers
       cases/                  cases whose results depend on Mojo task or sequence cleanup (fixtures)
         cases.test.mjs          shared and target-specific cases
@@ -314,6 +299,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         kernels.test.mjs        device variants, captures, operations and queue recovery on the card
       command/                package inputs and native bindings (fixtures)
         command.test.mjs        packages that the command builds
+        language-inputs.test.mjs  common language declarations and links
         contract.test.mjs       shared checks with the invented and actual targets
         entry.mjs               native functions, methods and constructors with and without `raises`
       cost/
@@ -349,7 +335,6 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         entries.mjs           which libraries have no entry, if the shared case does not say it
         join.mjs              many cases as one program
         natives.mjs           the functions of the native files in `programs`
-        patterns.mjs          the list for the engine of patterns
         handbook.mjs          builds and runs handbook projects for the shared checker
         immediate.mjs         completed tasks in the nine release contexts
         program.mjs           compiles the sources of a folder and writes the output
@@ -362,25 +347,25 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | --- | --- |
 | `command` | `main.ts` |
 | `compiler` | `target.d.ts` |
-| `libraries` | `bytes.ts`, `describe.ts`, `document.ts`, `find.ts`, `homes.ts`, `links.ts`, `native.ts`, `requirements.ts`, `standard.ts`, `tool.ts` |
+| `libraries` | `bytes.ts`, `conditions.ts`, `describe.ts`, `document.ts`, `find.ts`, `homes.ts`, `links.ts`, `native.ts`, `requirements.ts`, `standard.ts`, `tool.ts` |
 | `platform` | `core.ts` |
 | `platform/backend` | — |
 | `scripts` | `command-package.mjs`, `native-command.mjs`, `target.mjs` |
 | `src` | `index.ts` |
 | `src/emit` | `module.ts`, `routine.ts` |
-| `src/emit/adapters` | `apply.ts`, `checks.ts`, `device.ts`, `executor.ts`, `foreign.ts`, `hidden.ts`, `kernel.ts`, `library.ts`, `numeric.ts`, `slice.ts`, `subscription.ts`, `view.ts` |
+| `src/emit/adapters` | `apply.ts`, `checks.ts`, `device.ts`, `driver.ts`, `entry.ts`, `foreign.ts`, `hidden.ts`, `kernel.ts`, `library.ts`, `numeric.ts`, `slice.ts`, `subscription.ts`, `view.ts` |
 | `src/emit/control` | `control.ts`, `finalizer.ts`, `jump.ts`, `part.ts`, `resume.ts`, `round.ts`, `scope.ts`, `suspend.ts` |
 | `src/emit/frame` | `expression.ts`, `frame.ts`, `link.ts`, `placement.ts`, `source.ts` |
 | `src/emit/operations` | `build.ts`, `call.ts`, `closure.ts`, `compute.ts`, `element.ts`, `parts.ts`, `transfer.ts` |
 | `src/emit/releases` | `ending.ts`, `flags.ts`, `handler.ts`, `release.ts`, `step.ts`, `stepped.ts` |
 | `src/emit/slots` | `access.ts`, `field.ts`, `incoming.ts`, `literal.ts`, `moved.ts`, `operand.ts`, `plan.ts`, `point.ts`, `store.ts`, `variable.ts` |
 | `src/emit/types` | `activation.ts`, `arrow.ts`, `callbacks.ts`, `device.ts`, `dispatch.ts`, `environment.ts`, `fixed.ts`, `frames.ts`, `sequence.ts`, `struct.ts`, `traversal.ts`, `typing.ts`, `variant.ts` |
-| `src/emit/values` | `arm.ts`, `array.ts`, `choice.ts`, `constant.ts`, `guard.ts`, `number.ts`, `pattern.ts`, `place.ts`, `shared.ts`, `text.ts`, `union.ts`, `unknown.ts`, `view.ts` |
-| `src/layout` | `class.ts`, `constant.ts`, `layout.ts`, `loan.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step.ts`, `union.ts`, `view.ts` |
+| `src/emit/values` | `arm.ts`, `array.ts`, `choice.ts`, `constant.ts`, `guard.ts`, `number.ts`, `packed.ts`, `place.ts`, `position.ts`, `text.ts`, `union.ts`, `view.ts` |
+| `src/layout` | `class.ts`, `constant.ts`, `executor.ts`, `layout.ts`, `loan.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step.ts`, `union.ts`, `view.ts` |
 | `src/printer` | `module.ts` |
 | `src/project` | `emission.ts`, `manifest.ts` |
 | `src/runtime` | `catalog.ts` |
-| `src/selection` | `arguments.ts`, `attributes.ts`, `callables.ts`, `constructors.ts`, `exports.ts`, `frames.ts`, `kernels.ts`, `links.ts`, `modules.ts`, `names.ts`, `native.ts`, `options.ts`, `qualification.ts`, `structs.ts`, `taken.ts` |
+| `src/selection` | `arguments.ts`, `attributes.ts`, `callables.ts`, `constructors.ts`, `exports.ts`, `frames.ts`, `kernels.ts`, `links.ts`, `methods.ts`, `modules.ts`, `paths.ts`, `select.ts`, `names.ts`, `native.ts`, `options.ts`, `qualification.ts`, `structs.ts`, `taken.ts` |
 | `src/tree` | `binding.ts`, `block.ts`, `expression.ts`, `intrinsic.ts`, `item.ts`, `literal.ts`, `operator.ts`, `precedence.ts`, `routine.ts`, `rows.ts`, `run.ts`, `statement.ts`, `tree.ts`, `type.ts` |
 
 | Folder | Reads of the shared compiler |
@@ -402,9 +387,9 @@ Follow `nextReached` for dependencies, `reached` in written order and `allOperat
 
 | Consumer | Shared input | Mojo decision |
 | --- | --- | --- |
-| selection | entries, demand, names, deliveries, startsTask, uses (including Outside through Callers) | modules, symbols, dispatch |
+| selection | entries, closed demand, driver, origins, deliveries and selected targets | modules, signatures, symbols and dispatch |
 | selection/links | Supply, kernels, signatures, attributes | bindings and argument placement |
-| layout | TypeContents, layouts, EndKind | size, alignment, counters, native ends |
+| layout | TypeContents, carriers, layouts, cleanup, executor queries | size, alignment, storage and native ends |
 | emit/frame | Body, uses, inside, frame containment | cells and frame layout |
 | emit/control | answer, arrival, project, frame, request | branches and wake entries |
 | emit/releases | state, projected actions, effects, end, replaced | disposal and stores |
@@ -419,14 +404,14 @@ A Function, Method or Constructor attribute names its routine. Class and Record 
 
 For `x=move(y)` read `replaced(start)` and follow its checked action guards. Emit Install once, even after a failed old end.
 
-**Loop ABI.** Mark runtime constants and bindings needing the loop. Use the disjunction of shared `startsTask` and `uses(constants,externals)` for each body, release, value and requirement. Use the type answer for indirect calls, including outside code. Adapt direct entries that omit the parameter. No target dependency search.
+**Executor ABI.** Read the selected answers of [part 10 §4](10-machine.md#4-closed-selection-and-instruction-dispatch) for every signature and use. A constant or native binding cannot create an extra hidden parameter.
 
 ## 4. Tree
 Each output module has one `Tree`. Rows refer to each other by position. Lists occupy runs in a pool. The emitter supplies a preferred spelling or an unnamed binding. The printer assigns a free name.
 
 | Kind | Rows |
 | --- | --- |
-| expression | reference, receiver, intrinsic, literal including `None`, member, load (`p[]`), byte range ([lowering §28](../lowering.md#28-text-ranges-and-foreign-bytes-19-20)), call, named argument, specialization, type as a function, unary, binary, choice (`a if c else b`), move (`x^`), list |
+| expression | reference, receiver, intrinsic, literal including `None`, member, load (`p[]`), byte range ([part 2](02-values.md#7-text)), call, named argument, specialization, type as a function, unary, binary, choice (`a if c else b`), move (`x^`), list |
 | statement | evaluate or discard a result, declare a variable with or without a value, assign, return, raise, if, match with ordered cases and a default, while, break, continue, try with an `except`, a `finally` or both |
 | type | name with arguments, a computed count, a number, truth value or text as an argument, origin parameter, wildcard, thin method signature |
 | item | import, struct with parameters, traits, fields and functions, function, `comptime` constant or type alias |
@@ -470,47 +455,7 @@ Represent the optional caller slot, a callable parameter and a typed nested func
 
 ## 7. Runtime
 
-The package build collects the runtime sources by their module name across the subject folders. Two files with the same name fail the build. This preserves the single import path used by native libraries. The command copies the entire runtime package as source into every output. A native file can import a module that no generated file names. Mojo reads the modules reached by imports, and the output keeps working when the command moves. A compiled package would depend on the exact compiler version. The catalog maps each name the emitter uses to its module. The modules themselves declare their imports.
-
-| File | Owns | Needs |
-| --- | --- | --- |
-| `fault` | `Failure` with text, source place and a flag recording whether a listener was offered the error. It also raises language failures. | |
-| `number` | division and remainder toward zero, remainder of floats, powers of integers, conversions with a check, checked arithmetic, shifts | `fault` |
-| `number_text` | floats as text, `parse` | `text` |
-| `unicode` | tables of Unicode 17.0: white space, case, properties | |
-| `text` | compare, find, split, join (also with numbers as parts), trim, upper and lower, counts, bytes, characters | `fault`, `unicode` |
-| `position` | `Position` and its functions | `text`, `fault` |
-| `block` | `Block`: a value in a block that does not name its type. `Box`: a block with one owner; make, take, free. `Releases`: pending work for recursive types | `count`, `fault`, `place` |
-| `callback` | `Callback` and the block of a typed `Called` | `fault`, `loop`, `block` |
-| `place` | `lend`, `lendmut`, `lendstate`, `takefrom`, `fillplace`, `exchangeplace`. `Space` stores a variable that can be empty. `Planned` marks a type with a planned release. Helpers release optional values, lists and arrays of that type. `Which` marks a constructor. | |
-| `arm` | tagged union words, conversions, `UnionLoan` and `WideLoan` | `block`, `fault`, `place` |
-| `list` | append of copies and of moved elements, remove, resize, release of a list of planned elements, taking elements out for a pattern, an array with changes | `fault`, `place`, `slice` |
-| `slice` | arrays and lists as slices, the check of an index, checked part, split, exchange | `fault`, `place` |
-| `map` | `OrderedMap`, used by `Map` and `Set`, with its cursor | `block`, `fault`, `place` |
-| `object` | the object of a function value or an interface value: in the frame or in a block, and with its type again | `block`, `place` |
-| `count` | the strong and the weak count at the beginning of a block, plain or atomic | |
-| `shared` | `Shared`, `Weak`, with local or atomic counts | `block`, `count`, `place` |
-| `mutex` | lock, guard, the failure if the owner locks again | `fault`, `place`, `futex`, `unfair` |
-| `futex`, `unfair` | the system lock selected by `mutex` | `mutex`, `place` |
-| `inbox` | `Token`, the lock, what arrives from other threads | `poller` |
-| `poller` | waits, cancellation and idle time and the kernel interface | `inbox`, `loop`, `epoll`, `kqueue` |
-| `epoll`, `kqueue` | native waits and wakes selected by the compilation target | `inbox`, `poller` |
-| `loop` | `Loop`, times, `Handler` and `Timer`, constants and states that are made once | `block`, `callback`, `events`, `frame`, `inbox`, `poller`, `pool`, `task`, `fault` |
-| `events` | first thread hooks and immediate exit | `block`, `callback`, `fault`, `loop` |
-| `pool` | the threads for blocking work | `inbox`, `task` |
-| `task` | `Pending`, `Sender`, `Signal`, `Work` | `block`, `fault`, `inbox`, `loop` |
-| `frame` | `Base`, `Keep`, `Task`, `AsyncSequence`, a step and the close of a frame | `block`, `events`, `fault`, `inbox`, `loop`, `place`, `task` |
-| `unknown` | `Unknown` and its questions | `block` |
-| `pattern` | [regular expressions and matches](04-functions.md#13-regular-expressions) | `fault`, `pattern_search`, `pattern_steps`, `place`, `position` |
-| `pattern_search` | matching | `pattern_steps`, `place`, `unicode` |
-| `pattern_steps` | the instructions of a pattern | `unicode` |
-| `pattern_matches` | [part 4](04-functions.md#13-regular-expressions) | `block`, `fault`, `frame`, `pattern`, `pattern_search`. Apart from `pattern`, so that a program without `findAll` does not contain the loop. |
-| `pattern_create` | `new RegExp` imports the reader only for programs that need it. | `fault`, `pattern`, `pattern_reader`, `pattern_steps` |
-| `pattern_reader` | the reader of patterns of the shared compiler, compiled by this backend. `scripts/pattern-reader.mjs` writes it into `dist`, and it is no file of `src`. | `arm`, `block`, `fault`, `list`, `map`, `number`, `place`, `slice`, `text` |
-
-- A file knows no type of a program. Functions that depend on a type get it as a parameter.
-- The runtime uses clocks, descriptor waits and worker threads to run the program. Libraries own the file, output, clock and thread APIs available to an application.
-- Storage that can be empty is `MaybeUninit` of Mojo. A variable of this kind has to be given up on every way out, so it is a `Space`, a struct around it whose destructor does this.
+The [runtime table](08a-dependencies.md#runtime-files) specifies every native module and its responsibility. Keep the catalog in this order of dependence. The leaves are scalar, typed storage and failure helpers. List, span, string and formatted numbers can depend on these leaves. Release records depend on storage. Typed frames, tasks, callbacks and producers may use these layers. No dependency returns from storage to a task or from a runtime file to an application layout. Pass the concrete type or typed callable as a parameter. Use Optional for conditional presence and explicit take.
 - The emitter imports each runtime name from the module in `runtime/catalog`. A binding can have a local alias.
 - For a call marked `placed` in the catalog, the last input is the source place. `Failure` also preserves failures raised elsewhere. Counts and positions of the language are `UInt32`.
 
@@ -525,6 +470,7 @@ The package build collects the runtime sources by their module name across the s
 | `native` | external class and function declarations, their source sites and expected signatures | locating a native file, owned by `command/links` |
 | `modules` | the path of each output module, and what is defined in it | names inside |
 | `names`, `taken` | the name of each function and constant in its module | names inside a function |
+| `methods`, `paths`, `select` | method spelling, returned path encoding, selected native representations | inferring loans, call targets or launch roots |
 
 - Use shared part 24, Selection. Call `select(program,choices)` once. Pass empty choices for an application. For libraries pass ordered ById or ByName requests. Report the first SelectionIssue with its position, including Repeated across both forms. Follow demand in order, retaining first origin per reason and exporting home. Keep type, End, delivery, code, capability and device uses distinct. Supply covers emitted domains only.
 
@@ -572,8 +518,8 @@ Complete planning for the selection before printing. A refusal leaves no files.
       tsonic_native/<package>         a link to the folder with the native files of that package
 
 - **`start.mojo`** is not part of a package. If it were, Mojo would have the module twice (P7).
-- **`tsonic_types.mojo`.** A closed record or union is one type in the whole program, so it has one struct in a place that every module can import. It imports the classes that it contains from their modules. Mojo allows modules that import each other in a circle, also for types that refer to each other (P7). Emit function descriptors only for the native uses in [lowering §4](../lowering.md#4-fixed-functions-4).
-- **Native files** are compiled in place and not copied (rule B2 in [part 13 of the specification](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/13-modules.md#8-building)). The import is `from tsonic_native.app.views.render import paint` ([part 6](06-libraries.md#8-native-files)). With `-I src` alone, the folders `views` of two packages would be the same module. A name that is no identifier, such as `my-views`, is written in backticks (P7).
+- **`tsonic_types.mojo`.** A closed record or union is one type in the whole program, so it has one struct in a place that every module can import. It imports the classes that it contains from their modules. Mojo allows modules that import each other in a circle, also for types that refer to each other (P7). Emit function descriptors only for the native uses in [part 4](04-functions.md#6-function-values).
+- **Native files** are compiled in place and not copied (rule B2 in [part 13 of the specification](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/13-modules.md#8-building)). The import is `from tsonic_native.app.views.render import paint` ([part 6](06-libraries.md#8-native-files)). With `-I src` alone, the folders `views` of two packages would be the same module. A name that is no identifier, such as `my-views`, is written in backticks (P7).
 - The generated names use the prefix `tsonic_` to reduce collisions with library names.
 
 **Building an application.** The import folder contains the generated modules and runtime.
@@ -593,3 +539,23 @@ The command prints the entire line after a build ([part 7](07-command.md#4-check
 | the printed build line uses only the output folder, entry and executable | command, contract |
 
 [Part 8](08-tests.md) describes the groups.
+
+## 11. Native forms
+
+Shared owns the type, order of uses, transfer, access, storage group, support, possible outcomes and cleanup. The Mojo writer chooses the native representation within those facts. Use a native expression when it preserves those observations. A change of representation needs a language feature or a measured cost. Cost gives no permission to bypass a native check.
+
+A reference has a real origin, the storage that remains live for its use. A saved position identifies a projection of that storage. A typed store holds one concrete type. A generation distinguishes successive occupants of the same slot.
+
+| Fast Mojo idiom | How it is reached | Example |
+|---|---|---|
+| SIMD | User through an explicit native binding. Automatic lane selection for general expressions is missing. | `SIMD[DType.float32, 8]` |
+| Compile-time parameters | Compiler for closed extents, user through native generics | `Array[Int32, 8]` |
+| Span | Compiler for a supported slice | `Span(xs)` |
+| Capacity reservation | User and compiler for known growth | `xs.reserve(32)` |
+| Fixed array | Compiler for fixed extent | `Array[UInt8, 16]` |
+| Inlining | User marker and compiler for native helpers | `@always_inline` |
+| Explicit vectorized loop | User through a native function. Automatic explicit vectorization is missing. | `vectorize[body, 8](n)` |
+| Value types | Compiler for classes and records | `struct Point(Movable)` |
+| Ownership transfer | Compiler for an owned last use | `consume(x^)` |
+
+Before changing the native tree, read the closed type and selected binding. Copy a field number, count, binding or operation out of a table before calling code that mutates that table. Hold the checked body on loan while reading it. Transfer each local mutable table to its sole owner once complete. For a signed value up to 32 bits, extend the declared sign bit before decimal printing.
