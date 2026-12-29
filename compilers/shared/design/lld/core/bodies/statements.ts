@@ -569,9 +569,18 @@ export class CloseBody implements ImplicitlyCopyable {}
 
 /** [lld] Yield an item or delegate its production. */
 export class Offer<U, W> {
-    /** [lld] Offered item or delegated source. */
+    /** [lld]
+     * Offered item or delegated source. For delegation, Use.save names
+     * the producer owned from successful acquisition through its last
+     * request or end. Resumption.offer names the item, never this producer.
+     */
     readonly value: origins<U, value>;
-    /** [lld] Forward the delegated sequence when set. */
+    /** [lld]
+     * Forward the delegated sequence when set. Keep its end in cleanup.
+     * Native delegation can perform that end exactly once on a path
+     * where its timing, order and failure agree. Preserve both residual
+     * successors and perform the end explicitly wherever still owed.
+     */
     readonly delegated: boolean;
     /** [lld] Where the receiver accepts ownership. */
     readonly transfer: Point;
