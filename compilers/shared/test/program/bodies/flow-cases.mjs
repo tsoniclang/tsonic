@@ -40,17 +40,23 @@ export const scenarios = [
         expected: ["request", "offer 4", "request", "offer 7", "close", "finish", "closed"],
     },
     { entry: "run", xs: [], ready: false, expected: ["next", "check 0", "raise The index is out of range"] },
-    ...[true, false].map(ready => ({
+    // Ready delivery follows the chosen target. A pending wait always resumes later.
+    ...[
+        { ready: true, deferReady: false },
+        { ready: true, deferReady: true },
+        { ready: false, deferReady: false },
+    ].map(({ ready, deferReady }) => ({
         entry: "run",
         xs: [41],
         ready,
+        deferReady,
         expected: [
             "next",
             "check 0",
             "observe 41",
             "step",
             ready ? "ready" : "pending",
-            "turn",
+            ...(ready && !deferReady ? [] : ["turn"]),
             "resume 1",
             "f 41 1",
             "return 42",

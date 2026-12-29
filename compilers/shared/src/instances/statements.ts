@@ -22,6 +22,7 @@ import {
     Offer,
     Part,
     PatternCheck,
+    PatternDelivery,
     Producer,
     Protected,
     type Protocol,
@@ -164,7 +165,16 @@ function statement(ids: Occurrences, id: StatementRef, extra: mut<Additions>): S
         return pattern(ids, value);
     }
     if (is<PatternCheck<Child>>(value)) {
-        return new PatternCheck<Child>(ids.child(value.limit), value.index, ids.point(value.check));
+        const delivery = value.delivery;
+        const selected =
+            delivery === null
+                ? null
+                : new PatternDelivery(
+                      ids.binding(delivery.staged),
+                      ids.binding(delivery.binding),
+                      ids.point(delivery.acquire),
+                  );
+        return new PatternCheck<Child>(ids.child(value.limit), value.index, ids.point(value.check), selected);
     }
     if (is<Store<Child>>(value)) {
         const place = ids.child(value.place);

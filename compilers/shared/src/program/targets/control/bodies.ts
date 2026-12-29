@@ -95,9 +95,32 @@ export class ReturnConvention implements ImplicitlyCopyable {
     }
 }
 
+export class InputHome implements ImplicitlyCopyable {
+    readonly input: BindingRef;
+    readonly home: BindingRef;
+
+    constructor(input: BindingRef, home: BindingRef) {
+        this.input = input;
+        this.home = home;
+    }
+}
+
+export class EntryInputs {
+    readonly receiver: BindingRef | null;
+    parameters: List<BindingRef>;
+    homes: List<InputHome>;
+
+    constructor(receiver: BindingRef | null, parameters: owned<List<BindingRef>>, homes: owned<List<InputHome>>) {
+        this.receiver = receiver;
+        this.parameters = move(parameters);
+        this.homes = move(homes);
+    }
+}
+
 export class Signature {
     readonly receiver: BindingRef | null;
     readonly parameters: List<BindingRef>;
+    readonly homes: List<InputHome>;
     readonly captures: List<BindingRef>;
     readonly implicit: List<Implicit>;
     readonly result: Result;
@@ -105,13 +128,17 @@ export class Signature {
 
     constructor(
         output: ReturnConvention,
-        receiver: BindingRef | null,
-        parameters: owned<List<BindingRef>>,
+        inputs: owned<EntryInputs>,
         captures: owned<List<BindingRef>>,
         implicit: owned<List<Implicit>>,
     ) {
-        this.receiver = receiver;
-        this.parameters = move(parameters);
+        this.receiver = inputs.receiver;
+        const emptyParameters = createList<BindingRef>();
+        const emptyHomes = createList<InputHome>();
+        this.parameters = move(inputs.parameters);
+        inputs.parameters = move(emptyParameters);
+        this.homes = move(inputs.homes);
+        inputs.homes = move(emptyHomes);
         this.captures = move(captures);
         this.implicit = move(implicit);
         this.result = output.result;

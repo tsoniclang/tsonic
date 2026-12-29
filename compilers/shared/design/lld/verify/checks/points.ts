@@ -22,6 +22,12 @@ import type { Verified } from "../../core/bodies/verified.js";
  * non-returning operand ends at the expression's own Complete point.
  * Require that exact link even in this case. Prior effects keep their
  * order, support and ends, and cannot cross an earlier sibling's failure.
+ * Match each checked list delivery to its exact UnpackList count,
+ * position, staging slot and destination. Require one move from the
+ * staged value or payload at acquisition after the successful bound.
+ * Reject unmatched deliveries and swapped destinations.
+ * A type-test subject taken at Acquire has a single write to a whole
+ * binding at that point, with no second evaluation in its selected arm.
  * Constants and empty phases may advance without an operation. A proof-only
  * link cannot account for a required check, effect, delivery or transfer.
  *

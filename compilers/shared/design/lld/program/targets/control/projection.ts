@@ -4,8 +4,8 @@
  */
 
 import { design } from "../../../design.js";
-import type { BindingRef } from "../../../core/bodies/structure.js";
-import type { owned, uint32 } from "../../../platform/core.js";
+import type { BindingRef, Point } from "../../../core/bodies/structure.js";
+import type { owned } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { Cleanup } from "./cleanup.js";
 
@@ -24,9 +24,11 @@ export class CleanupPlan {
      * predecessors. Entry.success may refer to any outward entry. Only a
      * physical duty's own changes belong to that ReleaseStorage. Changes
      * required independently of the duty stay on their entry or transfer.
-     * Prove the unfiltered orders using the same rule as project.
+     * Prove the unfiltered orders using the same rule as project. The
+     * acquisition table has one row per binding. Publish a unique completed
+     * acquisition only for a whole, unconditional owner duty in its region.
      */
-    constructor(all: owned<Cleanup>, bindingCount: uint32) {
+    constructor(all: owned<Cleanup>, acquisitions: owned<List<Point | null>>) {
         design();
     }
 
@@ -38,7 +40,8 @@ export class CleanupPlan {
      * return a fresh projection on each call.
      *
      * Build the form from the remaining duties. Prove Ordered when all entries
-     * take suffixes of one order, each end is unconditional or tested by one
+     * take suffixes of one order as proved by commonOrder. Preserve the
+     * residual of each original entry even when the order is shared. Require each end to be unconditional or tested by one
      * named snapshot, and both outcomes continue through the same enabled ends.
      * A failed suffix must differ only in the pending error and have one
      * onward failure departure for that entry. Conditional order or divergent

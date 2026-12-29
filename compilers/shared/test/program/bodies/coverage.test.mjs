@@ -11,7 +11,14 @@ import { compareStores } from "./store-order.mjs";
 import { storeCases } from "./store-cases.mjs";
 import { build, outcomeOf } from "../../cases/current.mjs";
 import { projectOf, readCases } from "../../cases/read.mjs";
-import { accountReadings, awaitedAccess, compileBodyClient, indexedReading, nestedReading } from "./readings.mjs";
+import {
+    accountReadings,
+    awaitedAccess,
+    compileBodyClient,
+    entryHomes,
+    indexedReading,
+    nestedReading,
+} from "./readings.mjs";
 import { include, measure, summary, totals } from "./counts.mjs";
 import { damageCases, missingAccess, rejectDamaged } from "./damage.mjs";
 import { checkTraversal, traversals } from "./traversal.mjs";
@@ -84,6 +91,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
         await context.test("reject " + name, () => rejectDamaged(api, damage));
     }
     await context.test("reject a noncopyable load without acquisition", () => missingAccess(api));
+    await context.test("initialize owned input homes once before suspension", () => entryHomes(api));
     await context.test("await takes fresh tasks with both owned and scalar results", () => awaitedAccess(api));
     await context.test("call order and replacement failures", () => compareCalls(api));
     await context.test("reject an end linked only to ProofOnly", () => rejectHiddenEnd(api));

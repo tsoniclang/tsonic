@@ -1,5 +1,9 @@
 import type { ConstantId } from "../../../core/storage/constant.js";
 import type { Body } from "../../../core/bodies/body.js";
+import { zeros } from "../../../base/identity/uint32-vector.js";
+import { behind } from "../../../core/bodies/fillers.js";
+import { Copy } from "../../../core/operations/transfer.js";
+import { InputSlot, isLocal } from "../../../core/storage/slot.js";
 import { Id } from "../../../base/identity/id.js";
 import {
     CallPoints,
@@ -55,6 +59,7 @@ import {
     Offer,
     Part,
     PatternCheck,
+    PatternDelivery,
     Producer,
     Protected,
     type Protocol,
@@ -81,9 +86,9 @@ import {
 import { MachineTarget } from "../../../core/operations/machine.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import type { BodyId, ClosureKey, ExternalId, ExternalKey, InstanceKey } from "../../../core/storage/key.js";
-import { roleAcknowledged } from "../../../core/storage/origin.js";
+import { roleAcknowledged, roleImplicitCopy } from "../../../core/storage/origin.js";
 import type { CallSignature } from "../../../core/storage/signature.js";
-import { type borrow, is, move, type uint32 } from "../../../platform/core.js";
+import { type borrow, is, move, type owned, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import { siteOf } from "../../rows/program.js";
@@ -121,6 +126,8 @@ import {
     SelectedBody,
     SelectedRows,
     SequenceBody,
+    EntryInputs,
+    InputHome,
     Signature,
     Statement,
     type Target,
@@ -274,7 +281,16 @@ function statement(exits: Departures, op: SourceStatement): ClosedStatement {
         return unpack(view, op);
     }
     if (is<PatternCheck<Child>>(op)) {
-        return new PatternCheck<Use>(view.use(op.limit), op.index, view.point(op.check));
+        const delivery = op.delivery;
+        const selected =
+            delivery === null
+                ? null
+                : new PatternDelivery(
+                      binding(view, delivery.staged),
+                      binding(view, delivery.binding),
+                      view.point(delivery.acquire),
+                  );
+        return new PatternCheck<Use>(view.use(op.limit), op.index, view.point(op.check), selected);
     }
     if (is<Store<Child>>(op)) {
         const old = op.condition;
@@ -558,7 +574,43 @@ function form(view: Observations): Form {
     return kind.waits ? new Task() : new Ordinary();
 }
 
-function signature(view: Observations, id: BodyId): Signature {
+// Only the entry sequence itself owns these initializations. An ordinary
+// local declaration has its own point, even when it copies the same input.
+function entryHomes(view: Observations): List<InputHome> | null {
+    const body: borrow<Body> = view.code.body;
+    const tree = body.structure();
+    const root = tree.root;
+    const entry = rowAt(tree.statements, root.position);
+    let initialized = zeros(body.slotCount());
+    let homes = createList<InputHome>();
+    for (let i: uint32 = 0; i < rowCount(entry.site.phases); i += 1) {
+        const at = new Point(root, i);
+        for (let j: uint32 = 0; j < view.points.count(at); j += 1) {
+            const id = view.points.operation(at, j);
+            const row = body.row(id);
+            const op = row.operation;
+            if (!is<Copy>(op) || !row.origin.role.same(roleImplicitCopy)) {
+                continue;
+            }
+            const input = behind(body, op.place);
+            if (input === null || body.place(op.place).steps.count !== 1 || !is<InputSlot>(body.slot(input).role)) {
+                return null;
+            }
+            if (op.result.same(input)) {
+                continue;
+            }
+            const destination = body.slot(op.result);
+            if (!destination.content.owned() || !isLocal(destination) || initialized.at(op.result.position) !== 0) {
+                return null;
+            }
+            initialized.replace(op.result.position, 1);
+            appendRow(homes, new InputHome(view.binding(input), view.binding(op.result)));
+        }
+    }
+    return move(homes);
+}
+
+function signature(view: Observations, id: BodyId, homes: owned<List<InputHome>>): Signature {
     const output = is<Id<InstanceKey>>(id) ? view.program.instance(id).signature : view.program.closure(id).signature;
     const body: borrow<Body> = view.code.body;
     const result = new Result(output.result, output.content, output.origins);
@@ -581,7 +633,8 @@ function signature(view: Observations, id: BodyId): Signature {
     if (!is<Device>(view.domain) && view.selected.needsExecutor(view.number)) {
         appendRow(implicit, new Implicit(new Executor(), new BindingRef(view.owner, body.slotCount())));
     }
-    return new Signature(convention, receiver, move(parameters), move(captures), move(implicit));
+    const inputs = new EntryInputs(receiver, move(parameters), move(homes));
+    return new Signature(convention, move(inputs), move(captures), move(implicit));
 }
 
 function requirement(view: Observations, call: Call): TypeId | null {
@@ -766,6 +819,10 @@ export function publishBody(
         const origin = rowAt(tree.expressions, unresolved.position).site.origin;
         return new SelectionIssue(null, "Missing verified operand access", siteOf(view.program, origin), null);
     }
+    const homes = entryHomes(view);
+    if (homes === null) {
+        return new SelectionIssue(null, "Invalid entry initialization of an owned input home", name.site, null);
+    }
     const exits = new Departures(view, ready);
     if (!exits.complete()) {
         const conflict = exits.conflict;
@@ -823,5 +880,5 @@ export function publishBody(
         move(locals),
         taskLoss(view, fields),
     );
-    return new SelectedBody(identity, move(execution), move(name), signature(view, id), move(rows));
+    return new SelectedBody(identity, move(execution), move(name), signature(view, id, move(homes)), move(rows));
 }

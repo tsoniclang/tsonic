@@ -273,7 +273,7 @@ export function pathKind(
         const index = frame.occurrences.child(bounds);
         return new Access<Child>(base, new AtIndex<Child>(index, bounds));
     }
-    if (is<View>(part) && part.payload) {
+    if ((is<View>(part) && part.payload) || (is<Present>(part) && part.payload)) {
         return new Access<Child>(base, new ArmValue(row.type));
     }
     return new Cast<Child>(base, null, null);

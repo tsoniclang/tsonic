@@ -1,3 +1,4 @@
+import type { Body } from "../../../core/bodies/body.js";
 import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { zeros, type Uint32Vector } from "../../../base/identity/uint32-vector.js";
@@ -21,7 +22,7 @@ import type { Verified } from "../../../core/bodies/verified.js";
 import { Value } from "../../../core/bodies/ways.js";
 import { Cleanup } from "../../../core/storage/layout.js";
 import { Place, type PlaceId } from "../../../core/storage/place.js";
-import { invalidRange, is, type mut, type uint32 } from "../../../platform/core.js";
+import { type borrow, invalidRange, is, type mut, type uint32 } from "../../../platform/core.js";
 import { type List, rowAt, rowCount } from "../../../platform/list.js";
 import { TypeRow, type TypeId } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
@@ -109,7 +110,7 @@ class Storage {
     }
 }
 
-function required(program: Program, code: Verified, work: Work, omitted: boolean): boolean {
+function required(program: Program, code: Verified, work: Work, omitted: boolean, selected: Facts | null): boolean {
     if (is<Install>(work)) {
         return true;
     }
@@ -122,7 +123,24 @@ function required(program: Program, code: Verified, work: Work, omitted: boolean
             return false;
         }
         const supplier = code.end(step.place);
-        return supplier === null || supplier.closure !== null;
+        if (supplier === null) {
+            return true;
+        }
+        const closure = supplier.closure;
+        if (closure === null) {
+            return false;
+        }
+        if (selected === null || selected.contents.hasExplicitHook(step.type)) {
+            return true;
+        }
+        const body: borrow<Body> = program.closure(closure).code.body;
+        for (let i: uint32 = 0; i < body.captures.count; i += 1) {
+            const captured = body.slot(body.at(body.captures, i));
+            if (captured.content.owned() && selected.ends.visible(captured.type)) {
+                return true;
+            }
+        }
+        return false;
     }
     const type = ended(code, work);
     return type !== null && is<Cleanup>(program.cleanup(type));
@@ -159,7 +177,7 @@ export class Actions {
             if (is<Possible>(action.failure) && !total) {
                 this.failing.replace(i, 1);
             }
-            if (this.fails(id) || required(program, code, action.work, omitted)) {
+            if (this.fails(id) || required(program, code, action.work, omitted, selected)) {
                 this.requiredWork.replace(i, 1);
             }
             if (this.semantic(id) || storage.retained(code, id, action.work)) {

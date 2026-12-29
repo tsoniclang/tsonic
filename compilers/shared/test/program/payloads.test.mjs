@@ -279,3 +279,35 @@ test("a stopped list keeps only the elements installed before the failing operan
         assert.equal(read(source, api.interruptedList), expected);
     }
 });
+
+test("a projected coalescing choice reads the binding saved by its presence test", () => {
+    for (const [type, suffix] of [
+        ["{ value: int32 }", ".value"],
+        ["int32[]", "[0]"],
+    ]) {
+        const source = `type T = ${type};
+            export function run(a: T | null, b: T): int32 { return (a ?? b)${suffix}; }`;
+        assert.equal(read(source, api.projectedPresence), true);
+    }
+});
+
+test("owned patterns acquire authored names in the enclosing scope", () => {
+    const source = type => `export function run(): int32 {
+        const stock: ${type} = [1, 2, 3];
+        const [first, , ...tail] = move(stock);
+        return first + tail[0];
+    }`;
+    assert.equal(read(source("int32[]"), api.patternNames), "stock first hole tail checked first ");
+    assert.equal(read(source("int32[3]"), api.patternNames), "stock first hole tail ");
+    assert.equal(
+        read(
+            `export function run(): int32 {
+            const stock = { first: 1, last: 2 };
+            const { first, last } = move(stock);
+            return first + last;
+        }`,
+            api.patternNames,
+        ),
+        "stock first last ",
+    );
+});

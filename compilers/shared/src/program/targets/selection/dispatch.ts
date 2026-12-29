@@ -119,6 +119,10 @@ export class Dispatch {
         this.links = move(links);
     }
 
+    supplies(source: uint32, type: TypeId): boolean {
+        return this.links.lookup(source, this.nodes.value(type)) !== null;
+    }
+
     indirectCaller(body: uint32): boolean {
         return this.indirect.at(body) !== 0;
     }

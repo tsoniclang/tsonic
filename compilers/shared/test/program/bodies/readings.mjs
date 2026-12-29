@@ -51,6 +51,34 @@ export function nestedReading(api) {
     return bodyText(api, api.textBody(selected, "run", null));
 }
 
+export function entryHomes(api) {
+    const source = `
+        async function tick(): Task<int32> { return 2; }
+        export async function run(left: int32, items: owned<int32[]>, right: uint32): Task<int32> {
+            const local = left;
+            const extra = await tick();
+            return left + items[right] + local + extra;
+        }
+    `;
+    const selected = selection(api, { library: true, source }, "run");
+    const body = api.textBody(selected, "run", null);
+    const { parameters, homes } = body.signature;
+    assert.deepEqual(
+        homes.map(pair => pair.input),
+        [parameters[0], parameters[2]],
+    );
+    assert.equal(new Set(homes.map(pair => pair.home.position)).size, 2);
+    for (const { input, home } of homes) {
+        assert.equal(home.owner.serial, body.owner.serial);
+        assert.notEqual(home.position, input.position);
+        const from = api.textBinding(body, input.position);
+        const to = api.textBinding(body, home.position);
+        assert.equal(to.name, from.name);
+        assert.equal(to.storage.suspended, true);
+        assert.equal(to.mode.access.label, "Value");
+    }
+}
+
 export function awaitedAccess(api) {
     const source = `
         async function open(): Task<int32[]> { return [3, 7]; }

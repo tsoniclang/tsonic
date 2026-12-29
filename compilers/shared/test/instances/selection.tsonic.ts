@@ -488,7 +488,10 @@ function guardedStore(stamps: mut<BodyStamps>, presence: boolean, when: boolean)
     builder.endExpression(limit, new Literal(count));
     const check = builder.point(new Check());
     builder.append(operations, at(), new Bound(new Id<Constant>(1), count, below, true, false), check);
-    builder.endStatement(bound, new PatternCheck<Child>(new Child(limit, ownedPassing, observation, null), 2, check));
+    builder.endStatement(
+        bound,
+        new PatternCheck<Child>(new Child(limit, ownedPassing, observation, null), 2, check, null),
+    );
     const store = builder.statement(at());
     const target = builder.expression(at(), type);
     const selection = builder.point(new SelectPlace());
