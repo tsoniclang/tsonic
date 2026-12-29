@@ -40,3 +40,8 @@ export function nativeSelector(
 export function finishWaiting(reading: Reading, frame: mut<Frame>, id: StatementRef, event: Event): void {
     design();
 }
+
+/** [lld] Record each incoming selector before a native transfer through nested finalizers. Use the supplied FinalizeAt.context to read that exact entry's Waiting.resume. Follow only a named enclosing FinalizeAt. A new transfer during cleanup writes its own selectors. */
+function selectNative(reading: Reading, frame: mut<Frame>, arrival: FinalizeAt): void {
+    design();
+}
