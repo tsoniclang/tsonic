@@ -1,7 +1,7 @@
 from std.ffi import external_call
 from std.memory import unsafe_memcpy
 from std.time import perf_counter_ns
-from tsonic_program.app.main import copyWords, middle, spread, transfer
+from tsonic_program.project.main import copyWords, middle, spread, transfer
 from tsonic_runtime.fault import Failure
 
 

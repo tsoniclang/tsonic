@@ -35,11 +35,24 @@ test("a row, a matching path or an unknown spelling cannot grant permission", ()
         inventory("elsewhere.mojo", call, true),
         inventory(path, call.replace("Float64", "Float32"), true),
         inventory(path, "unsafe_other()", true),
-        inventory("async/loop.mojo", "from std.ffi import external_call", true),
+        inventory("async/inbox.mojo", "from std.ffi import external_call", true),
     ]) {
         assert.equal(row[0].status, "blocked");
     }
     assert.equal(inventory(path, "bitcast[DType.uint64](v)")[0].status, "checked");
+});
+
+test("only the two slot relocations classify a consuming write in row 15", () => {
+    const source = ["transferslots", "slideslots", "other"]
+        .map(name => "def " + name + "[T: Movable]():\n    target.unsafe_write_move_from(source)")
+        .join("\n");
+    const rows = path => inventory(path, source, true).map(entry => [entry.row, entry.status]);
+    assert.deepEqual(rows("storage/slots.mojo"), [
+        [15, "blocked"],
+        [15, "blocked"],
+        [null, "blocked"],
+    ]);
+    assert.deepEqual(rows("other.mojo"), Array(3).fill([null, "blocked"]));
 });
 
 test("only the shipped row 22 helper returns the acknowledged element", () => {

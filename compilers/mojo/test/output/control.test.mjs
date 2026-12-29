@@ -1,3 +1,5 @@
+import { emitInstalled, generated, buildInstalled } from "../command/installed.mjs";
+import { limited } from "../support/build.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { projectsOf } from "../support/emission.mjs";
@@ -90,8 +92,9 @@ export function collect(n: int32): int32 {
     assert.match(entry, /var child: Space\[seed_frame\]/);
     assert.match(entry, /return score_step\(self, loop\)/);
     assert.match(entry, /struct generate_inputs\(Unopened\):/);
-    assert.match(entry, /struct generate_frame\[origin_r: ImmOrigin\]\(Stepped\):/);
-    assert.match(entry, /Keep\[Pointer\[List\[Int32\], Self.origin_r\]\]/);
+    assert.match(entry, /struct generate_frame\(Stepped\):/);
+    assert.match(entry, /var values: Keep\[List\[Int32\]\]/);
+    assert.doesNotMatch(entry, /Keep\[Pointer\[List\[Int32\]/);
     const out = runOutput(
         files,
         "frame-fields",
@@ -381,7 +384,7 @@ export function main(): void {
     assert.equal(runOutput(files, "ordered-cases"), "");
 });
 
-test("an index alternative keeps its extent beside another index and its native number", () => {
+test("an index alternative keeps its extent beside another index and its native number", async () => {
     const source = `import { Index } from "common:index";
 
 export type Index_2 = boolean | int32;
@@ -415,15 +418,18 @@ export function main(): void {
     if (!is<Index<2>>(back(widen(a))) || !flag(true)) throw new Error("back");
 }
 `;
-    const { files } = projectsOf({ source }).projects[0];
-    const code = files.map(f => f.text).join("\n");
+    const input = { "main.ts": source };
+    const app = await emitInstalled("index-alternatives", input);
+    const code = generated(app) + generated(app, "tsonic_types");
     assert.match(code, /\.payload\.isa\[Index_2\]\(\)/);
     assert.match(code, /\.payload\[Index_4\]\.value/);
     assert.equal(code.match(/struct Index_2\(/g)?.length, 1);
     assert.doesNotMatch(code, /tsonic_runtime\.arm|\.words|\.tag|Pointer\[|Unsafe/);
-    assert.equal(runOutput(files, "index-alternatives"), "");
-    const library = projectsOf({ source, library: true }).projects[0];
-    const types = library.files.find(f => f.path === "tsonic_types.mojo").text;
+    const result = limited(await buildInstalled(app, ["-O3"]), []);
+    assert.equal(result.code, 0, result.errors);
+    assert.equal(result.out, "");
+    const library = await emitInstalled("index-library", input, ["read", "flag", "Index_2"]);
+    const types = generated(library, "tsonic_types");
     assert.match(types, /struct Index_2\(.*\):\s+var payload: Variant\[/);
     assert.match(types, /struct Index_2_1\(.*\):\s+var value: UInt32/);
 });
@@ -486,28 +492,29 @@ export function main(): void {
     assert.equal(runOutput(files, "empty-classes"), "");
 });
 
-test("byte ranges check the owning text before order, and UTF-8 decodes own their bytes", () => {
+test("byte ranges check the owning text before order, and UTF-8 decodes own their bytes", async () => {
     const source = `
+import { find, slice, start, end, fromBytes } from "common:text";
 function ranges(s: string, other: string): void {
-    const pos = s.find("π");
-    if (pos === null || s.slice(pos) !== "π🪴" || s.slice(s.start, pos) !== "a") throw new Error("range");
-    if (s.slice(s.end) !== "" || s.slice(pos, pos) !== "") throw new Error("empty");
-    if (s.slice(other.start, other.end) !== s) throw new Error("equal");
+    const pos = find(s, "π");
+    if (pos === null || slice(s, pos) !== "π🪴" || slice(s, start(s), pos) !== "a") throw new Error("range");
+    if (slice(s, end(s)) !== "" || slice(s, pos, pos) !== "") throw new Error("empty");
+    if (slice(s, start(other), end(other)) !== s) throw new Error("equal");
     let checked = false;
     const foreign = "another";
-    try { const part = s.slice(s.end, foreign.start); }
+    try { const part = slice(s, end(s), start(foreign)); }
     catch (error) { checked = error.message === "The position belongs to another text"; }
     if (!checked) throw new Error("foreign");
-    try { const part = s.slice(s.end, s.start); }
+    try { const part = slice(s, end(s), start(s)); }
     catch (error) { if (error.message === "The end is before the start") return; }
     throw new Error("order");
 }
 function decode(bytes: mut<uint8[]>): void {
-    const result = string.fromBytes(bytes);
+    const result = fromBytes(bytes);
     bytes[0] = 65;
     if (result === null || result !== "π") throw new Error("copy");
-    if (string.fromBytes(bytes.slice(1)) !== null) throw new Error("continuation");
-    const empty = string.fromBytes(bytes.slice(2));
+    if (fromBytes(bytes.slice(1)) !== null) throw new Error("continuation");
+    const empty = fromBytes(bytes.slice(2));
     if (empty === null || empty !== "") throw new Error("empty");
 }
 export function main(): void {
@@ -516,12 +523,13 @@ export function main(): void {
     decode(bytes);
 }
 `;
-    const { files } = projectsOf({ source }).projects[0];
-    const entry = files.find(f => f.path.endsWith("/entry.mojo")).text;
-    assert.equal(entry.match(/String\(from_utf8=/g)?.length, 1);
-    assert.equal(entry.match(/\[byte=/g)?.length, 2);
+    const app = await emitInstalled("text-range", { "main.ts": source });
+    const entry = generated(app);
+    assert.equal(entry.match(/fromBytes\(/g)?.length, 3, entry);
     assert.doesNotMatch(entry, /unsafe_from_utf8|import (?:sliceto|slicefrom|textfrombytes)\b/);
-    assert.equal(runOutput(files, "text-range"), "");
+    const result = limited(await buildInstalled(app, ["-O3"]), []);
+    assert.equal(result.code, 0, result.errors);
+    assert.equal(result.out, "");
 });
 
 test("typed interface receivers keep the chosen read origin across modules", () => {

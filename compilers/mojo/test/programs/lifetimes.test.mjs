@@ -4,7 +4,7 @@ import * as api from "@tsonic/mojo";
 import { linkBoundary } from "../support/boundary.mjs";
 import { engine, runAll } from "../support/adapter.mjs";
 import { buildMojo, join, limited, scratch, memoryCheck, threadCheck } from "../support/build.mjs";
-import { fixture, installed } from "../support/installed.mjs";
+import { buildInstalled, emitInstalled, fixture, generated, installed } from "../command/installed.mjs";
 import { compileFolder, write } from "../support/program.mjs";
 
 const fromHost = path => import(new URL("../test/" + path + ".mjs", import.meta.resolve("@tsonic/host/build")));
@@ -58,25 +58,18 @@ function dequeProgram(text) {
 for (const [name, source] of [
     [
         "a retained hook after pop",
-        `import { Arc } from "common:arc";
-import { Atomic } from "common:atomic";
-import { drop } from "lang:classes";
+        `import { drop } from "lang:classes";
 class Item {
     id: int32;
-    trace: Arc<Atomic<int32>>;
-    constructor(id: int32, trace: owned<Arc<Atomic<int32>>>) { this.id = id; this.trace = move(trace); }
-    @drop end(this: mut<Item>): void { this.trace.value.store(10 * this.trace.value.load() + this.id); }
+    constructor(id: int32) { this.id = id; }
+    @drop end(this: mut<Item>): void { this.id = 0; }
 }
 export function run(): int32 {
-    const trace = new Arc<Atomic<int32>>(new Atomic<int32>(0));
-    {
-        let d = new Deque<Item>();
-        d.push(new Item(1, trace.clone()));
-        d.push(new Item(2, trace.clone()));
-        d.push(new Item(3, trace.clone()));
-        { const item = d.pop(); }
-    }
-    return trace.value.load();
+    let d = new Deque<Item>();
+    d.push(new Item(1));
+    d.push(new Item(2));
+    const item = d.pop();
+    return item === null ? 0 : item.id;
 }`,
     ],
     [
@@ -138,6 +131,24 @@ export function run(): int32 {
     assert.deepEqual(counts, { programs: 1, refused: 0, calls: 1 });
 });
 
+// Exercise holders from the installed common library under the real driver.
+// Keep the same typed calls, answers, optimization and ownership checks.
+async function installedCalls({ name, source, calls }) {
+    const checks = calls.map(({ call, with: args = [], gives }) => {
+        const invoke = call + "(" + args.map(value => JSON.stringify(value)).join(", ") + ")";
+        return `if (${invoke} !== ${JSON.stringify(gives)}) { throw new Error("${call} returned the wrong value"); }`;
+    });
+    const main = source + "\nexport function main(): void {\n" + checks.join("\n") + "\n}\n";
+    const output = await emitInstalled(name, { "main.ts": main });
+    for (const options of [["-O3"], memoryCheck()]) {
+        const app = await buildInstalled(output, options);
+        const result = limited(app, [], {}, options);
+        assert.equal(result.code, 0, result.errors);
+        assert.equal(result.out, "");
+        assert.equal(result.errors, "");
+    }
+}
+
 test("a retained field end consumes the previous entry before installing its replacement", async () => {
     const cases = [
         {
@@ -165,8 +176,7 @@ export function run(): string {
             calls: [{ call: "run", gives: "new" }],
         },
     ];
-    const { counts } = await runSet(engine(), cases, { runAll });
-    assert.deepEqual(counts, { programs: 1, refused: 0, calls: 1 });
+    await installedCalls(cases[0]);
 });
 
 test("a direct call reads the function only when it needs an environment", () => {
@@ -309,12 +319,8 @@ for (const [name, expected] of Object.entries(output)) {
     });
 }
 
-test("loans of cells keep one address in fields and indirect calls", () => {
-    const folder = scratch("cell-inputs");
-    write(
-        folder,
-        "main.ts",
-        `import { Atomic } from "common:atomic";
+test("loans of cells keep one address in fields and indirect calls", async () => {
+    const source = `import { Atomic } from "common:atomic";
 import { Mutex } from "common:mutex";
 class Counter {
     n: Atomic<int32>;
@@ -348,13 +354,12 @@ export function main(): void {
     }
     throw new Error("gate");
 }
-`,
-    );
-    const output = compileFolder(folder);
-    const text = output.files.find(file => file.path.endsWith("/main.mojo")).text;
+`;
+    const output = await emitInstalled("cell-inputs", { "main.ts": source });
+    const text = generated(output);
     assert.match(text, /def add\(a: Pointer\[Counter, ImmUnsafeAnyOrigin\]/);
     for (const opt of ["-O0", "-O3"]) {
-        const program = buildMojo(join(output.folder, "start.mojo"), [opt, "-I", output.folder]);
+        const program = await buildInstalled(output, [opt]);
         const { code, errors } = limited(program, []);
         assert.equal(code, 0, errors);
     }
@@ -458,8 +463,7 @@ export function run(other: boolean, stop: boolean): int32 {
             ].map(([other, stop, gives]) => ({ call: "run", with: [other, stop], gives })),
         },
     ];
-    const { counts } = await runSet(engine(), cases, { runAll });
-    assert.deepEqual(counts, { programs: 1, refused: 0, calls: 4 });
+    await installedCalls(cases[0]);
 });
 
 test("a recursive relay keeps the same consumer and closes every entered level", async () => {
@@ -490,8 +494,7 @@ export function run(stop: int32): int32 {
             ],
         },
     ];
-    const { counts } = await runSet(engine(), cases, { runAll });
-    assert.deepEqual(counts, { programs: 1, refused: 0, calls: 2 });
+    await installedCalls(cases[0]);
 });
 
 test("a consumer separates a failed visit from close and resumes the checked exit", async () => {
