@@ -358,6 +358,15 @@ carries its finish duty to the closed use. Keep the open body and exercise
 both a type without a duty and a type with a finish method. Point FINISH02
 at the application and relate it to the end in the body.
 
+Keep each thread rule with all its contrasting cases. Group owner bounds,
+calls through bounds and the origins of a method's demand separately.
+For transfer, group type applications, calls and releases, and suspension
+with the loans that cross it. A quoted operation about inference uses only
+language operations on its inferred input. When a test damages the slash
+factory, keep the body well typed for a malformed signature. To test a
+malformed offset, return a position inside a surrogate pair. This exercises
+the factory error of [part 19](19-regular-expressions.md) directly.
+
 ### Groups
 
 | Folder in `test/cases/corpus` | Subject |
@@ -418,7 +427,7 @@ Paths below are relative to `test/cases/corpus`. The programs of a file stand in
 | `concurrency/guards` | `lifetime.json`, `locks.json`, `resource-grants.json`, `storage-operands.json` |
 | `concurrency/inputs` | `advice.json`, `authority.json`, `boundaries.json`, `closure-frames.json`, `evaluation.json`, `external-finish.json`, `own-inputs.json`, `unnamed-releases.json` |
 | `concurrency/sequences` | `close-at-loop.json`, `close-at-yield.json`, `results-without-values.json`, `results.json`, `traversal.json` |
-| `concurrency/threads` | `bounds.json`, `one-thread.json`, `releases.json`, `transfer-bounds.json`, `transfer.json` |
+| `concurrency/threads` | `bound-calls.json`, `bounds.json`, `calls-and-releases.json`, `method-origins.json`, `one-thread.json`, `releases.json`, `suspension.json`, `transfer-bounds.json`, `transfer.json` |
 | `concurrency/waiting` | `arrival.json`, `loans.json`, `loops.json`, `sequences.json`, `suspend.json`, `suspension.json`, `wait-and-close.json` |
 | `constants/applications` | `calls.json`, `deferred.json`, `instances.json`, `places.json`, `results.json` |
 | `constants/failure` | `evaluation-limits.json`, `failed-questions.json`, `later-failures.json`, `refused-constants.json`, `refused-projects.json`, `repeated-causes.json` |
