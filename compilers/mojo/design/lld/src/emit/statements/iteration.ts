@@ -32,7 +32,7 @@ export function deliver(
     design();
 }
 
-/** [lld] Follow the exhausted exit without creating or ending a phantom item. Record exhausted or completed as supplied. Account for a request failure at propagation or explicit protection. */
+/** [lld] Follow the exhausted exit without creating or ending a phantom item. Record exhausted or completed as supplied. Account for a request failure at propagation or explicit protection. Separate Request.exhausted from the subsequent Leave.left. Follow the former and apply the latter’s cleanup. The native loop supplies the break. A suspended request still owns its failure at request, before successful delivery at resume. */
 export function exhaust(reading: Reading, frame: mut<Frame>, loop: Traversal<Use, Suspension, ItemDelivery>): void {
     design();
 }

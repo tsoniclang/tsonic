@@ -32,7 +32,7 @@ export function initialClose(reading: Reading, frame: mut<Frame>, initial: Suspe
     design();
 }
 
-/** [lld] Transfer the selected task into Head.inner. Register waits once. Task.attach registers an unanswered child. Only that branch runs pending effects and returns stepwaits. An answered child delivers inline. A wait whose closed route needs only native driver work need not emit an inline closing branch. All other waits request reentry in attach and use the selected closing branch. Clear state before the next observation, including errors. Resume at the supplied delivery. */
+/** [lld] Transfer the selected task into Head.inner. Register waits once. Task.attach registers an unanswered child. Only that branch runs pending effects and returns stepwaits. An answered child delivers inline. A wait whose closed route needs only native driver work need not emit an inline closing branch. All other waits request reentry in attach and use the selected closing branch. Clear state before the next observation, including errors. Resume at the supplied delivery. The checked failure of a suspended task belongs to its point. The native receive surfaces it. Resume owns successful delivery separately. */
 export function awaitTask(reading: Reading, frame: mut<Frame>, wait: Suspension, task: ExpressionId): ExpressionId {
     design();
 }

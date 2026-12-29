@@ -3,7 +3,8 @@
  * Excludes: Replaying guard changes or pending work on arrival.
  */
 
-import type { Outcome, Departure, Pending, Arrival } from "@program/targets/control/events";
+import type { TypeId } from "@types/rows/type-rows";
+import type { Event, Outcome, Departure, Pending, Arrival } from "@program/targets/control/events";
 import type { Point, StatementRef } from "@core/bodies/structure";
 import type { Handler } from "../../tree/statement.js";
 import type { LoopBoundary, Frame } from "../frame/frame.js";
@@ -65,7 +66,7 @@ export function onFailure(
     design();
 }
 
-/** [lld] Retain the success value across the handler for this call only. Use CallSignature.content on direct and slot calls, the callable result binding on indirect calls and the shared projection for a machine operation. The latter carries its carrier type, which is not a callable signature. Leave successful completion to writeCall or its saved use, where the target binding is available. After evaluating the direct call, enter every supplied replacement once even when the call cannot fail. Hold a result across this work. Clear the detachment after the selected entry. A failed end uses its own handler. Record failed at native propagation or explicit protection, and replacement independently at entryBlock. Clearing with no direct failure still owes replacement. */
+/** [lld] Retain the success value across the handler for this call only. Use CallSignature.content on direct and slot calls, the callable result binding on indirect calls and the shared projection for a machine operation. The latter carries its carrier type, which is not a callable signature. Leave successful completion to writeCall or its saved use, where the target binding is available. After evaluating the direct call, enter every supplied replacement once even when the call cannot fail. Hold a result across this work. Clear the detachment after the selected entry. A failed end uses its own handler. Record failed at native propagation or explicit protection, and replacement independently at entryBlock. Clearing with no direct failure still owes replacement. When the machine call embodies an earlier bounds check, its check event owns the corresponding failure. Use the checked point, never the existence of a replacement, for this branch. */
 export function callResult(
     reading: Reading,
     frame: mut<Frame>,
@@ -103,5 +104,16 @@ export function finishLoop(frame: mut<Frame>): void {
 
 /** [lld] Assign the already selected scalar and leave its single-pass native boundary if present. Outside a delayed return, emit the native return. */
 export function returnScalar(frame: mut<Frame>, value: ExpressionId): void {
+    design();
+}
+
+/** [lld] Emit a faulting scalar operation, conversion, update or pattern check. Preserve the successful value when a catch must follow the supplied failure departure. A null type means the operation produces no value. Return the original expression for native propagation. */
+export function checkedOperation(
+    reading: Reading,
+    frame: mut<Frame>,
+    event: Event,
+    value: ExpressionId,
+    type: TypeId | null,
+): ExpressionId {
     design();
 }

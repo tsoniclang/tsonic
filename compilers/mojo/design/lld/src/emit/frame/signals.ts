@@ -2,6 +2,7 @@
  * Owns: Recording one implemented outcome at its writer operation.
  * Excludes: Credit for reads and any attempt to infer obligations or change a plan.
  */
+
 import { design } from "../../../design.js";
 import type { List } from "@platform/list";
 import type { mut } from "@platform/core";

@@ -47,7 +47,7 @@ export function reserveBackings(reading: Reading, frame: mut<Frame>, use: Use | 
     design();
 }
 
-/** [lld] Preserve a copy or transfer supplied as the backing for a read. Use the supplied whole backing when separate, otherwise hold a fresh value in native storage before lending. Never turn an existing loan into a copy. When observing a computed owner for selection, transfer a named native temporary to the selected owning home exactly once. Leave source places and borrowed homes alone. */
+/** [lld] Preserve a copy or transfer supplied as the backing for a read. Use the supplied whole backing when separate, otherwise hold a fresh value in native storage before lending. Never turn an existing loan into a copy. When observing a computed owner for selection, transfer a named native temporary to the selected owning home exactly once. Leave source places and borrowed homes alone. Use loanBacking before placing a saved pointer in its own binding. */
 export function savedOperand(
     reading: Reading,
     frame: mut<Frame>,
@@ -60,5 +60,10 @@ export function savedOperand(
 
 /** [lld] Reserve a single enclosing Keep once before the native alternatives using it. The same operation serves a loan backing and a selected pending result or error. For step-local declarations put empty storage in the step prefix, outside the distinct guards that initialize and use it. A compiler-generated conditional backing can be released after the surrounding branch, so its empty container also belongs in the native routine prefix. */
 export function reserveHome(frame: mut<Frame>, root: BindingRef): void {
+    design();
+}
+
+/** [lld] Give a newly produced loan its selected whole owned backing. Handle immediate loans with no saved alias and saved loans through the same operation. An original borrowed place keeps its identity. */
+export function loanBacking(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
     design();
 }

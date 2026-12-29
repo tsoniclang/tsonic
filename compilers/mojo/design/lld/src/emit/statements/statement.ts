@@ -63,7 +63,7 @@ function writeDestructure(reading: Reading, frame: mut<Frame>, id: StatementRef,
     design();
 }
 
-/** [lld] Evaluate the stored limit at this point between defaults and acquisitions. Check the fixed zero-based index at check before any following part. When delivery is present, transfer delivery.staged to delivery.binding only after a successful check. Apply delivery.acquire after initialization. A failed check leaves the authored binding vacant. */
+/** [lld] Evaluate the stored limit at this point between defaults and acquisitions. Check the fixed zero-based index at check before any following part. When delivery is present, transfer delivery.staged to delivery.binding only after a successful check. Apply delivery.acquire after initialization. A failed check leaves the authored binding vacant. Route a failing bounds check through checkedOperation before acquiring the delivery. */
 function writePatternCheck(reading: Reading, frame: mut<Frame>, id: StatementRef, node: PatternCheck<Use>): void {
     design();
 }
@@ -73,7 +73,7 @@ function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
     design();
 }
 
-/** [lld] Select and check the destination once, observe old before right and compute with operation. Use the same replacement and installation path as Store. Use a direct binding or simple field for a single native update. Name a place only for repeated access or an effectful projection. Use the selected saved binding across suspension. A direct read or literal on the right can be the right operand of native arithmetic. Save the old numeric observation before any effectful right side. */
+/** [lld] Select and check the destination once, observe old before right and compute with operation. Use the same replacement and installation path as Store. Use a direct binding or simple field for a single native update. Name a place only for repeated access or an effectful projection. Use the selected saved binding across suspension. A direct read or literal on the right can be the right operand of native arithmetic. Save the old numeric observation before any effectful right side. Evaluate the arithmetic failure at compute with checkedOperation before committing the new value. */
 function writeUpdate(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Update<Use>): void {
     design();
 }
@@ -83,7 +83,7 @@ function writeSplit(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
     design();
 }
 
-/** [lld] Emit the test once. Use its actual decision on the two children and allow a missing else. When one explicit alternative cannot be entered, preserve evaluation of the test and emit the live arm directly. With no explicit else, only an Impossible no outcome at Use.decision certifies that the false path cannot run. Absence of a decision or an outcome proves nothing. */
+/** [lld] Emit the test once. Use its actual decision on the two children and allow a missing else. When one explicit alternative cannot be entered, preserve evaluation of the test and emit the live arm directly. With no explicit else, only an Impossible no outcome at Use.decision certifies that the false path cannot run. Absence of a decision or an outcome proves nothing. Apply the test handoff before its decision if they are distinct points. */
 function writeBranch(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Branch<Use>): void {
     design();
 }
@@ -93,7 +93,7 @@ function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node
     design();
 }
 
-/** [lld] Place the initializer, test before or after the body, and step at the supplied edges. A continue reaches the specified destination through cleanup. Open one boundary around the native loop itself, after initialization. Finish it before onBreak. The same applies after the source of a traversal is prepared. A resumed do or stepped for is already inside its first native iteration. Set the first flag from the entry test and include frame-resident initialization in the preceding segment. Leave a lexical declaration in the scope of its loop. No initialization, test or increment of a retained counter repeats on resume. A resumed protected child skips the step and test prefix. A fresh iteration still takes the checked continue path. Seal the entire loop and its jump boundary as one child of the surrounding native block. Evaluate a one-time initializer before that child. For a step-local initializer enclosing a suspended test, step or body, reserve the empty local before its one-time initialization. Resume guards can then see it even when a step overwrites the value after waiting. */
+/** [lld] Place the initializer, test before or after the body, and step at the supplied edges. A continue reaches the specified destination through cleanup. Open one boundary around the native loop itself, after initialization. Finish it before onBreak. The same applies after the source of a traversal is prepared. A resumed do or stepped for is already inside its first native iteration. Set the first flag from the entry test and include frame-resident initialization in the preceding segment. Leave a lexical declaration in the scope of its loop. No initialization, test or increment of a retained counter repeats on resume. A resumed protected child skips the step and test prefix. A fresh iteration still takes the checked continue path. Seal the entire loop and its jump boundary as one child of the surrounding native block. Evaluate a one-time initializer before that child. For a step-local initializer enclosing a suspended test, step or body, reserve the empty local before its one-time initialization. Resume guards can then see it even when a step overwrites the value after waiting. On the false guard use the loop statement’s own Leave before the native break. A missing live leave needs no extra departure. */
 function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Loop<Use>): void {
     design();
 }
@@ -169,5 +169,10 @@ function splitOwner(
     owner: ExpressionId,
     skipped: BindingRef,
 ): void {
+    design();
+}
+
+/** [lld] Deliver the false outcome to the selected loop leave. A direct native break suffices when there is no checked transfer. */
+function testLoop(reading: Reading, frame: mut<Frame>, test: Use, id: StatementRef): void {
     design();
 }
