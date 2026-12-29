@@ -21,15 +21,21 @@ the same files in the working tree and in Git.
 
 For a compiler with several source folders, give one root and its
 comma-separated child names. For example,
-`--component csharp compilers/csharp:src,command compilers/csharp/design/lld`
-checks `src/` and `command/` together. Include every folder of shipped
+`--component csharp compilers/csharp:src,command,host,reader compilers/csharp/design/lld`
+checks the writer, command, host and reader together. Include every folder of shipped
 TypeScript. Leave out test, build, .temp and design. The source and the
 skeleton keep both prefixes so `command/target.ts` can import
 `../src/index.js`. Use distinct, nonempty child names. Generation, checks
 and Git ranges use the same selection. A single path without a folder
 list keeps its existing paths relative to that directory.
 
-Include shared when checking a writer that uses it.
+Include shared when checking a writer that uses it. Supply
+`--component command cli/command/src cli/command/design/lld` when a
+writer imports the common command. With that component present,
+`@command/project/answer` resolves to `project/answer.ts` in command.
+All other `@` paths still resolve in shared. Apply this choice to
+source, design, restrictions and each revision of a Git range. A missing
+module in the selected component is an error.
 
 `check` reads the working files. With `--range BASE..HEAD` it reads committed
 trees from Git, without changing the checkout. An error names the file,
