@@ -35,9 +35,9 @@ const approved = [
     ],
     [
         "runtime/async/task.rs",
-        944,
-        "d411ea0fd8c887889979e6819e9513c25c838720402fab0ae5416abdc7b14980",
-        "Claude 528, Ada A-2908, Rust LLD 8. Wait for the consumer before converting a native answer.",
+        964,
+        "d241ce71852d03db60cbeb34336406d05c208febd7087f70511a2f5824d9d763",
+        "Claude 585, Ada A-2961, Rust LLD 10 §2.1. Close installed and pinned tasks under the caller convention.",
     ],
     [
         "runtime/fault.rs",
