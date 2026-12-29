@@ -313,7 +313,10 @@ original allocator and one release after all element ends. A view
 cannot free its owner. A call-local heap view uses the provider span.
 Only a range live across suspension borrows through a private MemoryManager<T>.
 It keeps the checked address and extent, exposes only the granted access and
-never frees the block. A managed view uses a slice of the retained memory.
+never frees the block. The selected adapter records retainedRange before
+emission. Its private manager pins through the original owner at the checked
+byte displacement, releases that handle on failure or unpin, and owns no
+heap allocation. A managed view uses a slice of the retained memory.
 For a changed element type, project the checked bytes from the current span
 each time. Never save a physical address into movable storage.
 
