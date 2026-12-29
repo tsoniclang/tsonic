@@ -25,9 +25,6 @@ export class Extend {
 }
 
 export class Assign {
-    initial: boolean;
-    update: boolean;
-    argument: uint32 | null;
     returning: boolean;
     target: Reference | null;
     value: Expression;
@@ -49,7 +46,6 @@ export class Return implements ImplicitlyCopyable {
 }
 
 export class Loop {
-    element: uint32 | null;
     counter: Scan | null;
     readonly mark: uint32;
     readonly body: uint32;
