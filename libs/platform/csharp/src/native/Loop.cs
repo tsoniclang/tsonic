@@ -175,7 +175,7 @@ public static class Loop
     public static ProcessReservation<H, T> process<H, T>(uint key) => ProcessSlots.Reserve<H, T>(key);
     public static Reservation<H, T> thread<H, T>(uint key) => (local ??= new()).Reserve<H, T>(key);
 
-    public static Reservation<H, T> executor<H, T>(Executor caller, uint key) => caller.Slots.Reserve<H, T>(key);
+    public static Reservation<H, T> executor<H, T>(uint key, Executor caller) => caller.Slots.Reserve<H, T>(key);
 
     public static void endthread()
     {

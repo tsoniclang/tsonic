@@ -44,8 +44,8 @@ const approved = [
     [
         "platform/csharp/src/native/Loop.cs",
         233,
-        "7b6eba54c52e08526a3ffd858496528af2e91844066b1e4da56ab5ab42e4f6e9",
-        "Claude and Ada, 29 December 2026, 335, 34bb17e and coordination/signatures/csharp-native.txt.",
+        "51f2d52098eebaeced7eb33d255631a5c332c6393256f74586e0faccf04fb32d",
+        "Claude and Ada, 29 December 2026, 523, executor last.",
     ],
     [
         "platform/csharp/src/native/Pointers.cs",

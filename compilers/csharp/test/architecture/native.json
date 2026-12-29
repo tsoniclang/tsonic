@@ -1,5 +1,6 @@
 {
   "approved": [
+    ["test/runtime/Services.cs", 329, "3eacd0f05e8c53aa486c4c297ebc081b5316c49d1976db32828cd22e2bc152c2", "Claude and Ada, 29 December 2026, 523, executor last"],
     ["test/cost/waits/Hand.cs", 181, "86dd4a76179b20214b110cdb076e6f48f620f11cb8c55577f0d0d84a47a5fd39", "Claude, 29 December 2026, test driver, 504 and 511"],
     ["runtime/collections/Items.cs", 35, "69ee360ec2e8c674e96a31227c008c490f6d7fe39cc14db46bdf97be08708278", "Claude and Ada, 29 December 2026, A-2830"],
     ["runtime/collections/List.cs", 375, "beff2bcc3fbb5bbab5c782fea88e4b11a6b26184ac0bc630bd10c8d3a3445800", "Claude and Ada, 29 December 2026, A-2830"],
@@ -26,7 +27,6 @@
     ["runtime/text/Boundary.cs", 62, "c0c7d600f2529db58d62eb5bfc96f54ed65288acbd6788a208fb64324bc7e443", "Claude and Ada, 29 December 2026, A-2817"],
     ["runtime/text/Message.cs", 19, "bb3a8b6346e5e9c22bb5dace0b522ab1496fe13eac79197de2adde508e9b0a23", "Claude and Ada, 29 December 2026, A-2817"],
     ["runtime/text/Text.cs", 78, "e1a0d9419b4fc277923ffaee07b442d952860a496c3b14548eddc41f2c8e9965", "Claude and Ada, 29 December 2026, A-2817"],
-    ["test/runtime/Services.cs", 329, "c59ba566bede35744625a2ec0dc0994c30e53615def020bf09cb0c4cfd625daa", "Claude and Ada, 29 December 2026, A-2817"],
     ["runtime/sharing/Bounded.cs", 47, "43e78bd169ac78aa86d5e4e60c914ae7ce68cfa0cdd6dcfb84567e8510683d70", "Claude and Ada, 29 December 2026, host failure interface"],
     ["runtime/sharing/Mutex.cs", 163, "a2c2581926dc793c62ea80a5766030e32f851e29cbfc656544e1d2a8f703e18c", "Claude and Ada, 29 December 2026, 340–341 and A-2540. LLD 5a and 6, bounded entry and managed condition capabilities."],
     ["reader/packages/assets.cs", 224, "995e43b757bafd01d4bbf67d141cc78eb6536a8c2bee4610ac6524619f52ab20", "Claude and Ada, 28 December 2026, 260 and A-2468. LLD 6 §21, inspector patch faecbe59."],

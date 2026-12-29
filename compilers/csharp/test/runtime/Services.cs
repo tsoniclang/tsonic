@@ -57,11 +57,11 @@ internal static class Services
             owner.enter(caller =>
             {
                 Check(ReferenceEquals(caller, owner));
-                using var first = Loop.executor<int, int>(caller, 1);
+                using var first = Loop.executor<int, int>(1, caller);
                 first.publish(new(0, 2), () => { order.Add(2); throw new IOException("last"); });
-                using var second = Loop.executor<int, int>(caller, 2);
+                using var second = Loop.executor<int, int>(2, caller);
                 second.publish(new(0, 3), () => { order.Add(3); throw new IOException("retire"); });
-                using var existing = Loop.executor<int, int>(caller, 1);
+                using var existing = Loop.executor<int, int>(1, caller);
                 Check(existing.current()!.value() == 2);
             });
             try { owner.close(); throw new Exception("Cleanup failure was lost"); }
@@ -70,7 +70,7 @@ internal static class Services
             using var next = new Executor();
             next.enter(caller =>
             {
-                using var vacant = Loop.executor<int, int>(caller, 1);
+                using var vacant = Loop.executor<int, int>(1, caller);
                 Check(vacant.current() == null);
                 using var same = Loop.thread<int, int>(1);
                 Check(same.current()!.value() == 1);
