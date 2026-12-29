@@ -6,7 +6,7 @@ import type { TypeId } from "../../types/rows/type-rows.js";
 import { addressField } from "./categories.js";
 
 // Shared LLD 9 §7. Unlike a native field the address itself cannot be optional.
-export function atomicPayload(bindings: Bindings, types: Types, type: TypeId): boolean {
+function atomicPayload(bindings: Bindings, types: Types, type: TypeId): boolean {
     const kind = types.kind(type);
     return atomicElement(
         kind,

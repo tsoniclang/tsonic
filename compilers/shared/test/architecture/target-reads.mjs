@@ -69,7 +69,7 @@ allow(
     CompareSubject orderOf Fault ArithmeticPolicy PlainSubject Relation`,
 );
 allow("types/domains/value", `Scalar zeroBits truth`);
-allow("types/builtins/orders", "OrderArgument MemoryOrder Order relaxed acquire release acquireRelease sequential");
+allow("types/builtins/orders", "OrderArgument MemoryOrder relaxed acquire release acquireRelease sequential");
 allow(
     "types/builtins/operations",
     `Family Inputs familyList familyText familyPlace builtErrorText

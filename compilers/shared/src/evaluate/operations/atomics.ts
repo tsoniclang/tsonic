@@ -20,7 +20,7 @@ function input(machine: mut<Machine>, source: Source, code: Verified, call: Call
     return is<Scalar>(value) ? value : null;
 }
 
-export function wrappingSum(before: Scalar, delta: Scalar): Scalar {
+function wrappingSum(before: Scalar, delta: Scalar): Scalar {
     const domain = before.kind.domain();
     if (domain === null) {
         throw new Error("Expected an integer word");
