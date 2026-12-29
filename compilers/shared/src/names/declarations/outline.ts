@@ -195,7 +195,8 @@ export class Outline {
                 this.list(file, node, data);
             }
             if (is<Field>(data) && data.restricted && file.unit().form()) {
-                node += file.rows.width(node) - 1;
+                const width = file.rows.width(node);
+                node += width - 1;
                 continue;
             }
             if (is<Identifier>(data)) {
