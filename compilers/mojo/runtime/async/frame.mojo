@@ -131,8 +131,9 @@ trait Suspended(Deinitable, Movable):
     """The frame of a task, or of a sequence that needs the loop. Its first field is its `Base`."""
 
     comptime Executor: AnyType
+    comptime StepInput: AnyType
 
-    def step(mut self, loop: Self.Executor) raises Failure -> Step:
+    def step(mut self, loop: Self.StepInput) raises Failure -> Step:
         ...
 
     def drop(mut self, loop: Self.Executor) raises Failure:
@@ -223,7 +224,7 @@ def beginsequence[F: Stepped](home: FrameRef):
         abort("a defect of the compiler: a sequence that fails before its first request")
 
 
-def runframe[F: Suspended](home: FrameRef, loop: F.Executor):
+def runframe[F: Suspended](home: FrameRef, loop: F.StepInput):
     """Run one step. Only the owner poll resumes a waiting parent."""
     var at = home.unsafe_origin_cast[MutUntrackedOrigin]()
     ref head = headat(at)
@@ -248,7 +249,13 @@ def closeframe[F: Suspended](home: FrameRef, loop: F.Executor) raises Failure:
             if head.answered and not head.failure:
                 frame.drop(loop)
         else:
-            if frame.step(loop) != stepends:
+            var found: Step
+            comptime if F.StepInput == NoneType:
+                var empty: NoneType = None
+                found = frame.step(rebind[F.StepInput](empty))
+            else:
+                found = frame.step(rebind[F.StepInput](loop))
+            if found != stepends:
                 abort("a defect of the compiler: a pause during close")
             if head.failure:
                 raise head.failure.take()
@@ -443,7 +450,7 @@ def nextitem[F: Stepped](home: FrameRef) raises Failure -> Optional[Address]:
 
 
 @always_inline
-def nextitemlooped[F: Suspended](home: FrameRef, loop: F.Executor) raises Failure -> Optional[Address]:
+def nextitemlooped[F: Suspended](home: FrameRef, loop: F.StepInput) raises Failure -> Optional[Address]:
     var at = home.unsafe_origin_cast[MutUntrackedOrigin]()
     var found: Step
     try:
@@ -500,6 +507,7 @@ struct Subscription[E: AnyType, S: Movable](Suspended):
     """One install, one stop right. Only the package detaches and schedules."""
 
     comptime Executor = Self.E
+    comptime StepInput = Self.E
     var base: Base[NoneType]
     var delivery: ArcPointer[Delivery]
     var stop: Keep[Self.S]

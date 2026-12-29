@@ -94,7 +94,7 @@ export class StructEnd implements ImplicitlyCopyable {
     }
 }
 
-// Walking binds the executor as well as the element. Other traits bind a single type.
+// Walking and Suspended bind the executor along with the element or step input.
 export class ElementTrait implements ImplicitlyCopyable {
     readonly name: Id<Binding>;
     readonly element: Id<Type>;

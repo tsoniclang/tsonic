@@ -627,7 +627,7 @@ retry, unwind or enter generated code in the handler. Use SA_RESTART,
 SA_ONSTACK and a full handler mask. Publish the writer with release
 ordering before sigaction. A failed syscall returns its OS error.
 
-In common/process/host.rust.ts validate 0 < number < 128 before indexing
+In common/process/subscriptions.ts validate 0 < number < 128 before indexing
 or calling install. The OS rejects uncatchable numbers. Serialize
 registration with a process slot and mutex. In process/signals.ts
 open, drain, install and restore the native stream pair on request. Keep

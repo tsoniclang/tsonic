@@ -1,7 +1,6 @@
 {
     "watchOpen": {
         "targets": ["csharp", "mojo"],
-        "via": "./source",
         "inputs": [
             {
                 "name": "path",
@@ -28,13 +27,12 @@
         "thread": "any",
         "requires": "nothing",
         "reason": "Subscribe to the live filesystem change source as a nonblocking endpoint.",
-        "demand": "common/src/fs/watch.ts#watchOpen",
+        "demand": "common/src/fs/source.ts#register",
         "behavior": "Use the supplied basename when no name is available. Keep the port readable while notifications remain. Closing retires registration and wakes a pending wait.",
         "shape": "Watch owns the native registration and exposes readonly port: Endpoint."
     },
     "watchNext": {
         "targets": ["csharp", "mojo"],
-        "via": "./source",
         "inputs": [
             {
                 "name": "source",
@@ -49,7 +47,7 @@
         "thread": "any",
         "requires": "nothing",
         "reason": "Poll one complete filesystem event from the registered source without waiting.",
-        "demand": "common/src/fs/watch.ts#watchNext",
+        "demand": "common/src/fs/source.ts#next",
         "shape": "WatchRecord = { kind: string, name: string }",
         "behavior": "Return null only when the source needs read readiness. Report invalidation and overflow as failures."
     },

@@ -13,8 +13,9 @@ import { copyNever, Method, StructField, StructForm, StructItem } from "../../tr
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, Protect, type Statement } from "../../tree/statement.js";
 import { conventionEnd, conventionRead, Outcome, Parameter } from "../../tree/type.js";
-import { type ExpressionId, invoke1, member, method0, method1, reference, take } from "../frame/expression.js";
+import { type ExpressionId, invoke1, member, method0, method1, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
+import { movedOut } from "../slots/moved.js";
 import { ending } from "../releases/ending.js";
 import { add } from "../releases/stepped.js";
 import { changesLoans, readsLoans, valueType } from "../types/typing.js";
@@ -34,7 +35,7 @@ function invokeEntry(link: mut<Link>, operation: TypeId, owner: TypeId): Method 
     add(link, statements, new Evaluate(call, true));
     let body = link.tree.block(statements);
     if (link.layout.releasing.requiresPlan(operation)) {
-        const moved = take(link.tree, action);
+        const moved = movedOut(link, operation, action);
         const end = ending(link, operation, moved, executor);
         let cleanup = new IdList<Statement>();
         add(link, cleanup, end);
