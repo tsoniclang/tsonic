@@ -1,7 +1,7 @@
 import { Mutex } from "common:mutex";
 import { Rc } from "common:rc";
 import { Wake } from "common:tasks/completion";
-import { appendWakes, ByteQueue, WriteQueue, WaiterSet, WaitTicket } from "../state";
+import { checkFailure, appendWakes, ByteQueue, WriteQueue, WaiterSet, WaitTicket } from "../state";
 
 type ChunkTransform = (chunk: owned<uint8[]>) => Task<uint8[]>;
 type FlushCallback = (() => Task<uint8[]>) | null;
@@ -75,9 +75,7 @@ export async function waitForTurn(state: Rc<Mutex<TransformState>>, ticket: Wait
     while (true) {
         {
             let guard = live.value.lock();
-            if (guard.value.errorText !== null) {
-                throw new Error(guard.value.errorText.clone());
-            }
+            checkFailure(guard.value.errorText);
             if (guard.value.queue.tickets.isFirst(id)) {
                 return;
             }
@@ -92,9 +90,7 @@ export async function waitWriteEnded(state: Rc<Mutex<TransformState>>): Task<voi
         let ticket: WaitTicket | null = null;
         {
             let guard = live.value.lock();
-            if (guard.value.errorText !== null) {
-                throw new Error(guard.value.errorText.clone());
-            }
+            checkFailure(guard.value.errorText);
             if (!guard.value.writeDone) {
                 ticket = guard.value.writeWaiters.add();
             }
@@ -118,9 +114,7 @@ export async function waitForSpace(state: Rc<Mutex<TransformState>>): Task<void>
         let ticket: WaitTicket | null = null;
         {
             let guard = live.value.lock();
-            if (guard.value.errorText !== null) {
-                throw new Error(guard.value.errorText.clone());
-            }
+            checkFailure(guard.value.errorText);
             if (guard.value.highWaterMark > 0 && guard.value.output.byteCount() >= uint64(guard.value.highWaterMark)) {
                 ticket = guard.value.spaceWaiters.add();
             }
