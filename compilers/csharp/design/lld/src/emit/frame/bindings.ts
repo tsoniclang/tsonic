@@ -30,7 +30,7 @@ export class Homes {
 
     issue: Refusal | null;
 
-    /** [lld] Reserve names and representations in SelectedBody.bindings order. Read actual storage and support requirements, including captured and suspended places. Reserve the iterator activation names Produce, Interrupted, CloseCurrent, CloseUnopened and __resumeClose before allocating user fields. A suspended member carries the receiver as the first activation input. */
+    /** [lld] Reserve names and representations in SelectedBody.bindings order. Read actual storage and support requirements, including captured and suspended places. Reserve the iterator activation names Produce, Interrupted, CloseCurrent, CloseUnopened and __resumeClose before allocating user fields. Only an iterator or a task with suspension carries its receiver as the first activation input. The presence of an outcome type alone says nothing about suspension. */
     constructor(body: SelectedBody, layout: mut<Layout>, routine: mut<Routine>) {
         design();
     }
@@ -56,7 +56,7 @@ export function mode(content: PassingMode, interior: boolean): string {
     design();
 }
 
-/** [lld] Read ConstructorBody.receiver for constructed storage and Signature.receiver for ordinary members. Reserve the erased native signature once. Reserve a separate record’s empty CLR constructor for backing allocation. A member with a separate suspension activation has an explicit receiver so its body refers to that input. Retain an authored hook on its record whenever representable. */
+/** [lld] Read ConstructorBody.receiver for constructed storage and Signature.receiver for ordinary members. Reserve the erased native signature once. Reserve a separate record’s empty CLR constructor for backing allocation. A member whose receiver is also the first input to a separate suspension activation has an explicit receiver so its body refers to that input. Retain an authored hook on its record whenever representable. */
 export function reserveMember(layout: mut<Layout>, row: mut<Routine>): void {
     design();
 }

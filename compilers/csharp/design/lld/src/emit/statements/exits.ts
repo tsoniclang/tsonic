@@ -18,7 +18,7 @@ export function arrive(frame: mut<Frame>, source: Source, transfer: Transfer): v
     design();
 }
 
-/** [lld] Apply the reachable Acquire of the pending payload before its Leave. Emit the selected events as a native prefix after saving the payload, so a replacing finalizer can release the original result. Preserve the payload before work. A selected FinalizeAt entering an explicit join routes there instead of emitting the original CLR jump. A throw still enters through the CLR fault handler. */
+/** [lld] Apply the reachable Install of the pending payload before its Leave. Emit the selected events as a native prefix after saving the payload, so a replacing finalizer can release the original result. Preserve the payload before work. A selected FinalizeAt entering an explicit join routes there instead of emitting the original CLR jump. A throw still enters through the CLR fault handler. */
 export function leaving(
     frame: mut<Frame>,
     source: Source,

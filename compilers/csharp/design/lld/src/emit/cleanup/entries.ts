@@ -1,4 +1,5 @@
 import { design } from "../../../design.js";
+import type { ImplicitlyCopyable } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { SelectedBody } from "@program/targets/control/bodies";
@@ -17,7 +18,7 @@ export function enterCleanup(
     frame: mut<Frame>,
     source: Source,
     start: Departure | EntryKey,
-    installation: uint32 | null,
+    installation: uint32 | ContentCall | null,
 ): void {
     design();
 }
@@ -45,4 +46,13 @@ export function completedAt(frame: Frame, source: Source, at: Point): borrow<Dep
 /** [lld] Consume a normal projected path once at its named completion. */
 export function completeAt(frame: mut<Frame>, source: Source, at: Point): void {
     design();
+}
+
+/** [lld] A prepared operation whose native implementation shortens a range and ends all removed items. Consume it once in the supplied EndRange action, keeping the action’s residual failure branch. */
+export class ContentCall implements ImplicitlyCopyable {
+    readonly expression: uint32;
+
+    constructor(expression: uint32) {
+        design();
+    }
 }

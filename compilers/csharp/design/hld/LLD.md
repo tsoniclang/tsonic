@@ -490,7 +490,7 @@ the original pending transfer retains its own wait and close chains.
 A representative never selects the continuation of an explicit join.
 
 At a return, save its evaluated payload before executing the selected
-`Acquire` and `Leave` events in order. The former can arm the guard
+`Install` and `Leave` events in order. The former can arm the guard
 that releases this payload if a finalizer overrides the return.
 On `resumesWaiting`, emit only local work from the completed entry.
 For distinct native groups keep the checked indices in each group.
@@ -936,6 +936,20 @@ A started CLR iterator disposes inside the active native finalizers.
 In particular an inner source finally precedes the local end and
 then the end of the owned input. Preserve an unstarted plain iterator's
 lazy entry without a wrapper when it has no such work.
+
+### Calls that end removed contents
+
+Read `Outcomes.replacement` on the call’s invoke event even when
+`Invocation.fails` is false. Preserve the same entry, samples and
+guard changes as for all replacements. A projected `EndRange` acts
+at the call itself. The CLR list operation publishes the shorter
+length, releases detached items in reverse order and reports the
+last failure. Pass that one expression as `ContentCall` to the
+action. Its exception takes `Action.failure` through the ordinary
+cleanup writer. Never repeat an end by indexing a shortened list
+or reissue the call on its own failure path. A transfer of an item
+to the caller such as pop supplies no such action. A direct failure
+of the invocation uses the separate `failed` outcome.
 
 ### Split, staged parts and expression prefixes
 

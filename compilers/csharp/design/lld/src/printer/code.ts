@@ -1,5 +1,5 @@
 import { design } from "../../design.js";
-import { MachineUnit } from "../tree/expression.js";
+import { MachineUnit, type View, type OptionalElement } from "../tree/expression.js";
 import { type Symbols } from "./types.js";
 import type { Routine } from "../tree/routine.js";
 import type { Type } from "../tree/type.js";
@@ -33,5 +33,15 @@ export function tagged(type: Type, armIndex: uint32, value: string): string {
 
 /** [lld] Print an operand from the native routine with its own fault site. */
 export function childCode(symbols: Symbols, row: Routine, index: uint32): string {
+    design();
+}
+
+/** [lld] Print a view binding using a borrowed range, a stored loan or a transferred record according to the selected storage. */
+function viewBinding(symbols: Symbols, value: View): string {
+    design();
+}
+
+/** [lld] Pop or take the selected element once and encode presence with the supplied arm tag. Keep the empty list unchanged. */
+function optionalElement(symbols: Symbols, value: OptionalElement): string {
     design();
 }
