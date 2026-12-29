@@ -14,6 +14,10 @@ impl Executor {
     pub fn enter(&self, job: impl FnOnce(&Self) -> Result<(), Failure>) -> Result<(), Failure> {
         job(self)
     }
+
+    pub fn close(&mut self) -> Result<(), Failure> {
+        finish(async { Ok(()) })
+    }
 }
 
 struct Frame {

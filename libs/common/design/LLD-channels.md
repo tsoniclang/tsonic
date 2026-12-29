@@ -91,8 +91,9 @@ if (next !== null) {
 }
 ```
 
-Keep sendAsync and receiveAsync free. The concurrency contract checks every instance method
-for Send and task.suspend requires the program thread.
+Keep sendAsync and receiveAsync free. The concurrency contract checks every
+instance method for Send. The pending wait belongs to the calling executor.
+Only the channel and the shared notification state cross threads.
 
 Use the calls in an async body. On a blocking thread use
 `jobs.sender.send(move(job))` and `jobs.receiver.receive()`. A positive

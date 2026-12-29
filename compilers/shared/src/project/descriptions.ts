@@ -539,14 +539,20 @@ function follow(
         const begins = item.place.start;
         const member = item.place.form.same(itemMember);
         const placed = begins !== null && syntax.span(node).start() === begins && member === (owner !== null);
-        if (!placed || (!member && spelling(syntax, definitionName(syntax, node)) !== item.name)) {
+        if (!placed || !matches(syntax, node, item)) {
             return invalid(row, id, "declaration");
         }
-        if (!matches(syntax, node, item)) {
-            return invalid(row, id, "declaration");
-        }
-        if (item.place.form.same(itemType)) {
-            head = position;
+        if (!member) {
+            const local = spelling(syntax, definitionName(syntax, node));
+            const published = item.name;
+            if (item.place.form.same(itemType)) {
+                if (!syntax.items.nameType(file, published, local)) {
+                    return invalid(row, id, "declaration");
+                }
+                head = position;
+            } else if (local !== published) {
+                return invalid(row, id, "declaration");
+            }
         }
         syntax.items.place(node.position, start + next);
         next += 1;

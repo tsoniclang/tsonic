@@ -7,7 +7,9 @@ const native = new Map([
     ["registerFrame", ["register", ["Fn", "Fn", "direct"]]],
     ["wakeFrame", ["wake", ["direct"]]],
     ["stopFrame", ["stop", ["direct"]]],
+    ["constructor", ["Executor::default", []]],
     ["enter", ["Executor::enter", ["&", "FnOnce(&,direct)"]]],
+    ["close", ["Executor::close", ["&mut"]]],
 ]);
 
 // Some link tests emit twice with the same options, adding a missing provider in between.
@@ -28,7 +30,7 @@ export function linkFrame(program, options, uniform) {
         if (site.instance !== "driver" || !["frame.ts", "executor.ts"].includes(site.source)) {
             continue;
         }
-        const [name, inputs] = native.get(site.name);
+        const [name, inputs] = native.get(site.name === "Executor" ? "constructor" : site.name);
         const path = "crate::case_driver::" + name;
         if (uniform) {
             api.linkFunction(options, site.id, path);

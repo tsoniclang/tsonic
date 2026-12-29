@@ -163,13 +163,13 @@ export function suspensionTests(compile, client, whole) {
         const first = { keeps: false, calls: ["during"], accepts: "native" };
         const second = { keeps: true, calls: ["later"], accepts: "native" };
         const third = { keeps: true, calls: ["later", "repeated"], accepts: "native" };
-        function check(parameters, inputs, refused = []) {
+        function check(parameters, inputs, refused = [], thread = "any") {
             const native = `export declare function pause(${parameters.join(", ")}): Task<void>;`;
             const facts = {
                 ...whole,
                 runtime: "task.suspend",
                 executor: "caller",
-                thread: "program",
+                thread,
                 reenters: true,
                 fails: true,
                 failslater: true,
@@ -179,6 +179,7 @@ export function suspensionTests(compile, client, whole) {
             compile(entry, { native, named: [{ name: "pause", id: "local", facts }], refused });
         }
         check([register, detach], [first, second]);
+        check([register, detach], [first, second], ["EXTERNAL02"], "program");
         check([register, detach, query], [first, second, third]);
         check([register, "detach: owned<once<() => void>>"], [first, second], ["EXTERNAL02"]);
         for (const type of ["owned<() => int32>", "owned<(x: int32) => boolean>", "owned<boolean>"]) {

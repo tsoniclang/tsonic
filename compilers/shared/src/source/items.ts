@@ -357,6 +357,8 @@ export class Items {
     private nativeNames: TextIndex;
     private nativeExports: PairIndex;
     private nativeMembers: PairIndex;
+    private nativeForms: PairIndex;
+    private typeNames: PairIndex;
     private bindings: List<NativeBinding>;
     private ids: TextIndex;
     // Three times the row position plus 0 for items, 1 for omissions or 2 for native bindings.
@@ -381,6 +383,8 @@ export class Items {
         this.nativeNames = new TextIndex(0xffff_ffff);
         this.nativeExports = new PairIndex();
         this.nativeMembers = new PairIndex();
+        this.nativeForms = new PairIndex();
+        this.typeNames = new PairIndex();
         this.bindings = createList<NativeBinding>();
         this.places = createList<uint32>();
         this.rows = createList<Item>();
@@ -430,13 +434,12 @@ export class Items {
             return false;
         }
         const owner = entry.owner;
+        let first: uint32 | null = null;
         if (owner === null) {
             if (!entry.kind.same(bindingFunction) && (!entry.kind.same(bindingClass) || entry.arity !== 0)) {
                 return false;
             }
-            if (this.nativeExports.insert(file, name, position) !== null) {
-                return false;
-            }
+            first = this.nativeExports.insert(file, name, position);
         } else {
             const home = this.nativeExport(file, owner);
             if (home === null || !this.binding(home).kind.same(bindingClass)) {
@@ -451,9 +454,14 @@ export class Items {
                 return false;
             }
             const side: uint32 = kind.same(bindingStatic) ? 1 : 0;
-            if (this.nativeMembers.insert(2 * home + side, name, position) !== null) {
-                return false;
-            }
+            first = this.nativeMembers.insert(2 * home + side, name, position);
+        }
+        if (first !== null && !this.binding(first).kind.same(entry.kind)) {
+            return false;
+        }
+        // Imports bind the group. Only a fully checked signature can choose a form.
+        if (this.nativeForms.insert(first ?? position, entry.arity, position) !== null) {
+            return false;
         }
         appendRow(this.bindings, entry);
         return true;
@@ -468,6 +476,40 @@ export class Items {
         const word = this.nativeNames.lookup(name);
         const side: uint32 = shared ? 1 : 0;
         return word === null ? null : this.nativeMembers.lookup(2 * owner + side, word);
+    }
+
+    nativeForm(group: uint32, arity: uint32): uint32 | null {
+        return this.nativeForms.lookup(group, arity);
+    }
+
+    // Public and local names are separate namespaces. A local spelling can
+    // also be the public spelling of a different type in the same module.
+    nameType(this: mut<Items>, file: uint32, published: string, local: string): boolean {
+        const name = this.nativeNames.intern(published);
+        const key = this.nativeNames.intern(local);
+        if (name === null || key === null) {
+            return false;
+        }
+        const previous = this.typeNames.insert(2 * file, name, key);
+        if (previous !== null && previous !== key) {
+            return false;
+        }
+        if (name !== key) {
+            this.typeNames.insert(2 * file + 1, key, name);
+        }
+        return true;
+    }
+
+    importedName(file: uint32, published: string): string | null {
+        const name = this.nativeNames.lookup(published);
+        if (name === null) {
+            return published;
+        }
+        const local = this.typeNames.lookup(2 * file, name);
+        if (local !== null) {
+            return this.nativeNames.key(local);
+        }
+        return this.typeNames.lookup(2 * file + 1, name) === null ? published : null;
     }
 
     binding(position: uint32): NativeBinding {

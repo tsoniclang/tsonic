@@ -24,9 +24,6 @@ export class SelectedEnds {
     visible(type: TypeId): boolean {
         design();
     }
-    throws(type: TypeId): boolean {
-        design();
-    }
 
     spread(contents: TypeContents, active: mut<Uint32Vector>): void {
         design();

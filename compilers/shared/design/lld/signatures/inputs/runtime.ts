@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: Validate the declared types and effects of runtime operations
- *   including the owned task handoff and its ordinary, local stop action
+ *   including the owned task handoff and its ordinary, local stop action.
+ * Both task.suspend signatures require any thread and the caller executor.
  * Excludes: Selecting a provider or a runtime implementation
  */
 

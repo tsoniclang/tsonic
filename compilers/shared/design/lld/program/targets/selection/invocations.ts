@@ -3,10 +3,10 @@
  * In the selected executor graph, connect asynchronous work, retained roots and
  * background transfers to the invocation of both checked frame inputs, poll and end.
  * Use ordinary value edges to callers. Leave wake and callback release independent.
- * For each closed sequence type, next and release share the executor demand of
- * its selected producers, including their cleanup before the first suspension.
- * Connect producers to the type's release node even without a separate release
- * action. Both advance and cleanup read that node.
+ * For each closed task or sequence type, the release shares the executor demand
+ * of its selected producers, including cleanup before the first suspension.
+ * Propagate that demand through the owned cleanup parts of containers even
+ * without a separate release action. Both advance and cleanup read that node.
  * Excludes: Choosing a native calling convention
  */
 

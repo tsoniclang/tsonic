@@ -42,6 +42,10 @@ export function build(
     if (api.installCaseDriver && Object.keys(defaultLimits).every(key => limits[key] === defaultLimits[key])) {
         api.installCaseDriver(project, refuseStart);
     }
+    const endings = new Set(libraries.flatMap(row => (row.ending === undefined ? [] : [row.ending])));
+    for (const ending of endings) {
+        api.nativeEnding(project, ending);
+    }
     // The answer of a target comes after everything else.
     for (const row of libraries) {
         describe(api, project, row);

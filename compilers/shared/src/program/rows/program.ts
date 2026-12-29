@@ -4,6 +4,7 @@ import type { PackedPlacement } from "../../core/storage/packed.js";
 import type { ThreadPromise } from "../../types/formation/bounds.js";
 import { Attributes } from "./attributes.js";
 import { Kernels } from "./kernels.js";
+import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { Arena } from "../../base/identity/arena.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Id } from "../../base/identity/id.js";
@@ -64,6 +65,8 @@ import { type Entry, type ExportedAlias, type External, type Module, type Module
 export class ProgramRows {
     plainJob: InstanceId | null;
     freshJob: InstanceId | null;
+    // BodyList numbers tied to the program thread by the completed verification.
+    programThread: Uint32Vector;
     // The 0.2 bootstrap requires a place in the receiver for a missing row.
     private readonly absent: null;
     modules: Table<ModuleKey, Module>;
@@ -106,6 +109,7 @@ export class ProgramRows {
     constructor() {
         this.plainJob = null;
         this.freshJob = null;
+        this.programThread = new Uint32Vector(0xffff_ffff);
         this.absent = null;
         this.modules = new Table<ModuleKey, Module>();
         this.instances = new Table<InstanceKey, Instance>();

@@ -723,6 +723,11 @@ export class BodyEvidence implements Evidence {
     closeMayFail(external: ExternalId): boolean {
         return this.rules(external).effects.closeMayFail;
     }
+    externalName(external: ExternalId): string {
+        const declaration = this.demand.externals.at(external).declaration();
+        const bindings: borrow<Bindings> = this.demand.bindings;
+        return libraryName(this.syntax(), bindings.definition(declaration), bindings.nameNode(declaration));
+    }
     independent(external: ExternalId): boolean {
         return this.rules(external).effects.independent;
     }

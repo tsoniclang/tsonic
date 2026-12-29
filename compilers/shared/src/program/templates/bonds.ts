@@ -7,7 +7,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "../../platfor
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Span } from "../../source/span.js";
 import { instanceOwner } from "../../verify/places/demands.js";
-import type { Threads } from "../../verify/obligations/threads.js";
+import type { Threads, ThreadTie } from "../../verify/obligations/threads.js";
 import type { Demand } from "../applications/demand.js";
 import { reliedMethods } from "../targets/reliances.js";
 import type { Proof } from "./templates.js";
@@ -27,9 +27,9 @@ class Link implements ImplicitlyCopyable {
 // The definition is tied to its thread.
 class Tie implements ImplicitlyCopyable {
     readonly body: InstanceId;
-    readonly reason: Span;
+    readonly reason: ThreadTie;
 
-    constructor(body: InstanceId, reason: Span) {
+    constructor(body: InstanceId, reason: ThreadTie) {
         this.body = body;
         this.reason = reason;
     }

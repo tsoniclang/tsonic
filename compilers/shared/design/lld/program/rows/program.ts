@@ -14,6 +14,7 @@ import type { PackedPlacement } from "../../core/storage/packed.js";
 import type { ThreadPromise } from "../../types/formation/bounds.js";
 import { Attributes } from "./attributes.js";
 import { Kernels } from "./kernels.js";
+import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import type { TypeId, TypeRange } from "../../types/rows/type-rows.js";
@@ -58,6 +59,8 @@ import { type Entry, type ExportedAlias, type External, type Module, type Module
 export class ProgramRows {
     plainJob: InstanceId | null;
     freshJob: InstanceId | null;
+    // BodyList numbers tied to the program thread by the completed verification.
+    programThread: Uint32Vector;
     modules: Table<ModuleKey, Module>;
     instances: Table<InstanceKey, Instance>;
     closures: Table<ClosureKey, Closure>;

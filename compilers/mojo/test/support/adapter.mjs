@@ -52,33 +52,9 @@ export const runAll = (rows, warnings) =>
 
 const { compiler } = await import(new URL("../test/cases/current.mjs", import.meta.resolve("@tsonic/host/build")));
 
-const { caseFrame, addFrame } = await import(
+const { caseFrame, addFrame, addExecutor } = await import(
     new URL("../test/program/entry/executor.mjs", import.meta.resolve("@tsonic/host/build"))
 );
-
-// Enter on a new executor even when only the job's cleanup needs it.
-const launch = `import { attr, native } from "lang:attributes";
-import { once, move, owned, mut } from "lang:ownership";
-attr(native({ category: "owner", release: "platform" }), {
-    constructor: native({ fails: false, reenters: false, thread: "any", requires: "nothing" }),
-    enter: [
-        native({ fails: true, reenters: true, thread: "any", requires: "nothing", receiver: { escapes: "no" } }),
-        { job: native({ executor: "receiver", accepts: "passes", calls: ["during"], keeps: false }) }
-    ],
-    close: native({ fails: true, reenters: true, thread: "any", requires: "nothing", receiver: { escapes: "no" } })
-});
-export declare class Executor {
-    constructor();
-    enter(this: Executor, job: owned<once<() => void>>): void;
-    close(this: mut<Executor>): void;
-}
-export function drive(job: owned<once<() => void>>): void {
-    let executor = new Executor();
-    try { executor.enter(move(job)); } finally { executor.close(); }
-}
-export function drive(job: owned<once<() => Task<void>>>): void {
-    drive(move((): void => { job(); }));
-}`;
 
 // The one-turn queue has no external subscription to detach. A queued delivery
 // can outlive a closed task. Its ticket has already been retired in that case.
@@ -102,9 +78,7 @@ export const caseApi = {
         }
         api.addModule(project, "driver", "install.ts", Buffer.from(installer));
         api.addDriver(project, "install", "driver", "install.ts", "attach");
-        api.addModule(project, "driver", "executor.ts", Buffer.from(launch));
-        api.addDriver(project, "executor", "driver", "executor.ts", "Executor");
-        api.addDriver(project, "launch", "driver", "executor.ts", "drive");
+        addExecutor(api, project);
     },
 };
 

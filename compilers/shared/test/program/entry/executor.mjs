@@ -97,7 +97,6 @@ export function withCaseDriver(api, source) {
 
 export function addExecutor(api, project) {
     addLaunch(api, project);
-    api.addModule(project, "driver", "executor.ts", Buffer.from(executor));
     api.addDriver(project, "executor", "driver", "executor.ts", "Executor");
 }
 
