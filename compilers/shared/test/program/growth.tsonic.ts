@@ -1,0 +1,169 @@
+import { AppendRange, Construct } from "../../src/core/bodies/expressions.js";
+import { Child } from "../../src/core/bodies/links.js";
+import { Store } from "../../src/core/bodies/statements.js";
+import { BodyStamp, ExpressionRef, Point, StatementRef } from "../../src/core/bodies/structure.js";
+import { Verified } from "../../src/core/bodies/verified.js";
+import { type borrow, Error, is, type uint32 } from "../../src/platform/core.js";
+import { rowAt, rowCount } from "../../src/platform/list.js";
+import { appendText, createText, finishText } from "../../src/platform/unicode.js";
+import { type Program, siteOf, type SourceSite } from "../../src/program/rows/program.js";
+import { Growth } from "../../src/program/targets/control/growth.js";
+
+export function growthTrace(program: Program, foreign: boolean): string {
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    const tree = code.body.structure();
+    const selected = new BodyStamp(tree.owner.serial + 1);
+    const growth = new Growth(code, selected);
+    let trace = createText();
+    for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+        const row = rowAt(tree.expressions, i);
+        const expression = new ExpressionRef(foreign ? selected : tree.owner, i);
+        let published: uint32 = 0;
+        for (let j: uint32 = 0; j < rowCount(row.site.phases); j += 1) {
+            const target = growth.at(new Point(expression, j));
+            if (target !== null) {
+                const statement = rowAt(tree.statements, target.position);
+                if (target.owner.serial !== selected.serial || !is<Store<Child>>(statement.kind)) {
+                    throw new Error("Wrong selected destination");
+                }
+                published += 1;
+            }
+        }
+        if (is<Construct<Child>>(row.kind)) {
+            for (let j: uint32 = 0; j < rowCount(row.kind.parts); j += 1) {
+                const part = rowAt(row.kind.parts, j);
+                if (is<AppendRange<Child>>(part)) {
+                    const target = growth.at(part.install);
+                    if (target !== null) {
+                        published -= 1;
+                    }
+                    appendText(trace, target === null ? "-" : "+");
+                }
+            }
+        }
+        if (published !== 0) {
+            throw new Error("Growth outside a spread installation");
+        }
+    }
+    for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
+        const statement = rowAt(tree.statements, i);
+        for (let j: uint32 = 0; j < rowCount(statement.site.phases); j += 1) {
+            if (growth.at(new Point(new StatementRef(tree.owner, i), j)) !== null) {
+                throw new Error("Statement took a spread permission");
+            }
+        }
+    }
+    return finishText(trace);
+}
+
+export function storeRange(program: Program): SourceSite {
+    const tree = program.instance(program.entry(0).instance).code.body.structure();
+    for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
+        const row = rowAt(tree.statements, i);
+        if (is<Store<Child>>(row.kind)) {
+            return siteOf(program, row.site.origin);
+        }
+    }
+    throw new Error("Missing store");
+}
+
+import { Id } from "../../src/base/identity/id.js";
+import { IdList } from "../../src/base/identity/list.js";
+import { Builder } from "../../src/core/bodies/builder.js";
+import { type ConstructionPart, Read } from "../../src/core/bodies/expressions.js";
+import { Sequence } from "../../src/core/bodies/statements.js";
+import { Activate, BodyStamps, Complete, Enter, Install, SelectPlace } from "../../src/core/bodies/structure.js";
+import { Facts, neverFails, Prefix, type PrefixSource } from "../../src/core/bodies/verified.js";
+import { Call } from "../../src/core/operations/call.js";
+import { listAppend, ListAction, MachineTarget } from "../../src/core/operations/machine.js";
+import type { OperationRow } from "../../src/core/operations/operation.js";
+import { Write } from "../../src/core/operations/transfer.js";
+import { Origin, roleWritten } from "../../src/core/storage/origin.js";
+import type { Taken } from "../../src/core/storage/place.js";
+import { type BodyPool, Run, type VerifiedPool } from "../../src/core/storage/run.js";
+import { SlotName } from "../../src/core/storage/slot.js";
+import { move } from "../../src/platform/core.js";
+import { appendRow, createList } from "../../src/platform/list.js";
+import type { Node } from "../../src/syntax/nodes/node.js";
+import { ownedPassing, readPassing, type TypeRow } from "../../src/types/rows/type-rows.js";
+
+// Isolate the projection from verification. Vary only the recorded links and
+// the supplied proof. No position can be inferred from an adjacent operation.
+export function growthLink(change: uint32): boolean {
+    let stamps = new BodyStamps();
+    const owner = stamps.next();
+    const selected = stamps.next();
+    const at = new Origin(new Id<Node>(0), roleWritten);
+    const type = new Id<TypeRow>(0);
+    let b = new Builder(owner);
+    const xs = b.input(type, ownedPassing, new SlotName("xs", at));
+    const rootScope = b.root;
+    const scope = b.scopeRef(rootScope);
+    const receiver = b.temporary(type, rootScope);
+    const input = b.binding(xs);
+    const output = b.binding(receiver);
+    const root = b.statement(at);
+    const start = b.point(new Enter());
+    const store = b.statement(at);
+    const place = b.expression(at, type);
+    b.endExpression(place, new Read(input));
+    const select = b.point(new SelectPlace());
+    const list = b.expression(at, type);
+    const read = b.expression(at, type);
+    b.endExpression(read, new Read(input));
+    const first = b.point(new Install());
+    const other = b.point(new Install());
+    const finish = b.point(new Complete());
+    let ids = new IdList<OperationRow>();
+    const append = new Call(null, new MachineTarget(new ListAction(listAppend), type), new Run<Taken, BodyPool>(0, 0));
+    const op = b.append(ids, at, append, change === 1 ? other : first);
+    let parts = createList<ConstructionPart<Child>>();
+    appendRow<ConstructionPart<Child>>(
+        parts,
+        new AppendRange<Child>(new Child(read, readPassing, first, null), 0, first),
+    );
+    b.endExpression(list, new Construct<Child>(output, move(parts), finish));
+    const replace = b.point(new Activate());
+    const install = b.point(new Install());
+    const write = new Write(b.place(xs), receiver, null);
+    b.append(ids, at, write, change === 2 ? replace : install);
+    b.endStatement(
+        store,
+        new Store<Child>(
+            new Child(place, ownedPassing, select, null),
+            new Child(list, ownedPassing, replace, null),
+            replace,
+            install,
+            null,
+        ),
+    );
+    let children = createList<StatementRef>();
+    appendRow(children, store);
+    const end = b.point(new Complete());
+    b.endStatement(root, new Sequence(scope, move(children), start, end));
+    const block = b.rows.block(ids);
+    const body = move(b).finish(block, null);
+    let facts = new Facts(neverFails);
+    const step = facts.prefixes.add(new Prefix(op, new Run<PrefixSource, VerifiedPool>(0, 0), change !== 3));
+    let rows = new IdList<Prefix>();
+    rows.append(step);
+    if (change === 4) {
+        rows.append(step);
+    }
+    facts.prefix.append(new Run<Prefix, VerifiedPool>(0, 0));
+    const run = facts.pool.run(rows);
+    facts.prefix.append(run);
+    const code = new Verified(move(body), move(facts));
+    const growth = new Growth(code, selected);
+    const target = growth.at(first);
+    if (change === 3) {
+        return target === null;
+    }
+    return (
+        target !== null &&
+        target.position === store.position &&
+        target.owner.serial === selected.serial &&
+        growth.at(other) === null &&
+        growth.at(install) === null
+    );
+}

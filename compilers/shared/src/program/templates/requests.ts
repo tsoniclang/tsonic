@@ -1,8 +1,6 @@
 import { SlashLiteral } from "../../syntax/nodes/pattern.js";
 import { answerKey } from "../projection/answers.js";
-import type { Arena } from "../../base/identity/arena.js";
 import type { Body } from "../../core/bodies/body.js";
-import type { Constant } from "../../core/storage/constant.js";
 import { Arrows } from "../../lowering/expressions/closures.js";
 import { Fragment } from "../../lowering/frame/required.js";
 import { gather, operand } from "../../lowering/statements/lower.js";
@@ -31,7 +29,7 @@ import {
     ValueCall,
 } from "../../typing/rows/expressions.js";
 import type { Demand } from "../applications/demand.js";
-import { stored } from "../applications/translation.js";
+import type { BodyOutput } from "../applications/translation.js";
 
 export class Applied implements ImplicitlyCopyable {
     readonly key: InstanceKey;
@@ -143,7 +141,7 @@ export class Origin implements ImplicitlyCopyable {
         headers: mut<Headers>,
         demand: mut<Demand>,
         outer: TypedRows,
-        constants: mut<Arena<Constant>>,
+        output: mut<BodyOutput>,
         reports: mut<Reports>,
     ): List<Body> | null {
         const rows: borrow<TypedRows> = bodyAt(outer, this.body);
@@ -165,9 +163,16 @@ export class Origin implements ImplicitlyCopyable {
         let arrows = new Arrows(demand.arrows.count());
         gather(rows, range, arrows);
         const fragment = new Fragment(rows, range, form.operand);
-        const code = operand(fragment, arrows, new ResolvedTargets(headers, demand), constants, reports);
+        const code = operand(
+            output.stamps,
+            fragment,
+            arrows,
+            new ResolvedTargets(headers, demand),
+            output.constants,
+            reports,
+        );
         demand.arrows.append(arrows);
-        return code === null ? null : stored(headers, demand, this.owner, move(code), reports);
+        return code === null ? null : output.stored(headers, demand, this.owner, move(code), reports);
     }
 }
 

@@ -1,0 +1,718 @@
+import type { Body } from "../../../core/bodies/body.js";
+import { Id } from "../../../base/identity/id.js";
+import {
+    AppendRange,
+    ArmValue,
+    Call as InvocationNode,
+    Cast,
+    Coalesce,
+    Compare,
+    Conditional,
+    Construct,
+    type ConstructionPart,
+    Element,
+    type ExpressionKind,
+    Field,
+    FieldGroup,
+    Fill,
+    FunctionValue,
+    Initializer,
+    Interpolate,
+    Literal,
+    Member,
+    Negate,
+    Prefix,
+    Projection,
+    Read,
+    Scalar,
+    SharedField,
+    ShortCircuit,
+    Start,
+    ThroughLoan,
+    TypeTest,
+    Wait,
+} from "../../../core/bodies/expressions.js";
+import { type Child, OpenQuotation, OpenScalar, type Pause } from "../../../core/bodies/links.js";
+import {
+    Arm,
+    Branch,
+    BreakLoop,
+    Choose,
+    CloseBody,
+    ContinueLoop,
+    Cursor,
+    Declare,
+    Destructure,
+    Elements,
+    Evaluate,
+    Handler,
+    Loop,
+    Offer,
+    Part,
+    PatternCheck,
+    Producer,
+    Protected,
+    type Protocol,
+    ReturnValue,
+    Scalars,
+    Sequence,
+    Split,
+    type StatementKind,
+    Store,
+    StoreCondition,
+    ThrowValue,
+    Traversal,
+    Update,
+} from "../../../core/bodies/statements.js";
+import { BindingRef, ExpressionRef, Point, ScopeRef, StatementRef } from "../../../core/bodies/structure.js";
+import {
+    Call,
+    EvaluationTarget,
+    SlotTarget,
+    type Target as ProofTarget,
+    ValueTarget,
+} from "../../../core/operations/call.js";
+import { MachineTarget } from "../../../core/operations/machine.js";
+import type { OperationId } from "../../../core/operations/operation.js";
+import type { BodyId, ClosureKey, ExternalId, ExternalKey, InstanceKey } from "../../../core/storage/key.js";
+import { roleAcknowledged } from "../../../core/storage/origin.js";
+import type { CallSignature } from "../../../core/storage/signature.js";
+import { type borrow, is, move, type uint32 } from "../../../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
+import type { TypeId } from "../../../types/rows/type-rows.js";
+import { siteOf } from "../../rows/program.js";
+import { type Dispatch, valueType } from "../selection/dispatch.js";
+import { SelectionIssue } from "../selection/facts.js";
+import type { StorageUses } from "../selection/storage.js";
+import type { Suppliers } from "../selection/suppliers.js";
+import type { TaskFields } from "../selection/task-fields.js";
+import { bindPlan } from "./plans.js";
+import { callbacks, retainsTask } from "./callbacks.js";
+import { taskLoss } from "./delivery.js";
+import type { ReadyTasks } from "../selection/ready.js";
+import {
+    AsyncSequence,
+    BodyIdentity,
+    Callable,
+    CallEffects,
+    ConstructorBody,
+    Definition,
+    Device,
+    DispatchSlot,
+    Execution,
+    Executor,
+    Expression,
+    type Form,
+    Implicit,
+    Invocation,
+    Ordinary,
+    Result,
+    ReturnConvention,
+    SelectedBody,
+    SelectedRows,
+    SequenceBody,
+    Signature,
+    Statement,
+    type Target,
+    Task,
+} from "./bodies.js";
+import { Departures } from "./departures.js";
+import type { ItemDelivery, Suspension, Use } from "./events.js";
+import type { Observations } from "./observations.js";
+
+type SourceExpression = ExpressionKind<Child, ProofTarget, Pause> | OpenScalar | OpenQuotation;
+type ClosedExpression = ExpressionKind<Use, Invocation, Suspension>;
+type SourceStatement = StatementKind<Child, Pause, Point>;
+type ClosedStatement = StatementKind<Use, Suspension, ItemDelivery>;
+
+function binding(view: Observations, id: BindingRef): BindingRef {
+    const local = rowAt(view.code.body.structure().bindings, id.position);
+    return view.binding(local.slot);
+}
+
+function ref(view: Observations, id: StatementRef): StatementRef {
+    return new StatementRef(view.owner, id.position);
+}
+
+function optionalRef(view: Observations, id: StatementRef | null): StatementRef | null {
+    return id === null ? null : ref(view, id);
+}
+
+function optional(view: Observations, input: Child | null): Use | null {
+    return input === null ? null : view.use(input);
+}
+
+function operands(view: Observations, children: List<Child>): List<Use> {
+    let result = createList<Use>();
+    for (let i: uint32 = 0; i < rowCount(children); i += 1) {
+        appendRow(result, view.use(rowAt(children, i)));
+    }
+    return move(result);
+}
+
+function sequence(view: Observations, value: Sequence): Sequence {
+    let children = createList<StatementRef>();
+    for (let i: uint32 = 0; i < rowCount(value.children); i += 1) {
+        appendRow(children, ref(view, rowAt(value.children, i)));
+    }
+    const scope = new ScopeRef(view.owner, value.scope.position);
+    return new Sequence(scope, move(children), view.point(value.enter), view.point(value.fallthrough));
+}
+
+function unpack(view: Observations, value: Destructure<Child>): Destructure<Use> {
+    let parts = createList<Part<Use>>();
+    for (let i: uint32 = 0; i < rowCount(value.parts); i += 1) {
+        const part = rowAt(value.parts, i);
+        const local = part.binding;
+        const target = local === null ? null : binding(view, local);
+        appendRow(
+            parts,
+            new Part<Use>(part.field, optional(view, part.selector), target, part.rest, view.point(part.acquire)),
+        );
+    }
+    return new Destructure<Use>(view.use(value.source), move(parts), view.point(value.complete));
+}
+
+function choose(view: Observations, value: Choose<Child>): Choose<Use> {
+    let arms = createList<Arm<Use>>();
+    for (let i: uint32 = 0; i < rowCount(value.arms); i += 1) {
+        const part = rowAt(value.arms, i);
+        appendRow(arms, new Arm<Use>(operands(view, part.keys), optional(view, part.guard), ref(view, part.body)));
+    }
+    return new Choose<Use>(view.use(value.subject), move(arms), optionalRef(view, value.miss));
+}
+
+function protocol(view: Observations, value: Protocol<Child>): Protocol<Use> {
+    if (is<Elements>(value)) {
+        const index = value.index;
+        return new Elements(index === null ? null : binding(view, index));
+    }
+    if (is<Cursor<Child>>(value)) {
+        return new Cursor<Use>(view.use(value.advance));
+    }
+    if (is<Scalars>(value)) {
+        return new Scalars();
+    }
+    return new Producer();
+}
+
+function traversal(exits: Departures, value: Traversal<Child, Pause, Point>): Traversal<Use, Suspension, ItemDelivery> {
+    const view: borrow<Observations> = exits.view;
+    const waiting = value.waiting;
+    return new Traversal<Use, Suspension, ItemDelivery>(
+        view.use(value.source),
+        protocol(view, value.protocol),
+        view.point(value.request),
+        waiting === null ? null : exits.suspension(waiting),
+        binding(view, value.item),
+        view.item(value.deliver),
+        ref(view, value.body),
+        view.point(value.onContinue),
+        view.point(value.onBreak),
+        view.point(value.exhausted),
+        optional(view, value.close),
+    );
+}
+
+function handler(view: Observations, source: Handler | null): Handler | null {
+    if (source === null) {
+        return null;
+    }
+    const error = source.error;
+    return new Handler(error === null ? null : binding(view, error), ref(view, source.body));
+}
+
+function statement(exits: Departures, op: SourceStatement): ClosedStatement {
+    const view: borrow<Observations> = exits.view;
+    if (is<Sequence>(op)) {
+        return sequence(view, op);
+    }
+    if (is<Evaluate<Child>>(op)) {
+        return new Evaluate<Use>(view.use(op.value));
+    }
+    if (is<Declare<Child>>(op)) {
+        return new Declare<Use>(binding(view, op.binding), optional(view, op.initial), view.point(op.complete));
+    }
+    if (is<Destructure<Child>>(op)) {
+        return unpack(view, op);
+    }
+    if (is<PatternCheck<Child>>(op)) {
+        return new PatternCheck<Use>(view.use(op.limit), op.index, view.point(op.check));
+    }
+    if (is<Store<Child>>(op)) {
+        const old = op.condition;
+        const condition =
+            old === null
+                ? null
+                : new StoreCondition(view.point(old.old), old.presence, view.point(old.decision), old.when);
+        return new Store<Use>(
+            view.use(op.place),
+            view.use(op.value),
+            view.point(op.replace),
+            view.point(op.install),
+            condition,
+        );
+    }
+    if (is<Update<Child>>(op)) {
+        return new Update<Use>(
+            view.use(op.place),
+            view.point(op.old),
+            view.use(op.right),
+            op.operation,
+            view.point(op.compute),
+            view.point(op.replace),
+            view.point(op.install),
+        );
+    }
+    if (is<Split<Child>>(op)) {
+        return new Split<Use>(
+            view.use(op.source),
+            view.use(op.at),
+            binding(view, op.left),
+            binding(view, op.right),
+            op.mode,
+            view.point(op.begin),
+            view.point(op.end),
+        );
+    }
+    if (is<Branch<Child>>(op)) {
+        return new Branch<Use>(view.use(op.test), ref(view, op.yes), optionalRef(view, op.no));
+    }
+    if (is<Choose<Child>>(op)) {
+        return choose(view, op);
+    }
+    if (is<Loop<Child>>(op)) {
+        return new Loop<Use>(
+            optionalRef(view, op.initial),
+            optional(view, op.test),
+            op.testAfterBody,
+            ref(view, op.body),
+            optionalRef(view, op.step),
+            view.point(op.onContinue),
+            view.point(op.onBreak),
+        );
+    }
+    if (is<Traversal<Child, Pause, Point>>(op)) {
+        return traversal(exits, op);
+    }
+    if (is<Protected>(op)) {
+        return new Protected(
+            ref(view, op.body),
+            handler(view, op.handler),
+            optionalRef(view, op.finalizer),
+            view.point(op.after),
+        );
+    }
+    if (is<ReturnValue<Child>>(op)) {
+        return new ReturnValue<Use>(optional(view, op.value));
+    }
+    if (is<ThrowValue<Child>>(op)) {
+        return new ThrowValue<Use>(view.use(op.error));
+    }
+    if (is<BreakLoop>(op)) {
+        return new BreakLoop(ref(view, op.loop));
+    }
+    if (is<ContinueLoop>(op)) {
+        return new ContinueLoop(ref(view, op.loop));
+    }
+    if (is<CloseBody>(op)) {
+        return new CloseBody();
+    }
+    return new Offer<Use, Suspension>(
+        view.use(op.value),
+        op.delegated,
+        view.point(op.transfer),
+        exits.suspension(op.waiting),
+    );
+}
+
+function projection(view: Observations, op: Projection<Child>): Projection<Use> {
+    const part: borrow<Field | SharedField | ArmValue | Element<Child> | ThroughLoan> = op.part;
+    if (is<Element<Child>>(part)) {
+        return new Projection<Use>(
+            view.use(op.base),
+            new Element<Use>(view.use(part.selector), view.point(part.bounds)),
+        );
+    }
+    if (is<SharedField>(part)) {
+        let members = createList<Member>();
+        for (let i: uint32 = 0; i < rowCount(part.members); i += 1) {
+            appendRow(members, rowAt(part.members, i));
+        }
+        return new Projection<Use>(view.use(op.base), new SharedField(part.name, part.type, move(members)));
+    }
+    if (is<Field>(part)) {
+        return new Projection<Use>(view.use(op.base), new Field(part.position));
+    }
+    if (is<ArmValue>(part)) {
+        return new Projection<Use>(view.use(op.base), new ArmValue(part.type));
+    }
+    return new Projection<Use>(view.use(op.base), new ThroughLoan());
+}
+
+function initializer(view: Observations, value: Initializer<Child>): Initializer<Use> {
+    return new Initializer<Use>(value.position, view.use(value.value), view.point(value.install));
+}
+
+function construct(view: Observations, value: Construct<Child>): Construct<Use> {
+    let parts = createList<ConstructionPart<Use>>();
+    for (let i: uint32 = 0; i < rowCount(value.parts); i += 1) {
+        const item = rowAt(value.parts, i);
+        if (is<Initializer<Child>>(item)) {
+            appendRow<ConstructionPart<Use>>(parts, initializer(view, item));
+        } else if (is<AppendRange<Child>>(item)) {
+            appendRow<ConstructionPart<Use>>(
+                parts,
+                new AppendRange<Use>(view.use(item.source), item.remaining, view.point(item.install)),
+            );
+        } else {
+            let fields = createList<Initializer<Use>>();
+            for (let j: uint32 = 0; j < rowCount(item.fields); j += 1) {
+                appendRow(fields, initializer(view, rowAt(item.fields, j)));
+            }
+            const group = new FieldGroup<Use>(view.use(item.source), binding(view, item.binding), move(fields));
+            appendRow<ConstructionPart<Use>>(parts, move(group));
+        }
+    }
+    return new Construct<Use>(binding(view, value.receiver), move(parts), view.point(value.complete));
+}
+
+function expression(
+    exits: Departures,
+    id: ExpressionRef,
+    op: SourceExpression,
+    suppliers: Suppliers,
+): ClosedExpression | null {
+    const view: borrow<Observations> = exits.view;
+    if (is<OpenQuotation | OpenScalar>(op)) {
+        return null;
+    }
+    if (is<Literal>(op)) {
+        return new Literal(op.constant);
+    }
+    if (is<Read>(op)) {
+        const root = op.root;
+        return new Read(is<BindingRef>(root) ? binding(view, root) : root);
+    }
+    if (is<Projection<Child>>(op)) {
+        return projection(view, op);
+    }
+    if (is<TypeTest<Child>>(op)) {
+        let types = createList<TypeId>();
+        for (let i: uint32 = 0; i < rowCount(op.types); i += 1) {
+            appendRow(types, rowAt(op.types, i));
+        }
+        return new TypeTest<Use>(view.use(op.value), move(types));
+    }
+    if (is<Cast<Child>>(op)) {
+        return new Cast<Use>(view.use(op.value), op.numeric, op.delivery);
+    }
+    if (is<Scalar<Child>>(op)) {
+        return new Scalar<Use>(view.use(op.left), op.operation, optional(view, op.right));
+    }
+    if (is<Negate<Child>>(op)) {
+        return new Negate<Use>(view.use(op.value));
+    }
+    if (is<Compare<Child>>(op)) {
+        return new Compare<Use>(view.use(op.left), op.relation, op.subject, view.use(op.right));
+    }
+    if (is<Prefix<Child>>(op)) {
+        return new Prefix<Use>(operands(view, op.effects), view.use(op.result));
+    }
+    if (is<Conditional<Child>>(op)) {
+        return new Conditional<Use>(view.use(op.test), view.use(op.yes), view.use(op.no));
+    }
+    if (is<ShortCircuit<Child>>(op)) {
+        return new ShortCircuit<Use>(view.use(op.left), op.decisive, view.use(op.right));
+    }
+    if (is<Coalesce<Child>>(op)) {
+        return new Coalesce<Use>(view.use(op.left), view.use(op.fallback));
+    }
+    if (is<Construct<Child>>(op)) {
+        return construct(view, op);
+    }
+    if (is<Fill>(op)) {
+        return new Fill();
+    }
+    if (is<Interpolate<Child>>(op)) {
+        return new Interpolate<Use>(operands(view, op.parts));
+    }
+    if (is<FunctionValue<Child>>(op)) {
+        return new FunctionValue<Use>(op.functionId, operands(view, op.captures));
+    }
+    if (is<InvocationNode<Child, ProofTarget>>(op)) {
+        const call = invocation(view, id, suppliers);
+        if (call === null) {
+            return null;
+        }
+        return new InvocationNode<Use, Invocation>(
+            move(call),
+            optional(view, op.callee),
+            optional(view, op.receiver),
+            operands(view, op.inputs),
+            view.point(op.handoff),
+            view.point(op.invoke),
+        );
+    }
+    if (is<Start<Child>>(op)) {
+        return new Start<Use>(view.use(op.task), op.background);
+    }
+    if (is<Wait<Child, Pause>>(op)) {
+        return new Wait<Use, Suspension>(view.use(op.task), exits.suspension(op.waiting));
+    }
+    return null;
+}
+
+function bodyId(view: Observations, number: uint32): BodyId {
+    const instances = view.selected.bodies.instances;
+    return number < instances ? new Id<InstanceKey>(number) : new Id<ClosureKey>(number - instances);
+}
+
+function definition(view: Observations, id: BodyId): Definition {
+    let actuals = createList<TypeId>();
+    if (is<Id<ClosureKey>>(id)) {
+        const row = view.program.closure(id);
+        return new Definition(siteOf(view.program, row.origin), null, null, move(actuals));
+    }
+    const row = view.program.instance(id);
+    const parameters = row.application.actuals;
+    for (let i: uint32 = 0; i < parameters.count; i += 1) {
+        appendRow(actuals, view.program.at(parameters, i));
+    }
+    return new Definition(siteOf(view.program, row.origin), row.name, row.application.owner, move(actuals));
+}
+
+function form(view: Observations): Form {
+    const kind = view.selected.bodies.form(view.program, view.number);
+    const receiver = kind.receiver;
+    if (receiver !== null) {
+        return new ConstructorBody(view.binding(receiver));
+    }
+    if (kind.yields) {
+        return kind.waits ? new AsyncSequence() : new SequenceBody();
+    }
+    return kind.waits ? new Task() : new Ordinary();
+}
+
+function signature(view: Observations, id: BodyId): Signature {
+    const output = is<Id<InstanceKey>>(id) ? view.program.instance(id).signature : view.program.closure(id).signature;
+    const body: borrow<Body> = view.code.body;
+    const result = new Result(output.result, output.content, output.origins);
+    const convention = new ReturnConvention(result, view.selected.failures.body(view.number));
+    let receiver: BindingRef | null = null;
+    let parameters = createList<BindingRef>();
+    let captures = createList<BindingRef>();
+    let implicit = createList<Implicit>();
+    for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
+        const input = view.binding(body.at(body.inputs, i));
+        if (output.receiver && i === 0) {
+            receiver = input;
+        } else {
+            appendRow(parameters, input);
+        }
+    }
+    for (let i: uint32 = 0; i < body.captures.count; i += 1) {
+        appendRow(captures, view.binding(body.at(body.captures, i)));
+    }
+    if (!is<Device>(view.domain) && view.selected.needsExecutor(view.number)) {
+        appendRow(implicit, new Implicit(new Executor(), new BindingRef(view.owner, body.slotCount())));
+    }
+    return new Signature(convention, receiver, move(parameters), move(captures), move(implicit));
+}
+
+function requirement(view: Observations, call: Call): TypeId | null {
+    const body: borrow<Body> = view.code.body;
+    if (call.inputs.count === 0) {
+        return null;
+    }
+    return valueType(view.program, body, body.taken(body.at(call.inputs, 0)));
+}
+
+function contract(view: Observations, call: Call): CallSignature | TypeId | null {
+    const target = call.target;
+    if (is<Id<InstanceKey>>(target)) {
+        return view.program.instance(target).signature;
+    }
+    if (is<Id<ExternalKey>>(target)) {
+        return view.program.external(target).signature;
+    }
+    if (is<ValueTarget>(target)) {
+        return valueType(view.program, view.code.body, target.callee);
+    }
+    if (is<SlotTarget>(target)) {
+        const type = requirement(view, call);
+        if (type !== null) {
+            return view.program.requirement(view.program.requirementAt(type, target.position)).signature;
+        }
+    }
+    return is<MachineTarget>(target) ? target.type : null;
+}
+
+function destination(view: Observations, call: Call): Target | null {
+    const target = call.target;
+    if (is<Id<InstanceKey> | Id<ExternalKey> | MachineTarget>(target)) {
+        return target;
+    }
+    if (is<ValueTarget>(target)) {
+        const known = target.known;
+        if (is<EvaluationTarget>(known)) {
+            return null;
+        }
+        return new Callable(known, target.exclusive);
+    }
+    if (!is<SlotTarget>(target)) {
+        return null;
+    }
+    const type = requirement(view, call);
+    if (type === null) {
+        return null;
+    }
+    const required = view.program.requirementAt(type, target.position);
+    const dispatch: borrow<Dispatch> = view.selected.dispatch;
+    const to = dispatch.nodes.requirement(required);
+    let suppliers = createList<BodyId | ExternalId>();
+    for (let i: uint32 = 0; i < dispatch.count(); i += 1) {
+        if (dispatch.target(i) === to) {
+            const number = dispatch.source(i);
+            if (number >= view.selected.bodies.count) {
+                return null;
+            }
+            appendRow<BodyId | ExternalId>(suppliers, bodyId(view, number));
+        }
+    }
+    return new DispatchSlot(target.position, move(suppliers));
+}
+
+function executor(view: Observations, call: Call): boolean {
+    if (is<Device>(view.domain)) {
+        return false;
+    }
+    const target = call.target;
+    const id: BodyId | ExternalId | EvaluationTarget | null = is<ValueTarget>(target)
+        ? target.known
+        : is<Id<InstanceKey> | Id<ExternalKey>>(target)
+          ? target
+          : null;
+    if (is<Id<InstanceKey>>(id)) {
+        return view.selected.needsExecutor(view.selected.bodies.instance(id));
+    }
+    if (is<Id<ClosureKey>>(id)) {
+        return view.selected.needsExecutor(view.selected.bodies.closure(id));
+    }
+    if (is<Id<ExternalKey>>(id)) {
+        return view.program.external(id).rules.effects.needsExecutor;
+    }
+    if (is<ValueTarget>(target)) {
+        const type = valueType(view.program, view.code.body, target.callee);
+        return type !== null && view.selected.needsExecutorValue(type);
+    }
+    if (is<SlotTarget>(target)) {
+        const type = requirement(view, call);
+        return (
+            type !== null && view.selected.needsExecutorRequirement(view.program.requirementAt(type, target.position))
+        );
+    }
+    return false;
+}
+
+function device(view: Observations, id: OperationId): uint32 | null {
+    if (!is<Device>(view.domain)) {
+        return null;
+    }
+    const original = view.selected.kernels.devices.at(view.selectedNumber);
+    const current = rowAt(view.program.kernels.devices, original.position);
+    const destination = current.calls.lookup(id.position, 0);
+    return destination === null ? null : view.selected.kernels.deviceNumber(destination);
+}
+
+export function invocation(view: Observations, expression: ExpressionRef, suppliers: Suppliers): Invocation | null {
+    const tree = view.code.body.structure();
+    if (expression.owner.serial !== tree.owner.serial || expression.position >= rowCount(tree.expressions)) {
+        return null;
+    }
+    const row = rowAt(tree.expressions, expression.position);
+    const node: borrow<SourceExpression> = row.kind;
+    if (!is<InvocationNode<Child, ProofTarget>>(node) || view.points.count(node.invoke) !== 1) {
+        return null;
+    }
+    const id = view.points.operation(node.invoke, 0);
+    const proof = view.code.body.row(id);
+    const op = proof.operation;
+    if (!is<Call>(op)) {
+        return null;
+    }
+    const call = view.selected.index.call(view.number, id, op);
+    const contractAt = contract(view, call);
+    const target = destination(view, call);
+    if (target === null || contractAt === null) {
+        return null;
+    }
+    const fails = view.selected.failures.operation(view.program, view.number, id);
+    const acknowledged = proof.origin.role.same(roleAcknowledged);
+    const effects = new CallEffects(
+        fails,
+        executor(view, call),
+        acknowledged,
+        retainsTask(view, node.invoke),
+        callbacks(view, suppliers, node.invoke),
+    );
+    return new Invocation(move(effects), move(target), view.domain, contractAt, device(view, id));
+}
+
+export function publishBody(
+    view: Observations,
+    ready: ReadyTasks,
+    suppliers: Suppliers,
+    fields: TaskFields,
+    storage: StorageUses,
+): SelectedBody | SelectionIssue {
+    const tree = view.code.body.structure();
+    const id = bodyId(view, view.number);
+    const name = definition(view, id);
+    if (!view.points.valid) {
+        return new SelectionIssue(null, "Unmatched body operands at selection", name.site, null);
+    }
+    const exits = new Departures(view, ready);
+    if (!exits.complete()) {
+        return new SelectionIssue(
+            null,
+            "Missing control transfer or unsupported continuation in selected body",
+            name.site,
+            null,
+        );
+    }
+    const locals = view.bindings(storage);
+    const plan = bindPlan(exits, rowCount(locals));
+    if (plan === null) {
+        return new SelectionIssue(null, "Unresolved cleanup continuation in selected body", name.site, null);
+    }
+    let statements = createList<Statement>();
+    let expressions = createList<Expression>();
+    for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
+        const key = new StatementRef(tree.owner, i);
+        const row = rowAt(tree.statements, i);
+        const site = siteOf(view.program, row.site.origin);
+        appendRow(statements, new Statement(site, statement(exits, row.kind), exits.events(key)));
+    }
+    for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+        const key = new ExpressionRef(tree.owner, i);
+        const row = rowAt(tree.expressions, i);
+        const kind = expression(exits, key, row.kind, suppliers);
+        const site = siteOf(view.program, row.site.origin);
+        if (kind === null) {
+            return new SelectionIssue(null, "Open expression or unresolved invocation in selected body", site, null);
+        }
+        appendRow(expressions, new Expression(site, row.type, view.place(key), move(kind), exits.events(key)));
+    }
+    const identity = new BodyIdentity(view.owner, id, view.domain, view.selectedNumber);
+    const allOperations = view.code.body.operationCount();
+    const execution = new Execution(form(view), ref(view, tree.root), exits.canSuspend, exits.initial(), allOperations);
+    const rows = new SelectedRows(
+        move(statements),
+        move(expressions),
+        move(plan),
+        move(locals),
+        taskLoss(view, fields),
+    );
+    return new SelectedBody(identity, move(execution), move(name), signature(view, id), move(rows));
+}

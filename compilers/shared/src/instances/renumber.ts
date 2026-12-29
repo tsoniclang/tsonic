@@ -74,6 +74,7 @@ import { type borrow, Error, is, move, type mut, type uint32 } from "../platform
 import { rowAt } from "../platform/list.js";
 import { NumericConversion, NumericOperation } from "../types/domains/operators.js";
 import type { Kept } from "./kept.js";
+import type { Retained } from "./retained.js";
 import type { Uses } from "./uses.js";
 
 // One more than the new number of each row, or zero if it is not left.
@@ -100,7 +101,8 @@ function renumbered<Row>(numbers: Uint32Vector, id: Id<Row>): Id<Row> {
 // The rows of a body with the numbers that they have once the others are gone. The runs go into the pool of the new body.
 export class Renumbering {
     private readonly rows: borrow<BodyRows, rows>;
-    private readonly kept: borrow<Kept, kept>;
+    readonly kept: borrow<Kept, kept>;
+    private readonly selected: borrow<Retained, uses>;
     private readonly slots: Uint32Vector;
     private readonly steps: Uint32Vector;
     private readonly members: Uint32Vector;
@@ -115,6 +117,7 @@ export class Renumbering {
     constructor(rows: BodyRows, uses: Uses, kept: Kept) {
         this.rows = rows;
         this.kept = kept;
+        this.selected = uses.retained();
         this.slots = numbered(uses.slots);
         this.steps = numbered(uses.steps);
         this.members = numbered(uses.members);
@@ -134,7 +137,15 @@ export class Renumbering {
         this.operations = move(operations);
     }
 
-    private slot(id: SlotId): SlotId {
+    retained(): borrow<Retained, this> {
+        return this.selected;
+    }
+
+    first(id: OperationId): OperationId {
+        return renumbered(this.operations, id);
+    }
+
+    slot(id: SlotId): SlotId {
         return renumbered(this.slots, id);
     }
     private filled(op: Compute | Build): SlotId {
@@ -182,7 +193,7 @@ export class Renumbering {
             if (!this.kept.has(id)) {
                 continue;
             }
-            const first = renumbered(this.operations, id);
+            const first = this.first(id);
             ids.append(first);
             if (this.kept.width(id) === 2) {
                 ids.append(new Id<OperationRow>(first.position + 1));

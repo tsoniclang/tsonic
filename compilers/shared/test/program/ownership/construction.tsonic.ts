@@ -1,8 +1,9 @@
+import { proofRows, proofOperation, proofBody } from "../../lowering/proof.tsonic.js";
 import { EntryPoints, noDriver } from "../../../src/program/rows/driver.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { Table } from "../../../src/base/identity/table.js";
-import { Body, BodyRows } from "../../../src/core/bodies/body.js";
+import { BodyRows } from "../../../src/core/bodies/body.js";
 import {
     FirstStore,
     type LivePlace,
@@ -63,7 +64,7 @@ function write(rows: mut<BodyRows>, field: uint32, change: string): OperationId 
     const root = new Id<Slot>(change === "other" ? 1 : 0);
     const place = rows.places.add(new Place(root, rows.pool.run(steps), type));
     const origin = new Origin(new Id<Node>(0), roleWritten);
-    return rows.operations.add(new OperationRow(origin, new Write(place, new Id<Slot>(2), null)));
+    return proofOperation(rows, new OperationRow(origin, new Write(place, new Id<Slot>(2), null)));
 }
 
 function record(f: mut<Facts>, id: OperationId, change: string, store: boolean): void {
@@ -101,15 +102,16 @@ function record(f: mut<Facts>, id: OperationId, change: string, store: boolean):
 
 // Allocate in a different order from execution. The first write is to field 1.
 function example(change: string): Verified {
-    let rows = new BodyRows();
+    let rows = proofRows();
     let f = new Facts(neverFails);
     const origin = new Origin(new Id<Node>(0), roleWritten);
     const object = new Id<Slot>(0);
-    const finish = rows.operations.add(
+    const finish = proofOperation(
+        rows,
         new OperationRow(origin, new Complete(change === "mismatch" ? new Id<Slot>(1) : object)),
     );
     record(f, finish, change === "unreached" ? "dead" : "", false);
-    const start = rows.operations.add(new OperationRow(origin, new Begin(object, new Id<TypeRow>(0))));
+    const start = proofOperation(rows, new OperationRow(origin, new Begin(object, new Id<TypeRow>(0))));
     record(f, start, change === "absent" ? "dead" : "", false);
     let order = new IdList<OperationRow>();
     order.append(start);
@@ -129,7 +131,7 @@ function example(change: string): Verified {
     }
     const block = rows.block(order);
     const empty = new Run<Slot, BodyPool>(0, 0);
-    return new Verified(new Body(move(rows), empty, empty, null, block), move(f));
+    return new Verified(proofBody(move(rows), empty, empty, null, block), move(f));
 }
 
 export function run(change: string): boolean {

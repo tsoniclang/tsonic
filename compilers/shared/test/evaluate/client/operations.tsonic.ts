@@ -1,3 +1,4 @@
+import { proofOperation } from "../../lowering/proof.tsonic.js";
 import { Id } from "../../../src/base/identity/id.js";
 import {
     storageAllocate,
@@ -131,7 +132,7 @@ import type { Draft } from "./bodies.tsonic.js";
 // Operations. Each is added to the block that is written now.
 export function add(draft: mut<Draft>, operation: Operation): void {
     const node = new Id<Node>(draft.first + draft.code.operations.count());
-    draft.operations.append(draft.code.operations.add(new OperationRow(new Origin(node, roleWritten), operation)));
+    draft.operations.append(proofOperation(draft.code, new OperationRow(new Origin(node, roleWritten), operation)));
 }
 
 export function moves(draft: mut<Draft>, result: uint32, source: uint32): void {

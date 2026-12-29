@@ -100,9 +100,11 @@ export class Retained {
     }
 
     /**
-     * [lld] Include parameters, captures, declarations and protocol locals. A proof-only temporary follows its
-     * slot's use mark, never the enclosing block alone. Retain a named local only when its use or declaration
-     * survives. The new local and slot domains must remain in bijection.
+     * [lld] Include parameters, captures and protocol locals. Keep initialized declarations and their
+     * initializer effects even if the result is unused. A Declare with initial === null cannot mark its
+     * own binding. After joining proof and typed uses, keep that declaration exactly when its binding
+     * survives, including a later write, read or capture. Drop both unused rows before numbering. A
+     * proof-only temporary follows its slot's use mark. Preserve the bijection of locals and slots.
      */
     binding(id: BindingRef): boolean {
         design();
@@ -128,7 +130,9 @@ export class Retained {
         design();
     }
 
-    /** [lld] Join the typed uses with the proof slot and scope marks once, before numbering either column. */
+    /** [lld] Join typed uses with proof marks once. Resolve uninitialized declarations before numbering
+     * either column so a dropped declaration leaves no binding, slot, scope mark or statement stamp of its own.
+     */
     storage(this: mut<Retained>, source: Structure, slots: mut<Uint32Vector>, scopes: mut<Uint32Vector>): void {
         design();
     }

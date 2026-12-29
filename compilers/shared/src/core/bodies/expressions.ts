@@ -1,0 +1,320 @@
+import { move } from "../../platform/core.js";
+import type { ImplicitlyCopyable, origins, owned, uint32 } from "../../platform/core.js";
+import type { List } from "../../platform/list.js";
+import type { CompareSubject, NumericConversion, NumericOperation, Relation } from "../../types/domains/operators.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
+import type { ConstantId } from "../storage/constant.js";
+import type { BodyId, DeliveryId, ExternalId, ModuleConstantId } from "../storage/key.js";
+import type { BindingRef, Point } from "./structure.js";
+
+export class Literal implements ImplicitlyCopyable {
+    readonly constant: ConstantId;
+
+    constructor(constant: ConstantId) {
+        this.constant = constant;
+    }
+}
+
+export class Read implements ImplicitlyCopyable {
+    readonly root: BindingRef | ModuleConstantId;
+
+    constructor(root: BindingRef | ModuleConstantId) {
+        this.root = root;
+    }
+}
+
+export class Field implements ImplicitlyCopyable {
+    readonly position: uint32;
+
+    constructor(position: uint32) {
+        this.position = position;
+    }
+}
+
+export class Member implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly field: uint32 | null;
+
+    constructor(type: TypeId, field: uint32 | null) {
+        this.type = type;
+        this.field = field;
+    }
+}
+
+export class SharedField {
+    readonly name: string;
+    readonly type: TypeId;
+    readonly members: List<Member>;
+
+    constructor(name: string, type: TypeId, members: owned<List<Member>>) {
+        this.name = name;
+        this.type = type;
+        this.members = move(members);
+    }
+}
+
+export class ArmValue implements ImplicitlyCopyable {
+    readonly type: TypeId;
+
+    constructor(type: TypeId) {
+        this.type = type;
+    }
+}
+
+export class Element<U> {
+    readonly selector: origins<U, selector>;
+    readonly bounds: Point;
+
+    constructor(selector: owned<U>, bounds: Point) {
+        this.selector = move(selector);
+        this.bounds = bounds;
+    }
+}
+
+export class ThroughLoan implements ImplicitlyCopyable {}
+
+export class Projection<U> {
+    readonly base: origins<U, base>;
+    readonly part: origins<Field | SharedField | ArmValue | Element<U> | ThroughLoan, part>;
+
+    constructor(base: owned<U>, part: owned<Field | SharedField | ArmValue | Element<U> | ThroughLoan>) {
+        this.base = move(base);
+        this.part = move(part);
+    }
+}
+
+export class TypeTest<U> {
+    readonly value: origins<U, value>;
+    readonly types: List<TypeId>;
+
+    constructor(value: owned<U>, types: owned<List<TypeId>>) {
+        this.value = move(value);
+        this.types = move(types);
+    }
+}
+
+export class Cast<U> {
+    readonly value: origins<U, value>;
+    readonly numeric: NumericConversion | null;
+    readonly delivery: DeliveryId | null;
+
+    constructor(value: owned<U>, numeric: NumericConversion | null, delivery: DeliveryId | null) {
+        this.value = move(value);
+        this.numeric = numeric;
+        this.delivery = delivery;
+    }
+}
+
+export class Scalar<U> {
+    readonly left: origins<U, left>;
+    readonly operation: NumericOperation;
+    readonly right: origins<U | null, right>;
+
+    constructor(left: owned<U>, operation: NumericOperation, right: owned<U | null>) {
+        this.left = move(left);
+        this.operation = operation;
+        this.right = move(right);
+    }
+}
+
+export class Negate<U> {
+    readonly value: origins<U, value>;
+
+    constructor(value: owned<U>) {
+        this.value = move(value);
+    }
+}
+
+export class Compare<U> {
+    readonly left: origins<U, left>;
+    readonly relation: Relation;
+    readonly subject: CompareSubject;
+    readonly right: origins<U, right>;
+
+    constructor(left: owned<U>, relation: Relation, subject: CompareSubject, right: owned<U>) {
+        this.left = move(left);
+        this.relation = relation;
+        this.subject = subject;
+        this.right = move(right);
+    }
+}
+
+export class Prefix<U> {
+    readonly effects: List<U>;
+    readonly result: origins<U, result>;
+
+    constructor(effects: owned<List<U>>, result: owned<U>) {
+        this.effects = move(effects);
+        this.result = move(result);
+    }
+}
+
+export class Conditional<U> {
+    readonly test: origins<U, test>;
+    readonly yes: origins<U, yes>;
+    readonly no: origins<U, no>;
+
+    constructor(test: owned<U>, yes: owned<U>, no: owned<U>) {
+        this.test = move(test);
+        this.yes = move(yes);
+        this.no = move(no);
+    }
+}
+
+export class ShortCircuit<U> {
+    readonly left: origins<U, left>;
+    readonly decisive: boolean;
+    readonly right: origins<U, right>;
+
+    constructor(left: owned<U>, decisive: boolean, right: owned<U>) {
+        this.left = move(left);
+        this.decisive = decisive;
+        this.right = move(right);
+    }
+}
+
+export class Coalesce<U> {
+    readonly left: origins<U, left>;
+    readonly fallback: origins<U, fallback>;
+
+    constructor(left: owned<U>, fallback: owned<U>) {
+        this.left = move(left);
+        this.fallback = move(fallback);
+    }
+}
+
+export class Initializer<U> {
+    readonly position: uint32;
+    readonly value: origins<U, value>;
+    readonly install: Point;
+
+    constructor(position: uint32, value: owned<U>, install: Point) {
+        this.position = position;
+        this.value = move(value);
+        this.install = install;
+    }
+}
+
+export class AppendRange<U> {
+    readonly source: origins<U, source>;
+    readonly remaining: uint32;
+    readonly install: Point;
+
+    constructor(source: owned<U>, remaining: uint32, install: Point) {
+        this.source = move(source);
+        this.remaining = remaining;
+        this.install = install;
+    }
+}
+
+export class FieldGroup<U> {
+    readonly source: origins<U, source>;
+    readonly binding: BindingRef;
+    readonly fields: List<Initializer<U>>;
+
+    constructor(source: owned<U>, binding: BindingRef, fields: owned<List<Initializer<U>>>) {
+        this.source = move(source);
+        this.binding = binding;
+        this.fields = move(fields);
+    }
+}
+
+export type ConstructionPart<U> = Initializer<U> | AppendRange<U> | FieldGroup<U>;
+
+export class Construct<U> {
+    readonly receiver: BindingRef;
+    readonly parts: List<ConstructionPart<U>>;
+    readonly complete: Point;
+
+    constructor(receiver: BindingRef, parts: owned<List<ConstructionPart<U>>>, complete: Point) {
+        this.receiver = receiver;
+        this.parts = move(parts);
+        this.complete = complete;
+    }
+}
+
+export class Fill implements ImplicitlyCopyable {}
+
+export class Interpolate<U> {
+    readonly parts: List<U>;
+
+    constructor(parts: owned<List<U>>) {
+        this.parts = move(parts);
+    }
+}
+
+export class FunctionValue<U> {
+    readonly functionId: BodyId | ExternalId;
+    readonly captures: List<U>;
+
+    constructor(functionId: BodyId | ExternalId, captures: owned<List<U>>) {
+        this.functionId = functionId;
+        this.captures = move(captures);
+    }
+}
+
+export class Call<U, C> {
+    readonly target: origins<C, target>;
+    readonly callee: origins<U | null, callee>;
+    readonly receiver: origins<U | null, receiver>;
+    readonly inputs: List<U>;
+    readonly handoff: Point;
+    readonly invoke: Point;
+
+    constructor(
+        target: owned<C>,
+        callee: owned<U | null>,
+        receiver: owned<U | null>,
+        inputs: owned<List<U>>,
+        handoff: Point,
+        invoke: Point,
+    ) {
+        this.target = move(target);
+        this.callee = move(callee);
+        this.receiver = move(receiver);
+        this.inputs = move(inputs);
+        this.handoff = handoff;
+        this.invoke = invoke;
+    }
+}
+
+export class Start<U> {
+    readonly task: origins<U, task>;
+    readonly background: boolean;
+
+    constructor(task: owned<U>, background: boolean) {
+        this.task = move(task);
+        this.background = background;
+    }
+}
+
+export class Wait<U, W> {
+    readonly task: origins<U, task>;
+    readonly waiting: origins<W, waiting>;
+
+    constructor(task: owned<U>, waiting: owned<W>) {
+        this.task = move(task);
+        this.waiting = move(waiting);
+    }
+}
+
+export type ExpressionKind<U, C, W> =
+    | Literal
+    | Read
+    | Projection<U>
+    | TypeTest<U>
+    | Cast<U>
+    | Scalar<U>
+    | Negate<U>
+    | Compare<U>
+    | Prefix<U>
+    | Conditional<U>
+    | ShortCircuit<U>
+    | Coalesce<U>
+    | Construct<U>
+    | Fill
+    | Interpolate<U>
+    | FunctionValue<U>
+    | Call<U, C>
+    | Start<U>
+    | Wait<U, W>;

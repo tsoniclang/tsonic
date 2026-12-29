@@ -44,6 +44,8 @@ export class Departures {
      * evaluated operands and inclusive comparison. A nonfailing bound is
      * Proven. A possible failure is TestOnly when acknowledged and AlwaysCheck
      * otherwise. Changing test mode never changes the verifier's answer.
+     * For a failing arithmetic operation use types/domains/operators.arithmeticFault.
+     * A missing fault there contradicts the checked operation. Never infer one from syntax.
      *
      * Publish a single Outcomes directly, including the empty context in a
      * body without waits or protected transfers. Only distinct contexts need

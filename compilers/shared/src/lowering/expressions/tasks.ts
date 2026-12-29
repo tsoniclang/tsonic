@@ -1,16 +1,23 @@
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import type { InstanceId } from "../../core/storage/key.js";
-import { Call } from "../../core/operations/call.js";
+import type { CopyTarget } from "../../core/operations/call.js";
+import { unary } from "../frame/invocation.js";
 import { Arena } from "../../base/identity/arena.js";
 import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { Slot } from "../../core/storage/slot.js";
 import type { Block } from "../../core/storage/block.js";
 import type { Taken } from "../../core/storage/place.js";
-import { Error, is, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
+import { Error, is, move, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import { appendRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import { kindAbsence, kindNever, lengthVaries } from "../../types/domains/domains.js";
-import { type PassingMode, mutablePassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
+import {
+    type PassingMode,
+    mutablePassing,
+    ownedPassing,
+    readPassing,
+    type TypeId,
+} from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../../typing/rows/body.js";
 import {
     Element,
@@ -38,9 +45,14 @@ export class Visit implements ImplicitlyCopyable {
 
     readonly statement: boolean;
     readonly invoked: boolean;
+    readonly tested: boolean;
+
+    static test(id: ExpressionId): Visit {
+        return new Visit(id, ownedPassing, false, false, true);
+    }
 
     static value(id: ExpressionId, mode: PassingMode | null): Visit {
-        return new Visit(id, mode, false, false);
+        return new Visit(id, mode, false, false, false);
     }
 
     // Join only the function value. Each selected arm lends its own
@@ -48,10 +60,11 @@ export class Visit implements ImplicitlyCopyable {
     static callee(rows: TypedRows, id: ExpressionId, exclusive: boolean): Visit {
         const choice = is<Choice>(rows.expressions.at(id).meaning);
         const mode = exclusive && !choice ? mutablePassing : readPassing;
-        return new Visit(id, mode, false, choice);
+        return new Visit(id, mode, false, choice, false);
     }
 
-    constructor(id: ExpressionId, mode: PassingMode | null, statement: boolean, invoked: boolean) {
+    constructor(id: ExpressionId, mode: PassingMode | null, statement: boolean, invoked: boolean, tested: boolean) {
+        this.tested = tested;
         this.invoked = invoked;
         this.statement = statement;
         this.id = id;
@@ -223,9 +236,17 @@ export class IndexInput implements ImplicitlyCopyable {
     }
 }
 
+export class PathPart implements ImplicitlyCopyable {
+    readonly id: ExpressionId;
+
+    constructor(id: ExpressionId) {
+        this.id = id;
+    }
+}
+
 // A segment follows the selected branch of a choice. Schedule outer indices last.
 export function scheduleIndices(
-    frame: Frame,
+    frame: mut<Frame>,
     rows: TypedRows,
     segments: mut<Arena<Segment>>,
     path: Segment,
@@ -239,12 +260,18 @@ export function scheduleIndices(
         leaves.append(part.leaf);
         next = part.next;
     }
+    let outer = true;
     while (leaves.count() !== 0) {
         let current = leaves.pop();
         const root = rootOf(frame, rows, current);
         while (!current.same(root)) {
             const row = rows.expressions.at(current);
             const op = row.meaning;
+            if (!outer) {
+                frame.occurrences.expression(frame.builder, new Origin(row.node, roleWritten), row.type);
+                appendRow<Task>(tasks, new PathPart(current));
+            }
+            outer = false;
             if (is<Projection>(op)) {
                 current = op.base;
             } else if (is<View>(op)) {
@@ -265,6 +292,16 @@ export function scheduleIndices(
     }
 }
 
+export class CloneInput implements ImplicitlyCopyable {
+    readonly visit: Visit;
+    readonly target: InstanceId | CopyTarget;
+
+    constructor(visit: Visit, target: InstanceId | CopyTarget) {
+        this.visit = visit;
+        this.target = target;
+    }
+}
+
 // Finish this input before the next argument. Verification sees the ordinary
 // transfer into the private identity function and cleanup of its result.
 export class JobInput implements ImplicitlyCopyable {
@@ -279,21 +316,21 @@ export class JobInput implements ImplicitlyCopyable {
     }
 
     finish(frame: mut<Frame>, rows: TypedRows, value: Taken | null): Taken | null {
-        if (value === null) {
-            return null;
-        }
-        const result = frame.temporary(this.type);
-        let values = new IdList<Taken>();
-        values.append(frame.builder.rows.taken.add(value));
-        const call = new Call(result, this.plain, frame.builder.rows.pool.run(values));
-        frame.emit(new Origin(rows.expressions.at(this.input).node, roleWritten), call);
+        const origin = new Origin(rows.expressions.at(this.input).node, roleWritten);
+        frame.occurrences.wrap(frame.builder, origin, this.type);
+        const result = value === null ? null : frame.temporary(this.type);
+        const answer = unary(frame, origin, this.plain, result, value);
+        const call = answer.expression(frame, 1, false);
+        frame.occurrences.endExpression(frame.builder, move(call), ownedPassing, null);
         return result;
     }
 }
 
 export type Task =
+    | CloneInput
     | JobInput
     | IndexInput
+    | PathPart
     | Snapshot
     | ConvertInput
     | CopiedInput

@@ -1,3 +1,5 @@
+import { BodyStamps } from "../../../src/core/bodies/structure.js";
+import { proofRows, proofOperation, proofBody } from "../../lowering/proof.tsonic.js";
 import { ListAction, MachineTarget, listPush, ReplaceValue } from "../../../src/core/operations/machine.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
@@ -20,7 +22,7 @@ import { issueINDEX01 } from "../../../src/diagnostics/codes.js";
 import type { Finding } from "../../../src/diagnostics/finding.js";
 import type { Reports } from "../../../src/diagnostics/reports.js";
 import { checks, Dimensions, Locations, type Sites } from "../../../src/instances/checks.js";
-import { References } from "../../../src/instances/part.js";
+import { Code, References } from "../../../src/instances/part.js";
 import { Relocation } from "../../../src/instances/relocate.js";
 import { SharedFields, type Shapes } from "../../../src/instances/shared-fields.js";
 import { substitute } from "../../../src/instances/substitute.js";
@@ -128,18 +130,18 @@ function operation(sample: Sample, name: string, rows: mut<BodyRows>, place: Id<
     throw new Error("Unknown operation");
 }
 
-function template(sample: Sample, name: string): Body {
-    let rows = new BodyRows();
+function template(stamps: mut<BodyStamps>, sample: Sample, name: string): Body {
+    let rows = new BodyRows(stamps.next());
     const type = sample.type(count);
     rows.scopes.add(new ScopeMark());
     rows.slots.add(new Slot(localSlot, type, ownedPassing, null, new Id<ScopeMark>(0)));
     const place = rows.places.add(new Place(new Id<Slot>(0), new Run<Step, BodyPool>(0, 0), type));
     let operations = new IdList<OperationRow>();
     const row = operation(sample, name, rows, place);
-    operations.append(rows.operations.add(new OperationRow(origin(), row)));
+    operations.append(proofOperation(rows, new OperationRow(origin(), row)));
     const root: Block = rows.block(operations);
     const none = new Run<Slot, BodyPool>(0, 0);
-    return new Body(move(rows), none, none, null, root);
+    return proofBody(move(rows), none, none, null, root);
 }
 
 // The numbers of the types that an operation has, one digit for each.
@@ -197,7 +199,8 @@ function digits(sample: Sample, rows: BodyRows, row: Operation): uint32 {
 // a program, so a type that is not collected ends in an error, and one that is not translated gives 9.
 export function closedTypes(name: string): uint32 {
     const sample = new Sample();
-    const body = template(sample, name);
+    let stamps = new BodyStamps();
+    const body = template(stamps, sample, name);
     let references = new References();
     references.collect(body);
     let map = new Relocation();
@@ -220,7 +223,8 @@ export function closedTypes(name: string): uint32 {
         ways.add(false, true, 0);
     }
     let selected = new Ways();
-    const instance = substitute(new SharedFields(types, shapes), body, map, ways, selected);
+    const code = new Code(move(body), move(ways));
+    const instance = substitute(new SharedFields(types, shapes), code, map, selected, stamps);
     return digits(sample, instance.rows, instance.rows.operations.at(new Id<OperationRow>(0)).operation);
 }
 
@@ -231,7 +235,8 @@ function close(map: mut<Relocation>, type: TypeId): void {
 // Whether the first type of the operation is one that gets a layout.
 export function hasLayout(name: string): boolean {
     const sample = new Sample();
-    const body = template(sample, name);
+    let stamps = new BodyStamps();
+    const body = template(stamps, sample, name);
     let references = new References();
     references.collect(body);
     for (let i: uint32 = 0; i < references.types.count(); i += 1) {
@@ -283,8 +288,8 @@ export function boundAtLength(insertion: boolean): boolean {
     const type = builder.types.primitive(kindUInt32);
     const size = Scalar.number(domainUInt32, new NumericBits(0, 0, 0, 3));
     const n = builder.rows.constants.add(new ScalarConstant(type, size));
-    let rows = new BodyRows();
-    rows.operations.add(new OperationRow(origin(), new Bound(n, n, insertion ? through : below, true, false)));
+    let rows = proofRows();
+    proofOperation(rows, new OperationRow(origin(), new Bound(n, n, insertion ? through : below, true, false)));
     const sites = new BoundSites();
     const dimensions = new Dimensions(builder.rows.constants, sites, sites.site);
     let map = new Relocation();

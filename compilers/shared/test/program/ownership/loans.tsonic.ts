@@ -1,12 +1,13 @@
 import { Id } from "../../../src/base/identity/id.js";
 import { Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { Body } from "../../../src/core/bodies/body.js";
-import { InterfaceBuild } from "../../../src/core/operations/build.js";
+import { Call } from "../../../src/core/operations/call.js";
+import { InterfaceBuild, Join } from "../../../src/core/operations/build.js";
 import type { ClassLayout, Field } from "../../../src/core/storage/layout.js";
 import type { InstanceKey } from "../../../src/core/storage/key.js";
 import type { OperationRow } from "../../../src/core/operations/operation.js";
 import type { Slot } from "../../../src/core/storage/slot.js";
-import { Borrow, Copy } from "../../../src/core/operations/transfer.js";
+import { Borrow, Copy, Write } from "../../../src/core/operations/transfer.js";
 import { type borrow, is, move, type uint32 } from "../../../src/platform/core.js";
 import type { Entry } from "../../../src/program/rows/boundary.js";
 import { BodyList } from "../../../src/program/rows/body-list.js";
@@ -297,26 +298,38 @@ export function lastOperations(program: Program, sources: LoanSources, body: uin
     return sources.lastOperations(code, outline);
 }
 
-// The ordinal of the last operation if it is a copy of this slot. Count copies in the same statement separately.
-export function finalCopy(program: Program, sources: LoanSources, body: uint32, slot: uint32): uint32 {
+// Count the distinct reads before the final consumer. A copy can still
+// supply a later store, concatenation or call through an intermediate.
+export function copiesBeforeLast(program: Program, sources: LoanSources, body: uint32, slot: uint32): uint32 {
     const code = new BodyList(program).code(program, body);
     const last = lastOperations(program, sources, body).at(slot);
     let copies: uint32 = 0;
-    for (let i: uint32 = 0; i < last; i += 1) {
-        const op = code.body.rows.operations.at(new Id<OperationRow>(i)).operation;
-        if (!is<Copy>(op)) {
-            continue;
-        }
-        const root = code.body.rows.places.at(op.place).root;
-        if (!is<Id<Slot>>(root) || root.position !== slot) {
-            continue;
-        }
-        copies += 1;
-        if (i + 1 === last) {
-            return copies;
+    for (let i: uint32 = 0; i + 1 < last; i += 1) {
+        const op = code.body.row(new Id<OperationRow>(i)).operation;
+        if (is<Copy>(op)) {
+            const root = code.body.place(op.place).root;
+            if (is<Id<Slot>>(root) && root.position === slot) {
+                copies += 1;
+            }
         }
     }
-    return 0;
+    return copies;
+}
+
+export function lastConsumer(program: Program, sources: LoanSources, body: uint32, slot: uint32): string {
+    const code = new BodyList(program).code(program, body);
+    const last = lastOperations(program, sources, body).at(slot);
+    if (last === 0) {
+        return "none";
+    }
+    const op = code.body.row(new Id<OperationRow>(last - 1)).operation;
+    if (is<Write>(op)) {
+        return "store";
+    }
+    if (is<Join>(op)) {
+        return "join";
+    }
+    return is<Call>(op) ? "call" : "other";
 }
 export function size(rows: Uint32Vector): uint32 {
     return rows.count();

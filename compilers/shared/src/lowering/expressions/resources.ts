@@ -1,3 +1,5 @@
+import { invocation, type Invoked } from "../frame/invocation.js";
+import { Check as CheckPhase } from "../../core/bodies/structure.js";
 import type { InstanceId } from "../../core/storage/key.js";
 import {
     Storage,
@@ -43,11 +45,11 @@ import {
     listSwap,
 } from "../../core/operations/machine.js";
 import { Id } from "../../base/identity/id.js";
-import { Call } from "../../core/operations/call.js";
+
 import { Bound, through as inclusive } from "../../core/operations/compute.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import { type Taken } from "../../core/storage/place.js";
-import { Slot, type SlotId } from "../../core/storage/slot.js";
+import { Slot } from "../../core/storage/slot.js";
 import { Error, is, type mut } from "../../platform/core.js";
 import { type List, rowAt, rowCount } from "../../platform/list.js";
 import {
@@ -106,7 +108,7 @@ function admit(frame: mut<Frame>, row: TypedExpression, call: ResourceCall, valu
     const length = lengthOf(frame, row.node, place, call.type);
     const index = operand(frame, position);
     const limit = operand(frame, length);
-    frame.emit(site, new Bound(index, limit, inclusive, true, false));
+    frame.emit(site, new Bound(index, limit, inclusive, true, false), new CheckPhase());
 }
 
 function listAction(op: BuiltIn, clone: InstanceId | null): ListActionKind {
@@ -232,17 +234,13 @@ export function operate(
     row: TypedExpression,
     call: ResourceCall,
     values: mut<List<Taken | null>>,
-): SlotId | null {
+): Invoked {
     if (call.operation.same(builtInsert)) {
         admit(frame, row, call, values);
     }
     const run = argumentsOf(frame, call.count, values);
-    if (run === null) {
-        return null;
-    }
     const mode = call.operation.resultMode();
-    const result = resultOfExpression(frame, row.type, mode);
+    const result = run === null ? null : resultOfExpression(frame, row.type, mode);
     const target = resourceTarget(call, call.operation.same(builtResize) ? frame.targets.resize(call.type) : null);
-    frame.emit(new Origin(row.node, roleWritten), new Call(result, target, run));
-    return result;
+    return invocation(frame, new Origin(row.node, roleWritten), target, result, run);
 }

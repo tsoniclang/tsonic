@@ -20,7 +20,7 @@ export class InspectionView {
 
     constructor(source: owned<Inspection>, check: owned<Check | null>) {
         const syntax = source.syntax();
-        const pending = check !== null && check.program !== null;
+        const pending = check !== null && check.assembly !== null;
         this.offsets = syntax === null || pending ? createList<Units>() : syntax.offsets();
         this.accepted = check === null && source.evidence.types !== null;
         this.source = move(source);
