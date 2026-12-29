@@ -373,6 +373,10 @@ as well. Pair each use with a read-only base. Compare testing a saved
 value with testing one projection and reading another. For missing native
 thread or condition facts, distinguish an unavailable reader description
 at the call from an incomplete authored declaration under part 14.
+In cases of generic handles, state hidden storage separately from the
+crossing policy. A list retains its elements. A device buffer retains
+the elements that its indexed operations change. Keep the expected
+crossing and device feature results independent of this evidence.
 
 Keep the graph imports on requests and the program-thread operation in
 the function reached by a quoted call. An interface test of failure must
