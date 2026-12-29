@@ -88,7 +88,7 @@ class Owner {
 }
 
 // The answer for one value.
-export class Callbacks {
+class Callbacks {
     // The library can get a function.
     found: boolean;
     // A type parameter can still become one.

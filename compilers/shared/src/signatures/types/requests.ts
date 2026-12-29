@@ -48,7 +48,7 @@ export class AnnotationRole implements ImplicitlyCopyable {
 }
 
 export const localRole = new AnnotationRole("Local");
-export const patternRole = new AnnotationRole("Pattern");
+const patternRole = new AnnotationRole("Pattern");
 export const argumentRole = new AnnotationRole("Argument");
 
 export class WrittenRange implements ImplicitlyCopyable {

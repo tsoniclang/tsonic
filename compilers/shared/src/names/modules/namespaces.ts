@@ -20,7 +20,7 @@ import {
 } from "../declarations/symbol.js";
 
 // A module name is found among the names of the file. No local name can hide it in the place of a type.
-export function namespaceNamed(
+function namespaceNamed(
     syntax: Syntax,
     links: Links,
     heads: Heads,

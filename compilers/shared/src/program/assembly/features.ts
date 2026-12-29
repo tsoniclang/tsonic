@@ -43,7 +43,7 @@ import type { External } from "../rows/boundary.js";
 import { written } from "../rows/order.js";
 import type { Program, ProgramRows } from "../rows/program.js";
 
-export function numberFeature(kind: Kind): string | null {
+function numberFeature(kind: Kind): string | null {
     if (kind.same(kindInt128) || kind.same(kindUInt128)) {
         return "int128";
     }

@@ -44,7 +44,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | base/text/scalar-rows | finding a character in a table of characters that is a text with rows of one width | what a table says |
 | base/text/text-order | Compare two texts by the numbers of their characters. Every order that a caller sees uses it: that of module keys and that of wanted names | an order for people |
 | base/order/order | Stable index merge, ties retain input order | moving input rows |
-| base/text/units | An offset of a text in units of the platform as one in units of UTF-16: `Units(text)` for many places of a text. `toOutside` and `toInside` for one place, in both directions | widths of a character, lines |
+| base/text/units | Convert source offsets from platform units to UTF-16 with one `Units(text)` per text per pass. `Extent` holds both ends of a span | widths of a character, lines |
 | base/order/range | Check a slice without overflowing its end | allocation |
 | base/text/digits | Digit and radix recognition, decimal syntax and the decimal text of a number | choosing a numeric type |
 | base/order/stack | Mutable access to the last element | owning the stack |
@@ -86,7 +86,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | --- | --- |
 | How many units does a character have? | `platform/text`: `unitWidth` on the platform, `width16` in UTF-16, `width8` in UTF-8. `unitWidth` asks the platform for the length of a text with one character, so no provider has a function for it. |
 | How long is the whole text in UTF-16? | `platform/text` gives `length16`. It uses the platform length directly on a UTF-16 host. Otherwise it advances by `unitWidth` and counts `width16` without allocating a table of positions. The same test of the host encoding serves conversions of individual positions. |
-| Which offset is this outside? | `base/text/units`. `Units(text)` reads the text once and keeps both offsets behind each character with two different widths, so each conversion is a search in these rows. `toOutside` and `toInside` keep nothing: they walk from the beginning of the text to one place, and say how many units they have read. If the platform has UTF-16, all of them read and keep nothing. |
+| Which offset is this outside? | On a UTF-16 platform, `Units(text)` returns the original offset without scanning the text or storing rows. On a UTF-8 platform it records the initial offsets and the offsets after each character whose widths differ. For each lookup it finds the last recorded row at or before the source offset and adds the distance from that row to its UTF-16 offset. |
 
 A place is converted where it leaves. Each pass that gives places away makes the `Units` of a text once, and drops them at its end. So its cost grows with the texts and not with their number of places:
 
@@ -97,7 +97,7 @@ A place is converted where it leaves. Each pass that gives places away makes the
 | of a wanted module | `Collection.open`. The rows are sorted by their places, so it has the `Units` of one file at a time, and makes none for a file without a row. A target asks after each answer, and the files that are answered cost nothing again |
 | of a node of a program, and the lines of its modules | program/assembly/compile gives `Syntax.offsets()` to both functions of program/applications/sites |
 
-The place of an entry of `autoImport` comes from the caller and goes back to it. The compiler does not have the text of the settings, so it never uses the place as an offset, and nothing converts it. `offset8`, `at8`, `offset16` and `at16` of the language use `toOutside` and `toInside` ([part 18](18-text-and-maps.md#2-places-in-a-text)).
+The place of an entry of `autoImport` comes from the caller and goes back to it. The compiler does not have the text of the settings, so it never uses the place as an offset, and nothing converts it. The common library implements `offset8`, `at8`, `offset16` and `at16` in `libs/common/src/text/positions.ts`. The two `offset` methods use `Position.offset` and the two `at` methods use `Position.at` to convert between text positions and UTF-8 or UTF-16 offsets ([part 18](18-text-and-maps.md#2-places-in-a-text)).
 
 The catalog keeps its key when discovery takes a unit. Two instances may use the same module name. The logical path identifies the module within its package. Resolve relative imports from the physical file path under the source folder. Display the diagnostic path to the user. The key stays the same for every spelling of an import.
 
