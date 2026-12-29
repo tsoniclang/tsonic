@@ -39,8 +39,8 @@ import { Settings, Slash, settingsName } from "../settings/package";
 import { Span } from "../settings/value";
 import type { Target } from "../target";
 import { Answer, Reply } from "./answer";
-import type { DriverInput } from "./plan";
-import { Library, Question, Use } from "./question";
+import type { WrapperImport } from "./plan";
+import { Library, Question, SourceType, Use } from "./question";
 
 const mostModules: uint32 = 4096;
 
@@ -52,6 +52,7 @@ export class Collecting {
     // The modules that the project has, and the packages with their ambient modules.
     private added: Set<string>;
     private opened: Set<uint32>;
+    private types: Map<string, SourceType>;
 
     constructor(application: boolean, libraries: owned<Libraries>, findings: uint32) {
         this.project = createProject(application);
@@ -60,6 +61,7 @@ export class Collecting {
         this.sources = new Sources();
         this.added = new Set<string>();
         this.opened = new Set<uint32>();
+        this.types = new Map<string, SourceType>();
         limitSource(this.project, mostModules, mostBytes, 4_000_000, findings);
         limitAnalysis(this.project, 512, 500_000_000, 100_000);
         limitEvaluation(this.project, 10_000_000, 256, 33_554_432);
@@ -75,7 +77,7 @@ export class Collecting {
     }
 
     // This is an import by the wrapper. Never add it to the project package's mappings.
-    driver<T extends Target>(this: mut<Collecting>, request: DriverInput, target: T): void {
+    wrapperImport<T extends Target>(this: mut<Collecting>, request: WrapperImport, target: T): void {
         const wrapper = request.wrapper;
         const path = installedAt(wrapper, this.libraries.packages[0].folder);
         if (path === null) {
@@ -99,11 +101,17 @@ export class Collecting {
         }
         const instance = this.libraries.packages[meaning.owner].instance;
         const module = meaning.module;
-        if (!this.added.contains(`${instance} ${module}`)) {
-            this.add(meaning.owner, module, meaning.file, target);
+        this.add(meaning.owner, module, meaning.file, target);
+        if (!this.findings.none()) {
+            return;
         }
-        if (this.findings.none()) {
-            addDriver(this.project, request.slot, instance, module, request.exported);
+        if (request.driver) {
+            addDriver(this.project, request.key, instance, module, request.exported);
+        } else {
+            if (this.types.containsKey(request.key)) {
+                throw new Error(`Duplicate source type request ${request.key}`);
+            }
+            this.types.set(request.key, new SourceType(instance, module, request.exported));
         }
     }
 
@@ -357,7 +365,7 @@ export class Collecting {
             libraries.push(new Library(source.folder, source.instance));
         }
         const root: borrow<Package> = this.libraries.packages[0];
-        const question = new Question(root.folder, root.library, move(uses), move(members), move(libraries));
+        const question = new Question(root, this.types, move(uses), move(members), move(libraries));
         const replies = asked(this.project, question, target, this.findings);
         if (!this.findings.none()) {
             return;

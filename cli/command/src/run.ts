@@ -192,8 +192,8 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
     );
     checkInternal(collecting.libraries.packages[0], collecting.findings);
     addRoots(collecting, plan, target);
-    for (let i: uint32 = 0; i < plan.drivers.len() && collecting.findings.none(); i += 1) {
-        collecting.driver(plan.drivers[i], target);
+    for (let i: uint32 = 0; i < plan.imports.len() && collecting.findings.none(); i += 1) {
+        collecting.wrapperImport(plan.imports[i], target);
     }
     if (collecting.findings.none()) {
         collecting.run(target, plan.linux);

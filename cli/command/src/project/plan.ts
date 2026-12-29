@@ -18,15 +18,17 @@ export class Entry {
 }
 
 // Each private import is resolved from the installed wrapper.
-export class DriverInput {
+export class WrapperImport {
     readonly wrapper: string;
-    readonly slot: string;
+    readonly key: string;
+    readonly driver: boolean;
     readonly specifier: string;
     readonly exported: string;
 
-    constructor(wrapper: string, slot: string, specifier: string, exported: string) {
+    constructor(wrapper: string, key: string, specifier: string, exported: string, driver: boolean) {
         this.wrapper = wrapper;
-        this.slot = slot;
+        this.key = key;
+        this.driver = driver;
         this.specifier = specifier;
         this.exported = exported;
     }
@@ -50,7 +52,7 @@ export class Plan implements Entries {
     readonly output: string;
     readonly test: boolean;
     entries: Entry[];
-    drivers: DriverInput[];
+    imports: WrapperImport[];
     linux: boolean | null;
     // The places of entries whose path is no module in the folder of the sources. The command refuses them.
     strays: Span[];
@@ -62,7 +64,7 @@ export class Plan implements Entries {
         this.source = source;
         this.output = output;
         this.entries = [];
-        this.drivers = [];
+        this.imports = [];
         this.linux = null;
         this.strays = [];
         this.packages = new Map<string, PackagePaths>();
@@ -91,7 +93,11 @@ export class Plan implements Entries {
     }
 
     driver(this: mut<Plan>, wrapper: string, slot: string, specifier: string, exported: string): void {
-        this.drivers.push(new DriverInput(wrapper, slot, specifier, exported));
+        this.imports.push(new WrapperImport(wrapper, slot, specifier, exported, true));
+    }
+
+    sourceType(this: mut<Plan>, wrapper: string, key: string, specifier: string, exported: string): void {
+        this.imports.push(new WrapperImport(wrapper, key, specifier, exported, false));
     }
 
     packagePaths(this: mut<Plan>, instance: string, folder: string, source: string): void {

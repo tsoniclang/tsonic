@@ -90,6 +90,10 @@ export class Invented<Backend extends Target> implements Target {
         if (wrapper !== null) {
             plan.driver(wrapper.text, "launch", "reports:driver", "startLoop");
         }
+        const types = own.text("types");
+        if (types !== null) {
+            plan.sourceType(types.text, "address", "types:pointer", "Pointer");
+        }
         readExports(own, plan);
         const entry = own.text("entry");
         if (entry !== null) {
@@ -137,6 +141,13 @@ export class Invented<Backend extends Target> implements Target {
                 answer.item(id, name, name, `export declare function ${name}(): int32;`);
                 operation(answer, id);
                 answer.found(row, instance, use.specifier);
+            } else if (use.specifier === "lib:raw") {
+                const pointer = question.sourceType("address");
+                answer.module(library, "raw", "lib:raw", "1");
+                answer.referSource("Address", pointer.instance, pointer.module, pointer.exported);
+                answer.item("get", "Get", "Get", "export declare function Get(input: Address<int32>): int32;");
+                operation(answer, "get");
+                answer.found(row, library, "raw");
             } else if (use.specifier === "lib:math") {
                 if (!known) {
                     math(answer);
@@ -151,13 +162,17 @@ export class Invented<Backend extends Target> implements Target {
     }
 
     emit(this: mut<Invented<Backend>>, program: Program, plan: Plan, output: mut<Output>): void {
-        if (plan.drivers.len() !== 0) {
+        for (const request of plan.imports) {
+            if (!request.driver) {
+                continue;
+            }
             const selected = select(program, createList<Choice>());
             if (!is<Selection>(selected)) {
                 output.fail(selected.reason);
                 return;
             }
             output.text("driver.txt", selected.driver.start === null ? "unused" : "selected");
+            break;
         }
         for (const request of this.requests) {
             const parts = request.split(" ");
