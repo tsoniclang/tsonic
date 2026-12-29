@@ -1,3 +1,4 @@
+import type { TypeId } from "@types/rows/type-rows";
 import type { List } from "@platform/list";
 /** [lld] Dispatch the selected expression directly. Keep recursion in this file and use native fragments for children requiring preparation. */
 import { design } from "../../../design.js";
@@ -185,5 +186,20 @@ export function decision(
     result: Stored,
     presence: boolean,
 ): Stored {
+    design();
+}
+
+/** [lld] Evaluate and observe a child with the chosen ABI. Only stable private object inputs and lexical captures can request direct mutation without a pair. */
+function operand(frame: mut<Frame>, source: Source, use: Use, passLocation: boolean): Stored {
+    design();
+}
+
+/** [lld] Use the formal at this receiver-inclusive position in the closed invocation. Unknown, indirect, machine and external inputs retain their declared convention. */
+function callInput(frame: mut<Frame>, source: Source, invocation: Invocation, use: Use, index: uint32): Stored {
+    design();
+}
+
+/** [lld] Deliver a value to the closed target type. Adapt an arm to a tagged union at that operand, retaining a single evaluation and the selected location ABI. */
+export function writeAs(frame: mut<Frame>, source: Source, use: Use, target: TypeId, passLocation: boolean): Stored {
     design();
 }

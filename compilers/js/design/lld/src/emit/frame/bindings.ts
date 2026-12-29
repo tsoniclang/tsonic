@@ -1,3 +1,4 @@
+import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { Frame } from "./frame.js";
 import type { Stored } from "../values/place.js";
 import type { Binding as Native } from "../../tree/binding.js";
@@ -57,5 +58,10 @@ export function retained(): List<BindingRef> {
 
 /** [lld] Install an acquired value, cell or base and key pair into its chosen home. A direct reference already supplied by this exact home needs no second declaration. Compare only identities issued by Homes. */
 export function declare(frame: mut<Frame>, source: Source, id: BindingRef, input: Stored | null): void {
+    design();
+}
+
+/** [lld] Mark only the selected receiver and formal parameters that use the private direct class convention. */
+function directInputs(source: Source): Uint32Vector {
     design();
 }

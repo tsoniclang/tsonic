@@ -1,5 +1,7 @@
 /** [lld] Choose one calling convention from formal rights and the selected loan facts. */
 import { design } from "../../../design.js";
+import type { Selection } from "@program/targets/control/select";
+import type { BindingRef } from "@core/bodies/structure";
 import type { uint32 } from "@platform/core";
 import type { CallSignature } from "@core/storage/signature";
 import type { Program } from "@program/rows/program";
@@ -15,8 +17,8 @@ export function returnsPlace(program: Program, signature: CallSignature): boolea
     design();
 }
 
-/** [lld] Use direct object passing only with a stable checked receiver and the public or private calling contract. A replaceable input keeps base and key. */
-export function direct(program: Program, body: SelectedBody, position: uint32): boolean {
+/** [lld] Allow a direct mutable class object only for a selected private instance with no indirect callers, required address or whole input replacement. Callers and formals read the same answer. */
+export function direct(program: Program, selection: Selection, body: SelectedBody, input: BindingRef): boolean {
     design();
 }
 
