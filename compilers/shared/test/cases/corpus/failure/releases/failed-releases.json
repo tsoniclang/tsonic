@@ -17,6 +17,10 @@
       "rule": "the end of an arrow releases what it owns and not what is lent to it",
       "cases": [
         {
+          "name": "copy-field-before-closure", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": [2, 3, 1], "evaluation": "CONST03"}]
+        },
+        {
           "name": "end-closure-before-backing", "library": true, "boundary": true, "accepted": ["run"],
           "calls": [{"call": "run", "with": [], "gives": [3, 2, 1], "evaluation": "CONST03"}]
         },
