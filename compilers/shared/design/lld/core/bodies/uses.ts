@@ -147,11 +147,11 @@ export class PointUses {
 
     /** [lld]
      * Preserve the selected place before a load or conversion. Null denotes
-     * a produced value without one common source place. At Store use
-     * the installed destination for the selected place child alone.
-     * When a conditional store has no installation because the right
-     * operand cannot return, take the place from its own old Copy or
-     * presence test. Verify the same selection if both events exist.
+     * a produced value without one common source place. Store and Update
+     * require the statement's exact selected destination on the place
+     * child alone. Check each old observation and installation against
+     * that selection when present. Preserve it even if the right operand
+     * never returns and there is no write.
      * A Store.previous observation prepares the retained operand. Its
      * load does not supply a place to the expression computing the new
      * value, even when the observation belongs to that expression.

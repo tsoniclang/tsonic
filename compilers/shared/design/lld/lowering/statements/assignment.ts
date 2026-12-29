@@ -12,7 +12,8 @@ import type { Frame } from "../frame/frame.js";
 
 /** [lld]
  * Keep declaration and initialization distinct. Select a store destination
- * before its value. Record replacement independently from installation so a
+ * before its value. Preserve that place on the statement even when
+ * the right operand never returns. Record replacement independently from installation so a
  * failed end follows its actual continuation. A closed numeric Update owns
  * the old observation and its exact copy binding, right child, checked or wrapping compute, replacement
  * and install. For open arithmetic, text extension and an operator call bind

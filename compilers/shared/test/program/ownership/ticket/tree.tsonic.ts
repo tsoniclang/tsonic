@@ -119,9 +119,9 @@ export class TicketTree {
         const child = new Child(input, ownedPassing, new Point(id, 0), null);
         const site = new Site(origin, move(phases));
         if (returns) {
-            appendRow(this.statements, new StatementRow(move(site), new ReturnValue<Child>(child)));
+            appendRow(this.statements, new StatementRow(move(site), new ReturnValue<Child>(child), null));
         } else {
-            appendRow(this.statements, new StatementRow(move(site), new Evaluate<Child>(child)));
+            appendRow(this.statements, new StatementRow(move(site), new Evaluate<Child>(child), null));
         }
         return id;
     }
@@ -144,7 +144,7 @@ export class TicketTree {
             appendRow(children, second);
         }
         const kind = new Sequence(scope, move(children), new Point(id, 0), new Point(id, 2));
-        appendRow(this.statements, new StatementRow(new Site(origin, move(phases)), move(kind)));
+        appendRow(this.statements, new StatementRow(new Site(origin, move(phases)), move(kind), null));
         return id;
     }
 
@@ -163,7 +163,7 @@ export class TicketTree {
             new LoopControl(body, new Point(id, 1), new Point(id, 2)),
             null,
         );
-        appendRow(this.statements, new StatementRow(new Site(origin, move(phases)), move(kind)));
+        appendRow(this.statements, new StatementRow(new Site(origin, move(phases)), move(kind), null));
         return id;
     }
 
@@ -173,7 +173,7 @@ export class TicketTree {
         appendRow<Phase>(phases, new Enter());
         appendRow<Phase>(phases, new Complete());
         const kind = new Protected(body, null, last, false, new Point(id, 1));
-        appendRow(this.statements, new StatementRow(new Site(origin, move(phases)), kind));
+        appendRow(this.statements, new StatementRow(new Site(origin, move(phases)), kind, null));
         return id;
     }
 

@@ -116,6 +116,8 @@ export function growthLink(change: uint32): boolean {
     const store = b.statement(at);
     const place = b.expression(at, type);
     b.endExpression(place, new Read(input, null));
+    const destination = b.place(xs);
+    b.destination(destination);
     const select = b.point(new SelectPlace());
     const list = b.expression(at, type);
     const read = b.expression(at, type);
@@ -134,7 +136,7 @@ export function growthLink(change: uint32): boolean {
     b.endExpression(list, new Construct<Child>(output, move(parts), finish));
     const replace = b.point(new Activate());
     const install = b.point(new Install());
-    const write = new Write(b.place(xs), receiver, null);
+    const write = new Write(destination, receiver, null);
     b.append(ids, at, write, change === 2 ? replace : install);
     b.endStatement(
         store,

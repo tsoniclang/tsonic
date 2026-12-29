@@ -11,6 +11,7 @@ import type { OpenOperation } from "../../types/builtins/open-numbers.js";
 import type { Target } from "../operations/call.js";
 import type { OperationId } from "../operations/operation.js";
 import type { Origin } from "../storage/origin.js";
+import type { PlaceId } from "../storage/place.js";
 import type { SlotId } from "../storage/slot.js";
 import type { ScopeId } from "../storage/marks.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
@@ -67,7 +68,10 @@ export class StatementRow {
     /** [lld] Named children with private use and pause references. */
     readonly kind: StatementKind<Child, Pause, Point>;
 
-    constructor(site: owned<Site>, kind: owned<StatementKind<Child, Pause, Point>>) {
+    /** [lld] Original selected destination for Store and Update only. Remains in the proof. */
+    readonly destination: PlaceId | null;
+
+    constructor(site: owned<Site>, kind: owned<StatementKind<Child, Pause, Point>>, destination: PlaceId | null) {
         design();
     }
 }

@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: The slots, places, constants and arrows that the kept operations of a body name
+ * Keep the selected destination of each retained store or update,
+ * including its root and selectors even in the absence of a write.
  * Excludes: Deciding what is kept
  */
 
