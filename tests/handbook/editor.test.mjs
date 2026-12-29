@@ -14,9 +14,24 @@ const book = join(root, "docs/handbook");
 
 function settings(target, paths) {
     const source = readFileSync(join(root, "cli/command/src/output/create.ts"), "utf8");
-    const template = source.split("write(folder, path, `")[1].split("`")[0];
+    const tree = ts.createSourceFile("create.ts", source, ts.ScriptTarget.Latest);
+    const editor = tree.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === "editor");
+    const calls = editor.body.statements
+        .filter(ts.isExpressionStatement)
+        .map(statement => statement.expression)
+        .filter(
+            call => ts.isCallExpression(call) && ts.isIdentifier(call.expression) && call.expression.text === "write",
+        );
+    assert.equal(calls.length, 1, "one tsconfig write in editor");
+    const template = calls[0].arguments[2];
+    assert.ok(ts.isTemplateExpression(template));
+    const spans = template.templateSpans;
+    assert.deepEqual(
+        spans.map(span => span.expression.getText(tree).replace(/\s/g, "")),
+        ["paths(folder,target)", "target.name()"],
+    );
     const entries = JSON.stringify(paths).slice(1, -1);
-    return JSON.parse(template.replace("${paths(folder, target)}", () => entries).replace("${target.name()}", target));
+    return JSON.parse(template.head.text + entries + spans[0].literal.text + target + spans[1].literal.text);
 }
 
 function put(path, contents) {
