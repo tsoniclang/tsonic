@@ -20,7 +20,7 @@ import type { Homes } from "../slots/homes.js";
 import { incoming, Stored } from "../values/place.js";
 import { assign, boxed, keyName, variable } from "../slots/result.js";
 import type { Source } from "../frame/source.js";
-import { Parts } from "../releases/unwind.js";
+import { endParameter, Parts } from "../releases/unwind.js";
 
 // The place with constants for its base and its indexes, so that it means the same later.
 function pinned(frame: mut<Frame>, value: ExpressionId): ExpressionId {
@@ -210,7 +210,14 @@ export function captureEnd(
     if (!owns(captures)) {
         return null;
     }
-    const types = new Closed(inside.program, inside.layout);
+    const grouped = inside.layout.releasing.group(type) !== null;
+    let inputs = new IdList<Binding>();
+    if (grouped) {
+        inputs.append(frame.link.tree.bindings.add(new Binding("work")));
+    }
+    const work = grouped ? reference(frame.link.tree, inputs.at(0)) : null;
+    const executor = endParameter(frame.link, inputs, inside.layout.selection.needsExecutorRelease(type));
+    const types = new Closed(inside.program, inside.layout, executor);
     let parts = new Parts(types, type);
     for (let position = rowCount(captures); position > 0; position -= 1) {
         const row = rowAt(captures, position - 1);
@@ -218,12 +225,6 @@ export function captureEnd(
             parts.add(frame.link, inside.slot(row.slot).type, row.home);
         }
     }
-    const grouped = inside.layout.releasing.group(type) !== null;
-    let inputs = new IdList<Binding>();
-    if (grouped) {
-        inputs.append(frame.link.tree.bindings.add(new Binding("work")));
-    }
-    const work = grouped ? reference(frame.link.tree, inputs.at(0)) : null;
     const statements = parts.finish(frame.link, work);
     let body = frame.link.tree.block(statements);
     let pending: ExpressionId | null = null;
