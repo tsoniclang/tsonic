@@ -10,38 +10,88 @@ import {
     validDriverAndConditions,
 } from "../../../test/program/machine.tsonic.js";
 import { kindInt32 } from "../../../frontend/types/domains/domains.js";
-import { Unknown, None, Required, Stated } from "../../../frontend/source/conditions.js";
+import { AboveMinimum, None, Required, Residual, Stated } from "../../../frontend/source/conditions.js";
 import { Element, carrierType } from "../../src/layout/carrier.js";
 import { ListAction, SliceAction } from "../../../frontend/core/operations/machine.js";
 import { machineCall } from "../../src/printer/machine.js";
+import { ExecutorInputs } from "../../src/printer/runtime/executor.js";
+import { Tree } from "../../src/tree/tree.js";
 import { MachineUnit } from "../../src/tree/expression.js";
 import { Indexed, listAction, sliceAction } from "../../src/printer/indexed.js";
 import { Runtime, requireMachine } from "../../src/runtime/catalog.js";
 import { indexedMethod, machineMethod } from "../../src/selection/machine.js";
 import { runtimeFiles } from "../../src/runtime/files.js";
 import { messages } from "../../src/project/messages.js";
-import { readerCondition, statedCondition } from "../../libraries/conditions.js";
+import { Answer } from "../../../command/project/answer.js";
+import { Findings } from "../../../command/output/finding.js";
+import { SourceType } from "../../../command/project/question.js";
+import { SourceProject } from "../../../frontend/project/project.js";
+import type { StatementInput } from "../../../frontend/project/input-data.js";
+import { rowAt, rowCount, type List } from "../../../frontend/platform/list.js";
+import { Requires } from "../../../frontend/source/facts.js";
+import { publish } from "../../command/links.js";
+import { Library } from "../../libraries/describe.js";
 import { Assemblies } from "../../libraries/packages/assemblies.js";
 import { Spellings } from "../../libraries/packages/identity.js";
 import { arrayHead, head } from "../../libraries/homes.js";
-import { Item, Link } from "../../libraries/links.js";
+import { Fact, Item, Link } from "../../libraries/links.js";
 
 function checkReader(): void {
-    let item = new Item(new Link("input", "Surface", "member", 0));
-    if (!is<Unknown>(readerCondition(item, "whole", 0))) {
-        throw new Error("Unknown condition");
+    let lib = new Library("Surface");
+    lib.items.push(new Item(new Link("input", "Surface", "unknown", 0)));
+    let raw = new Item(new Link("input", "Surface", "raw", 1));
+    raw.whole("requires", "required");
+    raw.facts.push(new Fact("input", 1, "requires", "text", "no overlap"));
+    lib.items.push(move(raw));
+    let checked = new Item(new Link("input", "Surface", "checked", 2));
+    checked.whole("requires", "nothing");
+    checked.facts.push(new Fact("input", 0, "requires", "minimum", ""));
+    lib.items.push(move(checked));
+    let project = new SourceProject(false);
+    let findings = new Findings();
+    {
+        let answer = new Answer(project, findings);
+        publish([move(lib)], new SourceType("", "", ""), answer);
     }
-    item.condition = new Required();
-    if (!is<Required>(readerCondition(item, "whole", 0))) {
-        throw new Error("Raw condition");
+    const rows: borrow<List<StatementInput>> = project.input.statements;
+    if (!findings.none() || rowCount(rows) !== 4) {
+        throw new Error("Expected one row for each known condition");
     }
-    item.condition = statedCondition("nothing", "");
-    if (!is<None>(readerCondition(item, "whole", 0))) {
-        throw new Error("Absent condition");
-    }
-    item.condition = statedCondition("text", "no overlap");
-    if (!is<Stated>(readerCondition(item, "whole", 0))) {
-        throw new Error("Stated condition");
+    for (let i: uint32 = 0; i < 4; i++) {
+        const input = rowAt(rows, i);
+        const row = input.row;
+        const position: uint32 = i === 1 ? 1 : 0;
+        if (
+            input.id !== (i < 2 ? "input::Surface::raw" : "input::Surface::checked") ||
+            row === null ||
+            !row.subject.called(i % 2 === 0 ? "whole" : "input") ||
+            row.position !== position
+        ) {
+            throw new Error("Wrong subject or slot for a native condition");
+        }
+        const rule = row.fact;
+        if (!is<Requires>(rule)) {
+            throw new Error("Expected a requires fact");
+        }
+        const evidence = rule.evidence;
+        if (i === 0 && !is<Required>(evidence)) {
+            throw new Error("Raw condition");
+        }
+        if (i === 2 && !is<None>(evidence)) {
+            throw new Error("Proved absence");
+        }
+        if (i === 1 || i === 3) {
+            if (!is<Stated>(evidence)) {
+                throw new Error("Stated condition");
+            }
+            const condition = evidence.condition;
+            if (i === 1 && (!is<Residual>(condition) || condition.text !== "no overlap")) {
+                throw new Error("Wrong residual");
+            }
+            if (i === 3 && !is<AboveMinimum>(condition)) {
+                throw new Error("Wrong minimum");
+            }
+        }
     }
 }
 
@@ -94,6 +144,7 @@ export function fixtureProgram(runtime: string): string {
     checkShapes();
     checkStorage(runtime);
     let used = new Runtime();
+    const executor = new ExecutorInputs(new Tree());
     const element = new Element(int32Type, kindInt32, "int", false, false);
     let calls: string[] = [];
     for (let i: uint32 = 0; i < machineCount; i++) {
@@ -127,7 +178,7 @@ export function fixtureProgram(runtime: string): string {
         const method = machineMethod(op);
         requireMachine(used, method);
         const unit = new MachineUnit(method, owner, "int", true);
-        calls.push(machineCall(unit, names, `${i}U`, false));
+        calls.push(machineCall(executor, unit, names, `${i}U`, false));
     }
     const files = runtimeFiles(used);
     return files.join(",") + "\n" + calls.join("\n") + "\n" + messages().text;
