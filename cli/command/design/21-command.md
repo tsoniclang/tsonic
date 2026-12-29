@@ -1,6 +1,6 @@
 # 21. The command line
 
-[Design index](../../../compilers/shared/design/lld/README.md) · [Modules and targets](../../../compilers/shared/design/lld/13-modules.md) · [Descriptions](../../../compilers/shared/design/lld/14-descriptions.md) · [Interface](../../../compilers/shared/design/lld/11-interface.md) · [Our libraries](../../../compilers/shared/design/lld/16-our-libraries.md)
+[Design index](../../../compilers/shared/design/legacy/lld/README.md) · [Modules and targets](../../../compilers/shared/design/legacy/lld/13-modules.md) · [Descriptions](../../../compilers/shared/design/legacy/lld/14-descriptions.md) · [Interface](../../../compilers/shared/design/legacy/lld/11-interface.md) · [Our libraries](../../../compilers/shared/design/legacy/lld/16-our-libraries.md)
 
 See [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use). [Section 11](#11-choices) lists the choices and what they were made against.
 
@@ -37,7 +37,7 @@ The folder in which the command runs is the package. No other folder can be name
 - `N` in `Checked N modules` is the number of modules with a source, those of libraries included.
 - There is no `run`: the tools of the platform do what comes after `build`, by the [second condition](../../../compilers/shared/design/HLD.md#second-condition-the-tools-of-the-platform-build) of the design. The last lines of `build` say what to start next. They come from the target.
 - `--diagnostics` is the greatest number of findings, 200 without it.
-- `--test` keeps [acknowledged access checks](../../../compilers/shared/design/lld/target-access/28-access.md) in every module. Both options may appear once each, in either order. Pass the choice from `Request.test` to `Plan.test` and the backend's emission options.
+- `--test` keeps [acknowledged access checks](../../../compilers/shared/design/legacy/lld/target-access/28-access.md) in every module. Both options may appear once each, in either order. Pass the choice from `Request.test` to `Plan.test` and the backend's emission options.
 - Target settings belong in `tsonic.json`. All targets have the same command options. The same package in the same mode gives the same output.
 
 | The package has | Roots | `check` | `build` |
@@ -168,7 +168,7 @@ A library build prints no command.
 
 ## 4. The reader for settings
 
-`tsonic.json` has the form of JSON. JSON is absent from the language, `node:` and `js:`. The separate library [`@tsonic/json`](../../../compilers/shared/design/lld/16-our-libraries.md) serves programs. The command needs the place of every field and the exact digits of each number for diagnostics. Its private `settings/read` reads only the form below and has no writer.
+`tsonic.json` has the form of JSON. JSON is absent from the language, `node:` and `js:`. The separate library [`@tsonic/json`](../../../compilers/shared/design/legacy/lld/16-our-libraries.md) serves programs. The command needs the place of every field and the exact digits of each number for diagnostics. Its private `settings/read` reads only the form below and has no writer.
 
 | In the text | Value |
 | --- | --- |
@@ -199,11 +199,11 @@ The target writes the fields of its manifest in order. The helpers in `output/js
 | Field | Rule |
 | --- | --- |
 | `targets` | required; names of small letters, digits and `-`, each once, at least one; as an object, a name has an object |
-| `name` | required for an installed library, cannot begin like a path, and must have no `reservedLibraryReason` ([part 11](../../../compilers/shared/design/lld/11-interface.md)) |
+| `name` | required for an installed library, cannot begin like a path, and must have no `reservedLibraryReason` ([part 11](../../../compilers/shared/design/legacy/lld/11-interface.md)) |
 | `main` | a path inside of the package that ends in `.ts` and lies in `source`. The path of the file for all targets is written, also if there is only one for the target. |
 | `source`, `output` | a folder inside of the package. `output` is not the package itself, does not contain the sources and does not lie in them. If the package itself is the folder of the sources, `output` lies in it. |
 | `files`, `output` | only the placeholders that the field allows, each once |
-| `slash` | [Package literal factory](../../../compilers/shared/design/lld/26-public-contracts.md#package-profile-and-slash-literals). For the owning package call `useSlash(project, instance, specifier, exported, path, moduleSpan, nameSpan)` with a `settingsSpan(start, end)` for each value before discovery. Omit the call for an absent setting. |
+| `slash` | [Package literal factory](../../../compilers/shared/design/legacy/lld/26-public-contracts.md#package-profile-and-slash-literals). For the owning package call `useSlash(project, instance, specifier, exported, path, moduleSpan, nameSpan)` with a `settingsSpan(start, end)` for each value before discovery. Omit the call for an absent setting. |
 | `autoImport` | an array of distinct module names. Omission means `["lang:defaults"]`. An empty array imports nothing automatically. Reject the old `ambient` setting. |
 | `internal` | a list of modules of the package, each once: the path in `source` without `.ts`. Each of them has a file, for all targets or for one of `targets`. Only a package with a `name` has the field. |
 
@@ -246,7 +246,7 @@ If a prerequisite for the entire question is missing, `describe` calls `answer.r
 `Plan` records the package folder, output folder, entries with their logical modules and the source root of each installation for `output.link`. The collector gives the reader the checked `Use.source` during description. Emit from that answer. Never derive a native filename from a Tsonic module.
 
 **Driver inputs.** Give `plan.driver(wrapper, slot, specifier, exported)` for
-each selected launcher binding of the [writer interface](../../../compilers/shared/design/lld/program/writers.md#entry-and-executor).
+each selected launcher binding of the [writer interface](../../../compilers/shared/design/legacy/lld/program/writers.md#entry-and-executor).
 The installation maps each slot to an ordinary module and exported
 declaration under the same package rules as project code. Resolve from
 the installed wrapper. Register each resolved identity once with
@@ -264,22 +264,22 @@ a main function. Demand only reached operations as in part 24.
 
 `tsonic build` writes the target files and stops. A target prints the next command as text through `next`. The user invokes the platform tools for setup, restore, compilation, publication and execution. No options are passed through. Keep platform settings in the platform manifest. Only imported type inspection can start `mojo doc`, `cargo metadata` or `rustdoc`.
 
-A target supplies files, findings and next steps through `Output`. The command alone replaces output, prints and exits. Inspect dependencies in `installed` and all imported declarations in `describe`. Link reached implementations in `emit`. A library without entries skips `emit`. [Part 13 B1 and B8](../../../compilers/shared/design/lld/13-modules.md#8-building) govern inspection in both commands.
+A target supplies files, findings and next steps through `Output`. The command alone replaces output, prints and exits. Inspect dependencies in `installed` and all imported declarations in `describe`. Link reached implementations in `emit`. A library without entries skips `emit`. [Part 13 B1 and B8](../../../compilers/shared/design/legacy/lld/13-modules.md#8-building) govern inspection in both commands.
 
 - C# reads restored metadata for imports. Local sources and generated sources belong to one user project. A missing or stale imported assembly gives a finding with `dotnet build <project> -c Release` under B8. Missing restore data requires `dotnet restore <project>`.
 - Rust uses locked offline inputs. A missing crate or lockfile gives RUST_LINK with the remedy `cargo fetch`. Reuse current signatures. On a miss run Rustdoc for the required crate. Direct inspection writes only to `target/tsonic/read`. Without Rust imports, installed crate dependencies to resolve or native files, start no tool.
-- A type reader can execute package code ([part 14](../../../compilers/shared/design/lld/14-descriptions.md)). Preserve the old output on failure. Pass a tool's original diagnostics through once, including file, line and column. If streams cannot be inherited, carry the diagnostics in a shared tool failure result. An invalid project gives exit 1. Failure to start the tool gives exit 3. Neither is a compiler defect.
+- A type reader can execute package code ([part 14](../../../compilers/shared/design/legacy/lld/14-descriptions.md)). Preserve the old output on failure. Pass a tool's original diagnostics through once, including file, line and column. If streams cannot be inherited, carry the diagnostics in a shared tool failure result. An invalid project gives exit 1. Failure to start the tool gives exit 3. Neither is a compiler defect.
 
 ## 6. Collecting
 
-**System selection.** In `configure`, call `plan.system("linux")` or `plan.system("macos")` for a fixed output system. A portable target leaves it unset. The command asks [the final source question](../../../compilers/shared/design/lld/13-modules.md#7-collecting) for a fixed system after all Tsonic providers and sources have been found, even if no platform names remain. The platform reader receives only the surviving requests.
+**System selection.** In `configure`, call `plan.system("linux")` or `plan.system("macos")` for a fixed output system. A portable target leaves it unset. The command asks [the final source question](../../../compilers/shared/design/legacy/lld/13-modules.md#7-collecting) for a fixed system after all Tsonic providers and sources have been found, even if no platform names remain. The platform reader receives only the surviving requests.
 
-**Archive check.** For the [package archive table](../../../compilers/shared/design/lld/13-modules.md#4-the-file-of-a-module) resolve the declared key from the operation's owning instance. The shared command selects by the requested system and architecture, never by the build machine. Resolve and confine the real file inside that instance, protect it as a build input, and inspect each selected archive once. Check its members, object format, machine, exported definitions and linkage against the requested ABI. Reject external member references, missing or conflicting symbols, mismatched architectures and a reused identity with different contents. A name appearing in an undefined reference supplies no implementation. Give writers the verified archive identity and exact symbol, with the checked operation from [part 14](../../../compilers/shared/design/lld/14-descriptions.md#foreign-calls). No writer searches for an archive or repeats its inspection. Each writer still verifies the operation's native representation and calling convention. The platform links it.
+**Archive check.** For the [package archive table](../../../compilers/shared/design/legacy/lld/13-modules.md#4-the-file-of-a-module) resolve the declared key from the operation's owning instance. The shared command selects by the requested system and architecture, never by the build machine. Resolve and confine the real file inside that instance, protect it as a build input, and inspect each selected archive once. Check its members, object format, machine, exported definitions and linkage against the requested ABI. Reject external member references, missing or conflicting symbols, mismatched architectures and a reused identity with different contents. A name appearing in an undefined reference supplies no implementation. Give writers the verified archive identity and exact symbol, with the checked operation from [part 14](../../../compilers/shared/design/legacy/lld/14-descriptions.md#foreign-calls). No writer searches for an archive or repeats its inspection. Each writer still verifies the operation's native representation and calling convention. The platform links it.
 
 Register the table of each instance before emission. The writer requests `output.archive(instance, key, system, symbol)` only for an active foreign operation, for each system it builds. The system is `linux` for Linux x64 or `macos` for macOS arm64. Return the absolute real path of the checked input, or record FILE06 and return null. Protect both the selected and real paths. Cache inspection for this build by real file and machine. Distinct keys for the same file reuse its definitions. Resolve competing definitions per requested system. Do not open files for unused entries. Read `archiveUses()` from the checked program before selecting implementations. Compare each request against the declaring instance’s table. An undeclared key is SET03 at the `archive` field even on an unused declaration. Reject fields on the operation other than `archive` and `symbol` inside `foreign`.
 
 
-Mark the public shared modules of multi-target libraries for the [form check](../../../compilers/shared/design/lld/13-modules.md#4-the-file-of-a-module). Supply this fact for the common file of a pair and for an unreplaced shared file. Use the declared target count, package role and internal names for both installed and local libraries. An ordinary application's exports are outside this check.
+Mark the public shared modules of multi-target libraries for the [form check](../../../compilers/shared/design/legacy/lld/13-modules.md#4-the-file-of-a-module). Supply this fact for the common file of a pair and for an unreplaced shared file. Use the declared target count, package role and internal names for both installed and local libraries. An ordinary application's exports are outside this check.
 
 Resolve driver inputs with the same selected target and package
 identities as ordinary imports. Protect the installation from replacement
@@ -301,13 +301,13 @@ The package of the command is the instance `project`. One round answers every op
 
 - **Paths.** For each file, including an installed file or an inactive form, give `nameModule` the logical module, the file path relative to the source folder of its own package and the display path. Use the physical directory also for a hint about an incorrect relative import. A file and its form have the same logical path and each has its own physical path.
 - **Automatic imports.** With the first module of each package, pass a written `autoImport` array to `beginAutoImports`, then `useAmbient` for each entry with its settings span. For an omitted list send neither. The compiler resolves `lang:` internally. Refuse any package claim on that prefix.
-- **File selection.** Apply [part 13 §4](../../../compilers/shared/design/lld/13-modules.md#4-the-file-of-a-module) to the root package and every installed library. For example, on C# select `sort.csharp.ts` and load `sort.ts` as its form if present. Check matching exports (LINK08). With only a target file, mark the module as restricted (LINK09). Resolve explicit native imports of the selected source during collection, before checking the program.
-- **Source contracts.** Supply the selected module and any shared form intact. The frontend reads [native declarations](../../../compilers/shared/design/lld/14-descriptions.md#authored-contracts) from each and compares their checked promises. No source directive executes during collection.
-- A round without an answer ends the rounds, and so do `complete` and `stopped`. Without a finding and without a limit, `describe` then gets all open rows at once, with the folder of the package that asks for each, and the list of `spelledMembers`. The question also gives `libraries`, an ordered list of the distinct installed Tsonic packages whose modules were reached, each with its `folder` and its `instance`. The instance is the identity under which the project has its modules, so a reader passes it to [`referSource`](../../../compilers/shared/design/lld/11-interface.md) and computes none. The target can check their native prerequisites together.
+- **File selection.** Apply [part 13 §4](../../../compilers/shared/design/legacy/lld/13-modules.md#4-the-file-of-a-module) to the root package and every installed library. For example, on C# select `sort.csharp.ts` and load `sort.ts` as its form if present. Check matching exports (LINK08). With only a target file, mark the module as restricted (LINK09). Resolve explicit native imports of the selected source during collection, before checking the program.
+- **Source contracts.** Supply the selected module and any shared form intact. The frontend reads [native declarations](../../../compilers/shared/design/legacy/lld/14-descriptions.md#authored-contracts) from each and compares their checked promises. No source directive executes during collection.
+- A round without an answer ends the rounds, and so do `complete` and `stopped`. Without a finding and without a limit, `describe` then gets all open rows at once, with the folder of the package that asks for each, and the list of `spelledMembers`. The question also gives `libraries`, an ordered list of the distinct installed Tsonic packages whose modules were reached, each with its `folder` and its `instance`. The instance is the identity under which the project has its modules, so a reader passes it to [`referSource`](../../../compilers/shared/design/legacy/lld/11-interface.md) and computes none. The target can check their native prerequisites together.
 - The compiler asks again about nothing that is described, so this happens once.
 - `checkSource` follows, unless collecting has findings of its own. It is the only place that reports findings in sources.
 
-**The source of a request.** Give the frontend `Target.sourceEnding()` before its first round. Require the extension of imported files in the target language, `.js`, `.cs`, `.rs` or `.mojo`. Each `Use` carries the importing installation and folder. For an ordinary library name `source` is null. For an explicit native file `source` is the absolute checked file path inside that installation's source root and `specifier` is the canonical `./` path from that root. Resolve active files after [system selection](../../../compilers/shared/design/lld/13-modules.md#7-collecting). Never ask the installed package resolver about a relative native file. Retain the original span for a missing file or failed description. Include source files in output collision checks.
+**The source of a request.** Give the frontend `Target.sourceEnding()` before its first round. Require the extension of imported files in the target language, `.js`, `.cs`, `.rs` or `.mojo`. Each `Use` carries the importing installation and folder. For an ordinary library name `source` is null. For an explicit native file `source` is the absolute checked file path inside that installation's source root and `specifier` is the canonical `./` path from that root. Resolve active files after [system selection](../../../compilers/shared/design/legacy/lld/13-modules.md#7-collecting). Never ask the installed package resolver about a relative native file. Retain the original span for a missing file or failed description. Include source files in output collision checks.
 
 **The answer.** `Answer` has a function for each row of part 14, section 2: `module`, `item`, `type`, `member`, `refer`, `pass`, `omit`, one for each kind of fact, and for each row of the question `found(row, instance, module)` or `missing(row, reason)`. It passes them on to the frontend at once and keeps no copy of the description. The target never sees the project. Unless the target refuses the whole question, a row that gets no answer, or two, is a defect of the target.
 
@@ -475,7 +475,7 @@ The command, the frontend and a backend are one program. Its `main` is in the ba
 | the package of the command and a program with a library, both packed, installed without network in an empty folder, and started there | the backend |
 | packages of the platform, native files, `new` followed by the tools of the platform, and the program that builds itself | the backend, as cases in the form of `command/contract` and with its own target |
 
-The runner in `test/cases/command` uses the [adapter of part 12](../../../compilers/shared/design/lld/12-cases.md#the-adapter-of-a-target). The fixtures of `command/contract` have one invented target. Every backend builds that command and exercises the same steps. A second group runs `new`, `help`, `check` and `build` with the actual command on packages for the backend. The backend test prepares its platform files before the first command and supplies the invocation and how to run the application.
+The runner in `test/cases/command` uses the [adapter of part 12](../../../compilers/shared/design/legacy/lld/12-cases.md#the-adapter-of-a-target). The fixtures of `command/contract` have one invented target. Every backend builds that command and exercises the same steps. A second group runs `new`, `help`, `check` and `build` with the actual command on packages for the backend. The backend test prepares its platform files before the first command and supplies the invocation and how to run the application.
 
 - Read each case once. Materialize its sources and links in a separate temporary folder. Compare the exit code, ordered output and diagnostics and every required or forbidden path at the indicated step. A comparison of folders includes contents and links.
 - Compare the folder before and after `check` outside the permitted inspection cache. Check the cache separately. Repeat with unchanged inputs to prove reuse. Test invalidation, native rejection and failure to start the tool. On an error compare the findings of `check` and `build`. Exercise competing builds, the limits on settings and sources, and a failure and interruption at each write. The harness can affect only the temporary folder. After a failure verify the sources, completeness of the output and the next build.
@@ -494,7 +494,7 @@ The runner in `test/cases/command` uses the [adapter of part 12](../../../compil
 
 ## 12. Installation with npm
 
-The launcher dispatches to the backend commands of [part 13](../../../compilers/shared/design/lld/13-modules.md#8-building). They keep their own target-specific project readers. Package preparation and local installation tests perform no publication.
+The launcher dispatches to the backend commands of [part 13](../../../compilers/shared/design/legacy/lld/13-modules.md#8-building). They keep their own target-specific project readers. Package preparation and local installation tests perform no publication.
 
 ### Packages
 
@@ -537,7 +537,7 @@ use `@tsonic/node-native` and `@tsonic/globals-native` from the libraries reposi
 Use `libs/<package>` for each library, where the folder name omits the npm scope. The common source is in `libs/common`. Include each package once even for several selected targets. Use the same names for
 the editor paths of a new project. Include bindings for both hosts.
 Pack JSON, SIMD, GPU, memory and pointers separately. GPU imports SIMD. A package can
-supply different targets, as in [part 30](../../../compilers/shared/design/lld/target-access/30-memory.md).
+supply different targets, as in [part 30](../../../compilers/shared/design/legacy/lld/target-access/30-memory.md).
 
 Ship the source and settings of `@tsonic/common`. Keep its contract tables
 in the repository. Common pins `@tsonic/platform-js`, `@tsonic/platform-csharp`,
@@ -548,7 +548,7 @@ for that target. Both `platform-csharp` and `platform-mojo` pin the same
 Neither the suppliers nor the service may import common. Each backend wrapper
 and the public providers depend directly on common. In common, import the required
 system operations from `platform:` under part 13. Generated compiler calls
-use [typed provisions](../../../compilers/shared/design/lld/24-native-targets.md#runtime-providers).
+use [typed provisions](../../../compilers/shared/design/legacy/lld/24-native-targets.md#runtime-providers).
 
 Stage `libs/service` as one package with import name `service:` for C# and
 Mojo. Its selected Rust exports are build inputs. Ship the generated sources
@@ -569,12 +569,12 @@ or split instances before emission. In the installation trial check common
 through every wrapper and provider, each platform through common and
 the single service instance through both dependent suppliers.
 
-The [build toolchain](../../../compilers/shared/design/lld/10-self-build.md#native-commands) determines the native
+The [build toolchain](../../../compilers/shared/design/legacy/lld/10-self-build.md#native-commands) determines the native
 dependencies of a compiler. Both the JavaScript and Mojo commands are built
 by Mojo and use its runtime. The C# command uses .NET NativeAOT and the Rust
 command uses Cargo. Neither links the Mojo runtime.
 
-Follow the [installed dependencies](../../../compilers/shared/design/lld/13-modules.md#6-finding-a-library-name) when ordering
+Follow the [installed dependencies](../../../compilers/shared/design/legacy/lld/13-modules.md#6-finding-a-library-name) when ordering
 the release. Prepare both native packages before their wrapper. The Rust
 libraries use the runtime crate in that wrapper. Release the service before its two consumers, all four platform bindings
 before common, common before the backend wrappers and providers, and SIMD
@@ -610,7 +610,7 @@ package includes the frontend licence, its own `LICENSE` and the corresponding
 
 Before staging a library, run `npm run prepack` if its package declares that
 script. Use the library's declared archive inputs and verify the [shared
-source](../../../compilers/shared/design/lld/16-our-libraries.md#5-common-source) revision and hashes. Reject
+source](../../../compilers/shared/design/legacy/lld/16-our-libraries.md#5-common-source) revision and hashes. Reject
 unapproved native sources and dependencies, missing files and extra artifacts.
 
 Pack only the native commands. The installation tree of each command

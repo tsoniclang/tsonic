@@ -285,7 +285,7 @@ must reproduce its generated C# sources and diagnostics from the same
 inputs. [Part 8](08-tests.md) defines comparison, packing and installation
 checks. The shared launcher already selects Linux x64 and macOS on Apple silicon.
 The C# packages still need self-build and validation on each host.
-See the [compiler build plan](../../../shared/design/lld/10-self-build.md#native-commands).
+See the [compiler build plan](../../../shared/design/legacy/lld/10-self-build.md#native-commands).
 
 Run `node build/native-command.mjs BOOTSTRAP NODE_CSHARP FRESH_DIRECTORY`
 with an absolute bootstrap entry and the real node provider. This maintainer
@@ -428,7 +428,7 @@ publication. A missing platform operation has no implicit binary fallback.
 ### Installed source and driver inputs
 
 Keep `system` unset for portable output. Pass the registered exports
-through the shared project as [driver inputs](../../../shared/design/lld/program/writers.md#entry-and-executor).
+through the shared project as [driver inputs](../../../shared/design/legacy/lld/program/writers.md#entry-and-executor).
 Resolve explicit source references once in the active import graph.
 Use `program.driverRoots` for the checked identities. Select once
 with part 1. Only a `launch` input admits the private driver module.

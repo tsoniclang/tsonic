@@ -1,6 +1,6 @@
 # C# and the shared specification
 
-This table maps the [shared specification](../../shared/design/lld/README.md)
+This table maps the [shared specification](../../shared/design/legacy/lld/README.md)
 to the [target design](HLD.md). Tsonic 0.3.0 includes JavaScript, Mojo,
 C# and Rust. The rows below state the C# requirements and limits.
 Shared language checks apply to all targets. A native operation also
@@ -47,11 +47,11 @@ for a required operation is a compiler defect. A pending case fails the run.
 | 23 Code | Checked construction, generated function and origin, bound names | [4](lld/04-functions.md). Use reached closed bodies. Exercise generated JSON readers. No runtime compiler. |
 | 24 Native targets | Selection, demand, calls, outside suppliers, placement, lifetime, release, ownership, public names and refusal queries | [1](lld/01-output.md)–[6](lld/06-libraries.md). Validate their use at real native boundaries. No duplicated semantic analysis. |
 | 25 Kernels | GPU package import refused during resolution | [9](lld/09-kernels.md). Refuse reached device execution in a published program at the first selected use. |
-| [26 Public contracts](../../shared/design/lld/26-public-contracts.md) | Copy requests, projection origins, effects and machine actions | [3](lld/03-loans-and-releases.md), [5a](lld/05a-executor-boundary.md), [11](lld/11-machine.md). Check structural copies, typed orders, executor propagation and storage ends. |
-| [27 Attributes](../../shared/design/lld/target-access/27-attributes.md) | The frontend binds the subject and checks marker arguments. | [Part 10](lld/10-target-access.md) maps supported metadata to C# declarations. |
-| [28 Access](../../shared/design/lld/target-access/28-access.md) | Acknowledgement applies to one access. | [Part 10](lld/10-target-access.md) follows the published bound and restores the comparison under `--test`. |
-| [29 SIMD](../../shared/design/lld/target-access/29-simd.md) | Vector and mask operations preserve lane order. | [Part 10](lld/10-target-access.md) defines storage and CPU operations for closed shapes. |
-| [30 Memory](../../shared/design/lld/target-access/30-memory.md) | Unfilled storage and raw addresses have separate contracts. | [Part 10](lld/10-target-access.md) requires native storage and an allocator that outlives its users. |
+| [26 Public contracts](../../shared/design/legacy/lld/26-public-contracts.md) | Copy requests, projection origins, effects and machine actions | [3](lld/03-loans-and-releases.md), [5a](lld/05a-executor-boundary.md), [11](lld/11-machine.md). Check structural copies, typed orders, executor propagation and storage ends. |
+| [27 Attributes](../../shared/design/legacy/lld/target-access/27-attributes.md) | The frontend binds the subject and checks marker arguments. | [Part 10](lld/10-target-access.md) maps supported metadata to C# declarations. |
+| [28 Access](../../shared/design/legacy/lld/target-access/28-access.md) | Acknowledgement applies to one access. | [Part 10](lld/10-target-access.md) follows the published bound and restores the comparison under `--test`. |
+| [29 SIMD](../../shared/design/legacy/lld/target-access/29-simd.md) | Vector and mask operations preserve lane order. | [Part 10](lld/10-target-access.md) defines storage and CPU operations for closed shapes. |
+| [30 Memory](../../shared/design/legacy/lld/target-access/30-memory.md) | Unfilled storage and raw addresses have separate contracts. | [Part 10](lld/10-target-access.md) requires native storage and an allocator that outlives its users. |
 
 ## Shared decisions
 

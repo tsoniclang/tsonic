@@ -28,8 +28,8 @@ A statement stands on one page, and other pages refer to it. If two pages differ
 ## Compiler
 
 - [High-level design](../../compilers/shared/design/HLD.md)
-- [Low-level design, by part](../../compilers/shared/design/lld/README.md)
-- Target access covers [attributes](../../compilers/shared/design/lld/target-access/27-attributes.md), [one index](../../compilers/shared/design/lld/target-access/28-access.md), [vectors](../../compilers/shared/design/lld/target-access/29-simd.md) and [storage and addresses](../../compilers/shared/design/lld/target-access/30-memory.md).
+- [Low-level design, by part](../../compilers/shared/design/legacy/lld/README.md)
+- Target access covers [attributes](../../compilers/shared/design/legacy/lld/target-access/27-attributes.md), [one index](../../compilers/shared/design/legacy/lld/target-access/28-access.md), [vectors](../../compilers/shared/design/legacy/lld/target-access/29-simd.md) and [storage and addresses](../../compilers/shared/design/legacy/lld/target-access/30-memory.md).
 
 ## Evidence
 
@@ -118,7 +118,7 @@ Each owner is the page of that name. The case IDs name rows of [Required observa
 | 6 | Fix ordinary selections at definition; fulfill dependent requirements at specialization | Generics | B06, B07, C02 |
 | 7 | Closed constant forms; explicit requests for arbitrary compile-time computation | Generics | B03, C04, C06, D04 |
 | 8 | No escaping error or suspension in drop; no general termination proof | Resources | E03, C07 |
-| 9 | The compiler is written in its own language and compiles itself reproducibly | [Self build](../../compilers/shared/design/lld/10-self-build.md) | |
+| 9 | The compiler is written in its own language and compiles itself reproducibly | [Self build](../../compilers/shared/design/legacy/lld/10-self-build.md) | |
 | 10 | Portable module resolution; no observable startup through native files | Language, Boundaries | A03, A05, F03, F05 |
 
 Use the rule pages for meaning, not this index or an example's incidental

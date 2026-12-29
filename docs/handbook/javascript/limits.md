@@ -32,7 +32,7 @@ JavaScript manages the storage for ordinary lists, maps and sets. Calling `reser
 
 ## Pass bytes and writable inputs
 
-JavaScript supplies a `Uint8Array` for a byte array. For a writable number, pass the object and the key of the place to change. The [library manifest](../javascript/embedding.md) lists the inputs and results for each selected function.
+JavaScript supplies a `Uint8Array` for a byte array. For a writable number, pass the object and the key of the place to change. The [library manifest](embedding.md) lists the inputs and results for each selected function.
 
 ```ts {file="packet.ts" call="first(new Uint8Array([42, 17]))" gives="42" target="js"}
 export function first(bytes: uint8[2]): uint8 {
@@ -71,7 +71,7 @@ that accepts a byte list takes an object with `data` and `count`. For a writable
 | Async sequence | Async iterable |
 | `Error` | JavaScript `Error` |
 
-The file may use a borrowed slice only during the call. On JavaScript, an ordinary `mut` input other than a slice arrives as two arguments, the storage object and a key. See [calling from JavaScript](../javascript/embedding.md) for this convention. Treat internal objects such as maps as opaque and only pass them on.
+The file may use a borrowed slice only during the call. On JavaScript, an ordinary `mut` input other than a slice arrives as two arguments, the storage object and a key. See [calling from JavaScript](embedding.md) for this convention. Treat internal objects such as maps as opaque and only pass them on.
 
 ## Work with promises and async generators
 

@@ -87,12 +87,12 @@ Require the three identical generations described below and report file, byte an
 
 ## 3. Shared cases
 
-Follow the [package gates](../../../shared/design/lld/details/package-gates.md)
+Follow the [package gates](../../../shared/design/legacy/lld/details/package-gates.md)
 on the distributed packages, renamed packages and an independent package.
 Use identical compiler and writer binaries. Observe both the accepted use
 and the adjacent refusal or failure with ordered cleanup. Mutate the
 recorded evidence and require the checker to detect each difference.
-Use all fifteen pairs from [part 26](../../../shared/design/lld/26-public-contracts.md#6-atomic-operations).
+Use all fifteen pairs from [part 26](../../../shared/design/legacy/lld/26-public-contracts.md#6-atomic-operations).
 
 Use the common runner and current `TESTING.md`. Run syntax,
 values, generic instantiation, required evaluation, ownership, resources,
@@ -250,7 +250,7 @@ Include the paired suite in the first test round. Each function has a
 Tsonic implementation and a handwritten C# implementation with the same
 inputs, checks, failure behavior and observed result. The comparison control
 orders Unicode scalars even when the fixture happens to use only ASCII.
-Apply the [shared cost rule](../../../shared/design/lld/12-cases.md#cost-on-each-target).
+Apply the [shared cost rule](../../../shared/design/legacy/lld/12-cases.md#cost-on-each-target).
 Target a time ratio (generated / handwritten) of at most 1.10. A case may specify up to
 1.50 with its reason beside the limit. A higher limit requires a recorded
 decision for the extra work and can never exceed 3.00. A result above

@@ -35,6 +35,9 @@ A component creates a directory when it has a file to put there.
 | `docs/{language,architecture,handbook,guide,examples}/` | Language rules, component boundaries, handbook, guides and worked examples |
 
 Keep each part's high-level and low-level design under its own `design/`.
+The compiler's low-level design in `design/lld` has one generated file with
+the signatures for each source file, at the same path. The former documents
+are in `design/legacy/lld` until their decisions have a new place.
 The compiler's design owns the checked program and the interfaces exposed to
 writers. The command design owns command behavior. Local design paths follow
 the corresponding source roots. Local examples and documentation stay with

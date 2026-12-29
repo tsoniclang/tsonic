@@ -125,13 +125,13 @@ test("retired names occur on no page", () => {
 
 const lanePages = new Set([
     join("docs", "language", "GPU.md"),
-    join("compilers", "shared", "design", "lld", "25-kernels.md"),
+    join("compilers", "shared", "design", "legacy", "lld", "25-kernels.md"),
     join("docs", "handbook", "gpu", "groups.md"),
     join("docs", "handbook", "gpu", "values.md"),
 ]);
 
 const vectorPages = new Set([
-    join("compilers", "shared", "design", "lld", "target-access", "29-simd.md"),
+    join("compilers", "shared", "design", "legacy", "lld", "target-access", "29-simd.md"),
     join("docs", "handbook", "collections", "simd.md"),
 ]);
 
@@ -208,7 +208,7 @@ test("no page tells how the work on it was done", () => {
 
 test("the shared case inventory names every corpus file once", () => {
     const folder = join(root, "compilers/shared/test", "cases", "corpus");
-    const design = readFileSync(join(root, "compilers", "shared", "design", "lld", "12-cases.md"), "utf8");
+    const design = readFileSync(join(root, "compilers", "shared", "design", "legacy", "lld", "12-cases.md"), "utf8");
     const table = design.split("| Group and subject | Files |")[1].split("\n\n")[0];
     const named = table
         .split("\n")
@@ -224,7 +224,7 @@ test("the shared case inventory names every corpus file once", () => {
 // The tables of files in parts 10, 12 and 13, and in part 12 the one of `tests/programs/comparisons`. The files of `src` and `command` have tests of their own,
 // and what is in the corpus stands in the part whose rules it shows.
 test("the design names every file of the build, the launcher and the comparisons, and no other", () => {
-    const lld = join("compilers", "shared", "design", "lld"),
+    const lld = join("compilers", "shared", "design", "legacy", "lld"),
         part = file => readFileSync(join(root, lld, file), "utf8");
     const named = (text, folder) =>
         text

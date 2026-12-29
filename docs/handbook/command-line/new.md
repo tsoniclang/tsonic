@@ -12,7 +12,7 @@ spec: ["lld/21-command.md", "lld/13-modules.md"]
 
 | 1. Tsonic writes the files | 2. The platform builds them |
 | --- | --- |
-| `npx tsonic build` writes the selected output and stops. | [Run the platform command](../command-line/build.md) separately. Node runs JavaScript directly. |
+| `npx tsonic build` writes the selected output and stops. | [Run the platform command](build.md) separately. Node runs JavaScript directly. |
 
 ### 1. Platform
 

@@ -93,7 +93,7 @@ test("no source, test, script or file of cases has more than 1050 lines", () => 
         "bootstrap",
         "../../cli/command",
         "../../cli/launcher",
-        "design/lld",
+        "design/legacy/lld",
         "../../docs/handbook",
         "../../tests",
         "../../tools/release",

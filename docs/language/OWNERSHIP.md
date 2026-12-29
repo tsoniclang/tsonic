@@ -41,7 +41,7 @@ A movable owner cannot store a loan whose backing is within that owner, even in 
 
 | Capability | Meaning | Admission |
 | --- | --- | --- |
-| `Clone` | `x.clone()` produces another owner. | Structural proof or a verified [explicit hook](../../compilers/shared/design/lld/26-public-contracts.md#3-explicit-copy). |
+| `Clone` | `x.clone()` produces another owner. | Structural proof or a verified [explicit hook](../../compilers/shared/design/legacy/lld/26-public-contracts.md#3-explicit-copy). |
 | `Copy` | Binding may duplicate without a call. Implies Clone. | Explicit opt-in with only Copy components, no exclusive loan, observable copy or cleanup, or outstanding obligation. Scalars qualify. |
 | `Plain` | Every bit pattern represents a valid value, including in device or unfilled storage. | Numbers, records and fixed arrays of plain components. A value class also needs an explicit claim and no identity, loans or cleanup. |
 
@@ -50,7 +50,7 @@ A fixed array of numbers is plain and still has just one owner. A value that
 allows implicit copies may still have a representation that excludes some
 bit patterns, as a boolean does.
 
-[Unfilled storage](../../compilers/shared/design/lld/target-access/30-memory.md) still requires a full
+[Unfilled storage](../../compilers/shared/design/legacy/lld/target-access/30-memory.md) still requires a full
 write before the first read of each element. A raw address carries no loan.
 `AllocatedList` and `AllocatedBox` hold a reading loan of the allocator
 until the final allocation has been released. A slice of the list borrows
@@ -473,7 +473,7 @@ A value containing a loan depends on its backing through fields, alternatives, a
 
 Do not put a local dependency into unrestricted shared or persistent reference storage. A frame can keep only the supported dependencies defined by the suspension rules. An independent read can outlive a wrapper used to find its backing if it no longer relies on the wrapper or the right it gives.
 
-A live loan may cross `await` or `yield` exactly when the checker proves [four conditions](../../compilers/shared/design/lld/09-concurrency.md#5-what-lives-across-a-suspension) for every possible grant. Its backing and required parent rights survive. Conflicting access is excluded. The same place and authority remain available after movement without repeating source effects. Each exit preserves these requirements through the last use, including cleanup. Naming a temporary or assigning a local again does not by itself affect permission. An ordinary caller loan has no retention guarantee. Synchronous guards cannot cross.
+A live loan may cross `await` or `yield` exactly when the checker proves [four conditions](../../compilers/shared/design/legacy/lld/09-concurrency.md#5-what-lives-across-a-suspension) for every possible grant. Its backing and required parent rights survive. Conflicting access is excluded. The same place and authority remain available after movement without repeating source effects. Each exit preserves these requirements through the last use, including cleanup. Naming a temporary or assigning a local again does not by itself affect permission. An ordinary caller loan has no retention guarantee. Synchronous guards cannot cross.
 
 A public result containing `T` forwarded from an owned parameter must
 transport its actual loans **even if T was abstract** at definition.
