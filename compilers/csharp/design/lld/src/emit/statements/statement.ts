@@ -47,7 +47,7 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
     design();
 }
 
-/** [lld] Evaluate the subject once. Bind each field, selector and rest in order at the supplied acquire event. */
+/** [lld] Evaluate the subject once. Bind each field, selector and rest in order at the supplied acquire event. Move each present skipped element and any unbound suffix into skipped in source order. A rest binding consumes that suffix instead. Release skipped only through its selected cleanup. */
 export function writeDestructure(frame: mut<Frame>, source: Source, id: StatementRef, node: Destructure<Use>): void {
     design();
 }
@@ -189,7 +189,12 @@ export function discard(frame: mut<Frame>, value: uint32): void {
     design();
 }
 
-/** [lld] Evaluate a test at its original point. Only one direct Outcomes with an Impossible edge fixes the native condition. Keep context-dependent tests and their effects. */
+/** [lld] Evaluate a test at its original point. Carry its value across any handoff work before the decision. Even an unreachable arm does not erase handoff. Only one direct Outcomes with an Impossible edge fixes the native condition. Keep context-dependent tests and their effects. */
 export function writeTest(frame: mut<Frame>, source: Source, use: Use): uint32 {
+    design();
+}
+
+/** [lld] Append remaining elements starting at first, moving each exactly once into the existing receiver. The same ordered loop handles a fixed rest and a skipped suffix. */
+function appendTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
     design();
 }

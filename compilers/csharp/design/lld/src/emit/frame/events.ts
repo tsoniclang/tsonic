@@ -8,7 +8,7 @@ export function eventAt(body: SelectedBody, point: Point): borrow<Event, body> {
     design();
 }
 
-/** [lld] Use the single outcome or the exact waiting and closing case, preserving impossible and inapplicable signals. */
+/** [lld] Use the single outcome or the exact waiting and closing case, distinguishing FinalizeAt.context even at the same destination, preserving impossible and inapplicable signals. */
 export function outcomesAt(event: Event, active: Context): borrow<Outcomes, event> {
     design();
 }

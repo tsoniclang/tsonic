@@ -1,4 +1,5 @@
 import { design } from "../../../design.js";
+import type { Point } from "@core/bodies/structure";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Location, Use, Event, MeasuredLength } from "@program/targets/control/events";
@@ -35,5 +36,10 @@ export function measured(frame: mut<Frame>, source: Source, length: MeasuredLeng
 
 /** [lld] A saved read may use a CLR reference only for an addressed input, selected projection or byref result. */
 function addressable(source: Source, use: Use): boolean {
+    design();
+}
+
+/** [lld] Emit the selected completion after evaluating the operand. Keep a direct expression when the projected path emits no work. Otherwise consume a void call or preserve a single value or reference before running cleanup. Never repeat the call. */
+export function finishValue(frame: mut<Frame>, source: Source, at: Point, value: uint32, reference: string): uint32 {
     design();
 }

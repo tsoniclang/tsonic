@@ -10,7 +10,7 @@ export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invoc
     design();
 }
 
-/** [lld] Take requiresExecutor from the invocation. Only a directCallOnly binding reserved as a lexical function captures it instead of passing it. Emit the chosen direct, interface, callable, provider or machine call. Distinguish a bound host number, use the actual signature, require readonly members for struct loans or a static in helper, retain ref for writes and keep invocation failure separate. */
+/** [lld] Take requiresExecutor from the invocation. Only a directCallOnly binding reserved as a lexical function captures it instead of passing it. Emit the chosen direct, interface, callable, provider or machine call. Distinguish a bound host number, use the actual signature, require readonly members for struct loans or a static in helper, retain ref for writes and keep invocation failure separate. Protect only the invocation itself. On success finishValue executes the projected invoke completion before the parent observation. */
 export function invoke(
     frame: mut<Frame>,
     source: Source,

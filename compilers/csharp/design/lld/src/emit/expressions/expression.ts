@@ -42,12 +42,12 @@ export function writeLiteral(frame: mut<Frame>, source: Source, id: ExpressionRe
     design();
 }
 
-/** [lld] Select the declared home or a module constant. Its parent use determines observation or transfer. */
+/** [lld] Select the declared home or a module constant. Consume Read.acquire at the read if present. The parent still owns observation and handoff. */
 export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Read): uint32 {
     design();
 }
 
-/** [lld] Evaluate base and selector once. Project the actual field, shared member, active arm, saved element or dereferenced loan. */
+/** [lld] Evaluate base and selector once. Project the actual field, shared member, active arm, saved element or dereferenced loan. Apply Projection.acquire once after selection succeeds, separate from base and selector acquisition. */
 export function writeProjection(
     frame: mut<Frame>,
     source: Source,
@@ -114,7 +114,7 @@ export function writeCoalesce(frame: mut<Frame>, source: Source, id: ExpressionR
     design();
 }
 
-/** [lld] Build one receiver. Visit individual, grouped and range contributions once and publish on complete. */
+/** [lld] Build one receiver. Visit individual, grouped and range contributions once and publish on complete. If a temporary with a release supplies a selected place, materialize its own Construct.receiver for both the projection and subsequent cleanup. */
 export function writeConstruct(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Construct<Use>): uint32 {
     design();
 }
