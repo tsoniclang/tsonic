@@ -1,3 +1,4 @@
+import { declaredCodes, inputCodes } from "../architecture/declarations.ts";
 import { parseModule } from "../owners/client.mjs";
 import { nodeKinds } from "../owners/kinds.mjs";
 import assert from "node:assert/strict";
@@ -127,9 +128,9 @@ test("every name of the language appears in a checked example", () => {
 });
 
 test("the coverage list points each compiler code to an explanation", () => {
-    const codes = [...read("src/diagnostics/codes.ts").matchAll(/^export const issue([A-Z]+\d+) = /gm)];
-    const inputs = [...read("src/diagnostics/input.ts").matchAll(/new InputIssue\("([A-Z]+\d+)",/g)];
-    const all = new Set([...codes, ...inputs].map(match => match[1] ?? ""));
+    const codes = declaredCodes(read("src/diagnostics/codes.ts"));
+    const inputs = inputCodes(read("src/diagnostics/input.ts"));
+    const all = new Set([...codes, ...inputs]);
     checkPages(coverage.diagnostics, [...all].sort(), (text, code) =>
         text
             .split("\n")

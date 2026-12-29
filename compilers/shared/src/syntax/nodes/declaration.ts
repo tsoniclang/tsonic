@@ -1,4 +1,11 @@
-import { RoutineRole, ContractRole, ParameterRole, ModuleAction, LinkRole, routineRequirement } from "../tokens/declaration-roles.js";
+import {
+    RoutineRole,
+    ContractRole,
+    ParameterRole,
+    ModuleAction,
+    LinkRole,
+    routineRequirement,
+} from "../tokens/declaration-roles.js";
 import { Error, type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
 import type { Child, Siblings } from "./children.js";
 import type { FunctionModifier } from "../tokens/modifier.js";
@@ -22,8 +29,13 @@ export class RoutineModifiers implements ImplicitlyCopyable {
     readonly suspension: FunctionModifier | null;
     readonly exported: boolean;
 
-    constructor(role: RoutineRole, decorator: Child | null, restricted: boolean,
-        suspension: FunctionModifier | null, exported: boolean) {
+    constructor(
+        role: RoutineRole,
+        decorator: Child | null,
+        restricted: boolean,
+        suspension: FunctionModifier | null,
+        exported: boolean,
+    ) {
         this.role = role;
         this.decorator = decorator;
         this.restricted = restricted;
@@ -40,7 +52,13 @@ export class Routine implements ImplicitlyCopyable {
     readonly body: Child | null;
     readonly modifiers: RoutineModifiers;
 
-    constructor(name: Child, parameters: Parameters, result: Child | null, body: Child | null, modifiers: RoutineModifiers) {
+    constructor(
+        name: Child,
+        parameters: Parameters,
+        result: Child | null,
+        body: Child | null,
+        modifiers: RoutineModifiers,
+    ) {
         this.name = name;
         this.parameters = parameters;
         this.result = result;
@@ -49,7 +67,9 @@ export class Routine implements ImplicitlyCopyable {
     }
 
     written(): Child {
-        if (this.result === null) throw new Error("The result is not known yet");
+        if (this.result === null) {
+            throw new Error("The result is not known yet");
+        }
         return this.result;
     }
 }
@@ -220,9 +240,22 @@ export class Decorator implements ImplicitlyCopyable {
 
 // It has no body, and what it does is stated.
 export function externalOperation(data: Routine | Constructor): boolean {
-    if (is<Constructor>(data)) return data.body === null;
+    if (is<Constructor>(data)) {
+        return data.body === null;
+    }
     return data.body === null && !data.modifiers.role.same(routineRequirement);
 }
 
-export type Declaration = Routine | Contract | TypeAlias | ModuleConstant | Constructor | Field | Parameter
-    | ModuleList | Link | OperatorKey | Decorator | ComputedFunction;
+export type Declaration =
+    | Routine
+    | Contract
+    | TypeAlias
+    | ModuleConstant
+    | Constructor
+    | Field
+    | Parameter
+    | ModuleList
+    | Link
+    | OperatorKey
+    | Decorator
+    | ComputedFunction;

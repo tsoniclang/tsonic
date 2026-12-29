@@ -6,24 +6,57 @@ import test from "node:test";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const shared = new URL("../test/architecture/native-files.mjs", import.meta.resolve("@tsonic/host/build"));
 const { checkNativeFiles } = await import(shared.href);
+const { constants, parse } = await import(new URL("./declarations.ts", shared));
 
 const approved = [
-    ["runtime/sharing/scope.rs", 126, "bdc06506ae9bad33d852683b273b9e9a192b079e21e424717c5291fd1658d22e",
-        "LLD 2 §14. Core A-2536 approves bounded job handoff, refusal cleanup and ordered joins."],
-    ["runtime/numbers/number.rs", 96, "f9fffd7faa10227e79708c6a7b94c4e6733193c151f9223630c2a73894b32254",
-        "LLD 2 §14. Core A-2536 approves checked 128-bit arithmetic and float bounds."],
-    ["runtime/numbers/number_text.rs", 340, "6163490b7fe2686fef2a244fe5ef587cf331824fbba3d58d584f1d9fefe454d4",
-        "LLD 2 §14. Core A-2536 approves direct parsing at full signed and unsigned width."],
-    ["runtime/numbers/small.rs", 176, "ac84550b11c9ebbced8b25ab722a6c0dfc70de03620e8e13b6b24639f9ebb4ac",
-        "LLD 2 §14. Core A-2536 approves one rounding from an exact unsigned magnitude."],
-    ["runtime/storage/unknown.rs", 152, "bd432ba265be0ac272d4b11d2964fd85494e43ceeb5a76fa0482f689bc921d7a",
-        "LLD 2 §14. Core A-2536 approves full unsigned values and exact numeric recovery."],
-    ["runtime/lib.rs", 104, "d9ec5625cd437400367cfe9d5292532bf67b75802f1f1786bdd838bdb31b90eb",
-        "LLD 2 §14. Core A-2536 approves the scoped worker module beside the mutex."],
-    ["runtime/sharing/shared.rs", 196, "bc24b57f8a713f6b0b59708bcbfef469a54b8c7b67fe37b170db814bdf89c139",
-        "LLD 2 §14. Core A-2536 approves typed thread slots with reverse retirement."],
-    ["runtime/sharing/mutex.rs", 137, "a8e8744e7737d1061323fe59efb2db4bd796e3adbc204aa155dd1fe3a49e0da3",
-        "LLD 2 §9. Core A-2521 and A-2530 approve the bound wait set beside the private guard."]
+    [
+        "runtime/sharing/scope.rs",
+        126,
+        "bdc06506ae9bad33d852683b273b9e9a192b079e21e424717c5291fd1658d22e",
+        "LLD 2 §14. Core A-2536 approves bounded job handoff, refusal cleanup and ordered joins.",
+    ],
+    [
+        "runtime/numbers/number.rs",
+        96,
+        "f9fffd7faa10227e79708c6a7b94c4e6733193c151f9223630c2a73894b32254",
+        "LLD 2 §14. Core A-2536 approves checked 128-bit arithmetic and float bounds.",
+    ],
+    [
+        "runtime/numbers/number_text.rs",
+        340,
+        "6163490b7fe2686fef2a244fe5ef587cf331824fbba3d58d584f1d9fefe454d4",
+        "LLD 2 §14. Core A-2536 approves direct parsing at full signed and unsigned width.",
+    ],
+    [
+        "runtime/numbers/small.rs",
+        176,
+        "ac84550b11c9ebbced8b25ab722a6c0dfc70de03620e8e13b6b24639f9ebb4ac",
+        "LLD 2 §14. Core A-2536 approves one rounding from an exact unsigned magnitude.",
+    ],
+    [
+        "runtime/storage/unknown.rs",
+        152,
+        "bd432ba265be0ac272d4b11d2964fd85494e43ceeb5a76fa0482f689bc921d7a",
+        "LLD 2 §14. Core A-2536 approves full unsigned values and exact numeric recovery.",
+    ],
+    [
+        "runtime/lib.rs",
+        104,
+        "d9ec5625cd437400367cfe9d5292532bf67b75802f1f1786bdd838bdb31b90eb",
+        "LLD 2 §14. Core A-2536 approves the scoped worker module beside the mutex.",
+    ],
+    [
+        "runtime/sharing/shared.rs",
+        196,
+        "bc24b57f8a713f6b0b59708bcbfef469a54b8c7b67fe37b170db814bdf89c139",
+        "LLD 2 §14. Core A-2536 approves typed thread slots with reverse retirement.",
+    ],
+    [
+        "runtime/sharing/mutex.rs",
+        137,
+        "a8e8744e7737d1061323fe59efb2db4bd796e3adbc204aa155dd1fe3a49e0da3",
+        "LLD 2 §9. Core A-2521 and A-2530 approve the bound wait set beside the private guard.",
+    ],
 ];
 const remaining = [
     ["reader/packages/memory/src/index.rs", 47, "50fe7cd13fb0854dab3f1addb71c29ac096f535a23ebdc2c42a972021bc403c5"],
@@ -75,7 +108,7 @@ const remaining = [
     ["test/cost/waits/hand.rs", 142, "1945c1549905e9a81c5ad4611094690922ef5a62c38669287429a16d1df9cb86"],
     ["test/programs/ticket.rs", 92, "0c80694754a954d30fbda1ea13f65318f09da6b58969c424d74b1e3f7c1dd1f6"],
     ["test/support/boundary/native.rs", 217, "83fc53c4883fecc987ebf3a77fbbc26b2a5509c2722977bc181833a8b59130c9"],
-    ["test/support/heap.rs", 137, "7c29a6e1c7b9a1647547451bf1653fdab604f80de0b39f640db56929b58d148c"]
+    ["test/support/heap.rs", 137, "7c29a6e1c7b9a1647547451bf1653fdab604f80de0b39f640db56929b58d148c"],
 ];
 
 test("all native sources match the approved or frozen inventory", () => {
@@ -84,14 +117,24 @@ test("all native sources match the approved or frozen inventory", () => {
 
 test("the frozen inventory only shrinks", () => {
     for (const ref of ["HEAD", "HEAD^"]) {
-        const previous = spawnSync("git", ["show", ref + ":./test/architecture/native.test.mjs"], { cwd: root, encoding: "utf8" });
-        if (previous.status !== 0) continue;
-        const rows = previous.stdout.match(/const remaining = (\[[\s\S]*?\]);/);
-        assert.ok(rows, "missing prior native inventory " + ref);
-        const frozen = new Map(JSON.parse(rows[1]).map(([old, ...fields]) => {
-            const path = old.replace(/^(test\/)?libraries\//, "$1reader/");
-            return [path, [path, ...fields]];
-        }));
-        for (const row of remaining) assert.deepEqual(row, frozen.get(row[0]), row[0] + " added or changed since " + ref);
+        const previous = spawnSync("git", ["show", ref + ":./test/architecture/native.test.mjs"], {
+            cwd: root,
+            encoding: "utf8",
+        });
+        if (previous.status !== 0) {
+            continue;
+        }
+        const rows = constants(parse(previous.stdout)).find(row => row.name.getText() === "remaining")?.initializer;
+        assert.ok(rows?.elements, "missing prior native inventory " + ref);
+        const frozen = new Map(
+            rows.elements.map(row => {
+                const [old, ...fields] = row.elements.map(field => JSON.parse(field.getText()));
+                const path = old.replace(/^(test\/)?libraries\//, "$1reader/");
+                return [path, [path, ...fields]];
+            }),
+        );
+        for (const row of remaining) {
+            assert.deepEqual(row, frozen.get(row[0]), row[0] + " added or changed since " + ref);
+        }
     }
 });

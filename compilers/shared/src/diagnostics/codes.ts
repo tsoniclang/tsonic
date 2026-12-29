@@ -1,5 +1,16 @@
-import { Code, DiagnosticCode, type Decorator, type Difference, type ExpectedName, type FaultReport, type Missing,
-    type Reference, type Unavailable, type Unsupported, type Wanted } from "./detail.js";
+import {
+    Code,
+    DiagnosticCode,
+    type Decorator,
+    type Difference,
+    type ExpectedName,
+    type FaultReport,
+    type Missing,
+    type Reference,
+    type Unavailable,
+    type Unsupported,
+    type Wanted,
+} from "./detail.js";
 
 export const issueSYN01 = new DiagnosticCode("SYN01", 0);
 export const issueSYN02 = new DiagnosticCode("SYN02", 1);

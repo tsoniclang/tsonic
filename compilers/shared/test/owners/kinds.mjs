@@ -1,46 +1,76 @@
-// Every kind of node that the syntax reader makes, from the source of the frontend: the classes in the union of all nodes. A
-// class with a role or an operator stands for one kind for each value of it.
+// Follow the aliases of Production. A class with a role or an operator represents one kind per value.
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import ts from "typescript";
+import { constants, parse } from "../architecture/declarations.ts";
 
-const source = join(import.meta.dirname, "../../src");
-const files = readdirSync(join(source, "syntax"), { recursive: true })
-    .filter(file => file.endsWith(".ts"))
-    .map(file => "syntax/" + file.replaceAll("\\", "/"))
-    .map(file => ({ file: file.slice(0, -3), text: readFileSync(join(source, file), "utf8") }));
-const all = files.map(entry => entry.text).join("\n");
+const source = join(import.meta.dirname, "../../src/syntax");
+const aliases = new Map(),
+    classes = new Map(),
+    labels = new Map();
+for (const path of readdirSync(source, { recursive: true })) {
+    if (!path.endsWith(".ts")) {
+        continue;
+    }
+    const file = "syntax/" + path.slice(0, -3).replaceAll("\\", "/");
+    const tree = parse(readFileSync(join(source, path), "utf8"));
+    for (const item of tree.statements) {
+        if (ts.isTypeAliasDeclaration(item)) {
+            aliases.set(item.name.text, item.type);
+        } else if (ts.isClassDeclaration(item) && item.name) {
+            const fields = new Map();
+            for (const member of item.members) {
+                if (
+                    ts.isPropertyDeclaration(member) &&
+                    member.modifiers?.some(m => m.kind === ts.SyntaxKind.ReadonlyKeyword)
+                ) {
+                    fields.set(member.name.getText(), member.type?.getText());
+                }
+            }
+            classes.set(item.name.text, { file, fields });
+        }
+    }
+    for (const { initializer: value } of constants(tree, true)) {
+        if (
+            value &&
+            ts.isNewExpression(value) &&
+            value.arguments?.length === 1 &&
+            ts.isStringLiteral(value.arguments[0])
+        ) {
+            const name = value.expression.getText();
+            if (!labels.has(name)) {
+                labels.set(name, []);
+            }
+            labels.get(name).push(value.arguments[0].text);
+        }
+    }
+}
 
 function members(name) {
-    const union = new RegExp(`^export type ${name} = ([^;]*);`, "m").exec(all)?.[1];
-    return union === undefined ? [name] : union.split("|").flatMap(part => members(part.trim()));
-}
-
-function classOf(name) {
-    const found = files
-        .map(({ file, text }) => ({
-            file,
-            fields: new RegExp(`^(?:export )?class ${name} [^]*?^}`, "m").exec(text)?.[0],
-        }))
-        .find(entry => entry.fields !== undefined);
-    if (found === undefined) {
-        throw new Error("No class " + name);
+    const type = aliases.get(name);
+    if (!type) {
+        return [name];
     }
-    return found;
+    return (ts.isUnionTypeNode(type) ? type.types : [type]).flatMap(part => {
+        if (!ts.isTypeReferenceNode(part)) {
+            throw new Error("Unexpected production " + part.getText());
+        }
+        return members(part.typeName.getText());
+    });
 }
-
-const labels = type =>
-    [...all.matchAll(new RegExp(`^export const \\w+ = new ${type}\\("(\\w+)"\\);`, "gm"))].map(found => found[1]);
 
 export const nodeKinds = members("Production").map(name => {
-    const { file, fields } = classOf(name);
+    const { file, fields } = classes.get(name);
     if (name === "Routine") {
-        return { name, file, label: "modifiers.role.label", kinds: labels("RoutineRole") };
+        return { name, file, label: "modifiers.role.label", kinds: labels.get("RoutineRole") };
     }
-    if (/readonly label: NodeKind;/.test(fields)) {
-        return { name, file, label: "label", kinds: labels(name) };
+    if (fields.get("label") === "NodeKind") {
+        return { name, file, label: "label", kinds: labels.get(name) ?? [] };
     }
-    const [, field, type] = /readonly (role|operator): (\w+);/.exec(fields) ?? [];
-    return field === undefined
-        ? { name, file, label: null, kinds: [name] }
-        : { name, file, label: field + ".label", kinds: labels(type) };
+    for (const field of ["role", "operator"]) {
+        if (fields.has(field)) {
+            return { name, file, label: field + ".label", kinds: labels.get(fields.get(field)) };
+        }
+    }
+    return { name, file, label: null, kinds: [name] };
 });
