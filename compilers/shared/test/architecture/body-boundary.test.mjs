@@ -155,3 +155,79 @@ test("count only calls on the selected shared receivers", () => {
     assert.deepEqual(result.issues, []);
     assert.deepEqual(result.reads, new Set(bodyReads));
 });
+
+const native = [
+    [
+        "compilers/js/src/tree/tree.ts",
+        "export class Tree {items:any; expressions:any;} export class Routine {statements:any;}",
+    ],
+    [
+        "compilers/js/src/printer/module.ts",
+        `
+        import type { Tree } from "../tree/tree.js";
+        export function printModule(t: Tree) {
+            for (const item of t.items) { write(item); }
+            return "";
+        }
+        export function printItems(rows:any) {return rows.map(write);}
+    `,
+    ],
+];
+const nativeImports = `
+    import type { Tree as Output, Routine } from "./tree/tree.js";
+    import { printModule as render, printItems } from "./printer/module.js";
+`;
+
+test("only the printer can enumerate output rows", () => {
+    for (const code of [
+        "const alias = tree; for (const item of alias.items) visit(item);",
+        "const {items: rows} = tree; visit(rows);",
+        "const rows = tree.items; rows.map(visit);",
+        "for(let i=0;i<tree.items.count();i++) collect(tree.items.row(i));",
+        'tree["expressions"].forEach(visit);',
+        "for (const row of method.statements) visit(row);",
+        "inspect(tree.items);",
+        "tree.items=[];",
+        "for (let i=0; i<tree.expressions.len(); i++) inspect(tree.expressions[i]);",
+        "tree.expressions[0] = replacement;",
+        "tree.items = tree.items.filter(keep);",
+    ]) {
+        const source = nativeImports + "function f(tree:Output,method:Routine) {" + code + "}";
+        assert.match(sample(source, native).issues.join("\n"), /output tree collection outside printer/, code);
+    }
+    const allowed =
+        nativeImports +
+        `
+        function emit(t:Output, child:number) {
+            const id = t.expressions.add(make(t.expressions.at(child)));
+            t.items.add(make(id));
+            inspect(t.expressions[child]);
+            printItems(t.items);
+            return render(t);
+        }
+        function other(t:{items:string[]}) {for(const s of t.items) write(s);}
+    `;
+    assert.deepEqual(sample(allowed, native).issues, []);
+});
+
+test("printing cannot append to the tree or patch the generated text", () => {
+    const patch =
+        nativeImports +
+        `
+        function f(t:Output) {
+            const code=render(t);
+            const alias=code;
+            return alias.replaceAll("a","b")+render(t).replace("a","b");
+        }
+    `;
+    const extra = [
+        "compilers/js/src/printer/mutate.ts",
+        `
+        import type { Tree } from "../tree/tree.js";
+        export function bad(t:Tree) {t.items.push(0);}
+    `,
+    ];
+    const { issues } = sample(patch, [...native, extra]);
+    assert.equal(issues.filter(s => s.includes("replacement in printed output")).length, 2);
+    assert.equal(issues.filter(s => s.includes("printer mutates output tree")).length, 1);
+});

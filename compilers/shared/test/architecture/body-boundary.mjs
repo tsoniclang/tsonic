@@ -112,7 +112,136 @@ function dependency(node, specifier, checker, fail) {
     }
 }
 
+// The printer owns enumeration of the output. During construction an emitter
+// can append, finish a reservation, ask for the size or inspect a known child.
+// Do not leak a whole collection to an untyped helper or a second walk.
+const collections = new Set([
+    "items",
+    "methods",
+    "expressions",
+    "statements",
+    "blocks",
+    "constants",
+    "policies",
+    "environments",
+    "unwind",
+    "dispatches",
+]);
+const buildMethods = new Set(["add", "push", "run", "reserve", "complete"]);
+const lookups = new Set(["at", "item", "count", "len"]);
+const edits = new Set([...buildMethods, "replace", "splice", "pop", "sort", "reverse", "remove", "clear"]);
+
+// Integer ids are also valid individual child references. Distinguish them
+// from an induction variable used to enumerate all rows of an output array.
+function indexedWalk(checker, access) {
+    const index = access.argumentExpression;
+    if (!ts.isIdentifier(index)) {
+        return false;
+    }
+    const id = checker.getSymbolAtLocation(index);
+    for (let p = access.parent; p && !ts.isFunctionLike(p); p = p.parent) {
+        if (ts.isForStatement(p) && p.initializer && ts.isVariableDeclarationList(p.initializer)) {
+            if (p.initializer.declarations.some(d => id && id === checker.getSymbolAtLocation(d.name))) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+function assigned(node) {
+    const p = node.parent;
+    return ts.isBinaryExpression(p) && p.left === node && p.operatorToken.kind === ts.SyntaxKind.EqualsToken;
+}
+
+function inPrinter(node) {
+    return /\/compilers\/[^/]+\/src\/printer\//.test(node.getSourceFile().fileName.split(sep).join("/"));
+}
+
+function nativeTree(type) {
+    const symbol = type.getSymbol();
+    return (
+        (symbol?.name === "Tree" || symbol?.name === "Routine") &&
+        symbol.declarations?.some(d =>
+            /\/compilers\/[^/]+\/src\/tree\//.test(d.getSourceFile().fileName.split(sep).join("/")),
+        )
+    );
+}
+
+function fromPrinter(checker, node, seen = new Set()) {
+    if (ts.isCallExpression(node)) {
+        const declaration = checker.getResolvedSignature(node)?.getDeclaration();
+        return declaration && inPrinter(declaration);
+    }
+    if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
+        return fromPrinter(checker, node.expression, seen);
+    }
+    if (!ts.isIdentifier(node)) {
+        return false;
+    }
+    const origin = checker.getSymbolAtLocation(node)?.valueDeclaration;
+    if (!origin || seen.has(origin) || !ts.isVariableDeclaration(origin) || !origin.initializer) {
+        return false;
+    }
+    seen.add(origin);
+    return fromPrinter(checker, origin.initializer, seen);
+}
+
+function outputAccess(checker, node, expr, key, fail) {
+    if ((key === "replace" || key === "replaceAll") && fromPrinter(checker, expr)) {
+        fail(node, "replacement in printed output");
+    }
+    if (key && !collections.has(key)) {
+        return;
+    }
+    const type = checker.getNonNullableType(checker.getTypeAtLocation(expr));
+    const types = type.isUnionOrIntersection() ? type.types : [type];
+    if (!types.some(nativeTree)) {
+        return;
+    }
+    const parent = node.parent;
+    const method = ts.isPropertyAccessExpression(parent) && parent.expression === node ? parent.name.text : null;
+    const indexed = ts.isElementAccessExpression(parent) && parent.expression === node;
+    if (inPrinter(node)) {
+        if (assigned(node) || (indexed && assigned(parent)) || edits.has(method)) {
+            fail(node, "printer mutates output tree " + key);
+        }
+        return;
+    }
+    if (key && !ts.isBindingElement(node)) {
+        if (
+            method &&
+            ts.isCallExpression(parent.parent) &&
+            parent.parent.expression === parent &&
+            (buildMethods.has(method) || lookups.has(method))
+        ) {
+            return;
+        }
+        if (
+            assigned(node) &&
+            (ts.findAncestor(node, ts.isConstructorDeclaration) ||
+                (ts.isCallExpression(parent.right) && parent.right.expression.getText() === "replace"))
+        ) {
+            return;
+        }
+        if (ts.isCallExpression(parent) && fromPrinter(checker, parent)) {
+            return;
+        }
+        // C# uses integer ids to inspect an expression or extend the current block.
+        if (
+            (key === "expressions" || key === "blocks") &&
+            indexed &&
+            !assigned(parent) &&
+            !indexedWalk(checker, parent)
+        ) {
+            return;
+        }
+    }
+    fail(node, "output tree collection outside printer " + (key || "*"));
+}
+
 function member(checker, node, expr, key, reads, fail) {
+    outputAccess(checker, node, expr, key, fail);
     if (key && !bodyReads.includes(key) && key !== "code" && key !== "operations" && key !== "rows") {
         return;
     }
