@@ -134,6 +134,7 @@ const schema = {
         outcomes: "?Contexts",
         giveTo: "StatementRef",
     },
+    MeasuredLength: { base: "ExpressionRef", at: "Point", binding: "BindingRef" },
     BoundCheck: { index: "?Limit", length: "?Limit", policy: "?Policy" },
     Contexts: {},
     Outcomes: {

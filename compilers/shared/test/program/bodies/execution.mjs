@@ -7,12 +7,20 @@ import { verifiedFlow } from "./verified-flow.mjs";
 export function execution(api, assembly, selection) {
     const { instances, constants, externals, cleanups } = assembly.program.rows;
     const names = instances.facts.map(instance => instance.name);
-    const literal = id => {
-        const value = constants.rows[id.position].value.value;
-        return typeof value === "string" ? value : value.bits.word3;
-    };
 
     function run(id, script) {
+        const literal = ref => {
+            const row = constants.rows[ref.position].value;
+            const value = row.value;
+            if (value === undefined) {
+                // AbsentConstant is the sole constant with just a type and no payload.
+                assert.deepEqual(Object.keys(row), ["type"]);
+                script.absent = row.type;
+                return null;
+            }
+            return typeof value === "string" ? value : value.bits.word3;
+        };
+
         if (selection === null) {
             return verifiedFlow(api, instances.facts[id.position].code, literal, script);
         }

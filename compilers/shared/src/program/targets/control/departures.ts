@@ -85,6 +85,7 @@ import {
     AlwaysCheck,
     type Arrival,
     BoundCheck,
+    type MeasuredLength,
     type BoundPolicy,
     BreakTo,
     CatchAt,
@@ -478,6 +479,14 @@ function operand(view: Observations, value: Operand): Location | ConstantId {
     return value;
 }
 
+function limit(view: Observations, point: Point, value: Operand): Location | ConstantId | MeasuredLength {
+    if (is<Id<Place>>(value)) {
+        const measured = view.measured(point, value);
+        return measured === null ? view.location(value) : measured;
+    }
+    return value;
+}
+
 function checkAt(view: Observations, point: Point): Fault | BoundCheck | null {
     for (let i: uint32 = 0; i < view.points.count(point); i += 1) {
         const id = view.points.operation(point, i);
@@ -490,7 +499,7 @@ function checkAt(view: Observations, point: Point): Fault | BoundCheck | null {
                   : new AlwaysCheck();
             return new BoundCheck(
                 operand(view, op.index),
-                operand(view, op.length),
+                limit(view, point, op.length),
                 op.comparison.same(through),
                 policy,
             );

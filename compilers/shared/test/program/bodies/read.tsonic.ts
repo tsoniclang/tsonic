@@ -1,8 +1,9 @@
+import type { Dispatch } from "../../../src/program/targets/selection/dispatch.js";
 import { Id } from "../../../src/base/identity/id.js";
 import type { InstanceId } from "../../../src/core/storage/key.js";
 import { BindingRef, ExpressionRef, StatementRef } from "../../../src/core/bodies/structure.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
-import { appendRow, createList } from "../../../src/platform/list.js";
+import { type List, appendRow, createList } from "../../../src/platform/list.js";
 import type { Assembly } from "../../../src/program/rows/program.js";
 import {
     type Binding,
@@ -105,4 +106,14 @@ export function textCleanup(body: SelectedBody): Cleanup {
 
 export function textInstance(selection: Selection, instance: InstanceId): borrow<SelectedBody, selection> {
     return selection.body(selection.facts.bodies.instance(instance), new Host());
+}
+
+export function callablePairs(selection: Selection): List<uint32> {
+    const dispatch: borrow<Dispatch> = selection.facts.dispatch;
+    let pairs = createList<uint32>();
+    for (let i: uint32 = 0; i < dispatch.callableCount(); i += 1) {
+        appendRow(pairs, dispatch.supplierType(i).position);
+        appendRow(pairs, dispatch.seenType(i).position);
+    }
+    return move(pairs);
 }
