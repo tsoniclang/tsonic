@@ -1,5 +1,5 @@
 import type { Builder } from "../../core/bodies/builder.js";
-import { type ExpressionKind, Prefix } from "../../core/bodies/expressions.js";
+import { type Construct, type ExpressionKind, Prefix } from "../../core/bodies/expressions.js";
 import { Child, type OpenQuotation, type OpenScalar, Pause } from "../../core/bodies/links.js";
 import { Evaluate, type StatementKind } from "../../core/bodies/statements.js";
 import {
@@ -123,6 +123,26 @@ export class Occurrences {
         }
         const value = this.child(builder.point(new Complete()));
         this.endStatement(builder, new Evaluate<Child>(value));
+    }
+
+    stopConstruction(
+        this: mut<Occurrences>,
+        builder: mut<Builder>,
+        origin: Origin,
+        type: TypeId,
+        installed: owned<Construct<Child>>,
+        mode: PassingMode,
+    ): void {
+        if (this.remaining() !== 1) {
+            throw new Error("Expected one interrupted list operand");
+        }
+        const current = this.top();
+        const last = popRow(editRow(this.stack, current).values);
+        this.endExpression(builder, move(installed), ownedPassing, null);
+        this.wrap(builder, origin, type);
+        const prefix = this.top();
+        appendRow(editRow(this.stack, prefix).values, last);
+        this.stopExpression(builder, mode);
     }
 
     stopExpression(this: mut<Occurrences>, builder: mut<Builder>, mode: PassingMode): void {

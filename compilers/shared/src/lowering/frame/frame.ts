@@ -5,7 +5,7 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { Block } from "../../core/storage/block.js";
 import { type Body, Result } from "../../core/bodies/body.js";
-import { Builder } from "../../core/bodies/builder.js";
+import { LocalDeclaration, Builder } from "../../core/bodies/builder.js";
 import { type BodyStamp, type Phase, type Point, ProofOnly, type StatementRef } from "../../core/bodies/structure.js";
 import { Occurrences } from "./occurrences.js";
 import type { CopyTarget, EvaluationTarget, Target } from "../../core/operations/call.js";
@@ -99,10 +99,12 @@ export class Enclosed implements ImplicitlyCopyable {
 }
 
 export class Surroundings {
+    readonly owner: BodyStamp;
     readonly numbers: borrow<Numbers, numbers>;
     readonly inputs: List<Enclosed>;
 
-    constructor(numbers: Numbers, inputs: owned<List<Enclosed>>) {
+    constructor(owner: BodyStamp, numbers: Numbers, inputs: owned<List<Enclosed>>) {
+        this.owner = owner;
         this.numbers = numbers;
         this.inputs = move(inputs);
     }
@@ -183,7 +185,6 @@ export class Frame {
     private blocks: List<PendingBlock>;
 
     constructor(
-        owner: BodyStamp,
         body: TypedBody | BodyResult,
         around: Surroundings,
         targets: Targets,
@@ -198,7 +199,7 @@ export class Frame {
         this.key = null;
         this.subject = null;
         this.constantKey = null;
-        let builder = new Builder(owner);
+        let builder = new Builder(around.owner);
         let locals = new Uint32Vector(0xffff_ffff);
         if (is<TypedBody>(body)) {
             for (let i: uint32 = 0; i < body.rows.locals.parameterCount(); i += 1) {
@@ -357,10 +358,12 @@ export class Frame {
                 : this.builder.local(
                       local.type,
                       local.content,
-                      slotName(local, roleWritten),
-                      scope,
-                      local.mutable,
-                      this.occurrences.enclosing(),
+                      new LocalDeclaration(
+                          slotName(local, roleWritten),
+                          scope,
+                          local.mutable,
+                          this.occurrences.enclosing(),
+                      ),
                   );
         this.locals.extend(id.position);
         this.locals.append(slot.position + 1);
