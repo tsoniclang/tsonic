@@ -26,7 +26,9 @@ function modules(v) {
 function nodes(v, file) {
     const pending = [read(c.rootNode(v, file))];
     for (const node of pending) {
-        for (const child of read(c.children(v, node))) pending.push(child.node);
+        for (const child of read(c.children(v, node))) {
+            pending.push(child.node);
+        }
     }
     return pending;
 }
@@ -85,7 +87,9 @@ test("lookahead restores its token position and does not duplicate comments", ()
     const file = c.files(v)[0];
     const tokens = read(c.tokens(v, file));
     assert.equal(tokens.filter(t => t.kind === "BlockComment").length, 1);
-    for (let i = 1; i < tokens.length; i++) assert.ok(tokens[i - 1].site.end <= tokens[i].site.start);
+    for (let i = 1; i < tokens.length; i++) {
+        assert.ok(tokens[i - 1].site.end <= tokens[i].site.start);
+    }
     assert.equal(tokens.map(t => text(v, t.site)).join(""), source.replaceAll(" ", "").replace("/*one*/", "/* one */"));
 });
 
@@ -179,10 +183,14 @@ function occurrences(v, file, spelling) {
 function calls(v, file) {
     const result = [];
     for (const node of nodes(v, file)) {
-        if (read(c.nodeInfo(v, node)).kind !== "Call") continue;
+        if (read(c.nodeInfo(v, node)).kind !== "Call") {
+            continue;
+        }
         for (const context of read(c.contexts(v, node))) {
             const target = read(c.callInfo(v, node, context));
-            if (target) result.push({ target, node, context });
+            if (target) {
+                result.push({ target, node, context });
+            }
         }
     }
     return result;
@@ -285,8 +293,12 @@ test("a rejected argument never publishes a tentative call", () => {
     assert.ok(call);
     const contexts = c.contexts(v, call);
     if (contexts.kind === "Value") {
-        for (const context of contexts.value) assert.equal(read(c.callInfo(v, call, context)), null);
-    } else assert.equal(contexts.kind, "Unavailable");
+        for (const context of contexts.value) {
+            assert.equal(read(c.callInfo(v, call, context)), null);
+        }
+    } else {
+        assert.equal(contexts.kind, "Unavailable");
+    }
     assert.ok(c.findings(v).length);
 });
 
