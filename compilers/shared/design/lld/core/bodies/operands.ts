@@ -35,6 +35,10 @@ export class OperandSources {
      * that read through its own earlier copy. For a decision that outlives
      * its expression scope, follow the controlling statement’s installation
      * of that copy, never a different statement's saved condition.
+     * For coalescence the decision reads the presence test, not the union
+     * itself. Require the enclosing coalescence's observation of the left
+     * child's own acquired loan, including its mode and source binding.
+     * Require one whole result and one exact dereference of the loan.
      * A saved left operand may name the result of the copy at its own take
      * point. Match that result binding and the actual read of the source.
      * Do not mistake a place below a temporary for the whole temporary.
