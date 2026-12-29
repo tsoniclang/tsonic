@@ -620,10 +620,10 @@ export class Finalized implements ImplicitlyCopyable {
     readonly label: uint32;
     readonly body: Block;
     readonly finalizer: Block;
-    readonly carries: boolean;
-    constructor(label: uint32, body: Block, finalizer: Block, carries: boolean) {
+    readonly payloads: uint32;
+    constructor(label: uint32, body: Block, finalizer: Block, payloads: uint32) {
         this.forward = false;
-        this.carries = carries;
+        this.payloads = payloads;
         this.label = label;
         this.body = body;
         this.finalizer = finalizer;

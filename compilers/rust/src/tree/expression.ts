@@ -35,8 +35,8 @@ export class Instruction implements ImplicitlyCopyable {
 
 export class PendingPart implements ImplicitlyCopyable {
     readonly label: uint32;
-    readonly payload: boolean;
-    constructor(label: uint32, payload: boolean) {
+    readonly payload: Id<Binding> | null;
+    constructor(label: uint32, payload: Id<Binding> | null) {
         this.label = label;
         this.payload = payload;
     }

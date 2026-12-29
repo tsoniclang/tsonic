@@ -77,7 +77,7 @@ import {
 import type { Tree } from "../tree/tree.js";
 import { parameter } from "./types.js";
 import { expression, printExpression } from "./code.js";
-import { binding, bindingAttributes, origin, keyPattern } from "./names.js";
+import { binding, payloadVariant, bindingAttributes, origin, keyPattern } from "./names.js";
 import type { Writer } from "./writer.js";
 export function block(out: mut<Writer>, tree: Tree, body: Block): void {
     out.text("{");
@@ -494,8 +494,31 @@ function returned(out: mut<Writer>, tree: Tree, row: Return): void {
     }
 }
 
+function payloadType(out: mut<Writer>, label: string, count: uint32): void {
+    out.text(concat("enum Ts0Payload", label));
+    out.text("<");
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (i !== 0) {
+            out.text(", ");
+        }
+        out.text(concat("T", decimal(i)));
+    }
+    out.text("> { ");
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const index = decimal(i);
+        out.text(concat("P", index));
+        out.text(concat("(T", index));
+        out.text("), ");
+    }
+    out.text("}");
+    out.line();
+}
+
 function finalized(out: mut<Writer>, tree: Tree, row: Finalized): void {
     const label = decimal(row.label);
+    if (row.payloads > 1) {
+        payloadType(out, label, row.payloads);
+    }
     out.text("let _ts0_pending");
     out.text(label);
     const previous = out.forwarding;
@@ -504,7 +527,7 @@ function finalized(out: mut<Writer>, tree: Tree, row: Finalized): void {
         out.text(": Result<(), tsonic_runtime::Failure> = 'finish");
     } else {
         out.text(": (u32, Result<Option<");
-        out.text(row.carries ? "_" : "()");
+        out.text(row.payloads === 0 ? "()" : "_");
         out.text(">, tsonic_runtime::Failure>) = 'finish");
     }
     out.text(label);
@@ -542,8 +565,12 @@ function cases(out: mut<Writer>, tree: Tree, row: Cases): void {
             out.text(", Ok(None)");
         } else {
             out.text(", Ok(Some(");
+            const variant = payloadVariant(tree, row.label, payload);
+            if (variant !== null) {
+                out.text(concat(variant, "("));
+            }
             out.text(binding(tree, payload));
-            out.text("))");
+            out.text(variant === null ? "))" : ")))");
         }
         out.text(") => ");
         block(out, tree, arm.body);
@@ -813,8 +840,12 @@ function pause(out: mut<Writer>, tree: Tree, row: Pause): void {
         out.text("u32, Ok(None));");
     } else {
         out.text("u32, Ok(Some(");
+        const variant = payloadVariant(tree, row.target, payload);
+        if (variant !== null) {
+            out.text(concat(variant, "("));
+        }
         out.text(binding(tree, payload));
-        out.text(")));");
+        out.text(variant === null ? ")));" : "))));");
     }
 }
 

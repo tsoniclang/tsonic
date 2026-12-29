@@ -59,7 +59,7 @@ import {
 } from "../tree/expression.js";
 import { Character, Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
-import { binding, globalName, pattern, routinePath } from "./names.js";
+import { binding, payloadVariant, globalName, pattern, routinePath } from "./names.js";
 import { byteStep, character, quote, textValue } from "./words.js";
 import { numberText } from "./numbers.js";
 import type { Writer } from "./writer.js";
@@ -92,30 +92,7 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
         return fallible(out, tree, row);
     }
     if (is<IfValue>(row)) {
-        const yes = row.yes;
-        if (yes === null) {
-            out.text("match ");
-            expression(out, tree, row.test);
-            out.text(row.keepOption ? " { value @ Some(_) => " : " { Some(value) => ");
-            const present = row.present;
-            if (present !== null) {
-                out.text("{ ");
-                sequence(out, tree, present);
-                out.text("value }");
-            } else {
-                out.text("value");
-            }
-            out.text(", None => ");
-        } else {
-            out.text("if ");
-            expression(out, tree, row.test);
-            out.text(" { ");
-            expression(out, tree, yes);
-            out.text(" } else { ");
-        }
-        expression(out, tree, row.no);
-        out.text(" }");
-        return;
+        return ifValue(out, tree, row);
     }
     if (is<Instruction>(row)) {
         return new MachinePrinter(expression, block).instruction(out, tree, row, propagate);
@@ -180,12 +157,7 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
     } else if (is<TextValue>(row)) {
         textValue(out, row);
     } else if (is<PendingPart>(row)) {
-        if (row.payload) {
-            out.text("match ");
-        }
-        out.text("_ts0_pending");
-        out.text(decimal(row.label));
-        out.text(row.payload ? ".1 { Ok(Some(value)) => value, _ => unreachable!() }" : ".0");
+        return pendingPart(out, tree, row);
     } else if (is<Variable>(row)) {
         const mixed = tree.mixed(row.name);
         if (mixed && !row.take) {
@@ -209,6 +181,51 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
         invocation(out, tree, row, propagate);
     }
 }
+function ifValue(out: mut<Writer>, tree: Tree, row: IfValue): void {
+    const yes = row.yes;
+    if (yes === null) {
+        out.text("match ");
+        expression(out, tree, row.test);
+        out.text(row.keepOption ? " { value @ Some(_) => " : " { Some(value) => ");
+        const present = row.present;
+        if (present !== null) {
+            out.text("{ ");
+            sequence(out, tree, present);
+            out.text("value }");
+        } else {
+            out.text("value");
+        }
+        out.text(", None => ");
+    } else {
+        out.text("if ");
+        expression(out, tree, row.test);
+        out.text(" { ");
+        expression(out, tree, yes);
+        out.text(" } else { ");
+    }
+    expression(out, tree, row.no);
+    out.text(" }");
+    return;
+}
+
+function pendingPart(out: mut<Writer>, tree: Tree, row: PendingPart): void {
+    const payload = row.payload;
+    if (payload === null) {
+        out.text(concat("_ts0_pending", decimal(row.label)));
+        out.text(".0");
+    } else {
+        out.text(concat("match _ts0_pending", decimal(row.label)));
+        out.text(".1 { Ok(Some(");
+        const variant = payloadVariant(tree, row.label, payload);
+        if (variant === null) {
+            out.text("value");
+        } else {
+            out.text(concat(variant, "(value)"));
+        }
+        out.text(")) => value, _ => unreachable!() }");
+    }
+}
+
 function fallible(out: mut<Writer>, tree: Tree, row: Fallible): void {
     out.text("match ");
     printExpression(out, tree, row.value, false);

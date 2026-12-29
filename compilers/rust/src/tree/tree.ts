@@ -67,6 +67,7 @@ export class Tree {
     usage: Usage;
     activeArm: Id<Expression> | null;
     joint: PairIndex;
+    pendingVariants: PairIndex;
     publicNames: Rows<PublicName>;
 
     constants: PairIndex;
@@ -327,6 +328,7 @@ export class Tree {
         this.usage = new Usage();
         this.activeArm = null;
         this.joint = new PairIndex();
+        this.pendingVariants = new PairIndex();
         this.patterns = new PairIndex();
         this.nested = new Uint32Vector(0xffff_ffff);
         this.placeWrites = new Uint32Vector(0xffff_ffff);

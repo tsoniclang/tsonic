@@ -33,6 +33,7 @@ import {
 } from "@program/targets/control/events";
 import { type End, type GeneralRef, OrderedStart, Ordered, EndValue } from "@program/targets/control/cleanup";
 import { Id } from "@base/identity/id";
+import { PairIndex } from "@base/identity/pair-index";
 import { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
 import { UnitChain } from "../../tree/statement.js";
@@ -189,6 +190,41 @@ function continueAt(frame: mut<Frame>, page: Source, exit: Departure, arrival: A
     const after = is<Normal>(exit.pending.reason) && is<Point>(last) ? last : null;
     appendRow(frame.routes, new FinalizerRoute(arrival, resume, after, is<Raise>(reason) && is<Finish>(last)));
     frame.statement(new Pause(label, index, failed, payload));
+}
+
+// The function result can be unit even when distinct owners reach the same
+// finalizer. Group only the native return carries registered for this label.
+export function payloadCount(frame: mut<Frame>, page: Source, finalizer: StatementRef, first: uint32): uint32 {
+    const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(finalizer).kind;
+    if (!is<Sequence>(node)) {
+        throw new Error("Expected a finalizer sequence");
+    }
+    const enter = eventAt(page.body, node.enter);
+    let kinds = new PairIndex();
+    const start = frame.tree.pendingVariants.count();
+    for (let i: uint32 = first; i < rowCount(frame.routes); i += 1) {
+        const route = rowAt(frame.routes, i);
+        const name = route.resume.payload;
+        if (route.entry.body.position !== finalizer.position || name === null) {
+            continue;
+        }
+        const waiting = enter.at(route.entry.context);
+        const pending = rowAt(waiting.context.waiting, 0).pending;
+        const source = pending.payload;
+        if (source === null) {
+            throw new Error("Expected a pending return value");
+        }
+        const mode: uint32 = pending.mode.mutable() ? 2 : pending.mode.read() ? 1 : 0;
+        const next = kinds.count();
+        const key = kinds.insert(page.body.binding(source).type.position, mode, next);
+        frame.tree.pendingVariants.insert(finalizer.position, name.position, key === null ? next : key);
+    }
+    if (kinds.count() === 1) {
+        while (frame.tree.pendingVariants.count() > start) {
+            frame.tree.pendingVariants.pop();
+        }
+    }
+    return kinds.count();
 }
 
 // Compare the effective entry within the selected scope. Empty links can
@@ -583,7 +619,7 @@ export function splitSignal(
     const impossible = frame.expression(new Excluded());
     frame.statement(new EvaluateValue(impossible));
     const miss = frame.end();
-    const tag = frame.expression(new PendingPart(active.body.position, false));
+    const tag = frame.expression(new PendingPart(active.body.position, null));
     const choices = frame.tree.arms.run(arms);
     frame.statement(new Match(tag, choices, miss));
     return true;

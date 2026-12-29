@@ -13,6 +13,11 @@ import type { RoutineName } from "../tree/routine.js";
 import type { Binding } from "../tree/binding.js";
 import type { Tree } from "../tree/tree.js";
 
+export function payloadVariant(tree: Tree, label: uint32, id: Id<Binding>): string | null {
+    const index = tree.pendingVariants.lookup(label, id.position);
+    return index === null ? null : concat(concat("Ts0Payload", decimal(label)), concat("::P", decimal(index)));
+}
+
 export function binding(tree: Tree, id: Id<Binding>): string {
     if (tree.receiver(id)) {
         return "self";

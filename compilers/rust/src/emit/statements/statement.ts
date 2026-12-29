@@ -78,7 +78,17 @@ import { suspend, terminalAwait } from "../suspension/resume.js";
 import { bindValue, save, ownerValue } from "../expressions/places.js";
 import { replace } from "./stores.js";
 import { TraversalInput, request, deliver, close, loopTest } from "./iteration.js";
-import { completes, excludesMiss, inlineInput, depart, chainStart, writeChain, leave, unchanged } from "./exits.js";
+import {
+    payloadCount,
+    completes,
+    excludesMiss,
+    inlineInput,
+    depart,
+    chainStart,
+    writeChain,
+    leave,
+    unchanged,
+} from "./exits.js";
 import type { ConstantId } from "@core/storage/constant";
 import type { Expression } from "../../tree/expression.js";
 import { constant } from "../values/constant.js";
@@ -587,7 +597,7 @@ function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node:
     const limit = rowCount(frame.routes);
     let forward = native && page.body.signature.fails;
     let active: FinalizeAt | null = null;
-    let carries = false;
+    let carries: uint32 = 0;
     for (let i: uint32 = start; i < limit; i += 1) {
         const route = rowAt(frame.routes, i);
         if (route.entry.body.position !== finalizer.position) {
@@ -597,7 +607,7 @@ function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node:
             active = route.entry;
         }
         if (route.resume.payload !== null) {
-            carries = true;
+            carries += 1;
         }
         const after = route.after;
         if (!route.raises && (after === null || !samePoint(after, node.after))) {
@@ -609,6 +619,7 @@ function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node:
         point(frame, page, node.after);
         return;
     }
+    const payloads = carries > 1 ? payloadCount(frame, page, finalizer, start) : carries;
     const outer = frame.context;
     const earlier = frame.usesPending;
     const inside = frame.insideFinalizer;
@@ -623,7 +634,7 @@ function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node:
     frame.usesPending = earlier;
     frame.insideFinalizer = inside;
     frame.context = outer;
-    let wrapped = new Finalized(finalizer.position, body, cleanup, carries);
+    let wrapped = new Finalized(finalizer.position, body, cleanup, payloads);
     wrapped.forward = forward;
     frame.statement(wrapped);
     if (!resume) {

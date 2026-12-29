@@ -54,7 +54,8 @@ export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndF
                     !returningReceiver(page.body, pending)
                 ) {
                     frame.usesPending = true;
-                    value = frame.expression(new PendingPart(active.body.position, true));
+                    const name = frame.name(held);
+                    value = frame.expression(new PendingPart(active.body.position, name));
                 }
             }
         }
