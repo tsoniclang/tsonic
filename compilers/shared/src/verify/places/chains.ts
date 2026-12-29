@@ -104,18 +104,25 @@ export class Chains {
     ): Id<Support> {
         let link = this.at(trace.root);
         const backing = this.place(records, places, link.place);
-        let current = new SupportDetails(null, new Run<Step, VerifiedPool>(0, 0), false);
+        // A slot from a region names a supporting owner. Interning it above
+        // gives it a place id but does not prove where the loan points.
+        let parent: Id<Support> | null = null;
+        let through = new Run<Step, VerifiedPool>(0, 0);
+        let required = false;
+        let reborrow = true;
         while (true) {
             const child = link.child;
             const path = child === null ? trace.at : this.at(child).place;
             const at = this.place(records, places, path);
-            const parent = facts.supports.add(new Support(at, backing, link.access, current, link.grant));
+            reborrow = reborrow && is<Id<Place>>(link.place) && link.grant !== null && !required && through.count === 0;
+            const current = new SupportDetails(parent, through, required, reborrow);
+            parent = facts.supports.add(new Support(at, backing, link.access, current, link.grant));
             if (child === null) {
                 return parent;
             }
-            const required = link.required;
+            required = link.required;
             link = this.at(child);
-            current = new SupportDetails(parent, projection(records, facts, link.place), required);
+            through = projection(records, facts, link.place);
         }
     }
 }

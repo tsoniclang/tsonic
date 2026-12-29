@@ -266,6 +266,16 @@ export class Observations {
      * with a surviving dependency or repeatable use. Keep intervals private. For a return, bind support for each result part and every
      * possible original backing at that return. Preserve the stronger direct
      * wholeBacking permission only when verified for the delivered type.
+     * Selecting a projection can take no separate loan from its computed
+     * base. When the base use saves a loan and has no support of its own,
+     * publish the saved loan's whole-slot rights on that use. Include each
+     * possible backing with its path and access. Exclude rights of nested
+     * parts and preserve explicit use evidence. This identifies support
+     * without granting a last use or a wholeBacking substitution.
+     * Take reborrow from the verified support. For id(r.left).parsed
+     * and id(r.right).parsed the owner r alone proves only a lifetime.
+     * Preserve the saved call result in both cases. Neither loan can be
+     * recreated from r alone.
      */
     use(child: Child): Use {
         design();
