@@ -461,7 +461,11 @@ result for its parent. A writer must neither consume a root failure
 inside the callback nor install a second reporting path.
 An abandoned stop right does not cancel background work. A late wake
 cannot reach a retired or later frame. Reject admission without leaving
-a live registration. Test immediate and delayed completion, a wake during
+a live registration. After cleanup, store an admission failure as the
+retained task's failed outcome, report it through the common unhandled
+task failure path for a background statement, or propagate it to the
+caller of `task.background`.
+Test immediate and delayed completion, a wake during
 poll, repeated wake, stop during poll, stale wake after close, an
 unreferenced background task and foreign publication during shutdown.
 
