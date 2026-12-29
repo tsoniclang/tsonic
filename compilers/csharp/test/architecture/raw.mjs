@@ -39,8 +39,11 @@ export function rawUnit(source) {
     }
     const methods = source.slice(prefix.length, -suffix.length).split("\n");
     // A fixed class must appear whole, in pinned order and before all bridges.
-    const blocks = [...template.matchAll(/function \w+Template\(\): string \{\s+const rows: string\[\] = \[([\s\S]*?)\];\s+return rows\.join\("\\n"\);\s+\}/g)]
-        .map(match => Array.from(match[1].matchAll(/"([^"\\]*)"/g), row => row[1]));
+    const blocks = [
+        ...template.matchAll(
+            /function \w+Template\(\): string \{\s+const rows: string\[\] = \[([\s\S]*?)\];\s+return rows\.join\("\\n"\);\s+\}/g,
+        ),
+    ].map(match => Array.from(match[1].matchAll(/"([^"\\]*)"/g), row => row[1]));
     if (blocks.some(rows => !rows.length)) {
         return false;
     }
@@ -51,7 +54,11 @@ export function rawUnit(source) {
         const block = blocks.findIndex(rows => rows[0] === line);
         if (block !== -1) {
             const rows = blocks[block];
-            if (bridges.size || previous >= choices.length + block || !rows.every((row, j) => methods[at + j] === row)) {
+            if (
+                bridges.size ||
+                previous >= choices.length + block ||
+                !rows.every((row, j) => methods[at + j] === row)
+            ) {
                 return false;
             }
             previous = choices.length + block;
