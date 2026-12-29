@@ -348,9 +348,9 @@ function labels(
         let constants = createList<ConstantId>();
         appendRow(constants, key);
         appendRow(constants, flag);
-        appendRow(arms, new Arm<Child>(move(keys), null, body, move(constants)));
+        appendRow(arms, new Arm<Child>(move(keys), null, body, move(constants), createList<Point>()));
     } else {
-        appendRow(arms, new Arm<Child>(move(keys), guard ? last : null, body, null));
+        appendRow(arms, new Arm<Child>(move(keys), guard ? last : null, body, null, null));
     }
     builder.endStatement(statement, new Switch<Child>(subject, move(arms), miss));
     let children = createList<StatementRef>();

@@ -16,8 +16,8 @@ async function subject(api, file, name, wanted) {
             ...proof.statements.flatMap(id => api.textStatement(body, id).events),
             ...proof.expressions.flatMap(id => api.textExpression(body, id).events),
         ];
-        if (wanted(events)) {
-            return { body, events };
+        if (wanted(events, body, proof)) {
+            return { body, events, proof };
         }
     }
     assert.fail("missing emission fixture " + name);
@@ -86,6 +86,86 @@ export async function reachableEmission(api) {
         assert.throws(() => api.checkEmission(record), new RegExp("Unhandled " + last.signal + " in body "));
         handle(api, record, last);
         api.checkEmission(record);
+    }
+}
+
+export async function labelCoverage(api) {
+    const choose = (body, proof) =>
+        proof.statements.find(id => api.variantStatement(api.textStatement(body, id).kind) === "Choose");
+    for (const name of ["numbers", "a-known-operand", "types-and-values"]) {
+        const { body, events, proof } = await subject(api, "unions/value-cases", name, (_, b, p) => choose(b, p));
+        const id = choose(body, proof);
+        const statement = api.textStatement(body, id);
+        const { arms, subject: input } = statement.kind.value;
+        const plan = api.textFullCleanup(body);
+        const record = api.openEmission(body);
+        const explicit = api.openEmission(body);
+        const labels = new Set();
+        const at = point => {
+            const node = point.node;
+            const row =
+                api.variantOccurrence(node) === "StatementRef"
+                    ? api.textStatement(body, node.value)
+                    : api.textExpression(body, node.value);
+            return row.events[point.phase];
+        };
+        for (const [i, arm] of arms.entries()) {
+            if (arm.constants === null) {
+                assert.equal(arm.labelPoints, null);
+                assert.throws(() => api.emissionLabels(record, body, plan, id, i), /Expected a constant switch arm/);
+                continue;
+            }
+            const points = arm.labelPoints.map(at);
+            for (const e of points) {
+                assert.ok(!labels.has(e));
+                labels.add(e);
+            }
+            for (const key of arm.keys) {
+                const comparison = api.textExpression(body, key.expression);
+                assert.ok(points.includes(at(key.handoff)));
+                for (const use of [key, comparison.kind.value.left, comparison.kind.value.right]) {
+                    for (const e of api.textExpression(body, use.expression).events) {
+                        assert.ok(points.includes(e));
+                    }
+                }
+            }
+            if (name === "numbers" && i === 0) {
+                const joint = statement.events.find(e => api.phaseName(e.phase) === "Test");
+                assert.ok(joint && points.includes(joint));
+            }
+            api.emissionLabels(record, body, plan, id, i);
+        }
+        assert.ok(labels.size > 0);
+        assert.ok(!labels.has(at(input.handoff)));
+        for (const e of api.textExpression(body, input.expression).events) {
+            assert.ok(!labels.has(e));
+        }
+        const all = calls(api, events, plan);
+        for (const action of all) {
+            handle(api, explicit, action);
+            if (!labels.has(action.event) && action.event !== at(input.handoff)) {
+                handle(api, record, action);
+            }
+        }
+        api.checkEmission(explicit);
+        assert.throws(() => api.checkEmission(record), /Unhandled completed/);
+        for (const action of all.filter(a => a.event === at(input.handoff))) {
+            handle(api, record, action);
+        }
+        api.checkEmission(record);
+        assert.throws(() => api.emissionLabels(record, body, plan, id, arms.length), /Invalid switch arm/);
+        if (name === "numbers") {
+            const bad = structuredClone(body);
+            const test = api
+                .textExpression(bad, arms[0].keys[0].expression)
+                .events.find(e => api.phaseName(e.phase) === "Test");
+            const row = api.eventAt(test, 0);
+            row.failed = row.yes;
+            assert.throws(() => api.emissionLabels(record, bad, plan, id, 0), /Unexpected effect/);
+            const changed = structuredClone(plan);
+            changed.entries[row.yes.value.transfer.entry.position].changes.push({});
+            assert.throws(() => api.emissionLabels(record, body, changed, id, 0), /cleanup in a constant switch key/);
+        }
     }
 }
 
