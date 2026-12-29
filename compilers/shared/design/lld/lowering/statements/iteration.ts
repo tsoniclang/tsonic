@@ -36,7 +36,14 @@ export class Walk implements ImplicitlyCopyable {
     /** [lld] Departure for a request that cannot deliver another item. */
     readonly exhausted: Point;
 
-    private constructor(origin: Origin, frame: mut<Frame>, scope: ScopeId, source: SlotId, cursor: SlotId | null) {
+    private constructor(
+        origin: Origin,
+        frame: mut<Frame>,
+        scope: ScopeId,
+        source: SlotId,
+        cursor: SlotId | null,
+        acquired: Child,
+    ) {
         design();
     }
 
