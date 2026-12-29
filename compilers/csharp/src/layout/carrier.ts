@@ -1,6 +1,6 @@
 // LLD 11 §§1–2. Use only the element of the published closed carrier.
 import type { ImplicitlyCopyable } from "@platform/core";
-import { type Carrier, Block, UnsafeCell } from "@types/rows/carrier";
+import { type Carrier, carrierBlock, carrierUnsafeCell } from "@types/rows/carrier";
 import { type Kind, kindBoolean, kindNominal } from "@types/domains/domains";
 import { atomicElement } from "@types/builtins/orders";
 import type { TypeId } from "@types/rows/type-rows";
@@ -19,10 +19,6 @@ export class Element implements ImplicitlyCopyable {
         this.pointer = pointer;
         this.managedOrigin = managedOrigin;
     }
-
-    synchronized(): boolean {
-        return this.pointer && this.managedOrigin;
-    }
 }
 
 export function carrierType(row: Carrier, element: Element): string {
@@ -31,10 +27,10 @@ export function carrierType(row: Carrier, element: Element): string {
     }
     const suffix = "<" + element.spelling + ">";
     const runtime = "global::Tsonic.Runtime.";
-    if (is<Block>(row.kind)) {
+    if (carrierBlock.same(row.kind)) {
         return runtime + "Block" + suffix;
     }
-    if (is<UnsafeCell>(row.kind)) {
+    if (carrierUnsafeCell.same(row.kind)) {
         return runtime + "Interior" + suffix;
     }
     if (!atomicElement(element.kind, element.pointer) || element.pointer !== element.kind.same(kindNominal)) {
@@ -43,8 +39,11 @@ export function carrierType(row: Carrier, element: Element): string {
     if (element.kind.same(kindBoolean)) {
         return runtime + "Word<byte>";
     }
-    if (element.pointer && !element.managedOrigin) {
+    if (element.managedOrigin) {
+        throw new Error("A pointer with managed provenance has no atomic representation");
+    }
+    if (element.pointer) {
         return runtime + "Word<nint>";
     }
-    return runtime + (element.synchronized() ? "LockedWord" : "Word") + suffix;
+    return runtime + "Word" + suffix;
 }

@@ -1,3 +1,4 @@
+import { rolePointer } from "@source/facts";
 import { qualified } from "./platform.js";
 import { distinct } from "../tree/item.js";
 import { whole } from "@types/domains/integers";
@@ -318,7 +319,7 @@ export function handleValue(shapes: Shapes, id: TypeId): Type | null {
     }
     const arg = program.types.argument(id, 0);
     const item = elementType(shapes, arg);
-    if ((row.form.runtime ?? "") === "pointer.Pointer" && item !== null) {
+    if (rolePointer.same(row.form.runtime) && item !== null) {
         return new Type(`RawAddress<${item.keyword}>`);
     }
     if (

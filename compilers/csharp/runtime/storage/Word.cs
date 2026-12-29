@@ -1,5 +1,4 @@
 #nullable enable
-using System;
 using System.Threading;
 
 namespace Tsonic.Runtime;
@@ -8,37 +7,6 @@ namespace Tsonic.Runtime;
 internal struct Word<T>(T initial)
 {
     internal T Value = initial;
-}
-
-// A pointer can include managed provenance. Compare the selected
-// addresses under the same lock as the update without boxing either.
-internal struct LockedWord<T>(T initial)
-{
-    private readonly Lock gate = new();
-    private T value = initial;
-
-    internal T Load() { lock (gate) return value; }
-    internal void Store(T next) { lock (gate) value = next; }
-
-    internal T Exchange(T next)
-    {
-        lock (gate)
-        {
-            T previous = value;
-            value = next;
-            return previous;
-        }
-    }
-
-    internal T CompareExchange(T expected, T desired, Func<T,T,bool> equal)
-    {
-        lock (gate)
-        {
-            T previous = value;
-            if (equal(previous, expected)) value = desired;
-            return previous;
-        }
-    }
 }
 
 internal static class Word

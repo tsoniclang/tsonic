@@ -1,3 +1,4 @@
+import { ExecutorInputs } from "./runtime/executor.js";
 import { BeginScan, Guard, If, IfReleaseFailed, Loop, RequestItem, Scan, Try } from "../tree/statement.js";
 import { type Struct, distinct } from "../tree/item.js";
 import type { Type } from "../tree/type.js";
@@ -7,6 +8,7 @@ import type { Routine, Variable } from "../tree/routine.js";
 // Slot numbers restart at zero in every routine. Share their spellings
 // across this output without keeping any names alive between projects.
 export class Symbols {
+    readonly executor: ExecutorInputs;
     readonly runtime: boolean;
     readonly hidden: Set<string>;
     readonly immediate: Set<uint32>;
@@ -29,6 +31,7 @@ export class Symbols {
     private offsets: Map<uint32, uint32>;
 
     constructor(tree: Tree, types: Struct[], runtime: boolean) {
+        this.executor = new ExecutorInputs(tree);
         this.runtime = runtime;
         this.hidden = conflicts(tree, types);
         this.immediate = immediateBodies(tree);
@@ -320,6 +323,9 @@ function immediateBodies(tree: Tree): Set<uint32> {
 }
 
 function reserve(row: Routine, taken: mut<Set<string>>): void {
+    if (!row.executor.isEmpty) {
+        taken.add("__executor");
+    }
     taken.add("M0");
     for (const input of row.inputs) {
         if (row.kept.has(input)) {

@@ -28,16 +28,16 @@ test("division, shifts and power use the selected width", () => {
     run(
         ["numbers/Number.cs", "Fault.cs"],
         `namespace Tsonic.Runtime;
-static class Messages { internal const string ZeroDivisor = "zero", Overflow = "overflow", ShiftRange = "shift"; }
+static class Messages { internal const string ZeroDivisor = "zero", ShiftRange = "shift"; }
 static class Probe {
     static int Main() {
-        if (Number.Divide(int.MinValue, -1, false, false, 7) != int.MinValue) return 1;
-        if (Number.Divide(int.MinValue, -1, true, true, 7) != 0) return 2;
-        if (Number.Power((byte)2, 7, true, 7) != 128) return 3;
-        if (Number.Right((sbyte)-1, 4, true, 7) != 15) return 4;
-        try { Number.Left((sbyte)64, 1, true, 7); return 5; } catch (Fault e) when (e.Message == "overflow") {}
+        if (Number.Divide(int.MinValue, -1, false, 7) != int.MinValue) { return 1; }
+        if (Number.Divide(int.MinValue, -1, true, 7) != 0) { return 2; }
+        if (Number.Power((byte)2, 7) != 128) { return 3; }
+        if (Number.Right((sbyte)-1, 4, true, 7) != 15) { return 4; }
+        if (Number.Left((sbyte)64, 1, 7) != sbyte.MinValue || Number.Power((byte)2, 8) != 0) { return 5; }
         try { Number.Right(1, 32, true, 7); return 6; } catch (Fault e) when (e.Message == "shift") {}
-        try { Number.Divide(1, 0, false, false, 7); return 7; } catch (Fault e) when (e.Message == "zero" && e.Origin?.Operation == 7) {}
+        try { Number.Divide(1, 0, false, 7); return 7; } catch (Fault e) when (e.Message == "zero" && e.Origin?.Operation == 7) {}
         return 0;
     }
 }`,
@@ -396,6 +396,26 @@ internal static class Probe
         try { Arrays.Import(new long[3], 4); }
         catch (InvalidOperationException) { return; }
         throw new Exception("unchecked fixed result");
+    }
+}`,
+    );
+});
+
+test("word operations retain a plain native address and wrap at the declared width", () => {
+    run(
+        ["storage/Word.cs"],
+        `using System.Threading;
+namespace Tsonic.Runtime;
+static class Probe {
+    static int Main() {
+        var pointer = new Word<nint>((nint)3);
+        if (Interlocked.CompareExchange(ref pointer.Value, (nint)9, (nint)7) != 3 || pointer.Value != 3) { return 1; }
+        if (Interlocked.CompareExchange(ref pointer.Value, (nint)9, (nint)3) != 3 || pointer.Value != 9) { return 2; }
+        var narrow = new Word<byte>(255);
+        if (Word.FetchAdd(ref narrow.Value, (byte)1) != 255 || narrow.Value != 0) { return 3; }
+        var small = new Word<short>(short.MaxValue);
+        if (Word.FetchAdd(ref small.Value, (short)1) != short.MaxValue || small.Value != short.MinValue) { return 4; }
+        return 0;
     }
 }`,
     );

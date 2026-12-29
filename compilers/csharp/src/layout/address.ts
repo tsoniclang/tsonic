@@ -1,3 +1,4 @@
+import { rolePointerAddress } from "@source/facts";
 import { Id } from "@base/identity/id";
 import type { ExternalKey } from "@core/storage/key";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
@@ -15,7 +16,6 @@ export class Addressed {
     readonly inline: Set<uint32>;
 
     constructor(program: Program, selected: Selection) {
-        let ranges = false;
         let elements = new Set<uint32>();
         let pending: TypeId[] = [];
         for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
@@ -29,15 +29,11 @@ export class Addressed {
                 continue;
             }
             const row = program.external(key);
-            const role = row.rules.effects.runtime ?? "";
-            if (role === "pointer.address") {
+            if (rolePointerAddress.same(row.rules.effects.runtime)) {
                 const element = program.types.argument(row.signature.result, 0);
                 if (elements.add(element.position)) {
                     pending.add(element);
                 }
-            } else if (role === "pointer.view" || role === "pointer.edit") {
-                ranges = true;
-                pending.add(program.types.argument(row.signature.result, 0));
             }
         }
         let inline = new Set<uint32>();
@@ -60,7 +56,7 @@ export class Addressed {
                 pending.add(fieldAt(program, type, j).type);
             }
         }
-        this.origin = elements.count === 0 ? "" : ranges ? "Memory" : "Pin";
+        this.origin = elements.count === 0 ? "" : "Pin";
         this.elements = move(elements);
         this.inline = move(inline);
     }

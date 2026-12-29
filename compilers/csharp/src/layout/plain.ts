@@ -1,3 +1,10 @@
+import {
+    rolePointerAddress,
+    rolePointerCopyPrefix,
+    rolePointerOffset,
+    rolePointerRead,
+    rolePointerWrite,
+} from "@source/facts";
 import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
 import {
@@ -124,7 +131,13 @@ function demand(rows: mut<PlainRow[]>, at: Map<uint32, uint32>, root: uint32, re
 export function plainRows(layout: Layout, types: Struct[], adapters: Adapter[]): PlainRow[] | null {
     let pending: uint32[] = [];
     for (const row of adapters) {
-        if (row.access === "runtime" && row.name.startsWith("pointer.") && row.values.count !== 0) {
+        if (
+            rolePointerAddress.same(row.role) ||
+            rolePointerCopyPrefix.same(row.role) ||
+            rolePointerOffset.same(row.role) ||
+            rolePointerRead.same(row.role) ||
+            rolePointerWrite.same(row.role)
+        ) {
             pending.add(row.values[0]);
         }
     }
@@ -156,10 +169,10 @@ export function plainRows(layout: Layout, types: Struct[], adapters: Adapter[]):
         rows.add(move(item));
     }
     for (const row of adapters) {
-        if (row.access !== "runtime" || (row.name !== "pointer.read" && row.name !== "pointer.write")) {
+        if (!rolePointerRead.same(row.role) && !rolePointerWrite.same(row.role)) {
             continue;
         }
-        demand(rows, at, row.values[0], row.name === "pointer.read");
+        demand(rows, at, row.values[0], rolePointerRead.same(row.role));
     }
     return move(rows);
 }

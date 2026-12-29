@@ -2,7 +2,7 @@ import { retainedPlace } from "./loan.js";
 import type { Routine } from "../tree/routine.js";
 import { Aggregate, DefaultValue } from "../tree/expression.js";
 import { type Symbols, typeName } from "./types.js";
-import { Invoke, Binary, Cast, type Operand, type Expression, Reference } from "../tree/expression.js";
+import { Invoke, Cast, type Operand, type Expression, Reference } from "../tree/expression.js";
 import {
     Extend,
     BeginScan,
@@ -377,8 +377,8 @@ export function statement(symbols: Symbols, row: Routine, value: Statement, call
     throw new Error("Expected a leaf or a block header");
 }
 
-function guarded(symbols: Symbols, assign: string, fault: string, site: string): string {
-    return `try { ${assign} } catch (global::System.OverflowException) { throw ${symbols.support("Fault")}.At(${site}, ${symbols.support("Messages")}.${fault}); }`;
+function guarded(symbols: Symbols, assign: string, site: string): string {
+    return `try { ${assign} } catch (global::System.OverflowException) { throw ${symbols.support("Fault")}.At(${site}, ${symbols.support("Messages")}.ConversionRange); }`;
 }
 
 function assignedValue(symbols: Symbols, item: Assign, site: string): string {
@@ -449,11 +449,8 @@ function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolea
         return `${mode} ${symbols.spelling(typeName(local.type))} ${assign}`;
     }
     const rhs: borrow<Expression> = value.value;
-    if (is<Binary>(rhs) && rhs.exact) {
-        return guarded(symbols, assign, "Overflow", site);
-    }
-    if (is<Cast>(rhs) && rhs.exact) {
-        return guarded(symbols, assign, rhs.truncating ? "ConversionRange" : "Overflow", site);
+    if (is<Cast>(rhs) && rhs.truncating) {
+        return guarded(symbols, assign, site);
     }
     return assign;
 }

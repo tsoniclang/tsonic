@@ -15,7 +15,6 @@ import { Refusal, siteOf } from "@program/targets/refusal";
 import { Link, type OutputNames, type Supplier } from "./names.js";
 import type { Layout } from "../layout/layout.js";
 import { Adapter } from "../tree/binding.js";
-import { endpointLinks } from "./runtime/endpoint.js";
 import { foreignAdapter } from "./foreign.js";
 import { runtimeAdapter } from "./runtime/operations.js";
 import { plainAdapter } from "./native.js";
@@ -98,10 +97,6 @@ export function buildAdapters(
     names: OutputNames,
     bindings: Link[],
 ): Adapter[] | Refusal {
-    const issue = endpointLinks(program, layout, bindings);
-    if (issue !== null) {
-        return move(issue);
-    }
     let result: Adapter[] = [];
     let requests = zeros(program.externals());
     for (const binding of bindings) {
@@ -119,9 +114,10 @@ export function buildAdapters(
         if (supplier === null) {
             const runtime = runtimeAdapter(program, layout, external, key.position);
             if (runtime === null) {
+                const role = external.rules.effects.runtime;
                 return new Refusal(
                     "CSHARP_LINK",
-                    "No checked C# binding for runtime operation " + (external.rules.effects.runtime ?? ""),
+                    "No checked C# binding for runtime operation " + (role === null ? external.name : role.key),
                     binding.site,
                 );
             }

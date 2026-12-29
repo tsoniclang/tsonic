@@ -79,16 +79,12 @@ export class Binary {
     pointerIdentity: boolean;
     floating: boolean;
     text: boolean;
-    position: boolean;
-    exact: boolean;
 
     constructor(left: owned<Operand>, operator: string, right: owned<Operand>, cast: Type | null) {
         this.left = move(left);
         this.operator = operator;
         this.right = move(right);
         this.cast = cast;
-        this.exact = false;
-        this.position = false;
         this.pointerIdentity = false;
         this.floating = false;
         this.text = false;
@@ -198,15 +194,13 @@ export class Cast {
     readonly type: Type;
     readonly symbol: string;
     value: Operand;
-    readonly exact: boolean;
     readonly truncating: boolean;
     via: string;
 
-    constructor(type: Type, symbol: string, value: owned<Operand>, exact: boolean, truncating: boolean) {
+    constructor(type: Type, symbol: string, value: owned<Operand>, truncating: boolean) {
         this.type = type;
         this.symbol = symbol;
         this.value = move(value);
-        this.exact = exact;
         this.truncating = truncating;
         this.via = "";
     }

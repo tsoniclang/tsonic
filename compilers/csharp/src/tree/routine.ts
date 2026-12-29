@@ -61,6 +61,7 @@ export class LoopScope {
 }
 
 export class Routine {
+    executor: string;
     readyPairs: Map<uint32, uint32>;
     inlineBody: boolean;
     consumesEnvironment: boolean;
@@ -246,6 +247,7 @@ export class Routine {
         this.symbol = null;
         this.element = null;
         this.elementBinding = false;
+        this.executor = "";
         this.method = method;
         this.result = result;
         this.outcome = null;

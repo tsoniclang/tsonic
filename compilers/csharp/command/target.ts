@@ -1,7 +1,3 @@
-import type { FailurePlan } from "@program/targets/selection/failure";
-import { Reports } from "../src/selection/runtime/reports";
-import type { BrokerPlan } from "@program/targets/selection/wait";
-import { BrokerEntries } from "../src/selection/runtime/executor";
 import { internalCode } from "../src/selection/diagnostic";
 import { rawDigest, type RawSources } from "./raw";
 import { manifestText } from "./manifest";
@@ -71,15 +67,6 @@ export class CSharp implements Target {
             return;
         }
         let options = createOptions();
-        const failure: borrow<FailurePlan | null> = plan.failure;
-        if (failure !== null) {
-            options.reports = new Reports(program, failure);
-        }
-        const broker: borrow<BrokerPlan | null> = plan.broker;
-        if (broker !== null) {
-            options.broker = new BrokerEntries(broker);
-        }
-        options.events = plan.events;
         options.nativeSources = this.references.sources.active;
         options.test = plan.test;
         options.sourceRoot = relative(join(plan.output, "generated"), plan.folder).replaceAll("\\", "/") + "/";

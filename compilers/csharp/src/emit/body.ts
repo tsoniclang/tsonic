@@ -267,10 +267,11 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
     const rows: borrow<Body> = frame.plan.code.body;
     const row: OperationRow = rows.row(id);
     const operation: borrow<Operation> = row.operation;
-    if (is<Call>(operation) && routine.outcome === null) {
-        maker(frame.plan, id, operation, routine);
+    const target = is<Call>(operation) ? frame.plan.shapes.selected.index.target(routine.method, id, operation) : null;
+    if (target !== null && routine.outcome === null) {
+        maker(frame.plan, id, target, routine);
     }
-    if (is<Call>(operation) && is<SlotTarget>(operation.target)) {
+    if (is<Call>(operation) && is<SlotTarget>(target)) {
         const receiver = rows.taken(rows.at(operation.inputs, 0));
         // All inputs have already been evaluated. The closed program has
         // no possible receiver and thus no callable signature to invent.
@@ -325,8 +326,8 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
     }
     let result = is<Bound>(operation)
         ? bound(frame.plan.shapes, rows, operation)
-        : is<Call>(operation)
-          ? call(frame.plan.shapes, rows, operation, routine, frame.plan.choices)
+        : is<Call>(operation) && target !== null
+          ? call(frame.plan.shapes, rows, operation, target, routine, frame.plan.choices)
           : is<Join>(operation)
             ? joinText(frame.plan.shapes, rows, operation, frame.plan.prefixes.skipFirst.has(id.position))
             : transfer(frame.plan.shapes, frame.plan.code, id, operation, frame.plan.placement.copies);

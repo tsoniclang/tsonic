@@ -10,7 +10,7 @@ import type { Program } from "@program/rows/program";
 import { siteOf, type Refusal } from "@program/targets/refusal";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
-import { type Expression, Invoke, TextCall, View } from "../../tree/expression.js";
+import { type Expression, Invoke, View } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { Dispatch, type Tree } from "../../tree/tree.js";
 import { parameter } from "../slots/variable.js";
@@ -62,8 +62,6 @@ export function dispatch(
             if (is<Invoke>(value) && !value.direct) {
                 targetType = value.method;
                 slot = value.slot;
-            } else if (is<TextCall>(value) && value.callback !== null) {
-                targetType = value.callback;
             } else {
                 continue;
             }

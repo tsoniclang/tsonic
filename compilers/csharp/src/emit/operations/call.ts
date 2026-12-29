@@ -13,14 +13,13 @@ import { listCall } from "./list.js";
 import { storage } from "../../layout/shape.js";
 import { Id } from "@base/identity/id";
 import type { Body } from "@core/bodies/body";
-import { builtErrorText } from "@types/builtins/operations";
 import type { Routine } from "../../tree/routine.js";
 import { valueCall } from "./closure.js";
 import { type Constant, ScalarConstant } from "@core/storage/constant";
 import type { Slot } from "@core/storage/slot";
 import type { CallSignature } from "@core/storage/signature";
 import type { Alternatives } from "../../layout/view.js";
-import { SlotTarget, ValueTarget, BuiltInTarget, type Call } from "@core/operations/call";
+import { SlotTarget, ValueTarget, type Target, type Call } from "@core/operations/call";
 import type { InstanceKey, ExternalKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import { mode } from "../slots/variable.js";
@@ -32,11 +31,11 @@ export function call(
     shapes: Shapes,
     rows: Body,
     operation: Call,
+    target: Target,
     routine: Routine,
     choices: Alternatives,
 ): Assign | null {
     const program: borrow<Program> = shapes.program;
-    const target = operation.target;
     if (is<MachineTarget>(target)) {
         if (!validMachineShape(target, program.types.carrier(target.type), operation.inputs.count)) {
             return null;
@@ -57,9 +56,6 @@ export function call(
     }
     if (is<ValueTarget>(target)) {
         return valueCall(shapes, rows, operation, target, choices);
-    }
-    if (is<BuiltInTarget>(target)) {
-        return target.operation.same(builtErrorText) ? readError(shapes, rows, operation) : null;
     }
     if (is<SlotTarget>(target)) {
         const receiver = rows.taken(rows.at(operation.inputs, 0));
@@ -158,19 +154,4 @@ function exchange(shapes: Shapes, rows: Body, call: Call, routine: Routine): Ass
     let assign = new Assign(result.position, move(value));
     assign.install = managed;
     return move(assign);
-}
-
-function readError(shapes: Shapes, rows: Body, operation: Call): Assign | null {
-    const result = operation.result;
-    if (result === null || operation.inputs.count !== 1) {
-        return null;
-    }
-    let value = whole(shapes, rows.taken(rows.at(operation.inputs, 0)));
-    if (!is<Reference>(value)) {
-        return null;
-    }
-    let call = new TextCall("Read");
-    call.owner = "global::Tsonic.Runtime.ErrorValue";
-    call.arguments.add(move(value));
-    return new Assign(result.position, move(call));
 }

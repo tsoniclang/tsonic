@@ -1,18 +1,19 @@
 // Part 11 §3. Representation is selected by storage, independently of each action.
 import {
     type ListAction,
-    Len,
-    Push,
-    Insert,
-    Append,
-    AppendOwned,
-    Pop,
-    Remove,
-    Swap,
-    Clear,
-    Reserve,
+    Resize,
+    listLen,
+    listPush,
+    listInsert,
+    listAppend,
+    listAppendOwned,
+    listPop,
+    listRemove,
+    listSwap,
+    listClear,
+    listReserve,
     type SliceAction,
-    Part,
+    slicePart,
 } from "@core/operations/machine";
 import type { InstanceId } from "@core/storage/key";
 
@@ -86,10 +87,10 @@ function append(layout: Indexed, args: string[], owned: boolean): string {
 export function listAction(row: ListAction, layout: Indexed, args: string[], site: string): string {
     const target = args[0];
     const action = row.action;
-    if (is<Len>(action)) {
+    if (listLen.same(action)) {
         return layout.count(target);
     }
-    if (is<Swap>(action)) {
+    if (listSwap.same(action)) {
         const tail = args[1] + ", " + args[2] + ", " + site + ")";
         if (layout.clrList) {
             return runtime + "ListOps.Exchange(" + target + ", " + tail;
@@ -102,40 +103,43 @@ export function listAction(row: ListAction, layout: Indexed, args: string[], sit
     if (layout.array || layout.fixed || layout.span) {
         throw new Error("Expected growable storage");
     }
-    if (is<Clear>(action)) {
+    if (listClear.same(action)) {
         return target + ".Clear()";
     }
-    if (is<Push>(action)) {
+    if (listPush.same(action)) {
         return target + ".Add(" + args[1] + ")";
     }
-    if (is<Insert>(action)) {
+    if (listInsert.same(action)) {
         const index = layout.clrList ? "(int)" + args[1] : args[1];
         return target + ".Insert(" + index + ", " + args[2] + ")";
     }
-    if (is<Append>(action) || is<AppendOwned>(action)) {
-        return append(layout, args, is<AppendOwned>(action));
+    if (listAppend.same(action) || listAppendOwned.same(action)) {
+        return append(layout, args, listAppendOwned.same(action));
     }
-    if (is<Pop>(action)) {
+    if (listPop.same(action)) {
         return pop(layout, target);
     }
-    if (is<Remove>(action)) {
+    if (listRemove.same(action)) {
         const tail = args[1] + ", " + site + ")";
         if (layout.clrList) {
             return runtime + "ListOps.Remove(" + target + ", " + tail;
         }
         return target + ".Remove(" + tail;
     }
-    if (is<Reserve>(action)) {
+    if (listReserve.same(action)) {
         const count = runtime + "Capacity.Length((ulong)" + layout.count(target) + " + " + args[1] + ")";
         if (layout.clrList) {
             return target + ".EnsureCapacity(" + count + ")";
         }
         return target + ".Reserve((uint)" + count + ")";
     }
-    if (!layout.clrList) {
-        return target + ".ResizeFrom(" + args[1] + ", " + args[2] + ", " + layout.duplicate(row.clone) + ")";
+    if (!is<Resize>(action)) {
+        throw new Error("Missing list action");
     }
-    if (row.clone !== null) {
+    if (!layout.clrList) {
+        return target + ".ResizeFrom(" + args[1] + ", " + args[2] + ", " + layout.duplicate(action.clone) + ")";
+    }
+    if (action.clone !== null) {
         throw new Error("Selected clone requires a policy list");
     }
     return runtime + "ListOps.Resize(" + target + ", " + args[1] + ", " + args[2] + ")";
@@ -154,7 +158,7 @@ export function sliceAction(row: SliceAction, layout: Indexed, args: string[], s
         }
     }
     if (layout.fixed) {
-        source += is<Part>(row.action) ? ".ReadPart()" : ".Part()";
+        source += slicePart.same(row.action) ? ".ReadPart()" : ".Part()";
     }
     if (args.count === 1) {
         return source + ".Part()";

@@ -1,5 +1,5 @@
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
-import { ListAction, Len } from "@core/operations/machine";
+import { ListAction, listLen } from "@core/operations/machine";
 import {
     Aggregate,
     Binary,
@@ -506,7 +506,7 @@ function readOnly(row: Routine, item: Statement, slot: uint32): boolean {
     const value: borrow<Expression> = item.value;
     if (is<CollectionCall>(value)) {
         const op = value.indexed;
-        const count = op === null ? value.method === "Count" : is<ListAction>(op) && is<Len>(op.action);
+        const count = op === null ? value.method === "Count" : is<ListAction>(op) && listLen.same(op.action);
         return value.slot !== null && value.slot === slot && count && target.type.scalar;
     }
     if (!is<Reference>(value) || value.constant || value.address || value.take || value.lend) {

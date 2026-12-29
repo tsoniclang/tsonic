@@ -1,11 +1,11 @@
 import { assemblyInstance } from "./platform.js";
 import { kindStaticValue, kindUInt32 } from "@types/domains/domains";
 import type { ClassLayout, Field } from "@core/storage/layout";
-import type { Run } from "@core/storage/run";
+import type { Run, ProgramPool } from "@core/storage/run";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 
-export function fieldRun(program: Program, type: TypeId): Run<Field> {
+export function fieldRun(program: Program, type: TypeId): Run<Field, ProgramPool> {
     const fields = program.fieldsOf(type);
     if (fields === null) {
         throw new Error("A type without fields");

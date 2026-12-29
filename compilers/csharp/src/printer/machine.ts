@@ -4,29 +4,30 @@ import {
     type MachineTarget,
     validMachineShape,
     Storage,
-    Allocate,
-    Capacity,
-    Put,
-    Read,
-    Edit,
-    Take,
-    End,
-    Transfer,
-    Slide,
+    storageAllocate,
+    storageCapacity,
+    storagePut,
+    storageRead,
+    storageEdit,
+    storageTake,
+    storageEnd,
+    storageTransfer,
+    storageSlide,
     Interior,
-    Enclose,
-    Open,
+    interiorEnclose,
+    interiorOpen,
     Atomic,
     ListAction,
     SliceAction,
     ScalarUnit,
-    CharCode,
-    Code8,
-    Code16,
+    scalarCharCode,
+    scalarCode8,
+    scalarCode16,
     ErrorAction,
-    NativeError,
+    errorNativeError,
+    errorMessage,
 } from "@core/operations/machine";
-import { type Carrier, Block, UnsafeCell } from "@types/rows/carrier";
+import { type Carrier, carrierBlock, carrierUnsafeCell } from "@types/rows/carrier";
 import type { TypeId } from "@types/rows/type-rows";
 import { carrierType, type Element } from "../layout/carrier.js";
 import { wordCall } from "./word.js";
@@ -69,16 +70,16 @@ export class MachineSite {
 function storage(row: Storage, site: MachineSite, args: string[]): string {
     const action = row.action;
     const block = args[0];
-    if (is<Allocate>(action)) {
+    if (storageAllocate.same(action)) {
         return "new " + site.owner() + "(" + block + ", " + (site.instrument ? "true" : "false") + ")";
     }
-    if (is<Capacity>(action)) {
+    if (storageCapacity.same(action)) {
         return block + ".Count()";
     }
-    if (is<Put>(action)) {
+    if (storagePut.same(action)) {
         return block + ".Put(" + args[1] + ", " + args[2] + ")";
     }
-    if (is<Read>(action) || is<Edit>(action)) {
+    if (storageRead.same(action) || storageEdit.same(action)) {
         if (site.kept) {
             return (
                 runtime +
@@ -95,26 +96,26 @@ function storage(row: Storage, site: MachineSite, args: string[]): string {
         }
         return "ref " + block + ".Element(" + args[1] + ")";
     }
-    if (is<End>(action) && !site.end.isEmpty) {
+    if (storageEnd.same(action) && !site.end.isEmpty) {
         return block + ".End(" + args[1] + ", " + site.end + ")";
     }
-    if (is<Take>(action) || is<End>(action)) {
+    if (storageTake.same(action) || storageEnd.same(action)) {
         return block + ".Take(" + args[1] + ")";
     }
-    if (is<Transfer>(action)) {
+    if (storageTransfer.same(action)) {
         return block + ".Transfer(" + args[1] + ", " + args[2] + ", " + args[3] + ", " + args[4] + ")";
     }
-    if (is<Slide>(action)) {
+    if (storageSlide.same(action)) {
         return block + ".Slide(" + args[1] + ", " + args[2] + ", " + args[3] + ")";
     }
     return block + ".Free()";
 }
 
 function interior(row: Interior, site: MachineSite, value: string): string {
-    if (is<Enclose>(row.action)) {
+    if (interiorEnclose.same(row.action)) {
         return "new " + site.owner() + "(" + value + ")";
     }
-    if (is<Open>(row.action)) {
+    if (interiorOpen.same(row.action)) {
         return runtime + "Place.Exchange(ref " + value + ".Value, default!)";
     }
     if (site.kept) {
@@ -139,10 +140,10 @@ export function carrierEnd(site: MachineSite, receiver: string): string {
     if (carrier === null) {
         throw new Error("Expected a closed carrier end");
     }
-    if (is<Block>(carrier.kind)) {
+    if (carrierBlock.same(carrier.kind)) {
         return site.instrument ? receiver + ".Free()" : "";
     }
-    if (!is<UnsafeCell>(carrier.kind) || site.end.isEmpty) {
+    if (!carrierUnsafeCell.same(carrier.kind) || site.end.isEmpty) {
         return "";
     }
     return receiver + ".Retire(" + site.end + ")";
@@ -151,7 +152,10 @@ export function carrierEnd(site: MachineSite, receiver: string): string {
 export function unitCall(target: MachineTarget, value: string, site: string): string {
     const row = target.operation;
     if (is<ErrorAction>(row)) {
-        if (is<NativeError>(row.action)) {
+        if (errorMessage.same(row.action)) {
+            return runtime + "ErrorValue.Read(" + value + ")";
+        }
+        if (errorNativeError.same(row.action)) {
             return runtime + "ErrorValue.Import(" + value + ", " + site + ")";
         }
         return runtime + "ErrorValue.Create(" + value + ")";
@@ -159,10 +163,10 @@ export function unitCall(target: MachineTarget, value: string, site: string): st
     if (!is<ScalarUnit>(row)) {
         throw new Error("Expected a scalar or error operation");
     }
-    if (is<CharCode>(row.action)) {
+    if (scalarCharCode.same(row.action)) {
         return value;
     }
-    const method = is<Code8>(row.action) ? "Code8" : is<Code16>(row.action) ? "Code16" : "FromCode";
+    const method = scalarCode8.same(row.action) ? "Code8" : scalarCode16.same(row.action) ? "Code16" : "FromCode";
     return runtime + "Scalar." + method + "(" + value + ", " + site + ")";
 }
 
@@ -191,7 +195,7 @@ export function machineCall(target: MachineTarget, site: MachineSite, args: stri
         return unitCall(target, args[0], at);
     }
     const old = runtime + "Place.Exchange(ref " + args[0] + ", " + args[1] + ")";
-    const view = target.view;
+    const view = row.view;
     if (view === null || view.same(target.type)) {
         return old;
     }

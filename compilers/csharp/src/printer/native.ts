@@ -430,6 +430,10 @@ export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): v
     }
     let signature: string[] = [];
     let inputs: string[] = [];
+    if (!row.executor.isEmpty) {
+        signature.add(row.executor + " __executor");
+        inputs.add("__executor");
+    }
     let cleanup: string[] = [];
     let before: string[] = [];
     if (!row.impossible) {

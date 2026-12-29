@@ -22,7 +22,6 @@ import {
     opComplement,
 } from "@syntax/tokens/operators";
 import { convertTruncateOrFault, floating } from "@types/domains/domains";
-import { modeChecked } from "@types/domains/operators";
 import { plainType } from "../../layout/shape.js";
 import { Binary, Cast, Literal, NumericCall, type Operand } from "../../tree/expression.js";
 import { NumericMethod } from "../../tree/operator.js";
@@ -62,24 +61,23 @@ function arithmetic(row: Arithmetic): string | null {
 
 function numericMethod(row: Arithmetic): NumericMethod | null {
     const op = row.operator;
-    const exact = row.policy.same(modeChecked);
     if (op.same(opPower)) {
-        return new NumericMethod(floating(row.domain) ? "Pow" : "Power", exact);
+        return new NumericMethod(floating(row.domain) ? "Pow" : "Power");
     }
     if (op.same(opDivide)) {
-        return new NumericMethod("Divide", exact);
+        return new NumericMethod("Divide");
     }
     if (op.same(opRemainder)) {
-        return new NumericMethod("Remainder", false);
+        return new NumericMethod("Remainder");
     }
     if (op.same(opShiftLeft)) {
-        return new NumericMethod("Left", exact);
+        return new NumericMethod("Left");
     }
     if (op.same(opShiftRight)) {
-        return new NumericMethod("Right", false);
+        return new NumericMethod("Right");
     }
     if (op.same(opShiftRightUnsigned)) {
-        return new NumericMethod("Right", true);
+        return new NumericMethod("RightLogical");
     }
     return null;
 }
@@ -127,9 +125,7 @@ export function binaryNumber(shapes: Shapes, rows: Body, row: Arithmetic): Assig
     const direct = ordinaryDivision(row, right);
     const op = direct ? (row.operator.same(opDivide) ? "/" : "%") : arithmetic(row);
     if (op !== null) {
-        let value = new Binary(move(left), op, move(right), type);
-        value.exact = !direct && row.policy.same(modeChecked);
-        return new Assign(row.result.position, move(value));
+        return new Assign(row.result.position, new Binary(move(left), op, move(right), type));
     }
     const method = numericMethod(row);
     if (method === null) {
@@ -150,7 +146,7 @@ export function unaryNumber(shapes: Shapes, rows: Body, row: Unary): Assign | nu
         return null;
     }
     const symbol = op.same(opPositive) ? "+" : op.same(opNegate) ? "-" : "~";
-    return new Assign(row.result.position, new Cast(type, symbol, move(value), row.policy.same(modeChecked), false));
+    return new Assign(row.result.position, new Cast(type, symbol, move(value), false));
 }
 
 export function conversion(shapes: Shapes, rows: Body, row: Convert): Assign | null {
@@ -161,8 +157,7 @@ export function conversion(shapes: Shapes, rows: Body, row: Convert): Assign | n
         return null;
     }
     const truncate = row.rule.same(convertTruncateOrFault);
-    const exact = truncate || row.policy.same(modeChecked);
-    let cast = new Cast(type, "", move(value), exact, truncate);
+    let cast = new Cast(type, "", move(value), truncate);
     if (
         (type.small() || type.keyword === "float" || type.keyword === "double") &&
         (row.from.same(domainInt128) || row.from.same(domainUInt128))

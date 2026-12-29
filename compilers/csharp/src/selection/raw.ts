@@ -1,3 +1,4 @@
+import { rolePointer } from "@source/facts";
 // LLD 6 §21. Only the exact scalar or pointer declared by the native
 // method can cross this boundary. The exposed address has no CLR pointer type.
 import type { Program } from "@program/rows/program";
@@ -34,7 +35,7 @@ function part(program: Program, layout: mut<Layout>, id: TypeId, form: string): 
         return null;
     }
     const head = program.classLayout(id);
-    if (head === null || (head.form.runtime ?? "") !== "pointer.Pointer") {
+    if (head === null || !rolePointer.same(head.form.runtime)) {
         return null;
     }
     const scalar = transport(program, program.types.argument(id, 0));

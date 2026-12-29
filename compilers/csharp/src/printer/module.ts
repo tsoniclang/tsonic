@@ -1,3 +1,4 @@
+import { withCaller } from "./runtime/executor.js";
 import { callbacks } from "./callback.js";
 import { activation } from "./runtime/async.js";
 import { quoted } from "./words.js";
@@ -22,6 +23,9 @@ function forwarded(symbols: Symbols, row: Routine, id: uint32): string {
 // Only an escaping result needs a task and an observation right.
 function wrapper(symbols: Symbols, lines: mut<string[]>, row: Routine, result: Type, signature: string): void {
     let args: string[] = [];
+    if (!row.executor.isEmpty) {
+        args.add("__executor");
+    }
     for (const id of row.inputs) {
         args.add(forwarded(symbols, row, id));
     }
@@ -42,6 +46,9 @@ function wrapper(symbols: Symbols, lines: mut<string[]>, row: Routine, result: T
 function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     let args: string[] = [];
     let inputs = new Set<uint32>();
+    if (!row.executor.isEmpty) {
+        args.add(row.executor + " __executor");
+    }
     if (row.captures.count !== 0) {
         environment(lines, row);
         args.add(row.stackEnvironment ? `E${row.method} context` : symbols.support("Binding") + " context");
@@ -341,7 +348,11 @@ function helpers(symbols: Symbols, parts: mut<Part[]>, initial: uint32, tree: Tr
 }
 
 function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch): void {
-    let parameters: string[] = ["global::Tsonic.Runtime.Binding target"];
+    let parameters: string[] = [];
+    if (!row.executor.isEmpty) {
+        parameters.add(row.executor + " __executor");
+    }
+    parameters.add("global::Tsonic.Runtime.Binding target");
     let native: string[] = [];
     let args: string[] = [];
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
@@ -369,7 +380,8 @@ function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch): void {
         lines.add("        {");
     }
     for (const id of row.adapters) {
-        const call = `N${id}(${native.join(", ")});`;
+        const passed = withCaller(symbols.executor.adapters.has(id), native.join(", "));
+        const call = `N${id}(${passed});`;
         const action = output === "void" ? call + " return;" : "return " + call;
         lines.add(
             single
@@ -398,7 +410,8 @@ function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch): void {
         if (prefix !== "" && args.count !== 0) {
             prefix += ", ";
         }
-        const call = `M0.${symbols.method(method)}(${prefix}${args.join(", ")});`;
+        const passed = withCaller(symbols.executor.methods.has(method), prefix + args.join(", "));
+        const call = `M0.${symbols.method(method)}(${passed});`;
         const action = output === "void" ? call + " return;" : "return " + call;
         lines.add(single ? `        ${action}` : `            case ${armIndex}U: ${action}`);
     }

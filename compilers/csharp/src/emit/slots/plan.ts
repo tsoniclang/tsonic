@@ -1,3 +1,4 @@
+import type { DemandIndex } from "@program/rows/demand";
 import type { PlaceId } from "@core/storage/place";
 import { base, whole } from "@program/reads/slot-access";
 import { wholeSlot } from "@core/bodies/fillers";
@@ -56,7 +57,7 @@ export class Plan {
         this.nesting = nesting(code, late);
         this.choices = choices;
         this.outline = new Outline(code.body);
-        this.placement = new Placement(code, this.nesting, routine, this.outline);
+        this.placement = new Placement(code, this.nesting, routine, this.outline, layout.shapes.selected.index);
         this.program = program;
         this.code = code;
         this.prefixes = new Prefixes(code, this.shapes, this.nesting, routine);
@@ -145,7 +146,7 @@ class Placement {
     homes: Map<uint32, uint32>;
     stores: Set<uint32>;
 
-    constructor(code: Verified, nesting: Nesting, row: mut<Routine>, outline: Outline) {
+    constructor(code: Verified, nesting: Nesting, row: mut<Routine>, outline: Outline, index: DemandIndex) {
         this.owners = new Map<uint32, uint32>();
         this.copies = new Map<uint32, PlaceId>();
         this.inside = new Set<uint32>();
@@ -154,7 +155,7 @@ class Placement {
         this.stores = new Set<uint32>();
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const op = code.body.row(id).operation;
-            if (is<Call>(op) && is<Id<InstanceKey>>(op.target) && row.outcome === null) {
+            if (is<Call>(op) && is<Id<InstanceKey>>(index.target(row.method, id, op)) && row.outcome === null) {
                 this.grants(code, nesting, id, row);
             }
             if (is<Compare | Not>(op)) {

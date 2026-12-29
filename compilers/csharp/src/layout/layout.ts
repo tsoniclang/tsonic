@@ -1,3 +1,4 @@
+import { rolePointer } from "@source/facts";
 import { type Shapes, separate } from "./size.js";
 import { kindNever, kindCallable, kindInterface } from "@types/domains/domains";
 import type { TypeRow } from "@types/rows/type-rows";
@@ -172,7 +173,7 @@ export class Layout {
             return null;
         }
         const row: borrow<ClassLayout | null> = program.classLayout(type);
-        if (row !== null && (row.form.runtime ?? "") === "pointer.Pointer") {
+        if (row !== null && rolePointer.same(row.form.runtime)) {
             this.rawAddress = true;
         }
         const width = inlineCount(program, type);

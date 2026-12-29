@@ -1,3 +1,4 @@
+import { roleTaskSuspend, roleTaskUncaught, roleFailureHost, roleFailureClaim } from "@source/facts";
 import { requireMachine } from "../selection/machine.js";
 import type { Transport } from "../tree/binding.js";
 import {
@@ -38,8 +39,6 @@ export class Runtime {
     bounded: boolean;
     boundary: boolean;
     tasks: boolean;
-    endpoints: boolean;
-    alarms: boolean;
     sequences: boolean;
     pending: boolean;
     records: boolean;
@@ -73,8 +72,6 @@ export class Runtime {
         this.bounded = false;
         this.boundary = false;
         this.tasks = false;
-        this.endpoints = false;
-        this.alarms = false;
         this.sequences = false;
         this.pending = false;
         this.records = false;
@@ -202,9 +199,6 @@ export class Runtime {
             if (value.pointerIdentity) {
                 this.pointerIdentity = true;
             }
-            if (value.exact) {
-                this.numbers = true;
-            }
             this.operand(value.left);
             this.operand(value.right);
         }
@@ -212,7 +206,7 @@ export class Runtime {
             if (value.via === "global::System.Int128" || value.via === "global::System.UInt128") {
                 this.small = true;
             }
-            if (value.exact) {
+            if (value.truncating) {
                 this.numbers = true;
             }
             this.operand(value.value);
@@ -317,24 +311,12 @@ export class Runtime {
                     this.boundary = true;
                 }
             }
-            if (row.access === "runtime") {
-                if (row.name.startsWith("io.")) {
-                    this.endpoints = true;
-                    this.managed = true;
-                    this.addresses = true;
-                }
-                if (row.name.startsWith("loop.") || row.name.startsWith("task.") || row.name === "timer.start") {
+            if (row.role !== null) {
+                if (roleTaskSuspend.same(row.role) || roleTaskUncaught.same(row.role)) {
                     this.tasks = true;
                 }
-                if (row.name === "timer.start") {
-                    this.alarms = true;
-                }
-                if (row.name === "task.spawn") {
-                    this.imports = true;
-                }
-                if (row.name === "task.spawn" || row.name.startsWith("thread.")) {
-                    this.tasks = true;
-                    this.workers = true;
+                if (roleFailureHost.same(row.role) || roleFailureClaim.same(row.role)) {
+                    this.message = true;
                 }
             } else if (row.result.type.runner !== "" && row.result.type.item === "") {
                 this.imports = true;

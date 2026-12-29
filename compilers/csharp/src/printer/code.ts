@@ -149,6 +149,9 @@ export function projection(symbols: Symbols, base: string, value: Reference): st
 
 export function invocation(symbols: Symbols, value: Invoke, entry: string): string {
     let args: string[] = [];
+    if (symbols.executor.passes(value)) {
+        args.add("__executor");
+    }
     const callee: borrow<Operand | null> = value.callee;
     if (callee !== null) {
         args.add(operand(symbols, callee));
@@ -287,7 +290,7 @@ export function expression(symbols: Symbols, value: Expression, site: string): s
         return "!" + operand(symbols, value.value);
     }
     if (is<Binary>(value)) {
-        return binaryExpression(symbols, value, site);
+        return binaryExpression(symbols, value);
     }
     if (is<Invoke>(value)) {
         return invocation(symbols, value, "F");
@@ -298,7 +301,6 @@ export function expression(symbols: Symbols, value: Expression, site: string): s
 function numericCall(symbols: Symbols, call: NumericCall, site: string): string {
     const name = call.method.name;
     const args = operand(symbols, call.left) + ", " + operand(symbols, call.right);
-    const mode = call.method.exact ? "true" : "false";
     if (name === "Pow") {
         if (call.type.small()) {
             const wide = `(double)(${operand(symbols, call.left)}), (double)(${operand(symbols, call.right)})`;
@@ -309,9 +311,16 @@ function numericCall(symbols: Symbols, call: NumericCall, site: string): string 
     }
     if (name === "Divide" || name === "Remainder") {
         const remainder = name === "Remainder" ? "true" : "false";
-        return `${symbols.support("Number")}.Divide(${args}, ${mode}, ${remainder}, ${site})`;
+        return `${symbols.support("Number")}.Divide(${args}, ${remainder}, ${site})`;
     }
-    return `${symbols.support("Number")}.${name}(${args}, ${mode}, ${site})`;
+    if (name === "Right" || name === "RightLogical") {
+        const logical = name === "RightLogical" ? "true" : "false";
+        return `${symbols.support("Number")}.Right(${args}, ${logical}, ${site})`;
+    }
+    if (name === "Power") {
+        return `${symbols.support("Number")}.Power(${args})`;
+    }
+    return `${symbols.support("Number")}.Left(${args}, ${site})`;
 }
 
 function rounded(symbols: Symbols, type: Type, input: string): string {
@@ -405,7 +414,7 @@ function castExpression(symbols: Symbols, value: Cast): string {
         const method = name === "float" ? "ToSingle" : "ToDouble";
         return `${symbols.support("SmallFloat")}.${method}(${source})`;
     }
-    let input = value.exact ? symbols.support("Number") + ".Read(" + source + ")" : source;
+    let input = value.truncating ? symbols.support("Number") + ".Read(" + source + ")" : source;
     if (value.symbol === "-" && name === "ulong") {
         input = "0UL - " + input;
     } else if (value.symbol === "-" && name === "global::System.UInt128") {
@@ -413,11 +422,11 @@ function castExpression(symbols: Symbols, value: Cast): string {
     } else {
         input = value.symbol + input;
     }
-    const mode = value.exact ? "checked" : "unchecked";
+    const mode = value.truncating ? "checked" : "unchecked";
     return `${mode}((${name})(${input}))`;
 }
 
-function binaryExpression(symbols: Symbols, value: Binary, site: string): string {
+function binaryExpression(symbols: Symbols, value: Binary): string {
     const first = operand(symbols, value.left);
     const a: borrow<Operand> = value.left;
     const b: borrow<Operand> = value.right;
@@ -438,11 +447,8 @@ function binaryExpression(symbols: Symbols, value: Binary, site: string): string
         const negate = value.operator === "==" ? "!" : "";
         return `${negate}double.IsNaN((double)(${first}))`;
     }
-    if (value.text || value.position) {
-        let other = operand(symbols, value.right);
-        if (value.position) {
-            other += ", " + site;
-        }
+    if (value.text) {
+        const other = operand(symbols, value.right);
         if (value.operator === "==") {
             return `${symbols.support("Text")}.Equal(${first}, ${other})`;
         }
@@ -455,8 +461,7 @@ function binaryExpression(symbols: Symbols, value: Binary, site: string): string
         const prefix = value.operator === "same" ? "" : "!";
         return `${prefix}${first}.Same(${operand(symbols, value.right)})`;
     }
-    const left = value.exact ? symbols.support("Number") + ".Read(" + first + ")" : first;
-    const inner = `(${left} ${value.operator} ${operand(symbols, value.right)})`;
+    const inner = `(${first} ${value.operator} ${operand(symbols, value.right)})`;
     const cast = value.cast;
     if (cast !== null && cast.small()) {
         return rounded(
@@ -465,8 +470,7 @@ function binaryExpression(symbols: Symbols, value: Binary, site: string): string
             `(double)(${first}) ${value.operator} (double)(${operand(symbols, value.right)})`,
         );
     }
-    const mode = value.exact ? "checked" : "unchecked";
-    return cast === null ? inner : `${mode}((${cast.keyword})${inner})`;
+    return cast === null ? inner : `unchecked((${cast.keyword})${inner})`;
 }
 
 function environment(symbols: Symbols, value: Environment): string {

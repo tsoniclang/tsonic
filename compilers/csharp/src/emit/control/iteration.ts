@@ -1,10 +1,11 @@
-import type { Call } from "@core/operations/call";
-import { frameBody } from "@program/targets/control/frames";
+import { bodyOfTarget, type Target } from "@core/operations/call";
+import type { InstanceKey } from "@core/storage/key";
+import { Id } from "@base/identity/id";
 import type { Tree } from "../../tree/tree.js";
 import type { Plan } from "../slots/plan.js";
 import { Binary, Cast, Literal, Negated, Reference, type Expression } from "../../tree/expression.js";
 import type { OperationId } from "@core/operations/operation";
-import { Advance, Element, Entry, Loop, Produce, Scalar } from "@core/operations/control";
+import { Advance, Element, Loop, Produce, Scalar } from "@core/operations/control";
 import type { Routine, Block } from "../../tree/routine.js";
 import {
     Assign,
@@ -27,15 +28,17 @@ import {
 
 // The traversal answer identifies the outer loop. A forwarded child
 // instead receives the running consumer from its enclosing iterator.
-export function maker(plan: Plan, id: OperationId, call: Call, row: mut<Routine>): void {
+export function maker(plan: Plan, id: OperationId, target: Target, row: mut<Routine>): void {
     const loop = plan.frames.traversal(row.method, id, false);
     if (loop === null) {
         return;
     }
-    const body = frameBody(plan.program, plan.shapes.selected.bodies, call);
-    if (body === null) {
+    const origin = bodyOfTarget(target);
+    if (origin === null) {
         throw new Error("Missing traversal maker");
     }
+    const bodies = plan.shapes.selected.bodies;
+    const body = is<Id<InstanceKey>>(origin) ? bodies.instance(origin) : bodies.closure(origin);
     const operation = plan.code.body.row(loop).operation;
     const request = plan.code.request(loop);
     if (request === null || !is<Loop>(operation) || operation.step.count !== 0) {
@@ -86,9 +89,9 @@ export function begin(plan: Plan, loop: OperationId, routine: mut<Routine>): voi
 }
 
 // A producer instead transfers its cursor to the pending request in suspend.
-export function scan(source: uint32, item: Element | Entry | Scalar, routine: mut<Routine>): void {
+export function scan(source: uint32, item: Element | Scalar, routine: mut<Routine>): void {
     const result = is<Scalar>(item) ? item.value : item.at;
-    const method = is<Scalar>(item) ? "TryNextScalar" : is<Entry>(item) ? "TryNextLive" : null;
+    const method = is<Scalar>(item) ? "TryNextScalar" : null;
     routine.add(new Scan(source, result.position, method));
     routine.conditional(new IfEnded(result.position, null, false));
 }
@@ -109,8 +112,6 @@ function scalar(row: Routine, bound: Set<uint32>, value: Expression): boolean {
     if (is<Binary>(value)) {
         return (
             !value.text &&
-            !value.position &&
-            !value.exact &&
             value.operator !== "/" &&
             value.operator !== "%" &&
             scalar(row, bound, value.left) &&
@@ -118,7 +119,7 @@ function scalar(row: Routine, bound: Set<uint32>, value: Expression): boolean {
         );
     }
     if (is<Cast>(value)) {
-        return !value.exact && value.type.scalar && scalar(row, bound, value.value);
+        return !value.truncating && value.type.scalar && scalar(row, bound, value.value);
     }
     return is<Negated>(value) && scalar(row, bound, value.value);
 }

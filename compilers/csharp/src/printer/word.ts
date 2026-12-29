@@ -1,22 +1,17 @@
 // LLD 11 §2. The caller supplies the writable place and ordered actuals.
-import { type Atomic, Init, Load, Store, Exchange, CompareExchange, validWord } from "@core/operations/machine";
-import { sequential } from "@types/builtins/orders";
+import {
+    type Atomic,
+    Init,
+    Load,
+    Store,
+    Exchange,
+    CompareExchange,
+    successOrder,
+    validWord,
+} from "@core/operations/machine";
+import { sequential, MemoryOrder } from "@types/builtins/orders";
 import { kindBoolean } from "@types/domains/domains";
 import type { Element } from "../layout/carrier.js";
-
-function synchronized(row: Atomic, args: string[]): string {
-    const receiver = args[0];
-    if (is<Load>(row.action)) {
-        return receiver + ".Load()";
-    }
-    if (is<Store>(row.action)) {
-        return receiver + ".Store(" + args[1] + ")";
-    }
-    if (is<Exchange>(row.action)) {
-        return receiver + ".Exchange(" + args[1] + ")";
-    }
-    return receiver + ".CompareExchange(" + args[1] + ", " + args[2] + ", static (a, b) => a.Same(b))";
-}
 
 function bits(element: Element, value: string): string {
     if (element.kind.same(kindBoolean)) {
@@ -26,8 +21,12 @@ function bits(element: Element, value: string): string {
 }
 
 function instruction(row: Atomic, element: Element, args: string[]): string {
-    const order = row.order;
-    if (order === null) {
+    const action = row.action;
+    if (is<Init>(action)) {
+        throw new Error("Expected an atomic access");
+    }
+    const order = successOrder(action);
+    if (!is<MemoryOrder>(order)) {
         throw new Error("Missing atomic order");
     }
     const place = "ref " + args[0] + ".Value";
@@ -53,14 +52,11 @@ function instruction(row: Atomic, element: Element, args: string[]): string {
 }
 
 export function wordCall(row: Atomic, owner: string, element: Element, args: string[]): string {
-    if (!validWord(row, element.kind, element.pointer)) {
+    if (element.managedOrigin || !validWord(row, element.kind, element.pointer)) {
         throw new Error("Unsupported atomic operation");
     }
     if (is<Init>(row.action)) {
         return "new " + owner + "(" + bits(element, args[0]) + ")";
-    }
-    if (element.synchronized()) {
-        return synchronized(row, args);
     }
     const access = instruction(row, element, args);
     if (is<Store>(row.action)) {

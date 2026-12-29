@@ -11,12 +11,12 @@ import type { Program } from "@program/rows/program";
 import {
     ListAction,
     type SliceAction,
-    Append,
-    AppendOwned,
-    Pop,
-    Push,
-    Insert,
-    Remove,
+    listAppend,
+    listAppendOwned,
+    listPop,
+    listPush,
+    listInsert,
+    listRemove,
     Resize,
 } from "@core/operations/machine";
 import { sequenceType, storage, movableOnly } from "../../layout/shape.js";
@@ -43,12 +43,12 @@ export function listCall(shapes: Shapes, rows: Body, row: Call, op: ListAction |
     }
     if (
         type.policy !== null &&
-        is<Resize | Append>(action) &&
+        (is<Resize>(action) || (action !== null && listAppend.same(action))) &&
         movableOnly(shapes, program.types.argument(rows.slot(source).type, 0))
     ) {
         return null;
     }
-    if (is<Pop>(action)) {
+    if (action !== null && listPop.same(action)) {
         const slot = row.result;
         if (slot === null) {
             return new Assign(null, new CollectionCall(source.position, "", "DiscardLast"));
@@ -65,7 +65,7 @@ export function listCall(shapes: Shapes, rows: Body, row: Call, op: ListAction |
         return move(pop);
     }
     const result = row.result;
-    const discarded = result === null && is<Remove>(action);
+    const discarded = result === null && action !== null && listRemove.same(action);
     const seed = is<Resize>(action) ? rows.taken(rows.at(row.inputs, 2)) : null;
     const borrowed =
         seed !== null && is<Id<Slot>>(seed) && loan(program, rows.slot(seed).type, rows.slot(seed).content.read());
@@ -81,14 +81,17 @@ export function listCall(shapes: Shapes, rows: Body, row: Call, op: ListAction |
         if (borrowed && i === 2 && is<Reference>(value)) {
             value.materialize = program.types.argument(rows.slot(source).type, 0).position;
         }
-        const takes = type.ownsElements() && ((i === 1 && is<Push>(action)) || (i === 2 && is<Insert>(action)));
-        if ((takes || (i === 2 && is<AppendOwned>(action))) && is<Reference>(value)) {
+        const takes =
+            type.ownsElements() &&
+            ((i === 1 && action !== null && listPush.same(action)) ||
+                (i === 2 && action !== null && listInsert.same(action)));
+        if ((takes || (i === 2 && action !== null && listAppendOwned.same(action))) && is<Reference>(value)) {
             value.take = true;
         }
         call.arguments.add(move(value));
     }
     let assign = new Assign(result === null ? null : result.position, move(call));
-    assign.install = !discarded && type.ownsElements() && is<Remove>(action);
+    assign.install = !discarded && type.ownsElements() && action !== null && listRemove.same(action);
     return move(assign);
 }
 
