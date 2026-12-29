@@ -3,9 +3,10 @@
  * Excludes: Constructing a second assembly or issuing body identities in the target.
  */
 
+import type { Selection } from "@program/targets/control/select";
 import { design } from "../../design.js";
-import { type mut, type owned } from "@platform/core";
-import { type List } from "@platform/list";
+import type { mut, owned } from "@platform/core";
+import type { List } from "@platform/list";
 import type { Assembly, Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
 import { OutputOrder } from "../selection/exports.js";
@@ -37,5 +38,10 @@ export function emitProject(assembly: mut<Assembly>, options: MojoOptions): Mojo
 }
 
 export function emitSelected(program: Program, order: OutputOrder, options: MojoOptions): MojoEmission {
+    design();
+}
+
+/** [lld] Require the selected driver start to be Ordinary with no input or implicit executor and void result. Only refusal.siteOf resolves diagnostic sites. */
+function driverProblem(program: Program, selection: Selection): Refusal | null {
     design();
 }

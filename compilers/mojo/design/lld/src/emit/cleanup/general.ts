@@ -10,14 +10,9 @@ import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
-import type { GeneralRef, StepRef } from "@program/targets/control/cleanup";
+import type { StepRef } from "@program/targets/control/cleanup";
 
-/** [lld] Emit the referenced projection once. Name each step before edges use it. Lower guard snapshots and joins to native control with a shared suffix. */
-export function writeGeneral(reading: Reading, frame: mut<Frame>, plan: GeneralRef): void {
-    design();
-}
-
-/** [lld] Select by plan and position. Test the entry snapshot. For an action consume before changes, then work, branching to success or the exact residual failed departure including Install. Carry the resulting vacancy along both outgoing branches of a destructive take. A direct Install without an old end has no such vacancy. Discharge the installation before following its successor. */
+/** [lld] Select by plan and position. Test the entry snapshot. For an action consume before changes, then work, branching to success or the exact residual failed departure including Install. Carry the resulting vacancy along both outgoing branches of a destructive take. A direct Install without an old end has no such vacancy. Discharge the installation before following its successor. Begin only at the StepRef supplied by the current entry or step. Never invent a step at position zero. */
 export function writeStep(reading: Reading, frame: mut<Frame>, at: StepRef, installation: Installation | null): void {
     design();
 }

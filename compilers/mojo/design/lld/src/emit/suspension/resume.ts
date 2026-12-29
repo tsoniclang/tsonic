@@ -8,7 +8,7 @@ import type { Block } from "../../tree/block.js";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
-import type { Suspension, Resumption, Delivery } from "@program/targets/control/events";
+import type { Suspension, Resumption } from "@program/targets/control/events";
 import type { ExpressionId } from "../frame/expression.js";
 
 /** [lld] Store the live bindings, backing coordinates, pending child or offer and the active context before arming notification. Resume inline for an answered child. Retain the selected cancellation route for pending delivery. */
@@ -16,14 +16,8 @@ export function suspend(reading: Reading, frame: mut<Frame>, wait: Suspension, a
     design();
 }
 
-/** [lld] Only state zero can run an unopened close or the initial observations. Receive once at the supplied ready or resumed point. A native return of a suspension signal must skip the source finalizer until actual exit or close. Restore the same context and route value, failure, request or exhaustion without reentering the prefix. The runtime converts the close executor once at the boundary of an open frame. With that typed input run an optional close step, end the active child and guarantee the suffix in finally. An ended frame only drops its unread answer. Record only the chosen delivery signal. A direct child close is native at attach. The emitted catch or propagating call owns delivery failure. */
-export function resume(
-    reading: Reading,
-    frame: mut<Frame>,
-    wait: Suspension,
-    active: Resumption,
-    delivery: Delivery,
-): void {
+/** [lld] Only state zero can run an unopened close or the initial observations. Receive once at the supplied ready or resumed point. A native return of a suspension signal must skip the source finalizer until actual exit or close. Restore the same context and route value, failure, request or exhaustion without reentering the prefix. The runtime converts the close executor once at the boundary of an open frame. With that typed input run an optional close step, end the active child and guarantee the suffix in finally. An ended frame only drops its unread answer. Record only the chosen delivery signal. A direct child close is native at attach. The emitted catch or propagating call owns delivery failure. After successful value reception or the next request, enter the active context and use complete on wait.resume. Keep failed or exhausted paths at the operations that actually observe them. Never manufacture a Delivery. */
+function resume(reading: Reading, frame: mut<Frame>, wait: Suspension, active: Resumption): void {
     design();
 }
 

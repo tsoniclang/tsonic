@@ -15,7 +15,7 @@ def _lendstate[T: Movable & Deinitable](ref place: Atomic[T]) -> Pointer[Atomic[
     """Only the atomic operations and the OS lock over an atomic word can mutate this cell."""
     ...
 
-def lendmaybe[T: Movable, //, O: ImmOrigin](ref[O] place: Optional[T]) -> Optional[Pointer[T, O]]:
+def lendmaybe[T: Movable](ref place: Optional[T]) -> Optional[Pointer[T, origin_of(place.value())]]:
     """Preserve the origin of a present payload. None has no pointer."""
     ...
 

@@ -5,8 +5,8 @@
 
 import { design } from "../../design.js";
 import type { InstanceId, ModuleConstantId } from "@core/storage/key";
-import { type origins, type owned, type uint32 } from "@platform/core";
-import { type List } from "@platform/list";
+import type { origins, owned, uint32 } from "@platform/core";
+import type { List } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import type { OutputOrder } from "./exports.js";
@@ -30,6 +30,7 @@ export class OutputNames {
     readonly callables: Callables;
     frames: FrameNames;
 
+    /** [lld] Reserve launch names for the selected kernel hosts only. Index by the original instance and resolve each through hostNumber. */
     constructor(
         program: Program,
         order: OutputOrder,
