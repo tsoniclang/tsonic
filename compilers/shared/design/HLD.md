@@ -278,6 +278,8 @@ Across modules the following permissions are exhaustive. An empty cell grants
 nothing. The longest source-relative folder match applies. Every grant must be used.
 The self-build imports `@platform/bits` and `@platform/ieee` from `platform`.
 External library imports have their own contracts.
+The approved dependency from `program/reads` to `program/types` has no user today.
+Add it to the table when introducing its first import. The checker requires each grant to have a use.
 
 | Folder | May use |
 | --- | --- |
@@ -365,6 +367,10 @@ External library imports have their own contracts.
 
 ## 3. Data
 
+The project reader reports missing inputs, invalid limits and invalid rows as `IN01–03`.
+A repeated module key is `IN04`, invalid UTF-8 is `IN05`, and missing or repeated roots
+are `IN06–07`. Invalid mappings use `IN08`. Invalid library descriptions use `IN10`.
+
 **Identity.** One phantom type for every id, one store for every tree:
 
     export class Id<K> implements Copy { readonly position: uint32; ... }
@@ -421,6 +427,16 @@ Input: a syntax body, signatures. Output: `TypedBody`, its own tree. A `TypedExp
 - **Inferred results**. The header of a function without a written result is formed without it, and the result is open. The driver asks for it like for the type of a constant: the body is checked once by the ordinary `typing`, the union of its returns completes the header, and only then the bodies that need it are checked. If a check meets an open result that the driver did not foresee, it is dropped and starts again after the result is there. A circle needs a written result. `signatures` never checks a body. ([Inferred results](legacy/lld/20-records-and-patterns.md#8-inferred-results))
 - **Shapes**. A record type is a row with its fields in the order of their names. One function in `signatures` says whether a type has a public field with a name and a type, and where. `has`, bounds by shape, a field that all members of a union have, and the instances ask it. No program looks at names of fields while it runs.
 - **Generic requests.** In a template a request with open types stays in the core body as a call with an open target and is answered in each instance. A calculation needed by a type has an opaque identity in the template. Close it once in the application before forming dependent keys, testing bounds or choosing storage. Instances are keyed by declaration, owning type and all ordered arguments, including static values. A target receives only closed values. See [part 5](legacy/lld/05-generics.md#computed-static-inputs) and [part 7](legacy/lld/07-evaluation.md#values-required-by-types).
+
+### Precision of decimal literals
+
+The [literal reader](../src/types/domains/literals.ts) retains 800 significant decimal digits
+and whether any discarded digit is nonzero. Even a binary64 midpoint in the smallest binade
+has a numerator of at most 54 bits and a denominator of at most 2 to the power 1075.
+Multiplying the numerator by at most 5 to the power 1075 gives at most 768 significant
+decimal digits. The retained digits distinguish the midpoint for all four formats.
+The extra bit distinguishes an exact tie from a value just above it. Beyond a decimal
+scale of 1200 in either direction a nonzero retained magnitude overflows or rounds to zero.
 
 ## 5. Core program
 
@@ -562,7 +578,7 @@ The target owns the forms of platform names, the location and description of a p
 
 1. One concept per file, named after it. One feature per file in typing and lowering, one rule per file in verify. A file has at most 1,050 lines, and preferably no more than 500. This holds for the sources, the tests, the scripts and the files of cases, but not for other data. `test/architecture` checks it. A file that becomes longer has a second subject: that one gets a file of its own, and no file is cut by its number of lines.
    Each folder has one subject and at most 20 units directly in it, preferably at most 15. A file and companions of the same name such as `x.ts`, `x.mjs` and `x.out` form one unit. Subfolders do not count. A library may have one public entry file per module name. Structure tests list these files by public module name and exclude them from the folder count. Count all implementation units as usual. Divide by subject. Three or more names beginning with the same word take that word as their folder and omit it in the file names. Neither an alphabetic range, a number nor a date identifies a subject. The names `internal`, `misc`, `common` and `helpers` do not identify one either. Only the runner and test tools may use `support`. Tests follow the modules they exercise and none lies directly in `test/`. Avoid a folder for one file unless an import or package requires its name. Normally the path has at most four folders below `src` or `test`.
-   The index and general chapters in `compilers/shared/design/legacy/lld` have a limit of 30 direct units. Group parts 27–30 in `target-access/` under the ordinary twenty-unit folder rule. Public library modules keep their import names.
+   Public library modules keep their import names.
 2. Functions up to 120 lines and 5 inputs. Only the functions of `index.ts` may have up to 8, because their callers can pass only texts, numbers and truth values. Inputs that belong together become a class with a purpose. No class that collects "everything".
 3. No mode flags that change what a function does. Different work is a different type or function.
 4. If a type can exclude a state, no runtime check for it. An internal `throw` needs a reason that the type system cannot express.
@@ -589,3 +605,39 @@ Exercise every operation outcome, including an empty action and an absent requir
 8. Everything about libraries and targets is tested with an invented target and invented libraries, without a backend. So a rule for one library or one target cannot hide in the frontend. One of these cases has an installed library that [imports another one](../test/cases/corpus/modules/projects/modules.json), in another version than the program does.
 9. The forms of arrays, lists, slices, text and maps are [measured against a program written by hand](legacy/lld/12-cases.md#cost-on-each-target) for the platform. This includes a loop over a map from which most entries were removed.
 10. Repeat the library builds and suites on every target with renamed packages and prefixes, using the same unmodified compilers and tools. Require the same results and refusals under [part 16 §5](legacy/lld/16-our-libraries.md#5-common-source).
+
+### Verification cost
+
+Test independent conditional moves and independent view changes at 5, 10, 20, 40, 80 and 160 places.
+Each positive control must pass. On the same idle host and Node version alternate seven fresh
+reference runs with seven fresh candidate runs per family and size. At each point the median
+time in `checkSource` must stay within 1.25 times the reference median plus 20 ms.
+Count final occupancy and right facts by place. Unrelated places need no pair facts.
+For nested waiting transfers and partly constructed objects, separately record summary edges,
+flags, actions and native code size. Swap two backing roots across branches with simultaneous
+mutable arguments. Accept distinct roots and reject a duplicated root.
+
+### Moving an operation to a library
+
+Before retiring a built-in path compare every moved class against it on every supported target.
+Cover Rc clone and end, lock and unlock, map fill, find and walk, text search, position step
+and atomic access. Use short and long text keys and integer keys on JavaScript. Distinguish
+local from atomic counts on Rust. Each writer needs its own baseline.
+
+Measure baseline against itself on the same host to establish noise. Alternate baseline and
+candidate order, keep raw paired samples and report both medians, spread and the ratio of
+candidate to baseline per operation and target. Repeat inconclusive pairs in longer batches.
+Above 1.10 require an explanation and agreement from both implementation and architecture
+reviewers. Measure allocations on each side for one Rc, one Arc, one Mutex and a Map with
+1000 distinct entries. Count lock and unlock separately from construction. Missing or
+incomparable evidence, unresolved repeatable slowdowns, unexplained growth and extra
+asymptotic work block that move. No other pair can compensate for it.
+
+### Final review
+
+Record the exact commits, what was read fully, sampled or left unread, and all deviations.
+For each rule link the language contract, its implementation owner, the published answer or
+absence, positive and negative cases and required cost evidence. Assess correctness,
+conformance, simplicity and drift separately. Require independent sign-off on the HLD and
+LLD and on coverage in both directions between the LLD and implementation at the final
+revision of the pull request. Any unresolved difference blocks certification.
