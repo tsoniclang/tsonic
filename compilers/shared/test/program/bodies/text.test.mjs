@@ -56,6 +56,9 @@ function fixture(serial, base) {
             reads.push(ref.position);
             return [row, end][ref.position - base];
         },
+        textBinding(_, index) {
+            return body.bindings[index];
+        },
         textCleanup() {
             return plan;
         },
@@ -64,7 +67,7 @@ function fixture(serial, base) {
     for (const family of ["Statement", "Form", "Body", "Domain", "Occurrence", "Region", "Contexts", "Outcome"]) {
         api["variant" + family] = x => x.tag;
     }
-    return { read: () => bodyText(api, body), row, plan, reads, point };
+    return { read: () => bodyText(api, body), body, row, plan, reads, point, id, end };
 }
 
 test("Account has the fixed 44-line source denominator", () => {
@@ -101,4 +104,24 @@ test("a stale child and an unclassified union both invalidate text", () => {
     const extra = fixture(7, 0);
     extra.row.unseen = { tag: 9, value: {} };
     assert.throws(extra.read, /Unclassified union/);
+});
+
+test("cleanup intervals and pattern transfers use occurrence and binding names", () => {
+    function reading(serial, base) {
+        const { read, plan, row, point, body, id, end } = fixture(serial, base);
+        const scope = row.kind.value.scope;
+        const active = { activeFrom: point };
+        plan.regions[0] = { scope, initial: [], form: { tag: "Ordered", value: { ends: [active] } } };
+        body.bindings.push({ name: "temporary" }, { name: "destination" });
+        const delivery = { staged: id(0), binding: id(1), acquire: point };
+        end.kind = { tag: "PatternCheck", value: { delivery } };
+        const text = read();
+        active.activeFrom = null;
+        assert.notEqual(read(), text);
+        active.activeFrom = point;
+        delivery.binding = delivery.staged;
+        assert.notEqual(read(), text);
+        return text;
+    }
+    assert.equal(reading(5, 20), reading(12, 77));
 });

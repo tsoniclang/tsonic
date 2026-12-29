@@ -25,7 +25,8 @@ const schema = {
     Declare: { binding: "BindingRef", initial: "Use", complete: "Point" },
     Destructure: { source: "Use", count: "BindingRef", skipped: "BindingRef", parts: "Part", complete: "Point" },
     Part: { selector: "Use", binding: "BindingRef", acquire: "Point" },
-    PatternCheck: { limit: "Use", check: "Point" },
+    PatternCheck: { limit: "Use", check: "Point", delivery: "PatternDelivery" },
+    PatternDelivery: { staged: "BindingRef", binding: "BindingRef", acquire: "Point" },
     Store: { place: "Use", value: "Use", replace: "Point", install: "Point", condition: "Condition" },
     Condition: { old: "Point", decision: "Point" },
     Update: {
@@ -192,7 +193,7 @@ const schema = {
     InstallValue: { destination: "Location", source: "?Index", at: "Point" },
     Region: { scope: "ScopeRef", initial: "Change", form: "?Region" },
     Ordered: { ends: "OrderedEnd" },
-    OrderedEnd: { work: "?Work", condition: "Guard", before: "Change" },
+    OrderedEnd: { work: "?Work", condition: "Guard", before: "Change", activeFrom: "Point" },
     General: { steps: "?Step" },
     Guarded: { sample: "Guard", yes: "StepRef", no: "StepRef" },
     Action: { work: "?Work", before: "Change", success: "StepRef", failure: "Departure" },
