@@ -43,6 +43,11 @@ test("a moved argument lent to the call must still name its own binding", () => 
     assert.equal(points.copied(6), true);
     assert.equal(points.copied(7), false);
 });
+test("a moved read rejects missing, foreign and repeated acquisition points", () => {
+    for (const fault of [8, 9, 10]) {
+        assert.equal(points.copied(fault), false);
+    }
+});
 test("a pattern consumes the limit, checks the fixed index strictly, and acquires nothing", () => {
     assert.equal(points.pattern(false), true);
     assert.equal(points.pattern(true), false);

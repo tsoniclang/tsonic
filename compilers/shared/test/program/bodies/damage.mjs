@@ -132,7 +132,10 @@ export function missingAccess(api) {
     assert.ok(install);
     const read = rows.find(row => api.phaseName(row.site.phases[0]) === "Acquire");
     assert.ok(read);
+    assert.equal(read.kind.value.acquire.phase, 0);
     read.site.phases[0] = install;
+    assert.equal(api.publicationIssue(assembly)?.reason, "Unmatched body operands at selection");
+    read.kind.value.acquire = null;
     const issue = api.publicationIssue(assembly);
     assert.equal(issue?.reason, "Missing verified operand access");
     assert.equal(source.slice(issue.site.start, issue.site.end), "move(a)");

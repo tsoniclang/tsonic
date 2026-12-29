@@ -161,7 +161,7 @@ function finishKind(frame: mut<Frame>, visit: Visit, kind: owned<Kind>, returns:
 
 function directRead(frame: mut<Frame>, row: TypedExpression, slot: SlotId, mode: PassingMode): void {
     open(frame, row);
-    const kind = new BindingRead(frame.builder.binding(slot));
+    const kind = new BindingRead(frame.builder.binding(slot), frame.builder.acquisition(null));
     frame.occurrences.endExpression(frame.builder, kind, mode, null);
 }
 
@@ -267,7 +267,8 @@ class Expressions {
             }
             const place = frame.builder.rows.places.add(new Place(key, new Run<Step, BodyPool>(0, 0), row.type));
             this.put(read(frame, row.node, place, visit.mode ?? readPassing));
-            end(frame, visit, new BindingRead(key));
+            const acquire = frame.builder.acquisition(null);
+            end(frame, visit, new BindingRead(key, acquire));
             return true;
         }
         if (frame.fragment && is<Read>(op)) {

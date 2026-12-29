@@ -80,7 +80,8 @@ export class Closed implements ImplicitlyCopyable {
  * Create FunctionValue with captures in evaluation order and the numbered
  * arrow body. Use distinct bindings in that body's own stamped frame.
  * A captured path names the whole checked projection. A known selector
- * uses the very same constant as its storage step. The capture handoff
+ * uses the very same constant as its storage step. Record the bound
+ * proof before acquiring the captured element. The capture handoff
  * shares the closure build point after the final successful capture.
  * Finish the path after its borrow, copy or move so the occurrence
  * names the acquisition of this capture before the closure handoff.
