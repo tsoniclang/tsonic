@@ -126,10 +126,11 @@ class Dispatch {
         this.loop = loopParameter(this.link, this.parameters);
     }
 
-    takes(this: mut<Dispatch>, type: TypeId, content: PassingMode): void {
+    takes(this: mut<Dispatch>, type: TypeId, content: PassingMode, token: boolean): void {
         const binding = this.link.tree.bindings.add(new Binding(null));
         const form = inputForm(this.link, type, content);
-        this.parameters.append(this.link.tree.parameters.add(new Parameter(form.convention, binding, form.type)));
+        const mode = token ? conventionRead : form.convention;
+        this.parameters.append(this.link.tree.parameters.add(new Parameter(mode, binding, form.type)));
         this.names.append(binding);
         this.owned.append(content.owned() && !plainType(this.link.program, type) ? 1 : 0);
     }
@@ -276,7 +277,7 @@ function calling(link: mut<Link>, type: TypeId): Method {
     for (let position: uint32 = 0; position < inputs; position += 1) {
         const input = dispatch.link.program.types.parameterType(type, position);
         const access = dispatch.link.program.types.parameterAccess(type, position);
-        dispatch.takes(input, access);
+        dispatch.takes(input, access, false);
     }
     for (let position: uint32 = 0; position < rowCount(rows); position += 1) {
         const row = rowAt(rows, position);
@@ -356,7 +357,7 @@ function requiring(link: mut<Link>, type: TypeId, position: uint32, signature: C
         const row = dispatch.link.program.input(dispatch.link.program.at(signature.inputs, input));
         const form = row.type;
         const content = row.content;
-        dispatch.takes(form, content);
+        dispatch.takes(form, content, false);
     }
     for (let index: uint32 = 0; index < rowCount(rows); index += 1) {
         const row = rowAt(rows, index);
@@ -438,7 +439,7 @@ function releasing(link: mut<Link>, type: TypeId): Method {
 }
 
 // A synchronous wrapper supplies the executor loan only to its closed call.
-function callbackMethod(link: mut<Link>, type: TypeId, borrowed: boolean): Method {
+function callbackMethod(link: mut<Link>, type: TypeId, borrowed: boolean, fresh: boolean): Method {
     const access = link.program.types.resultBinding(type).access;
     const given = link.program.types.resultType(type);
     const result = givenType(link, given, access.value(), access.mutable());
@@ -454,7 +455,7 @@ function callbackMethod(link: mut<Link>, type: TypeId, borrowed: boolean): Metho
     for (let i: uint32 = 0; i < count; i += 1) {
         const input = dispatch.link.program.types.parameterType(type, i);
         const access = dispatch.link.program.types.parameterAccess(type, i);
-        dispatch.takes(input, access);
+        dispatch.takes(input, access, fresh);
     }
     let inputs = new IdList<Expression>();
     const fn = dispatch.part("f");
@@ -511,7 +512,7 @@ function writeEdge(link: mut<Link>, type: TypeId, edge: Edge): void {
     }
     link.inside = false;
     let methods = new IdList<Method>();
-    const call = callbackMethod(link, type, borrowed);
+    const call = callbackMethod(link, type, borrowed, edge.fresh);
     methods.append(link.tree.methods.add(call));
     if (edge.owned) {
         const finish = callbackEnd(link, type);
