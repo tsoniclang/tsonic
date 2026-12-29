@@ -34,7 +34,7 @@ const holders = [
     ["class", "Has", plain, a => `new Has(${a})`, o => `${o}.g();`, [["whole", (o, b) => `${o} = new Has(${b});`], ["field", (o, b) => `${o}.g = ${b};`]]],
     ["record", "{ g: F }", plain, a => `{ g: ${a} }`, o => `${o}.g();`, [["whole", (o, b) => `${o} = { g: ${b} };`], ["field", (o, b) => `${o}.g = ${b};`]]],
     ["list", "F[]", plain, a => `[${a}]`, o => `${o}[0]();`, [["whole", (o, b) => `${o} = [${b}];`], ["element", (o, b) => `${o}[0] = ${b};`],
-        ["cleared and filled", (o, b) => `${o}.clear(); ${o}.push(${b});`]]],
+        ["cleared and filled", (o, b) => `${o}.clear(); ${o}.add(${b});`]]],
     ["generic class", "Box<F>", plain, a => `new Box<F>(${a})`, o => `${o}.v();`, [["whole", (o, b) => `${o} = new Box<F>(${b});`], ["field", (o, b) => `${o}.v = ${b};`]]],
     ["interface", "Shown", shown, a => a, o => `${o}.go();`, [["whole", (o, b) => `${o} = ${b};`]]],
     ["class with an interface", "Box<Shown>", shown, a => `new Box<Shown>(${a})`, o => `${o}.v.go();`,
@@ -77,7 +77,7 @@ function* closed() {
 // Slots with a type parameter: the type, the second value, the call, and the inputs that both need. `T` is the parameter.
 const thrown = "throw new Error(\"a\");";
 const open = [
-    ["function that gives T", "() => T", kind => arrow(kind, 2, "", thrown), g => `out.push(${g}());`, "out: mut<T[]>"],
+    ["function that gives T", "() => T", kind => arrow(kind, 2, "", thrown), g => `out.add(${g}());`, "out: mut<T[]>"],
     ["function that gets T", "(x: T) => void", kind => arrow(kind, 2, "x: T"), g => `${g}(s);`, "s: T"],
 ];
 // The slot itself, or the field of a generic class.

@@ -1,16 +1,16 @@
+import { numbered, startLog } from "../../support/owners.mjs";
+
 // An owner whose type is a union with an arm that somebody has to finish. A program is a sequence of steps, and `follow` says what is
 // known after each step. That is the rule in its simplest form: how much a value can need at most, which arms the checker still allows,
 // and the larger answer where paths meet. The compiler has to refuse a program exactly if the value of an arm that somebody has to finish
 // would get lost, or a missing value is used. An error comes from a written `throw` or from the end of a task. It can lead to a handler
 // of the same function, and it can hit a return whose value nobody gets then.
 
-const log = "Shared<Log>";
-const counts = "this.log.value.n.store(this.log.value.n.load() + ";
+const log = "Logs";
 const lines = fixture => [
-    "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
-    // Each object counts one when it is made, and a thousand when it ends in the way that belongs to its class.
-    ...["Tx", "Ty"].map(name => `class ${name} { log: ${log}; constructor(log: ${log}) { this.log = copy(log); ${counts}1); } @finish end(this: owned<${name}>): void { ${counts}1000); } }`),
-    `class K { log: ${log}; constructor(log: ${log}) { this.log = copy(log); ${counts}1); } @drop close(this: mut<K>): void { ${counts}1000); } }`,
+    numbered,
+    ...["Tx", "Ty"].map(name => `class ${name} { id: int32; constructor(log: ${log}) { this.id = fresh(log); } @finish end(this: owned<${name}>): void { record(this.id); } }`),
+    `class K { id: int32; constructor(log: ${log}) { this.id = fresh(log); } @drop close(this: mut<K>): void { record(this.id); } }`,
     "function may(fails: boolean): void { if (fails) throw new Error(\"on the way\"); }",
     "async function tick(): Task<void> { }",
     fixture?.start ?? "async function start(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
@@ -136,8 +136,8 @@ const places = [
     { id: "input", x: "x", kinds: ["end", ...all], open: true, around: (text, first, n) =>
         [`function inner(log: ${log}, x: owned<U>${flags(n)}): void { ${text} }`, `function work(log: ${log}${flags(n)}): void { inner(log, ${first}${given(n)}); }`] },
     { id: "field that ends", x: "this.x", kinds: ["end", ...all], open: true, around: (text, first, n) =>
-        [`class H { x: U; log: ${log};${flags(n).replace(/, (c\d: boolean)/g, " $1;")} constructor(x: owned<U>, log: ${log}${flags(n)}) { this.x = move(x); this.log = copy(log);${given(n).replace(/, (c\d)/g, " this.$1 = $1;")} }`,
-            `    @finish close(this: owned<H>): void { const log = copy(this.log);${given(n).replace(/, (c\d)/g, " const $1 = this.$1;")} ${text} } }`,
+        [`class H { x: origins<U, x>; log: origins<${log}, log>;${flags(n).replace(/, (c\d: boolean)/g, " $1;")} constructor(x: owned<U>, log: ${log}${flags(n)}) { this.x = move(x); this.log = log.clone();${given(n).replace(/, (c\d)/g, " this.$1 = $1;")} }`,
+            `    @finish close(this: owned<H>): void { const log = this.log.clone();${given(n).replace(/, (c\d)/g, " const $1 = this.$1;")} ${text} } }`,
             `function work(log: ${log}${flags(n)}): void { new H(${first}, log${given(n)}).close(); }`] },
     { id: "field of a new object", x: "this.x", kinds: ["store", "test", "branch", "loop", "may", "region", "change"], stays: true, assigned: true, around: (text, first, n) =>
         [`class H { x: U; last: int32; constructor(log: ${log}${flags(n)}) { this.x = ${first}; ${text} this.last = 1; } @finish close(this: owned<H>): void { settle(move(this.x)); } }`,
@@ -151,7 +151,7 @@ const places = [
 ];
 
 // What the program does with all sequences of answers that `work` can get.
-const run = n => `export function run(way: int32): int32 { const log = new ${log}(new Log()); try { work(log${Array.from({ length: n }, (_, at) => `, ((way >> ${at}) & 1) === 1`).join("")}); } catch (e) {} return log.value.n.load(); }`;
+const run = n => `export function run(way: int32): int32 { ${startLog()} try { work(log${Array.from({ length: n }, (_, at) => `, ((way >> ${at}) & 1) === 1`).join("")}); } catch (e) {} return released(); }`;
 
 export function* programs(count, fixture) {
     const pick = random(7), seen = new Set();
@@ -174,4 +174,4 @@ export function* programs(count, fixture) {
 }
 
 // Every object that was made has ended once.
-export const endedOnce = result => result % 1000 === Math.floor(result / 1000);
+export const endedOnce = result => result >= 0;

@@ -14,7 +14,7 @@ const held = [
 // What stores the value in a place with an `In`.
 const stores = [
     ["field", (place, value) => `${place}.f = ${value};`],
-    ["list", (place, value) => `${place}.l.push(${value});`],
+    ["list", (place, value) => `${place}.l.add(${value});`],
     ["element", (place, value) => `${place}.l[0] = ${value};`],
     ["map", (place, value) => `${place}.m.set(1, ${value});`],
 ];
@@ -68,7 +68,7 @@ const holder = mark => `${mark}class H implements Lend { ${fields} constructor()
 const owners = [
     { id: "result", mark: "", inputs: "", result: "H", first: "let h = new H();", object: "h", last: "return move(h);" },
     { id: "optional-result", mark: "", inputs: "", result: "H | null", first: "let h: H | null = new H(); if (h === null) return null;", object: "h", last: "return move(h);" },
-    { id: "list-of-the-caller", mark: "", inputs: "to: mut<H[]>, ", result: "void", first: "let h = new H();", object: "h", last: "to.push(move(h));" },
+    { id: "list-of-the-caller", mark: "", inputs: "to: mut<H[]>, ", result: "void", first: "let h = new H();", object: "h", last: "to.add(move(h));" },
     { id: "object-of-the-caller", mark: "", inputs: "h: mut<H>, ", result: "void", first: "", object: "h", last: "" },
     { id: "object-with-identity", mark: "@reference ", inputs: "", result: "H", first: "let h = new H();", object: "h", last: "return move(h);" },
     { id: "maybe-an-object-with-identity", mark: "@reference ", inputs: "h: mut<H | null>, ", result: "void", first: "if (h === null) return;", object: "h", last: "" },

@@ -1,6 +1,7 @@
 // Rules that hold for a great number of combinations. The programs are made, not written out, and each has a twin that is right.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { boundary } from "../cases/boundary.mjs";
 import { least, programs as bodies } from "./unions/bodies.mjs";
 import { programs as conditions, small } from "./unions/conditions.mjs";
 import { programs as described } from "./described.mjs";
@@ -24,7 +25,21 @@ import { programs as waysIn } from "./ways-in.mjs";
 import { programs as waysOut } from "./ways-out.mjs";
 import { writes } from "./unions/writes.mjs";
 
-const alone = source => ({ source, library: true });
+// Keep the native effects identical to the case boundary. Only record and notes are called here.
+const lines = boundary.text.split("\n");
+const events = { ...boundary, text: lines.filter((line, i) =>
+    line.startsWith("import ") || /^export declare function (record|notes)\(/.test(line) ||
+    /^export declare function (record|notes)\(/.test(lines[i + 1])).join("\n") };
+const alone = source => source.includes('from "./boundary"') ? {
+    modules: [{ instance: "app", module: "entry", logical: "entry.ts", path: "src/entry.ts", text: source }, events], library: true,
+} : { source, library: true };
+
+function ledProject(text, row) {
+    if (!row.native) return alone(text);
+    const project = withLibrary(text, ["free", "keep", "tied"]);
+    project.modules.push(events);
+    return project;
+}
 
 test("no way into an object that stays lets a loan of a local in", () => { assert.equal(check(waysIn(), alone), 1848); });
 test("no container takes a loan of a local out of its function", () => { assert.equal(check(waysOut(), alone), 2295); });
@@ -83,7 +98,7 @@ const some = usual => [Number(process.env.EVERY ?? usual), Number(process.env.FR
 const instances = row => [row.generic, row.written];
 
 test("a handler or a finalizer that only a failed release leads to counts like any other one", () => {
-    const { count, accepted } = agree(led(...some(61)), (text, row) => row.native ? withLibrary(text) : alone(text), row => [row.released, row.thrown]);
+    const { count, accepted } = agree(led(...some(61)), ledProject, row => [row.released, row.thrown]);
     assert.ok(count > 1000 && accepted > 500, `${accepted} of ${count}`);
 });
 test("a generic function is accepted for a type that can fail if it is with the type written into it", () => {
@@ -96,19 +111,23 @@ test("what the error of a type parameter leads to is accepted like with the type
 });
 test("a generic discard and a sequence step retain the possible failure of ending T", () => {
     const source = `
+        import { drop } from "lang:classes";
+        import { Clone } from "lang:capabilities";
+        import { operators } from "lang:arithmetic";
+        import { Sequence } from "lang:sequences";
         async function none(): Task<void> {}
         async function start(): Task<void> { try { await none(); } finally { throw new Error("x"); } }
-        class Loud { constructor() {} @drop end(this: mut<Loud>): void { const t = start(); } }
-        type Bad = Shared<Loud>;
-        export function test(): void { run<Bad>(new Shared<Loud>(new Loud())); }
+        class Loud implements Clone { constructor() {} [operators.clone](this: Loud): Loud { return new Loud(); } @drop end(this: mut<Loud>): void { const t = start(); } }
+        type Bad = Loud;
+        export function test(): void { run<Bad>(new Loud()); }
     `;
     assert.equal(outcome(alone(source + `
-        function give<T extends Copyable>(a: owned<T>): origins<T, a> { return move(a); }
-        function run<T extends Copyable>(a: owned<T>): void { give<T>(move(a)); }
+        function give<T extends Clone>(a: owned<T>): origins<T, a> { return move(a); }
+        function run<T extends Clone>(a: owned<T>): void { give<T>(move(a)); }
     `)), "accepted");
     assert.equal(outcome(alone(source + `
-        function* give<T extends Copyable>(a: owned<T>): Sequence<int32> { yield 1; }
-        function run<T extends Copyable>(a: owned<T>): void { for (const n of give<T>(move(a))) {} }
+        function* give<T extends Clone>(a: owned<T>): Sequence<int32> { yield 1; }
+        function run<T extends Clone>(a: owned<T>): void { for (const n of give<T>(move(a))) {} }
     `)), "accepted");
 });
 test("a body can have several results that nobody gets", () => {
