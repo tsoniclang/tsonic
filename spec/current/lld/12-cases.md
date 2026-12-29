@@ -286,6 +286,25 @@ A use has the package instance, module and source position of the declaration, a
 
 This measures presence in the checked bodies of clients that run and whose results are compared. A call in a branch counts even when that branch did not run. Imports, unused bodies and unresolved operations contribute nothing. In `test/program/corpus.test.mjs` a client selects one overload through an alias. The test compares direct uses separately from the one reachable call inside that overload. Neither set includes the unused overload. The same clients run on each target. Each reference library makes this comparison once for the suite.
 
+### Language cases and library clients
+
+A shared case can assume the closed language catalog. Test implicit
+duplication with Copy, explicit duplication with Clone and receiver
+syntax, and thread bounds with Send and Sync. Keep declarations that
+hide a language name distinct from uses of the language operation.
+A former Movable bound supplies no evidence. An unconstrained type
+parameter still tests move and finish obligations. There is no arithmetic
+mode on an expression. Ordinary integer arithmetic follows part 18.
+
+A case that needs a library declaration belongs with that library.
+Use its real imports and the same inputs, observable results or reason
+for refusal. In particular, checked arithmetic uses common:checked.
+Record the original group and case with each client. A displaced rule
+with no current meaning has no replacement expectation. On any spelling
+change, update the source ranges and excerpts together, including related
+locations and generic applications. An empty result position in a list
+of native statements is null under part 14.
+
 ### Groups
 
 | Folder in `test/cases/corpus` | Subject |
