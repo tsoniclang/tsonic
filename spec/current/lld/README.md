@@ -101,7 +101,7 @@ The parts give the owner of each file in a row beginning with its path below `sr
 | typing/places | Establishes valid storage and transfer of a value and marks its source | context rows | findings installation missing pattern-sources places shared-fields transfers | return-places | 02 03 20 | program/ownership |
 | typing/inputs | Binds input slots and resolves receiver and static arguments before selecting a function | context rows | callee construction static | — | 03 05 | program/typing |
 | typing/values | Determines how a scalar value fits the expected type or operator | context inputs places rows | conversions literals operators patterns peers quotations slices | — | 02 04 05 22 | program/typing |
-| typing/branches | Determines what survives each way out of a statement | context places rows | endings errors exits joining releases | — | 02 05 08 10 | program/typing |
+| typing/branches | Determines what survives each way out of a statement | context places rows | endings errors exits joining releases | — | 02 05 08 | program/typing |
 | typing/closures | Checks arrow parameters, callable values and captured inputs | context inputs places rows | arrows callables captures | enclosing | 06 | program/ownership |
 | typing/inference | Solves argument equations and compares overloads and interface requirements | closures context inputs places rows values | alternatives claims inference interfaces overloads | equations unions | 05 | program/typing |
 | typing/resources | Determines which resources and inputs can remain live across suspension | closures context inference inputs places rows values | resources suspension words | orders | 03 09 | program/typing |
