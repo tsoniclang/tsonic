@@ -60,7 +60,7 @@ class Written implements ImplicitlyCopyable {
 
     // The place is held while the position is evaluated, and lent afterwards.
     private placed(frame: mut<Frame>, rows: TypedRows): Cut | null {
-        const root = destinationRoot(frame, rows, this.source);
+        const root = destinationRoot(frame, rows, this.source, this.mode);
         if (root === null) {
             return null;
         }

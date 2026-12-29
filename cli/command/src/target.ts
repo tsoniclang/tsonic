@@ -1,7 +1,7 @@
 // What a target gives to the command, and what it gets.
 import type { NativeSlots } from "@index";
 import type { InputBytes } from "@platform/input";
-import type { Program } from "@program/rows/program";
+import type { Assembly } from "@program/rows/program";
 import { Answer } from "./project/answer";
 import { Output } from "./output/output";
 import { Plan } from "./project/plan";
@@ -24,7 +24,7 @@ export interface Target {
     // The direct dependencies of the package in a folder.
     installed(folder: string, application: boolean): Installed[];
     describe(this: mut<this>, question: Question, answer: mut<Answer>): void;
-    emit(this: mut<this>, program: Program, plan: Plan, output: mut<Output>): void;
+    emit(this: mut<this>, assembly: mut<Assembly>, plan: Plan, output: mut<Output>): void;
     // The commands and settings printed by new and help.
     setup(): string;
     // The handbook folder with the instructions for setting up this platform.

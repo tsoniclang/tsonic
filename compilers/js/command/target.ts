@@ -73,17 +73,16 @@ export class JavaScript implements Target {
     }
 
     emit(this: mut<JavaScript>, assembly: mut<Assembly>, plan: Plan, output: mut<Output>): void {
-        const program = assembly.program;
         let options = createOptions(this.worker);
         options.test = plan.test;
         let choices = createChoices();
-        if (plan.entries.len() === 0 && program.main === null) {
-            for (let i: uint32 = 0; i < program.entries(); i += 1) {
+        if (plan.entries.len() === 0 && assembly.program.main === null) {
+            for (let i: uint32 = 0; i < assembly.program.entries(); i += 1) {
                 selectEntry(choices, i);
             }
         }
         for (const entry of plan.entries) {
-            const root = rootOf(program, entry.module);
+            const root = rootOf(assembly.program, entry.module);
             selectName(choices, root, entry.name);
         }
         const preparation = prepareJavaScript(assembly, choices);

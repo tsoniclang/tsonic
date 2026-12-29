@@ -5,7 +5,7 @@ import type { NativeSlots } from "@index";
 import type { InputBytes } from "@platform/input";
 import { rowAt, rowCount } from "@platform/list";
 import { ModuleKey } from "@source/project";
-import type { Program } from "@program/rows/program";
+import type { Assembly, Program } from "@program/rows/program";
 import { Output } from "@command/output/output";
 import { Answer } from "@command/project/answer";
 import { Entry, Plan } from "@command/project/plan";
@@ -136,23 +136,23 @@ export class Rust implements Target {
         describe(this.reader, question, answer);
     }
 
-    emit(this: mut<Rust>, program: Program, plan: Plan, output: mut<Output>): void {
+    emit(this: mut<Rust>, assembly: mut<Assembly>, plan: Plan, output: mut<Output>): void {
         let options = createOptions();
         options.test = plan.test;
         for (const entry of plan.entries) {
-            select(program, entry, options);
+            select(assembly.program, entry, options);
         }
         this.reader.files.insert(joinPath(plan.folder, "Cargo.toml"));
         this.reader.files.insert(joinPath(plan.folder, "node_modules/@tsonic/rust/runtime/Cargo.toml"));
         let bindings = new Bindings();
-        let selected = bindings.prepare(this.reader, program, options, output);
+        let selected = bindings.prepare(this.reader, assembly.program, options, output);
         if (selected === null || output.failure !== null || output.refusals.len() > 0) {
             return;
         }
         for (const file of this.reader.files) {
             output.uses(file);
         }
-        const emission = emitSelected(program, options, selected);
+        const emission = emitSelected(assembly.program, options, selected);
         const refused = emission.diagnostic;
         if (refused !== null) {
             return reportEmission(output, refused);
@@ -165,7 +165,7 @@ export class Rust implements Target {
             }
             const projectGraph: borrow<Projection | null> = this.projection;
             if (projectGraph !== null) {
-                output.text("host-graph.json", projectGraph(program));
+                output.text("host-graph.json", projectGraph(assembly.program));
             }
             write(
                 project,
