@@ -3,7 +3,6 @@ import { replace } from "../ownership";
 import { Position, start } from "../text/positions";
 import { Pattern } from "./program";
 import { Work } from "./work";
-import { unicode } from "./unicode";
 import { run } from "./machine";
 import { Hit } from "./hit";
 
@@ -25,7 +24,7 @@ function first(pattern: Pattern, from: Position): Work | null {
     let at = from;
     while (true) {
         let work = new Work(at, pattern.captures);
-        if (run(unicode, pattern, work)) {
+        if (run(pattern, work)) {
             return move(work);
         }
         const after = at.next();
