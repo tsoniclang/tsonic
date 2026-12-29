@@ -149,8 +149,19 @@ a user can install, @tsonic/node-js and @tsonic/globals-js.
 Under [shared part 21](../../../../cli/command/design/21-command.md)
 leave `plan.system` unset for portable output. Resolve the selected system
 branch on the running host. Use the installed package's ordinary source
-graph for a `launch` registration when present. Forward every declared
-driver input by declaration id. The shared project checks the driver roots. Use [part 10](10-machine.md#application-entry)
+graph to register the following inputs from `@tsonic/javascript`.
+Forward every declared driver input by declaration id.
+
+| Slot | Module | Export |
+| --- | --- | --- |
+| launch | `common:executor/driver` | `launch` |
+| executor | `common:executor/driver` | `Executor` |
+| install | `common:tasks/install` | `install` |
+| uncaught | `common:tasks` | `uncaught` |
+| host | `common:host-failure` | `raise` |
+| claim | `common:host-failure` | `claim` |
+
+The shared project checks the driver roots. Use [part 10](10-machine.md#application-entry)
 for the reached entry and external ids. A programmatic caller uses its
 own checked project. Do not discover a package from a type name.
 
