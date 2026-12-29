@@ -4,6 +4,7 @@ runtime/async/inbox.mojo	71	65a0c6120d632398b5ca92d19c8ae334bbcd04e02693f50aea0a
 runtime/async/pool.mojo	447	eaef003ea6bd454a8fc55add107a7a1adc1c061851e56248995598b8c050bc0d	Claude and Ada, 29 December 2026, Milo part-245 and replies 513 and 516, A-2905. No immutable slot loan across a join wait.
 runtime/async/producer.mojo	141	83cd8df6b2eca45a791eb1b78fccc147a6f58a75bb30fc95d93f0a881fcf0d73	Claude and Ada, 29 December 2026, Milo part-200 and reply 462. Borrow the selected executor and retain only native storage and transfers.
 runtime/async/task.mojo	67	7557db16f96ec37c23047f396a49aa556b61dde0d804b3f7a387a357ddcea64d	Claude and Ada, 29 December 2026, Milo part-200 and reply 462. Borrow the selected executor and retain only native storage and transfers.
+runtime/collections/list.mojo	226	8389fd05ca45f991062c6dc5ebc608917dbae207a29b2b5c690bf041646a7cc3	Claude and Ada, 29 December 2026, replies 544 and 546, A-2937. List storage and exact numeric tables.
 test/command/callbacks/src/edge.mojo	34	e40cc3733b88c57e611306b92d02529e0fbdb9040de550d5220279e3d50dc521	Claude, 29 December 2026, Milo part-246 and reply 514. Explicit native owners, results and callback ends.
 test/command/callbacks/src/listener.mojo	9	28b03e6874aee45d3509a4f00d03fbe4543e5fe8b0fea03ae7dec7d6313fab84	Claude, 29 December 2026, Milo part-246 and reply 514. Explicit native owners, results and callback ends.
 test/command/callbacks/src/problems.mojo	33	1d0774cf7966207c2b72b43a23740c3981ceeb03efcfb9a53183ffdef264f35f	Claude, 29 December 2026, Milo part-246 and reply 514. Explicit native owners, results and callback ends.
@@ -24,4 +25,4 @@ test/runtime/subscription.mojo	74	652c665adefc5be63338ac6ce265088fc6c2ca139df25f
 test/runtime/walk.mojo	47	8682311a025ec2d1aa418d84606dfd399c65cd15ba2a2ac63f5eec69455123ea	Claude, 29 December 2026, Milo part-209 and reply 469. Executor, delivery and retirement cases.
 test/support/boundary/callbacks.mojo	119	4c31bcd48755be3c6c19eeec23634fbc665ac150bb82e69b13f66e99e51f354f	Claude, 29 December 2026, Milo part-241 and reply 506. Owned native callback delivery and the saved callback lifetime.
 test/support/boundary/operations.mojo	206	1e48ad7a1e873312f0e4e667c83a09730238689aa6bc698ad4b0632299024502	Claude, 29 December 2026, Milo part-241 and reply 506. Per-case accounting and the test native signatures.
-test/support/frames.mojo	244	12fb09626fb3d3c3df39f1beb6e6526d25a31f515eff27f96a7de980f3dcaccc	Claude, 29 December 2026, Milo part-241 and reply 506. Case tickets with current executor on stop, end and poll.
+test/support/frames.mojo	244	7a3789d088c8cc5188f356ce23be121a926dcf73aad0985152d1b690e88c4363	Claude, 29 December 2026, Milo part-267 and reply 546. Borrow the caller executor on frame registration.
