@@ -96,7 +96,21 @@ export class Switch {
     }
 }
 
+/** [lld] A local iterator with a caught advancement. The selector and continuation preserve early transfers to the containing method. */
+export class Reader {
+    readonly method: string;
+    readonly cursor: string;
+    readonly more: string;
+    readonly selector: uint32;
+    readonly continuation: uint32;
+    constructor(method: string, cursor: string, more: string, selector: uint32, continuation: uint32) {
+        design();
+    }
+}
+
 export class Try {
+    delayed: string;
+    reader: Reader | null;
     readonly body: uint32;
     readonly fault: uint32 | null;
     readonly handler: uint32 | null;

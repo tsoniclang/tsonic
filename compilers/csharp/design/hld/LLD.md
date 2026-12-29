@@ -1219,3 +1219,28 @@ through prefixes, spreads and delivery. Do not construct a value at
 an unreachable edge. At a store this stops before evaluating any
 replacement or installation work. A conditional store still skips
 that entire arm on the other branch.
+
+### Offers in protected code
+
+Read `Protected.offers` together with handler and finalizer reachability.
+A reachable finalizer containing an offer uses the explicit pending
+join, since C# forbids yielding in a finally. A body with no live
+handler can yield inside native `try/finally`. A yielding handler
+uses a saved `Fault` and executes after the catch. A native finally
+still encloses the handler and the body.
+
+Only a yielding body under a live catch needs a local iterator. It
+costs one extra iterator object plus any captured local storage.
+Protect each `MoveNext` or awaited `MoveNextAsync`, then yield
+`Current` outside the catch. Dispose the reader outside the catch
+before entering the source handler. A failure on advancement reaches
+the handler. A failure from the caller closing the sequence propagates
+to that caller. The same rule applies when a pending join must catch
+the failure of a yielding protected prefix.
+
+The local iterator's selector starts at zero for early sequence end.
+Fallthrough assigns one. An explicit exit to an enclosing loop or join
+sets its own code from two upward and ends that reader. After disposal,
+a caught fault takes priority. Otherwise resume the chosen exit in the
+outer scope. Use the current loop and join depths at the transfer,
+without inspecting already generated statements or rediscovering offers.

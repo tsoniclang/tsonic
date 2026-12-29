@@ -1,3 +1,5 @@
+import type { StatementRef } from "@core/bodies/structure";
+import type { ImplicitlyCopyable } from "@platform/core";
 import type { Emission } from "@program/targets/control/bodies";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
@@ -25,6 +27,7 @@ export class Frame {
     issue: Refusal | null;
     line: Line;
     type: Type;
+    readers: OpenReader[];
     loops: uint32[];
     loopBlocks: uint32[];
     guards: Map<string, uint32>;
@@ -103,6 +106,27 @@ export class FinalizerJoin {
     results: Set<uint32>;
     jumped: boolean;
     constructor(body: uint32, label: uint32, selector: uint32 | null) {
+        design();
+    }
+}
+
+/** [lld] A native exit crossing a local iterator. A loop retains its selected target. Otherwise position names an enclosing finalizer join. */
+export class ReaderExit implements ImplicitlyCopyable {
+    readonly position: uint32;
+    readonly loop: StatementRef | null;
+    readonly breaking: boolean;
+    constructor(position: uint32, loop: StatementRef | null, breaking: boolean) {
+        design();
+    }
+}
+
+/** [lld] Record loop and join depths at a local iterator boundary. Only exits to earlier depths pass through its caller. */
+export class OpenReader {
+    readonly selector: uint32;
+    readonly loops: uint32;
+    readonly joins: uint32;
+    exits: ReaderExit[];
+    constructor(selector: uint32, loops: uint32, joins: uint32) {
         design();
     }
 }

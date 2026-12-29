@@ -76,7 +76,7 @@ export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef,
     design();
 }
 
-/** [lld] Bind the subject once. Use a switch for compatible cases and ordered conditions for dynamic keys and guards. Keep miss. Explicit unreachable arms cannot fall through to the statement after the switch. For constant labels use the shared operation on the arm at the native label. Shared owns its covered comparisons and final test. An ordered key or guard uses writeTest so its handoff stays on the tested edge. */
+/** [lld] Bind the subject once. Use a switch for compatible cases and ordered conditions for dynamic keys and guards. Keep miss. Explicit unreachable arms cannot fall through to the statement after the switch. For constant labels use the shared operation on the arm at the native label. Shared owns its covered comparisons and final test. An ordered key or guard uses writeTest so its handoff stays on the tested edge. At each constant arm use emission.labels with the original zero-based arm position including skipped defaults. Subject and guards retain their own signals. */
 export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef, node: Choose<Use>): void {
     design();
 }
@@ -96,7 +96,7 @@ export function writeTraversal(
     design();
 }
 
-/** [lld] Write a CLR try, filtered handler and compatible finally. Complete normal flow at Protected.after. With Protected.leavesFinalizer use overriding instead. CLR forbids return and outward loop exits inside finally. The direct path retains no selector or extra catch. */
+/** [lld] Write a CLR try, filtered handler and compatible finally. Complete normal flow at Protected.after. With Protected.leavesFinalizer use overriding instead. CLR forbids return and outward loop exits inside finally. The direct path retains no selector or extra catch. Protected.offers.finalizer forces an explicit join. For a reachable handler use protectedRegion with the supplied body and handler offers. Do not walk nested statements to select the C# form. */
 export function writeProtected(frame: mut<Frame>, source: Source, id: StatementRef, node: Protected): void {
     design();
 }

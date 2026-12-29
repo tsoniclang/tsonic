@@ -1,10 +1,10 @@
 import type { ImplicitlyCopyable } from "@platform/core";
-import type { Break, Continue } from "../../tree/statement.js";
+import type { Reader } from "../../tree/statement.js";
 import { design } from "../../../design.js";
 import type { StatementRef } from "@core/bodies/structure";
 import type { Protected } from "@core/bodies/statements";
 import type { Event, FinalizeAt, Waiting } from "@program/targets/control/events";
-import type { Frame, FinalizerJoin } from "../frame/frame.js";
+import type { Frame, FinalizerJoin, ReaderExit } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Departure } from "@program/targets/control/events";
 
@@ -59,7 +59,7 @@ export function redirect(
     design();
 }
 
-/** [lld] Keep the original source handler inside the outer fault boundary. Preserve the escaping Fault itself when a raise can enter this finalizer. */
+/** [lld] Keep the original source handler inside the outer fault boundary. Preserve the escaping Fault itself when a raise can enter this finalizer. Use a local reader around a yielding protected prefix when a pending failure has to be caught for the finalizer. Preserve a fault thrown by the handler as well. */
 function protectedBody(frame: mut<Frame>, source: Source, node: Protected, entry: Event): uint32 | null {
     design();
 }
@@ -74,13 +74,13 @@ function finishJoin(frame: mut<Frame>, source: Source, join: FinalizerJoin, entr
     design();
 }
 
-/** [lld] Forward nested entries by their own FinalizeAt.context or issue the native surviving exit. Typed returns and fault delivery use the original homes. */
+/** [lld] Forward nested entries by their own FinalizeAt.context or issue the native surviving exit. Typed returns and fault delivery use the original homes. Resume an iterator return as yield break, including a return routed through an offering finalizer. */
 function resumeWaiting(frame: mut<Frame>, source: Source, pending: Waiting, fault: uint32 | null): void {
     design();
 }
 
-/** [lld] Resolve the innermost break or continue and name only a transfer intercepted by another construct. */
-export function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolean): Break | Continue {
+/** [lld] Resolve the innermost break or continue and name only a transfer intercepted by another construct. Emit the transfer at its use. A nonlocal C# break jumps to a label after the destination loop. A nonlocal continue jumps to the step or trailing test. Forward a crossing through an enclosing local reader first. */
+export function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolean): void {
     design();
 }
 
@@ -101,5 +101,30 @@ export function writeFallthrough(frame: mut<Frame>, source: Source, id: Statemen
 
 /** [lld] Declare the owned payload of a pending return with a physical or authored end before entering a native protected region. Share storage with an enclosing join. */
 function reservePending(frame: mut<Frame>, source: Source, last: StatementRef): void {
+    design();
+}
+
+/** [lld] Emit one source protected body with its live handler and optional native finalizer. Protected.offers decides whether a handler must run outside catch and whether the body needs a reader. */
+export function protectedRegion(frame: mut<Frame>, source: Source, node: Protected, finalizer: uint32 | null): void {
+    design();
+}
+
+/** [lld] Reserve one fresh integer selector and the lexical loop and join boundaries of a protected local iterator. */
+function openReader(frame: mut<Frame>): void {
+    design();
+}
+
+/** [lld] Forward each selected outer exit after disposal. A transfer can cross another reader, so emit it in the enclosing scope. Reserve fresh C# identifiers for the local function, cursor and test. */
+function closeReader(frame: mut<Frame>): Reader {
+    design();
+}
+
+/** [lld] Record a crossing at its source, set the selector and end this local iterator. Keep internal jumps in their own lexical scope. */
+function acrossReader(frame: mut<Frame>, exit: ReaderExit): boolean {
+    design();
+}
+
+/** [lld] Target the selected pending join directly or through its local iterator. */
+function jumpToJoin(frame: mut<Frame>, position: uint32): void {
     design();
 }

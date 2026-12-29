@@ -1,4 +1,5 @@
 import { design } from "../../design.js";
+import type { Try } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Routine } from "../tree/routine.js";
 import type { Symbols } from "./types.js";
@@ -65,5 +66,15 @@ export function unopened(
     block: uint32,
     tree: Tree | null,
 ): void {
+    design();
+}
+
+/** [lld] Capture a fault and place the selected handler outside catch. Preserve native try/finally around both when present. */
+function delayedHandler(stack: mut<Piece[]>, symbols: Symbols, row: Routine, prefix: string, guard: Try): void {
+    design();
+}
+
+/** [lld] Catch only MoveNext or awaited MoveNextAsync, yield Current outside catch and dispose outside that catch. Replay the selected continuation only after ordinary exhaustion or early exit. */
+function caughtReader(stack: mut<Piece[]>, symbols: Symbols, row: Routine, prefix: string, guard: Try): void {
     design();
 }

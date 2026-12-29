@@ -39,7 +39,7 @@ export function nativeEdges(frame: mut<Frame>, source: Source, events: List<Even
     design();
 }
 
-/** [lld] Check only the selected local signal. Never report a nonempty cleanup entry as a passive CLR transfer. */
+/** [lld] Check only the selected local signal. Never report a nonempty cleanup entry as a passive CLR transfer. Use Signal.outcome on the group representative. Replacement retains its independent handling. */
 function nativeEdge(frame: mut<Frame>, source: Source, event: Event, group: NativeGroup, signal: Signal): void {
     design();
 }
