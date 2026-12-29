@@ -185,3 +185,8 @@ fallback tests widen the parameter of a private copy of each example and
 check the failed constant request and the original throw. Keep the
 comparison of generated checked arithmetic with the same integer widths,
 signedness, arguments and results as the ordinary arithmetic generator.
+
+Run the four generated forms with both Arc and Rc as independent
+handles. Repeat the maker handle when a nested task or sequence needs
+its own. The generated clients use the same seeds, guarded and unguarded
+bodies, expected refusals and final count as the shared comparisons.
