@@ -1,5 +1,8 @@
 import { Id } from "../../src/base/identity/id.js";
-import { Call } from "../../src/core/bodies/expressions.js";
+import { Call, Literal } from "../../src/core/bodies/expressions.js";
+import { TextConstant } from "../../src/core/storage/constant.js";
+import type { Invocation } from "../../src/program/targets/control/bodies.js";
+import type { Use } from "../../src/program/targets/control/events.js";
 import type { Child } from "../../src/core/bodies/links.js";
 import { type BodyStamp, ExpressionRef } from "../../src/core/bodies/structure.js";
 import type { Target } from "../../src/core/operations/call.js";
@@ -185,11 +188,34 @@ export function kernels(assembly: mut<Assembly>): string {
         for (let j: uint32 = 0; j < rowCount(body.signature.captures); j += 1) {
             const supplier = body.binding(rowAt(body.signature.captures, j)).supplier;
             if (supplier !== null) {
-                const target = selected.body(supplier.invocation, new Device());
-                if (target.owner.serial === body.owner.serial || supplier.callExecutor || supplier.endExecutor) {
-                    return "wrong capture";
+                const environment = rowAt(facts.kernels.environments, supplier.layout);
+                const closure = environment.closure;
+                if (closure === null) {
+                    return "missing closure";
                 }
-                appendText(trace, "capture ");
+                const captured = assembly.program.closure(closure);
+                if (captured.code.body.captures.count !== rowCount(environment.fields)) {
+                    return "wrong field count";
+                }
+                const invocation = supplier.invocation;
+                if (invocation === null) {
+                    appendText(trace, "layout ");
+                } else {
+                    const target = selected.body(invocation, new Device());
+                    if (target.owner.serial === body.owner.serial) {
+                        return "wrong capture";
+                    }
+                    appendText(trace, "capture ");
+                }
+                for (let k: uint32 = 0; k < rowCount(environment.fields); k += 1) {
+                    const nested = rowAt(environment.fields, k).layout;
+                    if (nested === null) {
+                        appendText(trace, "field ");
+                    } else {
+                        const inner = rowAt(facts.kernels.environments, nested);
+                        appendText(trace, rowCount(inner.fields) === 0 ? "empty " : "nested ");
+                    }
+                }
             }
         }
     }
@@ -217,9 +243,51 @@ export function uncalled(assembly: Assembly): boolean {
                 }
             }
             if (!found) {
-                return true;
+                const layout = facts.kernels.layoutNumber(fixed);
+                if (layout === null) {
+                    return false;
+                }
+                const closure = rowAt(facts.kernels.environments, layout).closure;
+                return closure !== null && facts.bodies.closure(closure) === fn.body;
             }
         }
     }
     return false;
+}
+
+export function deviceText(assembly: mut<Assembly>): string {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    const selected = publish(assembly, choices);
+    if (is<SelectionIssue>(selected)) {
+        return selected.reason;
+    }
+    const facts: borrow<Facts> = selected.facts;
+    let trace = createText();
+    for (let i: uint32 = 0; i < facts.kernels.devices.count(); i += 1) {
+        const instance = rowAt(assembly.program.kernels.devices, facts.kernels.devices.at(i).position);
+        const tree = facts.bodies.code(assembly.program, instance.body).body.structure();
+        const body = selected.body(i, new Device());
+        for (let j: uint32 = 0; j < rowCount(tree.expressions); j += 1) {
+            const row = body.expression(new ExpressionRef(body.owner, j));
+            if (is<Call<Use, Invocation>>(row.kind)) {
+                const count = rowCount(row.kind.inputs);
+                if (count === 0) {
+                    continue;
+                }
+                const input = rowAt(row.kind.inputs, count - 1);
+                const value = body.expression(input.expression);
+                if (!is<Literal>(value.kind)) {
+                    return "missing literal";
+                }
+                const constant = assembly.program.value(value.kind.constant);
+                if (!is<TextConstant>(constant)) {
+                    return "wrong literal";
+                }
+                appendText(trace, constant.value);
+                appendText(trace, " ");
+            }
+        }
+    }
+    return finishText(trace);
 }

@@ -143,7 +143,7 @@ test("a private field and an infallible hook travel along owned edges", () => {
     assert.equal(api.requirements(assembly.program, "stored"), "private hook ");
 });
 
-function deviceProject(source) {
+function deviceProject(source, messages = false) {
     const facts = {
         fails: false,
         reenters: false,
@@ -151,11 +151,20 @@ function deviceProject(source) {
         requires: "nothing",
         inputs: [{ escapes: "no", accepts: "kernel", calls: ["during", "repeated"] }],
     };
-    const edge = inlineDeclarations("export declare function each(f: (i: uint32) => void): void;", [
-        { name: "each", id: "test#each", facts },
-    ]);
+    const device = { fails: false, reenters: false, thread: "any", requires: "nothing", device: true };
+    const edge = inlineDeclarations(
+        "export declare function each(f: (i: uint32) => void): void;" +
+            "export declare function supports(name: string): boolean;" +
+            "export declare function fail(message: string): void;",
+        [
+            { name: "each", id: "test#each", facts },
+            { name: "supports", id: "test#supports", facts: { ...device, deviceRole: "has" } },
+            { name: "fail", id: "test#fail", facts: { ...device, deviceRole: "fail" } },
+        ],
+    );
+    const imports = messages ? 'import { each, supports, fail } from "./edge"; ' : 'import { each } from "./edge"; ';
     const modules = [
-        { instance: "app", module: "entry", logical: "entry.ts", text: 'import { each } from "./edge"; ' + source },
+        { instance: "app", module: "entry", logical: "entry.ts", text: imports + source },
         { instance: "app", module: "edge", logical: "edge.ts", text: edge },
     ];
     return check({ library: true, roots: [["app", "entry"]], modules, ambient: { app: ["lang:all"] } });
@@ -182,4 +191,36 @@ test("a fixed function passed to an ignoring helper has no device call", () => {
             each(i => { ignore(inner); });
         }`);
     assert.equal(api.uncalled(project), true);
+    assert.equal(api.kernels(project), "launch layout ");
+});
+
+test("an uncalled capture keeps the layout of its own nested function", () => {
+    const project = deviceProject(`function ignore(f: (i: uint32) => void): void {}
+        export function run(): void {
+            const leaf = (n: uint32): void => {};
+            const inner = (n: uint32): void => { leaf(n); };
+            each(i => { ignore(inner); });
+        }`);
+    assert.equal(api.kernels(project), "launch layout empty ");
+});
+
+test("device has and fail expose the checked text at each input", () => {
+    for (const [prefix, body] of [
+        ["", 'if (supports("wide")) fail("empty");'],
+        ['const flag = "wide"; const problem = "empty";', "if (supports(flag)) fail(problem);"],
+        ["", 'const flag = "wide"; const text = "empty"; if (supports(flag)) fail(text);'],
+    ]) {
+        const project = deviceProject(prefix + " export function run(): void { each(i => { " + body + " }); }", true);
+        assert.equal(api.deviceText(project), "wide empty ");
+    }
+});
+
+test("a retained closure identifies the original host object with its data capture", () => {
+    const project = deviceProject(`function ignore(f: (i: uint32) => uint32): void {}
+        export function run(n: uint32): void {
+            const scale = (i: uint32): uint32 => i * n;
+            each(i => { ignore(scale); });
+        }`);
+    assert.equal(api.uncalled(project), true);
+    assert.equal(api.kernels(project), "launch layout field ");
 });

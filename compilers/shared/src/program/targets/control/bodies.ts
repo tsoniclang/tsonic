@@ -1,3 +1,4 @@
+import type { DeviceSupplier } from "../selection/demand.js";
 import type { StorageNeeds } from "../selection/storage.js";
 import { Error, is, move } from "../../../platform/core.js";
 import type { borrow, ImplicitlyCopyable, owned, uint32 } from "../../../platform/core.js";
@@ -8,7 +9,6 @@ import {
     BindingRef,
     type BodyStamp,
     ExpressionRef,
-    type Point,
     type ScopeRef,
     StatementRef,
 } from "../../../core/bodies/structure.js";
@@ -339,14 +339,14 @@ export class DeclarationSite implements ImplicitlyCopyable {
     readonly declaration: StatementRef | null;
     readonly name: string | null;
     readonly scope: ScopeRef;
-    readonly supplier: CallbackSupplier | null;
+    readonly supplier: DeviceSupplier | null;
 
     constructor(
         site: SourceSite,
         declaration: StatementRef | null,
         name: string | null,
         scope: ScopeRef,
-        supplier: CallbackSupplier | null,
+        supplier: DeviceSupplier | null,
     ) {
         this.supplier = supplier;
         this.site = site;
@@ -365,7 +365,7 @@ export class Binding {
     readonly mode: PassingMode;
     readonly mutable: boolean;
     readonly storage: Storage;
-    readonly supplier: CallbackSupplier | null;
+    readonly supplier: DeviceSupplier | null;
 
     constructor(source: DeclarationSite, type: TypeId, mode: PassingMode, mutable: boolean, storage: owned<Storage>) {
         this.site = source.site;
