@@ -566,6 +566,15 @@ blanket implementation or a safe entry accepting unproved identities.
 ### Order and completion
 
 Apply the changes by responsibility in one implementation batch.
+Before accepting a safe form that adds an allocation or measurable time
+on a hot path, report the two measurements for the same program and
+inputs under the same build settings. Use the measurement method in
+`rust-decisions.md` (rows 21, 10 and 13). Compare occupied and vacant
+entries separately, a saved index
+against an address, and a callable trait object against the current
+form. Record time and allocation counts for both sides and verify equal
+results, failure and cleanup order. A cost difference alone grants no
+permission to use an unsafe operation.
 
 1. Select the place, backing, lifetime, storage and callable forms
    first. Change definitions and users together. Retire the printer's
