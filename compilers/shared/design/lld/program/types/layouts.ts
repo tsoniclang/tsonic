@@ -83,6 +83,7 @@ export class Layouts {
         design();
     }
 
+    // Stored arguments of a native handle contribute neither release nor cleanup loan reads.
     releasesValue(type: TypeId): boolean {
         design();
     }

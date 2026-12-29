@@ -548,3 +548,46 @@ test("a projected method evaluates one key and only its selected receiver form",
     }
     export const result = run();
 `));
+
+const storedHandle = `
+    import { Copy } from "lang:capabilities";
+    import { attr, native } from "lang:attributes";
+    attr(native({category:"handle", identity:true, types:[{takes:"any",storage:"stored"}]}));
+    export declare class Handle<T> implements Copy {}
+    class Ticket<T> implements Copy {
+        readonly value: Handle<T>;
+        constructor(value: Handle<T>) { this.value = value; }
+    }
+`;
+
+test("a failing drop behind a copied handle gets DROP03 at the hook, never a template mismatch", () => {
+    for (const hook of ["", "@drop end(this: mut<Owner<T>>): void {}"]) {
+        const source = `import { drop } from "lang:classes";
+            ${storedHandle}
+            class Payload { @drop end(this: mut<Payload>): void { throw new Error("payload"); } }
+            class Owner<T> {
+                readonly ticket: Ticket<T>;
+                constructor(ticket: Ticket<T>) { this.ticket = ticket; }
+                copy(): Owner<T> { return new Owner<T>(this.ticket); }
+                ${hook}
+            }
+            export function copy(owner: Owner<Payload>): Owner<Payload> { return owner.copy(); }
+        `;
+        check(source, "DROP03");
+        check(source.replace('throw new Error("payload");', ""));
+    }
+});
+
+test("suspension still sees the stored payload of a copied handle", () => {
+    check(
+        `import { MustNotSuspend } from "lang:capabilities";
+        ${storedHandle}
+        class Guard implements MustNotSuspend {}
+        async function tick(): Task<void> {}
+        export async function run(ticket: Ticket<Guard>): Task<Ticket<Guard>> {
+            await tick();
+            return ticket;
+        }`,
+        "SUSPEND03",
+    );
+});
