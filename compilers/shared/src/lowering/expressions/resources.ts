@@ -1,5 +1,5 @@
 import { invocation, type Invoked } from "../frame/invocation.js";
-import { Check as CheckPhase } from "../../core/bodies/structure.js";
+import { Check as CheckPhase, type Point } from "../../core/bodies/structure.js";
 import type { InstanceId } from "../../core/storage/key.js";
 import {
     Storage,
@@ -97,19 +97,21 @@ import { through } from "../places/places.js";
 import { operand, resultOfExpression } from "../values/values.js";
 
 // A new element can have each position up to the count. Nothing has been taken when this fails, so the value ends with the statement.
-function admit(frame: mut<Frame>, row: TypedExpression, call: ResourceCall, values: List<Taken | null>): void {
+function admit(frame: mut<Frame>, row: TypedExpression, call: ResourceCall, values: List<Taken | null>): Point | null {
     const count = rowCount(values);
     const list = rowAt(values, count - 3);
     const position = rowAt(values, count - 2);
     if (position === null || !is<Id<Slot>>(list)) {
-        return;
+        return null;
     }
     const site = new Origin(row.node, roleWritten);
     const place = through(frame, list);
     const length = lengthOf(frame, row.node, place, call.type);
     const index = operand(frame, position);
     const limit = operand(frame, length);
-    frame.emit(site, new Bound(index, limit, inclusive, true, false), new CheckPhase());
+    const check = frame.builder.point(new CheckPhase());
+    frame.emitAt(site, new Bound(index, limit, inclusive, true, false), check);
+    return check;
 }
 
 function listAction(op: BuiltIn, clone: InstanceId | null): ListActionKind {
@@ -238,13 +240,11 @@ export function operate(
     values: mut<List<Taken | null>>,
 ): Invoked {
     const row = rows.expressions.at(id);
-    if (call.operation.same(builtInsert)) {
-        admit(frame, row, call, values);
-    }
+    const bounds = call.operation.same(builtInsert) ? admit(frame, row, call, values) : null;
     const run = argumentsOf(frame, call.count, values);
     const mode = call.operation.resultMode();
     const result = run === null ? null : resultOfExpression(frame, row.type, mode);
     const target = resourceTarget(call, call.operation.same(builtResize) ? frame.targets.resize(call.type) : null);
     const origin = new Origin(row.node, rows.acknowledged(id) ? roleAcknowledged : roleWritten);
-    return invocation(frame, origin, target, result, run);
+    return invocation(frame, origin, target, result, run, bounds);
 }

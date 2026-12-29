@@ -14,12 +14,14 @@ export class Invoked implements ImplicitlyCopyable {
     readonly target: Target;
     readonly handoff: Point;
     readonly invoke: Point;
+    readonly bounds: Point | null;
 
-    constructor(result: SlotId | null, target: Target, handoff: Point, invoke: Point) {
+    constructor(result: SlotId | null, target: Target, handoff: Point, invoke: Point, bounds: Point | null) {
         this.result = result;
         this.target = target;
         this.handoff = handoff;
         this.invoke = invoke;
+        this.bounds = bounds;
     }
 
     expression(frame: mut<Frame>, count: uint32, receiver: boolean): CallExpression<Child, Target> {
@@ -31,7 +33,7 @@ export class Invoked implements ImplicitlyCopyable {
             callee,
             self,
             move(inputs),
-            new CallPoints(this.handoff, this.invoke),
+            new CallPoints(this.handoff, this.invoke, this.bounds),
         );
     }
 }
@@ -42,13 +44,14 @@ export function invocation(
     target: Target,
     result: SlotId | null,
     inputs: Run<Taken, BodyPool> | null,
+    bounds: Point | null,
 ): Invoked {
     const handoff = frame.builder.point(new Handoff());
     const invoke = frame.builder.point(new InvokePhase());
     if (inputs !== null) {
         frame.emitAt(origin, new Call(result, target, inputs), invoke);
     }
-    return new Invoked(result, target, handoff, invoke);
+    return new Invoked(result, target, handoff, invoke, bounds);
 }
 
 export function unary(
@@ -59,9 +62,9 @@ export function unary(
     input: Taken | null,
 ): Invoked {
     if (input === null) {
-        return invocation(frame, origin, target, null, null);
+        return invocation(frame, origin, target, null, null, null);
     }
     const given = frame.builder.rows.taken.add(input);
     const args = frame.builder.rows.pool.single(given);
-    return invocation(frame, origin, target, result, args);
+    return invocation(frame, origin, target, result, args, null);
 }

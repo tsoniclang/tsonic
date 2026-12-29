@@ -123,6 +123,93 @@ export function armInstalls(api) {
     assert.equal(api.publicationIssue(assembly), null);
 }
 
+export function inputConversions(api) {
+    const returns = checked(api, {
+        library: true,
+        source: "export function run(b: boolean): int32 | null { if (b) return 1; return 2; }",
+    });
+    const returned = api
+        .entryStructure(returns)
+        .statements.map(row => row.kind.value)
+        .filter(statement => statement.leave && statement.install);
+    assert.equal(returned.length, 2);
+    for (const statement of returned) {
+        assert.deepEqual(statement.value.take, statement.leave);
+        assert.deepEqual(statement.install.node, statement.leave.node);
+        assert.deepEqual(statement.value.convert.node, statement.leave.node);
+        assert.ok(statement.value.convert.phase < statement.install.phase);
+        assert.ok(statement.install.phase < statement.leave.phase);
+    }
+    assert.equal(api.publicationIssue(returns), null);
+    const staged = returned[0].install;
+    returned[0].install = returned[1].install;
+    assert.ok(api.publicationIssue(returns));
+    returned[0].install = staged;
+    const source = `
+        function take(a: int32 | boolean, b: int32 | boolean): int32 {
+            if (is<int32>(a) && is<int32>(b)) return a + b;
+            return 0;
+        }
+        export function run(value: int32): int32 {
+            let list: int32[] = [];
+            list.insert(0, int32(int64(value)));
+            return take(value, value) + value;
+        }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const body = api.textBody(api.textSelection(assembly, "run"), "run", null);
+    const block = api.textStatement(body, body.root).kind.value;
+    const statement = index => api.textStatement(body, block.children[index]).kind.value;
+    const expression = use => api.textExpression(body, use.expression);
+    function event(row, point, phase) {
+        const step = row.events[point.phase];
+        assert.deepEqual(step.point, point);
+        assert.equal(api.phaseName(step.phase), phase);
+        assert.ok(step.reachable);
+    }
+    const insert = expression(statement(1).value);
+    const { bounds, handoff, inputs } = insert.kind.value;
+    event(insert, bounds, "Check");
+    assert.ok(bounds.phase < handoff.phase);
+    const cast = expression(inputs[2]);
+    assert.equal(api.variantExpression(cast.kind), "Cast");
+    event(cast, cast.kind.value.value.handoff, "Convert");
+    assert.equal(cast.events.filter(step => api.phaseName(step.phase) === "Convert").length, 1);
+    const sum = expression(statement(2).value);
+    const scalar = sum.kind.value;
+    assert.deepEqual(scalar.compute, scalar.left.handoff);
+    assert.deepEqual(scalar.compute, scalar.right.handoff);
+    event(sum, scalar.compute, "Observe");
+    const call = expression(scalar.left);
+    const [first, second] = call.kind.value.inputs;
+    assert.equal(call.kind.value.bounds, null);
+    assert.deepEqual(first.handoff, second.handoff);
+    for (const use of [first, second]) {
+        event(call, use.convert, "Convert");
+        assert.ok(use.convert.phase < use.handoff.phase);
+    }
+    assert.ok(first.convert.phase < second.convert.phase);
+    const rows = api.entryStructure(assembly).expressions;
+    const pair = rows.map(row => row.kind.value.inputs).find(children => children?.length === 2 && children[0].convert);
+    const [a, b] = pair;
+    const left = a.convert;
+    const right = b.convert;
+    for (const [x, y] of [
+        [null, right],
+        [left, left],
+        [right, left],
+        [a.take, right],
+        [{ ...left, node: a.take.node, phase: 0xffffffff }, right],
+    ]) {
+        a.convert = x;
+        b.convert = y;
+        assert.ok(api.publicationIssue(assembly));
+    }
+    a.convert = left;
+    b.convert = right;
+    assert.equal(api.publicationIssue(assembly), null);
+}
+
 export function decidedTests(api) {
     for (const hit of [true, false]) {
         const argument = hit ? "{ a: 1 }" : "1";

@@ -20,6 +20,7 @@ import {
     conditionalStorage,
     awaitedAccess,
     armInstalls,
+    inputConversions,
     decidedTests,
     emptyArms,
     retainedPart,
@@ -47,6 +48,7 @@ import {
     nestedReading,
 } from "./readings.mjs";
 import { include, measure, summary, totals } from "./counts.mjs";
+import { missingDeparture } from "./outcomes.mjs";
 import { damageCases, missingAccess, rejectDamaged } from "./damage.mjs";
 import { sliceBacking, storedExternal, storedFields, storedOrigins, storedProjection } from "./stored-loans.mjs";
 import { receiverCompletion, receiverReplacement, mixedReceivers } from "./receivers.mjs";
@@ -128,6 +130,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
         await context.test("reject " + name, () => rejectDamaged(api, damage));
     }
     await context.test("reject a noncopyable load without acquisition", () => missingAccess(api));
+    await context.test("reject a loop whose exit lost its named point", () => missingDeparture(api));
     await context.test("publish entry before operands and exclude unselected arms", () => entryReachability(api));
     await context.test("preserve both entries of a conditional receiver completion", () => mixedReceivers(api));
     await context.test("constructor completion follows each checked install", () => receiverCompletion(api));
@@ -136,6 +139,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("convert the retained positive coalescing operand once", () => presentConversions(api));
     await context.test("read stable switch subjects directly and preserve projections", () => switchSubjects(api));
     await context.test("each choice arm names only its own result installation", () => armInstalls(api));
+    await context.test("preparations stay with their own operands at a shared handoff", () => inputConversions(api));
     await context.test("specialized tests retain only live decisions", () => decidedTests(api));
     await context.test("an empty arm returns to the common completion with its cleanup", () => emptyArms(api));
     await context.test("release just the saved element of a retained list", () => retainedPart(api));

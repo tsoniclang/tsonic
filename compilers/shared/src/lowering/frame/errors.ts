@@ -10,10 +10,10 @@ export function createError(frame: mut<Frame>, row: TypedExpression, source: Tak
     const target = new MachineTarget(new ErrorAction(native ? errorNativeError : errorError), row.type);
     const origin = new Origin(row.node, roleWritten);
     if (source === null) {
-        return invocation(frame, origin, target, null, null);
+        return invocation(frame, origin, target, null, null, null);
     }
     const input = frame.builder.rows.taken.add(source);
     const run = frame.builder.rows.pool.single(input);
     const result = frame.temporary(row.type);
-    return invocation(frame, origin, target, result, run);
+    return invocation(frame, origin, target, result, run, null);
 }

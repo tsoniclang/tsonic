@@ -160,7 +160,7 @@ function captured(frame: mut<Frame>, rows: TypedRows, leaf: ExpressionId, origin
             const index = unsigned(frame, known);
             const type = frame.targets.primitive(kindUInt32);
             frame.occurrences.expression(frame.builder, origin, type);
-            frame.occurrences.endExpression(frame.builder, new Literal(index), ownedPassing, null);
+            frame.occurrences.endExpression(frame.builder, new Literal(index, null), ownedPassing, null);
             frame.occurrences.bounds(frame.builder);
             const step = frame.builder.rows.steps.add(new ElementStep(index, row.type, null));
             frame.remember(current, step);

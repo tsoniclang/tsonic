@@ -10,7 +10,9 @@ import type { BindingRef, Point } from "./structure.js";
 export class Literal implements ImplicitlyCopyable {
     readonly constant: ConstantId;
 
-    constructor(constant: ConstantId) {
+    readonly install: Point | null;
+    constructor(constant: ConstantId, install: Point | null) {
+        this.install = install;
         this.constant = constant;
     }
 }
@@ -120,7 +122,9 @@ export class Scalar<U> {
     readonly operation: NumericOperation;
     readonly right: origins<U | null, right>;
 
-    constructor(left: owned<U>, operation: NumericOperation, right: owned<U | null>) {
+    readonly compute: Point;
+    constructor(left: owned<U>, operation: NumericOperation, right: owned<U | null>, compute: Point) {
+        this.compute = compute;
         this.left = move(left);
         this.operation = operation;
         this.right = move(right);
@@ -285,7 +289,9 @@ export class FunctionValue<U> {
     readonly functionId: BodyId | ExternalId;
     readonly captures: List<U>;
 
-    constructor(functionId: BodyId | ExternalId, captures: owned<List<U>>) {
+    readonly complete: Point;
+    constructor(functionId: BodyId | ExternalId, captures: owned<List<U>>, complete: Point) {
+        this.complete = complete;
         this.functionId = functionId;
         this.captures = move(captures);
     }
@@ -294,10 +300,12 @@ export class FunctionValue<U> {
 export class CallPoints implements ImplicitlyCopyable {
     readonly handoff: Point;
     readonly invoke: Point;
+    readonly bounds: Point | null;
 
-    constructor(handoff: Point, invoke: Point) {
+    constructor(handoff: Point, invoke: Point, bounds: Point | null) {
         this.handoff = handoff;
         this.invoke = invoke;
+        this.bounds = bounds;
     }
 }
 
@@ -308,6 +316,7 @@ export class Call<U, C> {
     readonly inputs: List<U>;
     readonly handoff: Point;
     readonly invoke: Point;
+    readonly bounds: Point | null;
 
     constructor(
         target: owned<C>,
@@ -322,6 +331,7 @@ export class Call<U, C> {
         this.inputs = move(inputs);
         this.handoff = points.handoff;
         this.invoke = points.invoke;
+        this.bounds = points.bounds;
     }
 }
 

@@ -326,6 +326,14 @@ export class Arm<U> {
      * Exclude the subject, guard, destination and other arms.
      */
     readonly labelPoints: List<Point> | null;
+    /** [lld]
+     * Separate joint Test of the key results, if present. A hit skips later
+     * keys. Before this test, complete the reached key decisions from
+     * innermost to outermost. This test or a direct key selects the guard
+     * and body or the remaining arms. Complete each enclosing decision
+     * only if its chosen path rejoins normally. A default has no test.
+     */
+    readonly decision: Point | null;
     /** [lld] Additional test after a matching key if present. */
     readonly guard: origins<U | null, guard>;
     /** [lld] Shared destination of the matching labels. */
@@ -337,6 +345,7 @@ export class Arm<U> {
         body: StatementRef,
         constants: owned<List<ConstantId> | null>,
         labelPoints: owned<List<Point> | null>,
+        decision: Point | null,
     ) {
         design();
     }
@@ -597,8 +606,12 @@ export class Protected implements ImplicitlyCopyable {
 export class ReturnValue<U> {
     /** [lld] Absent for a void return. */
     readonly value: origins<U | null, value>;
+    /** [lld] Departure after evaluating and installing the result, including a bare return. */
+    readonly leave: Point;
+    /** [lld] Write of the held return value before leaving. Null when no result was staged. */
+    readonly install: Point | null;
 
-    constructor(value: owned<U | null>) {
+    constructor(value: owned<U | null>, leave: Point, install: Point | null) {
         design();
     }
 }
@@ -607,8 +620,10 @@ export class ReturnValue<U> {
 export class ThrowValue<U> {
     /** [lld] Failure payload consumed by this throw. */
     readonly error: origins<U, error>;
+    /** [lld] Departure at the error's handoff. */
+    readonly leave: Point;
 
-    constructor(error: owned<U>) {
+    constructor(error: owned<U>, leave: Point) {
         design();
     }
 }
@@ -617,8 +632,10 @@ export class ThrowValue<U> {
 export class BreakLoop implements ImplicitlyCopyable {
     /** [lld] Resolved target including a written label. */
     readonly loop: StatementRef;
+    /** [lld] Departure of this break, separate from the destination's onBreak. */
+    readonly leave: Point;
 
-    constructor(loop: StatementRef) {
+    constructor(loop: StatementRef, leave: Point) {
         design();
     }
 }
@@ -627,14 +644,23 @@ export class BreakLoop implements ImplicitlyCopyable {
 export class ContinueLoop implements ImplicitlyCopyable {
     /** [lld] Target whose continue point controls the next step. */
     readonly loop: StatementRef;
+    /** [lld] Departure of this continue, separate from the destination's onContinue. */
+    readonly leave: Point;
 
-    constructor(loop: StatementRef) {
+    constructor(loop: StatementRef, leave: Point) {
         design();
     }
 }
 
 /** [lld] Leave the current activation on a close path. */
-export class CloseBody implements ImplicitlyCopyable {}
+export class CloseBody implements ImplicitlyCopyable {
+    /** [lld] Departure of the explicit close. */
+    readonly leave: Point;
+
+    constructor(leave: Point) {
+        design();
+    }
+}
 
 /** [lld] Yield one item, including the body of a delegated producer traversal. */
 export class Offer<U, W> {

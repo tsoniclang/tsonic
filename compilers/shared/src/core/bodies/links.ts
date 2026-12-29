@@ -19,12 +19,20 @@ export class Child implements ImplicitlyCopyable {
     readonly mode: PassingMode;
     readonly take: Point;
     readonly decision: Point | null;
+    readonly convert: Point | null;
 
-    constructor(expression: ExpressionRef, mode: PassingMode, take: Point, decision: Point | null) {
+    constructor(
+        expression: ExpressionRef,
+        mode: PassingMode,
+        take: Point,
+        decision: Point | null,
+        convert: Point | null,
+    ) {
         this.expression = expression;
         this.mode = mode;
         this.take = take;
         this.decision = decision;
+        this.convert = convert;
     }
 }
 

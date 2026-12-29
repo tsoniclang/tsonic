@@ -256,6 +256,7 @@ export class Arm<U> {
     readonly keys: List<U>;
     readonly constants: List<ConstantId> | null;
     readonly labelPoints: List<Point> | null;
+    readonly decision: Point | null;
     readonly guard: origins<U | null, guard>;
     readonly body: StatementRef;
 
@@ -265,10 +266,12 @@ export class Arm<U> {
         body: StatementRef,
         constants: owned<List<ConstantId> | null>,
         labelPoints: owned<List<Point> | null>,
+        decision: Point | null,
     ) {
         this.keys = move(keys);
         this.constants = move(constants);
         this.labelPoints = move(labelPoints);
+        this.decision = decision;
         this.guard = move(guard);
         this.body = body;
     }
@@ -468,37 +471,53 @@ export class Protected implements ImplicitlyCopyable {
 
 export class ReturnValue<U> {
     readonly value: origins<U | null, value>;
+    readonly leave: Point;
+    readonly install: Point | null;
 
-    constructor(value: owned<U | null>) {
+    constructor(value: owned<U | null>, leave: Point, install: Point | null) {
         this.value = move(value);
+        this.leave = leave;
+        this.install = install;
     }
 }
 
 export class ThrowValue<U> {
     readonly error: origins<U, error>;
+    readonly leave: Point;
 
-    constructor(error: owned<U>) {
+    constructor(error: owned<U>, leave: Point) {
         this.error = move(error);
+        this.leave = leave;
     }
 }
 
 export class BreakLoop implements ImplicitlyCopyable {
     readonly loop: StatementRef;
+    readonly leave: Point;
 
-    constructor(loop: StatementRef) {
+    constructor(loop: StatementRef, leave: Point) {
         this.loop = loop;
+        this.leave = leave;
     }
 }
 
 export class ContinueLoop implements ImplicitlyCopyable {
     readonly loop: StatementRef;
+    readonly leave: Point;
 
-    constructor(loop: StatementRef) {
+    constructor(loop: StatementRef, leave: Point) {
         this.loop = loop;
+        this.leave = leave;
     }
 }
 
-export class CloseBody implements ImplicitlyCopyable {}
+export class CloseBody implements ImplicitlyCopyable {
+    readonly leave: Point;
+
+    constructor(leave: Point) {
+        this.leave = leave;
+    }
+}
 
 export class Offer<U, W> {
     readonly value: origins<U, value>;
