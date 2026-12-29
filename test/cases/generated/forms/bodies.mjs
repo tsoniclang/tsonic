@@ -188,7 +188,7 @@ export class Body {
         const type = way === 0 ? "⟨T⟩" : this.copyable ? arg : `${arg}[]`;
         if (this.kind !== "plain") return this.handOver(block, name, { call: callee, arg }, type, value, way);
         if (way === 0) block.add("note(", { call: callee, arg }, "(x, make));");
-        else block.add(`let ${name}: ${type}[] = [${value}]; note(`, { call: callee, arg }, `(${name}, () => ${value}));`);
+        else block.add(`let ${name}: ${type}[] = [${value}]; note(`, { call: callee, arg }, `(${name}, (): origins<${type}, never> => ${value}));`);
     }
 
     // The same for a task or a sequence, which owns its inputs.
@@ -197,7 +197,7 @@ export class Body {
         const owner = `new Owner<MakerView<${type}>>`;
         if (this.fixture.handles) {
             const invoke = `produce<⟨T⟩>(${made})`;
-            const body = `move((): ${type} => ${value.replace("make()", invoke)})`;
+            const body = `move((): origins<${type}, never> => ${value.replace("make()", invoke)})`;
             block.add(`{ const ${made} = mk.clone(); const ${maker} = ${owner}(new MakerView<${type}>(${body}));`);
         } else {
             const adapter = !this.copyable ? "ListMaker" : way === 1 ? "OptionalMaker" : "BoxMaker";

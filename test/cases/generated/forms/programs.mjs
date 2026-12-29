@@ -54,7 +54,7 @@ class Program {
     value(type) { return this.copyable ? this.values[type] : `[${this.values[type]}]`; }
 
     inputs() {
-        if (this.kind === "plain") return "(x: mut<⟨T⟩[]>, make: () => ⟨T⟩): int32";
+        if (this.kind === "plain") return "(x: mut<⟨T⟩[]>, make: () => origins<⟨T⟩, never>): int32";
         return `(xs: owned<⟨T⟩[]>, mk: owned<Owner<MakerView<⟨T⟩>>>): ${this.kind === "async" ? "Task" : "Sequence"}<int32>`;
     }
 
@@ -74,7 +74,7 @@ return result(out); }`;
     }
 
     callback(type) {
-        return `(): ${this.shape(type)} => ${this.value(type)}`;
+        return `(): origins<${this.shape(type)}, never> => ${this.value(type)}`;
     }
 
     use(type, callee) {

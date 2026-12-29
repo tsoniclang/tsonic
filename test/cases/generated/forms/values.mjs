@@ -15,8 +15,8 @@ function adapter(name, parameter, result, value) {
     return `class ${name}<${parameter}> implements MakerView<${result}> {
     inner: MakerView<T>;
     constructor(inner: owned<MakerView<T>>) { this.inner = move(inner); }
-    f(): ${result} { return ${value}; }
-    fresh(): MakerView<${result}> { return new ${name}<T>(this.inner.fresh()); }
+    f(): origins<${result}, never> { return ${value}; }
+    fresh(): origins<MakerView<${result}>, never> { return new ${name}<T>(this.inner.fresh()); }
 }`;
 }
 
@@ -30,11 +30,11 @@ export function makers(program) {
         const shape = program.shape(type);
         return `class Make${i} implements MakerView<${shape}> {
     constructor() {}
-    f(): ${shape} { return ${program.value(type)}; }
-    fresh(): MakerView<${shape}> { return new Make${i}(); }
+    f(): origins<${shape}, never> { return ${program.value(type)}; }
+    fresh(): origins<MakerView<${shape}>, never> { return new Make${i}(); }
 }`;
     });
-    return ["interface MakerView<T> { f(): T; fresh(): MakerView<T>; }", ...adapters, ...roots].join("\n");
+    return ["interface MakerView<T> { f(): origins<T, never>; fresh(): origins<MakerView<T>, never>; }", ...adapters, ...roots].join("\n");
 }
 
 export const prelude = fixture => `
@@ -112,10 +112,10 @@ class Circle {
 class Box<T extends Clone> implements Clone { v: T; constructor(v: owned<T>) { this.v = move(v); } }
 @reference class Cell<T extends Clone> { v: T; constructor(v: owned<T>) { this.v = move(v); } }
 function idOf(b: Bad): int32 { return b.id; }
-function thing(b: owned<Item>): Thing { return move(b); }
+function thing(b: owned<Item>): origins<Thing, never> { return move(b); }
 ${fixture.boundary ? "function* hold(b: owned<Bad>): Sequence<int32> { yield b.id; }"
     : "async function hold(b: owned<Bad>): Task<int32> { try { await none(); return b.id; } finally { } }"}
-function closure(b: owned<Bad>): () => int32 { const c = move(b); return move((): int32 => idOf(c)); }
+function closure(b: owned<Bad>): origins<() => int32, never> { const c = move(b); return move((): int32 => idOf(c)); }
 function maybe(): Bad | null { if (flip()) return new Bad(); return null; }
 function either(): Loud | Bad { if (flip()) return new Bad(); return new Loud(); }
 function maybeShared(): Held | null { if (flip()) return holdValue(); return null; }
