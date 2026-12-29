@@ -317,6 +317,12 @@ A shared case can assume the closed language catalog. Test implicit
 duplication with Copy, explicit duplication with Clone and receiver
 syntax, and thread bounds with Send and Sync. Keep declarations that
 hide a language name distinct from uses of the language operation.
+Use the current names also in repeated source fragments and native
+declarations. A project with explicit ambient modules keeps that list.
+Import the language names it uses explicitly. Both ast and code require
+the three graph bindings in their own source module. Keep the private
+variant names of the graph contract. Each package that uses the graph
+fixture imports its declarations through an ordinary module mapping.
 A former Movable bound supplies no evidence. An unconstrained type
 parameter still tests move and finish obligations. There is no arithmetic
 mode on an expression. Ordinary integer arithmetic follows part 18.
