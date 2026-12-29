@@ -68,7 +68,7 @@ import {
     Start,
     Wait,
 } from "@core/bodies/expressions";
-import { BindingRef, type ExpressionRef, type Point } from "@core/bodies/structure";
+import { BindingRef, type ExpressionRef, type Point, samePoint } from "@core/bodies/structure";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import {
     Host,
@@ -200,6 +200,9 @@ function observedUse(frame: mut<Frame>, source: Source, use: Use, value: Stored,
     }
     if (is<Call<Use, Invocation>>(kind)) {
         saved = delivery(frame, source, eventAt(source.body, kind.invoke), saved);
+        if (samePoint(use.observe, kind.invoke)) {
+            return completedValue(frame, source, use.convert, saved);
+        }
     }
     if (quiet(frame, source, use.observe)) {
         nativeStep(frame, source, eventAt(source.body, use.observe), completed);

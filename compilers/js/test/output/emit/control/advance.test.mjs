@@ -235,3 +235,47 @@ test("index faults precede construction and a failed bound ends the prepared ele
         `,
     );
 });
+
+test("discarded calls end only the successfully produced owners and do so once", () => {
+    traced(
+        `
+        class Token {
+            id: int32;
+            constructor(id: int32) { this.id = id; }
+            @drop close(this: mut<Token>): void { note(this.id); }
+        }
+        function make(id: int32, fail: boolean): Token {
+            note(-id);
+            if (fail) throw new Error("make");
+            return new Token(id);
+        }
+        function consume(first: owned<Token>, next: int32): void { note(99); }
+        function stop(): never { throw new Error("stop"); }
+        export function prefix(failFirst: boolean, failSecond: boolean): void {
+            make(1, failFirst);
+            consume(make(2, failSecond), stop());
+        }
+        export function items(): void {
+            let list: Token[] = [new Token(3), new Token(4), new Token(5)];
+            list.pop();
+            note(6);
+            list.remove(0);
+            note(7);
+            const last = list.pop();
+            if (last !== null) note(-last.id);
+            note(8);
+        }
+        `,
+        ["prefix", "items"],
+        `
+        assert.throws(() => api.prefix(true, false), /make/);
+        events(-1);
+        assert.throws(() => api.prefix(false, true), /make/);
+        events(-1, 1, -2);
+        assert.throws(() => api.prefix(false, false), /stop/);
+        events(-1, 1, -2, 2);
+        api.items();
+        events(5, 6, 3, 7, -4, 8, 4);
+        `,
+    );
+});
