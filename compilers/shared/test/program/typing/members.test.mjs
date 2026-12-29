@@ -39,12 +39,14 @@ function generic(body, type, use) {
     const text = `${shapes}${body.replace(/\bY(\d+);/g, "yes<$1>();").replace(/\bN(\d+);/g, "no<$1>();")}\n${use(type)}`;
     const result = check(text);
     assert.deepEqual(found(result, text), []);
-    assert.equal(api.consistent(result.program), true);
-    assert.deepEqual([...new Set(api.idleRows(result.program))], [0]);
-    assert.ok(api.verifyAgain(result.program) > 0);
+    assert.ok(result.assembly);
+    const { program } = result.assembly;
+    assert.equal(api.consistent(program), true);
+    assert.deepEqual([...new Set(api.idleRows(program))], [0]);
+    assert.ok(api.verifyAgain(result.assembly) > 0);
     const live = new Set();
-    for (let i = 0; i < api.instanceCount(result.program); i += 1) {
-        live.add(api.instanceText(result.program, i));
+    for (let i = 0; i < api.instanceCount(program); i += 1) {
+        live.add(api.instanceText(program, i));
     }
     return numbers(body).map(n =>
         live.has(`yes<${n}>`) ? (live.has(`no<${n}>`) ? "open" : "yes") : live.has(`no<${n}>`) ? "no" : "dead",

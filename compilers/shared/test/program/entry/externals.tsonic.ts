@@ -1,3 +1,4 @@
+import { selectedFacts } from "../selected-facts.tsonic.js";
 import { Edge, wayFailed } from "../../../src/core/bodies/edge.js";
 import { Possible, RunEnd } from "../../../src/core/bodies/release.js";
 import { Split } from "../../../src/core/operations/split.js";
@@ -69,7 +70,7 @@ import {
     TypeContents,
 } from "../../../src/program/types/type-contents.js";
 import { Callers } from "../../../src/program/targets/callers.js";
-import { ById, type Choice, select, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
+import { ById, type Choice, SelectionIssue } from "../../../src/program/targets/selection/facts.js";
 import type { Entry } from "../../../src/program/rows/boundary.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { CallableConstant, type Constant } from "../../../src/core/storage/constant.js";
@@ -406,7 +407,7 @@ export function canShare(program: Program, position: uint32): boolean {
 export function needsProgramThread(program: Program): boolean {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
-    const selected = select(program, choices);
+    const selected = selectedFacts(program, choices);
     if (is<SelectionIssue>(selected)) {
         throw new Error("Expected one valid entry");
     }
@@ -416,7 +417,7 @@ export function needsProgramThread(program: Program): boolean {
 export function needsExecutor(program: Program): boolean {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
-    const selected = select(program, choices);
+    const selected = selectedFacts(program, choices);
     if (is<SelectionIssue>(selected)) {
         throw new Error("Expected one valid entry");
     }
@@ -426,7 +427,7 @@ export function needsExecutor(program: Program): boolean {
 export function needsExecutorValue(program: Program): boolean {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
-    const selected = select(program, choices);
+    const selected = selectedFacts(program, choices);
     if (is<SelectionIssue>(selected)) {
         throw new Error("Expected one valid entry");
     }
@@ -442,7 +443,7 @@ export function needsExecutorValue(program: Program): boolean {
 export function startsTask(program: Program): boolean {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
-    const selected = select(program, choices);
+    const selected = selectedFacts(program, choices);
     if (is<SelectionIssue>(selected)) {
         throw new Error("Expected one valid entry");
     }
@@ -453,7 +454,7 @@ export function startsTask(program: Program): boolean {
 export function selectedBody(program: Program): boolean {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
-    const selected = select(program, choices);
+    const selected = selectedFacts(program, choices);
     if (is<SelectionIssue>(selected)) {
         return false;
     }
@@ -557,7 +558,7 @@ export function closeFailure(program: Program): boolean {
 export function forwarded(program: Program): uint32 {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
-    const selected = select(program, choices);
+    const selected = selectedFacts(program, choices);
     if (is<SelectionIssue>(selected)) {
         throw new Error("Expected one valid entry");
     }
@@ -614,7 +615,7 @@ export function forwarded(program: Program): uint32 {
 export function interfaceExecutor(program: Program, release: boolean): boolean {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
-    const selected = select(program, choices);
+    const selected = selectedFacts(program, choices);
     if (is<SelectionIssue>(selected)) {
         throw new Error("Expected one valid entry");
     }
@@ -627,7 +628,7 @@ export function interfaceExecutor(program: Program, release: boolean): boolean {
 export function selectedResultEnd(program: Program): boolean {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
-    const selected = select(program, choices);
+    const selected = selectedFacts(program, choices);
     if (is<SelectionIssue>(selected)) {
         throw new Error("Expected one valid entry");
     }
@@ -673,7 +674,7 @@ function deniedJobEnds(code: Verified, job: Id<Slot>): boolean {
 export function jobIssueStart(program: Program): uint32 | null {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
-    const selected = select(program, choices);
+    const selected = selectedFacts(program, choices);
     if (!is<SelectionIssue>(selected)) {
         throw new Error("Expected the job to be unresolved");
     }
@@ -688,7 +689,7 @@ export function jobIssueStart(program: Program): uint32 | null {
 export function specializedJob(program: Program): string {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
-    const selected = select(program, choices);
+    const selected = selectedFacts(program, choices);
     if (is<SelectionIssue>(selected)) {
         return selected.reason;
     }
@@ -705,7 +706,7 @@ export function specializedJob(program: Program): string {
 export function jobs(program: Program, later: boolean): string {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
-    const selected = select(program, choices);
+    const selected = selectedFacts(program, choices);
     if (is<SelectionIssue>(selected)) {
         return selected.reason;
     }
@@ -777,7 +778,7 @@ export function jobs(program: Program, later: boolean): string {
 export function suppliedActions(program: Program): string {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
-    const selected = select(program, choices);
+    const selected = selectedFacts(program, choices);
     if (is<SelectionIssue>(selected)) {
         throw new Error("Expected one valid entry");
     }

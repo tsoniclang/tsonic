@@ -36,15 +36,15 @@ function checked(project) {
     assert.equal(result.issue, null);
     assert.equal(result.limit, null);
     assert.deepEqual(result.diagnostics, []);
-    assert.ok(result.program);
-    return result.program;
+    assert.ok(result.assembly?.program);
+    return result.assembly?.program;
 }
 
 function refused(project) {
     const result = api.checkSource(project);
     assert.equal(result.issue, null);
     assert.equal(result.limit, null);
-    assert.equal(result.program, null);
+    assert.equal(result.assembly, null);
     return result.diagnostics.map(({ code, site }) => [code, site.instance, site.module, site.start, site.end]);
 }
 

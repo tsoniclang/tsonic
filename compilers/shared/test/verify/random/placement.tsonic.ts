@@ -101,6 +101,17 @@ function part(code: Verified, id: Id<OperationRow>): string {
     return listPush.same(action.action) ? "push" : listAppend.same(action.action) ? "append" : "other";
 }
 
+export function partCount(program: Program): uint32 {
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    let count: uint32 = 0;
+    for (let i: uint32 = 0; i < code.body.rows.operations.count(); i += 1) {
+        if (part(code, new Id<OperationRow>(i)) === "part") {
+            count += 1;
+        }
+    }
+    return count;
+}
+
 export function constructionTrace(program: Program): string {
     const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
     let result = createText();
