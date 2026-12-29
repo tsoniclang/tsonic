@@ -1,5 +1,13 @@
 import { createText, appendText, finishText } from "../../../src/platform/unicode.js";
-import { wholeEnd } from "../../../src/program/targets/control/releases.js";
+import { BindingRef } from "../../../src/core/bodies/structure.js";
+import { Host, type SelectedBody } from "../../../src/program/targets/control/bodies.js";
+import {
+    Action as CleanupAction,
+    EndValue,
+    Ordered,
+    type Step,
+    type Work,
+} from "../../../src/program/targets/control/cleanup.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { Body, BodyRows } from "../../../src/core/bodies/body.js";
@@ -24,8 +32,6 @@ import type { OperationRow } from "../../../src/core/operations/operation.js";
 import { selector } from "../../../src/core/storage/place.js";
 import { Edge, wayFailed } from "../../../src/core/bodies/edge.js";
 import {
-    type Action,
-    RunEnd,
     AfterLoop,
     type FlagChange,
     type LivePlace,
@@ -42,7 +48,7 @@ import { localSlot, type Slot, type SlotId, SlotUse } from "../../../src/core/st
 import { Borrow } from "../../../src/core/operations/transfer.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
-import { appendRow, createList } from "../../../src/platform/list.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../../src/platform/list.js";
 import type { Entry } from "../../../src/program/rows/boundary.js";
 import {
     ById,
@@ -474,31 +480,50 @@ export function immediateTask(program: Program, tasks: ReadyTasks, body: uint32,
     throw new Error("Expected a reached await");
 }
 
-export function endsOf(program: Program, body: uint32, name: string): string {
-    const code: borrow<Verified> = new BodyList(program).code(program, body);
+function completeEnd(body: SelectedBody, work: Work, name: string, unconditional: boolean): string {
+    if (!is<EndValue>(work)) {
+        return "";
+    }
+    const root = work.value.root;
+    if (!is<BindingRef>(root)) {
+        throw new Error("Cleanup of a nonlocal value");
+    }
+    const binding = body.binding(root);
+    const label = binding.name;
+    if (label === null || label !== name) {
+        return "";
+    }
+    return unconditional && binding.mode.owned() && rowCount(work.value.path) === 0 && binding.type.same(work.type)
+        ? "+"
+        : "-";
+}
+
+export function endsOf(assembly: mut<Assembly>, number: uint32, name: string): string {
+    const selection = selectedEntries(assembly, null);
+    if (selection === null) {
+        throw new Error("Expected a selected entry");
+    }
+    const body = selection.body(number, new Host());
+    const plan = body.cleanup(createList<BindingRef>());
     let result = createText();
-    for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
-        const id = new Id<Action>(i);
-        const work = code.action(id).work;
-        const slot = wholeEnd(code, id);
-        if (!is<RunEnd>(work)) {
-            if (slot !== null) {
-                throw new Error("Grant on a different action");
+    for (let i: uint32 = 0; i < rowCount(plan.regions); i += 1) {
+        const region = rowAt(plan.regions, i);
+        if (region === null || !is<Ordered>(region.form)) {
+            continue;
+        }
+        for (let j: uint32 = 0; j < rowCount(region.form.ends); j += 1) {
+            const end = rowAt(region.form.ends, j);
+            appendText(result, completeEnd(body, end.work, name, end.condition === null && !end.fails));
+        }
+    }
+    for (let i: uint32 = 0; i < rowCount(plan.generals); i += 1) {
+        const steps: borrow<List<Step>> = rowAt(plan.generals, i).steps;
+        for (let j: uint32 = 0; j < rowCount(steps); j += 1) {
+            const step = rowAt(steps, j);
+            if (is<CleanupAction>(step)) {
+                appendText(result, completeEnd(body, step.work, name, step.failure === null));
             }
-            continue;
         }
-        const place = code.body.place(code.release(work.step).place);
-        if (!is<Id<Slot>>(place.root)) {
-            continue;
-        }
-        const shown = code.body.slot(place.root).name;
-        if (shown === null || shown.text === null || shown.text !== name) {
-            continue;
-        }
-        if (slot !== null && !slot.same(place.root)) {
-            throw new Error("Wrong owner");
-        }
-        appendText(result, slot === null ? "-" : "+");
     }
     return finishText(result);
 }
