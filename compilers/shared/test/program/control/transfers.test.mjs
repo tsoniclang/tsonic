@@ -5,7 +5,7 @@ import { bodyClient, compileEntries, readBody } from "../bodies.mjs";
 import { followCleanup } from "../bodies/selected-cleanup.mjs";
 import { build } from "../../cases/current.mjs";
 import { projectOf, readFileOfCases } from "../../cases/read.mjs";
-
+import { specializedStores } from "./specialization.mjs";
 import { partialConstructor, listOperations, zeroFill } from "./shortening.mjs";
 
 let api;
@@ -17,6 +17,8 @@ before(async () => {
         "test/program/bodies/coverage.tsonic.ts",
     ]);
 });
+
+test("a specialized conversion keeps its staging write apart from the destination", () => specializedStores(api));
 
 test("a failed clear ends the partial receiver and then the unconsumed constructor argument", () =>
     partialConstructor(api));

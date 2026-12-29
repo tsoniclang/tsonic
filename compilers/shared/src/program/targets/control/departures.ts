@@ -131,6 +131,7 @@ import {
     coversSignals,
     Landings,
     proofOnly,
+    replacementAt,
     resumption,
     roundEntry,
     resumesWaiting,
@@ -159,19 +160,6 @@ function replacementOf(kind: NodeKind): Point | null {
         return kind.replace;
     }
     return is<Update<Child>>(kind) ? kind.replace : null;
-}
-
-function replacementPoint(view: Observations, write: OperationId): Point {
-    const point = proofPoint(view, write);
-    const node = point.node;
-    if (is<StatementRef>(node)) {
-        const kind: borrow<NodeKind> = rowAt(view.code.body.structure().statements, node.position).kind;
-        const replacement = replacementOf(kind);
-        if (replacement !== null) {
-            return replacement;
-        }
-    }
-    return point;
 }
 
 function lexical(view: Observations, id: ScopeId): ScopeRef {
@@ -228,7 +216,9 @@ function attached(view: Observations, outline: Outline, start: Start): Point | n
         return proofPoint(view, at.operation);
     }
     if (is<Replace>(at)) {
-        return replacementPoint(view, at.write);
+        const point = proofPoint(view, at.write);
+        const replacement = replacementAt(view.code, point);
+        return replacement === null ? point : replacement;
     }
     if (is<Shorten>(at)) {
         return proofPoint(view, at.call);
