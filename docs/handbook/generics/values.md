@@ -1,7 +1,7 @@
 ---
 title: "Values as type parameters"
 description: "A generic parameter can stand for a known integer or boolean. Use it when a value determines the type, such as the exact size of an array."
-spec: ["GENERICS.md", "lld/05-generics.md", "lld/17-arrays.md", "lld/07-evaluation.md"]
+spec: ["GENERICS.md", "VALUES.md"]
 ---
 
 ## Choose an array size

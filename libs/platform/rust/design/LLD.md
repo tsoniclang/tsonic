@@ -788,7 +788,7 @@ state only after enable succeeds. Use one restore operation for disable
 and shutdown. Retry tcsetattr on EINTR and retain the saved record on
 failure. An explicit disable propagates the original OS error. The final
 slot drop makes one last restoration attempt. It has no caller left to
-receive an error. It cannot throw under part 8. Part 9 disallows an
+receive an error. It cannot throw under the failure model. The concurrency contract disallows an
 explicit finish obligation in a Mutex. Check the two failure paths
 separately, together with repeated enable, query and disable.
 
@@ -1093,8 +1093,7 @@ exclusive receiver. Neither form can consume the slice.
 
 ### S2.11. Worker calls to libc
 
-Use ordinary imports from libc in each calling module under parts 13,
-14 and 16. Select the installed function and its types together. Keep
+Use ordinary imports from libc in each calling module under the module, external and library contracts. Select the installed function and its types together. Keep
 the call in unsafe when it has a residual condition. The caller answers
 for that thread, storage, count, lifetime and all documented conditions.
 Do not attach a second declaration or contract to an installed name.

@@ -1,6 +1,6 @@
 # Shared Rust library
 
-Follow part 16 section 5 of the language design. One build per operating system consumes the checked supplier program and its ordinary selected library exports. The generator in this directory writes one set of Rust system exports and matching C# and Mojo readers from that same program. The ordinary Rust program uses its suppliers directly. Neither consuming target supplies a list of desired exports. Each chooses its own exact local operation where available.
+Follow the library contract. One build per operating system consumes the checked supplier program and its ordinary selected library exports. The generator in this directory writes one set of Rust system exports and matching C# and Mojo readers from that same program. The ordinary Rust program uses its suppliers directly. Neither consuming target supplies a list of desired exports. Each chooses its own exact local operation where available.
 
 Use the compiler's program rows for checked types, ownership, fields, alternatives and effects. The writer selects the roots. The platform library tests separately compare its exports with its contracts. Do not make a second language parser, infer shapes from source spellings, or treat a package identity as a compiler role. Caller and supplier code share a versioned description of the boundary. No private provider imports common. Failure at the origin carries the same kind, code and source through either reader.
 

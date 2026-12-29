@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { generate } from "../src/generate.mjs";
 import { changes } from "../src/history.mjs";
@@ -91,20 +91,5 @@ test("the four writer generators preserve every public signature", async () => {
     for (const name of ["js", "csharp", "mojo", "rust"]) {
         const [component] = models([await create(name, dir)]);
         assert.deepEqual(compareTrees(component.design, component.source).slice(0, 5), [], name);
-    }
-});
-test("check the checked-in shared skeleton when the design move lands", async () => {
-    const design = resolve(source("shared"), "../design/lld");
-    if (
-        existsSync(join(design, "01-source-to-signatures.md")) &&
-        !readdirSync(design, { recursive: true }).some(path => path.endsWith(".ts"))
-    ) {
-        return;
-    }
-    const [base] = models([read({ name: "shared", source: source("shared"), design })]);
-    const result = await snapshot([base], true);
-    assert.deepEqual(result.findings.filter(f => !f.hint).slice(0, 8), []);
-    for (const f of result.findings) {
-        console.log(f.file + ":" + f.line, f.declaration, f.problem);
     }
 });

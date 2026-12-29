@@ -1,7 +1,7 @@
 # C# target for Tsonic
 
-[Shared part 0](../../shared/design/legacy/lld/program/checked-program.md) defines meaning.
-[Shared part 24](../../shared/design/legacy/lld/24-native-targets.md) supplies target queries.
+[The checked program](../../shared/design/HLD.md#5-core-program) defines meaning.
+[The target interface](../../shared/design/hld/writers.md) supplies target queries.
 Other part numbers refer to this design.
 
 C# is output. A CLR value copy, safe context or collector root cannot
@@ -59,7 +59,7 @@ release rules. Report an incompatible boundary before emitting the project.
 | --- | --- | --- |
 | `command/` | Implement the shared Target, including settings, assembly freshness, output and package entry | [7. Command](lld/07-command.md) |
 | `reader/` | Resolve the .NET assemblies, read their metadata, describe usable members and give links | [6. Libraries](lld/06-libraries.md) |
-| Shared compiler | Publish checked rows, selection, storage proofs and control | Shared parts 0 and 24 |
+| Shared compiler | Publish checked rows, selection, storage proofs and control | The checked program and writer interface |
 | `src/selection/` | Bind selected uses to CLR members and place native definitions | [1. Output](lld/01-output.md) |
 | `src/layout/` | Closed field and union layouts, storage, access to loans, runtime obligations | [2. Values](lld/02-values.md), [3. Loans and releases](lld/03-loans-and-releases.md) |
 | `src/emit/` | Write actions, in checked order, using the selected storage | [3](lld/03-loans-and-releases.md), [4. Functions](lld/04-functions.md), [5. Tasks, sequences and threads](lld/05-tasks-and-threads.md) |
@@ -80,7 +80,7 @@ in the manifest. Regenerate after an input changes.
 
 ## 3. What is already decided when output begins
 
-Use the [shared writer contract](../../shared/design/legacy/lld/program/writers.md).
+Use the [shared writer contract](../../shared/design/hld/writers.md).
 Part 1 consumes a single selection including exported cleanup, driver
 demand and callable suppliers. The writer emits selected bodies, including
 structural copies with no source declaration. Parts 2–5 own CLR forms
@@ -117,7 +117,7 @@ An Element uses a C# `for` and a reference into xs. For `s=s+part()`,
 
 ### Observable differences
 
-“Where targets may differ” in shared part 0 limits the choices below.
+“Where targets may differ” in the checked program limits the choices below.
 
 * Keep separate rounding and operand order. Use platform floating power
   within the listed exceptions. No reassociation or extra tolerances.

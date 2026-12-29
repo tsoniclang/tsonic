@@ -1,7 +1,7 @@
 ---
 title: "Values that must be finished"
 description: "Make each caller decide how an operation ends. A transaction has to be committed, rolled back or handed to someone who will decide."
-spec: ["RESOURCES.md", "lld/03-ownership.md", "lld/08-failure.md"]
+spec: ["RESOURCES.md", "OWNERSHIP.md"]
 ---
 
 ## Make a decision on each path

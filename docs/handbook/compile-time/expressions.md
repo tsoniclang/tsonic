@@ -1,7 +1,7 @@
 ---
 title: "Reading expressions"
 description: "An `ast` parameter receives the structure of an arrow written at the call. The compiler checks the expression but never executes that arrow."
-spec: ["lld/22-ast.md", "lld/23-code.md"]
+spec: ["LANGUAGE.md", "GENERICS.md"]
 ---
 
 ## Read the selected field

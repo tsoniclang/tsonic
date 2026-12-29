@@ -1,7 +1,7 @@
 ---
 title: "Mutex guards and condition variables"
 description: "Use a guard to change a protected value. Use a condition variable to wait for a change."
-spec: ["lld/09-concurrency.md", "lld/26-public-contracts.md"]
+spec: ["RESOURCES.md", "LANGUAGE.md"]
 ---
 
 ## Hold a lock for a calculation

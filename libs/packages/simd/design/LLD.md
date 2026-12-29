@@ -1,6 +1,6 @@
 # Processor and device vectors
 
-[Part 29](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/target-access/29-simd.md)
+The SIMD library
 owns the public contract. The ordinary package `@tsonic/simd` exports
 Vector, Mask and nine whole-number functions from `src/index.ts`.
 A GPU kernel uses these same two types. CPU use requires no GPU or
@@ -22,7 +22,7 @@ The first six rows need no platform operation, compiler binding or
 handwritten target code. Preserve both constructors and the source
 snapshot. A numeric input uses its closed type throughout. Read the
 lanes of each input once. An output owns independent elements.
-Part 17 forbids copying an ordinary fixed array. Mutate the new lane
+The array model forbids copying an ordinary fixed array. Mutate the new lane
 snapshot or initialize a new fixed array and give the finished values
 to the result constructor.
 
@@ -56,7 +56,7 @@ operand directly to zero, never negate a signed minimum.
 
 ## 2. Storage and caller obligations
 
-Under part 16 §5 and part 29 the public index re-exports Vector and
+Under the library contract and the SIMD contract the public index re-exports Vector and
 Mask from `common:simd`. The same definitions serve the whole-number
 functions. The native attributes state all six obligations. Declare the packed type and the five
 operations once in `common/src/simd.ts` alongside the consumers. They
@@ -79,7 +79,7 @@ distinct even where two providers claim the same representation.
 | gather<T,N>(values,positions) | Vector.gatherAt | Read exactly the indexed elements in lane order, preserving repetitions. |
 
 A packed value cannot own a Tsonic array field and still have implicit
-copy under part 17. Its closed layout determines both the element and
+copy under the array model. Its closed layout determines both the element and
 the extent, including when a target erases source types. Do not send a
 second type tag, a runtime length, a layout address or a function
 pointer from user code. A snapshot does not alias mutable storage. No
@@ -93,7 +93,7 @@ maskedLoadAt and maskedStoreAt only active sums must be in range
 without wrap. Preserve acknowledgement for all six in every build.
 The writer's three unchecked bridges have no subscript instrumentation
 even in test mode. The other three use the language subscript with
-part 28 instrumentation. An empty access never forms an address.
+the indexed access contract instrumentation. An empty access never forms an address.
 
 The target must retain accelerated execution of the supported lane
 operations of §1. Use power-of-two SIMD blocks on Mojo including masks
@@ -114,7 +114,7 @@ controls. The shared rules for native files continue to apply.
 
 ### 2.1. Numeric conversions
 
-Use the part 23 generator for `cast<U>`. U is a closed numeric basic
+Use the code generator generator for `cast<U>`. U is a closed numeric basic
 type. Construct an arrow with its scalar name from `ast<U>()`. The
 compiler checks `x => int16(x)`, for example, against `(x: T) => U`
 before using that arrow for each element. There is no conversion by
@@ -151,7 +151,7 @@ advances from zero to the end in exact multiples of the vector length.
 Each timed dot contributes to a sum that the program checks. Every timed
 multiply-add updates the previous destination. Check all elements at the end.
 Warm up once, then compare the best of fifteen times on each side.
-Check every result before comparing times. Part 29 sets the 1.10 goal
+Check every result before comparing times. The SIMD contract sets the 1.10 goal
 for Mojo. On JavaScript the times are informative. Node has no native
 vector instructions for this API, so the implementation takes snapshots
 and uses scalar operations for portability. Keep the same checks of the

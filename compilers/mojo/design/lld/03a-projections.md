@@ -9,7 +9,7 @@ place, including in cleanup. This is the same place naming operation
 as for a short loan. A scalar read already represented by its value
 needs no address.
 
-Use part 24 §7 of the shared design. At a possible suspension the live
+Use the writer interface. At a possible suspension the live
 support gives the granting operation. For a direct borrow of a whole
 owner, a field or an element, use that borrow's checked place. Follow
 the unique initialization through the temporary to the named loan.
@@ -82,7 +82,7 @@ from an address can supply the position.
 ## Choosing a backing and a path
 
 A result supported by either of two inputs cannot use the first
-support as its owner. Apply shared part 24 §7 at both ends of the
+support as its owner. Apply the writer interface at both ends of the
 call. Give each distinct path from an input a small tag in the
 position form. A path starts at a parameter and names the fields,
 union arms and at most one selected element in order. Two paths

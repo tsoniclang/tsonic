@@ -1,7 +1,7 @@
 ---
 title: "Install Tsonic and run a program"
 description: "Set up the command, select a backend and build a small application. Use the tool for your target to run it."
-spec: ["lld/21-command.md", "lld/13-modules.md", "lld/16-our-libraries.md"]
+spec: ["../../cli/command/design/21-command.md", "LANGUAGE.md"]
 ---
 
 ## Install the command

@@ -1,6 +1,6 @@
 # 2a. Numbers and conversions
 
-Use [part 0, Scalar operations](../../../shared/design/legacy/lld/program/checked-program.md#scalar-operations).
+Use [the scalar rules](../../../../docs/language/VALUES.md#operator-table).
 Dispatch on NumericDomain, NumericOperator and ArithmeticPolicy even
 where the SDK would promote or mask operands. Use ConversionRule for
 casts and Relation with CompareSubject for comparisons.

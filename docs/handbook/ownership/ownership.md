@@ -1,7 +1,7 @@
 ---
 title: "Reading, changing and taking"
 description: "A parameter tells the caller whether a function reads a value, changes it or takes ownership. Choose the least access the operation needs."
-spec: ["OWNERSHIP.md", "lld/03-ownership.md", "lld/02-functions.md"]
+spec: ["OWNERSHIP.md", "LANGUAGE.md"]
 ---
 
 ## Read an input

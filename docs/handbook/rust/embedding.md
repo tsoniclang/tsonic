@@ -1,7 +1,7 @@
 ---
 title: "Call from the host"
 description: "Use the exported symbol of a generated library from another Cargo project and handle a checked failure."
-spec: ["BOUNDARIES.md", "lld/13-modules.md", "lld/03-ownership.md"]
+spec: ["BOUNDARIES.md", "LANGUAGE.md", "OWNERSHIP.md"]
 ---
 
 ## Find the function

@@ -2,8 +2,8 @@
 
 ## 1. Contracts and installation
 
-The C# packages are under development. The public interfaces come from [shared
-part 16](https://github.com/tsoniclang/tsonic/blob/main/compilers/shared/design/lld/16-our-libraries.md),
+The C# packages are under development. The public interfaces come from [the common
+library](../../../libs/common/design/HLD.md),
 [globals-js](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope.md)
 and [node-js](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope.md),
 including their linked subject pages and contract cases. These references

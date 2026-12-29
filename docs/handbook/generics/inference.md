@@ -1,7 +1,7 @@
 ---
 title: "Inference and default types"
 description: "A function call can get its type arguments from the supplied values. Classes, interfaces and aliases can give their last type parameters defaults."
-spec: ["GENERICS.md", "lld/05-generics.md", "lld/01-source-to-signatures.md"]
+spec: ["GENERICS.md", "LANGUAGE.md"]
 ---
 
 ## Start with a known input

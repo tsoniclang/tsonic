@@ -1,7 +1,7 @@
 ---
 title: "A web server that counts lines"
 description: "Send a text file in an HTTP request and count its lines as the bytes arrive. Run the server and a client together on a free local port."
-spec: ["lld/16-our-libraries.md", "lld/09-concurrency.md", "lld/15-iteration-and-async.md", "lld/08-failure.md"]
+spec: ["LANGUAGE.md", "RESOURCES.md"]
 ---
 
 Use the [Node package for your backend](../modules/packages.md).

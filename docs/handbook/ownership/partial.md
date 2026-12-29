@@ -1,7 +1,7 @@
 ---
 title: "Moving one field"
 description: "A field can transfer its value to another owner while the rest of the object stays in place. Put a new value in the field before using or releasing the whole object."
-spec: ["OWNERSHIP.md", "lld/03-ownership.md", "lld/20-records-and-patterns.md", "lld/04-unions.md"]
+spec: ["OWNERSHIP.md", "LANGUAGE.md", "VALUES.md"]
 ---
 
 ## Take one part of a record

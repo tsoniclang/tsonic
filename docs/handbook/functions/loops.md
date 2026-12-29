@@ -1,7 +1,7 @@
 ---
 title: "While, do and for loops"
 description: "Use a loop to repeat work while a boolean condition holds. Choose the loop by when the condition must run and what changes between rounds."
-spec: ["LANGUAGE.md", "lld/02-functions.md", "lld/03-ownership.md", "lld/04-unions.md"]
+spec: ["LANGUAGE.md", "OWNERSHIP.md", "VALUES.md"]
 ---
 
 ## Check before entering

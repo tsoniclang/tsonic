@@ -1,7 +1,7 @@
 ---
 title: "Doing work on every exit"
 description: "Use finally to restore a setting, record an attempt or release a resource even when a calculation fails."
-spec: ["lld/08-failure.md", "RESOURCES.md"]
+spec: ["RESOURCES.md"]
 ---
 
 ## Count every attempt

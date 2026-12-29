@@ -213,7 +213,7 @@ record of a raw pointer and a length reached through another record.
 Omit a callback returning a native I/O error where the caller supplies
 a Tsonic failure. There is no general conversion preserving both
 errors. In particular a mutable closure callable repeatedly on another
-thread cannot use the single ownership transfer of shared part 14 §9.
+thread cannot use the single ownership transfer of the external contract.
 
 The Unix process setup hook belongs to the separately approved
 platform operation. Do not recognize process functions by name or
@@ -222,7 +222,7 @@ the native hook in test/reader/libraries.test.mjs.
 
 ## 9. A single owned callback with an ordinary result
 
-For the single foreign call of shared part 14 §9 read a zero-input
+For the single foreign call of the external contract read a zero-input
 Rust FnOnce with an ordinary owned result, Send and an explicit static
 lifetime. The result may be a type parameter. Preserve its bounds and
 its position in the result of the native operation. If the returned

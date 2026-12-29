@@ -1,8 +1,8 @@
 # Machine operations
 
-[Shared writer contract](../../../shared/design/legacy/lld/program/writers.md)
-and [machine actions](../../../shared/design/legacy/lld/program/checked-program.md#steps-of-built-in-calls)
-define the inputs. Use [shared part 26](../../../shared/design/legacy/lld/26-public-contracts.md)
+[Shared writer contract](../../../shared/design/hld/writers.md)
+and [machine actions](../../../shared/design/lld/core/operations/machine.ts)
+define the inputs. Use [public contracts](../../../shared/test/cases/public-contracts.test.mjs)
 for operand, access and lifetime contracts. The shared checker publishes
 one `MachineTarget` with a typed action, closed type and optional view.
 Only whole-place exchange can have a view.

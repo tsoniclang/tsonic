@@ -29,10 +29,6 @@ export function settled(body: Body, early: boolean): void {
     design();
 }
 
-export function construction(body: Body, owner: TypeId): BodyForm {
-    design();
-}
-
 export function definition(bindings: Bindings, id: DeclarationId): Definition {
     design();
 }

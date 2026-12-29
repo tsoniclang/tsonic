@@ -150,7 +150,7 @@ Read `selection.index.target(body, operation, call)` before binding a
 method or adapter. The supplied body position is from BodyList. Keep
 the actual evaluation, entry failure and result transfer at the original
 call. Use [part 5a](05a-executor-boundary.md) for the hidden executor.
-Use Form from part 0, Declarations, values and entry points.
+Use Form from the declarations, values and entry points.
 Ordinary emits a synchronous method. Task emits a job delivering the body result. Sequence and AsyncSequence return a cursor. Caller(Void)
 means exhaustion for both. Part 5 defines request and disposal.
 
@@ -162,7 +162,7 @@ only when all inputs are representable, the receiver stays local and there is no
 factory for separate ownership, a captured result or an incompatible CLR signature. Keep the explicit receiver entry for a retained location, a
 release hook, a callback table or a separate wrapper needing that entry.
 
-Part 24 gives a constructor its root owned resultSlot, never an argument. Begin initializes that slot. Keep
+The writer interface gives a constructor its root owned resultSlot, never an argument. Begin initializes that slot. Keep
 it through recovering catches and waiting returns. Complete only on
 successful delivery after finalizers. No extra Complete operation.
 For `constructor(){this.a=f();this.b=g();this.c=h()}` use
@@ -272,7 +272,7 @@ field. A slice delivery carries the base and length and reconstitutes the
 typed slice at dispatch. Owned payloads use the step operation for their concrete type.
 A consuming call takes the descriptor, extracts the concrete owner
 once and passes it as the receiver. Borrow `Selection.outside` from
-part 24, Selection. Read `gives` for possible host suppliers and
+the selection. Read `gives` for possible host suppliers and
 `crosses` for either direction. No C# pass constructs this analysis.
 Use reached deliveries, closed requirements and the public ABI.
 For `x.read()` a unique closed supplier permits `Read(ref payload)` only
@@ -420,7 +420,7 @@ result. For example, in `if (numbers()[1] !== 8)` the read of element 1
 must precede cleanup of the temporary fixed array even when its language
 release has no user hook. The C# storage cleanup can clear that array.
 
-For successive equalities use only part 24 §5
+For successive equalities use only the writer interface
 `chain(program, code, nesting, choice)`. A null answer keeps ordinary
 control. On success read the first Branch.value once and use each
 Branch.key only if CLR case equality agrees. Use integral and Boolean
@@ -449,7 +449,7 @@ Prefer structured loops. The checked nesting, target and step determine whether 
 
 ## 9. Loops over values
 
-Use `guard(code, nesting, loop)` from part 24 §5 for an ordinary loop.
+Use `guard(code, nesting, loop)` from the writer interface for an ordinary loop.
 Only its scope, choice, exit and phase can supply a while or do guard.
 Consume the expression at the original leading or trailing test. Retain
 the step on continue and the checked exit on break. Keep an explicit
@@ -462,7 +462,7 @@ that requires a separate statement step enters that step exactly once.
 `request(loop)` selects the traversal. Null uses the ordinary
 Loop body and step. Otherwise use the indicated Advance and its Item.
 There is no search for counter, comparison, projection or cursor calls.
-See [part 0, Traversal](../../../shared/design/legacy/lld/program/checked-program.md#traversal).
+See [the traversal rules](../../../shared/design/HLD.md#5-core-program).
 The fragments show the native loop for a plain body with no additional
 round work. Each loop test implements one request. Initialize the round
 before the test where flags are required. Emit its checked end block on
@@ -497,8 +497,8 @@ while (true) {
 }
 ```
 
-**Synchronous consumer.** Construct part 24 Frames once per selection.
-Use part 24 traversal with running false at the outer making call.
+**Synchronous consumer.** Construct the writer interface Frames once per selection.
+Use the writer interface traversal with running false at the outer making call.
 This includes walk for the selected Loop. Only
 if it names this Loop and the maker emits a native iterator with
 a relay, give it the consuming delegate. For a parameter, a field,
@@ -561,7 +561,7 @@ through the round cleanup.
 `Unpack` consumes a completed value into slots in layout order. No hook
 runs for the container. Its empty managed storage needs no end.
 A borrowing pattern uses the published projections.
-For UnpackList use part 24, State. Evaluate each supplied symbolic
+For UnpackList use the storage facts. Evaluate each supplied symbolic
 interval against the saved count once. Use its destination, including
 empty gaps and present empty tails. Use absence for missing named items.
 For `const [x]=move(xs)` of length two, `TakeAt(ref xs,0)` precedes

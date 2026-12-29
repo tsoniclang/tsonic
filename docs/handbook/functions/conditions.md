@@ -1,7 +1,7 @@
 ---
 title: "Conditions"
 description: "An `if` statement chooses which steps run. A conditional expression chooses one of two values. Both need a boolean test."
-spec: ["LANGUAGE.md", "lld/02-functions.md", "lld/04-unions.md"]
+spec: ["LANGUAGE.md", "VALUES.md"]
 ---
 
 ## Take one path

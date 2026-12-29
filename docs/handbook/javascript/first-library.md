@@ -1,7 +1,7 @@
 ---
 title: "Export a function"
 description: "Choose which Tsonic functions JavaScript can call. Build the library, look up a function in the generated manifest and call it from a Node script."
-spec: ["lld/21-command.md", "lld/13-modules.md", "BOUNDARIES.md"]
+spec: ["../../cli/command/design/21-command.md", "LANGUAGE.md", "BOUNDARIES.md"]
 ---
 
 ## Write an exported function

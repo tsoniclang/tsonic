@@ -1,3 +1,4 @@
+import { read } from "../src/verify.mjs";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -74,4 +75,21 @@ test("preserve spacing and check signatures without overwriting edited prose or 
     assert.equal(check.status, 1);
     assert.match(check.stderr, /value.ts.*C.x/);
     assert.equal(readFileSync(file, "utf8"), revised);
+});
+
+test("design checks and generation reject Markdown anywhere in the skeleton before writing", async () => {
+    const scratch = join(import.meta.dirname, "../.temp");
+    mkdirSync(scratch, { recursive: true });
+    const root = mkdtempSync(join(scratch, "markdown-"));
+    const source = join(root, "src"),
+        design = join(root, "design/lld");
+    mkdirSync(source);
+    mkdirSync(join(design, "nested"), { recursive: true });
+    writeFileSync(join(source, "x.ts"), "export const value = 1;");
+    const name = join(design, "nested", "notes.MD");
+    writeFileSync(name, "Original text");
+    assert.throws(() => read({ name: "tiny", source, design }), /notes.MD:1 .*rule 2/);
+    await assert.rejects(generate(source, design), /notes.MD:1 .*rule 2/);
+    assert.equal(readFileSync(name, "utf8"), "Original text");
+    assert.throws(() => readFileSync(join(design, "design.ts")), { code: "ENOENT" });
 });

@@ -1,7 +1,7 @@
 ---
 title: "Storing and returning functions"
 description: "A callback can run after the function that created it returns. The caller must know which outside values a returned function still needs."
-spec: ["lld/06-closures.md", "OWNERSHIP.md", "lld/03-ownership.md"]
+spec: ["OWNERSHIP.md"]
 ---
 
 ## Return a reader

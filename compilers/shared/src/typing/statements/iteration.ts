@@ -34,7 +34,7 @@ import { refuse, suspension } from "../resources/suspension.js";
 import { Grant } from "../places/transfers.js";
 
 // Whether the body can wait.
-export function waiting(context: Context): boolean {
+function waiting(context: Context): boolean {
     const modifier = suspension(context);
     return modifier !== null && modifier.waits();
 }

@@ -1,7 +1,7 @@
 ---
 title: "Interface values"
 description: "A value of an interface type holds an instance of a class that implements it. The caller can use the interface without knowing which class supplied the value."
-spec: ["GENERICS.md", "OWNERSHIP.md", "lld/05-generics.md"]
+spec: ["GENERICS.md", "OWNERSHIP.md"]
 ---
 
 ## Choose an implementation at run time

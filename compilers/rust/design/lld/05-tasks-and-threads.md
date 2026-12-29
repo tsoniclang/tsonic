@@ -1,6 +1,6 @@
 # 5. Tasks, sequences and threads
 
-Pin Rust futures before polling. Resume each wait with a typed outcome including close. Drop cannot run a fallible finalizer. Use part 0, Where targets may differ, for disposal and entry.
+Pin Rust futures before polling. Resume each wait with a typed outcome including close. Drop cannot run a fallible finalizer. Use the allowed target differences, for disposal and entry.
 
 ## 1. Files
 
@@ -27,11 +27,11 @@ An operation that waits and is not reached has no output.
 
 ## 2. The frame
 
-At a possible Suspend use `frame(start)` from part 24, What lives across a suspension. Use `live(operation)` to size the common native storage, then the actual frame's live places to save owners, partial contents, supports, evaluated indices and current traversal positions. Retain independent progress for every active traversal. Restore outer before inner. Preserve stable addresses and the actual bindings of the waiting transfer. Part 3 keeps Rust-only addresses valid.
+At a possible Suspend use `frame(start)` from the suspension liveness. Use `live(operation)` to size the common native storage, then the actual frame's live places to save owners, partial contents, supports, evaluated indices and current traversal positions. Retain independent progress for every active traversal. Restore outer before inner. Preserve stable addresses and the actual bindings of the waiting transfer. Part 3 keeps Rust-only addresses valid.
 
 Use the operand id to locate Frame.outstanding in the native wait. Leave its body slot vacant. Frame.ready is the producer's item home, even for a constant. Neither is also live storage. Poll the pinned future through a wrapper that can resume the wait with its typed close branch. Use a typed producer. A single-value asynchronous traversal hands control back once per item so close can win at that turn. Only an explicit block item groups values. The first poll of a producer stops at Start or its gate before any user statement.
 
-Use the crossing proof in shared part 9 §5 for every live grant. Store the actual backing, required parent rights and saved path for the reaching grant, including a reassigned holder or a view inside another value. Keep the reservation through callbacks and reentry. Pin storage for the whole stable interval if an address must survive. Otherwise project again from the retained owner and saved indices. Never repeat the index expression, a check, getter or transfer. The same evidence governs immediate delivery, delayed delivery, failure, loss and close. End a prepared input here if it never reached its recipient.
+Use the crossing proof in the concurrency contract for every live grant. Store the actual backing, required parent rights and saved path for the reaching grant, including a reassigned holder or a view inside another value. Keep the reservation through callbacks and reentry. Pin storage for the whole stable interval if an address must survive. Otherwise project again from the retained owner and saved indices. Never repeat the index expression, a check, getter or transfer. The same evidence governs immediate delivery, delayed delivery, failure, loss and close. End a prepared input here if it never reached its recipient.
 
 For `use(local,await step())` with `const local=new P(1)` keep P exactly as for `use(new P(1),await step())`. For `use(rows[index()],await step())` save the index before step. Restore the base before borrowing the element, even when only a closing finalizer needs it.
 
@@ -48,13 +48,13 @@ Here use_p cannot fail. The Closed branch executes the supplied work before endi
 
 ## 3. Tasks
 
-Emit one future body per Task. Its entry pins and polls on the owning loop at Call through ready waits to Pending or completion, including through closures and interfaces. Preserve early errors for a wait or background delivery. Closing a stored task discards a completed execution error. An unread success still runs its end. A failed end or pending close reaches the closer (shared part 9, immediate close). Ordinary passes a returned task through.
+Emit one future body per Task. Its entry pins and polls on the owning loop at Call through ready waits to Pending or completion, including through closures and interfaces. Preserve early errors for a wait or background delivery. Closing a stored task discards a completed execution error. An unread success still runs its end. A failed end or pending close reaches the closer (the concurrency contract, immediate close). Ordinary passes a returned task through.
 
-Only shared part 24, A task awaited at once, grants a direct await. Select the form once in `emit/frame/source`. Use the call and wait pair of `ReadyTasks.at(body, wait)`. With a grant, await the body in the parent where Call starts and deliver its exact outcome at Await. Neither the callee's contents nor containment alone grants this. Without the answer use the general case below, including a named delivery retained until a later wait.
+Only the immediate await analysis grants a direct await. Select the form once in `emit/frame/source`. Use the call and wait pair of `ReadyTasks.at(body, wait)`. With a grant, await the body in the parent where Call starts and deliver its exact outcome at Await. Neither the callee's contents nor containment alone grants this. Without the answer use the general case below, including a named delivery retained until a later wait.
 
 Build `ready(program, selection.bodies)` once in Layout. Consult it on reached awaits only. A Rust parent resumes inline on `Poll::Ready`, so both immediate and nested grants apply, including `requiresInlineResume`. This is not a promise about other platforms. Store the exact delivery from `callee(inputs).await` in the selected Call result. Its whole temporary transfers carry that delivery by value. Infer their native type together. Do not construct a task, pin or separate outcome wrapper. At the selected Await match the delivery with the existing success, failure and close paths. The proof excludes an intervening close or other consumer. Keep the invocation and each input at their original step. Never select by a body number or by looking inside the callee.
 
-For a general contained wait, use `pin!` in the caller under part 24 frame containment with the unique maker and frame body. Reserve one pinned Option per contained direct task in an async caller. At Call install the future and poll it with the parent wake and close path. Infer the local handle for every holder of the same task type. Reuse a completed delivery without repolling. A stored failure stays in the delivery until wait or disposal.
+For a general contained wait, use `pin!` in the caller under the writer interface frame containment with the unique maker and frame body. Reserve one pinned Option per contained direct task in an async caller. At Call install the future and poll it with the parent wake and close path. Infer the local handle for every holder of the same task type. Reuse a completed delivery without repolling. A stored failure stays in the delivery until wait or disposal.
 
 Public, stored, handed-on and recursive tasks can need independent storage. The scheduled handle shares the registration and its result with the owner loop. Store its future as `Option<Pin<Box<F>>>` in that registration. Poll through the exclusive borrow of the slot. Clear the slot on completion before storing the delivery and waking the waiter. A close poll uses the same pinned future. Never pin by casting through shared storage. A contained task has no such allocation.
 
@@ -71,7 +71,7 @@ Public, stored, handed-on and recursive tasks can need independent storage. The 
 
 Closed carries the outcome of ending the outstanding wait first. `close_with_owner` then closes a once under section 6. The second wait owns a. For separate tasks use safe Wake tokens. Save the actual waker and coalesce queued ids under the inbox lock without losing wakes during poll. Only the owner loop resolves ids. A retired token cannot retain a frame.
 
-Background transfers the sole handle to this loop. End the result once. Deliver task or result-end failure via the thread listener and uncaught path of part 0, Results, outside the caller's catch.
+Background transfers the sole handle to this loop. End the result once. Deliver task or result-end failure via the thread listener and uncaught path of the results, outside the caller's catch.
 
 ## 4. Await
 
@@ -148,7 +148,7 @@ Concurrent wake tokens contain no reference to the consumed frame. Retire queue 
 
 Give a Sequence a single owned producer. `numbers(3)` holds the inputs at Start. Closing before the first request runs Start.closed. Caller(Void) means Exhausted.
 
-For a direct synchronous producer, part 24 Frames.traversal names the sole consuming loop for the entry being written. Use the supplied request. Pass the round to the producer as a borrowed generic FnMut. At Call store the arguments. Run no user code until Advance. Emit one body tree. Specialize the gates at Start and Yield and the nested loops selected below. Keep the same operations and checked exits.
+For a direct synchronous producer, the writer interface Frames.traversal names the sole consuming loop for the entry being written. Use the supplied request. Pass the round to the producer as a borrowed generic FnMut. At Call store the arguments. Run no user code until Advance. Emit one body tree. Specialize the gates at Start and Yield and the nested loops selected below. Keep the same operations and checked exits.
 
     // for (const x of numbers(n)) { if (x == 7) break; sum += x; }
     |x| {
@@ -167,7 +167,7 @@ When a route leaves the round, divide it at the RunEnd of the producer. Run the 
 
 ### Choosing a traversal
 
-Read part 24 §7 once per loop form. `Frames.walk(body, loop, running)` permits a consuming round without a pause. The sequence may come from a field or argument. Set running only in the run entry of the enclosing synchronous producer. In the request entry the same Yield pauses. A false answer uses Advance requests. Do not infer consumption from a call or a type.
+Read the writer interface once per loop form. `Frames.walk(body, loop, running)` permits a consuming round without a pause. The sequence may come from a field or argument. Set running only in the run entry of the enclosing synchronous producer. In the request entry the same Yield pauses. A false answer uses Advance requests. Do not infer consumption from a call or a type.
 
 Emit the consumer body once. One traversal operation on the sequence runs the unopened producer or uses requests for the remainder of a begun one. A synchronous sequence passed as a value owns its inputs once. Its unopened form can offer two entries of one producer.
 
@@ -234,7 +234,7 @@ Native tasks can wrap futures with wait and close adapters. These functions show
 
 Keep a native future at a stable position with `pin!` in the surrounding wait. Borrow it through `as_mut` for polls and the close callback. Keep an unwind guard alive through destruction of the native value, including before its first poll. No projection through a raw address is required.
 
-Use part 6's panic guard and provider loans. Close a native future or iterator by dropping it in place under the guard. This is infallible. Use the provider’s immediate close operation first where it has other work or an error to deliver. Include unopened producers. Capture a provider error's text only on delivery under part 0, Foreign results.
+Use part 6's panic guard and provider loans. Close a native future or iterator by dropping it in place under the guard. This is infallible. Use the provider’s immediate close operation first where it has other work or an error to deliver. Include unopened producers. Capture a provider error's text only on delivery under the foreign results.
 
 A selected external can return a native future or register a completion. Convert the result only at delivery. Keep the native owner, descriptor generation and cancellation token alive until completion or acknowledged retirement. A recycled descriptor must not receive an earlier registration's event. Expose a fallible deregistration through explicit close. Never invoke a user callback from Drop after its grants have ended.
 
@@ -244,13 +244,13 @@ For worker delivery, publish the value before waking the receiver. A late result
 
 ## 10. Threads
 
-Use the checked transfer rights and part 24 payload crossing. Check Rust Send, Sync and lifetimes independently. Create the worker's task on that worker. Keep frames pinned to their own loop. Never assert Send for arbitrary raw pointers.
+Use the checked transfer rights and the writer interface payload crossing. Check Rust Send, Sync and lifetimes independently. Create the worker's task on that worker. Keep frames pinned to their own loop. Never assert Send for arbitrary raw pointers.
 
 ## 11. An entry that waits
 
 Enter `selection.driver.start` once if present. The checked wrapper supplies the application to the selected launch overload. Otherwise call synchronous main directly. The runtime translates the final outcome to process status.
 
-Apply part 0, Where targets may differ and Results. Drain after success or an accepted failure. On the first unhandled main, task or end error close pending main and remaining tasks. No later acceptance cancels shutdown. End remaining handlers. Repeat that policy for new work from any end until both sets are empty. Retire one registration at a time. Service work started by its end before retiring the next. Keep the uncaught hook until other work ends. Keep services live throughout. Explicit exit bypasses this loop.
+Apply the allowed target differences and result rules. Drain after success or an accepted failure. On the first unhandled main, task or end error close pending main and remaining tasks. No later acceptance cancels shutdown. End remaining handlers. Repeat that policy for new work from any end until both sets are empty. Retire one registration at a time. Service work started by its end before retiring the next. Keep the uncaught hook until other work ends. Keep services live throughout. Explicit exit bypasses this loop.
 
 At a library boundary take a caller executor exactly when required. After eager polling a started handle can escape only if the incoming loans have ended. Give the host an explicit fallible close.
 
@@ -347,7 +347,7 @@ release binaries to exercise both first resume and first close.
 
 ## 16. Consuming calls, threads and pooled jobs
 
-Use part 6 of the shared design for invocation and part 9 for transfer. In layout and tree keep
+Use the closure contract for invocation and part 9 for transfer. In layout and tree keep
 callableOnce separate from the native callback time contract. Carry threadQualified through storage,
 including the Send and Sync bounds of erased functions and interfaces. A threadBound owner cannot supply
 either guarantee. Preserve the checked type at every producer and consumer. Rust also checks the concrete

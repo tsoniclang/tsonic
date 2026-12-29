@@ -1,7 +1,7 @@
 ---
 title: "Passing names on"
 description: "Give callers one public module while keeping implementations in separate files."
-spec: ["lld/13-modules.md"]
+spec: ["LANGUAGE.md"]
 ---
 
 ## Pick the public names

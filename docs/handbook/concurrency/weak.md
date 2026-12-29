@@ -1,7 +1,7 @@
 ---
 title: "Weak handles and cycles"
 description: "Keep a way to find a shared value without keeping the value alive. A weak handle tells you when the last owner has gone."
-spec: ["RESOURCES.md", "lld/09-concurrency.md"]
+spec: ["RESOURCES.md"]
 ---
 
 ## Check whether a value still exists

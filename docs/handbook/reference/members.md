@@ -1,7 +1,7 @@
 ---
 title: "Members of strings and collections"
 description: "Find which operation reads an element, lends part of a value or changes a collection. The examples show the type of the source and the result of each call."
-spec: ["lld/17-arrays.md", "lld/18-text-and-maps.md", "lld/19-regular-expressions.md", "lld/15-iteration-and-async.md"]
+spec: ["VALUES.md", "LANGUAGE.md", "RESOURCES.md"]
 ---
 
 ## Read or change text

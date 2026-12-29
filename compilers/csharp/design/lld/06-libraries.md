@@ -3,7 +3,7 @@
 [Part 6 bindings](06-bindings.md) covers the concrete CLR adapters.
 
 The reader reads metadata bytes before checking, without loading assemblies. The emitter takes checked external ids and native links.
-Use part 0 for meaning and part 24 for selection, Supply, demand, projections and sites.
+Use the checked program for meaning and the writer interface for selection, Supply, demand, projections and sites.
 Apply reader policies only before checking. [Our packages](../../docs/libraries.md) use this interface.
 
 ## 1. Files
@@ -38,7 +38,7 @@ Neither the reader nor the writer adds a native package dependency.
 
 ### Authored native declarations
 
-Use the [shared contract](../../../shared/design/legacy/lld/14-descriptions.md#authored-contracts)
+Use the [shared contract](../../../../docs/handbook/modules/external.md)
 on the declaration. For example, a synchronous digest that reads the
 bytes only during the call has this declaration.
 
@@ -106,7 +106,7 @@ resolution hook. Report the path of a bad image. Omit an unrepresentable member 
 Describe the requested declaration inventory before emission. At emission use only selected link uses. Follow a closed source component by the
 supplied type path. For `xs:string[]` an adapter can require `string[]`.
 Keep CLR signature substitution and assembly identity in the provider.
-The [reader](../../../shared/design/legacy/lld/14-descriptions.md#2-the-interface) limits the graph for the whole project to 512 MiB of assembly images
+The [reader](../../../../docs/guide/frontend.md#external-functions) limits the graph for the whole project to 512 MiB of assembly images
 and 16,777,216 index and member work units. Coalesce all uses of one namespace before publication, describe a referenced type only once by assembly identity and use
 `refer` for its type-only imports. Keep provider paths for build inputs.
 
@@ -167,7 +167,7 @@ both generic and nongeneric IList and a local type beside a namesake.
 | Tuple | Use metadata names or `first`, `second` and successors. Keep nested elements in field order. |
 | `in`, `ref readonly`, `ref` | Loan for reading or change as appropriate. Pass the actual place for change. A read-only result of number or text is copied. Other loan results require provable origins and a stable representation. |
 | `out` | No input. A single out with no return becomes the result. Otherwise make the record of named outputs and `returned` if present, on normal completion only. Omit a name collision or a field the record cannot own. |
-| `ReadOnlySpan<T>`, `Span<T>` | Read or mutable slice for binary-compatible elements. Borrow the exact storage for the synchronous scope. For a writable span state `contents` on both exits under shared part 14 §4. A writable `ref int` permits `replace`. For a returned slice require a named, stable source, valid bounds and no stronger lifetime. |
+| `ReadOnlySpan<T>`, `Span<T>` | Read or mutable slice for binary-compatible elements. Borrow the exact storage for the synchronous scope. For a writable span state `contents` on both exits under the external contract. A writable `ref int` permits `replace`. For a returned slice require a named, stable source, valid bounds and no stronger lifetime. |
 | CLR arrays | Identity-preserving native handle with indexed methods and explicit conversion to a list. A declared by-value copy maps to a fresh array of converted elements only where the signature and effects permit that copy. |
 | `Task`, `Task<T>`, `ValueTask`, `ValueTask<T>` | `Task<void>` or `Task<T>`. Only owned task inputs. Observe a value task once. The declaration’s fails flag covers creation only. Translate a declared fault at delivery even when creation cannot fail. See [part 5](05-tasks-and-threads.md). |
 | Enumerator | A `GetEnumerator` method giving `Sequence<T>` with make, advance and close links. A count and value indexer alone do not give `Indexed<T>`. |
@@ -186,7 +186,7 @@ operator expression can select that exact method. A public method
 without SpecialName keeps its ordinary name, even if it starts with
 `op_`. A constant without a known value or a changing static property is
 a read method. Use closed substitutions and enforce every native constraint. Never equate CLR types by projected spelling.
-For a type parameter result name possible origins per shared part 14 and set escapes to result for exactly those slots.
+For a type parameter result name possible origins per the external contract and set escapes to result for exactly those slots.
 For example, Single<T>.Echo(n: T) gives origins<T, this | n>. Its getter gives T from this alone.
 
 **Native arrays.** Use the declared retention of each input. Borrow stable, compatible live ranges only for synchronous nonretaining span calls. Part 2 covers stored slices.
@@ -215,7 +215,7 @@ specific CLR reference or a boxed scalar requires that exact supported
 conversion in the selected signature. A missing parameter and a null
 reference remain distinct. Never infer a host conversion from a package
 class name.
-For CLR enum values only, supply the part 14 equality fact. Native ==
+For CLR enum values only, supply the external contract equality fact. Native ==
 and != compare underlying bits including aliases and unnamed values
 without calls, retention or failure. Expose the inherited Enum.ToString
 method with its real contract, for example to report the architecture
@@ -283,7 +283,7 @@ the native identity and emits no runtime call.
 
 Substantiate synchronous use, nonretention, nonreplacement, infallibility and thread independence. Omit missing lifetime facts.
 An imported .NET method, constructor or field can run on any thread. Include array operations and default construction. Only the call gets this fact. Keep transfer, sharing, callback and cleanup requirements on the values.
-Apply shared part 14 to every member. Read System.Runtime.CompilerServices.MemorySafetyRulesAttribute on the module.
+Apply the external contract to every member. Read System.Runtime.CompilerServices.MemorySafetyRulesAttribute on the module.
 Version 2 supplies memory safety unless System.Diagnostics.CodeAnalysis.RequiresUnsafeAttribute marks the method or field.
 Without version 2 only the pinned framework supplies that evidence, excluding the same marker, byrefs, Span, ReadOnlySpan,
 pointers, IntPtr and UIntPtr anywhere in the signature, including omitted arguments, results and nested types.
@@ -531,7 +531,7 @@ owners globally. A test provider in the generated namespace has a
 relative owner. In either case apply the same supplier uniqueness,
 reachability and native adapter rules.
 
-For the used applications in part 1 use part 24 `Supply` once. Report
+For the used applications in part 1 use the writer interface `Supply` once. Report
 `repeated` or absent `at` as CSHARP_LINK at the first provider use. Name
 the external id and ask for removal of duplicate suppliers or addition
 of a matching one. Use one link per id for all substitutions. A file handle without arguments
@@ -584,7 +584,7 @@ so it cannot displace an operation that already has those inputs.
 For example, Math.DivRem on two int32 values gives the direct tuple.
 Two direct forms that tie remain unavailable (LINK10). Keep both native
 signatures in the reason. Send only the exact input type to the omission
-alias under shared part 14. For BitConverter.TryWriteBytes use `Slice<uint8>`
+alias under the external contract. For BitConverter.TryWriteBytes use `Slice<uint8>`
 there and keep `mut<Slice<uint8>>` on the supplied overloads.
 For a direct Action, Func, Predicate or compatible
 delegate, expose an owned function and assume retention, reentry, later,

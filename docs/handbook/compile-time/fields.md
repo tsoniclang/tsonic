@@ -1,7 +1,7 @@
 ---
 title: "Classes and records as data"
 description: "Inspect the public fields of a record or a class while the compiler runs. A field description supplies its name and a reference to its type."
-spec: ["lld/22-ast.md", "lld/20-records-and-patterns.md", "lld/13-modules.md"]
+spec: ["LANGUAGE.md"]
 ---
 
 ## List the public fields

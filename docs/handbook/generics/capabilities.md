@@ -1,7 +1,7 @@
 ---
 title: "Capabilities as bounds"
 description: "A capability describes an operation or permission the compiler can check for a type. Use it as a bound when the body needs that permission."
-spec: ["OWNERSHIP.md", "GENERICS.md", "lld/05-generics.md", "lld/09-concurrency.md"]
+spec: ["OWNERSHIP.md", "GENERICS.md", "RESOURCES.md"]
 ---
 
 ## Ask to copy a value

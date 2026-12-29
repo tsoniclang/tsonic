@@ -1,7 +1,7 @@
 ---
 title: "Read a compiler error"
 description: "A compiler message gives the file, the location and a code. Start with the first reported problem, correct it and run the check again."
-spec: ["LANGUAGE.md", "lld/21-command.md", "lld/01-source-to-signatures.md"]
+spec: ["LANGUAGE.md", "../../cli/command/design/21-command.md"]
 ---
 
 ## Locate the problem

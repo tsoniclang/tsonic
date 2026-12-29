@@ -1,7 +1,7 @@
 ---
 title: "Finding types from results and claims"
 description: "The result of a callback can supply a missing type. A class can also supply one through a claim, the interface application it names after `implements`."
-spec: ["GENERICS.md", "lld/05-generics.md", "lld/20-records-and-patterns.md"]
+spec: ["GENERICS.md", "LANGUAGE.md"]
 ---
 
 ## Read the result of an arrow

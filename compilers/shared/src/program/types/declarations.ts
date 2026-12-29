@@ -67,7 +67,7 @@ export function settled(body: Body, early: boolean): void {
 
 // The construction slot is fixed by the first Begin, including when
 // other expressions in the constructor also build temporary objects.
-export function construction(body: Body, owner: TypeId): BodyForm {
+function construction(body: Body, owner: TypeId): BodyForm {
     if (body.root.count === 0) {
         throw new Error("Missing constructor entry");
     }
