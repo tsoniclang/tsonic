@@ -429,3 +429,30 @@ export function run(xs: mut<int32[]>, i: uint32): void {
     }
     assert.equal(new Set(inputs.map(input => input.selectors[0].position)).size, 3);
 });
+
+test("a final declaration leaves its fallible owner end on the enclosing sequence", () => {
+    const body = compile(`
+        function* pending(): Sequence<int32> {
+            try { yield 1; } finally { throw new Error("close"); }
+        }
+        export function run(n: int32): void {
+            if (n === 2) { const items = pending(); }
+        }
+    `)();
+    const [declaration] = body.named("declare");
+    const scope = body
+        .named("sequence")
+        .find(row => row.value.children.some(child => child.position === declaration.position)).value;
+    const exit = body.event(scope.fallthrough).outcomes.value.completed.value.transfer;
+    assert.deepEqual(exit.crossed, [scope.scope]);
+    const cleanup = api.cleanupOf(body.sample, true);
+    const entry = cleanup.entries[exit.entry.position];
+    assert.deepEqual(entry.scope, scope.scope);
+    assert.ok(entry.onFailure);
+    const end = cleanup.regions[scope.scope.position].form.value.ends[entry.start.value.index];
+    assert.deepEqual(end.work.value.value.root.value, declaration.value.binding);
+    assert.ok(end.fails);
+    for (const phase of declaration.events) {
+        assert.notDeepEqual(phase.outcomes?.value.completed?.value.transfer.entry, exit.entry);
+    }
+});
