@@ -2,6 +2,12 @@
 
 These are output sketches. The [full examples](body-examples.md) give the assumptions and checks. Names stand for selected functions. Each column below shows a function body or a fragment inside the surrounding failure boundary.
 
+## When a writer needs a missing answer
+
+A writer may choose an idiomatic representation and format the result. If it must derive a fact about the program, stop that part before writing the derivation. Send the two shared maintainers one letter with the source example, the missing answer and the exact place that needs it. Continue independent work meanwhile.
+
+The shared pair resolves the question in the [shared contract](bodies.md), updates the shared LLD first, then implements and tests the answer. Supply it to all four writers. A writer that derives the fact has a defect even when its output happens to be correct. The [decision table](body-answers.md) records the current boundary.
+
 ## Sum the positive elements
 
 ```ts
