@@ -34,6 +34,7 @@ Keep tests under their subject. Group generated code under `output/` and complet
 | test/runtime/collections/elements.test.mjs, test/runtime/text/values.test.mjs, test/runtime/collections/slices.test.mjs | arrays, lists, text and slices | |
 | test/output/emit/adapters/dispatch.test.mjs, test/output/emit/operations/specialization.test.mjs | interface values, one body for each closed type | |
 | test/output/emit/control/suspension.test.mjs, test/runtime/async/waiting.test.mjs, test/runtime/async/async.test.mjs, test/programs/start.test.mjs | tasks and sequences, and the start of a program | |
+| test/runtime/async/executor.test.mjs, test/runtime/async/frame.test.mjs, test/runtime/async/subscription.test.mjs | selected caller in calls, converted callbacks and cleanup, registration, completion and retirement | |
 | test/runtime/machine.test.mjs, test/runtime/sharing/sharing.test.mjs | block ownership, order arguments, both signs at all word widths, boolean representation, alignment and shared identity | |
 | test/output/emit/module.test.mjs, test/selection/exports.test.mjs, test/selection/loading.test.mjs | the modules of the output, what they export, loading them | |
 | test/programs/cases/async.test.mjs | tasks and async sequences as native promises and generators: what is refused, what is observed, and the order of releases | |
@@ -88,7 +89,7 @@ Keep tests under their subject. Group generated code under `output/` and complet
 | `test/cost/operations` | `test/cost/operations/hand.js` |
 | `test/cost/waits` | `test/cost/waits/clock.mjs`, `test/cost/waits/hand.js` |
 | `test/output/evaluate` | `test/output/evaluate/bodies.mjs`, `test/output/evaluate/evaluate.test.mjs`, `test/output/evaluate/evaluation.mjs`, `test/output/evaluate/session.ts` |
-| `test/reader` | `test/reader/basics.test.mjs`, `test/reader/callbacks.test.mjs`, `test/reader/carry.mjs`, `test/reader/describe.test.mjs`, `test/reader/foreign.test.mjs`, `test/reader/libraries.test.mjs`, `test/reader/library-rest.test.mjs`, `test/reader/node-types.test.mjs`, `test/reader/npm.test.mjs`, `test/reader/projects.mjs`, `test/reader/shapes.test.mjs`, `test/reader/typings.test.mjs` |
+| `test/reader` | `test/reader/basics.test.mjs`, `test/reader/callbacks.test.mjs`, `test/reader/carry.mjs`, `test/reader/describe.test.mjs`, `test/reader/foreign.test.mjs`, `test/reader/libraries.test.mjs`, `test/reader/library-rest.test.mjs`, `test/reader/native-bindings.test.mjs`, `test/reader/node-types.test.mjs`, `test/reader/npm.test.mjs`, `test/reader/projects.mjs`, `test/reader/shapes.test.mjs`, `test/reader/typings.test.mjs` |
 | `test/reader/node-types` | `test/reader/node-types/child_process.d.ts`, `test/reader/node-types/crypto.d.ts`, `test/reader/node-types/fs.d.ts`, `test/reader/node-types/os.d.ts`, `test/reader/node-types/path.d.ts`, `test/reader/node-types/process.d.ts` |
 | `test/reader/node-types/fs` | `test/reader/node-types/fs/promises.d.ts` |
 | `test/reader/node-types/path` | `test/reader/node-types/path/posix.d.ts`, `test/reader/node-types/path/win32.d.ts` |
@@ -143,7 +144,7 @@ Keep tests under their subject. Group generated code under `output/` and complet
 | `test/programs/examples` | `test/programs/examples/examples.test.mjs`, `test/programs/examples/recorder.test.mjs` |
 | `test/programs/examples/recorder` | `test/programs/examples/recorder/events.mjs`, `test/programs/examples/recorder/events.ts`, `test/programs/examples/recorder/fixtures.ts`, `test/programs/examples/recorder/main.ts`, `test/programs/examples/recorder/matrix.ts`, `test/programs/examples/recorder/product.ts`, `test/programs/examples/recorder/samples.ts` |
 | `test/runtime` | `test/runtime/faults.test.mjs`, `test/runtime/machine.test.mjs`, `test/runtime/runtime.test.mjs`, `test/runtime/wide.test.mjs` |
-| `test/runtime/async` | `test/runtime/async/async.test.mjs`, `test/runtime/async/subscription.test.mjs`, `test/runtime/async/waiting.test.mjs` |
+| `test/runtime/async` | `test/runtime/async/async.test.mjs`, `test/runtime/async/executor.test.mjs`, `test/runtime/async/frame.test.mjs`, `test/runtime/async/subscription.test.mjs`, `test/runtime/async/waiting.test.mjs` |
 | `test/runtime/collections` | `test/runtime/collections/elements.test.mjs`, `test/runtime/collections/slices.test.mjs` |
 | `test/runtime/numbers` | `test/runtime/numbers/number.test.mjs`, `test/runtime/numbers/numeric.test.mjs` |
 | `test/runtime/sharing` | `test/runtime/sharing/sharing.test.mjs` |

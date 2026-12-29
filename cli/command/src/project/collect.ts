@@ -299,6 +299,11 @@ export class Collecting {
             }
             return;
         }
+        // The installed library checks its own pair. The common file makes
+        // this import portable, but its implementation is not a dependency.
+        if (source.installed) {
+            return;
+        }
         const common = this.sources.bytes(form, this.findings);
         if (common === null) {
             return;

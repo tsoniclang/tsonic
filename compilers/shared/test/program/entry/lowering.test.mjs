@@ -701,6 +701,7 @@ function frameProgram(source, registration = frameSource, normal = false) {
             Buffer.from(`
             export function enter(poll: owned<() => boolean>, end: owned<() => void>, main: boolean, independent: boolean): uint64 { return 1; }
             export function worker(): void {}
+            export function reportUncaught(error: owned<Error>, task: boolean): void {}
             export function stop(ticket: uint64): void {}
             export function port(): uint64 { return 0; }
             export function post(posts: uint64, ticket: uint64): void {}
@@ -753,34 +754,11 @@ test("the distributed frame body checks against the owner loop surface and retur
     assert.equal(selectedFrame("export async function run(): Task<void> {}", "package"), "frame");
 });
 
-test("background transfer selects the root independently of the return type", () => {
-    const source = `
-        import { attr, native } from "lang:attributes";
-        attr(native({ runtime:"task.uncaught", thread:"program", executor:"caller", requires:"nothing", reenters:true, fails:false }), { error:native({keeps:true}) });
-        export declare function uncaught(error:owned<Error>):void;
-    `;
-    for (const present of [true, false]) {
-        const project = api.createProject(false);
-        api.limitSource(project, 24, 1000000, 100000, 100);
-        api.limitAnalysis(project, 128, 100000000, 1000);
-        api.limitEvaluation(project, 10000, 128, 100000);
-        api.addModule(
-            project,
-            "app",
-            "entry.ts",
-            Buffer.from("async function work(): Task<void> {} export function run(): void { work(); }"),
-        );
-        api.addRoot(project, "app", "entry.ts");
-        addExecutor(api, project);
-        api.addModule(project, "driver", "report.ts", Buffer.from(source));
-        api.addDriver(project, "uncaught", "driver", "report.ts", "uncaught");
-        if (present) {
-            addFrame(api, project);
-        }
-        const result = api.checkSource(project);
-        assert.ok(result.program, JSON.stringify([result.issue, result.limit, result.diagnostics]));
-        assert.equal(api.rootFrame(result.program, 0), present ? "accept" : "Missing driver frame");
-    }
+test("background transfer needs only the frame to report unobserved errors", () => {
+    const entry = "async function work(): Task<void> {} export function run(): void { work(); }";
+    assert.equal(selectedFrame(entry, null), "Missing driver frame");
+    assert.equal(selectedFrame(entry, frameSource), "accept");
+    assert.equal(selectedFrame(entry, "package"), "frame");
 });
 
 test("frame rejects an executor-dependent wake after the selected call graph closes", () => {

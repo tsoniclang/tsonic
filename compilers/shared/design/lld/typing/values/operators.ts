@@ -1,5 +1,8 @@
 /** [lld]
  * Owns: Arithmetic, comparison, negation and policy selection
+ * For a known scalar pair ask the ordinary binary operation for its domain and result. Both
+ * number operands must have the same type. Two strings admit addition. Preserve the known
+ * divisor and failure facts. A bound by itself supplies neither a domain nor a literal type.
  * Excludes: Machine arithmetic
  */
 

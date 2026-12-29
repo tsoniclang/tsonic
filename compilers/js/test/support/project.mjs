@@ -1,18 +1,48 @@
 import { program } from "../../command/reader.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+    copyFileSync,
+    existsSync,
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    readdirSync,
+    symlinkSync,
+    writeFileSync,
+} from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // The command of the package, as it was built.
 export const command = fileURLToPath(new URL("start.mjs", import.meta.resolve("@tsonic/javascript")));
 
-// A checkout command has the same installed identity as a packed one.
-export function installCommand(folder) {
+// Keep package roots inside this installation so that npm lookup from common
+// reaches the same platform as the wrapper. Link only their immutable contents.
+export function installCommand(folder, replace) {
+    const root = dirname(dirname(command));
     const modules = join(folder, "node_modules/@tsonic");
-    mkdirSync(modules, { recursive: true });
-    symlinkSync(dirname(dirname(command)), join(modules, "javascript"), "dir");
+    const wrapper = join(modules, "javascript");
+    mkdirSync(wrapper, { recursive: true });
+    const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+    if (replace) {
+        replace(manifest);
+    }
+    writeFileSync(join(wrapper, "package.json"), JSON.stringify(manifest));
+    symlinkSync(join(root, "dist"), join(wrapper, "dist"), "dir");
+    for (const name of ["common", "node-js", "platform-js"]) {
+        const from = join(root, "node_modules/@tsonic", name);
+        const to = join(modules, name);
+        mkdirSync(to);
+        for (const file of ["package.json", "tsonic.json"]) {
+            copyFileSync(join(from, file), join(to, file));
+        }
+        for (const path of ["src", "node-types"]) {
+            if (existsSync(join(from, path))) {
+                symlinkSync(join(from, path), join(to, path), "dir");
+            }
+        }
+    }
 }
 
 export function sandbox(files = {}, dependencies = {}) {

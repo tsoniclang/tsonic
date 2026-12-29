@@ -1,4 +1,4 @@
-import { roleTaskUncaught, roleFailureHost, roleFailureClaim } from "../../source/facts.js";
+import { roleFailureHost, roleFailureClaim } from "../../source/facts.js";
 import { Asked } from "../../signatures/descriptions/described.js";
 import { Selected } from "../../typing/rows/targets.js";
 import { Driver, DriverBodies, EntryPoints } from "../rows/driver.js";
@@ -400,7 +400,6 @@ export class DriverBindings {
     private install: InstanceId | null;
     private frame: InstanceId | null;
     private executor: TypeId | null;
-    private uncaught: ExternalId | null;
     private host: ExternalId | null;
     private claim: ExternalId | null;
 
@@ -409,7 +408,6 @@ export class DriverBindings {
         this.install = null;
         this.frame = null;
         this.executor = null;
-        this.uncaught = null;
         this.host = null;
         this.claim = null;
     }
@@ -493,8 +491,7 @@ export class DriverBindings {
         ) {
             return false;
         }
-        const role =
-            input.slot === "uncaught" ? roleTaskUncaught : input.slot === "host" ? roleFailureHost : roleFailureClaim;
+        const role = input.slot === "host" ? roleFailureHost : roleFailureClaim;
         const runtime = headers.rules(header.external).effects.runtime;
         if (!role.same(runtime)) {
             return false;
@@ -505,9 +502,7 @@ export class DriverBindings {
         if (external === null) {
             return false;
         }
-        if (input.slot === "uncaught") {
-            this.uncaught = external;
-        } else if (input.slot === "host") {
+        if (input.slot === "host") {
             this.host = external;
         } else {
             this.claim = external;
@@ -559,7 +554,7 @@ export class DriverBindings {
 
     points(main: InstanceId | null): EntryPoints {
         const bodies = new DriverBodies(this.start, this.install, this.frame);
-        return new EntryPoints(main, new Driver(bodies, this.executor, this.uncaught, this.host, this.claim));
+        return new EntryPoints(main, new Driver(bodies, this.executor, this.host, this.claim));
     }
 }
 

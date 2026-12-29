@@ -123,6 +123,88 @@ union together with another bound (KIND01). A bound has no parentheses.
    `uint16`, `uint32`, `uint64`, `uint128`, `float16`, `bfloat16`, `float32`, `float64`,
    `boolean`, `string`.
 
+### Operator bounds
+
+An operator bound says which two values an operation takes, in order,
+and which type it gives back. Import the bounds from `lang:capabilities`.
+The [operator declarations](#operator-declaration) use `operators` from
+`lang:arithmetic`.
+
+| Bound on `L` | Expression | Required result | Public static method |
+| --- | --- | --- | --- |
+| `Add<R, Out>` | `left + right` | `Out` | `[operators.add]` |
+| `Subtract<R, Out>` | `left - right` | `Out` | `[operators.subtract]` |
+| `Multiply<R, Out>` | `left * right` | `Out` | `[operators.multiply]` |
+| `Divide<R, Out>` | `left / right` | `Out` | `[operators.divide]` |
+| `Remainder<R, Out>` | `left % right` | `Out` | `[operators.remainder]` |
+
+In each row `left` has type `L` and `right` has type `R`. The short form
+uses `L` for both arguments. Thus `T extends Add` means
+`T extends Add<T, T>`. Supply both arguments or neither. A single
+argument is an error. These are bounds only. They introduce no value,
+interface object or default type parameter.
+
+```ts
+function sum<T extends Add & Copy>(items: Slice<T>, zero: T): T {
+    let total = zero;
+    for (const item of items) { total = total + item; }
+    return total;
+}
+```
+
+Each number type meets all five bounds on itself. For example, `int32`
+meets `Add<int32, int32>`. It does not meet `Add<int16, int32>`.
+An untyped literal still follows the ordinary rules for its context.
+Joining two strings gives a string, so `string` meets `Add` only.
+Neither `boolean` nor `char` has a built-in arithmetic operation.
+A [finite scalar bound](#bounds-of-numeric-types) proves an operation
+when every admitted type supports it with the required result.
+An operator bound alone gives no right to copy, convert, compare, use
+a numeric literal as `T` or assume a zero. The caller above supplies zero.
+
+```ts
+class Price implements Copy, Multiply<int32, Price>, Multiply<Price, int32> {
+    cents: int32;
+    constructor(cents: int32) { this.cents = cents; }
+
+    static [operators.multiply](p: Price, n: int32): Price {
+        return new Price(p.cents * n);
+    }
+    static [operators.multiply](n: int32, p: Price): Price {
+        return p * n;
+    }
+    static [operators.multiply](p: Price, q: Price): int32 {
+        return p.cents * q.cents;
+    }
+}
+
+function product<L extends Multiply<R, Out>, R, Out>(a: L, b: R): Out {
+    return a * b;
+}
+```
+
+`product(new Price(3), 4)` and `product(4, new Price(3))` each give a
+`Price`. Removing the second method makes the second call invalid.
+`product(new Price(3), new Price(4))` gives an `int32`.
+The [claim inference rules](OVERLOADS.md#types-from-claims) find
+`Out` from the two inputs.
+
+The public static operator itself proves the operation, including when
+its class is on the right. A class can write `implements` to require and
+advertise an operation with the class on the left. Check the claim for
+every application allowed by the class parameters, even if unused. It adds
+no candidate. A named method such as `multiply` gives no evidence.
+Aliases and repeated imports do not add evidence either.
+
+Check the exact two read inputs and the declared result. A method whose
+result borrows an operand cannot promise an independent result.
+Preserve the ordinary checks on carried loans, failure and cleanup.
+The same operation on the same ordered pair cannot promise two different
+results. Different right operands are allowed. A compound assignment
+also requires that the result can be stored back into the left place.
+For example, `p *= n` works for a writable `Price` and an `int32`,
+whereas `p *= p` fails because the result would be an `int32`.
+
 ### Interfaces as bounds
 
 In a **bound**, an interface supplies requirements at check time. No
