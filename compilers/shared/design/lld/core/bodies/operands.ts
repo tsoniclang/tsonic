@@ -37,7 +37,8 @@ export function observedPresence(
 /** [lld]
  * Match a read or projection to its own acquisition after any bounds check.
  * A loan taken from the exact temporary just copied or moved delivers that
- * result. It is not a second access to the source.
+ * result at its observation. Require that whole temporary as the referent.
+ * The original access is the only acquisition of the source.
  */
 export class AccessProof {
     constructor(named: Point | null) {
