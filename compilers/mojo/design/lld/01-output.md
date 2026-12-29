@@ -238,7 +238,6 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       tool.mojo               the same functions in the finished command
       installation.mojo       the location and version of a command built by Mojo
     build/                  building with the published compiler
-      unicode.mjs             unicode tables
       target.d.ts             the declarations of what `src/index.ts` exports, for a caller in JavaScript
       build.mjs               builds `dist`
       native-command.mjs      the finished command: its program and the files beside it
