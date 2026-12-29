@@ -1,6 +1,7 @@
+import { Box as nativeBox, Key as nativeKey } from "./box.mojo";
 import { Copy } from "lang:capabilities";
 import { attr, native } from "lang:attributes";
-attr(native({ category: "owner", release: "platform", types: [{ takes: "any" }] }), {
+attr(native({ binds: nativeBox, category: "owner", release: "platform", types: [{ takes: "any" }] }), {
     constructor: native({ fails: false, thread: "any", requires: "nothing" }),
     push: [
         native({
@@ -25,7 +26,7 @@ export declare class Box<T> {
     echo<U>(x: owned<U>): origins<U, x>;
 }
 
-attr(native({ category: "handle", identity: true }), {
+attr(native({ binds: nativeKey, category: "handle", identity: true }), {
     constructor: native({ fails: false, thread: "any", requires: "nothing" }),
 });
 export declare class Key implements Copy {

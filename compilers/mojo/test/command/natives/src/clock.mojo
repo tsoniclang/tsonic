@@ -1,29 +1,14 @@
-from tsonic_runtime.loop import Loop
-from tsonic_runtime.task import Pending, Work
 from .marks import marked
 
 
-def sleep(mut loop: Loop, ms: UInt32) -> Pending[NoneType]:
-    return loop.sleep(UInt64(ms) * 1_000_000)
+def delay(ms: UInt32) -> UInt32:
+    return ms
 
 
-struct Later(Work):
-    comptime Result = String
-    var text: String
-    var fails: Bool
-
-    def __init__(out self, text: String, fails: Bool):
-        self.text = text
-        self.fails = fails
-
-    def run(deinit self) raises -> String:
-        if self.fails:
-            raise Error("no ", self.text)
-        return marked(self.text)
-
-
-def later(mut loop: Loop, text: String, fails: Bool) -> Pending[String]:
-    return loop.work(Later(text, fails))
+def label(text: String, fails: Bool) raises -> String:
+    if fails:
+        raise Error("no ", text)
+    return marked(text)
 
 
 struct Counts(Defaultable, Movable):
@@ -39,11 +24,11 @@ def count(mut counts: Counts, label: String) -> UInt32:
     return result
 
 
-def twice(mut loop: Loop, mut counts: Counts, label: String) raises -> Pending[UInt32]:
+def twice(mut counts: Counts, label: String) raises -> UInt32:
     if label == "":
         raise Error("no label")
     _ = count(counts, label)
-    return Pending[UInt32](count(counts, label))
+    return count(counts, label)
 
 
 def mark(text: String):

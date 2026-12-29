@@ -55,7 +55,7 @@ function emit(program, options, missing) {
 
 test("an embedded build selects bounds checks on the same verified program", () => {
     const program = checked(
-        "export function run(xs: int32[], i: uint32): int32 { return unsafe(() => xs[i]) + xs[i]; }",
+        'import { unsafe } from "lang:unsafe";\nexport function run(xs: int32[], i: uint32): int32 { return unsafe(() => xs[i]) + xs[i]; }',
     );
     const options = select(program);
     assert.equal(options.test, false);
@@ -288,7 +288,7 @@ test("a generic argument has one identity inside a task, a list and a fixed arra
     assert.match(xs, /^List\[Argument\d+\]$/);
     assert.match(ys, /^List\[Argument\d+\]$/);
     assert.notEqual(xs, ys);
-    assert.equal(site.result.type, "Pending[Array[" + xs + ", 2]]");
+    assert.equal(site.result.type, "Task[Array[" + xs + ", 2]]");
 });
 
 test("a list of platform owners must use ordered ends even without a Tsonic hook", () => {

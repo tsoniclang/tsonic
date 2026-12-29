@@ -45,7 +45,7 @@ export const run = (at, ...words) => limited(process.execPath, [start, ...words]
 export function placed(name, source, packages, path = null, change = text => text) {
     const at = join(folder, name);
     cpSync(source, at, { recursive: true });
-    environment(at, packages);
+    environment(at, packages, { common: true });
     if (path !== null) {
         writeChanged(join(at, path), change);
     }

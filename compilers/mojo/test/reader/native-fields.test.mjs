@@ -26,7 +26,7 @@ for (const [field, problem] of [
         const { code, errors } = run(at, "build");
         assert.equal(code, problem === null ? 0 : 1, errors);
         if (problem !== null) {
-            assert.match(errors, /src\/clock\.ts:8:5 MOJO_LINK /);
+            assert.match(errors, /src\/clock\.ts:56:5 MOJO_LINK /);
             assert.match(errors, problem);
         }
     });
@@ -77,7 +77,7 @@ for (const kind of ["record", "dependency", "package"]) {
             symlinkSync(join(output, "acme"), join(pixi, "lib/mojo/acme"), "dir");
             writeFileSync(
                 join(at, "src/main.ts"),
-                'import { shout } from "acme.text";\nexport function main(): void { let text = "hi"; unsafe(() => shout(text)); }\n',
+                'import { unsafe } from "lang:unsafe";\nimport { shout } from "acme.text";\nexport function main(): void { let text = "hi"; unsafe(() => shout(text)); }\n',
             );
         }
         for (const word of ["check", "build"]) {
@@ -103,7 +103,7 @@ test("a field with the wrong generic argument fails at the declaration", () => {
     );
     const { code, errors } = run(at, "build");
     assert.equal(code, 1, errors);
-    assert.match(errors, /src\/box\.ts:2:5 MOJO_LINK .*items needs List\[List\[/);
+    assert.match(errors, /src\/box\.ts:5:5 MOJO_LINK .*items needs List\[List\[/);
 });
 
 test("a Mojo caller imports a library by its public function and record aliases", () => {
@@ -172,7 +172,8 @@ test("a native union arm keeps its provider alignment through a loan and a move"
     writeFileSync(
         join(at, "src/meter.ts"),
         `import { attr, native } from "lang:attributes";
-attr(native({ category: "owner", release: "platform" }), {
+import { Meter as nativeMeter } from "./meter.mojo";
+attr(native({ binds: nativeMeter, category: "owner", release: "platform" }), {
     constructor: native({ fails: false, requires: "nothing", thread: "program" }),
     total: native({ fails: false, requires: "nothing", thread: "program", receiver: { escapes: "no" } })
 });
@@ -218,7 +219,8 @@ for (const index of [0, 1]) {
         writeFileSync(
             join(at, "src/loans.ts"),
             `import { attr, native } from "lang:attributes";
-attr(native({ fails: false, requires: "nothing", thread: "program" }),
+import { pick as nativePick } from "./loans.mojo";
+attr(native({ binds: nativePick, fails: false, requires: "nothing", thread: "program" }),
     { ${names[1 - index]}: native({ escapes: "no" }) });
 export declare function pick(first: string, second: string): borrow<string, ${names[index]}>;
 `,
@@ -242,11 +244,12 @@ function writeToken(at) {
         join(at, "src/token.ts"),
         `import { attr, native } from "lang:attributes";
 import { Copy } from "lang:capabilities";
-attr(native({ category: "handle", identity: true }), {
+import { Token as nativeToken, valid as nativeValid } from "./token.mojo";
+attr(native({ binds: nativeToken, category: "handle", identity: true }), {
     constructor: native({ fails: false, requires: "nothing", thread: "program" })
 });
 export declare class Token implements Copy { constructor(); }
-attr(native({ fails: false, requires: "nothing", thread: "program" }));
+attr(native({ binds: nativeValid, fails: false, requires: "nothing", thread: "program" }));
 export declare function valid(value: Token): boolean;
 `,
     );
@@ -432,53 +435,51 @@ export function local(f: owned<(n: int32) => int32>): int32 {
 
 function nativeClient(module, fn, mixed) {
     return `from tsonic_runtime.object import known, newobject, takeobject
-from tsonic_runtime.loop import Loop, endprogram
 from tsonic_runtime.fault import Failure
 from tsonic_types import ${fn}, Native_${fn}
 from ${module} import apply, \`read\` as ask, I, Native_I${mixed ? ", local, nested" : ""}
 
 comptime Context = Pointer[NoneType, ImmUnsafeAnyOrigin]
 
-def increment(at: Context, mut loop: Loop, n: Int32) raises Failure -> Int32:
+def increment(at: Context, n: Int32) raises Failure -> Int32:
     if known[Int](at)[] == 1:
         raise Failure("call", "client")
     return n + 1
 
-def answer(at: Context, mut loop: Loop) raises Failure -> Int32:
-    return increment(at, loop, 3)
+def answer(at: Context) raises Failure -> Int32:
+    return increment(at, 3)
 
-def finish(at: Context, mut loop: Loop) raises Failure:
+def finish(at: Context) raises Failure:
     var mode = takeobject[Int](at)
     print("end", mode)
     if mode == 2:
         raise Failure("release", "client")
 
 def main():
-    var loop = Loop()
     for mode in range(3):
         var f = Native_${fn}(newobject(mode), increment, finish)
         try:
-            print(apply(loop, ${fn}(0xffffffff, newobject(f^))))
+            print(apply(${fn}(0xffffffff, newobject(f^))))
         except failure:
             print(failure.text)
         var i = Native_I(newobject(mode), answer, finish)
         try:
-            print(ask(loop, I(0xffffffff, newobject(i^))))
+            print(ask(I(0xffffffff, newobject(i^))))
         except failure:
             print(failure.text)
 ${
     mixed
         ? `        try:
-            print(local(loop, ${fn}(0xffffffff, newobject(Native_${fn}(newobject(mode), increment, finish)))))
+            print(local(${fn}(0xffffffff, newobject(Native_${fn}(newobject(mode), increment, finish)))))
         except failure:
             print(failure.text)
         try:
-            print(nested(loop, I(0xffffffff, newobject(Native_I(newobject(mode), answer, finish)))))
+            print(nested(I(0xffffffff, newobject(Native_I(newobject(mode), answer, finish)))))
         except failure:
             print(failure.text)
 `
         : ""
-}    endprogram(loop^)
+}
 `;
 }
 

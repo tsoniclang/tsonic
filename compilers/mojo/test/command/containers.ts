@@ -1,6 +1,6 @@
 import { Arc } from "common:arc";
 import { Atomic } from "common:atomic";
-import { log, submit } from "./edge";
+import { log, Registry, submit } from "./edge";
 
 type Action = () => void;
 
@@ -39,5 +39,6 @@ export function main(): void {
     run();
     const row: { run: Action } = { run: action(5) };
     row.run();
-    submit((): void => {});
+    let registry = new Registry();
+    submit(registry, (): void => {});
 }
