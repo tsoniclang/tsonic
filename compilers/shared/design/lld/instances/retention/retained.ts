@@ -36,11 +36,11 @@
  * No dependence on the order in which a lowering visitor allocated its child rows.
  */
 
-import { design } from "../design.js";
-import type { borrow, mut, owned, uint32 } from "../platform/core.js";
-import type { Uint32Vector } from "../base/identity/uint32-vector.js";
-import type { List } from "../platform/list.js";
-import type { Child, Structure } from "../core/bodies/links.js";
+import { design } from "../../design.js";
+import type { borrow, mut, owned, uint32 } from "../../platform/core.js";
+import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
+import type { List } from "../../platform/list.js";
+import type { Child, Structure } from "../../core/bodies/links.js";
 import type {
     BodyStamp,
     BindingRef,
@@ -49,8 +49,8 @@ import type {
     Point,
     ScopeRef,
     StatementRef,
-} from "../core/bodies/structure.js";
-import type { ConstantId } from "../core/storage/constant.js";
+} from "../../core/bodies/structure.js";
+import type { ConstantId } from "../../core/storage/constant.js";
 import type { Kept } from "./kept.js";
 
 /** [lld] Check the stamp and bounds before indexing a statement, expression, local or scope in either pass. */

@@ -20,9 +20,9 @@ import type { Reports } from "../diagnostics/reports.js";
 import { type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { type List } from "../platform/list.js";
 import type { TypeId, TypeRow } from "../types/rows/type-rows.js";
-import type { Kept } from "./kept.js";
+import type { Kept } from "./retention/kept.js";
 import type { Question } from "./question.js";
-import { Uses } from "./uses.js";
+import { Uses } from "./retention/uses.js";
 
 export class BodyUse implements ImplicitlyCopyable {
     readonly target: InstanceId;

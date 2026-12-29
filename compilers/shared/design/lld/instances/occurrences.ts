@@ -24,7 +24,7 @@ import type { BindingRef, ExpressionRef, Occurrence, Point, ScopeRef, StatementR
 import type { OperationId } from "../core/operations/operation.js";
 import type { borrow, uint32 } from "../platform/core.js";
 import type { Relocation } from "./relocate.js";
-import type { Renumbering } from "./renumber.js";
+import type { Renumbering } from "./retention/renumber.js";
 import type { SharedFields } from "./shared-fields.js";
 
 /** [lld] The borrowed inputs to the one-to-one rewrite, shared with operation substitution. */

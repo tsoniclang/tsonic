@@ -543,6 +543,9 @@ export class Alternatives {
  * Direct exits for one context. Null means the signal does not apply.
  * An applicable but excluded path is Impossible. Failure of a call after
  * handoff is at its invoke event, separate from any failed argument.
+ * When a decision and completed share an event, take yes or no first
+ * and run completed exactly once if that arm rejoins normally, including
+ * an empty arm, before proceeding to the common successor.
  */
 export class Outcomes {
     /** [lld]

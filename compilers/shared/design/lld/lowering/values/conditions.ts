@@ -34,6 +34,16 @@ export class Tested implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Close one proof block together with the exact write of its result, if any. */
+export class ArmResult implements ImplicitlyCopyable {
+    readonly block: Block;
+    readonly install: Point | null;
+
+    constructor(block: Block, install: Point | null) {
+        design();
+    }
+}
+
 /** [lld]
  * Keep the decision on the evaluating child while proof blocks are built.
  * A decisive operand has no evaluation of the skipped expression on its path.
@@ -71,8 +81,8 @@ export class Fork implements ImplicitlyCopyable {
         design();
     }
 
-    /** [lld] Install only the value evaluated on this path. */
-    arm(frame: mut<Frame>, row: TypedExpression, value: Taken | null): Block {
+    /** [lld] Record the point returned by install before ending this arm, including a decisive literal. */
+    arm(frame: mut<Frame>, row: TypedExpression, value: Taken | null): ArmResult {
         design();
     }
 

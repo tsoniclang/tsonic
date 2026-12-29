@@ -10,7 +10,7 @@ import { type Constant } from "../core/storage/constant.js";
 import type { Ways } from "../core/bodies/ways.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type mut } from "../platform/core.js";
-import { Kept } from "./kept.js";
+import { Kept } from "./retention/kept.js";
 import { type Question } from "./question.js";
 
 /**
