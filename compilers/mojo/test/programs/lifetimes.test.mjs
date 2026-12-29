@@ -18,7 +18,7 @@ function dequeProgram(text) {
     const facts = { fails: false, thread: "any", requires: "nothing", inputs: [] };
     const receiver = { escapes: "no", writes: ["contents", "none"] };
     const named = Object.entries({
-        Deque: { category: "owner", release: "platform", types: [{ takes: "any" }] },
+        Deque: { category: "owner", release: "platform", types: [{ takes: "any", storage: "stored" }] },
         "Deque.constructor": facts,
         "Deque.push": { ...facts, inputs: [{ keeps: true }], receiver },
         "Deque.pop": { ...facts, receiver: { ...receiver, escapes: "result" } },

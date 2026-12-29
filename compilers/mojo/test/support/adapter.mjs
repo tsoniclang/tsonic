@@ -13,7 +13,7 @@ export function linkTurn(options, id) {
 
 const frameFunctions = new Set(["registerFrame", "wakeFrame", "stopFrame"]);
 export const driverSite = site =>
-    site.instance === "driver" && (site.name === "Executor" || frameFunctions.has(site.name));
+    site.instance === "driver" && (site.name === "Executor" || site.declaringClass === "Executor" || frameFunctions.has(site.name));
 
 export function linkDriver(program, options) {
     const linked = new Set();
@@ -25,7 +25,11 @@ export function linkDriver(program, options) {
     }
     for (const site of api.externals(program)) {
         if (driverSite(site)) {
-            api.linkFunction(options, site.id, "support", "", site.name);
+            if (site.declaringClass === "Executor" || site.constructs) {
+                api.linkFunction(options, site.id, "native.loop", "Executor", site.constructs ? "__init__" : site.name);
+            } else {
+                api.linkFunction(options, site.id, "support", "", site.name);
+            }
             if (site.name === "registerFrame") {
                 api.linkCallback(options, 0, "support", "CasePoll");
                 api.linkCallback(options, 1, "support", "CaseEnd");
@@ -58,11 +62,47 @@ export const runAll = (rows, warnings) =>
 
 const { compiler } = await import(new URL("../test/cases/current.mjs", import.meta.resolve("@tsonic/host/build")));
 
-const { caseFrame, withCaseDriver } = await import(
+const { caseFrame, addFrame } = await import(
     new URL("../test/program/entry/executor.mjs", import.meta.resolve("@tsonic/host/build"))
 );
 
-export const caseApi = withCaseDriver(api, caseFrame);
+// Enter on a new executor even when only the job's cleanup needs it.
+const launch = `import { attr, native } from "lang:attributes";
+import { once, move, owned, mut } from "lang:ownership";
+attr(native({ category: "owner", release: "platform" }), {
+    constructor: native({ fails: false, reenters: false, thread: "any", requires: "nothing" }),
+    enter: [
+        native({ fails: true, reenters: true, thread: "any", requires: "nothing", receiver: { escapes: "no" } }),
+        { job: native({ executor: "receiver", accepts: "passes", calls: ["during"], keeps: false }) }
+    ],
+    close: native({ fails: true, reenters: true, thread: "any", requires: "nothing", receiver: { escapes: "no" } })
+});
+export declare class Executor {
+    constructor();
+    enter(this: Executor, job: owned<once<() => void>>): void;
+    close(this: mut<Executor>): void;
+}
+export function drive(job: owned<once<() => void>>): void {
+    let executor = new Executor();
+    try { executor.enter(move(job)); } finally { executor.close(); }
+}
+export function drive(job: owned<once<() => Task<void>>>): void {
+    drive(move((): void => { job(); }));
+}`;
+
+export const caseApi = {
+    ...api,
+    installCaseDriver(project, refuseStart = false) {
+        if (refuseStart) {
+            addFrame(api, project, caseFrame, null, true);
+        } else {
+            addFrame(api, project, caseFrame);
+        }
+        api.addModule(project, "driver", "executor.ts", Buffer.from(launch));
+        api.addDriver(project, "executor", "driver", "executor.ts", "Executor");
+        api.addDriver(project, "launch", "driver", "executor.ts", "drive");
+    },
+};
 
 export function engine() {
     const current = compiler(caseApi, emit);

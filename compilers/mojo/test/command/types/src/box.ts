@@ -1,7 +1,7 @@
 import { Box as nativeBox, Key as nativeKey } from "./box.mojo";
 import { Copy } from "lang:capabilities";
 import { attr, native } from "lang:attributes";
-attr(native({ binds: nativeBox, category: "owner", release: "platform", types: [{ takes: "any" }] }), {
+attr(native({ binds: nativeBox, category: "owner", release: "platform", types: [{ takes: "any", storage: "stored" }] }), {
     constructor: native({ fails: false, thread: "any", requires: "nothing" }),
     push: [
         native({
