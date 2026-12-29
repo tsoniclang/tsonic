@@ -3,6 +3,7 @@ import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { type borrow, is, move, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 import { Widen } from "../operations/build.js";
+import { Test as Presence } from "../operations/compute.js";
 import type { Target } from "../operations/call.js";
 import type { OperationRow } from "../operations/operation.js";
 import type { Parts } from "../operations/parts.js";
@@ -11,7 +12,7 @@ import type { Constant } from "../storage/constant.js";
 import type { Place, PlaceId, Taken } from "../storage/place.js";
 import { isTemporary, type Slot, type SlotId } from "../storage/slot.js";
 import { Coalesce, Conditional, type ExpressionKind, Literal, Read, Scalar, ShortCircuit } from "./expressions.js";
-import { filled, type Fillers, wholeSlot } from "./fillers.js";
+import { behind, filled, type Fillers, wholeSlot } from "./fillers.js";
 import { partSlots } from "./inputs.js";
 import type { Child, OpenQuotation, OpenScalar, Pause } from "./links.js";
 import {
@@ -124,6 +125,64 @@ export class OperandSources {
         }
         const op = code.body.row(id).operation;
         return is<Write>(op) && is<Id<Slot>>(op.value) ? op.value : null;
+    }
+
+    // The question asked by ?? belongs to the coalescence, while its
+    // left input owns both the loan and the decision that consumes it.
+    private presence(
+        code: Verified,
+        edge: Child,
+        parent: Occurrence | null,
+        read: Read,
+        subject: PlaceId,
+    ): boolean | null {
+        const test = edge.decision;
+        if (test === null || !is<ExpressionRef>(parent)) {
+            return null;
+        }
+        const tree = code.body.structure();
+        const row = rowAt(tree.expressions, parent.position);
+        if (!is<Coalesce<Child>>(row.kind) || !sameNode(row.kind.left.expression, edge.expression)) {
+            return null;
+        }
+        const result = wholeSlot(code.body, subject);
+        if (
+            result === null ||
+            !isTemporary(code.body.slot(result)) ||
+            !code.body.slot(result).content.owned() ||
+            !sameNode(test.node, edge.take.node) ||
+            test.phase !== edge.take.phase
+        ) {
+            return false;
+        }
+        const id = this.makers.source(result);
+        if (id === null || !code.reached(id)) {
+            return false;
+        }
+        const point = tree.link(id).point;
+        const op = code.body.row(id).operation;
+        if (!is<Presence>(op) || !sameNode(point.node, parent) || !is<Observe>(rowAt(row.site.phases, point.phase))) {
+            return false;
+        }
+        const loan = behind(code.body, op.place);
+        if (loan === null || code.body.place(op.place).steps.count !== 1 || !isTemporary(code.body.slot(loan))) {
+            return false;
+        }
+        const source = this.makers.source(loan);
+        if (source === null || !code.reached(source)) {
+            return false;
+        }
+        const held = code.body.row(source).operation;
+        const start = tree.link(source).point;
+        const input = rowAt(tree.expressions, edge.expression.position);
+        return (
+            is<Borrow>(held) &&
+            sameNode(start.node, edge.expression) &&
+            start.phase < test.phase &&
+            is<Acquire>(rowAt(input.site.phases, start.phase)) &&
+            held.access.same(edge.mode) &&
+            matchesRead(code, read, held.place)
+        );
     }
 
     // An open scalar update reads its old destination once. Its left
@@ -243,6 +302,10 @@ export class OperandSources {
         if (is<Id<Place>>(subject)) {
             if (!is<Read>(kind)) {
                 return true;
+            }
+            const coalesced = this.presence(code, edge, parent, kind, subject);
+            if (coalesced !== null) {
+                return coalesced;
             }
             const retained = this.savedRead(code, edge, kind, use);
             if (retained !== null) {

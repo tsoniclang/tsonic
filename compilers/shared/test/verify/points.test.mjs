@@ -61,6 +61,22 @@ test("indexed access consumes its own selector copy and the result of its implic
     assert.equal(points.indexed(2), false, "an unrelated limit");
     assert.equal(points.indexed(3), false, "a mutating list operation in place of length");
     assert.equal(points.indexed(4), false, "copy owned by the wrong occurrence");
+    assert.equal(points.indexed(5), false, "index at length is outside the list");
+});
+
+test("insertion checks exactly the handed-off index and list before taking the element", () => {
+    assert.equal(points.inserted(0), true, "index at length is legal for insertion");
+    assert.equal(points.inserted(1), false, "another receiver of the same type");
+    assert.equal(points.inserted(2), false, "another constant index");
+    assert.equal(points.inserted(3), false, "unrelated length result");
+    assert.equal(points.inserted(4), false, "exclusive upper bound");
+    assert.equal(points.inserted(5), false, "length takes the wrong loan");
+    assert.equal(points.inserted(6), false, "mutating operation at the private invoke");
+    assert.equal(points.inserted(7), false, "different list type");
+    assert.equal(points.inserted(8), true, "saved variable index");
+    assert.equal(points.inserted(9), false, "different saved index");
+    assert.equal(points.inserted(10), false, "bound evaluated before length");
+    assert.equal(points.inserted(11), false, "length at the public invoke");
 });
 
 test("a saved decision comes from its own observation and the controlling statement's installation", () => {
@@ -76,4 +92,22 @@ test("a retained left operand names the result of the copy at its observation", 
     assert.equal(points.oldValue(2), false, "not the observation");
     assert.equal(points.oldValue(3), false, "use did not read the source");
     assert.equal(points.oldValue(4), false, "source binding instead of the saved value");
+    assert.equal(points.oldValue(5), false, "another temporary at the computation");
+    assert.equal(points.oldValue(6), false, "different right operand at the computation");
+});
+
+test("coalescence decides on the presence of the same borrowed input", () => {
+    assert.equal(points.coalesced(0), true);
+    assert.equal(points.coalesced(1), false, "another binding");
+    assert.equal(points.coalesced(2), false, "another loan");
+    assert.equal(points.coalesced(3), false, "the loan itself instead of its target");
+    assert.equal(points.coalesced(4), false, "wrong owner of the presence observation");
+    assert.equal(points.coalesced(5), false, "another decision result");
+    assert.equal(points.coalesced(6), false, "different access mode");
+});
+
+test("a common handoff preserves the order of nested results of the same type", () => {
+    assert.equal(points.orderedArguments(false, false), true);
+    assert.equal(points.orderedArguments(true, false), false);
+    assert.equal(points.orderedArguments(false, true), false, "take at invocation hides the missing handoff");
 });
