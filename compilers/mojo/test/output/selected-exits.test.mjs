@@ -233,3 +233,66 @@ export function main(): void {
 `,
     );
 });
+
+test("a single failing finalizer call displaces only the selected waiting owner", () => {
+    const source =
+        mark +
+        `
+function make(n: int32): Mark {
+    if (n === 0) throw new Error("body");
+    return new Mark(n);
+}
+function risky(fail: boolean): void {
+    note(8);
+    if (fail) throw new Error("end");
+}
+function choose(n: int32, fail: boolean): Mark {
+    try { return make(n); }
+    finally { risky(fail); }
+}
+function run(n: int32, fail: boolean): void {
+    try { const item = choose(n, fail); note(7); }
+    catch (e) { if (e.message === "body") note(5); else note(6); }
+}
+export function main(): void {
+    run(0, false);
+    run(1, false);
+    run(0, true);
+    run(2, true);
+    const log = notes();
+    if (log.len() !== 10 || log[0] !== 8 || log[1] !== 5 ||
+        log[2] !== 8 || log[3] !== 7 || log[4] !== 1 ||
+        log[5] !== 8 || log[6] !== 6 || log[7] !== 8 ||
+        log[8] !== 2 || log[9] !== 6) throw new Error("displacement");
+}
+`;
+    const { files } = projectsOf({ source, boundary: true }).projects[0];
+    const entry = files.find(file => file.path.endsWith("/entry.mojo")).text;
+    const choose = entry.split("def choose(")[1].split("\ndef ")[0];
+    assert.equal(choose.match(/\brisky\(/g)?.length, 1);
+    assert.equal(runOutput(files, "displace-on-failure"), "");
+});
+
+test("a finalizer return displaces either pending result exactly once", () => {
+    check(
+        "replace-result",
+        mark +
+            `
+class Other {
+    @drop end(this: mut<Other>): void { note(2); }
+}
+function choose(first: boolean) {
+    try {
+        if (first) return new Mark(1);
+        return new Other();
+    } finally { return; }
+}
+export function main(): void {
+    choose(true);
+    choose(false);
+    const log = notes();
+    if (log.len() !== 2 || log[0] !== 1 || log[1] !== 2) throw new Error("displacement");
+}
+`,
+    );
+});

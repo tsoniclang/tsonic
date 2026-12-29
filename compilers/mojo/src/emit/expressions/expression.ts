@@ -43,6 +43,7 @@ import { type List, rowAt, rowCount } from "@platform/list";
 import {
     MoveValue,
     Path,
+    type Outcome,
     SelectOnly,
     CopyValue,
     Lend,
@@ -379,7 +380,13 @@ function writeTypeTest(
     const value = required(reading, frame, node.value);
     const saved = node.value.save;
     const subject = saved === null ? value : frame.local(saved);
-    return test(reading, frame, node, subject);
+    const result = test(reading, frame, node, subject);
+    const point = node.value.handoff;
+    const event = eventAt(reading.body, point);
+    const completed: borrow<Outcome | null> = outcomesAt(event, frame.contextAt(event)).completed;
+    const truthValue = is<Path>(completed) ? frame.temporary(result, false) : result;
+    complete(reading, frame, point);
+    return truthValue;
 }
 
 function writeCast(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Cast<Use>): ExpressionId | null {

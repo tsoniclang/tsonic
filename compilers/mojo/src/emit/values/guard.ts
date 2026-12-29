@@ -1,6 +1,5 @@
 import { handled, disposition } from "../frame/signals.js";
 import { signalCompleted } from "@program/targets/control/bodies";
-import type { Block } from "../../tree/block.js";
 import { method0, binary, reference, integer, type ExpressionId } from "../frame/expression.js";
 import type { NativeGroup } from "@program/targets/control/cleanup";
 import {
@@ -25,7 +24,7 @@ import { operatorOr, operatorEqual } from "../../tree/operator.js";
 import { enterCleanup } from "../cleanup/entries.js";
 import { eventAt } from "../frame/events.js";
 import type { Reading } from "../frame/source.js";
-import { arrive, follow, loopJump } from "../statements/exits.js";
+import { arrive, groupTransfer, loopJump } from "../statements/exits.js";
 import { movedOut, followed } from "../slots/moved.js";
 
 export function preserve(
@@ -154,37 +153,7 @@ export function finishWaiting(reading: Reading, frame: mut<Frame>, id: Statement
         }
         return;
     }
-    const selector = rowAt(frame.nativeRoutes, count - 1).selector;
-    const groups = reading.cleanup.nativeGroups(event);
-    let rest: Block | null = null;
-    for (let i = rowCount(groups); i > 0; i -= 1) {
-        const group = rowAt(groups, i - 1);
-        const edge: borrow<Outcome | null> = event.at(group.representative).completed;
-        if (edge !== null) {
-            frame.emission.handle(event, group, signalCompleted, disposition(edge));
-        }
-        frame.begin();
-        if (!event.resumesWaiting) {
-            follow(reading, frame, edge);
-        } else if (edge !== null && is<Path>(edge)) {
-            enterCleanup(reading, frame, edge.transfer, null);
-        }
-        const body = frame.end();
-        if (rest === null) {
-            rest = body;
-            continue;
-        }
-        const selected = inGroup(frame, event, group, selector);
-        frame.begin();
-        frame.statement(new If(selected, body, rest));
-        rest = frame.end();
-    }
-    if (rest !== null) {
-        for (let i: uint32 = 0; i < rest.count; i += 1) {
-            const part = frame.link.tree.statement(rest, i);
-            frame.statement(part);
-        }
-    }
+    groupTransfer(reading, frame, event, signalCompleted, null);
 }
 
 export function holdsResult(reading: Reading, frame: Frame, target: StatementRef): boolean {
