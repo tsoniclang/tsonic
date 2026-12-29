@@ -17,6 +17,12 @@ export function application(cwd, { restore = true } = {}) {
     }
 }
 
+// Use the build argument from the command only for projects that produced targets.
+export function sdkTargets(cwd) {
+    const file = join(cwd, "out/csharp/Tsonic.targets");
+    return existsSync(file) ? ["-p:CustomAfterMicrosoftCommonTargets=" + file] : [];
+}
+
 export function sdkProject(cwd) {
     writeFileSync(
         join(cwd, "Example.csproj"),

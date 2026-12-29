@@ -10,7 +10,7 @@ import { kindList } from "@types/domains/domains";
 import type { Layout } from "../layout/layout.js";
 import { Adapter, OutputSlot, Transport } from "../tree/binding.js";
 import { type Supplier } from "./names.js";
-import { metadata, transport } from "./arguments.js";
+import { errorInput, metadata, scalarLoan, transport } from "./arguments.js";
 
 // The selected reader row may omit a suffix of optional parameters.
 // Leave that suffix off the C# call so the SDK applies its actual defaults.
@@ -284,7 +284,9 @@ function inputsOf(
     const sig = row.signature;
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
         const input = program.input(program.at(sig.inputs, i));
-        let value = clrField(program, layout, input.type, input.content);
+        let value =
+            errorInput(program, layout, input.type, input.content) ??
+            clrField(program, layout, input.type, input.content);
         if (value === null || value.scalar.keyword === "global::Tsonic.Runtime.Foreign") {
             return false;
         }
@@ -421,7 +423,7 @@ export function assemblyAdapter(
     if (providerCall(program, row, link)) {
         return providerAdapter(program, layout, row, id, link);
     }
-    if (!sig.content.owned()) {
+    if (!sig.content.owned() && !scalarLoan(program, row)) {
         return null;
     }
     const actuals = row.application.actuals;

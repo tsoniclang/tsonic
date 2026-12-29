@@ -10,6 +10,9 @@ export function manifestText(project: CSharpProject, refs: References, program: 
     for (const file of project.files) {
         paths.push(quoted(file.path));
     }
+    if (!refs.sources.raw.usings.isEmpty()) {
+        paths.push(quoted("generated/RawUsings.cs"));
+    }
     for (const name of project.runtime) {
         paths.push(quoted("runtime/" + name));
     }
