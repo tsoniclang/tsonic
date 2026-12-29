@@ -4,6 +4,7 @@ import { test } from "node:test";
 import * as api from "@tsonic/host";
 
 const grammar = readFileSync(new URL("./grammar.tsonic.ts", import.meta.url), "utf8");
+const withOffset = value => grammar.replace("offset: count,", `offset: ${value},`);
 const problem = "type Problem = { flags: boolean, offset: uint32, reason: string };";
 const record = problem + `
 type Pair = { pattern: string, flags: string };
@@ -70,7 +71,7 @@ test("the setting is checked before use, absence only at the delimiter", () => {
     for (const factory of [
         grammar.replace("pattern: string", "pattern: owned<string>"),
         grammar.replace("literal(", "literal<T>("),
-        grammar.replace("offset: uint32", "offset: int32").replace("offset: n,", "offset: 0,"),
+        withOffset(0).replace("offset: uint32", "offset: int32"),
         grammar.replace("value: uint32", "value: uint32 | null"),
         grammar + "export function literal(n: int32): int32 { return n; }",
     ]) {
@@ -83,7 +84,7 @@ test("the setting is checked before use, absence only at the delimiter", () => {
 });
 
 test("a malformed offset belongs to the factory", () => {
-    const factory = grammar.replace("offset: n,", "offset: 1,");
+    const factory = withOffset(1);
     const { site } = check("export function run(): uint32 { return /😀/p; }", factory, "LINK07");
     assert.equal(site.module, "grammar.ts");
 });
