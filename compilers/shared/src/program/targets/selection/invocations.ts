@@ -214,7 +214,7 @@ export class Invocations {
                         this.unknown.replace(body, 1);
                     }
                 } else if (selected !== null && is<Call>(operation)) {
-                    this.call(program, rows, body, selected.call(body, id, operation));
+                    this.call(program, rows, body, selected.call(body, id, operation), scope);
                 } else {
                     this.operation(program, rows, body, operation);
                 }
@@ -453,7 +453,7 @@ export class Invocations {
 
     private operation(this: mut<Invocations>, program: Program, rows: Body, body: uint32, operation: Operation): void {
         if (is<Call>(operation)) {
-            this.call(program, rows, body, operation);
+            this.call(program, rows, body, operation, null);
         } else if (is<Background>(operation)) {
             this.starts.replace(body, 1);
         } else if (is<Await>(operation)) {
@@ -468,13 +468,27 @@ export class Invocations {
         }
     }
 
-    private call(this: mut<Invocations>, program: Program, rows: Body, body: uint32, call: Call): void {
+    private call(
+        this: mut<Invocations>,
+        program: Program,
+        rows: Body,
+        body: uint32,
+        call: Call,
+        scope: CallScope | null,
+    ): void {
         const target = call.target;
         if (is<Id<InstanceKey>>(target)) {
             this.graph.connect(target.position, body);
         } else if (is<Id<ExternalKey>>(target)) {
             this.graph.connect(this.nodes.external(target), body);
         } else if (is<ValueTarget>(target)) {
+            if (scope !== null && scope.callerDemand) {
+                const closure = scope.dispatch.directClosure(body, target);
+                if (closure !== null) {
+                    this.graph.connect(scope.bodies.closure(closure), body);
+                    return;
+                }
+            }
             this.value(valueType(program, rows, target.callee), body);
         } else if (is<SlotTarget>(target)) {
             const type = valueType(program, rows, rows.taken(rows.at(call.inputs, 0)));

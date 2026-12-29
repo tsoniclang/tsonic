@@ -8,7 +8,7 @@ import { type ImplicitlyCopyable, is, move, Error, type mut, type owned, type ui
 import type { Body } from "./body.js";
 import { wholeSlot } from "./fillers.js";
 import type { ClosureId, ClosureKey } from "../storage/key.js";
-import type { PlaceId } from "../storage/place.js";
+import type { Place, PlaceId } from "../storage/place.js";
 import type { Slot, SlotId } from "../storage/slot.js";
 import type { ConstantId } from "../storage/constant.js";
 import type { Block } from "../storage/block.js";
@@ -653,4 +653,17 @@ export class Verified {
         const slot = is<Id<Slot>>(place) ? place : wholeSlot(this.body.rows, place);
         return slot === null ? null : this.facts.ends.at(slot);
     }
+}
+
+export function slotOf(code: Verified, subject: Subject): SlotId | null {
+    if (is<Id<Slot>>(subject)) {
+        return subject;
+    }
+    if (is<Id<Place>>(subject)) {
+        const root = code.body.place(subject).root;
+        if (is<Id<Slot>>(root)) {
+            return root;
+        }
+    }
+    return null;
 }
