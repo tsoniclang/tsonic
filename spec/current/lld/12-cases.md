@@ -56,6 +56,7 @@ Run shared cases through the same adapter on each implemented target. Keep one e
 | `test/cases/evidence/reached.tsonic.ts` | the operations, exits, conversions, statements and value types of the invoked bodies | which alternatives are required |
 | `test/cases/evidence/check.mjs` | the exact set of called cases, comparison with the definitions and controls against false marks | executing the calls |
 | `test/cases/runner.mjs` | [all cases with a target](#all-cases-with-a-target) | what the target writes and how it runs |
+| `test/support/owners.mjs` | [generated owner fixtures](#what-the-shared-tests-may-read) in ordinary source. A second place reads the same value while its owner lives. The owner releases it last. A scoped guard lends a place for change. A container ends its items from last to first under [Resources](../RESOURCES.md#values-with-many-elements). A reference log owns the counters. | installed library classes, native bindings and target code |
 | `test/support/reference.mjs` | [all cases with a target](#all-cases-with-a-target) | save and compare emitted files for shared cases, generated programs and library clients without running them |
 | `test/cases/emitted.mjs` | the folder for the output of a case, and running calls with the functions of an output | who made the output |
 | `test/cases/uses.tsonic.ts` | [declarations used by a library client](#declarations-used-by-a-library-client) in its checked program | deciding which declarations the library promises |
