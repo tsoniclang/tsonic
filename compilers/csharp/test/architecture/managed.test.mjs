@@ -52,6 +52,7 @@ test("ordinary output rejects raw C# and library access even when the compiler a
         assert.throws(() => inspectManaged("M0.cs", input), /forbidden/, input);
     }
     inspectManaged("M0.cs", '// unsafe\n/* Marshal */ const string text = "NativeMemory";');
+    inspectManaged("M0.cs", "var value = new Fixed(1, 2);");
     inspectManaged("M0.cs", 'int @unsafe = 1; var x = @"Unsafe.As"; M0.@fixed(ref n);');
     inspectManaged("M0.cs", "ref int n = ref a[0]; n = checked(n+1);");
 });

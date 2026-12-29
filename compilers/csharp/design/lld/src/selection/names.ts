@@ -7,6 +7,7 @@ import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
 
 export class Supplier {
+    alternatives: Supplier[];
     fixed: TypeId[];
     tuple: string[];
     outputs: string[];
@@ -36,6 +37,7 @@ export class OutputNames {
     images: Map<uint32, string>;
     declarations: Map<string, string>;
     sourceStorage: Map<string, string>;
+    sourceFields: Map<string, string>;
     owners: Map<uint32, string>;
     suppliers: Supplier[];
     constructor() {

@@ -164,6 +164,10 @@ export class TypeNames {
         } else if (space + "." + name === full) {
             return name;
         }
+        return this.local(space, path);
+    }
+
+    local(space: string, path: string): string {
         const position = this.paths.get(path);
         if (position === null) {
             throw new Error("Missing referenced type " + path);
@@ -191,6 +195,9 @@ export class Spellings {
     }
     unmanaged(path: string): string {
         return this.index.unmanaged.get(this.space + "\u0000" + path) ?? "never";
+    }
+    local(path: string): string {
+        return this.index.local(this.space, path);
     }
     name(path: string): string {
         return this.index.name(this.space, path);

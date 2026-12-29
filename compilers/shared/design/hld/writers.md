@@ -47,6 +47,89 @@ interior cell. A writer can use a conditional promise only for a closed
 type and capability reached by this proof. The mere presence of the type
 or the promise is insufficient.
 
+## Reusing native inspection documents
+
+The [shared command](../../../../cli/command/design/21-command.md#5-what-a-target-gives)
+owns one per-user cache of successful native inspection documents.
+Apply the same rule to every reader, installation and package, including
+the standard libraries. A target determines what its tool reads and how
+to interpret its document. Shared owns the key, reuse decision, storage
+and publication. Both command hosts use the same implementation and
+format. The frontend performs no I/O. A reader that has no expensive
+document to reuse needs no cache entry.
+
+**Unit of reuse.** At the normal point of demand, resolve the selected
+module and package instance for the current request. Ask the reader for
+the inputs to one tool result. Reuse only that result. Bind it afresh
+under the current request, including qualification, version and format
+checks, input registration, diagnostics and original source sites.
+Never persist a Program id, a checked binding, a selection or a release
+decision. A hit cannot make an absent installation available, avoid a
+required tool or restore check, authorize an invocation, or start a tool
+for an unused module.
+
+**Identity.** Use a versioned, unambiguous encoding of the following
+inputs and a content digest. Preserve ordered lists. Sort sets and graph
+rows by their complete identities. Visit each resolved node once and
+record the directed edges, including cycles.
+
+- Include the target and ABI, host and target systems, actual tools and
+  builds, reader and document formats, effective arguments, features,
+  conditional settings, configuration and relevant environment.
+- Include the requested module, resolved package and module identities,
+  ordered search roots and every selected dependency through the standard
+  library. Identify each file by its logical role and exact contents.
+  Include paths when they affect the result. A version string, timestamp
+  or filename alone never establishes identity.
+- Resolve again on lookup and before publication. Account for absent
+  candidates that could change the choice. If `a` imports `b` and an
+  earlier root gains its own `b`, the old document for `a` is stale even
+  when neither original file changed. A complete conservative input set
+  is sufficient. If the reader cannot account for the inputs, do the
+  ordinary inspection without reading or publishing a reusable entry.
+
+| Reader | Inputs that must be accounted for |
+| --- | --- |
+| Mojo | The selected `mojo doc` input, package contents, imports and their resolution beside the source and through the actual include paths, toolchain and standard modules. The same operation serves a single file, an installed package and std. |
+| Rust | Inspect core and std under the actual toolchain, sysroot and target. For crates preserve the locked offline graph, package instances, features, Cargo configuration and native or generated inputs of [Rust part 6](../../../rust/design/lld/06-libraries.md). An unaccounted build script or procedural macro prevents reuse. |
+| C# | When reusing a metadata document, first validate the effective SDK project and restore state. Include the selected framework, assemblies and resolved reference closure. Keep missing and stale assembly diagnostics. |
+| JavaScript | Apply the same rule to any reusable reader document. Keep dependency resolution and source locations specific to this installation. |
+
+**Read and publication.** Keep the store private to the user, outside
+project inputs, generated output and published packages. A lookup checks
+the complete identity, schema, length and content digest and validates
+the document through the normal reader. A missing, partial, incompatible
+or corrupt entry is a miss. Do not replay cached paths or diagnostics
+from another invocation. Reuse across working folders requires identical
+effective inputs and a document independent of the old location.
+
+On a miss use the ordinary reader and its existing trust, execution and
+workspace limits. Rust probes and build products remain under
+`target/tsonic/read`. The shared store is the sole persistent reuse
+decision for the document. Do not maintain a second target index that
+can accept it independently. Cache no failure, incomplete output or
+answer with unreproducible diagnostics. Preserve the original tool failure
+once. If inputs change during inspection, discard that answer and resolve
+again before accepting it. Never fall back to a previous successful answer.
+
+Publish a complete validated entry atomically from private temporary
+storage on the same filesystem. Concurrent writers can produce the same
+answer. A reader sees a complete entry or a miss, including after a
+crash. An inaccessible optional store leaves the ordinary uncached path
+available. Failures of required inspection work still follow the normal
+diagnostic route.
+
+**Evidence.** Compare cold, warm and uncached checks and builds on both
+hosts. Count actual tool runs and compare selected declarations, registered
+inputs, findings with locations and output bytes. Include a fresh project
+using the same installation, two versions, an import cycle, a changed
+transitive file with preserved timestamps, a nearer import, removal,
+toolchain and std changes, changed flags, incomplete dependency knowledge,
+a failing tool, corrupt and interrupted writes and concurrent readers.
+An unchanged complete hit skips the expensive inspection. A changed
+dependency invalidates every affected document. An independent document
+remains reusable when its full key still matches.
+
 ## Delivery
 
 1. Supply the target, ABI, supported systems and native reader to the

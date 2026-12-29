@@ -19,6 +19,10 @@ export function errorInput(program: Program, layout: mut<Layout>, id: TypeId, ac
     design();
 }
 
+export function displayScalar(name: string): string {
+    design();
+}
+
 export function metadata(type: Type): string {
     design();
 }

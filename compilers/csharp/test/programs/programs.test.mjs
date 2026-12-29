@@ -1,4 +1,4 @@
-import { application, moduleSource } from "../support/project.mjs";
+import { application, moduleSource, sdkTargets } from "../support/project.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -57,7 +57,10 @@ export function main(): void {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const base = join(cwd, "out/csharp");
     assert.match(readFileSync(join(base, "generated/Types0.cs"), "utf8"), /internal int f0;\s+internal int f1;/);
-    execFileSync("dotnet", ["run", "--project", join(cwd, "Example.csproj")], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", join(cwd, "Example.csproj"), ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 30000,
+    });
 });
 
 test("checked arithmetic follows the handler and the finalizer can replace a result", () => {
@@ -87,7 +90,10 @@ export function main(): void {
     const output = JSON.parse(readFileSync(join(base, "manifest.json"), "utf8"));
     assert.equal(output.profile, "net11.0");
     assert.ok(output.files.includes("runtime/numbers/Number.cs"));
-    execFileSync("dotnet", ["run", "--project", join(cwd, "Example.csproj")], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", join(cwd, "Example.csproj"), ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 30000,
+    });
 });
 
 test("a constructor, a local loan and a move preserve native identity and contents", () => {
@@ -117,7 +123,10 @@ export function main(): void {
     const code = moduleSource(cwd);
     assert.match(code, /\.Take\(\)/);
     assert.match(code, /finally \{ .*\.End\(\)/);
-    execFileSync("dotnet", ["run", "--project", join(cwd, "Example.csproj")], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", join(cwd, "Example.csproj"), ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 30000,
+    });
 });
 
 test("a user hook receives the original storage on ordinary and exceptional exits", () => {
@@ -145,7 +154,10 @@ export function main(): void {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const base = join(cwd, "out/csharp");
-    execFileSync("dotnet", ["run", "--project", join(cwd, "Example.csproj")], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", join(cwd, "Example.csproj"), ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 30000,
+    });
 });
 
 test("zero in an optional integer remains distinct from absence", () => {
@@ -169,7 +181,10 @@ export function main(): void {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const base = join(cwd, "out/csharp");
     assert.match(readFileSync(join(base, "generated/Types0.cs"), "utf8"), /LayoutKind\.Explicit/);
-    execFileSync("dotnet", ["run", "--project", join(cwd, "Example.csproj")], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", join(cwd, "Example.csproj"), ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 30000,
+    });
 });
 
 test("list mutation and lending use the same storage", () => {
@@ -183,7 +198,7 @@ test("list mutation and lending use the same storage", () => {
     let values: int32[] = [7, 2];
     values.reserve(20);
     values.insert(1, 3);
-    values.exchange(0, 2);
+    values.swap(0, 2);
     const removed = values.remove(1);
     const tail = values.slice(1);
     while (removed !== 3 || values.len() !== 2 || values[0] !== 2 || tail[0] !== 7) {}
@@ -191,7 +206,7 @@ test("list mutation and lending use the same storage", () => {
 `,
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
 });
 
 test("a copied text keeps its prefix as another owner grows", () => {
@@ -201,16 +216,17 @@ test("a copied text keeps its prefix as another owner grows", () => {
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `export function main(): void {
+        `import { characterCount, byteCount, endsWith } from "common:text";
+export function main(): void {
     let value = "𐀀" + "β";
     const old = value;
     value += "tail";
-    while (value.characterCount !== 6 || old.byteCount !== 6 || !value.endsWith("tail") || old === value) {}
+    while (value.characterCount() !== 6 || old.byteCount() !== 6 || !value.endsWith("tail") || old === value) {}
 }
 `,
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
 });
 
 test("spread, pop, skipped elements and a short rest", () => {
@@ -230,7 +246,7 @@ test("spread, pop, skipped elements and a short rest", () => {
 `,
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
 });
 
 test("positions, scalar decoding and UTF-8 through optional values", () => {
@@ -240,25 +256,26 @@ test("positions, scalar decoding and UTF-8 through optional values", () => {
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `export function main(): void {
+        `import { trim, toBytes, fromBytes, find, offset16, offset8, at8, slice, end } from "common:text";
+export function main(): void {
     const source = " β𐀀 ".trim();
     const bytes = source.toBytes();
-    const roundtrip = string.fromBytes(bytes);
+    const roundtrip = fromBytes(bytes.slice(0));
     const at = source.find("𐀀");
-    while (roundtrip === null || roundtrip !== source || at === null || source.offset16(at) !== 1 || (at.code ?? 0) !== 65536) {}
+    while (roundtrip === null || roundtrip !== source || at === null || source.offset16(at) !== 1 || (at.code() ?? 0) !== 65536) {}
     const text = " a😀b ".trim();
     const b = text.at8(5);
     const end = text.at8(6);
-    if (b === null || end === null || text.offset8(b) !== 5 || text.offset16(b) !== 3 || end !== text.end) throw new Error("boundary");
+    if (b === null || end === null || text.offset8(b) !== 5 || text.offset16(b) !== 3 || end !== text.end()) throw new Error("boundary");
     if (text.offset8(end) !== 6 || text.slice(b) !== "b" || "".at8(0) === null || text.at8(7) !== null) throw new Error("end");
     if (text.at8(2) !== null || text.at8(3) !== null || text.at8(4) !== null || text.at8(4294967295) !== null) throw new Error("interior");
-    try { const foreign = text.offset8(source.end); } catch (e) { return; }
+    try { const foreign = text.offset8(source.end()); } catch (e) { return; }
     throw new Error("foreign offset accepted");
 }
 `,
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
 });
 
 test("text list range copies survive shrinking and moving the source", () => {
@@ -268,7 +285,8 @@ test("text list range copies survive shrinking and moving the source", () => {
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `export function main(): void {
+        `import { trim, split, join } from "common:text";
+export function main(): void {
     let parts = " x::😀:: ".trim().split("::");
     const joined = parts.join(",");
     const last = parts.pop();
@@ -279,7 +297,7 @@ test("text list range copies survive shrinking and moving the source", () => {
 `,
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
 });
 
 test("dynamic errors freeze a message that can be read twice", () => {
@@ -302,7 +320,7 @@ export function main(): void {
 `,
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
 });
 
 test("a weak upgrade holds the original payload and a guard releases its lock", () => {
@@ -334,7 +352,7 @@ export function main(): void {
 `,
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
 });
 
 test("map replacement transfers optional text owners through clear", () => {
@@ -358,7 +376,7 @@ export function main(): void {
 `,
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
 });
 
 test("named function values use the chosen implementation and pass inputs once", () => {
@@ -381,7 +399,7 @@ export function main(): void {
 `,
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
 });
 
 test("a local arrow borrows its variable and an escaping arrow keeps its own copy", () => {
@@ -407,7 +425,7 @@ export function main(): void {
 `,
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
 });
 
 test("one interface call site uses two concrete deliveries", () => {
@@ -437,7 +455,7 @@ export function main(): void {
 `,
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
 });
 
 test("constant projections preserve sparse changes and zero rows are independent", () => {
@@ -463,7 +481,7 @@ export function main(): void {
 `,
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
 });
 
 test("a checked read retains the original failure site and loads only once", () => {
@@ -473,14 +491,15 @@ test("a checked read retains the original failure site and loads only once", () 
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `function next(xs: int32[], i: uint32): int32 {
+        `import { byteCount } from "common:text";
+function next(xs: int32[], i: uint32): int32 {
     return xs[i] + 1;
 }
 export function main(): void {
     const xs: int32[] = [41];
     while (next(xs, 0) !== 42) {}
     try { next(xs, 1); while (true) {} }
-    catch (e) { while (e.message.byteCount === 0) {} }
+    catch (e) { while (e.message.byteCount() === 0) {} }
 }
 `,
     );
@@ -492,7 +511,7 @@ export function main(): void {
     assert.equal(body.match(/\.Element\(/g)?.length, 1);
     assert.ok(body.indexOf("Bounds.Below(") < body.indexOf(".Element("));
     assert.doesNotMatch(body, /\.At\(/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
 });
 
 test("lists retain record text and release shared handles once", () => {
@@ -518,7 +537,7 @@ export function main(): void {
 `,
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
 });
 
 test("read union loans retain the original member through widening and common fields", () => {
@@ -540,7 +559,7 @@ export function main(): void {
 `,
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
 });
 
 test("retained union conversions move a single active payload and map misses supply null", () => {
@@ -568,7 +587,7 @@ export function main(): void {
 `,
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
 });
 
 test("return storage survives a finalizer and a replacement return takes precedence", () => {
@@ -588,7 +607,7 @@ export function main(): void {
 `,
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
 });
 
 test("fixed scalar storage uses the inclusive byte limit and a zero marker", () => {
@@ -616,7 +635,7 @@ test("fixed scalar storage uses the inclusive byte limit and a zero marker", () 
     }
     assert.match(code, /ListBlock<int, PlainItems<int>>/);
     assert.doesNotMatch(code, /V1025<int>/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 60000 });
 });
 
 test("generated loops and cleanup build without warnings in a strict project", () => {
@@ -646,7 +665,10 @@ export function main(): void {
     for (const [, label] of code.matchAll(/\b(L\d+_\w+|finish\d+): ;/g)) {
         assert.ok(code.includes("goto " + label + ";"));
     }
-    execFileSync("dotnet", ["build", "Example.csproj", "-warnaserror", "-m:1"], { cwd, timeout: 85000 });
+    execFileSync("dotnet", ["build", "Example.csproj", "-warnaserror", "-m:1", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 85000,
+    });
     execFileSync("dotnet", ["bin/Debug/net11.0/Example.dll"], { cwd, timeout: 10000 });
 });
 
@@ -678,7 +700,7 @@ export function main(): void {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
     assert.match(moduleSource(cwd), /\.MoveNext\(out turn/);
     assert.match(moduleSource(cwd), /\.Step\(out turn/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 65000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 65000 });
 });
 
 test("right shifts distinguish signed and logical modes at the selected width", () => {
@@ -694,5 +716,5 @@ test("right shifts distinguish signed and logical modes at the selected width", 
 export function main(): void { shifts(-2); }`,
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
 });

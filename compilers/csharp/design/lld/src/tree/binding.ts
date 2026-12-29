@@ -75,6 +75,7 @@ export class Adapter {
     image: string;
     access: string;
     pointerOrigin: string;
+    retainedRange: boolean;
     exclusive: boolean;
     elementPolicy: string;
     packType: string;

@@ -125,6 +125,7 @@ export function plainRows(layout: Layout, types: Struct[], adapters: Adapter[]):
     let pending: uint32[] = [];
     for (const row of adapters) {
         if (
+            (row.access === "raw" && row.values.len() !== 0) ||
             row.operation === "Pin" ||
             row.operation === "CopyPrefix" ||
             row.operation === "Offset" ||
