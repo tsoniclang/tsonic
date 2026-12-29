@@ -2,9 +2,9 @@ import type { Selection } from "@program/targets/control/select";
 import { finishValue } from "./places.js";
 import { CallSignature } from "@core/storage/signature";
 import { Syntax } from "../../tree/expression.js";
-import { completeAt, enterCleanup } from "../cleanup/entries.js";
-import { EnterCleanup } from "@program/targets/control/cleanup";
-import { Path, type Event, type Outcome, type Departure } from "@program/targets/control/events";
+import { completeAt, enterCleanup, ContentCall } from "../cleanup/entries.js";
+import { EnterCleanup, Arrive } from "@program/targets/control/cleanup";
+import { Outcomes, Path, type Event, type Outcome, type Departure } from "@program/targets/control/events";
 import { Try, Assign, Declare, Evaluate, Raise } from "../../tree/statement.js";
 import { Reference } from "../../tree/expression.js";
 import { outcomesAt } from "../frame/events.js";
@@ -15,7 +15,7 @@ import { Id } from "@base/identity/id";
 import type { InstanceKey, ExternalKey, ClosureKey } from "@core/storage/key";
 import { MachineTarget } from "@core/operations/machine";
 import { DispatchSlot } from "@program/targets/control/bodies";
-import { rowAt, rowCount } from "@platform/list";
+import { rowAt, rowCount, type List } from "@platform/list";
 import { eventAt } from "../frame/events.js";
 import { mode } from "../frame/bindings.js";
 import { Invoke, Child } from "../../tree/expression.js";
@@ -42,7 +42,7 @@ export function invoke(
     const event = eventAt(source.body, call.invoke);
     if (is<MachineTarget>(target)) {
         const machine = emitMachine(frame, source, call, values, event);
-        const result = invocation.fails ? protectedCall(frame, source, event, machine, "") : machine;
+        const result = protectedCall(frame, source, event, machine, "");
         return finishValue(frame, source, call.invoke, result, "");
     }
     if (is<Submissions>(kernel)) {
@@ -125,7 +125,7 @@ export function invoke(
             reference = "in ";
         }
     }
-    const result = invocation.fails ? protectedCall(frame, source, event, value, reference) : value;
+    const result = protectedCall(frame, source, event, value, reference);
     return finishValue(frame, source, call.invoke, result, reference);
 }
 
@@ -133,7 +133,32 @@ function protectedCall(frame: mut<Frame>, source: Source, event: Event, call: ui
     if (!event.reachable) {
         return call;
     }
-    const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context, source.cleanup).failed;
+    const rows: borrow<Outcomes | List<Outcomes>> = event.outcomes;
+    if (!is<Outcomes>(rows)) {
+        let work = false;
+        for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+            const current = rowAt(rows, i);
+            const failed: borrow<Outcome | null> = current.failed;
+            if (
+                current.replacement !== null ||
+                (is<Path>(failed) &&
+                    is<EnterCleanup>(rowAt(source.cleanup.entries, failed.transfer.entry.position).failure))
+            ) {
+                work = true;
+                break;
+            }
+        }
+        if (!work) {
+            return call;
+        }
+    }
+    const choices = outcomesAt(event, frame.context, source.cleanup);
+    const contents = choices.replacement;
+    if (contents !== null && !is<Arrive>(source.cleanup.first(contents))) {
+        enterCleanup(frame, source, contents, new ContentCall(call));
+        return call;
+    }
+    const outcome: borrow<Outcome | null> = choices.failed;
     if (!is<Path>(outcome)) {
         return call;
     }

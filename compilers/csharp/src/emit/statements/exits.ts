@@ -1,7 +1,7 @@
 import type { ImplicitlyCopyable } from "@platform/core";
 import { distinct } from "../../tree/item.js";
 import { rowAt, rowCount, type List } from "@platform/list";
-import { type StatementRef, Acquire, Leave } from "@core/bodies/structure";
+import { type StatementRef, Install, Leave } from "@core/bodies/structure";
 import { Sequence, type StatementKind, type Protected } from "@core/bodies/statements";
 import {
     type Use,
@@ -72,7 +72,7 @@ export function leaving(
     frame.routine.enter(prefix);
     for (let i: uint32 = 0; i < rowCount(events); i += 1) {
         const event = rowAt(events, i);
-        if (event.reachable && is<Acquire>(event.phase)) {
+        if (event.reachable && is<Install>(event.phase)) {
             completeAt(frame, source, event.point);
         }
         if (event.reachable && is<Leave>(event.phase)) {

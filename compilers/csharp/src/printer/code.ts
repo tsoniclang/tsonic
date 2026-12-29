@@ -294,21 +294,7 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return machine(symbols, row, value, site, false);
     }
     if (is<View>(value)) {
-        const source = symbols.slots[value.source];
-        if (value.type.view) {
-            return `${symbols.support("Binding")}.Range(${value.armIndex}U, ${source})`;
-        }
-        if (!value.own) {
-            return `${symbols.support("Binding")}.Borrow(${value.armIndex}U, ${source})`;
-        }
-        const argument = value.type.storage() ? source + ".Take()" : source;
-        return binding(
-            symbols,
-            value.local,
-            value.armIndex,
-            `${symbols.spelling(typeName(value.type))}, S${value.concrete}`,
-            argument,
-        );
+        return viewBinding(symbols, value);
     }
     if (is<Environment>(value)) {
         return environment(symbols, row, value);
@@ -320,24 +306,7 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return runtimeExpression(symbols, row, value, value.method === "Concat" ? "" : site);
     }
     if (is<OptionalElement>(value)) {
-        const source = symbols.slots[value.source];
-        const index = value.index;
-        if ((symbols.lists.get(value.source) ?? "") === "list" && index === null) {
-            const item = `${symbols.support("ListOps")}.Pop(${source})`;
-            const arm =
-                value.tags.len() === 0
-                    ? tagged(value.type, value.armIndex, item)
-                    : convert(item, value.type, value.tags, false, symbols.patternLocal);
-            return `(${source}.Count > 0 ? ${arm} : default(${value.type.keyword}))`;
-        }
-        const at = index === null ? `${source}.Count() - 1U` : `${index}U`;
-        const name = index === null ? "RemoveKnown" : "TakeAt";
-        const item = `${source}.${name}(${at})`;
-        const present =
-            value.tags.len() === 0
-                ? tagged(value.type, value.armIndex, item)
-                : convert(item, value.type, value.tags, false, symbols.patternLocal);
-        return `(${source}.Count() > ${index ?? 0}U ? ${present} : default(${value.type.keyword}))`;
+        return optionalElement(symbols, value);
     }
     if (is<CollectionCall>(value)) {
         return collection(symbols, row, value, site);
@@ -692,4 +661,43 @@ function indexAccess(symbols: Symbols, member: Member, index: uint32, native: bo
     }
     const offset = slot ? `(int)${symbols.slots[index]}` : `${index}`;
     return native ? `[${offset}]` : `.Data[${offset}]`;
+}
+
+function viewBinding(symbols: Symbols, value: View): string {
+    const source = symbols.slots[value.source];
+    if (value.type.view) {
+        return `${symbols.support("Binding")}.Range(${value.armIndex}U, ${source})`;
+    }
+    if (!value.own) {
+        return `${symbols.support("Binding")}.Borrow(${value.armIndex}U, ${source})`;
+    }
+    const argument = value.type.storage() ? source + ".Take()" : source;
+    return binding(
+        symbols,
+        value.local,
+        value.armIndex,
+        `${symbols.spelling(typeName(value.type))}, S${value.concrete}`,
+        argument,
+    );
+}
+
+function optionalElement(symbols: Symbols, value: OptionalElement): string {
+    const source = symbols.slots[value.source];
+    const index = value.index;
+    if ((symbols.lists.get(value.source) ?? "") === "list" && index === null) {
+        const item = `${symbols.support("ListOps")}.Pop(${source})`;
+        const arm =
+            value.tags.len() === 0
+                ? tagged(value.type, value.armIndex, item)
+                : convert(item, value.type, value.tags, false, symbols.patternLocal);
+        return `(${source}.Count > 0 ? ${arm} : default(${value.type.keyword}))`;
+    }
+    const at = index === null ? `${source}.Count() - 1U` : `${index}U`;
+    const name = index === null ? "RemoveKnown" : "TakeAt";
+    const item = `${source}.${name}(${at})`;
+    const present =
+        value.tags.len() === 0
+            ? tagged(value.type, value.armIndex, item)
+            : convert(item, value.type, value.tags, false, symbols.patternLocal);
+    return `(${source}.Count() > ${index ?? 0}U ? ${present} : default(${value.type.keyword}))`;
 }

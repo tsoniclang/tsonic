@@ -1,21 +1,26 @@
-import { completeAt, enterCleanup } from "./entries.js";
+import { completeAt, enterCleanup, ContentCall } from "./entries.js";
 import type { InstallValue } from "@program/targets/control/cleanup";
 import type { Departure } from "@program/targets/control/events";
 import type { Work } from "@program/targets/control/cleanup";
 import { rowAt, rowCount } from "@platform/list";
 import { BindingRef } from "@core/bodies/structure";
-import { Guarded, Install } from "@program/targets/control/cleanup";
+import { Guarded, Install, EndRange } from "@program/targets/control/cleanup";
 import { applyChanges, writeEnd, flag } from "./ends.js";
 import { location } from "../expressions/places.js";
 import { mark } from "../frame/frame.js";
 import { constantOperand } from "../values/constant.js";
 import { Reference } from "../../tree/expression.js";
-import { Label, Goto, If, Assign, Try, Raise } from "../../tree/statement.js";
+import { Label, Goto, If, Assign, Try, Raise, Evaluate } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { StepRef, Action } from "@program/targets/control/cleanup";
 
-export function writeGeneral(frame: mut<Frame>, source: Source, start: StepRef, installation: uint32 | null): void {
+export function writeGeneral(
+    frame: mut<Frame>,
+    source: Source,
+    start: StepRef,
+    installation: uint32 | ContentCall | null,
+): void {
     const rows = rowAt(source.cleanup.generals, start.plan.position);
     let first = start;
     while (true) {
@@ -69,7 +74,7 @@ function jump(frame: mut<Frame>, pending: mut<uint32[]>, next: StepRef | null, b
     }
 }
 
-function action(frame: mut<Frame>, source: Source, row: Action, installation: uint32 | null): void {
+function action(frame: mut<Frame>, source: Source, row: Action, installation: uint32 | ContentCall | null): void {
     const origin = frame.line;
     const failure: borrow<Departure | null> = row.failure;
     const block = frame.routine.child();
@@ -77,7 +82,11 @@ function action(frame: mut<Frame>, source: Source, row: Action, installation: ui
     frame.line = mark(source.program, source.layout.sourceRoot, row.site);
     applyChanges(frame, source, row.before);
     const work: borrow<Work> = row.work;
-    if (is<Install>(work)) {
+    if (is<EndRange>(work) && is<ContentCall>(installation)) {
+        const operation = installation.expression;
+        frame.emit(new Evaluate(operation));
+        frame.performed = operation;
+    } else if (is<Install>(work)) {
         const entry = rowAt(source.cleanup.entries, work.entry.position);
         const target: borrow<InstallValue | null> = entry.install;
         if (target === null) {
@@ -85,7 +94,7 @@ function action(frame: mut<Frame>, source: Source, row: Action, installation: ui
         }
         const destination = location(frame, source, target.destination);
         const input = target.source;
-        if (installation !== null) {
+        if (is<uint32>(installation)) {
             frame.emit(new Assign(destination, installation, "="));
         } else if (input === null) {
             throw new Error("Missing computed replacement at installation");
@@ -109,7 +118,7 @@ function action(frame: mut<Frame>, source: Source, row: Action, installation: ui
     if (failure !== null) {
         const handler = frame.routine.child();
         frame.routine.enter(handler);
-        enterCleanup(frame, source, failure, installation);
+        enterCleanup(frame, source, failure, is<ContentCall>(installation) ? null : installation);
         if (frame.routine.blocks[handler].nodes.len() !== 0) {
             frame.emit(new Raise(null));
             frame.routine.leave();

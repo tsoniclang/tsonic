@@ -1,3 +1,4 @@
+import type { ImplicitlyCopyable } from "@platform/core";
 import { selectNative } from "../statements/exits.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { type Outcome, Path, Outcomes } from "@program/targets/control/events";
@@ -27,7 +28,7 @@ export function enterCleanup(
     frame: mut<Frame>,
     source: Source,
     start: Departure | EntryKey,
-    installation: uint32 | null,
+    installation: uint32 | ContentCall | null,
 ): void {
     if (is<Departure>(start)) {
         selectNative(frame, start);
@@ -143,5 +144,12 @@ export function completeAt(frame: mut<Frame>, source: Source, at: Point): void {
     const path = completedAt(frame, source, at);
     if (path !== null) {
         enterCleanup(frame, source, path, null);
+    }
+}
+
+export class ContentCall implements ImplicitlyCopyable {
+    readonly expression: uint32;
+    constructor(expression: uint32) {
+        this.expression = expression;
     }
 }

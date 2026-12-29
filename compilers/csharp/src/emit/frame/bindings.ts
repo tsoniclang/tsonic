@@ -10,6 +10,7 @@ import {
     Ordinary,
     SequenceBody,
     AsyncSequence,
+    Task,
     Host,
     type Invocation,
 } from "@program/targets/control/bodies";
@@ -167,7 +168,7 @@ export class Homes {
                 routine.variables[receiverSlot].localStorage = false;
             } else {
                 installInput(layout, routine, body.binding(receiver), receiverSlot);
-                if (routine.outcome !== null) {
+                if (is<SequenceBody | AsyncSequence>(form) || (is<Task>(form) && body.canSuspend)) {
                     routine.inputs.push(receiverSlot);
                 }
             }
@@ -229,7 +230,7 @@ export function reserveMember(layout: mut<Layout>, row: mut<Routine>): void {
     const type = row.variables[receiver].type;
     const key = memberKey(row, receiver);
     row.explicitReceiver =
-        row.outcome !== null ||
+        (row.inputs.len() !== 0 && row.inputs[0] === receiver) ||
         type.address ||
         layout.detached.contains(row.method) ||
         (row.constructs && type.separate && key === type.keyword + ".ctor()") ||
