@@ -470,3 +470,13 @@ Use [part 6B §2](06b-runtime-roles.md#2-explicit-addresses) for the exact opera
 | `let g = gate.lock(); await f()` | A live MustNotSuspend duty excludes the pause in shared verification. In an admitted scope preserve the ordinary end before a later wait. |
 | `for await (const x of stream) break;` | Close the pinned active child first. Resume the retained offer, cleanup and finalizer routes and deliver the last close failure. Dropping the future alone loses that outcome. |
 | `attr(cname("score"))` | Check signature, uniqueness and linkage in part 2. Isolate the fixed name on the export only. |
+
+### Preparing the shared case programs
+
+Use the shared frame and executor fixtures when checking the case roots, including inline projections.
+The native client drives the Rust runtime for the checked calls and compares the recorded outcomes.
+Bind a source declaration from the shared boundary or turn fixture by its package, module, operation
+and signature. Use its actual published id for the link. A generated id contains a source position and
+can change when an import moves. The provider for an overload must match its declared input.
+Use the same rules for constructors, class identity, members and the matching close operation.
+A different module declaring the same name does not acquire a fixture binding.
