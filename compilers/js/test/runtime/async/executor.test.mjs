@@ -36,6 +36,7 @@ const simple =
 const probe = `
     const owner = { enter(body) { body(this); }, release() {} };
     export function open() { return owner; }
+    export function invoke(body, executor) { body(new Uint8Array([5]), executor); }
     export function check(n, executor) { console.log(n, executor === owner); }`;
 
 async function execute(source) {
@@ -93,4 +94,17 @@ test("failure unwinds recursive fields, list elements and a capture on the calli
         }`;
     const order = [1, 2, 4, 3, 5, 6, 7, 8];
     assert.equal(await execute(program), order.map(id => id + " true\n").join(""));
+});
+
+test("a native callback keeps its caller when the adapter converts its byte input", async () => {
+    const program =
+        source +
+        `
+        attr(native({ executor: "caller", thread: "any", requires: "nothing", reenters: true, fails: true }), {
+            body: native({ keeps: false, calls: ["during"], accepts: "native" })
+        });
+        declare function invoke(body: owned<(items: owned<uint8[]>) => void>): void;
+        function called(items: owned<uint8[]>): void { check(4); }
+        export function main(): void { invoke(called); }`;
+    assert.equal(await execute(program), "4 true\n");
 });

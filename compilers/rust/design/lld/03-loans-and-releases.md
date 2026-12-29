@@ -246,6 +246,11 @@ location. Retain either the I/O cause or the restored kind and native
 code. Absence, a signed number and a name are distinct. The two-word
 failure holds the report and the per-throw offered flag as before.
 
+For `failure.host`, return a failure built by `Failure::from_host`. Use the checked loan form of the code union.
+Copy a number, retain a read of the name through the existing loan conversion and map absence to the unit variant.
+Retain the message and the place once each. A damaged installation uses the platform binding like any other
+nonreturning function. It has no private runtime role.
+
 ## 9. Deep structures
 
 Use a loop that takes the next owned link before the current allocation ends. For branching or heterogeneous recursion, represent pending work by a closed enum for the recursive group. Store owners by value and schedule child jobs in reverse execution order. A range job owns its unvisited remainder and advances before each end. Keep failure handling in the same loop. Carry forward the last end failure and visit all remaining jobs.

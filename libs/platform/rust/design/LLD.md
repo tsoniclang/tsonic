@@ -1080,7 +1080,7 @@ kernel has no remaining child to reap. A different pid, a zero
 blocking result or another error breaks the collection guarantee.
 The detached closure owns only the pid and cannot return a failure.
 Catch at the abandoned collection boundary and terminate with an
-explanation through failure.damaged in system/host. Use the same
+explanation through damaged in platform:diagnostics. Use the same
 boundary synchronously if the thread cannot start. Leave ordinary
 nonblocking errors, including ECHILD, visible to the live owner.
 

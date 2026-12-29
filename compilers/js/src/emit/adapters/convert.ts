@@ -530,6 +530,13 @@ function between(link: mut<Link>, types: Closed, way: Passage, value: Expression
         parameters.append(keys);
         inputs.append(reference(link.tree, keys));
     }
+    // Native callbacks pass the caller after all source arguments and any result key.
+    // A rest adapter belongs to a JavaScript library whose remaining arguments all go in the list.
+    if (!rest && types.layout.selection.needsExecutorValue(way.type)) {
+        const executor = link.tree.bindings.add(new Binding("executor"));
+        parameters.append(executor);
+        inputs.append(reference(link.tree, executor));
+    }
     const call = invoke(link.tree, value, inputs);
     const result = new Passage(part, given, way.taking);
     const body = way.taking ? guarded(link, types, result, call) : answered(link, types, result, call);

@@ -294,25 +294,21 @@ test("Rust archives require the exact root staged by the target and only the dec
     const runtime = join(source, "runtime");
     const input = mkdtempSync(join(work, "rust install "));
     mkdirSync(runtime);
-    mkdirSync(join(source, "build"));
     writeFileSync(join(source, "package.json"), JSON.stringify({ version }));
-    writeFileSync(join(source, "build/pattern-reader.mjs"), 'export const stagedRoot = text => text + "// staged";');
     const root = "pub mod text;\n";
     for (const folder of [runtime, input]) {
         writeFileSync(join(folder, "Cargo.toml"), `[package]\nname = "tsonic_runtime"\nversion = "${version}"\n`);
         writeFileSync(join(folder, "text.rs"), "pub struct Text;");
     }
     writeFileSync(join(runtime, "lib.rs"), root);
-    writeFileSync(join(input, "pattern_reader.rs"), "// generated");
-    const staged = root + "// staged";
     const check = () => runtimeSources("rust", source, input);
-    for (const text of [root, staged.replace("staged", "stAged"), staged + "\n// extra"]) {
+    for (const text of ["", root.replace("text", "Text"), root + "\n// extra"]) {
         writeFileSync(join(input, "lib.rs"), text);
         assert.throws(check, /lib\.rs/);
     }
-    writeFileSync(join(input, "lib.rs"), staged);
-    assert.deepEqual(check().sort(), ["Cargo.toml", "lib.rs", "pattern_reader.rs", "text.rs"]);
-    writeFileSync(join(input, "unexpected.rs"), "// undeclared");
+    writeFileSync(join(input, "lib.rs"), root);
+    assert.deepEqual(check().sort(), ["Cargo.toml", "lib.rs", "text.rs"]);
+    writeFileSync(join(input, "pattern_reader.rs"), "// undeclared");
     assert.throws(check, /Rust runtime files/);
 });
 
