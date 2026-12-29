@@ -1,11 +1,11 @@
 import type { TypeId } from "@types/rows/type-rows";
 import { CallSignature } from "@core/storage/signature";
-import { directArgument, nativePlace } from "../../layout/loans/forms.js";
+import { directArgument } from "../../layout/loans/forms.js";
 import { Deref, Impossible, Lend } from "@program/targets/control/events";
 import { declare } from "../frame/bindings.js";
-import { MachineTarget, Storage, ListAction, listInsert } from "@core/operations/machine";
+import { MachineTarget, Storage, ListAction, SliceAction, listInsert } from "@core/operations/machine";
 import { Id } from "@base/identity/id";
-import type { InstanceKey, ClosureKey, ExternalKey } from "@core/storage/key";
+import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import { kindTask, kindVoid } from "@types/domains/domains";
 import { TruthLiteral, keywordEmpty } from "../../tree/literal.js";
 import { SelectOnly } from "@program/targets/control/events";
@@ -138,8 +138,25 @@ export function transferUse(frame: mut<Frame>, source: Source, use: Use): Stored
 }
 
 function observedUse(frame: mut<Frame>, source: Source, use: Use, value: Stored, passLocation: boolean): Stored {
-    const observed = observe(frame, source, use, value, passLocation);
-    const saved = save(frame, source, use, observed);
+    const home = use.save;
+    const place: borrow<Location | null> = use.place;
+    let saved: Stored;
+    if (
+        home !== null &&
+        is<Lend>(use.access) &&
+        place !== null &&
+        is<BindingRef>(place.root) &&
+        home.position === place.root.position &&
+        rowCount(place.path) === 0 &&
+        source.body.binding(home).mode.owned()
+    ) {
+        // The location is the new owner itself. Establish it before the loan.
+        const stored = save(frame, source, use, value);
+        saved = observe(frame, source, use, stored, passLocation);
+    } else {
+        const observed = observe(frame, source, use, value, passLocation);
+        saved = save(frame, source, use, observed);
+    }
     if (quiet(frame, source, use.observe)) {
         return saved;
     }
@@ -161,10 +178,9 @@ export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, 
 }
 
 export function writeProjection(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Projection<Use>): Stored {
-    const base = writeUse(frame, source, node.base);
+    let value = writeValue(frame, source, node.base);
     const type = source.body.expression(node.base.expression).type;
     const part: borrow<Field | SharedField | ArmValue | Element<Use> | ThroughLoan> = node.part;
-    let value = load(frame, base);
     if (is<Field>(part)) {
         const address = fieldAddress(frame, source, type, part.position, value);
         value = content(frame.link.tree, address);
@@ -970,15 +986,13 @@ export function writeAs(frame: mut<Frame>, source: Source, use: Use, target: Typ
 function callInput(frame: mut<Frame>, source: Source, invocation: Invocation, use: Use, index: uint32): Stored {
     const target: borrow<Target> = invocation.target;
     if (is<MachineTarget>(target)) {
-        const direct = is<Storage>(target.operation) || (index === 0 && is<ListAction>(target.operation));
+        const direct = is<Storage>(target.operation) || (index === 0 && is<ListAction | SliceAction>(target.operation));
         return operand(frame, source, use, !direct);
     }
     const signature: borrow<CallSignature | TypeId> = invocation.signature;
-    let pass = true;
+    let pass = !(index === 0 && is<DispatchSlot>(target));
     if (use.mode.mutable() && is<Id<InstanceKey>>(target) && is<Host>(invocation.domain)) {
         pass = !directArgument(source.layout.shapes, source.layout.selection, target, index);
-    } else if (is<Id<ExternalKey>>(target)) {
-        pass = nativePlace(source.program, source.program.external(target).signature, index);
     }
     const input = operand(frame, source, use, pass);
     const type = is<CallSignature>(signature)

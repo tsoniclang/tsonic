@@ -37,7 +37,19 @@ export function readingSizes(number, project) {
     };
     const add = (name, nodes, span) => rows.push({ number, name, text: nodes.map(lines), span });
     const name = number === 4 ? "retire" : names[number];
-    const root = named(name);
+    let root;
+    if (number === 4) {
+        const matches = all.filter(
+            node =>
+                ts.isFunctionDeclaration(node) &&
+                /^retire(?:_\d+)?$/.test(node.name?.text) &&
+                node.parameters.length === 3,
+        );
+        assert.equal(matches.length, 1, "Expected one retire(broker, error, ending)");
+        root = matches[0];
+    } else {
+        root = named(name);
+    }
     if (number === 11) {
         const pending = named("pending");
         const file = all.find(ts.isClassDeclaration);

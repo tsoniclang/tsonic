@@ -97,7 +97,7 @@ export class ExternalSite implements ImplicitlyCopyable {
 
     constructor(program: Program, external: External) {
         const module: Module = program.module(external.module);
-        const loans = places(program, external, true);
+        const loans = places(program, external);
         const inputs = external.signature.inputs;
         this.id = external.rules.id;
         this.instance = module.packageInstance;
@@ -109,7 +109,7 @@ export class ExternalSite implements ImplicitlyCopyable {
         this.constructs = external.constructs();
         this.method = external.signature.receiver;
         this.plain = this.method && plain(program, program.input(program.at(inputs, 0)).type);
-        this.locations = places(program, external, false) !== 0;
+        this.locations = loans !== 0;
         this.arity = inputs.count + loans;
         const role = external.rules.effects.runtime;
         this.runtime = role === null ? null : role.key;

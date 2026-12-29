@@ -86,6 +86,8 @@ export async function checkReadings(api, observe = () => {}) {
     try {
         const installed = await installedBroker(api);
         rows.push(...readingSizes(4, installed));
+        const shutdown = await loadReading(4, installed);
+        await checks[4](shutdown);
     } catch (error) {
         failures.push(new Error("4 installed broker " + error.message, { cause: error }));
     }

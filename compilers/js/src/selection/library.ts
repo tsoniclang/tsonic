@@ -1,4 +1,3 @@
-import { nativePlace, takesPlace, returnsPlace } from "../layout/loans/forms.js";
 import { Host } from "@program/targets/control/bodies";
 import {
     type RuntimeRole,
@@ -259,13 +258,13 @@ export class SuppliedLinks {
     }
 }
 
-// Keep the location requirement for provider selection even when the
-// native signature passes the changing object as a single argument.
-export function places(program: Program, external: External, native: boolean): uint32 {
+// How many of the inputs and the result are places. Only a native file can have one.
+export function places(program: Program, external: External): uint32 {
     const signature = external.signature;
-    let result: uint32 = returnsPlace(program, signature) ? 1 : 0;
-    for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
-        if (native ? nativePlace(program, signature, i) : takesPlace(program, signature, i)) {
+    let result: uint32 = replaceable(program.types, signature.result, signature.content.local()) ? 1 : 0;
+    for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
+        const input = program.input(program.at(signature.inputs, position));
+        if (replaceable(program.types, input.type, input.content.local())) {
             result += 1;
         }
     }
@@ -489,7 +488,7 @@ function wanted(program: Program, external: External, link: FunctionLink): uint3
     const object = access.same(accessObject);
     // The output makes plain data itself, so its constructor has no first input.
     if (link.form.same(formMake)) {
-        return object && link.member === null && places(program, external, false) === 0 ? 0 : null;
+        return object && link.member === null && places(program, external) === 0 ? 0 : null;
     }
     if (object && (count === 0 || link.member !== null)) {
         return null;
@@ -497,7 +496,7 @@ function wanted(program: Program, external: External, link: FunctionLink): uint3
     if (link.form.native) {
         return 0;
     }
-    if (places(program, external, false) !== 0) {
+    if (places(program, external) !== 0) {
         return null;
     }
     const inputs = object ? count - 1 : count;

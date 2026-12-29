@@ -1,4 +1,3 @@
-import { nativePlace, takesPlace } from "../../layout/loans/forms.js";
 import { type RuntimeRole, roleTaskBackground, roleSimdLoad, roleSimdGather } from "@source/facts";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
@@ -68,8 +67,7 @@ function nativeWay(link: Link, type: TypeId, taking: boolean): Passage {
     return new Passage(link.links.functions.native.at(type), type, taking);
 }
 
-// The caller and adapter use the same native formal. Keep object identity
-// when the provider mutates the object directly.
+// A function of a native file. A place is a base and a key, and everything else is converted if its type says so.
 function passed(link: mut<Link>, types: Closed, id: ExternalId, row: FunctionLink): Routine {
     const external = types.program.external(id);
     const signature = external.signature;
@@ -80,13 +78,13 @@ function passed(link: mut<Link>, types: Closed, id: ExternalId, row: FunctionLin
     let placed = false;
     for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
         const input = types.program.input(types.program.at(signature.inputs, position));
-        const place = nativePlace(types.program, signature, position);
+        const place = replaceable(types.program.types, input.type, input.content.local());
         const value = parameter(link, parameters);
         if (position === 0) {
             placed = method && place;
         }
         // The object of a method is the one that the file made.
-        const own = takesPlace(types.program, signature, position) || (method && position === 0);
+        const own = place || (method && position === 0);
         const way = nativeWay(link, input.type, false);
         inputs.append(own ? value : converted(link, types, way, value));
         if (place) {
