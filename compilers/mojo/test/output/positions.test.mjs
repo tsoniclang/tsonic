@@ -1,3 +1,5 @@
+import { emitInstalled, generated, buildInstalled } from "../command/installed.mjs";
+import { limited } from "../support/build.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { turnSupport } from "../support/join.mjs";
@@ -5,7 +7,7 @@ import { projectsOf } from "../support/emission.mjs";
 import { runOutput } from "../support/output.mjs";
 
 for (const captures of [false, true]) {
-    test(`shared cells carry the origins of a stored callback into enclosing records (captures ${captures})`, () => {
+    test(`shared cells carry the origins of a stored callback into enclosing records (captures ${captures})`, async () => {
         const source = `import { Arc } from "common:arc";
 
 class Job {
@@ -30,12 +32,14 @@ export function main(): void {
     if (weak.upgrade() !== null) throw new Error("expired");
 }
 `;
-        const { files } = projectsOf({ source }).projects[0];
-        const code = files.map(f => f.text).join("\n");
+        const output = await emitInstalled("arc-callback", { "main.ts": source });
+        const code = generated(output) + generated(output, "tsonic_types");
         const check = captures ? assert.match : assert.doesNotMatch;
         check(code, /struct SharedCell_\d+\[origin_r:/);
         check(code, /struct SharedOwner_\d+\[origin_r:/);
-        assert.equal(runOutput(files, "arc-callback"), "");
+        const result = limited(await buildInstalled(output, ["-O3"]), []);
+        assert.equal(result.code, 0, result.errors);
+        assert.equal(result.out, "");
     });
 }
 
@@ -113,10 +117,10 @@ export async function main(): Task<void> {
     const code = files.map(f => f.text).join("\n");
     assert.match(code, /def choose_position\(.*\) raises Failure -> UInt32:/);
     assert.match(code, /def choose\(.*\) raises Failure -> Pointer\[Sample/);
-    assert.match(code, /var item: Keep\[UInt32\]/);
-    assert.match(code, /frame\.item\.fill\(choose_position\(/);
-    assert.match(code, /frame\.rows\.at\(\)\[Int\(frame\.item\.at\(\)\)\]\.value/);
-    assert.doesNotMatch(code, /Keep\[Pointer\[Sample/);
+    assert.match(code, /var item: Optional\[UInt32\]/);
+    assert.match(code, /frame\.item = Optional\(choose_position\(/);
+    assert.match(code, /frame\.rows\.at\(\)\[Int\(frame\.item\.value\(\)\)\]\.value/);
+    assert.doesNotMatch(code, /(?:Keep|Optional)\[Pointer\[Sample/);
     assert.equal(runOutput([...files, { path: "support.mojo", text: turnSupport }], "returned-place"), "");
 });
 
@@ -149,8 +153,8 @@ export async function main(): Task<void> {
     for (const name of ["relay", "forward", "pick"]) {
         assert.match(code, new RegExp(`def ${name}_position\\(.*\\) raises Failure -> UInt32:`));
     }
-    assert.match(code, /frame\.item\.fill\(relay_position\(/);
-    assert.doesNotMatch(code, /Keep\[Pointer\[Pair/);
+    assert.match(code, /frame\.item = Optional\(relay_position\(/);
+    assert.doesNotMatch(code, /(?:Keep|Optional)\[Pointer\[Pair/);
     assert.equal(runOutput([...files, { path: "support.mojo", text: turnSupport }], "forwarded-place"), "");
 });
 
@@ -269,29 +273,32 @@ export function main(): void {
     assert.equal(runOutput(files, "indirect-strings"), "");
 });
 
-test("UTF-8 positions accept the end and enforce byte boundaries and text ownership", () => {
+test("UTF-8 positions accept the end and enforce byte boundaries and text ownership", async () => {
     const source = `
+import { at8, offset8, offset16, slice, start, end as finish } from "common:text";
 function check(s: string, equal: string, different: string): void {
-    const b = s.at8(5);
-    const end = s.at8(6);
+    const b = at8(s, 5);
+    const end = at8(s, 6);
     if (b === null || end === null) throw new Error("boundaries");
-    if (s.offset8(b) !== 5 || s.offset16(b) !== 3 || s.slice(b) !== "b") throw new Error("b");
-    if (s.offset8(end) !== 6 || end !== s.end || equal.offset8(b) !== 5) throw new Error("end");
-    const first = s.at8(0);
-    if (first === null || first !== s.start || s.at8(1) === null) throw new Error("start");
-    if (s.at8(2) !== null || s.at8(3) !== null || s.at8(4) !== null) throw new Error("continuation");
-    if (s.at8(7) !== null || s.at8(4294967295) !== null) throw new Error("outside");
-    try { const value = different.offset8(end); }
+    if (offset8(s, b) !== 5 || offset16(s, b) !== 3 || slice(s, b) !== "b") throw new Error("b");
+    if (offset8(s, end) !== 6 || end.compare(finish(s)) !== 0 || offset8(equal, b) !== 5) throw new Error("end");
+    const first = at8(s, 0);
+    if (first === null || first.compare(start(s)) !== 0 || at8(s, 1) === null) throw new Error("start");
+    if (at8(s, 2) !== null || at8(s, 3) !== null || at8(s, 4) !== null) throw new Error("continuation");
+    if (at8(s, 7) !== null || at8(s, 4294967295) !== null) throw new Error("outside");
+    try { const value = offset8(different, end); }
     catch (e) { return; }
     throw new Error("foreign");
 }
 export function main(): void { check("a😀b", "a😀" + "b", "a😀c"); }
 `;
-    const { files } = projectsOf({ source }).projects[0];
-    const entry = files.find(f => f.path.endsWith("/entry.mojo")).text;
-    assert.match(entry, /\.is_codepoint_boundary\(/);
+    const app = await emitInstalled("byte-positions", { "main.ts": source });
+    const entry = generated(app);
+    assert.match(entry, /at8\(/);
     assert.doesNotMatch(entry, /textbytes\(/);
-    assert.equal(runOutput(files, "byte-positions"), "");
+    const result = limited(await buildInstalled(app, ["-O3"]), []);
+    assert.equal(result.code, 0, result.errors);
+    assert.equal(result.out, "");
 });
 
 test("closed function choices keep only their number through a record", () => {

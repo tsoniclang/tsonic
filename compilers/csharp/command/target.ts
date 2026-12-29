@@ -126,6 +126,9 @@ export class CSharp implements Target {
         const digest = rawDigest(project);
         const extra: borrow<string[]> = this.references.sources.extra;
         const raw: borrow<RawSources> = this.references.sources.raw;
+        if (!raw.usings.isEmpty()) {
+            output.text("generated/RawUsings.cs", raw.usings);
+        }
         const targets =
             raw.files.len() !== 0 || extra.len() !== 0 || options.names.images.len() !== 0 || digest !== null;
         if (targets) {

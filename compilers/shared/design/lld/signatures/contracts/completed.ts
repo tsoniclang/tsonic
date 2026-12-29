@@ -5,7 +5,7 @@
 
 import type { OperatorBound } from "../../types/formation/bounds.js";
 import type { NumericOperator } from "../../syntax/tokens/operators.js";
-import type { OperatorEvidence } from "./contracts.js";
+import type { OperatorUse, OperatorEvidence } from "./contracts.js";
 import { design } from "../../design.js";
 import { ScalarCalls } from "./scalar-calls.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -344,23 +344,34 @@ export class Headers {
         design();
     }
 
-    operatorFor(left: TypeId, operator: NumericOperator, right: TypeId): OperatorBound | null {
+    operatorClaim(index: uint32): OperatorBound | null {
         design();
     }
 
-    operator(
+    operatorMatches(
         this: mut<Headers>,
         bindings: Bindings,
-        operator: NumericOperator,
-        left: TypeId,
-        right: TypeId,
-        site: Span,
+        use: OperatorUse,
         reports: mut<Reports>,
-    ): OperatorEvidence | null {
+    ): List<OperatorEvidence> {
         design();
     }
 
-    missing(this: mut<Headers>, bindings: Bindings, filled: Filled, site: Span, reports: mut<Reports>): NodeId | null {
+    applyBound(
+        this: mut<Headers>,
+        bound: OperatorBound,
+        filled: Filled,
+        site: Span,
+        reports: mut<Reports>,
+    ): OperatorBound | null {
+        design();
+    }
+
+    missingInterface(this: mut<Headers>, filled: Filled, site: Span, reports: mut<Reports>): NodeId | null {
+        design();
+    }
+
+    operatorFor(left: TypeId, operator: NumericOperator, right: TypeId): OperatorBound | null {
         design();
     }
 

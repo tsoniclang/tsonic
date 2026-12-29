@@ -15,6 +15,10 @@ import { Check } from "./public/check.js";
 import { type EntryRow, type ModuleRow } from "./public/program.js";
 import { Wanted } from "./public/wanted.js";
 
+import { InspectionView, type FileRow, type TokenRow, type NodeRow } from "./public/inspect.js";
+import { type NameRow, type DeclarationRow } from "./public/references.js";
+import { type ContextRow, type TypeInfoRow } from "./public/meanings.js";
+
 export type { NativeSlots };
 
 export function createProject(application: boolean): SourceProject {
@@ -322,5 +326,53 @@ export function programModules(program: Program): List<ModuleRow> {
     design();
 }
 export function programEntries(program: Program): List<EntryRow> {
+    design();
+}
+
+export function createInspectionProject(application: boolean): SourceProject {
+    design();
+}
+
+export function parseFile(path: string, bytes: owned<InputBytes>): InspectionView {
+    design();
+}
+
+export function inspectProject(project: mut<SourceProject>): InspectionView {
+    design();
+}
+
+export function inspectionFiles(view: InspectionView): List<FileRow> {
+    design();
+}
+
+export function inspectionText(view: InspectionView, file: uint32): string | null {
+    design();
+}
+
+export function inspectionTokens(view: InspectionView, file: uint32): List<TokenRow> | null {
+    design();
+}
+
+export function inspectionNode(view: InspectionView, node: uint32): NodeRow | null {
+    design();
+}
+
+export function inspectionNames(view: InspectionView): List<NameRow> | null {
+    design();
+}
+
+export function inspectionDeclarations(view: InspectionView): List<DeclarationRow> | null {
+    design();
+}
+
+export function inspectionContexts(view: InspectionView, node: uint32): List<ContextRow> | null {
+    design();
+}
+
+export function inspectionType(view: InspectionView, type: uint32): TypeInfoRow | null {
+    design();
+}
+
+export function inspectionMessage(code: string): string {
     design();
 }

@@ -37,7 +37,10 @@ function code(line, state) {
 }
 
 // A rule explains which representation is required. Only the boundary check below admits a use.
-function required(path, word) {
+function required(path, word, owner) {
+    if (word === "unsafe_write_move_from") {
+        return path === "storage/slots.mojo" && (owner === "transferslots" || owner === "slideslots") ? 15 : null;
+    }
     if (word === "bitcast") {
         return 18;
     }
@@ -126,11 +129,16 @@ export function inventory(path, source, shipped = false) {
         state = { quote: "" };
     const lines = source.split(/\r?\n/);
     const acknowledged = acknowledgedLine(path, lines, shipped);
+    let owner;
     for (const [i, line] of lines.entries()) {
-        for (const match of code(line, state).matchAll(marker)) {
+        const sourceLine = code(line, state);
+        if (/^\S/.test(sourceLine)) {
+            owner = /^def (\w+)/.exec(sourceLine)?.[1];
+        }
+        for (const match of sourceLine.matchAll(marker)) {
             const word = match[0];
             const index = i === acknowledged && word === "unsafe_get";
-            const row = index ? 22 : required(path, word);
+            const row = index ? 22 : required(path, word, owner);
             // Numeric bitcast checks the width at specialization.
             const status = index ? "boundary" : word === "bitcast" ? "checked" : "blocked";
             found.push({ path, line: i + 1, column: match.index + 1, word, row, status });

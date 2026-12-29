@@ -1,5 +1,5 @@
 // The files that a target makes. Nothing is written here.
-import { Refusal, SourceSite } from "@program/targets/refusal";
+import { Refusal, SourceSite } from "@program/rows/program";
 import { Archives } from "../package/archives";
 import { cleaned, joined, staysInside } from "../settings/paths";
 

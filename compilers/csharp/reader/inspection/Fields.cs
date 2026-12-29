@@ -73,12 +73,24 @@ internal sealed class Fields(SemanticModel model, int position)
         program = program.WithOptions(program.Options.WithDeterministic(true));
         CSharpCompilation isolated = null;
         string rawImage = "";
+        string usings = "";
         if (raw.Count != 0)
         {
-            var stamp = System.Text.Encoding.UTF8.GetBytes(string.Join("\n", raw.Values));
-            var name = "Tsonic.Raw." + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(stamp));
             isolated = program.RemoveSyntaxTrees(trees.Where(t => !raw.ContainsKey(t)))
-                .WithAssemblyName(name).WithOptions(program.Options.WithAllowUnsafe(true));
+                .WithOptions(program.Options.WithAllowUnsafe(true));
+            // The ordinary project still checks every SDK using. A directive that
+            // needs an application type cannot be part of its own prerequisite.
+            var model = isolated.GetSemanticModel(app.Usings);
+            usings = string.Join("\n", app.Usings.GetCompilationUnitRoot().Usings
+                .Where(u => model.GetSymbolInfo(u.NamespaceOrType).Symbol is INamespaceOrTypeSymbol and not IErrorTypeSymbol)
+                .Select(u => u.ToString()));
+            var hashes = raw.Values.ToList();
+            if (usings.Length != 0)
+                hashes.Add(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(usings))));
+            var stamp = System.Text.Encoding.UTF8.GetBytes(string.Join("\n", hashes));
+            var name = "Tsonic.Raw." + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(stamp));
+            var directives = CSharpSyntaxTree.ParseText(usings, (CSharpParseOptions)app.Usings.Options, app.Usings.FilePath);
+            isolated = isolated.ReplaceSyntaxTree(app.Usings, directives).WithAssemblyName(name);
             rawImage = Image(isolated, true);
             if (rawImage == null) return;
             program = program.RemoveSyntaxTrees(raw.Keys).AddReferences(isolated.ToMetadataReference());
@@ -87,6 +99,7 @@ internal sealed class Fields(SemanticModel model, int position)
         if (image == null) return;
         Console.WriteLine(image);
         Console.WriteLine(rawImage);
+        Console.WriteLine(JsonSerializer.Serialize(new { usings }));
         foreach (var tree in trees)
         {
             var selected = raw.TryGetValue(tree, out var digest) ? isolated : program;
@@ -134,6 +147,7 @@ internal sealed class Fields(SemanticModel model, int position)
         readonly List<SyntaxTree> trees = new();
         public readonly string Path;
         public readonly string[] Files;
+        public readonly SyntaxTree Usings;
         readonly string[] dependencies;
         readonly bool transitive;
         readonly HashSet<MetadataReference> closure = new();
@@ -163,7 +177,7 @@ internal sealed class Fields(SemanticModel model, int position)
             var imports = items.GetProperty("Using").EnumerateArray()
                 .OrderBy(row => IsStatic(row)).ThenBy(row => Value(row, "Alias")).ThenBy(row => Value(row, "Identity"))
                 .Select(Import).Distinct();
-            Add(string.Join("\n", imports), "GlobalUsings.g.cs");
+            Usings = Add(string.Join("\n", imports), "GlobalUsings.g.cs");
         }
 
         static string Value(JsonElement row, string key) =>

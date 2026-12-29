@@ -8,7 +8,7 @@ import { optionalPayload } from "@program/types/type-contents";
 import { armTag } from "../layout/union.js";
 import { Name, constructed, close, clrField } from "./signature.js";
 import { callback as delegate } from "./delegate.js";
-import { metadata, transport } from "./arguments.js";
+import { errorInput, metadata, transport } from "./arguments.js";
 import { resultType } from "../layout/loan.js";
 import { clrHandle, platformOwner, storedHandle } from "../layout/class.js";
 import type { Layout } from "../layout/layout.js";
@@ -25,7 +25,7 @@ export function providerCall(program: Program, row: External, link: Supplier): b
     const owner = row.application.owner;
     if (
         row.rules.effects.needsExecutor ||
-        platformOwner(program, row.signature.result) ||
+        platformOwner(program, optionalPayload(program, row.signature.result) ?? row.signature.result) ||
         (row.signature.content.read() && clrHandle(program, row.signature.result))
     ) {
         return true;
@@ -180,6 +180,12 @@ function parameter(
         return action(program, layout, row, i, adapter);
     }
     const isReceiver = i === 0 && row.signature.receiver;
+    const error = isReceiver ? null : errorInput(program, layout, id, input.content);
+    if (error !== null) {
+        const token = error.native;
+        adapter.inputs.push(error);
+        return token;
+    }
     if (clrHandle(program, id)) {
         const handle = clrField(program, layout, id, input.content);
         if (handle === null || input.content.mutable()) {
@@ -247,11 +253,10 @@ function resultOf(program: Program, layout: mut<Layout>, row: External): Transpo
     if (type === null) {
         return null;
     }
-    const scalar = transport(program, id);
-    if (scalar !== null && (scalar.scalar || scalar.keyword === "void")) {
-        return new Transport(type, type, 0, metadata(scalar));
-    }
     const part = optionalPayload(program, id) ?? id;
+    if (transport(program, part) !== null) {
+        return clrField(program, layout, id, sig.content);
+    }
     const owner = instanceName(program, layout, row, part);
     const value = layout.select(program, part);
     if (owner === null || value === null) {

@@ -225,6 +225,27 @@ test("emission takes three arguments and a native caller receives only call inpu
     assert.match(result.wrong[0], /call 2 f/);
 });
 
+test("the refused start has a separate JavaScript result and neither result reaches the caller", async () => {
+    const name = "concurrency/async/background:refused-release";
+    const content = cases.get(name);
+    const engine = using(host, () => ({}));
+    const native = [{ throws: "release failed" }, { gives: [1, 2] }];
+    const js = [{ throws: "start refused" }, { gives: [1] }];
+    async function compare(target, actual) {
+        const runAll = ([row]) => {
+            assert.deepEqual(row.calls, [{ call: "run" }, { call: "events" }]);
+            return [actual];
+        };
+        const result = await runCalls(engine, [{ name, content }], { target, runAll });
+        assert.equal(result.ran, 1);
+        return result.wrong;
+    }
+    assert.deepEqual(await compare("js", js), []);
+    assert.deepEqual(await compare("rust", native), []);
+    assert.equal((await compare("js", native)).length, 2);
+    assert.equal((await compare("rust", js)).length, 2);
+});
+
 test("the common caller constructs the empty list of a program class", async () => {
     const sample = cases.get("arrays/element-lifetimes:cleared-only-use");
     assert.ok(sample.calls.length && sample.calls.every(row => row.with === undefined));

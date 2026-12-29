@@ -221,25 +221,32 @@ async function change<T>(link: owned<Arc<Link<T>>>, sending: boolean): Task<void
     const { port, ticket, task } = open();
     const notice: Notice = { port: move(port), ticket };
     let id: uint64 = 0;
+    let ready: Notice | null = null;
     {
         let g = link.value.state.lock();
         if (!g.value.blocked(sending)) {
-            return;
-        }
-        if (sending) {
+            ready = move(notice);
+        } else if (sending) {
             id = g.value.writers.add(move(notice));
         } else {
             id = g.value.readers.add(move(notice));
         }
     }
+    // The recheck can make the wait unnecessary after open created its task.
+    // Post only after unlocking. Registration ids start at one.
+    if (ready !== null) {
+        ready.port.post(ready.ticket);
+    }
     try {
         await move(task);
     } finally {
-        let g = link.value.state.lock();
-        if (sending) {
-            g.value.writers.remove(id);
-        } else {
-            g.value.readers.remove(id);
+        if (id !== 0) {
+            let g = link.value.state.lock();
+            if (sending) {
+                g.value.writers.remove(id);
+            } else {
+                g.value.readers.remove(id);
+            }
         }
     }
 }

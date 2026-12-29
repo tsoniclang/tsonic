@@ -1,29 +1,94 @@
 import type { Diagnostics } from "../diagnostics/diagnostics.js";
 import { type InputCause, InputIssue, ItemLabel } from "../diagnostics/input.js";
 import type { LimitIssue } from "../diagnostics/refusal.js";
-import type { Reports } from "../diagnostics/reports.js";
+import { Counter } from "../diagnostics/counter.js";
+import { Problems } from "../diagnostics/admission.js";
+import { budgetWork } from "../diagnostics/dimensions.js";
+import { Reports } from "../diagnostics/reports.js";
 import { Closure } from "../names/bindings/closure.js";
-import { bindProject } from "../names/resolution/scopes.js";
-import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
-import { compile } from "../program/assembly/compile.js";
+import { bindProject, type Bindings } from "../names/resolution/scopes.js";
+import { appendRow, createList } from "../platform/list.js";
+import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { compile, Evidence } from "../program/assembly/compile.js";
 import { Roots } from "../program/applications/entries.js";
 import type { Program } from "../program/rows/program.js";
 import { Syntax } from "../syntax/tree/tree.js";
 import type { Collection } from "./collection.js";
 import { placeItems } from "./descriptions.js";
-import type { Admitted } from "./input.js";
+import type { ParsedFile } from "../syntax/events/file.js";
+import { parseModule } from "../syntax/declarations/declarations.js";
+import { Admitted, admitLimits } from "./input.js";
 import type { ProjectInput } from "./input-data.js";
 import { Places } from "./places.js";
 import type { Progress, SourceProject } from "./project.js";
 
+export class Inspection {
+    parsed: Syntax | null;
+    bound: Bindings | null;
+    evidence: Evidence;
+
+    constructor() {
+        this.parsed = null;
+        this.bound = null;
+        this.evidence = new Evidence();
+    }
+
+    syntax(): borrow<Syntax | null, this> {
+        const bound: borrow<Bindings | null> = this.bound;
+        return bound === null ? this.parsed : bound.syntax();
+    }
+}
+
+// Admission, decoding and syntax are identical to a project check. No import
+// request or binding belongs to a client asking about a single text.
+export function readFileSyntax(project: mut<SourceProject>, inspection: mut<Inspection>): Outcome | null {
+    let problems = new Problems();
+    const limits = admitLimits(project.input, problems);
+    if (limits === null) {
+        return move(problems).issue();
+    }
+    let reports = new Reports(limits, new Counter(budgetWork, limits.analysis.work));
+    reports.inspecting = true;
+    let admitted = new Admitted();
+    if (!admitted.admit(project.input, true, problems, reports)) {
+        if (problems.stopped()) {
+            return move(problems).issue();
+        }
+        return move(reports).limit(admitted.catalog);
+    }
+    reports.continueBytes(move(problems).takeBytes());
+    const root = admitted.roots.at(0);
+    const parsed = parseModule(admitted.catalog.take(root), reports);
+    if (parsed === null) {
+        return move(reports).limit(admitted.catalog);
+    }
+    let files = createList<ParsedFile>();
+    appendRow(files, move(parsed));
+    const syntax = new Syntax(move(files), admitted.take());
+    if (reports.hasErrors()) {
+        const errors = reports.rejection(new Places(syntax, project.input));
+        inspection.parsed = move(syntax);
+        return move(errors);
+    }
+    inspection.parsed = move(syntax);
+    return null;
+}
+
 export type Outcome = Program | InputIssue | Diagnostics | LimitIssue;
 
 export function checkProject(project: mut<SourceProject>): Outcome {
-    const progress = project.finish();
-    return progress === null ? InputIssue.late("project", null) : checkProgress(move(progress), project.input);
+    let unused = new Inspection();
+    return inspectSource(project, unused);
 }
 
-function checkProgress(progress: owned<Progress>, input: ProjectInput): Outcome {
+export function inspectSource(project: mut<SourceProject>, inspection: mut<Inspection>): Outcome {
+    const progress = project.finish();
+    return progress === null
+        ? InputIssue.late("project", null)
+        : checkProgress(move(progress), project.input, inspection);
+}
+
+function checkProgress(progress: owned<Progress>, input: ProjectInput, inspection: mut<Inspection>): Outcome {
     const problems = move(progress.problems);
     progress.problems = null;
     let reports = move(progress.reports);
@@ -35,7 +100,7 @@ function checkProgress(progress: owned<Progress>, input: ProjectInput): Outcome 
         return move(problems).issue();
     }
     reports.continueBytes(move(problems).takeBytes());
-    return checkCollected(progress.collection, input, move(reports));
+    return checkCollected(progress.collection, input, move(reports), inspection);
 }
 
 // Only the first refusal needs the source offsets and the text that explains it.
@@ -75,7 +140,12 @@ function fault(admitted: Admitted, syntax: Syntax, reports: Reports, input: Proj
     return null;
 }
 
-function checkCollected(collection: mut<Collection>, input: ProjectInput, reports: owned<Reports>): Outcome {
+function checkCollected(
+    collection: mut<Collection>,
+    input: ProjectInput,
+    reports: owned<Reports>,
+    inspection: mut<Inspection>,
+): Outcome {
     if (reports.stopped()) {
         return move(reports).limit(collection.admitted.catalog);
     }
@@ -93,10 +163,16 @@ function checkCollected(collection: mut<Collection>, input: ProjectInput, report
     }
     const early = fault(collection.admitted, syntax, reports, input);
     if (early !== null) {
+        if (reports.inspecting) {
+            inspection.parsed = move(syntax);
+        }
         return move(early);
     }
     const misplaced = placeItems(input, syntax);
     if (misplaced !== null) {
+        if (reports.inspecting) {
+            inspection.parsed = move(syntax);
+        }
         return move(misplaced);
     }
     let bindings = bindProject(move(syntax), closure, reports);
@@ -106,12 +182,34 @@ function checkCollected(collection: mut<Collection>, input: ProjectInput, report
     if (is<Syntax>(bindings)) {
         const issue = fault(collection.admitted, bindings, reports, input);
         if (issue !== null) {
+            if (reports.inspecting) {
+                inspection.parsed = move(bindings);
+            }
             return move(issue);
         }
-        return reports.rejection(new Places(bindings, input));
+        const errors = reports.rejection(new Places(bindings, input));
+        if (reports.inspecting) {
+            inspection.parsed = move(bindings);
+        }
+        return move(errors);
     }
     const roots = new Roots(input.application, closure.roots, input.drivers, collection.admitted.wrappers);
-    const program = compile(bindings, roots, reports);
+    const program = compile(bindings, roots, reports, inspection.evidence);
+    const keep = reports.inspecting;
+    const outcome = result(bindings, collection, input, move(program), move(reports));
+    if (keep) {
+        inspection.bound = move(bindings);
+    }
+    return move(outcome);
+}
+
+function result(
+    bindings: Bindings,
+    collection: Collection,
+    input: ProjectInput,
+    program: owned<Program | null>,
+    reports: owned<Reports>,
+): Outcome {
     if (reports.stopped()) {
         return move(reports).limit(collection.admitted.catalog);
     }

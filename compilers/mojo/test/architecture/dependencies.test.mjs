@@ -161,7 +161,7 @@ async function installed(root, seen, add) {
     }
 }
 
-function imports(source, area, add) {
+function imports(source, area, add, linked = []) {
     const statement = /^\s*(?:from\s+([\w.]+)\s+import\s+.+|import\s+([^#\n]+))/gm;
     for (const [, from, modules] of source.matchAll(statement)) {
         for (const module of from ? [from] : modules.split(",")) {
@@ -173,7 +173,8 @@ function imports(source, area, add) {
             add(
                 area,
                 name,
-                ["std", "tsonic_runtime", "tsonic_program", "tsonic_frames", "tsonic_types"].includes(root),
+                linked.includes(name) ||
+                    ["std", "tsonic_runtime", "tsonic_program", "tsonic_frames", "tsonic_types"].includes(root),
             );
         }
     }
@@ -296,7 +297,8 @@ test("a generated project depends only on our modules and standard modules", con
     for (const project of projectsOf({ source, library: true }).projects) {
         for (const file of project.files) {
             if (file.path.endsWith(".mojo")) {
-                imports(file.text, "output", rows.add);
+                // The case driver links precisely these two modules in support/adapter.mjs.
+                imports(file.text, "output", rows.add, ["native.loop", "support"]);
             }
         }
     }

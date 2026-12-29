@@ -1,7 +1,7 @@
 // Package assembly runs in Node. Consumers of the compiler import only
 // static ESM exports, with no dependency on this module or its filesystem.
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rename, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, rename, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { receipt } from "./integrity.mjs";
 import { compile } from "./compiler.mjs";
@@ -28,6 +28,23 @@ async function index(staging, entries, target) {
         }
         known.set(name, parameters ? parameters.split(",").length : 0);
     }
+    // These private projections cross the host boundary only through checked handles.
+    const projections = new Map([
+        ["parseFile", 2],
+        ["inspectProject", 1],
+        ["inspectionMessage", 1],
+        ["inspectionFiles", 1],
+        ["inspectionText", 2],
+        ["inspectionTokens", 2],
+        ["inspectionNode", 2],
+        ["inspectionNames", 1],
+        ["inspectionDeclarations", 1],
+        ["inspectionContexts", 2],
+        ["inspectionType", 2],
+    ]);
+    known.set("createInspectionProject", 1);
+    const exposed = [...known.keys()];
+    for (const [name, arity] of projections) known.set(name, arity);
     const lines = [];
     for (const { module, name, parameters } of compilerEntries(entries)) {
         if (known.get(name) !== parameters.length) {
@@ -40,7 +57,9 @@ async function index(staging, entries, target) {
         throw Error("Missing compiler entries " + [...known.keys()]);
     }
     await writeFile(join(staging, "index.js"), lines.join("\n") + "\n");
-    await writeFile(join(staging, "index.d.ts"), types);
+    const declarations = await readFile(new URL("inspection.d.ts", import.meta.url), "utf8");
+    await writeFile(join(staging, "index.d.ts"), types + "\n" + declarations);
+    return exposed;
 }
 
 export async function build(options = {}) {
@@ -50,10 +69,17 @@ export async function build(options = {}) {
     const staging = join(parent, "next");
     await mkdir(staging);
     const entries = await compile(join(staging, "compiler"), parent, options);
-    await index(staging, entries, options.types);
+    const exposed = await index(staging, entries, options.types);
     if (options.assemble) {
         await options.assemble(staging);
     }
+    // The JavaScript target installs its self-built entry module during assembly.
+    await rename(join(staging, "index.js"), join(staging, "engine.js"));
+    await copyFile(new URL("inspection.mjs", import.meta.url), join(staging, "inspection.js"));
+    await writeFile(
+        join(staging, "index.js"),
+        "export { " + exposed.join(", ") + ' } from "./engine.js";\nexport * from "./inspection.js";\n',
+    );
     const roots = options.roots ?? ["src", "bootstrap"];
     await writeFile(join(staging, "build.json"), await receipt(staging, roots));
     const destination = resolve("dist");

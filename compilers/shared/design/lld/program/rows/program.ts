@@ -376,6 +376,17 @@ export class SourceSite implements ImplicitlyCopyable {
     }
 }
 
+export class Refusal implements ImplicitlyCopyable {
+    readonly code: string;
+    readonly message: string;
+    readonly site: SourceSite | null;
+    related: SourceSite | null;
+
+    constructor(code: string, message: string, site: SourceSite | null) {
+        design();
+    }
+}
+
 export function siteOf(program: Program, origin: Origin): SourceSite {
     design();
 }

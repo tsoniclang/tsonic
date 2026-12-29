@@ -1,6 +1,7 @@
 import { optionalPayload } from "@program/types/type-contents";
 import { Cleanup } from "@core/storage/layout";
 import type { Field, ClassLayout } from "@core/storage/layout";
+import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import { kindSequence, kindArray, kindError, kindAbsence, kindTask, kindList, kindSlice } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
@@ -23,6 +24,44 @@ export function transport(program: Program, id: TypeId): Type | null {
         return null;
     }
     return type.storage() && type.keyword !== "global::Tsonic.Runtime.Text" ? null : type;
+}
+
+// The verifier has already proved the lifetime and effect of every
+// origin. Require a published source before erasing the read to its bits.
+export function scalarLoan(program: Program, row: External): boolean {
+    const sig = row.signature;
+    if (!sig.content.read()) {
+        return false;
+    }
+    const scalar = transport(program, sig.result);
+    if (scalar === null || !scalar.scalar) {
+        return false;
+    }
+    const origins = program.types.binding(sig.origins);
+    const offset: uint32 = sig.receiver ? 1 : 0;
+    for (let i: uint32 = 0; i < origins.count(); i += 1) {
+        const input = origins.at(i).parameter;
+        if (input === null ? !sig.receiver : input + offset >= sig.inputs.count) {
+            return false;
+        }
+    }
+    return origins.count() !== 0;
+}
+
+export function errorInput(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
+    if (access.mutable() || !program.types.kind(id).same(kindError)) {
+        return null;
+    }
+    const type = layout.select(program, id);
+    if (type === null) {
+        return null;
+    }
+    let error = new Transport(type, type, 0, "System.Exception");
+    error.conversion = "Exception";
+    if (access.read()) {
+        error.mode = "in ";
+    }
+    return error;
 }
 
 export function metadata(type: Type): string {

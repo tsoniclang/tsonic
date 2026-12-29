@@ -220,7 +220,9 @@ string. Do not interpret exception text. Transfer the same error
 through completion, source inspection and rethrow. Part 3 owns the
 operation site and replacement by later failing cleanup.
 
-Use the ordinary selected declaration to read native detail. A generated
+Use the ordinary selected declaration to read native detail. A nonmutable
+Error input passes its original exception as System.Exception. Match the
+same signature for a direct or optional owner result. A generated
 host fault implements `Tsonic.Native.IHostFailure` in the inspected SDK
 contract. Expose Kind, Number, Code and Place from the original payload.
 Read a present kind before inspecting the CLR cause. Zero denotes Other.
@@ -395,7 +397,8 @@ inputs, a handoff and a returned failure.
 
 Close a generic source handle over the physical types of all stored
 arguments. A copy aliases the same CLR object and ends no payload.
-Transfer an owned argument in its selected representation, including
+Emit a constructor as a call with the checked argument list, including
+an empty list. Transfer an owned argument in its selected representation, including
 its cleanup duty. A method returning it by value transfers that duty
 back. For a loan of a field through the receiver, retain the handle
 and project the actual field by ref. A read grant remains read-only
