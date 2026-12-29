@@ -1,3 +1,6 @@
+import { environment } from "./environment.js";
+import { Id } from "@base/identity/id";
+import type { ClosureKey } from "@core/storage/key";
 import { callerArgument, bodyExecutor } from "../../layout/driver.js";
 import { packing } from "./packing.js";
 import { publicWord } from "../../selection/names.js";
@@ -121,6 +124,16 @@ function declarations(tree: mut<Tree>, program: Program, forms: Layout, structs:
             return problem;
         }
     }
+    for (let i: uint32 = 0; i < program.closures(); i += 1) {
+        const id = new Id<ClosureKey>(i);
+        if (
+            forms.selection.index.body(forms.selection.bodies.closure(id)) &&
+            program.closure(id).code.body.captures.count !== 0 &&
+            !environment(tree, typesOf, id)
+        ) {
+            return internal("capture representation or cleanup", siteOf(program, program.closure(id).origin));
+        }
+    }
     return globals(tree, typesOf);
 }
 
@@ -236,5 +249,7 @@ function releaseMethod(
     if (!schedule(tree, program, layout, type, body)) {
         return internal("struct field release", site);
     }
-    return new Cleanup(tree.block(body), layout.releasing.throws(type), recursive, hook !== null, executor);
+    let result = new Cleanup(tree.block(body), layout.releasing.throws(type), recursive, hook !== null, executor);
+    result.group = layout.releasing.group(type);
+    return result;
 }

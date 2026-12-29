@@ -26,13 +26,12 @@ import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { Forms, contentType, valueRow } from "./types/typing.js";
 import type { Layout } from "../layout/layout.js";
-import { guardedFields, keptStorage, manualSlots } from "./slots/space.js";
+import { keptStorage, manualSlots } from "./slots/space.js";
 import { Ending } from "./releases/ending.js";
 import { ConstructionPlan } from "../selection/constructors.js";
 import { closureName, RustNames } from "../selection/names.js";
 import { concat, decimal } from "../platform/format.js";
 import { Closures } from "./operations/closure.js";
-import { environment } from "./types/environment.js";
 import { environmentName } from "../layout/environment.js";
 import { Binding, Member, LocalName } from "../tree/binding.js";
 import { Convention, Effects, Routine, RoutineName } from "../tree/routine.js";
@@ -99,10 +98,7 @@ export function routine(tree: mut<Tree>, program: Program, id: BodyId, layout: L
         return write(tree, program, source, layout, layout.selection.bodies.instance(id));
     }
     const row = program.closure(id);
-    const name = row.code.body.captures.count === 0 ? null : environmentName(id);
-    if (name !== null && !environment(tree, new Forms(program, layout), id)) {
-        return internal("capture representation or cleanup", siteOf(program, row.origin));
-    }
+    const name = row.code.body.captures.count === 0 ? null : concat("crate::tsonic_types::", environmentName(id));
     let source = new Source(closureName(id), row.signature, row.origin, row.code, name);
     source.consumes = program.callableOnce(row.type);
     return write(tree, program, source, layout, layout.selection.bodies.closure(id));
@@ -210,6 +206,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         form.waits || form.yields ? null : uses.references(program, instance.code, instance.signature, manual);
     const locals = layout.rounds.locals(bodyId, instance.code, uses.stays.outline);
     const frame = new Frame(tree.bindings.count(), plan, form, layout, uses);
+    let nextPart = frame.first + body.slotCount();
     let names = new SlotWords(body, frame.first, form.yields);
     for (let i: uint32 = 0; i < body.slotCount(); i += 1) {
         const slot = body.slot(new Id<Slot>(i));
@@ -240,21 +237,26 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
             if (receiver === null) {
                 return internal("the capture environment", place);
             }
-            const capture = tree.bindings.add(new Binding(0, null, false, new Member(receiver, role.position)));
+            const capture = tree.bindings.add(new Binding(null, null, false, new Member(receiver, role.position)));
             if (layout.environments.bounded(bodyId) && pointer(program, slot.type, slot.content, layout)) {
                 tree.markReference(capture);
             }
             continue;
         }
         const building = frame.building(new Id<Slot>(i));
-        const guards: uint32 = (building ? !frame.assembled : special && manual.at(i) === 2)
-            ? guardedFields(program, layout, slot.type)
-            : 0;
+        let parts: Id<Binding> | null = null;
+        if (building ? !frame.assembled : special && manual.at(i) === 2) {
+            const fields = program.fieldsOf(slot.type);
+            if (fields !== null && fields.count !== 0) {
+                parts = new Id<Binding>(nextPart);
+                nextPart += fields.count;
+            }
+        }
         const binding = tree.bindings.add(
             new Binding(
-                guards,
+                parts,
                 names.local(program, slot, i, special || pending || building || local > 0),
-                special,
+                special || parts !== null,
                 null,
             ),
         );
@@ -276,6 +278,9 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         if (is<CaptureSlot>(role) && receiver !== null) {
             captureField(tree, statements, receiver, role, binding);
         }
+    }
+    if (!declareParts(tree, forms, body, frame, statements)) {
+        return internal("partial object fields", place);
     }
     if (!parametersOf(tree, forms, frame, instance, inputs)) {
         return internal("input representation", place);
@@ -377,6 +382,36 @@ function declareSlot(
     }
 }
 
+function declareParts(
+    tree: mut<Tree>,
+    forms: Forms,
+    body: Body,
+    frame: Frame,
+    statements: mut<IdList<Statement>>,
+): boolean {
+    for (let i: uint32 = 0; i < body.slotCount(); i += 1) {
+        const slot = new Id<Slot>(i);
+        const parts = tree.bindings.at(frame.name(slot)).parts;
+        if (parts === null) {
+            continue;
+        }
+        const fields = forms.program.fieldsOf(body.slot(slot).type);
+        if (fields === null || parts.position !== tree.bindings.count()) {
+            return false;
+        }
+        for (let j: uint32 = 0; j < fields.count; j += 1) {
+            const row = forms.program.field(forms.program.at(fields, j));
+            const type = contentType(tree, forms, row.type, row.content, false);
+            if (type === null) {
+                return false;
+            }
+            const binding = tree.bindings.add(new Binding(null, "part", true, null));
+            statements.append(tree.addStatement(new Storage(new Parameter(binding, type), false)));
+        }
+    }
+    return true;
+}
+
 function declareFields(
     tree: mut<Tree>,
     forms: Forms,
@@ -398,7 +433,7 @@ function declareFields(
         if (type === null) {
             return false;
         }
-        const binding = tree.bindings.add(new Binding(0, "part", false, null));
+        const binding = tree.bindings.add(new Binding(null, "part", false, null));
         out.append(tree.addStatement(new Declare(new Parameter(binding, type))));
     }
     return true;
@@ -486,7 +521,7 @@ function environmentInput(
     if (name === null) {
         return null;
     }
-    const id = tree.bindings.add(new Binding(0, "environment", false, null));
+    const id = tree.bindings.add(new Binding(null, "environment", false, null));
     const path = layout.environments.lifetime(body, true) ? concat(name, "<'scope>") : name;
     const environment = new Type(path, null, null, null);
     if (instance.consumes) {

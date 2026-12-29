@@ -24,7 +24,9 @@ import {
     RuntimeOperation,
     AtomicMethod,
     VerifiedAccess,
-    Detached,
+    Joined,
+    Part,
+    Separated,
     Callback,
     Converted,
     Tuple,
@@ -99,8 +101,8 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
         nativeError(out, row);
     } else if (is<RuntimeOperation>(row)) {
         runtimeExpression(out, tree, row);
-    } else if (is<Detached>(row)) {
-        detached(out, tree, row);
+    } else if (is<Joined | Part | Separated>(row)) {
+        construction(out, tree, row);
     } else if (is<Callback>(row)) {
         callback(out, tree, row);
     } else if (is<Converted | NativeField | Tuple>(row)) {
@@ -138,7 +140,7 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
     } else if (is<Filled>(row)) {
         filled(out, tree, row);
     } else if (is<Receiver>(row)) {
-        out.text(row.step ? "(*at)" : "self");
+        out.text("self");
     } else if (is<Literal>(row)) {
         out.text(numberText(row, false));
     } else if (is<Field>(row) || is<ObjectValue>(row)) {
@@ -888,17 +890,36 @@ function callback(out: mut<Writer>, tree: Tree, row: Callback): void {
     expression(out, tree, row.result);
     out.text(") } }");
 }
-function detached(out: mut<Writer>, tree: Tree, row: Detached): void {
-    out.text("{ fields");
-    out.text(binding(tree, row.owner));
-    const position = row.position;
-    if (position === null) {
-        out.text(".complete(); ");
-    } else {
-        out.text(".take(");
-        out.text(decimal(position));
+function construction(out: mut<Writer>, tree: Tree, row: Joined | Part | Separated): void {
+    if (is<Joined>(row)) {
+        out.text(row.consume ? "" : "(*");
+        out.text(binding(tree, row.owner));
+        out.text(row.consume ? ".take().unwrap_or_else(|| " : ".get_or_insert_with(|| ");
+        expression(out, tree, row.value);
+        out.text(row.consume ? ")" : "))");
+        return;
+    }
+    if (is<Part>(row)) {
+        out.text("(*(match ");
+        out.text(binding(tree, row.owner));
+        out.text(row.write ? ".as_mut() { Some(whole) => &mut whole." : ".as_ref() { Some(whole) => &whole.");
+        out.text(row.name);
+        out.text(", None => ");
+        out.text(binding(tree, row.local));
+        out.text(row.write ? ".as_mut().unwrap() }))" : ".as_ref().unwrap() }))");
+        return;
+    }
+    out.text("{ if let Some(whole) = ");
+    out.text(binding(tree, row.part.owner));
+    out.text(".take() { ");
+    for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+        const field = tree.initializers.at(tree.initializers.item(row.fields, i));
+        expression(out, tree, field.value);
+        out.text(" = Some(whole.");
+        out.text(field.name);
         out.text("); ");
     }
-    expression(out, tree, row.value);
-    out.text(" }");
+    out.text("} ");
+    out.text(binding(tree, row.part.local));
+    out.text(".take().unwrap() }");
 }

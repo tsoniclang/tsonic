@@ -22,7 +22,7 @@ mod text;
 
 pub use fault::Failure;
 pub use small::{BF16, F16};
-pub use space::{Borrowed, Empty, Fields, Space};
+pub use space::{Borrowed, Empty};
 pub use text::{Text, join, template};
 
 #[path = "storage/guard.rs"]
@@ -64,7 +64,7 @@ mod block;
 pub use block::Block;
 #[path = "sharing/steps.rs"]
 mod steps;
-pub use steps::{Step, Steps, release_steps, release_steps_with};
+pub use steps::{Step, Steps, Work, release_steps, release_steps_with};
 
 #[path = "storage/unknown.rs"]
 pub mod unknown;

@@ -1,3 +1,4 @@
+import type { Part } from "./expression.js";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import type { Run } from "./run.js";
@@ -374,11 +375,11 @@ export class Attempt implements ImplicitlyCopyable {
 }
 
 export class Defer implements ImplicitlyCopyable {
-    readonly position: uint32;
-    readonly method: string;
-    constructor(position: uint32, method: string) {
-        this.position = position;
-        this.method = method;
+    readonly field: string;
+    readonly job: uint32;
+    constructor(field: string, job: uint32) {
+        this.field = field;
+        this.job = job;
     }
 }
 
@@ -492,7 +493,6 @@ export type Statement =
     | CatchError
     | Group
     | Installed
-    | FilledObject
     | Delivery
     | Endings
     | End
@@ -646,21 +646,10 @@ export class Decompose implements ImplicitlyCopyable {
 }
 
 export class Installed implements ImplicitlyCopyable {
-    readonly owner: Id<Binding>;
-    readonly position: uint32;
-    readonly place: Id<Expression>;
+    readonly part: Part;
     readonly value: Id<Expression>;
-    constructor(owner: Id<Binding>, position: uint32, place: Id<Expression>, value: Id<Expression>) {
-        this.owner = owner;
-        this.position = position;
-        this.place = place;
+    constructor(part: Part, value: Id<Expression>) {
+        this.part = part;
         this.value = value;
-    }
-}
-
-export class FilledObject implements ImplicitlyCopyable {
-    readonly owner: Id<Binding>;
-    constructor(owner: Id<Binding>) {
-        this.owner = owner;
     }
 }

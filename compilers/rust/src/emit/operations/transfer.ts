@@ -1,8 +1,8 @@
 import { removeValue } from "../slots/space.js";
 import { fieldWidth } from "../values/number.js";
 import { readPassing, type TypeId } from "@types/rows/type-rows";
-import { FieldStep, type Place, TargetStep } from "@core/storage/place";
-import { detached } from "../slots/space.js";
+import { type Place, TargetStep } from "@core/storage/place";
+import { joinParts, separatePart } from "../values/build.js";
 import type { Constant } from "@core/storage/constant";
 import type { OperationId } from "@core/operations/operation";
 import { jobAt } from "./job.js";
@@ -11,7 +11,7 @@ import type { Verified } from "@core/bodies/verified";
 import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
 import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
-import { is, type mut } from "@platform/core";
+import { is, type borrow, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { kindChar, kindBoolean, kindInterface, kindUnion } from "@types/domains/domains";
 import { IdList } from "@base/identity/list";
@@ -20,6 +20,7 @@ import { absence } from "../../layout/union.js";
 import { pointer } from "../../layout/loan.js";
 import {
     type Expression,
+    Part,
     Adapt,
     Cast,
     Field,
@@ -125,12 +126,23 @@ export function transfer(
         return new Assign(result, owned ? copied(tree, frame, program, path.type, variable) : variable);
     }
     if (is<Move>(row)) {
-        return moved(tree, frame, code, row, variable);
+        return moved(tree, frame, code, row, new SourcePlace(program, variable));
     }
     return new Assign(result, variable);
 }
 
-function moved(tree: mut<Tree>, frame: Frame, code: Verified, row: Move, variable: Id<Expression>): Assign | null {
+class SourcePlace {
+    readonly program: borrow<Program, program>;
+    readonly variable: Id<Expression>;
+    constructor(program: Program, variable: Id<Expression>) {
+        this.program = program;
+        this.variable = variable;
+    }
+}
+
+function moved(tree: mut<Tree>, frame: Frame, code: Verified, row: Move, source: SourcePlace): Assign | null {
+    const variable = source.variable;
+    const program: borrow<Program> = source.program;
     const result = frame.name(row.result);
     const root = code.body.place(row.place).root;
     const selected = tree.expressions.at(variable);
@@ -158,9 +170,17 @@ function moved(tree: mut<Tree>, frame: Frame, code: Verified, row: Move, variabl
         is<Id<Slot>>(root) &&
         (tree.bindings.at(frame.name(root)).manual || (frame.building(root) && !frame.assembled))
     ) {
-        const read =
-            code.body.place(row.place).steps.count === 0 ? removeValue(tree, tree.read(frame.name(root))) : variable;
-        return new Assign(result, detached(tree, frame, code, row.place, read));
+        const name = frame.name(root);
+        const type = code.body.slot(root).type;
+        if (tree.bindings.at(name).parts !== null) {
+            const forms = new Forms(program, frame.layout);
+            const read = is<Part>(selected)
+                ? separatePart(tree, forms, type, variable)
+                : joinParts(tree, forms, name, type, true);
+            return new Assign(result, read);
+        }
+        const read = code.body.place(row.place).steps.count === 0 ? removeValue(tree, tree.read(name)) : variable;
+        return new Assign(result, read);
     }
     return new Assign(result, variable);
 }
@@ -256,16 +276,9 @@ function store(
     }
     const name = frame.name(root);
     const binding = tree.bindings.at(name);
-    if (
-        binding.guarded !== 0 &&
-        path.steps.count === 1 &&
-        !frame.layout.bitwise(path.type) &&
-        !frame.layout.releasing.has(path.type)
-    ) {
-        const step = code.body.step(code.body.at(path.steps, 0));
-        if (is<FieldStep>(step)) {
-            return new Installed(name, step.position, write.place, write.value);
-        }
+    const part = tree.expressions.at(write.place);
+    if (is<Part>(part)) {
+        return new Installed(part, write.value);
     }
     if (binding.manual && path.steps.count === 0) {
         const next = tree.expressions.add(new Optional(write.value));

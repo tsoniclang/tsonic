@@ -7,7 +7,7 @@ import { concat, decimal } from "../platform/format.js";
 import type { Binding } from "../tree/binding.js";
 import type { Assign, Evaluate, BindingPattern, Decompose, Remainder, Grow, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
-import { Storage, Destroy, Initialize, FilledObject, Installed, type Hold } from "../tree/statement.js";
+import { Storage, Destroy, Initialize, type Installed, type Hold } from "../tree/statement.js";
 import { printType } from "./types.js";
 import { expression, plain } from "./code.js";
 import { binding, pattern as variantPattern } from "./names.js";
@@ -182,7 +182,6 @@ function storage(out: mut<Writer>, tree: Tree, row: Storage): void {
     } else {
         out.text("None");
     }
-    guardFields(out, name, tree.bindings.at(row.variable.name).guarded);
 }
 
 export function initialize(out: mut<Writer>, tree: Tree, row: Storage | Destroy | Initialize): void {
@@ -197,35 +196,16 @@ export function initialize(out: mut<Writer>, tree: Tree, row: Storage | Destroy 
     }
 }
 
-function guardFields(out: mut<Writer>, name: string, count: uint32): void {
-    if (count === 0) {
-        return;
-    }
-    out.text(";");
-    out.line();
-    out.text("let mut fields");
-    out.text(name);
-    out.text(" = tsonic_runtime::Fields::<");
-    out.text(decimal(count));
-    out.text(">::new()");
-}
-
-export function install(out: mut<Writer>, tree: Tree, row: Installed | FilledObject): void {
-    if (is<FilledObject>(row)) {
-        out.text("fields");
-        out.text(binding(tree, row.owner));
-        out.text(".complete()");
-        return;
-    }
-    out.text("unsafe { fields");
-    out.text(binding(tree, row.owner));
-    out.text(".write(");
-    out.text(decimal(row.position));
-    out.text(", &raw mut ");
-    plain(out, tree, row.place, true);
-    out.text(", ");
+export function install(out: mut<Writer>, tree: Tree, row: Installed): void {
+    out.text("{ let ts0_field = ");
     expression(out, tree, row.value);
-    out.text(") }");
+    out.text("; if let Some(whole) = ");
+    out.text(binding(tree, row.part.owner));
+    out.text(".as_mut() { whole.");
+    out.text(row.part.name);
+    out.text(" = ts0_field; } else { ");
+    out.text(binding(tree, row.part.local));
+    out.text(" = Some(ts0_field); } }");
 }
 
 export function unreadStore(out: mut<Writer>, tree: Tree, name: Id<Binding>, place: Id<Expression> | null): boolean {

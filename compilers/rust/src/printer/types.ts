@@ -1,3 +1,4 @@
+import { queueName } from "./release/header.js";
 import { endCall, endTail, releaseHeader, header } from "./release/header.js";
 import { binding, bindingAttributes, typeSpelling } from "./names.js";
 import { concat, decimal } from "../platform/format.js";
@@ -163,12 +164,13 @@ function bindingSignature(out: mut<Writer>, tree: Tree, row: Arrow): void {
 function environmentBound(out: mut<Writer>, form: ArrowForm): void {
     const executor = form.executor;
     if (form.recursive) {
-        out.text("E: 'static + ");
-        out.text(
-            executor === null
-                ? "tsonic_runtime::Step"
-                : concat("for<'a> tsonic_runtime::Step<&'a ", concat(executor, ">")),
-        );
+        const queue = queueName(form.group);
+        out.text(executor === null ? "E: tsonic_runtime::Step<" : "E: for<'ctx> tsonic_runtime::Step<");
+        out.text(queue);
+        if (executor !== null) {
+            out.text(concat(", &'ctx ", executor));
+        }
+        out.text(">");
         return;
     }
     out.text("E: tsonic_runtime::TryRelease");
@@ -181,10 +183,12 @@ function environmentEnd(out: mut<Writer>, form: ArrowForm): void {
     out.text("fn end(self: Box<Self>");
     const executor = form.executor;
     if (form.recursive) {
-        out.text(", steps: &mut tsonic_runtime::Steps");
+        out.text(", steps: &mut tsonic_runtime::Steps<");
+        out.text(queueName(form.group));
         if (executor !== null) {
-            out.text(concat("<&", concat(executor, ">")));
+            out.text(concat(", &", executor));
         }
+        out.text(">");
     } else if (executor !== null) {
         out.text(concat(", ts0_executor: &", executor));
     }
@@ -216,7 +220,7 @@ function bindingTrait(out: mut<Writer>, tree: Tree, row: Arrow): void {
     out.text(" } ");
     environmentEnd(out, row.form);
     if (row.form.recursive) {
-        out.text(" { steps.boxed(Box::new(self.0)); Ok(()) } }");
+        out.text(" { tsonic_runtime::Step::step(self.0, steps) } }");
     } else {
         out.text(
             row.form.executor === null ? " { self.0.try_release() } }" : " { self.0.try_release_with(ts0_executor) } }",
@@ -259,10 +263,8 @@ function suppliedCall(out: mut<Writer>, tree: Tree, row: Arrow): void {
 function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     const executor = row.form.executor;
     if (row.form.recursive) {
-        header(out, row.name, true, executor);
-        // Step owns the initialized enum. Read it once, moving any
-        // environment into the walk before retiring the enum storage.
-        out.text("let value = unsafe { at.read() }; ");
+        header(out, row.name, true, executor, row.form.group);
+        out.text("let value = self; ");
         if (executor !== null) {
             out.text("let ts0_executor = steps.executor(); ");
         }
@@ -276,8 +278,8 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         }
         out.text(concat(" if let Self::", source.variant));
         out.text(row.form.recursive ? "(f) = value { " : "(f) = self { ");
-        if (row.form.recursive && source.form.recursive && (source.form.executor !== null) === (executor !== null)) {
-            out.text("steps.boxed(Box::new(f)); return Ok(()) }");
+        if (row.form.recursive && source.form.group === row.form.group) {
+            out.text("return tsonic_runtime::Step::step(f, steps) }");
             continue;
         }
         out.text("return ");

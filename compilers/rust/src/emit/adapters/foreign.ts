@@ -91,7 +91,7 @@ export function foreign(
     let value = tree.expressions.add(new NativeResult(native, link.error, place));
     let adapter: Completion | null = null;
     if (link.waits) {
-        const slot = tree.bindings.add(new Binding(0, null, false, null));
+        const slot = tree.bindings.add(new Binding(null, null, false, null));
         adapter = new Completion(slot, close);
         const parameter = new Parameter(slot, new Type("_", null, null, null));
         rows.append(tree.addStatement(new Declare(parameter)));
@@ -107,13 +107,9 @@ export function foreign(
     if (conversion === null) {
         return new Refusal("RUST_LINK", "Malformed native field conversion", site);
     }
-    const converted = convert(
-        tree,
-        forms,
-        raw,
-        conversion,
-        new Side(idResult, payload, false, true, link.waits ? null : close),
-    );
+    let output = new Side(idResult, payload, false, true, link.waits ? null : close);
+    output.requiredAddress = condition !== null;
+    const converted = convert(tree, forms, raw, conversion, output);
     if (converted === null) {
         return new Refusal("RUST_LINK", "Result conversion does not match the declared Rust return type", site);
     }
@@ -241,8 +237,8 @@ function receiverJob(program: Program, id: ExternalId): boolean {
 }
 
 function fresh(tree: mut<Tree>, variable: Id<Expression>, form: ArrowForm): Id<Expression> {
-    const callback = tree.bindings.add(new Binding(0, "callback", false, null));
-    const token = tree.bindings.add(new Binding(0, "group", false, null));
+    const callback = tree.bindings.add(new Binding(null, "callback", false, null));
+    const token = tree.bindings.add(new Binding(null, "group", false, null));
     let names = new IdList<Binding>();
     names.append(token);
     let args = new IdList<Expression>();
@@ -290,7 +286,7 @@ function argumentsOf(
             if (result === null) {
                 return internal("native closure result", site);
             }
-            const binding = tree.bindings.add(new Binding(0, null, false, null));
+            const binding = tree.bindings.add(new Binding(null, null, false, null));
             const native = new Type("once", tree.types.add(result), null, null);
             parameters.append(tree.parameters.add(new Parameter(binding, native)));
             argumentsList.append(tree.expressions.add(new Variable(binding)));
@@ -306,7 +302,7 @@ function argumentsOf(
         if (type === null) {
             return internal("native argument", site);
         }
-        const name = tree.bindings.add(new Binding(0, null, false, null));
+        const name = tree.bindings.add(new Binding(null, null, false, null));
         parameters.append(tree.parameters.add(new Parameter(name, type)));
         if (link === null) {
             continue;

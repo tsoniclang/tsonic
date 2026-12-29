@@ -94,7 +94,7 @@ function scalarFills(
             throw new Error("Expected a straight list suffix");
         }
         next.replace(before.step.position, row.step.position + 1);
-        saved.replace(row.step.position, tree.bindings.add(new Binding(0, null, false, null)).position + 1);
+        saved.replace(row.step.position, tree.bindings.add(new Binding(null, null, false, null)).position + 1);
     }
 }
 
@@ -138,7 +138,7 @@ export class Prefixes {
                 }
                 let marker: uint32 = 1;
                 if (choice) {
-                    const name = tree.bindings.add(new Binding(0, null, false, null));
+                    const name = tree.bindings.add(new Binding(null, null, false, null));
                     const type = new Type("u32", null, null, null);
                     out.append(tree.addStatement(new Declare(new Parameter(name, type))));
                     marker = name.position + 2;

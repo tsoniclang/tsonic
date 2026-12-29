@@ -1,3 +1,4 @@
+import { joinParts } from "../values/build.js";
 import { Forms } from "../types/typing.js";
 import { Id } from "@base/identity/id";
 import { Access, place } from "../values/place.js";
@@ -17,6 +18,16 @@ export function taken(tree: mut<Tree>, frame: Frame, program: Program, value: Ta
         return constant(tree, new Forms(program, frame.layout), value);
     }
     const name = frame.name(value);
+    if (tree.bindings.at(name).parts !== null) {
+        const forms = new Forms(program, frame.layout);
+        return joinParts(
+            tree,
+            forms,
+            name,
+            frame.layout.selection.bodies.code(program, frame.uses.body).body.slot(value).type,
+            true,
+        );
+    }
     const variable = tree.read(name);
     if (tree.bindings.at(name).manual) {
         return removeValue(tree, variable);

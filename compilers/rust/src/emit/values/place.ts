@@ -1,3 +1,5 @@
+import { joinParts } from "./build.js";
+import { Part } from "../../tree/expression.js";
 import { occupied } from "../slots/space.js";
 import { fieldWidth } from "./number.js";
 import { Bound, below } from "@core/operations/compute";
@@ -40,12 +42,27 @@ export class Access implements ImplicitlyCopyable {
     }
 }
 
-function baseValue(tree: mut<Tree>, frame: Frame, code: Verified, access: Access): Id<Expression> | null {
+function baseValue(
+    tree: mut<Tree>,
+    frame: Frame,
+    program: Program,
+    code: Verified,
+    access: Access,
+): Id<Expression> | null {
     const path = code.body.place(access.id);
     const root = path.root;
     if (is<Id<Slot>>(root)) {
         const through = path.steps.count > 0 && is<TargetStep>(code.body.step(code.body.at(path.steps, 0)));
         const value = tree.place(frame.name(root), access.write && !through, false);
+        if (path.steps.count === 0 && tree.bindings.at(frame.name(root)).parts !== null) {
+            return joinParts(
+                tree,
+                new Forms(program, frame.layout),
+                frame.name(root),
+                code.body.slot(root).type,
+                false,
+            );
+        }
         if (tree.bindings.at(frame.name(root)).manual) {
             return occupied(tree, value, access.write);
         }
@@ -66,7 +83,7 @@ export function place(
 ): Id<Expression> | null {
     const path = code.body.place(access.id);
     const root = path.root;
-    const initial = baseValue(tree, frame, code, access);
+    const initial = baseValue(tree, frame, program, code, access);
     if (initial === null) {
         return null;
     }
@@ -116,7 +133,12 @@ export function place(
             }
             content = program.field(program.at(fields, step.position)).content;
             const local = i === 0 && frame.assembled && is<Id<Slot>>(root) && frame.building(root);
-            if (local) {
+            const parts = i === 0 && is<Id<Slot>>(root) ? tree.bindings.at(frame.name(root)).parts : null;
+            if (parts !== null && is<Id<Slot>>(root)) {
+                const field = new Id<Binding>(parts.position + step.position);
+                const name = fieldPath(program, frame.layout.fields, type, step.position);
+                value = tree.expressions.add(new Part(frame.name(root), field, name, access.write));
+            } else if (local) {
                 value = tree.place(frame.field(step.position), access.write, true);
             } else {
                 value = member(tree, new Forms(program, frame.layout), value, type, step.position);

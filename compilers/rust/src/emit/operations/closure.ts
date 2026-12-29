@@ -1,3 +1,4 @@
+import { concat } from "../../platform/format.js";
 import type { Selection } from "@program/targets/selection/selection";
 import { bodyExecutor, valueExecutor } from "../../layout/driver.js";
 import { localField } from "../../layout/class.js";
@@ -45,8 +46,8 @@ export class Closures {
             if (frame.layout.environments.typed(code.body.slot(row.result).type)) {
                 continue;
             }
-            const name = tree.bindings.add(new Binding(0, "capture", false, null));
-            const environment = new Type(environmentName(row.body), null, null, null);
+            const name = tree.bindings.add(new Binding(null, "capture", false, null));
+            const environment = new Type(concat("crate::tsonic_types::", environmentName(row.body)), null, null, null);
             statements.append(tree.addStatement(new Storage(new Parameter(name, environment), false)));
             local.replace(i, name.position + 1);
         }
@@ -100,7 +101,7 @@ export class Closures {
             const stored = job || capturedJob ? jobArgument(tree, frame, program, slot, input) : input;
             fields.append(tree.initializers.add(new Initializer(localField(i), stored)));
         }
-        const name = environmentName(row.body);
+        const name = concat("crate::tsonic_types::", environmentName(row.body));
         const run = tree.initializers.run(fields);
         const object = tree.expressions.add(new ObjectValue(name, run, false));
         const number = this.local.at(operation.position);

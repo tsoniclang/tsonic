@@ -96,6 +96,7 @@ export class NativeDrop implements ImplicitlyCopyable {
 }
 
 export class Cleanup implements ImplicitlyCopyable {
+    group: uint32 | null;
     readonly actions: Block;
     readonly fails: boolean;
 
@@ -103,6 +104,7 @@ export class Cleanup implements ImplicitlyCopyable {
     readonly changes: boolean;
     readonly executor: string | null;
     constructor(actions: Block, fails: boolean, recursive: boolean, changes: boolean, executor: string | null) {
+        this.group = null;
         this.executor = executor;
         this.changes = changes;
         this.recursive = recursive;
@@ -258,6 +260,7 @@ export type Item =
     | Export;
 
 export class Variant implements ImplicitlyCopyable {
+    job: uint32 | null;
     readonly name: string;
     readonly type: Type;
 
@@ -268,6 +271,7 @@ export class Variant implements ImplicitlyCopyable {
     readonly recursive: boolean;
     executor: boolean;
     constructor(name: string, type: Type, release: boolean, fails: boolean, recursive: boolean) {
+        this.job = null;
         this.executor = false;
         this.recursive = recursive;
         this.fails = fails;
@@ -290,6 +294,7 @@ export class LoanEnum implements ImplicitlyCopyable {
 }
 
 export class Enumeration implements ImplicitlyCopyable {
+    group: uint32 | null;
     lifetime: boolean;
     readonly name: string;
     readonly arms: Run<Variant>;
@@ -301,6 +306,7 @@ export class Enumeration implements ImplicitlyCopyable {
 
     executor: string | null;
     constructor(name: string, arms: Run<Variant>, copies: CopyForm, releases: boolean, fails: boolean) {
+        this.group = null;
         this.lifetime = false;
         this.executor = null;
         this.fails = fails;
@@ -373,6 +379,7 @@ export class TraitMethod implements ImplicitlyCopyable {
 }
 
 export class TraitEnd implements ImplicitlyCopyable {
+    group: uint32 | null;
     readonly releases: boolean;
     readonly fails: boolean;
     readonly walk: boolean;
@@ -381,6 +388,7 @@ export class TraitEnd implements ImplicitlyCopyable {
     readonly executor: string | null;
     forwards: boolean;
     constructor(releases: boolean, fails: boolean, walk: boolean, visit: boolean, executor: string | null) {
+        this.group = null;
         this.forwards = false;
         this.executor = executor;
         this.releases = releases;

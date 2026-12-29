@@ -1,3 +1,4 @@
+import { joinParts, separatePart } from "../values/build.js";
 import {
     type ActionId,
     ByFlag,
@@ -60,15 +61,7 @@ import type { Block } from "../../tree/block.js";
 import { Forms } from "../types/typing.js";
 import { initializer } from "../types/packing.js";
 import { identity } from "../../layout/class.js";
-import {
-    Address,
-    Builtin,
-    Detached,
-    type Expression,
-    Initializer,
-    Method,
-    ObjectValue,
-} from "../../tree/expression.js";
+import { Address, Builtin, type Expression, Initializer, Method, ObjectValue } from "../../tree/expression.js";
 import {
     Branch,
     CatchError,
@@ -90,7 +83,7 @@ import { Arms, save } from "../control/finalizer.js";
 import type { Frame } from "../frame/frame.js";
 import { transfer, written } from "../operations/transfer.js";
 import { taken } from "../slots/operand.js";
-import { detached, removeValue } from "../slots/space.js";
+import { removeValue } from "../slots/space.js";
 import { Access, place } from "../values/place.js";
 import { Flags } from "./flags.js";
 import { releasedInputs } from "./release.js";
@@ -110,7 +103,7 @@ class Held implements ImplicitlyCopyable {
 }
 
 function hold(tree: mut<Tree>, out: mut<IdList<Statement>>, name: string, value: Id<Expression>): Id<Expression> {
-    const local = tree.bindings.add(new Binding(0, name, false, null));
+    const local = tree.bindings.add(new Binding(null, name, false, null));
     out.append(tree.addStatement(new Hold(local, value)));
     return tree.read(local);
 }
@@ -527,10 +520,6 @@ export class Ending {
         if (answer === null) {
             throw new Error("Missing checked result");
         }
-        const binding = this.frame.name(value.slot);
-        if (receiver && tree.bindings.at(binding).guarded !== 0) {
-            return tree.expressions.add(new Detached(binding, null, answer));
-        }
         if (!this.frame.pending(this.code, value.slot)) {
             return answer;
         }
@@ -698,11 +687,15 @@ export class Ending {
         if (!this.frame.building(root) && !tree.bindings.at(this.frame.name(root)).manual) {
             return value;
         }
-        const read =
-            code.body.place(release.place).steps.count === 0
-                ? removeValue(tree, tree.read(this.frame.name(root)))
-                : value;
-        return detached(tree, this.frame, code, release.place, read);
+        const name = this.frame.name(root);
+        if (tree.bindings.at(name).parts !== null) {
+            const forms = new Forms(this.program, this.frame.layout);
+            const type = code.body.slot(root).type;
+            return path.steps.count === 0
+                ? joinParts(tree, forms, name, type, true)
+                : separatePart(tree, forms, type, value);
+        }
+        return path.steps.count === 0 ? removeValue(tree, tree.read(name)) : value;
     }
 
     private endType(id: ActionId): TypeId {

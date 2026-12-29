@@ -1,3 +1,4 @@
+import { job } from "../releases/work.js";
 import { localField } from "../../layout/class.js";
 import type { Releasing } from "@program/targets/releasing";
 import { IdList } from "@base/identity/list";
@@ -5,7 +6,7 @@ import type { ClosureId } from "@core/storage/key";
 import type { Slot } from "@core/storage/slot";
 import type { Body } from "@core/bodies/body";
 import type { borrow, mut, uint32 } from "@platform/core";
-import { environmentName, walks } from "../../layout/environment.js";
+import { environmentName } from "../../layout/environment.js";
 import { Receiver, Field } from "../../tree/expression.js";
 import { CopyForm, Struct, StructForm, Cleanup } from "../../tree/item.js";
 import { Defer, Attempt, Destroy, type Statement } from "../../tree/statement.js";
@@ -49,7 +50,10 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
         fields.append(tree.types.add(type));
     }
     let actions = new IdList<Statement>();
-    const recursive = walks(forms.program, forms.layout.releasing, id);
+    const arrow = forms.program.closure(id).type;
+    const group = forms.layout.releasing.group(arrow);
+    const recursive = group !== null;
+    const caller = forms.layout.releaseExecutor(arrow);
     const receiver = tree.expressions.add(new Receiver(false));
     for (let i = count; i !== 0; i -= 1) {
         // A step stack reverses its actions, so enqueue in capture order.
@@ -59,28 +63,22 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
             continue;
         }
         const executor = forms.layout.releaseExecutor(slot.type) !== null;
-        if (recursive) {
+        if (group !== null) {
             const plan: borrow<Releasing> = forms.layout.releasing;
             const action =
-                plan.group(slot.type) !== null
+                plan.group(slot.type) === group
                     ? "visit"
                     : plan.throws(slot.type)
                       ? "attempt"
                       : plan.has(slot.type)
                         ? "release"
                         : "native";
-            actions.append(
-                tree.addStatement(
-                    new Defer(
-                        index,
-                        executor && action !== "visit"
-                            ? plan.throws(slot.type)
-                                ? "attempt_with"
-                                : "release_with"
-                            : action,
-                    ),
-                ),
-            );
+            const queue = tree.queues.group(group, caller);
+            const method =
+                executor && action !== "visit" ? (plan.throws(slot.type) ? "attempt_with" : "release_with") : action;
+            const type = tree.types.at(fields.at(index));
+            const item = job(tree, queue, type, method);
+            actions.append(tree.addStatement(new Defer(localField(index), item)));
             continue;
         }
         if (!forms.layout.releasing.has(slot.type)) {
@@ -100,11 +98,14 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
     const body = forms.layout.selection.bodies.closure(id);
     let form = new StructForm(new CopyForm(false, false), false, null, false, null);
     form.lifetime = forms.layout.environments.lifetime(body, true);
-    const arrow = forms.program.closure(id).type;
     const independent = forms.layout.environments.independent(arrow, body);
-    const end = forms.layout.environments.nativeEnd(body)
-        ? null
-        : new Cleanup(block, true, recursive, false, independent ? null : forms.layout.releaseExecutor(arrow));
+    let end =
+        !recursive && forms.layout.environments.nativeEnd(body)
+            ? null
+            : new Cleanup(block, true, recursive, false, independent ? null : forms.layout.releaseExecutor(arrow));
+    if (end !== null) {
+        end.group = group;
+    }
     tree.items.add(new Struct(environmentName(id), run, form, end, null));
     return true;
 }

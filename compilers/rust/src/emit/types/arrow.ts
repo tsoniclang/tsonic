@@ -37,6 +37,10 @@ export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId): boolean {
     }
     const run = tree.types.run(inputs);
     const form = forms.layout.arrow(forms.program, id);
+    const group = form.group;
+    if (group !== null) {
+        tree.queues.group(group, form.executor);
+    }
     let suppliers = new IdList<Supplier>();
     const pairs: borrow<PairIndex> = forms.layout.environments.suppliers;
     for (let i: uint32 = 0; i < pairs.count(); i += 1) {

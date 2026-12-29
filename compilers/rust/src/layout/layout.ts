@@ -187,7 +187,8 @@ export class Layout {
         );
         row.executor = this.releaseExecutor(type);
         row.mixed = this.environments.mixed(type);
-        row.recursive = row.consumes && this.releasing.group(type) !== null;
+        row.group = this.releasing.group(type);
+        row.recursive = row.group !== null;
         return row;
     }
     readonly releasing: origins<Releasing, selection>;

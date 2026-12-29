@@ -1,3 +1,4 @@
+import { Queues } from "./work.js";
 import type { DriverCalls } from "./driver.js";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { Usage } from "./usage.js";
@@ -76,6 +77,7 @@ export class Tree {
     bindings: Rows<Binding>;
     expressions: Rows<Expression>;
     initializers: Rows<Initializer>;
+    queues: Queues;
     types: Rows<Type>;
     typeIndex: PairIndex;
     parameters: Rows<Parameter>;
@@ -510,7 +512,7 @@ export class Tree {
     private elements: Uint32Vector;
 
     bindElement(this: mut<Tree>, at: Id<Binding>): void {
-        const item = this.bindings.add(new Binding(0, null, false, null));
+        const item = this.bindings.add(new Binding(null, null, false, null));
         this.markReference(item);
         this.elements.extend(at.position + 1);
         this.elements.replace(at.position, item.position + 1);
@@ -580,6 +582,7 @@ export class Tree {
         this.bindings = new Rows<Binding>();
         this.initializers = new Rows<Initializer>();
         this.expressions = new Rows<Expression>();
+        this.queues = new Queues();
         this.types = new Rows<Type>();
         this.typeIndex = new PairIndex();
         this.parameters = new Rows<Parameter>();

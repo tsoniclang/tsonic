@@ -20,7 +20,7 @@ export class Flags {
         this.code = code;
         let names = new IdList<Binding>();
         for (let i: uint32 = 0; i < code.flagCount(); i += 1) {
-            names.append(tree.bindings.add(new Binding(0, "live", false, null)));
+            names.append(tree.bindings.add(new Binding(null, "live", false, null)));
         }
         this.names = move(names);
     }

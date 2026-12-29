@@ -40,6 +40,12 @@ const approved = [
         "Claude 528, Ada A-2908, Rust LLD 8. Wait for the consumer before converting a native answer.",
     ],
     [
+        "runtime/collections/slice.rs",
+        105,
+        "0f87009ca1184588d2b6844210ab396c077929855ce9ceeed1bf87512605209a",
+        "Claude 571, Ada A-2952, Rust LLD 3 §15. Borrow the slice with checked extent and alignment.",
+    ],
+    [
         "runtime/fault.rs",
         169,
         "3a1c86ca5e4561744c8e3eacf8574e81eacf7a455d4860f2ab2e8920eedcea2a",
@@ -77,9 +83,9 @@ const approved = [
     ],
     [
         "runtime/sharing/releases.rs",
-        315,
-        "e4b7db7ced88356feb1537c0d23dc12975ca358e65a97c7c9ac4e4946010b2d9",
-        "Claude 550, Ada A-2927, Rust LLD 8. Exercise slot replacement and reverse list release after map removal.",
+        314,
+        "b7213a19c7328a1d273b0e4c426e5ddb5296397ed9e1cb919d654a89a59acdde",
+        "Claude 571, Ada A-2952, Rust LLD 3 §15. Transfer owned values with their end duty and preserve checked access.",
     ],
     [
         "runtime/sharing/scope.rs",
@@ -173,7 +179,6 @@ const remaining = [
     ["reader/workspace.rs", 137, "ca644d00c58f95f09c19b049f14412354beea96b796957987e855a0d5944d2c0"],
     ["runtime/async/traversal.rs", 295, "8da833457f122188c44909ba8b60b80c60475e95ee3d088214bc33accfa3e424"],
     ["runtime/collections/list.rs", 211, "811b7f7840280867e804237aa3e506dacbb604262c22bc2625b2af3b6c214c65"],
-    ["runtime/collections/slice.rs", 130, "69118889389c981c6f915e391fc9edfa2d583492a0c9974776727eac8927c3a0"],
     ["runtime/sharing/atomic.rs", 47, "d2793abcb921b2a102536e60be4e95c6babc7a42cb6d1dc1d5a4423256c6e5ec"],
     ["runtime/storage/place.rs", 67, "9d3f444e11b4cda15c74e163a380509e1593d3803beaf748f3379001dd9d9ff0"],
     ["runtime/storage/space.rs", 229, "7076c0e95bb5d9eb47ea3305f1c6a4f72b6286c464a5719f3d98ac6f88b033e6"],

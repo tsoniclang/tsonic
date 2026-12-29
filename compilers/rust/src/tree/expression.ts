@@ -312,7 +312,9 @@ export type Expression =
     | ByteStep
     | RuntimeOperation
     | VerifiedAccess
-    | Detached
+    | Separated
+    | Joined
+    | Part
     | Callback
     | Converted
     | Tuple
@@ -653,13 +655,37 @@ export class Callback implements ImplicitlyCopyable {
     }
 }
 
-export class Detached implements ImplicitlyCopyable {
+// During construction the fields are separately owned until the first
+// checked use of the complete value. A join consumes each field once.
+export class Joined implements ImplicitlyCopyable {
     readonly owner: Id<Binding>;
-    readonly position: uint32 | null;
     readonly value: Id<Expression>;
-    constructor(owner: Id<Binding>, position: uint32 | null, value: Id<Expression>) {
+    readonly consume: boolean;
+    constructor(owner: Id<Binding>, value: Id<Expression>, consume: boolean) {
         this.owner = owner;
-        this.position = position;
         this.value = value;
+        this.consume = consume;
+    }
+}
+
+export class Part implements ImplicitlyCopyable {
+    readonly owner: Id<Binding>;
+    readonly local: Id<Binding>;
+    readonly name: string;
+    readonly write: boolean;
+    constructor(owner: Id<Binding>, local: Id<Binding>, name: string, write: boolean) {
+        this.owner = owner;
+        this.local = local;
+        this.name = name;
+        this.write = write;
+    }
+}
+
+export class Separated implements ImplicitlyCopyable {
+    readonly part: Part;
+    readonly fields: Run<Initializer>;
+    constructor(part: Part, fields: Run<Initializer>) {
+        this.part = part;
+        this.fields = fields;
     }
 }

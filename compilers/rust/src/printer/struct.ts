@@ -1,3 +1,4 @@
+import { queueName } from "./release/header.js";
 import { TaskStart } from "../tree/expression.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { cleanupBody, descent, structureStep } from "./release/step.js";
@@ -296,9 +297,12 @@ function interfaceEnd(out: mut<Writer>, row: Trait): void {
                 ? ", steps: &mut tsonic_runtime::Steps"
                 : ", _: &mut tsonic_runtime::Steps",
         );
+        out.text("<");
+        out.text(queueName(row.end.group));
         if (executor !== null) {
-            out.text(concat("<&", concat(executor, ">")));
+            out.text(concat(", &", executor));
         }
+        out.text(">");
     } else if (executor !== null) {
         out.text(row.end.forwards || type === null ? ", ts0_executor: &" : ", _: &");
         out.text(executor);
@@ -307,7 +311,7 @@ function interfaceEnd(out: mut<Writer>, row: Trait): void {
     if (type === null) {
         out.text(";");
     } else if (row.end.visit) {
-        out.text(" { steps.boxed(self); Ok(()) }");
+        out.text(" { tsonic_runtime::Step::step(*self, steps) }");
     } else if (!row.end.releases) {
         out.text(" { Ok(()) }");
     } else {
@@ -329,9 +333,9 @@ function interfaceEnd(out: mut<Writer>, row: Trait): void {
     }
     const name = concat("Box<dyn ", concat(row.name, ">"));
     if (row.end.walk) {
-        header(out, name, row.end.fails, executor);
+        header(out, name, row.end.fails, executor, row.end.group);
         out.text(row.name);
-        out.text("::end(unsafe { at.read() }, steps)");
+        out.text("::end(self, steps)");
         out.depth -= 1;
         out.line();
     } else {

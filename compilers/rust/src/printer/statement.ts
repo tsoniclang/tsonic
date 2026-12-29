@@ -1,9 +1,10 @@
+import { enqueue } from "./release/work.js";
 import { endCall, endTail } from "./release/header.js";
 import { opening, jump, stepLabel, openConsumer, closeConsumer } from "./loop.js";
 import { pinned } from "./frame.js";
 import { Literal } from "../tree/literal.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
-import { decimal } from "../platform/format.js";
+import { concat, decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
 import {
     collecting,
@@ -28,7 +29,6 @@ import {
     Group,
     CatchError,
     Installed,
-    FilledObject,
     Offer,
     Request,
     Delivery,
@@ -145,14 +145,10 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
         return;
     }
     if (is<Defer>(row)) {
-        out.text("unsafe { steps.");
-        out.text(row.method);
-        out.text("(&raw mut (*at).field");
-        out.text(decimal(row.position));
-        out.text(") }");
+        enqueue(out, tree, row.job, concat("self.", row.field));
     } else if (is<Attempt>(row)) {
         collecting(out, tree, row);
-    } else if (is<Installed | FilledObject>(row)) {
+    } else if (is<Installed>(row)) {
         install(out, tree, row);
     } else if (is<Decompose>(row)) {
         decompose(out, tree, row);

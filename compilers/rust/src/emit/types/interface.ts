@@ -100,12 +100,9 @@ export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdL
     const declared = tree.methods.run(declarations);
     const plan: borrow<Releasing> = forms.layout.releasing;
     const walk = plan.group(id) !== null;
-    let declaration = new Trait(
-        viewName(id),
-        null,
-        declared,
-        new TraitEnd(false, plan.throws(id), walk, false, forms.layout.releaseExecutor(id)),
-    );
+    let finish = new TraitEnd(false, plan.throws(id), walk, false, forms.layout.releaseExecutor(id));
+    finish.group = plan.group(id);
+    let declaration = new Trait(viewName(id), null, declared, finish);
     declaration.send = forms.program.threadQualified(id, sendable);
     declaration.sync = forms.program.threadQualified(id, shareable);
     let parents = new IdList<string>();
@@ -134,7 +131,9 @@ function inherited(forms: Forms, source: TypeId, slot: uint32, method: TraitMeth
     }
     const path = concat(viewName(source), concat("::call_", decimal(slot)));
     const call = new TraitCall(path, !plain, true, count);
-    return new TraitMethod(call, method.inputs, method.result, method.receiver, method.plain);
+    let forwarded = new TraitMethod(call, method.inputs, method.result, method.receiver, method.plain);
+    forwarded.borrowsSelf = method.borrowsSelf;
+    return forwarded;
 }
 
 function deliver(
@@ -187,9 +186,10 @@ function deliver(
             !slice && plan.has(row.concrete),
             plan.throws(row.concrete),
             walk,
-            walk && plan.group(row.concrete) !== null,
+            walk && plan.group(row.concrete) === plan.group(id),
             declaration.end.executor,
         );
+        end.group = declaration.end.group;
         end.forwards = forms.layout.releaseExecutor(row.concrete) !== null;
         if (end.forwards && end.executor === null) {
             return false;

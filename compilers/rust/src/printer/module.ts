@@ -1,3 +1,4 @@
+import { queues } from "./release/work.js";
 import { driverModule } from "./driver.js";
 import { walker } from "./walk.js";
 import { binding, functionSpelling, typeSpelling } from "./names.js";
@@ -259,6 +260,7 @@ export function printModule(tree: Tree, publicTypes: Tree | null): string {
     if (publicTypes !== null) {
         prelude(out, tree, publicTypes);
     }
+    queues(out, tree);
     const calls = tree.driver;
     if (calls !== null) {
         driverModule(out, tree, calls);
