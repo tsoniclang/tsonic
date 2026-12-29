@@ -144,15 +144,8 @@ export function invocation(project, call) {
           ".wait().await { Delivered(value) => Ok(value), Failed(e) => Err(e), Closed(_) => unreachable!() }"
         : result;
     const future = "async { " + action + " }";
-    const entered = project.frame
-        ? "finish(crate::case_driver::drive(" + future + "))"
-        : waits
-          ? "finish(" + future + ")"
-          : "enter(|| " + result + ")";
+    const entered = project.frame || waits ? "crate::case_driver::finish(" + future + ")" : result;
     return (
-        locals.join("\n") +
-        "\n    match tsonic_runtime::start::" +
-        entered +
-        " { Ok(value) => answer(value), Err(error) => failed(error) }"
+        locals.join("\n") + "\n    match " + entered + " { Ok(value) => answer(value), Err(error) => failed(error) }"
     );
 }

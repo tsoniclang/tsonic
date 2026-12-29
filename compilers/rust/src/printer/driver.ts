@@ -56,7 +56,7 @@ function cancellation(out: mut<Writer>, stop: DriverAction): void {
     out.line();
 }
 
-function frameCall(out: mut<Writer>, row: FrameCall): void {
+function frameCall(out: mut<Writer>, row: FrameCall, retain: boolean): void {
     out.text("type Action = ");
     out.text(row.stop.action.path);
     out.text(";");
@@ -83,11 +83,13 @@ function frameCall(out: mut<Writer>, row: FrameCall): void {
     release(out, row.wake.action);
     out.text(")) }");
     out.line();
-    out.text("pub(crate) fn retain<T: 'static>(task: Task<T>, executor: &Executor) -> Result<Task<T>, Failure> { ");
-    out.text("task.retain(false, |poll, end, independent| { ");
-    out.text("let rights = admit(poll, end, independent, executor)?; ");
-    out.text("Ok(rights.map_stop(|action| cancellation(action, executor))) }) }");
-    out.line();
+    if (retain) {
+        out.text("pub(crate) fn retain<T: 'static>(task: Task<T>, executor: &Executor) -> Result<Task<T>, Failure> { ");
+        out.text("task.retain(false, |poll, end, independent| { ");
+        out.text("let rights = admit(poll, end, independent, executor)?; ");
+        out.text("Ok(rights.map_stop(|action| cancellation(action, executor))) }) }");
+        out.line();
+    }
     out.text("pub(crate) fn background<T: 'static>(task: Task<T>, executor: &Executor) -> Result<Action, Failure> { ");
     out.text("task.detach(|poll, end, independent| admit(poll, end, independent, executor)) }");
     out.line();
@@ -132,7 +134,7 @@ export function driverModule(out: mut<Writer>, tree: Tree, calls: DriverCalls): 
     cancellation(out, calls.stop);
     const frame = calls.frame;
     if (frame !== null) {
-        frameCall(out, frame);
+        frameCall(out, frame, tree.usage.invokes("crate::tsonic_driver::retain"));
     }
     const report = calls.report;
     if (report !== null) {

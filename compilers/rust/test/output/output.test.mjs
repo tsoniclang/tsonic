@@ -47,7 +47,7 @@ test("checked operations carry the source and propagate errors", () => {
     checkClient(
         project,
         `assert_eq!(library::div(-9, 2)?, -4);
-        for (n,d) in [(3,0), (i32::MIN,-1)] { assert_eq!(library::div(n,d).unwrap_err().place(), "main.ts:1:65"); }`,
+        for (n,d) in [(3,0), (i32::MIN,-1)] { assert_eq!(library::div(n,d).unwrap_err().place(), "main.ts:1:57"); }`,
     );
 });
 
@@ -433,12 +433,14 @@ test("a named task starts before its wait and a detached task stays on the entry
     );
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    const calls = ["task::local(", "task::begin(", ".background(", ".wait().await"].map(s => code.indexOf(s));
+    const calls = ["task::local(", "task::started(", "tsonic_driver::detach(", ".wait().await"].map(s =>
+        code.indexOf(s),
+    );
     assert.ok(
         calls.every((n, i) => n >= 0 && (!i || n > calls[i - 1])),
         code,
     );
-    assert.match(code, /start::run_task/);
+    assert.match(code, /start::plain/);
 });
 
 test("stacked attributes attach to the next function and quote Rust text", () => {
@@ -625,7 +627,7 @@ test("the client reads public input rows without looking at generated files", as
     };
     assert.match(
         invocation(project, { call: "later", with: [7] }),
-        /start::finish\(async .*match crate::later\(&7i32\)\?\.wait\(\)\.await/,
+        /case_driver::finish\(async .*match crate::later\(&7i32\)\?\.wait\(\)\.await/,
     );
 });
 

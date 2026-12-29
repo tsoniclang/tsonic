@@ -13,7 +13,6 @@ import { siteOf, type Refusal } from "@program/targets/refusal";
 import { type borrow, type mut, type uint32 } from "@platform/core";
 import { scalarType } from "../../layout/shape.js";
 import { callerLoan, pointer, originIndex } from "../../layout/loan.js";
-import { placeText } from "../frame/link.js";
 import { Boundary, Export, Gate } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
@@ -99,7 +98,6 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     const waits = instance.form.waits && !instance.form.yields;
     const selection: borrow<Selection> = forms.layout.selection;
     const body = selection.bodies.instance(entry.instance);
-    const starts = selection.driver.executor === null && waits;
     const site = siteOf(forms.program, entry.origin);
     if (loan && (instance.form.waits || instance.form.yields)) {
         return internal("the owned suspension result", site);
@@ -180,7 +178,7 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     if (!wrap) {
         return new Export(item.scope(), item.name, alias, run, null);
     }
-    const gate = new Gate(starts ? placeText(forms.program, instance.origin) : null, waits, mode, release, contract);
+    const gate = new Gate(waits, mode, release, contract);
     const boundary = new Boundary(
         output,
         signature.content.mutable(),

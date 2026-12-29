@@ -73,7 +73,7 @@ export function externalClasses(program: Program): readonly ExternalType[];
 export function linkFunction(options: MojoOptions, id: string, module: string, owner: string, name: string): void;
 export function linkValue(options: MojoOptions, conversion: "" | "Int" | "UInt" | "StringSpan"): void;
 export function linkCallback(options: MojoOptions, input: number, module: string, trait: string): void;
-export function linkNeeds(options: MojoOptions, raises: boolean, looped: boolean, state: string): void;
+export function linkNeeds(options: MojoOptions, raises: boolean): void;
 export function linkTrait(options: MojoOptions, id: string, trait: string): void;
 export function linkBound(options: MojoOptions, id: string, position: number, trait: string): void;
 export function linkExplicit(options: MojoOptions, site: number, ordinal: number): void;

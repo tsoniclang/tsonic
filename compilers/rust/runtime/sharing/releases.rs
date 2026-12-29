@@ -220,16 +220,12 @@ mod public_owners {
     }
 
     #[test]
-    fn explicit_failure_returns_and_drop_failure_reaches_the_loop() {
+    fn explicit_failure_returns_to_the_owner() {
         fn fail(_: ()) -> Result<(), Failure> {
             Err(Failure::new(crate::Text::literal("release"), "entry"))
         }
-        assert!(Owned::new((), fail).release().is_err());
-        let result = crate::start::enter(|| {
-            drop(Owned::new((), fail));
-            Ok(())
-        });
-        assert!(result.is_err());
+        let failure = Owned::new((), fail).release().unwrap_err();
+        assert_eq!(failure.place(), "entry");
     }
 }
 

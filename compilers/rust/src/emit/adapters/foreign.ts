@@ -137,9 +137,7 @@ export function foreign(
     }
     let call = converted;
     if (link.waits) {
-        call = tree.expressions.add(
-            new Launch(converted, place, forms.layout.releasePolicy(idResult), "start", adapter),
-        );
+        call = tree.expressions.add(new Launch(converted, forms.layout.releasePolicy(idResult), "start", adapter));
     }
     const fails = external.rules.effects.mayFail;
     rows.append(tree.addStatement(new Return(call, fails, false)));

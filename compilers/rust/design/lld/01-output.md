@@ -145,17 +145,10 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       lib.rs                the modules, and the names that native files use
       fault.rs              the error of the language
       async/                tasks, the loop and threads
-        events.rs             the two hooks of the first thread
-        inbox.rs              what arrives from other threads, and the lock
-        poller.rs             waiting for descriptors
-        pool.rs               native job handoff and delivery
         sequence.rs           suspended sequences and async sequences
         traversal.rs          synchronous traversal and unopened inputs
         start.rs              an entry from its call to the exit code
         task.rs               the block of a task: start, wake, result, close
-        times.rs              native deadline conversion
-        turns.rs              ready tasks on a supplied executor
-        wait.rs               what a native file can wait for
       collections/          lists and slices
         list.rs               what a list needs beside Vec
         slice.rs              parts of a list
@@ -440,17 +433,10 @@ Call the platform directly first. Write missing pure calculations once in ets. F
 | --- | --- |
 | `lib.rs` | The generated program and native providers need one crate root and the same types and traits. |
 | `fault.rs` | Rust errors carry neither a checked Tsonic site nor the report and delivery states of that failure. |
-| `async/events.rs` | Only entry status. The common frame offers unobserved failures. |
-| `async/inbox.rs` | A Rust waker needs to schedule a token on its owning loop without sharing the local task. |
-| `async/poller.rs` | std has no descriptor wait set with an interrupt and independent read and write tokens. Use the approved common boundary for the kernel operations. |
-| `async/pool.rs` | Deliver an accepted worker result or retire an unaccepted job. The package chooses workers. |
 | `async/sequence.rs` | Native futures have no request, item, close and error handoff. Retain only those operations. |
 | `async/start.rs` | Convert a selected entry result to process status. The selected driver owns the event loop. |
 | `async/task.rs` | Native futures are lazy. Start at Call and retain the outcome until wait or close. |
-| `async/times.rs` | Translate the platform clock and deadline for the contracted wait. The driver decides timer order. |
 | `async/traversal.rs` | A consumer exit has to close the producer before the checked destination resumes. |
-| `async/turns.rs` | Delivery of a queued task needs a revocable ticket for the caller executor. |
-| `async/wait.rs` | Expose native readiness and interruption to the installed wait function. |
 | `collections/list.rs` | Keep only size checks, controlled allocation, and ordered or failing ends missing from Vec. |
 | `collections/slice.rs` | Translate bounds and split failures at their original sites. Direct Rust slices replace unchecked projections. |
 | `numbers/number.rs` | Built-in conversions and arithmetic do not record Tsonic fault sites or all domain checks. |

@@ -23,7 +23,7 @@ fn main() {
     assert_eq!(library::plain(), 2);
     assert!(library::work().is_err());
     assert!(library::later().is_err());
-    tsonic_runtime::start::finish(async {
+    library::case_driver::finish(async {
         assert!(matches!(library::work()?.wait().await, Delivered(4)));
         let task = unsafe { library::later()?.transfer() };
         assert!(matches!(task.wait().await, Delivered(4)));
@@ -61,14 +61,14 @@ export function run(child: owned<Task<int32>>): Task<int32> {
 use tsonic_runtime::{Owned, TryRelease, task::{begin, Delivery::*}, native_future};
 use std::{rc::Rc, cell::Cell};
 fn main() {
-    tsonic_runtime::start::finish(async {
+    library::case_driver::finish(async {
         let calls = Rc::new(Cell::new(0));
         let mark = calls.clone();
         let wait = native_future(std::future::pending::<i32>(), move |_| {
             mark.set(mark.get() + 1);
             Ok(())
         });
-        let input = begin(wait, |_| Ok(()), "child")?;
+        let input = started(wait, |_| Ok(()))?;
         let parent = library::run(Owned::new(input, TryRelease::try_release))?;
         let error = parent.${arrow ? "release" : "close"}().unwrap_err();
         assert_eq!(calls.get(), 1);
@@ -98,13 +98,13 @@ export function run(): Task<int32> {
 }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /call: \|_env\| tsonic_runtime::task::begin\(closure_\d+\(\), /);
+    assert.match(text, /call: \|_env\| tsonic_runtime::task::started\(closure_\d+\(\), /);
     runClient(
         project,
         `
 fn main() {
     assert!(library::run().is_err());
-    tsonic_runtime::start::finish(async {
+    library::case_driver::finish(async {
         let task = unsafe { library::run()?.transfer() };
         let failure = task.wait().await;
         assert!(matches!(failure, tsonic_runtime::task::Delivery::Failed(e) if e.message().as_str() == "inside"));
@@ -128,14 +128,14 @@ test("unread execution errors end quietly and a pending task's close error enter
     runClient(
         project,
         `
-use tsonic_runtime::{Owned, TryRelease, task::begin, native_future, fault};
+use tsonic_runtime::{Owned, TryRelease, task::started, native_future, fault};
 fn main() {
-    tsonic_runtime::start::enter(|| {
+    library::case_driver::finish(async {
         for fails in [false, true] {
             let wait = native_future(std::future::pending::<i32>(), move |_| {
                 if fails { Err(fault::bounds("close")) } else { Ok(()) }
             });
-            let input = begin(wait, |_| Ok(()), "child")?;
+            let input = started(wait, |_| Ok(()))?;
             assert_eq!(library::run(Owned::new(input, TryRelease::try_release))?, if fails { 2 } else { 3 });
         }
         Ok(())

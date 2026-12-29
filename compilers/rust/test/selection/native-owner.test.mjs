@@ -108,7 +108,7 @@ mod native {
         `
 ${heap}
 fn main() {
-    tsonic_runtime::start::enter(|| {
+    library::case_driver::finish(async {
         check();
         Ok(())
     }).unwrap();
