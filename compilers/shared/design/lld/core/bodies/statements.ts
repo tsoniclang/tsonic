@@ -363,7 +363,7 @@ export type Protocol<U> = Elements | Scalars | Cursor<U> | Producer;
 export class TraversalBounds<D extends ImplicitlyCopyable> implements ImplicitlyCopyable {
     readonly request: Point;
     readonly item: BindingRef;
-    readonly deliver: D;
+    readonly deliver: origins<D, deliver>;
     readonly exhausted: Point;
     readonly control: LoopControl;
 
@@ -385,7 +385,7 @@ export class Traversal<U, W, D extends ImplicitlyCopyable> {
     /** [lld] Item storage initialized on successful delivery. */
     readonly item: BindingRef;
     /** [lld] Private acquisition point, replaced by the selected item delivery at that point. */
-    readonly deliver: D;
+    readonly deliver: origins<D, bounds>;
     /** [lld] Statement executed for a delivered item. */
     readonly body: StatementRef;
     /** [lld] Point reached for the next iteration. */
