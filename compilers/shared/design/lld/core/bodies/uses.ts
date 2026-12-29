@@ -12,7 +12,7 @@ import { type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import type { OperationId } from "../operations/operation.js";
 import type { PlaceId } from "../storage/place.js";
 import type { Slot } from "../storage/slot.js";
-import type { ExpressionRef, Point } from "./structure.js";
+import type { ExpressionRef, Occurrence, Point } from "./structure.js";
 import type { Body } from "./body.js";
 import { type ActionId, type Work } from "./release.js";
 import { type Facts, type Recipient, type Subject, type Use, type UseAction, type Verified } from "./verified.js";
@@ -60,6 +60,16 @@ export class PointUses {
 
     /** [lld] Build only from the structure and evidence of this verification. */
     constructor(code: Verified) {
+        design();
+    }
+
+    /** [lld]
+     * Return the unique owner of this operand after checking the complete
+     * child forest. Every expression chain must terminate in a statement.
+     * A call binds callee, receiver and inputs to the invoked operation at
+     * its named invoke point, preserving the separate semantic handoff.
+     */
+    parent(child: ExpressionRef): Occurrence {
         design();
     }
 

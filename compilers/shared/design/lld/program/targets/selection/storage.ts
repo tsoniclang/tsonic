@@ -12,7 +12,7 @@ import { design } from "../../../design.js";
 import { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { type ImplicitlyCopyable, type owned, type uint32 } from "../../../platform/core.js";
 import type { Program } from "../../rows/program.js";
-import type { Selection } from "./selection.js";
+import type { Facts } from "./facts.js";
 
 const lengthChange: uint32 = 4;
 const capacity: uint32 = 8;
@@ -46,6 +46,6 @@ export class StorageUses {
     }
 }
 
-export function storage(program: Program, selected: Selection): StorageUses {
+export function storage(program: Program, selected: Facts): StorageUses {
     design();
 }

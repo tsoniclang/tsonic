@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../design.js";
-import type { Invoked } from "../calls/calls.js";
+import type { Invoked } from "./invocation.js";
 import type { Taken } from "../../core/storage/place.js";
 import type { mut } from "../../platform/core.js";
 import type { TypedExpression } from "../../typing/rows/expressions.js";

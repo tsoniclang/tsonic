@@ -7,7 +7,7 @@ import { design } from "../../design.js";
 import type { InstanceId } from "../../core/storage/key.js";
 import { MachineTarget } from "../../core/operations/machine.js";
 import { type Taken } from "../../core/storage/place.js";
-import type { Invoked } from "../calls/calls.js";
+import type { Invoked } from "../frame/invocation.js";
 import { type mut } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import type { ResourceCall, TypedExpression } from "../../typing/rows/expressions.js";
