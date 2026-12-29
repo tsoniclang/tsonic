@@ -15,6 +15,7 @@ import { OpenNumber } from "../../types/builtins/open-numbers.js";
 import { type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import type { Scalar } from "../../types/domains/value.js";
 import type { Frame } from "../frame/frame.js";
+import type { Viewed } from "../places/transfers.js";
 
 export function constant(frame: mut<Frame>, type: TypeId, value: Scalar | OpenNumber | string): ConstantId {
     design();
@@ -33,6 +34,7 @@ export function install(frame: mut<Frame>, origin: Origin, slot: SlotId | null, 
     design();
 }
 
-export function stored(frame: mut<Frame>, node: NodeId, type: TypeId, value: ConstantId, mode: PassingMode): SlotId {
+/** [lld] Return the constant's materialized slot and its actual installation. */
+export function stored(frame: mut<Frame>, node: NodeId, type: TypeId, value: ConstantId, mode: PassingMode): Viewed {
     design();
 }

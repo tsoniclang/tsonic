@@ -25,12 +25,20 @@ export class Child implements ImplicitlyCopyable {
     readonly expression: ExpressionRef;
     /** [lld] Selected rights at this input. */
     readonly mode: PassingMode;
+    /** [lld] Implicit conversion of this completed input before the parent's take, if any. */
+    readonly convert: Point | null;
     /** [lld] Point where the parent accepts the result. */
     readonly take: Point;
     /** [lld] Test point on this child if it selects a control path. */
     readonly decision: Point | null;
 
-    constructor(expression: ExpressionRef, mode: PassingMode, take: Point, decision: Point | null) {
+    constructor(
+        expression: ExpressionRef,
+        mode: PassingMode,
+        take: Point,
+        decision: Point | null,
+        convert: Point | null,
+    ) {
         design();
     }
 }

@@ -36,7 +36,7 @@ import { rootOf, Segment, through } from "../places/places.js";
 import { deliver, explicit, viewed } from "../places/transfers.js";
 import { type ArmResult, Fork } from "../values/conditions.js";
 import type { Frame } from "../frame/frame.js";
-import { widen } from "../places/unions.js";
+import { widen, widenInput } from "../places/unions.js";
 import { stored } from "../values/values.js";
 
 export class Visit implements ImplicitlyCopyable {
@@ -218,11 +218,11 @@ export class CopiedInput implements ImplicitlyCopyable {
 
     finish(frame: mut<Frame>, rows: TypedRows, value: Taken | null): Taken | null {
         const source = rows.expressions.at(this.input);
-        const converted = widen(frame, source, source.type, this.to, value);
+        const converted = widenInput(frame, source, this.to, value);
         if (converted === null || is<Id<Slot>>(converted) || !frame.targets.kind(source.type).same(kindAbsence)) {
             return deliver(frame, source.node, converted, readPassing, new ProofOnly());
         }
-        return stored(frame, source.node, source.type, converted, readPassing);
+        return stored(frame, source.node, source.type, converted, readPassing).slot;
     }
 }
 

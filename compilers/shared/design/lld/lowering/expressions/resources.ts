@@ -24,6 +24,9 @@ export function resourceTarget(call: ResourceCall, clone: InstanceId | null): Ma
  * shortening check before publication and any element ends. Read the
  * typed acknowledgement at that exact expression for the invocation
  * origin. No operation name or target policy can supply this fact.
+ * For insertion pass the exact Check of the inclusive bound to invocation.
+ * It runs after preparing the inputs and before they change hands.
+ * Pass null if no such check was emitted.
  */
 export function operate(
     frame: mut<Frame>,

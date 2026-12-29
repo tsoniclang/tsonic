@@ -10,6 +10,7 @@ import type { Target } from "../operations/call.js";
 import type { OperationRow } from "../operations/operation.js";
 import type { Parts } from "../operations/parts.js";
 import { Borrow, Copy, Move, Write } from "../operations/transfer.js";
+import { roleArgument } from "../storage/origin.js";
 import type { Constant } from "../storage/constant.js";
 import type { Place, PlaceId, Taken } from "../storage/place.js";
 import { isTemporary, type Slot, type SlotId } from "../storage/slot.js";
@@ -44,6 +45,7 @@ import {
     type Point,
     StatementRef,
     sameNode,
+    samePoint,
 } from "./structure.js";
 import { type Use, useRead, useTake, type Verified } from "./verified.js";
 
@@ -538,7 +540,48 @@ export class OperandSources {
         return is<Literal>(kind) && is<Id<Constant>>(at) && kind.constant.same(at);
     }
 
+    // The return uses its local save. Follow a loan to the slot that supplied it.
+    private prepared(code: Verified, edge: Child, use: Use): boolean {
+        const expected = edge.convert;
+        const subject = use.subject;
+        let slot: SlotId | null = is<Id<Slot>>(subject)
+            ? subject
+            : is<Id<Place>>(subject)
+              ? wholeSlot(code.body, subject)
+              : null;
+        let before = edge.take.phase;
+        while (slot !== null) {
+            const source = this.makers.source(slot);
+            if (source === null || !code.reached(source)) {
+                break;
+            }
+            const point = code.body.structure().link(source).point;
+            if (!sameNode(point.node, edge.take.node) || point.phase >= before) {
+                break;
+            }
+            before = point.phase;
+            const row = code.body.row(source);
+            const work = row.operation;
+            if (is<Borrow>(work)) {
+                slot = wholeSlot(code.body, work.place);
+                continue;
+            }
+            if (is<Write>(work)) {
+                if (!isTemporary(code.body.slot(slot)) || row.origin.role.same(roleArgument)) {
+                    break;
+                }
+            } else if (!is<Widen>(work)) {
+                break;
+            }
+            return expected !== null && samePoint(point, expected);
+        }
+        return expected === null;
+    }
+
     accepts(code: Verified, edge: Child, parent: Occurrence | null, use: Use): boolean {
+        if (!this.prepared(code, edge, use)) {
+            return false;
+        }
         const tree = code.body.structure();
         const row = rowAt(tree.expressions, edge.expression.position);
         const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
@@ -576,6 +619,21 @@ export class OperandSources {
                 return true;
             }
             const slot = wholeSlot(code.body, subject);
+            const acquire = kind.acquire;
+            if (acquire !== null && use.action.same(useRead) && edge.mode.read()) {
+                const loan = slot ?? behind(code.body, subject);
+                if (loan !== null && code.body.place(subject).steps.count <= 1 && isTemporary(code.body.slot(loan))) {
+                    const source = this.makers.source(loan);
+                    if (source !== null && code.reached(source) && samePoint(tree.link(source).point, acquire)) {
+                        const op = code.body.row(source).operation;
+                        if (is<Borrow>(op)) {
+                            return (
+                                op.result.same(loan) && op.access.same(edge.mode) && matchesRead(code, kind, op.place)
+                            );
+                        }
+                    }
+                }
+            }
             if (slot === null) {
                 return false;
             }

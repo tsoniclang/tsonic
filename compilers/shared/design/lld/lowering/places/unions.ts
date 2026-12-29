@@ -32,6 +32,19 @@ export function widen(
 }
 
 /** [lld]
+ * Widen a completed operand for its consumer. On an actual conversion
+ * pass the same point to Occurrences.convert and the Widen operation.
+ * This applies to receivers and arguments, constructed elements and
+ * fields, declarations, stores, returns and offers. Preserve the point
+ * before any loan of the converted result or following operand. A
+ * missing input or unchanged representation creates no new phase.
+ * A conversion internal to producing a value stays on its producer.
+ */
+export function widenInput(frame: mut<Frame>, row: TypedExpression, to: TypeId, value: Taken | null): Taken | null {
+    design();
+}
+
+/** [lld]
  * Convert a completed branch operand at its own use. When a Widen
  * is necessary, bind it to the Cast of that operand at Convert. Keep
  * the original access and support. A missing result has no conversion.

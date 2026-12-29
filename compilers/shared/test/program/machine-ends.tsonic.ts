@@ -90,9 +90,9 @@ function operation(
     builder.append(ops, here, new Call(null, target, new Run<Taken, BodyPool>(0, 0)), invoke);
     builder.endExpression(
         expression,
-        new Invocation<Child, Target>(target, null, null, createList<Child>(), new CallPoints(handoff, invoke)),
+        new Invocation<Child, Target>(target, null, null, createList<Child>(), new CallPoints(handoff, invoke, null)),
     );
-    const child = new Child(expression, ownedPassing, builder.point(new Complete()), null);
+    const child = new Child(expression, ownedPassing, builder.point(new Complete()), null, null);
     builder.endStatement(use, new Evaluate<Child>(child));
     let children = createList<StatementRef>();
     appendRow(children, use);

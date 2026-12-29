@@ -267,6 +267,7 @@ function choose(view: Observations, value: Choose<Child>): Choose<Use> {
                 ref(view, part.body),
                 labels(part.constants),
                 labelPoints(view, part),
+                part.decision === null ? null : view.point(part.decision),
             ),
         );
     }
@@ -452,19 +453,23 @@ function statement(exits: Departures, op: SourceStatement): ClosedStatement {
         return new Protected(parts, exits.leavesFinalizer(op.finalizer), offers, view.point(op.after));
     }
     if (is<ReturnValue<Child>>(op)) {
-        return new ReturnValue<Use>(optional(view, op.value));
+        return new ReturnValue<Use>(
+            optional(view, op.value),
+            view.point(op.leave),
+            op.install === null ? null : view.point(op.install),
+        );
     }
     if (is<ThrowValue<Child>>(op)) {
-        return new ThrowValue<Use>(view.use(op.error));
+        return new ThrowValue<Use>(view.use(op.error), view.point(op.leave));
     }
     if (is<BreakLoop>(op)) {
-        return new BreakLoop(ref(view, op.loop));
+        return new BreakLoop(ref(view, op.loop), view.point(op.leave));
     }
     if (is<ContinueLoop>(op)) {
-        return new ContinueLoop(ref(view, op.loop));
+        return new ContinueLoop(ref(view, op.loop), view.point(op.leave));
     }
     if (is<CloseBody>(op)) {
-        return new CloseBody();
+        return new CloseBody(view.point(op.leave));
     }
     return new Offer<Use, Suspension>(view.use(op.value), view.point(op.transfer), exits.suspension(op.waiting));
 }
@@ -553,7 +558,7 @@ function deviceText(view: Observations, id: ExpressionRef): Literal | null {
     const index = view.selected.kernels.devices.at(view.selectedNumber);
     const device = rowAt(view.program.kernels.devices, index.position);
     const constant = device.checks.literal(view.points.operation(kind.invoke, 0));
-    return constant === null ? null : new Literal(constant);
+    return constant === null ? null : new Literal(constant, null);
 }
 
 // Check the named write against the proof block for this answer, including a missing write.
@@ -621,7 +626,7 @@ function expression(
         return text;
     }
     if (is<Literal>(op)) {
-        return new Literal(op.constant);
+        return new Literal(op.constant, op.install === null ? null : view.point(op.install));
     }
     if (is<Read>(op)) {
         const root = op.root;
@@ -644,7 +649,7 @@ function expression(
         return new Cast<Use>(view.use(op.value), op.numeric, op.delivery);
     }
     if (is<Scalar<Child>>(op)) {
-        return new Scalar<Use>(view.use(op.left), op.operation, optional(view, op.right));
+        return new Scalar<Use>(view.use(op.left), op.operation, optional(view, op.right), view.point(op.compute));
     }
     if (is<Negate<Child>>(op)) {
         return new Negate<Use>(view.use(op.value));
@@ -689,7 +694,7 @@ function expression(
         return new Interpolate<Use>(operands(view, op.parts));
     }
     if (is<FunctionValue<Child>>(op)) {
-        return new FunctionValue<Use>(op.functionId, operands(view, op.captures));
+        return new FunctionValue<Use>(op.functionId, operands(view, op.captures), view.point(op.complete));
     }
     if (is<InvocationNode<Child, ProofTarget>>(op)) {
         const call = invocation(view, id, suppliers);
@@ -701,7 +706,11 @@ function expression(
             optional(view, op.callee),
             optional(view, op.receiver),
             operands(view, op.inputs),
-            new CallPoints(view.point(op.handoff), view.point(op.invoke)),
+            new CallPoints(
+                view.point(op.handoff),
+                view.point(op.invoke),
+                op.bounds === null ? null : view.point(op.bounds),
+            ),
         );
     }
     if (is<Start<Child>>(op)) {
