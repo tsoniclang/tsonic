@@ -155,7 +155,7 @@ Only reachable events have obligations. At an ordinary await and an asynchronous
 
 JavaScript retains no binding for physical storage. Receiving ReleaseStorage or an EndValue with storageOnly true in this projection is an internal error. A null hook alone never proves that a part has no observable end.
 
-Use the shared omission test on the clearing call, and execute its source in the JavaScript case gate to check the actual release order. The omitted replacement must leave an outstanding obligation even after reading all signals. An initial scope opening has no acquisition point. Only a later acquisition compares the supplied point with the ordered start.
+Run shared sequentialCoverage on the JS application client with both cleanup projections. Skipping an ordinary sequential completion and ContinueHere must succeed. Omitting an empty break, either test answer or an impossible answer must fail even with no remaining cleanup. Use the shared omission test on the clearing call, and execute its source in the JavaScript case gate to check the actual release order. The omitted replacement must leave an outstanding obligation even after reading all signals. An initial scope opening has no acquisition point. Only a later acquisition compares the supplied point with the ordered start.
 
 
 Allocate guard storage at fresh routine entry, visible on unopened and running paths. Set Region.initial here only if Region.enter is null. Otherwise initialize at exactly the supplied Sequence.enter before any entry work, including each fresh iteration. A resume preserves the current values.
