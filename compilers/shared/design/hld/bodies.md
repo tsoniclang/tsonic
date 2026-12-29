@@ -16,7 +16,7 @@ A verification operation has exactly one owning occurrence and phase. For exampl
 
 ## 2. Interface
 
-Use five reads. [Selection](../lld/program/targets/selection/selection.ts) lends a [selected body](../lld/program/targets/control/bodies.ts). Its three node reads borrow from it. The storage-dependent [cleanup projection](../lld/program/targets/control/cleanup.ts) owns its result and uses references from that same body. References are typed and local to that closed body and domain. Never mix activations or selections. A writer starts at the root and follows children. It cannot submit a candidate sequence for recognition.
+Use five reads. [Facts](../lld/program/targets/selection/facts.ts) closes demand, effects, loan and supplier decisions without a dependency on control. Control uses those facts to publish all reached bodies. The returned selection owns the same facts and the completed bodies. Its facts never lead a writer back to private proof rows. [Selection](../lld/program/targets/control/select.ts) lends a [selected body](../lld/program/targets/control/bodies.ts). Its three node reads borrow from it. The storage-dependent [cleanup projection](../lld/program/targets/control/cleanup.ts) owns its result and uses references from that same body. References are typed and local to that closed body and domain. Never mix activations or selections. A writer starts at the root and follows children. It cannot submit a candidate sequence for recognition.
 
 | Read | Necessary answer | Why it is separate |
 | --- | --- | --- |
