@@ -211,6 +211,17 @@ The target writes the fields of its manifest in order. The helpers in `output/js
 
 A finding of the frontend at a place in the settings has the path `tsonic.json` and no line. `output/place` computes it from the text that the command has read.
 
+Keep the import list and slash factory together in the package settings. A slash factory is an object with exactly
+two nonempty strings, as in `"slash": {"module": "common:pattern", "export": "literal"}`. A malformed field is
+SET03 and a duplicate key follows the ordinary settings rule. Preserve each value's own span. When the first module
+of this installation enters the project, give both settings to the frontend independently. An absent import list
+does not suppress a factory. A dependency has its own settings even when its first use comes through a driver.
+
+The command imports maps and sets from `common:collections` and text operations from `common:text`.
+Use positions belonging to the text being sliced. Keep the offsets of settings and reported places in UTF-16.
+A module enters the project on the first successful insertion of its package and logical path.
+Repeated entries in one module keep their individual export choices.
+
 ## 5. What a target gives
 
     export interface Target {
