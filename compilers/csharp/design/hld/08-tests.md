@@ -630,3 +630,16 @@ two fixed owners and count the same two scope ends. Keep the existing
 behavior, architecture, size and cost requirements in addition to this
 gate. Run the language programs with real results, then the compiler
 and library suites after the complete implementation.
+
+## Typed body readings
+
+The C# gate compiles all fourteen source spans with their fixture
+declarations. Measure the complete declarations in the emitted projects,
+including exclusive helpers, generated iterator methods and activation
+classes. The broker fixture selects shutdown to reach retire. Measure
+retire itself. Measure the arrow in accumulate both inside the parent
+and separately, and include the full File type and its individual
+constructor and close method. Feed the complete set to the common
+`checkReadingSizes` once. Missing declarations and compilation errors
+fail the gate. Test extraction keeps the exact emitted bytes and never
+rewrites the output. The approved denominators are in [readings](readings.md).

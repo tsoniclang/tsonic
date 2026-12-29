@@ -10,7 +10,11 @@ import { NativeFields } from "./item.js";
 export class Block {
     readonly parent: uint32;
     nodes: uint32[];
-    label: string;
+    /** [lld] Targets are allocated only for nonlocal exits or a continue that must reach an explicit step. */
+    exit: string;
+    advance: string;
+    /** [lld] Index immediately after the authored loop body when a step or post-test prefix follows. */
+    advanceAt: uint32 | null;
     constructor(parent: uint32) {
         design();
     }

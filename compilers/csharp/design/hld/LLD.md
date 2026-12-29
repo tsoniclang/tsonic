@@ -277,3 +277,19 @@ created at the throw statement. Fault.AtThrow(site) supplies this origin
 once on the same language fault. A residual CLR rethrow leaves it intact.
 The entry catch writes the message and optional site from the escaping
 fault. See [entry and executor](05-tasks-and-threads.md#11-entry).
+
+## Control destinations in the printer
+
+A lexical loop owns two possible target names. A break crossing a switch
+or a nested loop jumps to a label after the entire loop. A continue
+crossing a loop jumps to the end of the selected body, before any explicit
+step or condition prefix. A local continue also uses that location if it
+would otherwise skip such a prefix. Use native break and continue in
+all other cases. Record the boundary when building the body. An ordinary
+block never needs these destinations.
+
+Each outer action of runtime Pending.Step has its own integer case,
+including a conditional release with its entire nested arm. The runtime
+advances before this action can push more work. Terminate each case and
+pop only on the default case. Policy.End uses the same statement printer
+without an advance switch. The printer consumes native blocks directly.
