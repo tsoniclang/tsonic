@@ -12,6 +12,11 @@ Run shared cases through the same adapter on each implemented target. Keep one e
 
 ## 1. Files
 
+The [source tree](../../../docs/architecture/structure.md) gives the component roots.
+Compiler-local paths in this part start at `compilers/shared/`. Paths starting
+with `cli/`, `tests/`, `tools/`, `docs/`, `compilers/` or `libs/` start at
+the repository root.
+
 | File | Owns | Excludes |
 | --- | --- | --- |
 | `test/owners/collections.d.mts` | The declarations of PairIndex, TextIndex and Uint32Vector that `test/owners/client.d.mts` exports to tests by name | Exposing the local type aliases or implementing their operations |
@@ -27,16 +32,16 @@ Run shared cases through the same adapter on each implemented target. Keep one e
 | `test/cases/values.mjs` | arguments and results of calls, as a case writes them and as a JavaScript module has them | |
 | `test/cases/comparison/limits.mjs` | the first sufficient allowance and the refusal one below it | |
 | `test/cases/comparison/judge.mjs` | one case with one compiler: agrees, differs | |
-| `test/applications/run.mjs` | complete applications from `test/applications/<name>`, arguments, expected streams and exits | native files and build flags |
-| `test/cases/command/cases.mjs` | the steps of a command case and their observations | the executable of a target |
-| `test/cases/command/tree.mjs` | names, contents and links of a folder | |
-| `test/cases/command/faults.mjs` | failures and interruption at a selected filesystem call, confined to the test folder | |
-| `test/cases/command/archives.mjs` | the handbook binding and checks on selected native archives, their symbols, machines and real paths | executing an archive |
-| `test/cases/command/contract.mjs` | the invented target, a call to readyWhile alone that selects the checked registration without reaching ready, rejection of a missing or incorrectly typed live question, recovery, limits and competing builds | package installation |
-| `test/cases/command/executor.mjs` | a private loop selected without source calls, checked callback and port identities, re-exported post, invalid driver metadata and signatures | executing a real target loop |
-| `test/cases/command/packages.mjs` | the steps for a new application and library with the actual command | files of the platform and the invocation of a built application |
-| `test/cases/command/shutdown.mjs` | entry and background failures with and without an accepting listener, expected trace and exit status | process launch and target-specific cleanup trace |
-| `test/cases/command/suspension.mjs` | waiting task liveness on the owning thread, changes while registered, failure, detachment, trace and exit status | process launch and bounded wait |
+| `tests/programs/applications/run.mjs` | complete applications from `tests/programs/applications/<name>`, arguments, expected streams and exits | native files and build flags |
+| `cli/command/test/cases.mjs` | the steps of a command case and their observations | the executable of a target |
+| `cli/command/test/tree.mjs` | names, contents and links of a folder | |
+| `cli/command/test/faults.mjs` | failures and interruption at a selected filesystem call, confined to the test folder | |
+| `cli/command/test/archives.mjs` | the handbook binding and checks on selected native archives, their symbols, machines and real paths | executing an archive |
+| `cli/command/test/contract.mjs` | the invented target, a call to readyWhile alone that selects the checked registration without reaching ready, rejection of a missing or incorrectly typed live question, recovery, limits and competing builds | package installation |
+| `cli/command/test/executor.mjs` | a private loop selected without source calls, checked callback and port identities, re-exported post, invalid driver metadata and signatures | executing a real target loop |
+| `cli/command/test/packages.mjs` | the steps for a new application and library with the actual command | files of the platform and the invocation of a built application |
+| `cli/command/test/shutdown.mjs` | entry and background failures with and without an accepting listener, expected trace and exit status | process launch and target-specific cleanup trace |
+| `cli/command/test/suspension.mjs` | waiting task liveness on the owning thread, changes while registered, failure, detachment, trace and exit status | process launch and bounded wait |
 | `test/cases/generated.test.mjs` | preparation of every generated family without emission | target execution |
 | `test/cases/generated/random.mjs` | the repeatable sequence of choices for release trees and output trees | the shape of a tree |
 | `test/cases/generated/releases.mjs` | the nested owners, their expected order of release and the last error | |
@@ -62,13 +67,13 @@ Run shared cases through the same adapter on each implemented target. Keep one e
 | `test/cases/uses.tsonic.ts` | [declarations used by a library client](#declarations-used-by-a-library-client) in its checked program | deciding which declarations the library promises |
 | `test/cases/current.mjs` | the functions of `index.ts` of this repository: project, outcome. A backend is an input. | a backend |
 | `test/cases/run.mjs` | the command | |
-| `test/cost/basics.ts` | integer chains, recursion, checked division, a floating series and text formatting | target timing |
-| `test/cost/lists.ts` | sieve, matrix multiplication, heapsort, points, words, map counts and spreading a list | target storage |
-| `test/cost/growth.ts` | appending the same text to a local and to a field | target representation |
-| `test/cost/operations.ts` | dispatch, captures, text operations, records, maps, choices, errors, shared owners and a labelled break that releases an owner | target adapters |
-| `test/cost/waits.ts` | sequence traversal, five nested waits and the eight generator pairs below | target scheduling |
-| `test/cost/clock.ts` | the declaration and effects of tick shared by the waiting pairs | the implementation of tick |
-| `test/comparisons` | the comparison of whole projects ([section 6](#6-whole-projects)) | |
+| `tests/cost/basics.ts` | integer chains, recursion, checked division, a floating series and text formatting | target timing |
+| `tests/cost/lists.ts` | sieve, matrix multiplication, heapsort, points, words, map counts and spreading a list | target storage |
+| `tests/cost/growth.ts` | appending the same text to a local and to a field | target representation |
+| `tests/cost/operations.ts` | dispatch, captures, text operations, records, maps, choices, errors, shared owners and a labelled break that releases an owner | target adapters |
+| `tests/cost/waits.ts` | sequence traversal, five nested waits and the eight generator pairs below | target scheduling |
+| `tests/cost/clock.ts` | the declaration and effects of tick shared by the waiting pairs | the implementation of tick |
+| `tests/programs/comparisons` | the comparison of whole projects ([section 6](#6-whole-projects)) | |
 | `test/cases/shortest.mjs` | the shortest text of a number, worked out with whole numbers only, and numbers in the middle between two texts. The tests of a backend use it too. | |
 | `test/cases/evaluation.mjs` | making a constant for each call and comparing the results or required refusals of the interpreter | running a backend |
 | `test/cases/evaluated.test.mjs` | controls for these comparisons, the interpreter with texts in UTF-8 and the digits of numbers from [part 18](18-text-and-maps.md) | a backend |
@@ -88,7 +93,7 @@ from the models that predict their results.
 
 | Area | Construction and comparison |
 | --- | --- |
-| Command | `cases/command/packages.mjs` runs `runningScenarios` and `libraryAndFailureScenarios`. The command fixtures in `command/contract` at the project root separate module resolution (`modules.txt`) from native declarations and names (`names.txt`). |
+| Command | `cli/command/test/packages.mjs` runs `runningScenarios` and `libraryAndFailureScenarios`. The command fixtures in `cli/command/src/contract` separate module resolution (`modules.txt`) from native declarations and names (`names.txt`). |
 | Evidence | In `cases/evidence/definitions.mjs`, `definitions` passes the declarations from `readDefinitions` to `formDefinitions`. In `owners/probes.mjs`, `probes` uses `readDeclarations` and `methodText` to make calls from the client declarations. |
 | Source inputs | `fixtures/unit.ts` keeps the module path and file path together in `SourcePaths`. `syntax/tree.test.ts` checks each node with `checkNode`. `syntax/declarations.test.ts` uses `single` for one declaration. |
 | Program | `program/bodies.mjs` starts `generate` with `createContext`. In `program/nesting.test.mjs`, `run` calls `createState` and `prepareRun`, runs the operations with `execute` and returns the result of `summarize`. |
@@ -100,7 +105,7 @@ from the models that predict their results.
 
 ### Cost on each target
 
-Each backend builds the same five Tsonic libraries in `test/cost`. The sources contain no timing code.
+Each backend builds the same five Tsonic libraries in `tests/cost`. The sources contain no timing code.
 
 Build waits with the shared declaration and rules of `tick(): Task<void>`. The target supplies one scheduling turn per tick. It cannot fail or reenter and requires no particular thread. Use the same clock on both sides. Check the sum and the number of turns. With 100,000 inputs `asyncReady` gives each item without waiting, `asyncWaiting` waits on every 1,024th index starting at zero, and `bodyWaiting` waits on the same indices only for yielded items. These take 0, 98 and 65 turns respectively.
 
@@ -212,7 +217,7 @@ schema is a change to a private copy of the fixture.
 
 ### Programs, generated sets and commands
 
-Small exported functions, their calls, and refusals belong to the corpus. The shared applications in `test/applications/run.mjs` run without arguments. Each must exit with code 0, write its expected output exactly and leave the error stream empty. The command tests of a target check failures of a complete program. The inputs in `test/applications/<name>` are the source files (the suffix `.tsonic.ts` becomes `.ts` in a package) and `expected.txt`. The printing declaration in `test/applications/console.tsonic.ts` is shared by these programs. The target receives only the sources and arguments. It supplies a native operation for the declared `print(text: string)` that writes the text followed by one newline. Extra observations of a heap or an instrumented build are checked separately by that target. A trace records the order and number of releases. The target can check other properties of the same source, such as mappings and the representation of a value. The common comparison has one answer for every target. It cannot depend on a platform stack, a file name of the output or an order the language leaves open.
+Small exported functions, their calls, and refusals belong to the corpus. The shared applications in `tests/programs/applications/run.mjs` run without arguments. Each must exit with code 0, write its expected output exactly and leave the error stream empty. The command tests of a target check failures of a complete program. The inputs in `tests/programs/applications/<name>` are the source files (the suffix `.tsonic.ts` becomes `.ts` in a package) and `expected.txt`. The printing declaration in `tests/programs/applications/console.tsonic.ts` is shared by these programs. The target receives only the sources and arguments. It supplies a native operation for the declared `print(text: string)` that writes the text followed by one newline. Extra observations of a heap or an instrumented build are checked separately by that target. A trace records the order and number of releases. The target can check other properties of the same source, such as mappings and the representation of a value. The common comparison has one answer for every target. It cannot depend on a platform stack, a file name of the output or an order the language leaves open.
 
 The runner of `test/cases/generated` uses the same checking, emission and execution for each named batch. Shared generators produce runnable programs that every target accepts, and the target suites test dropping a running task. The models and generators of [section 5](details/12-case-format.md#programs-that-are-made) stay in `test/escapes`. Record each seed and size, the numbers of programs, calls and refusals and the name and inputs of a difference. Keep explicit refusals, minimum numbers of accepted cases, reductions of failing examples and comparisons with the independent model as well as between twins. An absent result or an extra result fails. A large finite domain can be visited by a loop in the program. The expected values still come from the independent calculation.
 
@@ -256,7 +261,7 @@ The files by subject are:
 
 - `test/cases/generated/run.mjs` schedules the sets and uses `runner.mjs`. `bodies.mjs`, `pairs.mjs`, `given-away.mjs`, `known-arms.mjs`, `conditions.mjs`, and `number-bounds.mjs` select the examples of section 5.
 - In the same folder `releases.mjs` generates nested releases, `chains.mjs` chains and trees, and `written.mjs` generic functions paired with their written instances. `forms/bodies.mjs`, `forms/programs.mjs` and `forms/values.mjs` make the bodies, four forms, and types of another comparison of generic functions. `unions.mjs`, `inputs.mjs` and `numeric.mjs` cover uses of unions, inputs against constant evaluation and exact arithmetic.
-- `test/applications/run.mjs` supplies each application's source files both to the target and to the structure test. The application sees `console.tsonic.ts` as `console.ts` and its own `NAME.tsonic.ts` files as `NAME.ts`. `test/cases/command/cases.mjs` reads and executes the steps of a command case, `tree.mjs` compares folders, and `faults.mjs` supplies faults for the file operations. [Part 21](21-command.md#10-tests) specifies what they prove.
+- `tests/programs/applications/run.mjs` supplies each application's source files both to the target and to the structure test. The application sees `console.tsonic.ts` as `console.ts` and its own `NAME.tsonic.ts` files as `NAME.ts`. `cli/command/test/cases.mjs` reads and executes the steps of a command case, `tree.mjs` compares folders, and `faults.mjs` supplies faults for the file operations. [Part 21](21-command.md#10-tests) specifies what they prove.
 
 Each target fixes a reproducible ordinary sample and provides the larger run for a release. Measure a set on a target before choosing its size. Count programs, calls and refusals per group before and after a move. Account for every difference and check that a deliberate mistake at the owning compiler operation fails the corresponding test.
 
@@ -266,7 +271,7 @@ The following checks are independent. An accepted source by itself proves that t
 
 1. **Rules.** For each rule with an accepted case, `cases.test.mjs` requires a nonempty list of calls on an accepted case of that rule, a complete application that names the rule, or the reason described below. A complete application refers to a rule by the path and name of one of its accepted cases. The reader resolves that name to exactly one rule. A missing case or application is an error. A call or application must exercise the stated rule and have an independent expectation. Rules with refusals alone continue to require the specified findings.
 
-   The map `applicationRules` in `test/applications/run.mjs` associates an application with the names of the accepted cases it exercises. Only an application in the set that all targets run can occur in the map. The comparison is by path and case name, independent of position or wording of a rule.
+   The map `applicationRules` in `tests/programs/applications/run.mjs` associates an application with the names of the accepted cases it exercises. Only an application in the set that all targets run can occur in the map. The comparison is by path and case name, independent of position or wording of a rule.
 2. **Forms.** The same shared test for every backend compares the forms in the checked programs reached from the called entries with the compiler's closed sets of operations, statements, exits, conversions and types. Follow the bodies and the types used by those entries, including indirect calls and concrete instances. An unused declaration, an uncalled entry or an emitted file alone cannot give a mark. Derive the sets from the compiler's definitions. Adding an alternative must make the test fail until there is a program that exercises it. Do not keep a second list of alternatives in the test. A reached type must be closed. Check this before passing over type arguments such as a static value or a type constructor. An open `StaticCalculation` must fail that check. Its closed array supplies the evidence for the value type.
 3. An unexecuted place is no defect by itself, and tests follow the [rule for required observations](../TESTING.md).
 
@@ -561,7 +566,7 @@ Read the same sources, roots, libraries and contracts for verification and measu
 
 ### Files
 
-| File in `test/comparisons` | Owns | Excludes |
+| File in `tests/programs/comparisons` | Owns | Excludes |
 | --- | --- | --- |
 | `run.mjs` | the command and its arguments | |
 | `catalog.mjs` | the groups of projects, choosing by name | the contents of a project |
@@ -626,7 +631,7 @@ These four groups run only when named. Neither the ordinary case reader nor `npm
 | `variants` | Add a comment with a non-BMP character and a CRLF to a single source. Shift expected source ranges in UTF-16 units, keep ranges inside generated text unchanged and use the ordinary byte budget for both texts. For a project with several modules, reverse their enumeration and leave names, roots, maps and contracts unchanged. |
 | `budgets` | Give each changed single source one byte less. The first admission request must fail with the exact byte count, even for a source with a syntax error. |
 | `interactions` | Check equivalent forms of calls, constants, narrowing and imports, and field restoration on different paths. |
-| `libraries` | Run the examples and the bounded clients described in [the library inventory](../../../test/comparisons/libraries/README.md), including sequence closure at every prefix. |
+| `libraries` | Run the examples and the bounded clients described in [the library inventory](../../../tests/programs/comparisons/libraries/README.md), including sequence closure at every prefix. |
 
 A variant is made only from a case without its own limits, cuts or input errors. A prefix would change an initial byte order mark or hashbang, so such sources are left alone. A variant inherits the expectation of its original case with the specified changes of position. The one-byte-short project has its own expectation.
 
@@ -635,9 +640,9 @@ The catalog supplies an observation for every case, variant, budget, interaction
 ### The commands
 
 ```sh
-node test/comparisons/run.mjs check [--list] CURRENT [NAME ...]
-node test/comparisons/run.mjs time CURRENT [NAME ...]
-node test/comparisons/run.mjs scale CURRENT [SHAPE ...]
+node tests/programs/comparisons/run.mjs check [--list] CURRENT [NAME ...]
+node tests/programs/comparisons/run.mjs time CURRENT [NAME ...]
+node tests/programs/comparisons/run.mjs scale CURRENT [SHAPE ...]
 ```
 
 `CURRENT` is the folder of a backend after its build.
@@ -677,9 +682,9 @@ For [prefix permission](program/checked-program.md#prefix-links) check the publi
 
 For a true answer measure work across doubled lengths with unique storage and one initially shared buffer. Check at most one detachment for that sharing, an unchanged alias, geometric capacity where controlled and linear total growth work. For false check ordinary native behavior without imposing a growth bound.
 
-**Providers.** Stage the shared compiler from `tsonic` and a target compiler from its own repository. Stage every library from `libs` at the same revision for a comparison, including the JavaScript and native pairs in [part 21](21-command.md#release-archives). Compare installed package identities and inputs independently of repository names.
+**Providers.** Stage the shared compiler from `compilers/shared` and each target from its own directory under `compilers` at the same revision. Stage every library from `libs` at the same revision for a comparison, including the JavaScript and native pairs in [part 21](21-command.md#release-archives). Compare installed package identities and inputs independently of repository names.
 
-**Inventory boundaries.** The shared checks for npm dependencies and native sources cover the compiler, its tools and the launcher. Count the entire source tree except the independent project roots listed in `test/architecture/inventory.ts`. The libraries own `libs/`. Each target owns its folder under `targets/`. Match those paths from the repository root, including their descendants. A similar name, a new unassigned folder or a nested occurrence inside shared stays in scope. Apply the same boundary in Git and in a source snapshot. Each independent project checks its own inventory in full.
+**Inventory boundaries.** The shared checks for npm dependencies and native sources cover the compiler, its tools and the launcher. Count the entire source tree except the independent project roots listed in `test/architecture/inventory.ts`. The libraries own `libs/`. Each target owns its exact root under `compilers/`. The shared checks include the bridge under `tools/bridge/`, including its dependency on the shared compiler and its example manifest. Match those paths from the repository root, including their descendants. A similar name, a new unassigned folder or a nested occurrence inside shared stays in scope. Apply the same boundary in Git and in a source snapshot. Each independent project checks its own inventory in full.
 
 **Test declarations.** Type-check test clients strictly with the declarations in `test/fixtures/node.d.ts` for the Node operations they use. Load no ambient packages. Check every npm dependency of the compiler, bootstrap, build tools and launcher against its exact expected inventory.
 
@@ -687,7 +692,7 @@ For a true answer measure work across doubled lengths with unique storage and on
 
 `nativeFiles(root, separate)` lists the C#, Rust, Mojo and C files in a source checkout or source snapshot. Include tracked files and new source, excluding generated build output and installed packages. Compare both lists exactly, including empty files. Reject duplicates, missing decisions, links in place of source and changes even at equal length. Use a separately reviewed inventory as the expectation, never the result of the scan.
 
-The structure check uses the same subject and size rules for source and test modules. In `test/comparisons/libraries` the license of an adapted program is a companion of that program. The companion and its JSON source form one unit. Each rule names its own tests. These are the other files of the same modules and the shared test clients. A client only constructs inputs or reads results. The test decides which result is required.
+The structure check uses the same subject and size rules for source and test modules. In `tests/programs/comparisons/libraries` the license of an adapted program is a companion of that program. The companion and its JSON source form one unit. Each rule names its own tests. These are the other files of the same modules and the shared test clients. A client only constructs inputs or reads results. The test decides which result is required.
 
 | Module | Tests or provides | Additional files |
 | --- | --- | --- |
@@ -706,9 +711,9 @@ The structure check uses the same subject and size rules for source and test mod
 | `test/escapes/unions` | ownership of the live arm under tests and writes | See the tests of the corresponding rule. |
 | `test/verify/random` | generated bodies compared with the ownership model | `test/verify/random/loans.test.mjs`, `test/verify/random/owners.test.mjs`, `test/verify/random/protected.test.mjs`, `test/verify/random/suspensions.test.mjs` |
 | `test/cases/comparison` | expected calls, refusals, limits and differences from case expectations | Case runner table above |
-| `test/comparisons/execution` | processes, output, profiling and reports for project comparisons | Project comparison table above |
-| `test/cost` | Tsonic inputs for timed pairs on every target | Section 1 |
-| `test/applications` | application runner and its shared console declaration | See the tests of the corresponding rule. |
+| `tests/programs/comparisons/execution` | processes, output, profiling and reports for project comparisons | Project comparison table above |
+| `tests/cost` | Tsonic inputs for timed pairs on every target | Section 1 |
+| `tests/programs/applications` | application runner and its shared console declaration | See the tests of the corresponding rule. |
 
 ## Regression checks
 
