@@ -18,8 +18,10 @@ export class Address implements ImplicitlyCopyable {
     readonly key: ExpressionId | null;
     /** [lld] Native member spelling when a fixed field permits property syntax. */
     readonly known: string | null;
+    /** [lld] Companion lvalue for an address-valued field, consumed when crossing the explicit dereference. */
+    readonly companion: ExpressionId | null;
     /** [lld] Keep the base and key together until the final use or installation. */
-    constructor(base: ExpressionId, key: ExpressionId | null, known: string | null) {
+    constructor(base: ExpressionId, key: ExpressionId | null, known: string | null, companion: ExpressionId | null) {
         design();
     }
 }
