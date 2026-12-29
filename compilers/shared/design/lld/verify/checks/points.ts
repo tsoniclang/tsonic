@@ -32,6 +32,8 @@ import type { Verified } from "../../core/bodies/verified.js";
  * At a conditional store match the observed value to the decision. Require
  * the right child and installation on the writing arm alone, using the
  * same destination. The retaining arm performs no replacement.
+ * A call belongs to its invocation, except that the machine operation
+ * installing a list part belongs to precisely that part’s Install point.
  */
 export function validPoints(code: Verified): boolean {
     design();
