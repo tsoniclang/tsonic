@@ -48,7 +48,7 @@ export function programs() {
     assert.equal(rows.filter(row => row.name.endsWith(" (immediate)")).length, 8);
     assert.equal(
         rows.reduce((sum, row) => sum + row.calls.length, 0),
-        270,
+        272,
     );
     rows.push(...cases(contracts, "concurrency/waiting/optional-owners"));
     rows.push(...cases(contracts, "ownership/transfers/spare-text"));

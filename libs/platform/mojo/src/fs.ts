@@ -1,24 +1,26 @@
-import { unsafe } from "lang:unsafe";
-import { mkdir, unlink, rmdir, symlink, link } from "std.os";
+import { attr, native } from "lang:attributes";
+import { create_directory, remove_file, remove_folder, create_link } from "./native/fs.mojo";
 
-export function createDirectory(path: string, mode: uint32): void {
-    unsafe(() => mkdir(path, int64(mode)));
-}
+attr(native({ binds: create_directory, thread: "any", requires: "nothing", fails: true, reenters: false }), {
+    path: native({ escapes: "no" }),
+});
+export declare function createDirectory(path: string, mode: uint32): void;
 
-export function removeFile(path: string): void {
-    unsafe(() => unlink(path));
-}
-export function removeFolder(path: string): void {
-    unsafe(() => rmdir(path));
-}
+attr(native({ binds: remove_file, thread: "any", requires: "nothing", fails: true, reenters: false }), {
+    path: native({ escapes: "no" }),
+});
+export declare function removeFile(path: string): void;
 
-export function createLink(target: string, path: string, symbolic: boolean): void {
-    if (symbolic) {
-        unsafe(() => symlink(target, path));
-    } else {
-        unsafe(() => link(target, path));
-    }
-}
+attr(native({ binds: remove_folder, thread: "any", requires: "nothing", fails: true, reenters: false }), {
+    path: native({ escapes: "no" }),
+});
+export declare function removeFolder(path: string): void;
+
+attr(native({ binds: create_link, thread: "any", requires: "nothing", fails: true, reenters: false }), {
+    target: native({ escapes: "no" }),
+    path: native({ escapes: "no" }),
+});
+export declare function createLink(target: string, path: string, symbolic: boolean): void;
 
 export {
     statNumbers,

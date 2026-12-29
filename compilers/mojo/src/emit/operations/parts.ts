@@ -36,7 +36,7 @@ import { binary, type ExpressionId, integer, list, method0, reference } from "..
 import { type Frame, literal, Result } from "../frame/frame.js";
 import { counted, viewed } from "../adapters/view.js";
 import { deviceSplit } from "../adapters/slice.js";
-import { movedOut, still } from "../slots/moved.js";
+import { emptiedRecord, movedOut, still } from "../slots/moved.js";
 import { give, operand, taken } from "../slots/operand.js";
 import { field, Spot } from "../values/place.js";
 import type { Source } from "../frame/source.js";
@@ -105,9 +105,8 @@ function fields(frame: mut<Frame>, source: Source, variables: Variables, operati
     if (!empties) {
         return;
     }
-    const gone = movedOut(frame.link, type, object);
-    const end = runtimeCall(frame.link, runtimeForget, gone);
-    frame.statement(new Evaluate(end, true));
+    const end = emptiedRecord(frame.link, type, object);
+    frame.statement(end);
 }
 
 // An array or a list under a name, while its elements are given away.

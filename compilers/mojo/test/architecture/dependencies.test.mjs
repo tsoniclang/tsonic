@@ -293,7 +293,7 @@ test("compiler dependencies including linked and indirect packages", async conte
 
 test("a generated project depends only on our modules and standard modules", context => {
     const rows = inventory();
-    const source = "export async function run(x: owned<int32>): Task<int32> { return x; }";
+    const source = "export async function run(x: int32): Task<int32> { return x; }";
     for (const project of projectsOf({ source, library: true }).projects) {
         for (const file of project.files) {
             if (file.path.endsWith(".mojo")) {
