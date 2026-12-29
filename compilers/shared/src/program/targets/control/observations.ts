@@ -9,6 +9,7 @@ import {
     Projection,
     Read,
     SharedField,
+    TypeTest,
 } from "../../../core/bodies/expressions.js";
 import { Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
 import { type Child, type Pause, OpenScalar, OpenQuotation } from "../../../core/bodies/links.js";
@@ -868,21 +869,27 @@ export class Observations {
         if (activation === null && is<Lend>(action)) {
             activation = new Immediate();
         }
-        const parent = child.take.node;
+        const take = child.take;
+        const parent = take.node;
+        let retained = false;
+        const tree = this.code.body.structure();
         if (is<StatementRef>(parent)) {
-            const row = rowAt(this.code.body.structure().statements, parent.position);
-            if (is<Choose<Child>>(row.kind) && row.kind.subject.expression.position === ref.position) {
-                const acquire = row.kind.subject.take;
-                if (this.points.count(acquire) !== 1) {
-                    throw new Error("Missing switch subject acquisition");
-                }
-                const op = this.code.body.row(this.points.operation(acquire, 0)).operation;
-                const slot = is<Write>(op) ? wholeSlot(this.code.body, op.place) : null;
-                if (slot === null) {
-                    throw new Error("Missing switch subject storage");
-                }
-                save = this.binding(slot);
+            const row = rowAt(tree.statements, parent.position);
+            retained = is<Choose<Child>>(row.kind) && row.kind.subject.expression.position === ref.position;
+        } else {
+            const row = rowAt(tree.expressions, parent.position);
+            retained = is<TypeTest<Child>>(row.kind) && is<Acquire>(rowAt(row.site.phases, take.phase));
+        }
+        if (retained) {
+            if (this.points.count(take) !== 1) {
+                throw new Error("Missing subject acquisition");
             }
+            const op = this.code.body.row(this.points.operation(take, 0)).operation;
+            const slot = is<Write>(op) ? wholeSlot(this.code.body, op.place) : null;
+            if (slot === null) {
+                throw new Error("Missing subject storage");
+            }
+            save = this.binding(slot);
         }
         const observed = this.point(this.points.observed(ref));
         const test = child.decision;

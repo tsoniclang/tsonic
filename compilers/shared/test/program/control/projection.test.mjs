@@ -31,3 +31,8 @@ test("foreign and out-of-range retained bindings fail before indexing", () => {
     assert.throws(() => client.invalid(9, 0), /Retained binding/);
     assert.throws(() => client.invalid(8, 2), /Retained binding/);
 });
+
+test("equal ends keep independent failure residuals while different sites stay distinct", () => {
+    assert.equal(client.residuals(false), true);
+    assert.equal(client.residuals(true), true);
+});

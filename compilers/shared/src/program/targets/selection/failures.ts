@@ -237,14 +237,14 @@ function releases(
     ends: SelectedEnds,
     proof: mut<Implications>,
 ): void {
-    const ownedParts: borrow<Graph> = contents.owned();
+    const ownedParts: borrow<Graph> = ends.owned();
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
         if (ends.environmentFree(type)) {
             continue;
         }
         const release = nodes.release(type);
-        if (contents.directFailure(type)) {
+        if (!ends.closed(type) && contents.directFailure(type)) {
             const hook = contents.fallibleHook(type);
             if (hook !== null) {
                 proof.imply(hook.position, null, release);

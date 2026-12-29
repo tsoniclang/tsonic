@@ -140,7 +140,7 @@ export function selectedFlow(api, body, literal, script) {
                 values.set(state.outstanding.position, task);
                 assert.deepEqual(wait.point, wait.pending);
                 script.log.push(script.ready ? "ready" : "pending");
-                if (!script.ready || wait.turnRequired) {
+                if (!script.ready || script.deferReady) {
                     const saved = new Map();
                     for (const ref of state.live) {
                         if (values.has(ref.position)) {

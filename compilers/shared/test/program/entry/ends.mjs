@@ -66,11 +66,15 @@ function environmentEnds(client, compile, range) {
             assert.deepEqual(answer([name]), [true, false, false, true, false, false], name);
             assert.deepEqual(answer([name], "apply", true), [true, true, false, true, true, false], name);
         }
-        for (const group of [["real"], ["real", "plain"], ["plain", "real"], ["given"], ["given", "empty"]]) {
+        for (const group of [["real"], ["real", "plain"], ["plain", "real"]]) {
+            assert.deepEqual(answer(group), [false, false, false, true, false, false], group.join(", "));
+            assert.deepEqual(answer(group, "apply", true), [false, true, false, true, true, false], group.join(", "));
+        }
+        for (const group of [["given"], ["given", "empty"]]) {
             assert.deepEqual(answer(group), [false, true, true, true, true, true], group.join(", "));
         }
         assert.deepEqual(answer(["boxed"], "keep"), [false, false, false, true, false, false]);
-        assert.deepEqual(answer(["boxed", "real"], "keep"), [false, true, true, true, true, true]);
+        assert.deepEqual(answer(["boxed", "real"], "keep"), [false, false, false, true, false, false]);
         assert.deepEqual(answer(["hook"], "other"), [false, true, false, true, true, false]);
     });
 

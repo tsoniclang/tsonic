@@ -105,7 +105,11 @@ export class Projection<U> {
     }
 }
 
-/** [lld] Test membership against closed alternatives. */
+/** [lld]
+ * Test membership against closed alternatives. A retained subject has
+ * one acquisition write at value.take. Its published save identifies
+ * the binding read in the corresponding arm.
+ */
 export class TypeTest<U> {
     /** [lld] Subject evaluated before the test. */
     readonly value: origins<U, value>;

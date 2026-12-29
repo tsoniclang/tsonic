@@ -2,69 +2,101 @@
 // though the checked program contains other closures of the same type.
 import { Id } from "../../../base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
-import { move, type mut, type uint32 } from "../../../platform/core.js";
+import { Graph } from "../../../base/order/graph.js";
+import { type borrow, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { kindBlock, kindCallable } from "../../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { BodyList } from "../../rows/body-list.js";
 import type { Program } from "../../rows/program.js";
 import type { Outside } from "../../types/outside.js";
-import { copiedHandle, type TypeContents } from "../../types/type-contents.js";
+import { CapturePart, copiedHandle, type TypeContents } from "../../types/type-contents.js";
 import type { Dispatch } from "./dispatch.js";
 
-function proven(program: Program, bodies: BodyList, dispatch: Dispatch, outside: Outside): Uint32Vector {
-    // Zero has no supplier, one only empty suppliers, two needs an environment.
-    let suppliers = zeros(dispatch.nodes.count);
+// 0 has no supplier, 1 only named or empty internal functions,
+// 2 an internal environment, 3 at least one unknown outside supplier.
+function suppliers(program: Program, bodies: BodyList, dispatch: Dispatch): Uint32Vector {
+    let result = zeros(dispatch.nodes.count);
     for (let i: uint32 = 0; i < dispatch.count(); i += 1) {
         const source = dispatch.source(i);
         const target = dispatch.target(i);
-        if (suppliers.at(target) === 2) {
-            continue;
+        let kind: uint32 = 1;
+        if (source >= bodies.count) {
+            kind = 3;
+        } else if (source >= bodies.instances && bodies.code(program, source).body.captures.count !== 0) {
+            kind = 2;
         }
-        const empty =
-            source < bodies.instances ||
-            (source < bodies.count && bodies.code(program, source).body.captures.count === 0);
-        suppliers.replace(target, empty ? 1 : 2);
+        if (kind > result.at(target)) {
+            result.replace(target, kind);
+        }
     }
-    let empty = zeros(program.types.count());
+    return move(result);
+}
+
+function parts(program: Program, bodies: BodyList, contents: TypeContents, dispatch: Dispatch): Graph {
+    let selected = new Graph(program.types.count());
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
-        if (program.types.open(type)) {
-            continue;
-        }
-        // A block is empty on release. A copied handle never owns the payload.
-        if (program.types.kind(type).same(kindBlock) || copiedHandle(program, type)) {
-            empty.replace(i, 1);
-        }
-        if (!program.types.kind(type).same(kindCallable) || outside.gives(type)) {
-            continue;
-        }
-        if (suppliers.at(dispatch.nodes.value(type)) === 1) {
-            empty.replace(i, 1);
+        for (let e = contents.first(type); e !== 0; e = contents.next(e)) {
+            const edge = contents.edge(e);
+            const path = edge.path;
+            if (edge.owned && (!is<CapturePart>(path) || dispatch.supplies(bodies.closure(path.closure), type))) {
+                selected.connect(edge.type.position, i);
+            }
         }
     }
-    return move(empty);
+    return move(selected);
 }
 
 export class SelectedEnds {
+    private readonly captures: Graph;
+    private readonly internal: Uint32Vector;
     private readonly empty: Uint32Vector;
     private readonly work: Uint32Vector;
 
     constructor(program: Program, bodies: BodyList, contents: TypeContents, dispatch: Dispatch, outside: Outside) {
-        const empty = proven(program, bodies, dispatch, outside);
+        const selected = suppliers(program, bodies, dispatch);
+        const edges = parts(program, bodies, contents, dispatch);
         const count = program.types.count();
+        let empty = zeros(count);
+        let internal = zeros(count);
         let work = zeros(count);
         for (let i: uint32 = 0; i < count; i += 1) {
-            if (empty.at(i) !== 0) {
+            const type = new Id<TypeRow>(i);
+            if (program.types.open(type)) {
                 continue;
             }
-            const type = new Id<TypeRow>(i);
+            const kind = program.types.kind(type);
+            if (kind.same(kindBlock) || copiedHandle(program, type)) {
+                empty.replace(i, 1);
+                continue;
+            }
+            if (kind.same(kindCallable) && !outside.gives(type) && !contents.hasExplicitHook(type)) {
+                const known = selected.at(dispatch.nodes.value(type));
+                if (known === 1 || known === 2) {
+                    internal.replace(i, 1);
+                    if (known === 1) {
+                        empty.replace(i, 1);
+                    }
+                    continue;
+                }
+            }
             if (contents.directVisible(type)) {
                 work.replace(i, 1);
             }
         }
-        contents.owned().spreadExcept(work, empty);
+        edges.spreadExcept(work, empty);
+        this.captures = move(edges);
+        this.internal = move(internal);
         this.empty = move(empty);
         this.work = move(work);
+    }
+
+    owned(): borrow<Graph, this> {
+        return this.captures;
+    }
+
+    closed(type: TypeId): boolean {
+        return this.internal.at(type.position) !== 0;
     }
 
     environmentFree(type: TypeId): boolean {
@@ -74,7 +106,7 @@ export class SelectedEnds {
         return this.work.at(type.position) !== 0;
     }
 
-    spread(contents: TypeContents, active: mut<Uint32Vector>): void {
-        contents.owned().spreadExcept(active, this.empty);
+    spread(active: mut<Uint32Vector>): void {
+        this.captures.spreadExcept(active, this.empty);
     }
 }

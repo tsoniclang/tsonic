@@ -1,6 +1,6 @@
 import { BindingRef, BodyStamp, Point, ScopeRef } from "../../../src/core/bodies/structure.js";
 import { is, move, type uint32 } from "../../../src/platform/core.js";
-import { appendRow, createList, rowAt, rowCount } from "../../../src/platform/list.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../../src/platform/list.js";
 import { SourceSite } from "../../../src/program/rows/program.js";
 import {
     Action,
@@ -41,8 +41,15 @@ import {
 import { CleanupPlan } from "../../../src/program/targets/control/projection.js";
 import { ownedPassing } from "../../../src/types/rows/type-rows.js";
 
+function acquisitions(): List<Point | null> {
+    let result = createList<Point | null>();
+    appendRow<Point | null>(result, null);
+    appendRow<Point | null>(result, null);
+    return move(result);
+}
+
 function site(i: uint32): SourceSite {
-    return new SourceSite("app", "body.ts", i);
+    return new SourceSite("app", "body.ts", i, i + 1);
 }
 
 // The lexical exit has an optional physical release and an unconditional
@@ -90,7 +97,7 @@ function example(branch: boolean, physicalOnly: boolean): CleanupPlan {
     appendRow(flags, new InitialFlag(bit, true));
     let regions = createList<Region | null>();
     appendRow<Region | null>(regions, new Region(scope, move(flags), plan));
-    return new CleanupPlan(new Cleanup(owner, move(entries), move(regions), move(plans)), 2);
+    return new CleanupPlan(new Cleanup(owner, move(entries), move(regions), move(plans)), acquisitions());
 }
 
 export function checked(keep: boolean, branch: boolean, physicalOnly: boolean): boolean {
@@ -185,7 +192,7 @@ export function failures(skip: boolean): boolean {
     appendRow(entries, new Entry(head, createList<Guard>(), createList<Change>(), null, null));
     appendRow(entries, new Entry(tail, createList<Guard>(), createList<Change>(), null, null));
     appendRow(entries, new Entry(finish, createList<Guard>(), createList<Change>(), null, null));
-    const bound = new CleanupPlan(new Cleanup(owner, move(entries), move(regions), move(generals)), 2);
+    const bound = new CleanupPlan(new Cleanup(owner, move(entries), move(regions), move(generals)), acquisitions());
     const projected = bound.project(createList<BindingRef>());
     const region = rowAt(projected.regions, 0);
     if (region === null) {
@@ -203,4 +210,54 @@ export function failures(skip: boolean): boolean {
         entry.onFailure !== null &&
         entry.onFailure.entry.position === 2
     );
+}
+
+// Different entry keys, one acquired duty. The failure of either occurrence
+// must resume the residual of that exact exit, even in the common order.
+export function residuals(otherSite: boolean): boolean {
+    const owner = new BodyStamp(17);
+    const scope = new ScopeRef(owner, 0);
+    const plan = new GeneralRef(owner, 0);
+    let steps = createList<Step>();
+    let entries = createList<Entry>();
+    for (let i: uint32 = 0; i < 2; i += 1) {
+        const key = new EntryKey(owner, i + 2);
+        const at: uint32 = otherSite ? i : 0;
+        const value = new EndOffer(new BindingRef(owner, 1));
+        appendRow<Step>(steps, new Action(value, site(at), createList<Change>(), null, failed(key, false)));
+        const route = new EntryRoute(new EntryKey(owner, i), scope, new StepRef(plan, i), new Arrive(), null);
+        appendRow(entries, new Entry(route, createList<Guard>(), createList<Change>(), null, null));
+    }
+    for (let i: uint32 = 2; i < 4; i += 1) {
+        const target = new EntryRoute(new EntryKey(owner, i), null, new NoWork(), new Arrive(), new PassOn());
+        appendRow(entries, new Entry(target, createList<Guard>(), createList<Change>(), null, null));
+    }
+    let regions = createList<Region | null>();
+    appendRow<Region | null>(regions, new Region(scope, createList<InitialFlag>(), plan));
+    let generals = createList<General>();
+    appendRow(generals, new General(move(steps)));
+    const source = new CleanupPlan(new Cleanup(owner, move(entries), move(regions), move(generals)), acquisitions());
+    const projected = source.project(createList<BindingRef>());
+    const region = rowAt(projected.regions, 0);
+    if (region === null) {
+        return false;
+    }
+    if (otherSite) {
+        return is<GeneralRef>(region.form);
+    }
+    if (!is<Ordered>(region.form) || rowCount(region.form.ends) !== 1) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < 2; i += 1) {
+        const entry = rowAt(projected.entries, i);
+        if (
+            !is<OrderedStart>(entry.start) ||
+            entry.start.index !== 0 ||
+            entry.onFailure === null ||
+            entry.onFailure.entry.position !== i + 2
+        ) {
+            return false;
+        }
+    }
+    return true;
 }
