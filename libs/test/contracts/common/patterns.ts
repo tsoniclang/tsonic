@@ -17,8 +17,8 @@ import { PatternMistake, readFlags } from "./patterns/flags";
 import { spelling } from "./patterns/reader";
 
 import { literal, type RegExp, type Problem } from "./pattern";
-    type ParsedPattern = { value: RegExp; error: null };
-    type RejectedPattern = { value: null; error: Problem };
+type ParsedPattern = { value: RegExp; error: null };
+type RejectedPattern = { value: null; error: Problem };
 
 function verifyLiterals(): void {
     const parsed = literal("(?<π>\\p{Letter}+)\\k<π>", "ims");
@@ -30,8 +30,12 @@ function verifyLiterals(): void {
         throw new Error("place");
     }
     const flag = literal("a", "mii");
-    if (!is<RejectedPattern>(flag) || !flag.error.flags || flag.error.offset !== 2 ||
-        flag.error.reason !== "This flag stands twice") {
+    if (
+        !is<RejectedPattern>(flag) ||
+        !flag.error.flags ||
+        flag.error.offset !== 2 ||
+        flag.error.reason !== "This flag stands twice"
+    ) {
         throw new Error("flag");
     }
 }
