@@ -57,7 +57,6 @@ import {
     convertUnknown,
     convertView,
     present,
-    typedElement,
 } from "../../selection/conversion.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
@@ -577,7 +576,7 @@ export function converted(link: mut<Link>, types: Closed, way: Passage, value: E
     if (kind.same(convertBytes) || (kind.same(convertList) && packed(types.layout.shapes.at(way.type)))) {
         return bytes(link, types, way, value);
     }
-    if (typedElement(kind.label) !== null) {
+    if (kind.element !== null) {
         return typedList(link, types, way, value);
     }
     if (kind.same(convertView)) {

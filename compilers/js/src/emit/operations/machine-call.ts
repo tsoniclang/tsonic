@@ -152,7 +152,6 @@ function carrierCall(frame: mut<Frame>, source: Source, call: Call, target: Mach
 function list(
     frame: mut<Frame>,
     source: Source,
-    homes: Homes,
     id: OperationId,
     call: Call,
     target: MachineTarget,
@@ -191,10 +190,6 @@ function list(
             );
         }
         return frame.link.invoke(helper, args);
-    }
-    if (listRemove.same(op.action)) {
-        const removed = call.result;
-        return remove(frame, source, id, packed, parts, removed !== null && homes.read(removed));
     }
     if (!packed && is<Resize>(op.action)) {
         const clone = op.action.clone;
@@ -262,11 +257,24 @@ export function emitMachine(frame: mut<Frame>, source: Source, homes: Homes, id:
     if (carrier !== null) {
         stored = carrierCall(frame, source, call, target, carrier);
     } else if (is<ListAction>(target.operation)) {
-        const output = list(frame, source, homes, id, call, target);
-        if (output === null) {
-            return;
+        const op = target.operation;
+        if (listRemove.same(op.action)) {
+            const shape = source.layout.shapes.at(target.type);
+            if (!is<ListShape>(shape)) {
+                throw new Error("Expected a list shape");
+            }
+            const result = call.result;
+            const used = result !== null && homes.read(result);
+            const inputs = values(frame, source, call);
+            const site = faultSite(source, id, "Remove");
+            stored = new Stored(remove(frame, site, shape.packed, inputs, used), null);
+        } else {
+            const output = list(frame, source, id, call, target);
+            if (output === null) {
+                return;
+            }
+            stored = new Stored(output, null);
         }
-        stored = new Stored(output, null);
     } else {
         stored = new Stored(scalar(frame, source, id, call, target), null);
     }

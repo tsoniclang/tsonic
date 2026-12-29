@@ -13,7 +13,7 @@ import { type Slot } from "@core/storage/slot";
 import type { Source } from "../frame/source.js";
 import type { Homes } from "../slots/homes.js";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
-import { type Binding, Label } from "../../tree/binding.js";
+import { Label } from "../../tree/binding.js";
 import { Assign, Binary, Choice, type Expression, Reference, Sequence, Unary } from "../../tree/expression.js";
 import type { Block } from "../../tree/block.js";
 import { IntegerLiteral, TextLiteral, TruthLiteral, WideLiteral } from "../../tree/literal.js";
@@ -41,7 +41,6 @@ import {
     Evaluate,
     Group,
     If,
-    Repeat,
     type Statement,
 } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
@@ -279,18 +278,6 @@ export function afterTest(body: IdList<Statement>): IdList<Statement> {
         rest.append(body.at(position));
     }
     return move(rest);
-}
-
-export function repeat(
-    frame: mut<Frame>,
-    label: Id<Label> | null,
-    test: ExpressionId | null,
-    step: ExpressionId | null,
-    body: IdList<Statement>,
-    index: Id<Binding> | null,
-): void {
-    const block = frame.link.tree.block(body);
-    frame.statement(new Repeat(label, test, step, block, index));
 }
 
 export function doWhile(frame: mut<Frame>, label: Id<Label> | null, body: IdList<Statement>, test: ExpressionId): void {
