@@ -1,3 +1,4 @@
+import { kindVoid } from "@types/domains/domains";
 import { emitOffer } from "../suspension/close.js";
 import { declareGuards, completeAt, enterCleanup } from "../cleanup/entries.js";
 import { type Expression, Invoke, Await, TextCall, MachineUnit, CollectionCall } from "../../tree/expression.js";
@@ -32,7 +33,7 @@ import { mark } from "../frame/frame.js";
 import { writeUse, writeInto, writeStoredLoan, finishNever } from "../expressions/expression.js";
 import { checkBound } from "../expressions/places.js";
 import { storePlace, replace as replaceValue } from "./stores.js";
-import { request, exhaust, close, deliver } from "./iteration.js";
+import { request, exhaust, close, deliver, retainLocal, traversalElement } from "./iteration.js";
 import { operation } from "../values/number.js";
 import { protectedStarts, suffix } from "../cleanup/ordered.js";
 import { depart, leaving } from "./exits.js";
@@ -219,7 +220,10 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
 
 export function writeEvaluate(frame: mut<Frame>, source: Source, id: StatementRef, node: Evaluate<Use>): void {
     const result = writeUse(frame, source, node.value);
-    if (source.program.types.kind(source.body.expression(node.value.expression).type).same(kindNever)) {
+    if (
+        source.program.types.kind(source.body.expression(node.value.expression).type).same(kindNever) ||
+        !eventAt(source.body, node.value.handoff).reachable
+    ) {
         finishNever(frame, result);
         return;
     }
@@ -260,6 +264,18 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
         frame.emit(move(declaration));
     } else {
         const type = frame.routine.variables[home].type;
+        const binding = source.body.binding(node.binding);
+        if (
+            initial !== null &&
+            binding.storage.suspended &&
+            !frame.routine.variables[home].mode.isEmpty() &&
+            (initial.save === null || initial.save.position !== node.binding.position)
+        ) {
+            const loan = writeStoredLoan(frame, source, initial);
+            retainLocal(frame, home, loan);
+            completeAt(frame, source, node.complete);
+            return;
+        }
         let value: uint32 | null = null;
         if (initial !== null) {
             if (type.keyword === "global::Tsonic.Runtime.UnionLoan") {
@@ -630,7 +646,7 @@ export function writeTraversal(
         const condition = frame.add(new Syntax(["", " < ", ""], [index, count]));
         const advance = frame.add(new Syntax(["", "++"], [index]));
         frame.routine.enter(body);
-        const value = elementOf(frame, collection, index, is<MoveValue>(node.deliver.access), element.mode.mutable());
+        const value = traversalElement(frame, source, node, collection, index);
         deliver(frame, source, node, value);
         writeStatement(frame, source, node.body);
         frame.routine.leave();
@@ -722,6 +738,13 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
             return;
         }
         if (frame.routine.expressionTypes[evaluated].keyword === "void") {
+            if (
+                !source.program.types.kind(target).same(kindVoid) &&
+                !is<SequenceBody | AsyncSequence>(source.body.form)
+            ) {
+                finishNever(frame, evaluated);
+                return;
+            }
             discard(frame, evaluated);
         } else {
             index = evaluated;

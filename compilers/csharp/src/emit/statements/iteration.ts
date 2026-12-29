@@ -2,7 +2,8 @@ import { completeAt } from "../cleanup/entries.js";
 import type { Protocol } from "@core/bodies/statements";
 import type { Outcome } from "@program/targets/control/events";
 import { Cursor, Producer } from "@core/bodies/statements";
-import { Path } from "@program/targets/control/events";
+import { elementOf } from "../values/array.js";
+import { Path, MoveValue } from "@program/targets/control/events";
 import { writeUse } from "../expressions/expression.js";
 import { suspend } from "../suspension/resume.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
@@ -40,7 +41,11 @@ export function deliver(
     value: uint32,
 ): void {
     const home = frame.homes.local(loop.item);
-    frame.emit(new Declare(home, value, false));
+    if (frame.routine.expressionTypes[value].address && !frame.routine.variables[home].mode.isEmpty()) {
+        retainLocal(frame, home, value);
+    } else {
+        frame.emit(new Declare(home, value, false));
+    }
     completeAt(frame, source, loop.deliver.point);
 }
 
@@ -71,4 +76,42 @@ export function close(
                 : frame.add(new Syntax(["await ", ".DisposeAsync()"], [value]));
         frame.emit(new Evaluate(finish));
     }
+}
+
+export function retainLocal(frame: mut<Frame>, home: uint32, descriptor: uint32): void {
+    const name = frame.routine.variables[home].name;
+    frame.routine.variables[home].backing = name;
+    frame.requests.runtime.addresses = true;
+    frame.emit(new Declare(home, descriptor, false));
+}
+
+export function traversalElement(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    collection: uint32,
+    index: uint32,
+): uint32 {
+    const binding = source.body.binding(loop.item);
+    const home = frame.homes.local(loop.item);
+    const type = frame.routine.expressionTypes[collection];
+    if (
+        !binding.storage.suspended ||
+        frame.routine.variables[home].mode.isEmpty() ||
+        !type.inlineStorage.isEmpty() ||
+        type.stackOnly ||
+        type.listForm === "list"
+    ) {
+        frame.type = frame.routine.variables[home].type;
+        return elementOf(frame, collection, index, is<MoveValue>(loop.deliver.access), binding.mode.mutable());
+    }
+    frame.type = frame.routine.variables[home].type;
+    frame.type.address = true;
+    const part = type.listForm === "array" ? "a[(int)i]" : "a.Element(i)";
+    return frame.add(
+        new Syntax(
+            ["global::Tsonic.Runtime.Loan.Index(", ", (uint)", `, static (a, i) => ref ${part})`],
+            [collection, index],
+        ),
+    );
 }

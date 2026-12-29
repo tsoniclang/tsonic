@@ -43,6 +43,9 @@ export function statement(symbols: Symbols, row: Routine, value: Statement): str
         const initial = value.initial;
         if (!variable.backing.isEmpty()) {
             const source = initial === null ? "default" : childCode(symbols, row, initial);
+            if (!variable.mode.isEmpty()) {
+                return `var ${variable.backing} = ${source};`;
+            }
             return `var ${variable.backing} = ${symbols.support("Loan")}.Of(new ${symbols.support("Cell")}<${type}>(${source}));`;
         }
         const byref = value.materialized ? "" : variable.mode === "in " ? "ref readonly " : variable.mode;
