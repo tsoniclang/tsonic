@@ -134,7 +134,7 @@ export class Frame {
         design();
     }
 
-    /** [lld] Address local or activation storage according to the selected home. */
+    /** [lld] Address local or activation storage according to the selected home. Use concreteField to name parameterized activation fields with the origin arguments of the wrapper. */
     home(this: mut<Frame>, id: BindingRef): ExpressionId {
         design();
     }
@@ -250,4 +250,9 @@ export class FinalRoute implements ImplicitlyCopyable {
     constructor(target: StatementRef, boundary: StatementRef, selector: ExpressionId) {
         design();
     }
+}
+
+/** [lld] A frame field is declared with Self origins. The maker and every caller use one exact specialization. When the field has origins use the standard compile-time checked rebind to expose that same concrete field by reference inside a generic method. No pointer conversion or change of ownership. A field without origins is already concrete. */
+export function concreteField(link: mut<Link>, type: Id<Type>, place: ExpressionId): ExpressionId {
+    design();
 }

@@ -94,7 +94,7 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
     design();
 }
 
-/** [lld] Evaluate source once. Use native for only for a compatible protocol, access, unchanged source and close. Emit the selected request, delivery, body and exhaustion. Give a suspending traversal its own child block. Its predecessor evaluates and saves the source once. On resume dispatch to the traversal even if a later sibling also suspends. */
+/** [lld] Evaluate source once. Use native for only for a compatible protocol, access, unchanged source and close. Emit the selected request, delivery, body and exhaustion. Give a suspending traversal its own child block. Its predecessor evaluates and saves the source once. On resume dispatch to the traversal even if a later sibling also suspends. Reserve the saved producer handle before evaluating its source. Fields already have vacancy-aware storage. */
 function writeTraversal(
     reading: Reading,
     frame: mut<Frame>,
