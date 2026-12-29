@@ -433,9 +433,19 @@ const remaining = [
         "4743451d7e0561a2762546c64c846bb93114aab9672fcc591fbe36eb5a6684f2",
     ],
     [
+        "test/contracts/classes/speed/pointers.cs",
+        21,
+        "30865e8c1e68e03c26dbc48f9bb7187ece7c3a4f47c6f8b6e5b63f1f463ecc60",
+    ],
+    [
         "test/contracts/classes/speed/pointers.mojo",
         13,
         "72d1493ed2e9f39e28f6f4c6b11f65f425d2ee27ddec5e3d616c66e362137d81",
+    ],
+    [
+        "test/contracts/classes/speed/pointers.rs",
+        10,
+        "f70d844c7b27945c28796422df5bdfe29645aa4ac62d125739479715eca03a2e",
     ],
     ["test/contracts/classes/speed/rc.cs", 23, "aa988942e6bce0d612b9f22b5ab2b8ae78f8f9ee48cb2aa91340757a88235080"],
     ["test/contracts/classes/speed/rc.mojo", 18, "1be64458a2a7ee8208afab23af0a2872a18c4394c33f624e872a878f4fe203f3"],
@@ -564,6 +574,7 @@ const remaining = [
         18,
         "02b7036c0f1c39062b798a6946efc725187e30f4d45f364b04be0e21831cd9af",
     ],
+    ["test/contracts/values/address/Address.cs", 4, "8da5ed21c512ce8189836739628537d68ad5f0143a49ac2a1ab2740c7f2f89f6"],
     [
         "test/contracts/values/address/__init__.mojo",
         1,
