@@ -16,7 +16,7 @@ import type { HiddenStorage } from "../../source/facts.js";
 import { type ThreadCapability, type TransferCapability } from "../../names/declarations/standard.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import { ScalarSet } from "../builtins/open-numbers.js";
-import { type TypeId, type TypeRow } from "../rows/type-rows.js";
+import { type TypeId } from "../rows/type-rows.js";
 import { type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 
@@ -113,10 +113,6 @@ export class TypeBounds {
     }
 
     plainBound(owner: DeclarationId, slot: uint32 | null): boolean {
-        design();
-    }
-
-    arbitrary(type: TypeRow): boolean {
         design();
     }
 

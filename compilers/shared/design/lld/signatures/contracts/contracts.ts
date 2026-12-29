@@ -2,7 +2,8 @@
  * Data and work: Claims, groups and bound entailment
  * For an operator claim on a class, take the class with its own parameters as the left type.
  * Check the operator for the full declared domain, including unused claims. A claim promises
- * the selected slot and contributes no declaration to either operand family. Keep exact
+ * the selected slot and contributes no declaration to either operand family. Require a result
+ * type with no loan paths in every application, including generic forwarding. Keep exact
  * read modes, result rights and origins. Reject an unsupported claim at its declaration.
  * Excludes: implicit structural opt-in
  */
