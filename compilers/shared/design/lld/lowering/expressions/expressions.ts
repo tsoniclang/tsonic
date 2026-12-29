@@ -55,6 +55,9 @@ export function condition(frame: mut<Frame>, rows: TypedRows, id: ExpressionId):
  * independent observations of repeated places and the conversions on their
  * actual uses. A deferred request is a call until replaced by its constant.
  * A statically selected child retains required test effects exactly once.
+ * When a known expression still needs prior effects, use a nonempty Prefix
+ * at that operand. Never hoist it ahead of an earlier argument or its failure.
+ * With no surviving effects use the selected result directly.
  */
 export function granted(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, mode: PassingMode | null): Taken | null {
     design();

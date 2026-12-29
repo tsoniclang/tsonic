@@ -14,19 +14,20 @@ import type { TypedRows } from "../../typing/rows/body.js";
 import { type ExpressionId } from "../../typing/rows/expressions.js";
 import type { Frame } from "../frame/frame.js";
 
+/** [lld] Follow the typed path up to its evaluated base or capture without reading the place. */
 export function rootOf(frame: Frame, rows: TypedRows, leaf: ExpressionId): ExpressionId {
     design();
 }
 
 /** [lld]
- * Record the base, single selector and bounds point of this projection.
- * A second access to a typed projection is a distinct evaluation.
+ * Decide whether the path requires selector evaluation before place construction.
+ * This query creates no occurrence and never chooses the result of a check.
  */
 export function indexed(frame: Frame, rows: TypedRows, leaf: ExpressionId): boolean {
     design();
 }
 
-/** [lld] Preserve the field position selected on the current base, in path order. */
+/** [lld] Resolve the input, capture, local or constructor receiver that owns the base. */
 export function named(frame: Frame, rows: TypedRows, root: ExpressionId): SlotId | null {
     design();
 }
@@ -36,6 +37,18 @@ export function through(frame: mut<Frame>, slot: SlotId): PlaceId {
     design();
 }
 
+/** [lld]
+ * Build each Projection in path order, retaining its evaluated base. A direct
+ * field keeps its position. When typing supplies a shared name, emit SharedField
+ * with the spelling, projection type and ordered Member(type, field) for every
+ * alternative, including a null position for a member without physical storage.
+ * Use the same typed member rows for the proof SharedStep. Substitution chooses
+ * the final Field or SharedField after closing the actual layouts.
+ *
+ * Preserve the checked arm, the selected cell or its dereference, and the single
+ * evaluated index with its bounds point. Each access has its own occurrence.
+ * A retained selector is used from its saved binding without repeating the check.
+ */
 export function projected(
     frame: mut<Frame>,
     rows: TypedRows,
@@ -54,6 +67,7 @@ export class Segment implements ImplicitlyCopyable {
         design();
     }
 
+    /** [lld] Continue the same field and selector mapping across a suspended projection or branch. */
     place(frame: mut<Frame>, rows: TypedRows, root: SlotId, segments: Arena<Segment>): PlaceId {
         design();
     }

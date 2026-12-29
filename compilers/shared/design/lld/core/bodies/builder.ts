@@ -1,6 +1,25 @@
 /** [lld]
  * Owns: Dense references, phases and the simultaneous construction of body and proof rows
  * Excludes: Choosing a typed child, proving a use or interpreting a target
+ *
+ * Test clients move with the signatures. Keep the existing inputs, deliberately
+ * malformed proof rows, ids, verification facts and assertions. In tests that
+ * exercise a single proof stage, record explicit ProofOnly phases as the
+ * fixture writes rows. Do not infer children from a finished block. A fixture
+ * used for selection must construct its actual children, decisions and exits.
+ * Never introduce a test mode or an unsealed Body in the compiler.
+ *
+ * The following paths are relative to compilers/shared/test. Each stem in
+ * the grouped lists ends in .tsonic.ts. The shared hand-written fixture
+ * constructor lives in lowering/proof.tsonic.ts. One test project supplies
+ * its stamps across all drafts, nested functions and relocations.
+ *
+ * evaluate/client/{bodies,builder,functions,instances,operations,references,releases,routes}
+ * program/{client,machine-ends,publication,walk,entry/conversions,typing/instances}
+ * program/ownership/{construction,ending,forms,mutations,pattern,replay,ticket,ticket/frame}
+ * verify/{draft,model,random/observations,random/placement}
+ * evaluate/build.mjs and verify/bodies.mjs pass the test project to the draft.
+ * Verification homes and error slots added after sealing stay with verification.
  */
 
 import { design } from "../../design.js";
@@ -14,7 +33,6 @@ import type { Origin } from "../storage/origin.js";
 import { type PlaceId } from "../storage/place.js";
 import { type SlotId, type SlotName } from "../storage/slot.js";
 import { type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
-
 import type { BindingRef, BodyStamp, ExpressionRef, Phase, Point, ScopeRef, StatementRef } from "./structure.js";
 import type { Child, OpenScalar, Pause } from "./links.js";
 import type { StatementKind } from "./statements.js";
