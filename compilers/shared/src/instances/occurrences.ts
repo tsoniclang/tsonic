@@ -365,11 +365,16 @@ export class Occurrences {
         let take = value.take;
         if (
             test !== null &&
-            folded &&
+            is<Renumbering>(change) &&
             this.plan.numbered.at(this.columns.slot(this.source.owner, take)) === 0 &&
             is<Install>(rowAt(siteOf(this.source, take.node).phases, take.phase))
         ) {
-            take = test;
+            // A decided true label can still have an observable predicate.
+            // Its original choice was resolved even when Test must remain.
+            const slot = this.columns.slot(this.source.owner, test);
+            if (this.plan.counts.at(slot) === 1 && change.kept.chosen(this.plan.old(slot, 0)) !== null) {
+                take = test;
+            }
         }
         return new Child(
             this.expression(value.expression),

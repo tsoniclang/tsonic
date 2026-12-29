@@ -99,6 +99,8 @@ function choice(ids: Occurrences, id: StatementRef, value: Choose<Child>, extra:
 /**
  * [lld] Keep the source, protocol, index or cursor advance, request and optional pause, item binding, delivery,
  * body, exhaustion, close, continue and break on the same traversal. Rebind even the points of an empty body.
+ * Remap the retained element or scalar position separately from the item. Preserve the source acquisition
+ * binding used on later requests and departures, including a source used only on early close.
  * Ordinary loops keep initializer, before/after test position and step separately from these protocols.
  */
 function traversal(ids: Occurrences, value: Traversal<Child, Pause, Point>): Traversal<Child, Pause, Point> {

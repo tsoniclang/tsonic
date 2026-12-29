@@ -24,6 +24,7 @@ function fixture(serial, base) {
                 reachable: true,
                 outcomes: variant("Outcomes", {
                     completesReceiver: false,
+                    conditionalReceiver: false,
                     completed: variant("ContinueHere", { next }),
                     failed: variant("Impossible"),
                     left: null,
@@ -154,6 +155,9 @@ test("body text follows each occurrence once, normalizes local references and pr
     const complete = fixture(4, 5);
     complete.row.events[0].outcomes.value.completesReceiver = true;
     assert.notEqual(complete.read(), expected);
+    const unconditional = complete.read();
+    complete.row.events[0].outcomes.value.conditionalReceiver = true;
+    assert.notEqual(complete.read(), unconditional);
     const range = fixture(4, 5);
     range.row.site.end += 1;
     assert.notEqual(range.read(), expected);
