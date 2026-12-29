@@ -136,6 +136,16 @@ export function sliceOf(frame: mut<Frame>, collection: uint32): uint32 {
         const row: borrow<Expression> = frame.routine.expressions[collection];
         const base = is<Reference>(row) ? collection : frame.keep(collection);
         result = frame.add(new Syntax([`new ${view.keyword}(`, ", (uint)", ".Length)"], [base, base]));
+    } else if (!type.inlineStorage.isEmpty()) {
+        const entry: borrow<Expression> = frame.routine.expressions[collection];
+        const read = is<Reference>(entry) && (entry.constant || frame.routine.variables[entry.slot].mode === "in ");
+        const name = read ? "ReadOnlySpan" : "Span";
+        frame.type = new Type(`global::System.${name}<${type.viewItem}>`);
+        frame.type.view = true;
+        frame.type.stackOnly = true;
+        frame.type.viewItem = type.viewItem;
+        frame.type.writableView = !read;
+        result = frame.add(new Syntax(["", read ? ".ReadPart()" : ".Part()"], [collection]));
     } else {
         result = frame.add(new Syntax(["", ".Part()"], [collection]));
     }

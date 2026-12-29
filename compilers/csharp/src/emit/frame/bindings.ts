@@ -14,7 +14,7 @@ import { className } from "../../layout/platform.js";
 import { internal } from "../../selection/diagnostic.js";
 import { appendRow, rowAt, rowCount, createList } from "@platform/list";
 import type { Refusal } from "@program/rows/program";
-import type { Binding, SelectedBody } from "@program/targets/control/bodies";
+import type { Binding, SelectedBody, Storage } from "@program/targets/control/bodies";
 import { BindingRef } from "@core/bodies/structure";
 import type { List } from "@platform/list";
 import type { Layout } from "../../layout/layout.js";
@@ -27,6 +27,24 @@ export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, bod
 }
 
 export function listHome(layout: Layout, binding: Binding, type: Type): Type {
+    const facts: borrow<Storage> = binding.storage;
+    if (
+        type.view &&
+        !facts.requiresBacking &&
+        !facts.suspended &&
+        !facts.captured &&
+        !facts.escapes &&
+        !binding.mode.owned()
+    ) {
+        const name = binding.mode.mutable() ? "Span" : "ReadOnlySpan";
+        let range = new Type(`global::System.${name}<${type.viewItem}>`);
+        range.view = true;
+        range.stackOnly = true;
+        range.viewItem = type.viewItem;
+        range.writableView = binding.mode.mutable();
+        range.include(type);
+        return range;
+    }
     const needs = binding.storage.list;
     const shapes: borrow<Shapes> = layout.shapes;
     if (

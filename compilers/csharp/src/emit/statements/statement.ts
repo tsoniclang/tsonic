@@ -1,7 +1,8 @@
 import { declareGuards, completeAt, enterCleanup } from "../cleanup/entries.js";
 import { type Expression, Invoke, Await, TextCall, MachineUnit, CollectionCall } from "../../tree/expression.js";
 import { Cursor } from "@core/bodies/statements";
-import { CopyValue } from "@program/targets/control/events";
+import { kindNever } from "@types/domains/domains";
+import { CopyValue, Impossible } from "@program/targets/control/events";
 import { armTag } from "../../layout/union.js";
 import { armType } from "../../layout/shape.js";
 import { FunctionValue, type ExpressionKind } from "@core/bodies/expressions";
@@ -22,12 +23,12 @@ import type { List } from "@platform/list";
 import { rowAt, rowCount } from "@platform/list";
 import { BoundCheck, Path } from "@program/targets/control/events";
 import { Ordered } from "@program/targets/control/cleanup";
-import { unionRead } from "../values/union.js";
+import { unionRead, deliverValue } from "../values/union.js";
 import { Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
 import { Elements, Scalars, Producer } from "@core/bodies/statements";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { mark } from "../frame/frame.js";
-import { writeUse, writeInto, writeStoredLoan } from "../expressions/expression.js";
+import { writeUse, writeInto, writeStoredLoan, finishNever } from "../expressions/expression.js";
 import { checkBound } from "../expressions/places.js";
 import { storePlace, replace as replaceValue } from "./stores.js";
 import { request, exhaust, close, deliver } from "./iteration.js";
@@ -312,8 +313,11 @@ export function writeDestructure(frame: mut<Frame>, source: Source, id: Statemen
                         : elementOf(frame, base, index, take, false);
                 if (count !== null && (owner.block || owner.view)) {
                     const size = frame.add(new Reference(frame.homes.local(count)));
+                    const original = source.body.expression(node.source.expression).type;
+                    const element = source.program.types.argument(original, 0);
+                    const staged = deliverValue(frame, source, element, source.body.binding(target).type, value);
                     const safe = frame.add(
-                        new Syntax(["(uint)", " < (uint)", " ? ", " : default"], [index, size, value]),
+                        new Syntax(["(uint)", " < (uint)", " ? ", " : default"], [index, size, staged]),
                     );
                     frame.emit(new NativeDeclare(home, safe, false));
                 } else {
@@ -352,7 +356,10 @@ export function writePatternCheck(frame: mut<Frame>, source: Source, id: Stateme
             type.storage() && source.body.binding(delivery.staged).mode.owned()
                 ? frame.add(new Syntax(["", ".Take()"], [origin]))
                 : origin;
-        frame.emit(new NativeDeclare(binding, value, false));
+        const stored = source.body.binding(delivery.staged).type;
+        const target = source.body.binding(delivery.binding).type;
+        const result = deliverValue(frame, source, stored, target, value);
+        frame.emit(new NativeDeclare(binding, result, false));
         frame.type = previous;
         completeAt(frame, source, delivery.acquire);
     }
@@ -432,7 +439,7 @@ export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, 
 }
 
 export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef, node: Branch<Use>): void {
-    const condition = writeUse(frame, source, node.test);
+    const condition = writeTest(frame, source, node.test);
     const other = node.no;
     if (!source.body.statement(node.yes).reachable) {
         discard(frame, condition);
@@ -504,7 +511,7 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
     const check = frame.routine.child();
     frame.routine.enter(check);
     const test: borrow<Use | null> = node.test;
-    const condition = test === null ? frame.add(new Syntax(["true"], [])) : writeUse(frame, source, test);
+    const condition = test === null ? frame.add(new Syntax(["true"], [])) : writeTest(frame, source, test);
     frame.routine.leave();
     const body = frame.routine.child();
     frame.loops.push(id.position);
@@ -664,6 +671,11 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
     const value: borrow<Use | null> = node.value;
     let index: uint32 | null = null;
     if (value !== null) {
+        if (source.program.types.kind(source.body.expression(value.expression).type).same(kindNever)) {
+            const operation = writeUse(frame, source, value);
+            finishNever(frame, operation);
+            return;
+        }
         const output = source.body.signature.result.type;
         const target = is<Task>(source.body.form) ? source.program.types.argument(output, 0) : output;
         let evaluated: uint32;
@@ -961,4 +973,24 @@ function writeCursor(
         frame.routine.leave();
         frame.emit(new Try(scope, null, null, finalizer));
     }
+}
+
+export function writeTest(frame: mut<Frame>, source: Source, use: Use): uint32 {
+    const value = writeUse(frame, source, use);
+    const decision = use.decision;
+    if (decision === null) {
+        return value;
+    }
+    const event = eventAt(source.body, decision);
+    if (!event.reachable) {
+        return value;
+    }
+    const outcomes = outcomesAt(event, frame.context);
+    const no = is<Impossible>(outcomes.no);
+    const yes = is<Impossible>(outcomes.yes);
+    if (no === yes) {
+        return value;
+    }
+    discard(frame, value);
+    return frame.add(new Syntax([no ? "true" : "false"], []));
 }

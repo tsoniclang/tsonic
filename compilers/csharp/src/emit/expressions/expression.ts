@@ -4,7 +4,7 @@ import type { Expression } from "../../tree/expression.js";
 import { completeAt, completedAt, enterCleanup } from "../cleanup/entries.js";
 import { Id } from "@base/identity/id";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
-import { MachineTarget } from "@core/operations/machine";
+import { MachineTarget, ReplaceValue } from "@core/operations/machine";
 import { Host, type Target } from "@program/targets/control/bodies";
 import { listHome, storedInput } from "../frame/bindings.js";
 import { fieldOf, armOf } from "../values/place.js";
@@ -345,9 +345,7 @@ export function writeConditional(
         const stopped = frame.routine.child();
         frame.routine.enter(stopped);
         const op = yesNever ? writeUse(frame, source, node.yes) : writeUse(frame, source, node.no);
-        discard(frame, op);
-        const unreachable = frame.add(new Syntax(["new global::System.Diagnostics.UnreachableException()"], []));
-        frame.emit(new Raise(unreachable));
+        finishNever(frame, op);
         frame.routine.leave();
         frame.emit(new If(test, stopped, null));
         const target = source.body.expression(id).type;
@@ -581,6 +579,9 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
     const signature = node.target.signature;
     const target: borrow<Target> = node.target.target;
     if (is<MachineTarget>(target)) {
+        if (index === 1 && is<ReplaceValue>(target.operation)) {
+            return writeInto(frame, source, use, target.type);
+        }
         return writeUse(frame, source, use);
     }
     const type = is<CallSignature>(signature)
@@ -696,4 +697,10 @@ export function stableHome(frame: mut<Frame>, source: Source, slot: uint32): voi
     }
     const backing = distinct(local.name, frame.routine.taken);
     frame.routine.variables[slot].backing = backing;
+}
+
+export function finishNever(frame: mut<Frame>, value: uint32): void {
+    discard(frame, value);
+    const unreachable = frame.add(new Syntax(["new global::System.Diagnostics.UnreachableException()"], []));
+    frame.emit(new Raise(unreachable));
 }

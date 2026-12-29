@@ -63,7 +63,7 @@ export function emitMachine(
         let methodCall = new CollectionCall(home, "", "");
         methodCall.indexed = action;
         const list = frame.routine.variables[home].type;
-        if (list.listForm === "array") {
+        if (list.listForm === "array" || !list.inlineStorage.isEmpty()) {
             methodCall.view = list.viewItem;
         }
         for (let i: uint32 = 1; i < values.len(); i += 1) {
