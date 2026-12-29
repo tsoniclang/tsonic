@@ -849,7 +849,7 @@ class Expressions {
             end(frame, visit, new Wait<Child, Pause>(input, waiting));
             return;
         } else if (is<ResourceCall>(op)) {
-            const call = operate(frame, row, op, this.values);
+            const call = operate(frame, rows, visit.id, op, this.values);
             this.called(frame, row, visit, call, op.count, false);
             return;
         } else if (is<ErrorValue>(op)) {

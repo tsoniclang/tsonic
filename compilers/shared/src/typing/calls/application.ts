@@ -151,7 +151,13 @@ export class Apply implements ImplicitlyCopyable {
         }
         if (is<ResourceUse>(target)) {
             const result = target.apply(context, rows, node, given, reports);
-            return result === null ? faulty(context, rows, node) : result;
+            if (result === null) {
+                return faulty(context, rows, node);
+            }
+            if (this.invocation.acknowledged()) {
+                rows.acknowledge(result);
+            }
+            return result;
         }
         if (is<SpreadList>(target)) {
             const result = target.apply(context, rows, node, given, reports);
