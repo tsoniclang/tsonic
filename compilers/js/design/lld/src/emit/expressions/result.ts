@@ -1,3 +1,4 @@
+import type { Point } from "@core/bodies/structure";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { IdList } from "@base/identity/list";
@@ -5,7 +6,7 @@ import type { Statement } from "../../tree/statement.js";
 import type { Stored } from "../frame/address.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Event } from "@program/targets/control/events";
+import type { Use, Event } from "@program/targets/control/events";
 /** [lld] Allocate a result for two native branches or a protected evaluation. Pair a returned base with its key. */
 export function temporary(frame: mut<Frame>, keyed: boolean): Stored {
     design();
@@ -25,6 +26,27 @@ export function protectedOperation(
     event: Event,
     value: Stored,
     effect: boolean,
+): Stored {
+    design();
+}
+
+/** [lld] Materialize a tested operand before its distinct handoff. The observation and the decision already own coincident points. A type test can have an acquisition even when its input has no decision. */
+export function testInput(frame: mut<Frame>, source: Source, use: Use, value: Stored): Stored {
+    design();
+}
+
+/** [lld] Read the two named decision outcomes in context. Return the only possible choice if the other is Impossible, otherwise null. */
+export function knownDecision(frame: Frame, source: Source, point: Point | null): boolean | null {
+    design();
+}
+
+/** [lld] For a tested use complete a distinct handoff installation before deciding. For a store use its point directly. Keep the test value across explicit changes and yes or no work, selecting by presence for coalescing. With silent paths keep the native conditional. */
+export function decision(
+    frame: mut<Frame>,
+    source: Source,
+    test: Use | Point,
+    result: Stored,
+    presence: boolean,
 ): Stored {
     design();
 }

@@ -89,6 +89,8 @@ An Evaluate statement or an effect of Prefix demands an evaluated value. It supp
 
 For a tested use perform the named handoff before the decision when it is a separate installation. Keep the test value through its completion, including the end of a temporary passed to a predicate. A handoff coinciding with the observation or the decision has already been assigned to that operation. A store condition names its own decision without a tested child.
 
+The input of TypeTest also names a handoff. Call testInput after the selected save and observation and before testing any alternative. This holds even for an empty match set or a constant result. A type test may acquire an owner from a moved union on the way to a narrowing. Its input need not be the decision itself. Use the same helper for decision on a tested Use. Complete a distinct handoff once. Leave an observation or decision that shares its point to its own writer.
+
 At a checked arithmetic or conversion operation use the fault event’s failed outcome. If it carries explicit work, evaluate the operands before entering the handler. Protect the check and operation together and run the supplied failure departure before propagating the error. The surrounding use still owns the successful observation. In particular, a failed second argument can end an earlier saved owner without calling the function. Use the same failure writer at an invocation or wait, with that operation’s own success path.
 
 Use complete for the projected completion of a handoff, installation, scalar update, pending suspension and resumption. Keep success, failure, left and exhaustion on their own outcomes. For a call, evaluate the explicit callee, receiver and inputs in order. If Call.handoff has projected work, hold all prepared inputs before entering its completion. The invoke event is separate. The ordered native inputs keep these positions, omitting only absent children. Prepare each selected conversion on its own edge. Transfer only at the supplied handoff, then invoke with the prescribed result key and executor convention. A failed argument follows that argument's departure. The callee owns transferred values even on a failed invocation. For `Invocation.suppliers` distinguish a proved empty set from unresolved information. Match each callback to its own formal and preserve independent call and release executor needs.
@@ -131,7 +133,7 @@ A function returning a keyed loan takes the output key array as `key_out`. Its o
 
 ### Representation helpers
 
-The native frame owns Address and Stored. Both are data required by links, captures and declarations before value operations. The values/copy module chooses identity, copying and the reference to a requested copier. The adapters/helper module emits those requested functions. Statements use the copy operation directly. The expressions/result module owns temporary declarations, branch assignments, protected operations and delivery. Use the same operation for a call and a producer request.
+The native frame owns Address and Stored. Both are data required by links, captures and declarations before value operations. The values/copy module chooses identity, copying and the reference to a requested copier. The adapters/helper module emits those requested functions. Statements use the copy operation directly. The expressions/result module owns temporary declarations, branch assignments, tested inputs, decisions, protected operations and delivery. Use the same operation for a call and a producer request.
 
 ## Control and cleanup
 

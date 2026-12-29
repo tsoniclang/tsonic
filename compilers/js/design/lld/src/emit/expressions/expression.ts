@@ -62,7 +62,7 @@ export function writeProjection(frame: mut<Frame>, source: Source, id: Expressio
     design();
 }
 
-/** [lld] Evaluate the tested operand once. An empty set of matching alternatives or the never type yields false even for a tagged union. Branch on the selected arms using the representation of the closed union. */
+/** [lld] Evaluate the tested operand once. Complete its distinct handoff with testInput before inspecting the representation, including for a statically empty or full match. An empty set of matching alternatives or the never type yields false even for a tagged union. Branch on the selected arms using the representation of the closed union. */
 export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionRef, node: TypeTest<Use>): Stored {
     design();
 }
@@ -200,22 +200,6 @@ function holdInputs(frame: mut<Frame>, inputs: mut<List<Stored>>, first: uint32)
 
 /** [lld] Transfer a result directly to await, return or background. Keep the same observation, save and activation, with no extra rejection listener on the immediately handed task. */
 export function transferUse(frame: mut<Frame>, source: Source, use: Use): Stored {
-    design();
-}
-
-/** [lld] Read the two named decision outcomes in context. Return the only possible choice if the other is Impossible, otherwise null. */
-export function knownDecision(frame: Frame, source: Source, point: Point | null): boolean | null {
-    design();
-}
-
-/** [lld] For a tested use complete a distinct handoff installation before deciding. For a store use its point directly. Keep the test value across explicit changes and yes or no work, selecting by presence for coalescing. With silent paths keep the native conditional. */
-export function decision(
-    frame: mut<Frame>,
-    source: Source,
-    test: Use | Point,
-    result: Stored,
-    presence: boolean,
-): Stored {
     design();
 }
 
