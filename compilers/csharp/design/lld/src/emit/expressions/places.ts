@@ -19,7 +19,7 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
     design();
 }
 
-/** [lld] Check the evaluated operands at the original fault site only for the selected policy. Preserve the unsigned boundary and inclusion rule. A split with its own possible failure checks through the end. */
+/** [lld] Check the evaluated operands at the original fault site only for the selected policy. Preserve the unsigned boundary and inclusion rule. A split with its own possible failure checks through the end. Record a native or impossible failure at the bound itself, even when a proof removes the check. */
 export function checkBound(frame: mut<Frame>, source: Source, event: Event, index: uint32, length: uint32): void {
     design();
 }
@@ -39,7 +39,13 @@ export function addressable(source: Source, use: Use): boolean {
     design();
 }
 
-/** [lld] Emit the selected completion after evaluating the operand. Keep a direct expression when the projected path emits no work. Otherwise consume a void call or preserve a single value or reference before running cleanup. Never repeat the call. An owned invocation result with a selected save must be declared before invocation cleanup that names it. Use the caller’s scoped resultHome instead of another temporary. Return the same home to save. */
-export function finishValue(frame: mut<Frame>, source: Source, at: Point, value: uint32, reference: string): uint32 {
+/** [lld] Emit the selected completion after evaluating the operand. Keep a direct expression when the projected path emits no work. Otherwise consume a void call or preserve a single value or reference before running cleanup. Never repeat the call. An owned invocation result with a selected save must be declared before invocation cleanup that names it. Use the caller’s scoped resultHome instead of another temporary. Return the same home to save. A null arm point means no installation. Preserve an actual result before emitting any nonempty work. */
+export function finishValue(
+    frame: mut<Frame>,
+    source: Source,
+    at: Point | null,
+    value: uint32,
+    reference: string,
+): uint32 {
     design();
 }

@@ -2,7 +2,7 @@ import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { TypeId } from "@types/rows/type-rows";
-import type { ExpressionRef } from "@core/bodies/structure";
+import type { ExpressionRef, Point } from "@core/bodies/structure";
 import type {
     Literal,
     Read,
@@ -88,7 +88,7 @@ export function writePrefix(frame: mut<Frame>, source: Source, id: ExpressionRef
     design();
 }
 
-/** [lld] Keep each arm local. Choose a C# conditional or an assigned local when a branch has statements. For a stored borrow select the two stable descriptors by value. For an ordinary loan of two places use a ref conditional, including readonly places. Owned arms and non-addressable operands remain values. Use the selected descriptor type for a materialized result. A Conditional whose selected type is void is an if statement. Read that type directly. Emit and discard each operation inside its own arm. Mark the conditional performed. A background start already emitted by writeStart is never evaluated a second time. */
+/** [lld] Keep each arm local. Choose a C# conditional or an assigned local when a branch has statements. For a stored borrow select the two stable descriptors by value. For an ordinary loan of two places use a ref conditional, including readonly places. Owned arms and non-addressable operands remain values. Use the selected descriptor type for a materialized result. A Conditional whose selected type is void is an if statement. Read that type directly. Emit and discard each operation inside its own arm. Mark the conditional performed. A background start already emitted by writeStart is never evaluated a second time. Use only the selected ArmInstalls point after preparing the corresponding result, including a single reachable alternative. The test rejoins after a normally completed arm. */
 export function writeConditional(
     frame: mut<Frame>,
     source: Source,
@@ -99,7 +99,7 @@ export function writeConditional(
     design();
 }
 
-/** [lld] Place the right operand behind the supplied decision, including its prefixes and cleanup. When the conditional right arm cannot return, emit its work inside the selected branch and use the left value as the only continuing result. */
+/** [lld] Place the right operand behind the supplied decision, including its prefixes and cleanup. When the conditional right arm cannot return, emit its work inside the selected branch and use the left value as the only continuing result. The left predicate selects installs.yes on true and installs.no on false. Skip the right on the decisive answer. Keep each installation under its own branch. */
 export function writeShortCircuit(
     frame: mut<Frame>,
     source: Source,
@@ -124,7 +124,7 @@ export function writeFill(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     design();
 }
 
-/** [lld] Evaluate parts once with the requested numeric formatting and invariant text conversion. */
+/** [lld] Evaluate parts once with the requested numeric formatting and invariant text conversion. An unobservable part stops the interpolation. Preserve prior effects and return the stopping operation so that the enclosing expression cannot construct text or write the destination. */
 export function writeInterpolate(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Interpolate<Use>): uint32 {
     design();
 }
@@ -171,7 +171,7 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
     design();
 }
 
-/** [lld] Preserve the selected containing address through nested field and element projections. Handle observation and save once. Preserve the managed descriptor for a stored argument. For ordinary use project its referent at the selected dereference. For an Observe with its own failure signal, evaluate the operand through protectedValue before saving the result. A native division can fail after a sibling has already moved. When the selected observation cannot be reached, return the operation untouched to the enclosing edge. It produces no value to save, convert or move. Scope the request for a storable descriptor to this expression. A nested operand supplies its own requirement. */
+/** [lld] Preserve the selected containing address through nested field and element projections. Handle observation and save once. Preserve the managed descriptor for a stored argument. For ordinary use project its referent at the selected dereference. For an Observe with its own failure signal, evaluate the operand through protectedValue before saving the result. A native division can fail after a sibling has already moved. When the selected observation cannot be reached, return the operation untouched to the enclosing edge. It produces no value to save, convert or move. Scope the request for a storable descriptor to this expression. A nested operand supplies its own requirement. Use the operand’s exact decision point when the consuming operation supplies the predicate. Never record adjacent phases. */
 function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: boolean, stored: boolean): uint32 {
     design();
 }
@@ -196,7 +196,12 @@ function callReceiver(frame: mut<Frame>, source: Source, node: Call<Use, Invocat
     design();
 }
 
-/** [lld] Keep right-side work within the selected short-circuit arm. Assign only a continuing right value. */
-function lazy(frame: mut<Frame>, source: Source, left: uint32, use: Use, operator: string): uint32 {
+/** [lld] Build separate prefixes for a decisive left and the evaluated right. A branch that stops has no installation. Retain a native short circuit when both prefixes are empty. */
+function lazy(frame: mut<Frame>, source: Source, left: uint32, node: ShortCircuit<Use>): uint32 {
+    design();
+}
+
+/** [lld] Write one reachable result in its required loan or value form. Finish its installation only once it is produced. */
+function armResult(frame: mut<Frame>, source: Source, use: Use, point: Point | null, stored: boolean): uint32 {
     design();
 }

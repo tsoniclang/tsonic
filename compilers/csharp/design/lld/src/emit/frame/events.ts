@@ -3,7 +3,6 @@ import type { Point } from "@core/bodies/structure";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { NativeGroup } from "@program/targets/control/cleanup";
 import type { Frame } from "./frame.js";
-import type { List } from "@platform/list";
 import type { Source } from "./source.js";
 import type { Signal } from "@program/targets/control/bodies";
 import type { Event, Outcomes, Outcome } from "@program/targets/control/events";
@@ -34,12 +33,12 @@ export function handled(
     design();
 }
 
-/** [lld] At emission of a statement or expression record native fallthrough, branching and propagation without extra cleanup. Never discharge a replacement here. */
-export function nativeEdges(frame: mut<Frame>, source: Source, events: List<Event>): void {
+/** [lld] At a named predicate, account for its yes and no signals with the disposition of the actual native test. No node-wide scan and no handling of its join here. */
+export function decisionAt(frame: mut<Frame>, source: Source, point: Point | null): void {
     design();
 }
 
-/** [lld] Check only the selected local signal. Never report a nonempty cleanup entry as a passive CLR transfer. Use Signal.outcome on the group representative. Replacement retains its independent handling. */
-function nativeEdge(frame: mut<Frame>, source: Source, event: Event, group: NativeGroup, signal: Signal): void {
+/** [lld] Account for one signal implemented directly by a native operation, using its selected groups. Exclude unavailable or unreachable rows and leave any path with work to the explicit writer. */
+export function nativeAt(frame: mut<Frame>, source: Source, event: Event, signal: Signal): void {
     design();
 }

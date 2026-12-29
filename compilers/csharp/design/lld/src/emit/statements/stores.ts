@@ -5,7 +5,7 @@ import type { Point } from "@core/bodies/structure";
 import type { Use } from "@program/targets/control/events";
 import type { Store, Update } from "@core/bodies/statements";
 
-/** [lld] Build one installation. Pass it to Outcomes.replacement when present, including on a failing old end. Otherwise install directly. Preserve source and destination once before selecting a group. Each arm uses its own replacement and installation rows. Record signalReplacement at the installation or its cleanup entry. Report a separate completed edge only if supplied. */
+/** [lld] Build one installation. Pass it to Outcomes.replacement when present, including on a failing old end. Otherwise install directly. Preserve source and destination once before selecting a group. Each arm uses its own replacement and installation rows. Record signalReplacement at the installation or its cleanup entry. Report a separate completed edge only if supplied. An unreachable replacement has no installation and no emitted signal. */
 export function replace(
     frame: mut<Frame>,
     source: Source,

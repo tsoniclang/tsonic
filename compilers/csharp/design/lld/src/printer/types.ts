@@ -68,6 +68,7 @@ export class Symbols {
         design();
     }
 
+    /** [lld] Seed the printer names from the complete routine reservation set, including delayed handler storage. Allocate catch names from that set so no generated local can shadow the pending fault. */
     enter(this: mut<Symbols>, row: Routine): void {
         design();
     }

@@ -56,12 +56,12 @@ export function writePatternCheck(frame: mut<Frame>, source: Source, id: Stateme
     design();
 }
 
-/** [lld] Select the destination once. Test condition.old if present, evaluate value only in the writing arm and replace once. When the right side has no reachable observation, finish its effects inside the selected arm. Neither replace nor install can execute. Select the representation of the actual place, including unionRead for a stored UnionLoan. Only an owned tagged destination receives a tagged value. If the selected condition has no reachable replacement, account for its test and omit the impossible operation. */
+/** [lld] Select the destination once. Test condition.old if present, evaluate value only in the writing arm and replace once. When the right side has no reachable observation, finish its effects inside the selected arm. Neither replace nor install can execute. Select the representation of the actual place, including unionRead for a stored UnionLoan. Only an owned tagged destination receives a tagged value. If the selected condition has no reachable replacement, account for its test and omit the impossible operation. Record the native condition at condition.decision even when only the skipped path remains. Complete it on a normal join. */
 export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, node: Store<Use>): void {
     design();
 }
 
-/** [lld] Observe old before right. Compute in the selected width and retain the old occupant until replacement. */
+/** [lld] Observe old before right. Compute in the selected width and retain the old occupant until replacement. When the right observation cannot be reached, emit its stopping operation and omit the computation, replacement and installation. */
 export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef, node: Update<Use>): void {
     design();
 }
@@ -71,7 +71,7 @@ export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, 
     design();
 }
 
-/** [lld] When an arm is unreachable, evaluate and discard the original test once and emit only the reachable child. Otherwise emit if and optional else with separate native blocks, preserving the condition and both named exits. */
+/** [lld] When an arm is unreachable, evaluate and discard the original test once and emit only the reachable child. Otherwise emit if and optional else with separate native blocks, preserving the condition and both named exits. Complete the named predicate after the chosen arm rejoins normally. A guard or key has its own point. */
 export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef, node: Branch<Use>): void {
     design();
 }
@@ -86,7 +86,7 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
     design();
 }
 
-/** [lld] Observe Traversal.source.save before selecting the iteration form. Keep a suspended readonly list descriptor by value when sourceUnchanged and the selected source binding does not require an address. Use foreach for a stable source and a value item when request and close match. Otherwise use the supplied protocol, item and destinations. Exclude escaping or address-bearing items from foreach. A direct by-value iteration variable has the collection element representation even for a read sum. Convert it at an actual borrowed use. For a native loop write the request alternatives at the native test. Explicit producers and cursors take the exhausted path inside the negative arm before any read of Current. */
+/** [lld] Observe Traversal.source.save before selecting the iteration form. Keep a suspended readonly list descriptor by value when sourceUnchanged and the selected source binding does not require an address. Use foreach for a stable source and a value item when request and close match. Otherwise use the supplied protocol, item and destinations. Exclude escaping or address-bearing items from foreach. A direct by-value iteration variable has the collection element representation even for a read sum. Convert it at an actual borrowed use. For a native loop write the request alternatives at the native test. Explicit producers and cursors take the exhausted path inside the negative arm before any read of Current. Account for the named request decision and possible native failure at iteration. Complete the request on its normal join. */
 export function writeTraversal(
     frame: mut<Frame>,
     source: Source,

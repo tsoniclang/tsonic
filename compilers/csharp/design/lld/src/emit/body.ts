@@ -8,7 +8,7 @@ import type { Routine } from "../tree/routine.js";
 import type { Alternatives } from "../layout/view.js";
 import type { Refusal } from "@program/targets/refusal";
 
-/** [lld] Obtain the exact selected body. Choose its native homes, project cleanup once, visit the root and finish one routine with its original signature, failure convention and marks. */
+/** [lld] Obtain the exact selected body. Choose its native homes, project cleanup once, visit the root and finish one routine with its original signature, failure convention and marks. Open body.emission(source.cleanup) with that projection. Only shared classifies the work-free sequential completions. Require check before returning, including a native break with no cleanup. */
 export function writeBody(
     program: Program,
     choices: Alternatives,
