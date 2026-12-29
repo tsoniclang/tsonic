@@ -79,13 +79,13 @@ def retire(broker: Broker, var error: Optional[Failure], ending: Bool,
     try:
         var notifications = Notifications()
         try:
-            var keep_pair = False
+            var keepPair = False
             var guard = broker.book.lock()
             try:
-                keep_pair = guard.value.armed and Bool(error)
+                keepPair = guard.value.armed and Bool(error)
                 if ending:
                     guard.value.ended = True
-                guard.value.armed = keep_pair
+                guard.value.armed = keepPair
                 var batch = replace(guard.value.tickets, List[Ticket]())
                 try:
                     end_tickets(pending^)
@@ -105,7 +105,7 @@ def retire(broker: Broker, var error: Optional[Failure], ending: Bool,
                 if signal and signal.value():
                     ring(broker.driver)
             try:
-                broker.retire(keep_pair)
+                broker.retire(keepPair)
             except secondary:
                 if not error:
                     failure = secondary^
@@ -134,7 +134,7 @@ def retire(broker: Broker, var error: Optional[Failure], ending: Bool,
         raise failure.take()
 ```
 
-The selected cursor here has no observable end. The at calls check each ticket before the corresponding error transfer. The site constants distinguish checks and error construction. The first ticket alone may receive the original error. The callback block runs once after broker.retire even on its failed path. Failure there replaces any saved secondary error.
+The outer failure variable lets both fallible collection ends run once and gives the last failure priority without duplicating a cleanup tail inside nested finally blocks. The selected cursor here has no observable end. The at calls check each ticket before the corresponding error transfer. The site constants distinguish checks and error construction. The first ticket alone may receive the original error. The callback block runs once after broker.retire even on its failed path. Failure there replaces any saved secondary error.
 
 The enclosing region handles lock failure and every escaping failure here. Its successive ends consume notifications and pending. Save the first failure, overwrite it on either failed end, then propagate the survivor. If allocating empty fails, unlock precedes ending the original notifications and the new pending. If the old notification end fails, install callbacks before unlocking. A failed old pending end skips both the map allocation and the budget store. Unlock is observable and infallible. No condition tests for a guard when lock fails. See [shared size accounting](../../shared/design/hld/body-examples.md#4-size-tests) for charging the entire 42-line function, including unrelated exits and its later source finalizer.
 
@@ -195,7 +195,7 @@ The subject is already a binding. Use the supplied tests of that binding. A key 
 
 ## 7. Destructuring and rest
 
-Here the selected fixed extent proves that the first two positions exist. The tail is a borrowed span and sum_span reads it.
+Here the selected fixed extent proves that the first two positions exist. The tail is a borrowed span and sumSpan reads it.
 
 ```ts
 function score(xs: int32[4]): int32 {
@@ -208,7 +208,7 @@ function score(xs: int32[4]): int32 {
 def score(xs: Array[Int32, 4]) -> Int32:
     var first = xs[0]
     var tail = Span(xs)[2:]
-    return first + sum_span(tail)
+    return first + sumSpan(tail)
 ```
 
 A dynamic extent uses the supplied check at its position in the pattern. A hole in a borrowed value needs no owner. For a consumed pattern use the given acquisitions and remaining ends even for omitted fields. Preserve any selected default before the next check.
@@ -253,20 +253,20 @@ Use the typed frame and owner driver of [part 5](hld/05-tasks-and-threads.md#15-
 @fieldwise_init
 struct Collect(Movable):
     var count: Int32
-    var total: Int32
+    var sum: Int32
     var i: Int32
     var child: Child[Int32]
 
     def step(mut self, loop: Executor) raises Failure -> Step:
         while self.child.active() or self.i < self.count:
             if not self.child.active():
-                self.child.attach(read_next(loop))
+                self.child.attach(readNext(loop))
             if self.child.pending(loop):
                 return stepwait
             var value = self.child.received(loop)
-            self.total += value
+            self.sum += value
             self.i += 1
-        return completed(self.total)
+        return completed(self.sum)
 
     def close(deinit self, loop: Executor) raises Failure:
         self.child^.close(loop)
@@ -387,7 +387,7 @@ function readOrZero(): int32 {
 ```
 
 ```mojo
-def read_or_zero() raises Failure -> Int32:
+def readOrZero() raises Failure -> Int32:
     var result: Int32
     try:
         result = read()
@@ -408,15 +408,15 @@ These counts measure the design listings above. No compiler or native run is imp
 | 1. Positive elements | 7 | 6 | 6 | 135 | 6 | 0.86× |
 | 2. Two arguments | 3 | 9 | 9 | 230 | 9 | 3.00× |
 | 3. Three uses of a file | 6 | 12 | 12 | 283 | 12 | 2.00× |
-| 4. The lock in retire | 42 | 60 | 60 | 2358 | 60 | 1.43× |
+| 4. The lock in retire | 42 | 60 | 60 | 2354 | 60 | 1.43× |
 | 5. A changing capture | 8 | 12 | 10 | 268 | 12 | 1.50× |
 | 6. Switch with a shared label | 9 | 4 | 4 | 88 | 4 | 0.44× |
-| 7. Destructuring and rest | 4 | 4 | 4 | 125 | 4 | 1.00× |
+| 7. Destructuring and rest | 4 | 4 | 4 | 124 | 4 | 1.00× |
 | 8. Spread | 3 | 7 | 7 | 219 | 7 | 2.33× |
-| 9. An await in a loop | 9 | 24 | 21 | 795 | 24 | 2.67× |
+| 9. An await in a loop | 9 | 24 | 21 | 788 | 24 | 2.67× |
 | 10. A synchronous producer | 7 | 20 | 17 | 498 | 20 | 2.86× |
 | 11. A class with a fallible end | 11 | 13 | 10 | 317 | 13 | 1.18× |
 | 12. Store with replacement | 3 | 6 | 6 | 161 | 6 | 2.00× |
-| 13. Return through a handler and finalizer | 9 | 8 | 8 | 165 | 8 | 0.89× |
+| 13. Return through a handler and finalizer | 9 | 8 | 8 | 163 | 8 | 0.89× |
 
 The release gate measures each actual closed function again after native layout. Attribute every adapter, frame, closure and helper used solely for that copy to it across files. Reconcile shared runtime and headers separately. Missing or unassigned text fails the gate. A short listing cannot authorize a changed check, timing, duty or error location.

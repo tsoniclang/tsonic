@@ -1,0 +1,44 @@
+/** [lld]
+ * Owns: Module ordering and exports from the closed demand.
+ * Excludes: Reselecting entries or inspecting code.
+ */
+
+import { design } from "../../design.js";
+import { IdList } from "@base/identity/list";
+import type { ClosureKey, InstanceKey, ModuleConstantKey } from "@core/storage/key";
+import { type borrow, type uint32 } from "@platform/core";
+import { type Attribute } from "@program/rows/attributes";
+import type { Program } from "@program/rows/program";
+import type { OutputOrder } from "./exports.js";
+import type { ModuleId } from "@source/project";
+import type { OutputStructs } from "./structs.js";
+
+export class OutputModule {
+    readonly module: ModuleId;
+    readonly path: string;
+    functions: IdList<InstanceKey>;
+    constants: IdList<ModuleConstantKey>;
+    closures: IdList<ClosureKey>;
+    aliases: IdList<Attribute>;
+
+    constructor(module: ModuleId, path: string) {
+        design();
+    }
+}
+
+export class OutputModules {
+    constructor(program: Program, order: OutputOrder, structs: OutputStructs) {
+        design();
+    }
+
+    count(): uint32 {
+        design();
+    }
+    at(file: uint32): borrow<OutputModule, this> {
+        design();
+    }
+
+    path(module: ModuleId): string {
+        design();
+    }
+}

@@ -1,0 +1,42 @@
+import { design } from "../../design.js";
+import { Id } from "@base/identity/id";
+import { type borrow, type mut } from "@platform/core";
+import type { Binding } from "../tree/binding.js";
+import type { Run } from "../tree/run.js";
+import type { Tree } from "../tree/tree.js";
+import { type Convention, type Type } from "../tree/type.js";
+import { Names } from "./names.js";
+import { Writer } from "./writer.js";
+
+export class TypePrinter {
+    readonly tree: borrow<Tree>;
+    names: Names;
+    out: Writer;
+
+    constructor(tree: Tree) {
+        design();
+    }
+
+    name(this: mut<TypePrinter>, binding: Id<Binding>): void {
+        design();
+    }
+    intrinsic(this: mut<TypePrinter>, name: string): void {
+        design();
+    }
+
+    type(this: mut<TypePrinter>, id: Id<Type>): void {
+        design();
+    }
+
+    types(this: mut<TypePrinter>, inputs: Run<Type>): void {
+        design();
+    }
+
+    convention(this: mut<TypePrinter>, convention: Convention): void {
+        design();
+    }
+
+    raises(this: mut<TypePrinter>, error: Id<Type> | null): void {
+        design();
+    }
+}

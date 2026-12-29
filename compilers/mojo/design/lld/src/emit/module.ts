@@ -1,0 +1,56 @@
+/** [lld]
+ * Owns: Produce module trees and collect the declarations requested by those trees.
+ * Excludes: Running the body writer as a discovery pass.
+ */
+
+import { design } from "../../design.js";
+import { type mut, type uint32 } from "@platform/core";
+import type { Program } from "@program/rows/program";
+import { type Uint32Vector } from "@base/identity/uint32-vector";
+import type { Layout } from "../layout/layout.js";
+import type { OutputNames } from "../selection/names.js";
+import type { TypeId } from "@types/rows/type-rows";
+import { Tree } from "../tree/tree.js";
+import { Link } from "./frame/link.js";
+
+export class Descriptors {
+    readonly test: boolean;
+
+    constructor(test: boolean, count: uint32) {
+        design();
+    }
+
+    /** [lld] Request one structural initializer from a construct, constant or device encoding. Emit it once when sealing types. */
+    initializer(this: mut<Descriptors>, type: TypeId): void {
+        design();
+    }
+
+    /** [lld] Fold the requests made during actual writing into the type module before rendering. */
+    collect(this: mut<Descriptors>, link: Link): void {
+        design();
+    }
+
+    uses(position: uint32): boolean {
+        design();
+    }
+}
+
+export function emitModule(
+    program: Program,
+    layout: Layout,
+    names: OutputNames,
+    file: uint32,
+    descriptors: mut<Descriptors>,
+): Tree {
+    design();
+}
+
+export function emitTypes(
+    program: Program,
+    layout: Layout,
+    names: OutputNames,
+    descriptors: Descriptors,
+    visible: Uint32Vector,
+): Tree {
+    design();
+}

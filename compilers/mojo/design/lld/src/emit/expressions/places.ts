@@ -1,0 +1,26 @@
+/** [lld]
+ * Owns: Prepared Mojo lvalues and observations.
+ * Excludes: Creating earlier mutable loans or recovering locations from matching expressions.
+ */
+
+import { design } from "../../../design.js";
+import type { mut } from "@platform/core";
+import type { Frame } from "../frame/frame.js";
+import type { ExpressionId } from "../frame/expression.js";
+import type { Location, Use } from "@program/targets/control/events";
+import type { BindingRef } from "@core/bodies/structure";
+
+/** [lld] Address the evaluated root and path with their original saved selectors. Do not fetch contents or activate a later right. */
+export function selectPlace(frame: mut<Frame>, place: Location, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] At observe choose a copy, move, loan or pure selection. Keep backing and reborrow permission even when the native expression is short. */
+export function observe(frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Install the observed result once in its preselected home before any following child that can invalidate it. */
+export function save(frame: mut<Frame>, id: BindingRef, value: ExpressionId): ExpressionId {
+    design();
+}

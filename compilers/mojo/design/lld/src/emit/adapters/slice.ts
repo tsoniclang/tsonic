@@ -1,0 +1,24 @@
+/** [lld]
+ * Owns: Device views and split output bindings.
+ * Excludes: Creating a pair object or repeating the boundary.
+ */
+
+import { design } from "../../../design.js";
+import type { mut } from "@platform/core";
+import type { Frame } from "../frame/frame.js";
+import type { ExpressionId } from "../frame/expression.js";
+import type { IdList } from "@base/identity/list";
+import type { Expression } from "../../tree/expression.js";
+import type { Invocation } from "@program/targets/control/bodies";
+import type { Split } from "@core/bodies/statements";
+import type { Use } from "@program/targets/control/events";
+
+/** [lld] Project the supplied device extent with the selected read or change rights. */
+export function devicePart(frame: mut<Frame>, call: Invocation, values: IdList<Expression>): ExpressionId {
+    design();
+}
+
+/** [lld] Install the two chosen views after the single check. Retain both indicated origins. */
+export function deviceSplit(frame: mut<Frame>, node: Split<Use>, source: ExpressionId, at: ExpressionId): void {
+    design();
+}

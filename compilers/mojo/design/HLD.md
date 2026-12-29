@@ -1,10 +1,10 @@
 # High-level design
 
-[The checked program](../../shared/design/HLD.md#5-core-program) defines meaning. [The target interface](../../shared/design/hld/writers.md) supplies target queries.
+[The checked program](../../shared/design/HLD.md#5-core-program) defines meaning. [The target interface](../../shared/design/hld/writers.md) supplies the selected facts. The [writer LLD](writer.md) gives the declaration tree, native decisions and size estimates.
 
 ## 1. Task
 
-The backend turns a checked `Program` of the shared compiler into modules of Mojo, which `mojo build` makes into a native program. `Program` is closed: no open type, no choice of an overload, no decision about ownership is left. The backend decides how a value is represented in Mojo and how each operation is written. It never decides whether a program is right, when an owner ends, or whether something is copied, moved or lent.
+The backend takes the original mutable `Assembly` for selection and turns its selected `Program` into modules of Mojo, which `mojo build` makes into a native program. `Program` is closed: no open type, no choice of an overload, no decision about ownership is left. The backend decides how a value is represented in Mojo and how each operation is written. It never decides whether a program is right, when an owner ends, or whether something is copied, moved or lent.
 
 The shared compiler evaluates static arguments and fixed extents, including calculations that depend on generic arguments. The target sees closed values. This includes the constants of each class application used in fields and method signatures. It never evaluates a size expression or fits its integer type.
 
@@ -47,7 +47,7 @@ For `for (const x of xs) use(x)` read Traversal.protocol, request, deliver and c
 | closed statements, expressions and scoped cleanup to native syntax | `src/emit` | a tree for each module | [3](hld/03-loans-and-releases.md), [4](hld/04-functions.md), [5](hld/05-tasks-and-threads.md) |
 | Mojo as data | `src/tree` | | [1](hld/01-output.md#4-tree) |
 | text | `src/printer` | the text of each module | [1](hld/01-output.md#5-printer) |
-| the order of the steps, start file, manifest | `src/project` | the files | [1](hld/01-output.md#9-files-of-a-build) |
+| module assembly, start file and manifest | `src/project` | the files | [1](hld/01-output.md#9-files-of-a-build) |
 | runtime package copied into every output | `src/runtime` | | [1](hld/01-output.md#7-runtime) |
 | reading Mojo packages | `reader` | descriptions and links | [6](hld/06-libraries.md) |
 | the command line | `command` | | [7](hld/07-command.md) |
@@ -67,7 +67,7 @@ Use native variables for whole values. [Conditional storage](hld/03-loans-and-re
 
 Use the projected answer at each departure. Retain owners and evaluated coordinates across suspension. A library class has ordinary fields, methods and cleanup. Its spelling grants no representation or effect.
 
-**Size of cleanup code.** Preserve the checked order and the last failure. Keep a fixed run or independent conditional ends linear in the number of owners per exit. Share repeated suffixes of the action graph. A partial object can also need tests of acquisition order. Use native joins for shared Select tails. Keep each emitted field end once per distinct behavior. Measure comparisons separately from the code for ends. Never expand a graph into paths or nest its tail inside a Mojo `finally`.
+**Size of cleanup code.** Preserve the checked order and the last failure. Keep a fixed run or independent conditional ends linear in the number of owners per exit. Share repeated suffixes of the action graph. A partial object can also need tests of acquisition order. Use native joins for shared Guarded and Action tails. Keep each emitted field end once per distinct behavior. Measure comparisons separately from the code for ends. Never expand a graph into paths or nest its tail inside a Mojo `finally`.
 
 **Responsibility.** Bindings resolve native symbols. Layout chooses physical forms. Emission consumes selected children, events and cleanup entries. The printer spells the resulting tree. Dependencies within `src` point within a folder or back through `tree`, `runtime`, `printer`, `layout`, `selection`, `emit`, `project` in that order.
 
@@ -113,7 +113,7 @@ Trace every change of owner through all writers. For `x = fresh()` shared decide
 
 Use one frame implementation today. For `await f()` record the point and the request before giving up control. On close, drive the checked close path to completion and report its last failure. A platform coroutine is a simpler replacement only if it also preserves eager start, no first generator step before demand, every delivery, reentry, early close before a first request, release order and close failure. Test the [nested and unawaited probes](measurements.md) (P34) on each toolchain change at `-O0` and `-O3`. Compare latency, allocation and code size. Change the implementation as a whole only after equivalence and cost review.
 
-The affected code is `selection/frames`, `emit/types/{activation,frames,sequence}`, `emit/control/{suspend,resume,finalizer}`, `emit/slots/{field,home,point}`, `emit/frame`, `project/start` and `runtime/async`. The shared compiler gives suspension points, live places, background transfers and call identities. It has no Mojo frame layout.
+The affected code is `selection/frames`, `emit/types/{activation,frames,sequence}`, `emit/suspension/{resume,close}`, `emit/statements/{statement,exits}`, `emit/frame/{bindings,events,frame}`, `project/start` and `runtime/async`. The shared compiler gives suspension points, live places, background transfers and call identities. It has no Mojo frame layout.
 
 For `send()` in Background register the handle. For `const t=send()` follow the end of `t`. Include work from handler ends in shutdown.
 
@@ -125,7 +125,7 @@ These differences are not reported by Mojo. Each has one owner here and tests of
 
 | Difference | What we do | Owner |
 | --- | --- | --- |
-| A late read in `a + bump(a)` can see the new a (P3). | Name the prepared value at its operation. | `emit/frame/source` |
+| A late read in `a + bump(a)` can see the new a (P3). | Name the prepared value at its observation. | `emit/expressions/places` |
 | A product and a sum may fuse (P5). | Permit native default fusion and platform floating power under the allowed target differences. Disable reassociation. | `emit/values/number` |
 | A move can invalidate a projected address. | Retain the support and the complete saved position across suspension. | [3](hld/03-loans-and-releases.md) |
 | **Small types are passed by value**, also where a pointer to the input is returned (P18). | Require `ref` for fixed backing even for a number or scalar union. Use a value only when an unchanged read needs neither address nor escape. | `layout/loan`, `emit/types/typing` |
@@ -134,7 +134,7 @@ These differences are not reported by Mojo. Each has one owner here and tests of
 | **Division rounds down**, `%` follows it, and a float that does not fit gives an arbitrary integer (P4). | functions in the runtime, checks in place | `emit/values/number` |
 | **Checks of containers go away** with the option `ASSERT=none` of the user (P20). | the checks of the language are our own | `emit/operations/list` |
 | **Two search paths may provide the same package.** Mojo takes the first (P16). | Resolve each module once in the application's Pixi environment. | `command/describe`, `reader/find` |
-| Mojo has no variables at module scope. | Use typed constant accessors and the selected caller executor only where demanded. | `emit/values/constant`, `layout/executor` |
+| Mojo has no variables at module scope. | Use typed constant accessors and the selected caller executor only where demanded. | `emit/values/constant`, `layout/layout` |
 
 ## 5. Limits and refusals
 

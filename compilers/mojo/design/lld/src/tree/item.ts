@@ -1,0 +1,151 @@
+import { design } from "../../design.js";
+import type { Id } from "@base/identity/id";
+import type { ImplicitlyCopyable, uint32 } from "@platform/core";
+import type { Binding } from "./binding.js";
+import type { Expression } from "./expression.js";
+import type { Deprecation, Routine } from "./routine.js";
+import type { Run } from "./run.js";
+import type { Convention, Type } from "./type.js";
+
+export class Import implements ImplicitlyCopyable {
+    readonly module: string;
+    readonly name: string;
+    readonly binding: Id<Binding>;
+
+    constructor(module: string, name: string, binding: Id<Binding>) {
+        design();
+    }
+}
+
+export class FunctionItem implements ImplicitlyCopyable {
+    readonly binding: Id<Binding>;
+    readonly routine: Routine;
+
+    constructor(binding: Id<Binding>, routine: Routine) {
+        design();
+    }
+}
+
+export class AliasItem implements ImplicitlyCopyable {
+    readonly binding: Id<Binding>;
+    readonly target: Id<Binding>;
+
+    constructor(binding: Id<Binding>, target: Id<Binding>) {
+        design();
+    }
+}
+
+export class ConstantItem implements ImplicitlyCopyable {
+    readonly binding: Id<Binding>;
+    readonly type: Id<Type>;
+    readonly value: Id<Expression>;
+
+    constructor(binding: Id<Binding>, type: Id<Type>, value: Id<Expression>) {
+        design();
+    }
+}
+
+export class StructField implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly type: Id<Type>;
+
+    constructor(name: string, type: Id<Type>) {
+        design();
+    }
+}
+
+class CopyForm implements ImplicitlyCopyable {
+    readonly trait: string | null;
+    readonly bits: boolean;
+
+    constructor(trait: string | null, bits: boolean) {
+        this.trait = trait;
+        this.bits = bits;
+    }
+}
+
+export type { CopyForm };
+
+export const copyNever = new CopyForm(null, false);
+export const copyWritten = new CopyForm("Copyable", false);
+export const copySilent = new CopyForm("ImplicitlyCopyable", false);
+export const copyBits = new CopyForm("TrivialRegisterPassable", true);
+
+export class StructEnd implements ImplicitlyCopyable {
+    readonly trait: Id<Binding> | null;
+    readonly error: Id<Type> | null;
+
+    constructor(trait: Id<Binding> | null, error: Id<Type> | null) {
+        design();
+    }
+}
+
+export class ElementTrait implements ImplicitlyCopyable {
+    readonly name: Id<Binding>;
+    readonly element: Id<Type>;
+    readonly associated: string;
+    readonly executor: Id<Type> | null;
+
+    constructor(name: Id<Binding>, element: Id<Type>, associated: string, executor: Id<Type> | null) {
+        design();
+    }
+}
+
+export class StructForm implements ImplicitlyCopyable {
+    readOrigins: uint32;
+    readonly changes: boolean;
+    readonly copies: CopyForm;
+    readonly end: StructEnd | null;
+    readonly trait: Id<Binding> | ElementTrait | null;
+
+    constructor(
+        reads: boolean,
+        changes: boolean,
+        copies: CopyForm,
+        end: StructEnd | null,
+        trait: Id<Binding> | ElementTrait | null,
+    ) {
+        design();
+    }
+}
+
+export class Method implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly self: Convention;
+    readonly type: Id<Type> | null;
+    readonly routine: Routine;
+
+    constructor(name: string, self: Convention, type: Id<Type> | null, routine: Routine) {
+        design();
+    }
+}
+
+export class StructLabels implements ImplicitlyCopyable {
+    readonly alignment: uint32 | null;
+    readonly message: string | null;
+    readonly notes: Run<Deprecation>;
+
+    constructor(alignment: uint32 | null, message: string | null, notes: Run<Deprecation>) {
+        design();
+    }
+}
+
+export class StructItem implements ImplicitlyCopyable {
+    readonly binding: Id<Binding>;
+    readonly form: StructForm;
+    readonly fields: Run<StructField>;
+    readonly methods: Run<Method>;
+    readonly labels: StructLabels | null;
+
+    constructor(
+        binding: Id<Binding>,
+        form: StructForm,
+        fields: Run<StructField>,
+        methods: Run<Method>,
+        labels: StructLabels | null,
+    ) {
+        design();
+    }
+}
+
+export type Item = Import | Deprecation | FunctionItem | ConstantItem | AliasItem | StructItem;

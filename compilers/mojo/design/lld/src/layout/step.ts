@@ -1,0 +1,34 @@
+/** [lld]
+ * Owns: Choose iterative release helpers within selected type groups only.
+ * Excludes: Recomputing the selected set or traversing a proof body.
+ */
+
+import { design } from "../../design.js";
+import type { uint32 } from "@platform/core";
+import type { Selection } from "@program/targets/control/select";
+import type { DemandIndex } from "@program/rows/demand";
+import type { Program } from "@program/rows/program";
+import type { TypeId } from "@types/rows/type-rows";
+import type { Releasing } from "./release.js";
+
+export function insideOf(program: Program, type: TypeId): TypeId | null {
+    design();
+}
+
+export class Steps {
+    constructor(program: Program, releasing: Releasing, selection: Selection) {
+        design();
+    }
+
+    at(type: TypeId): uint32 | null {
+        design();
+    }
+
+    any(): boolean {
+        design();
+    }
+}
+
+export function releaseMethod(program: Program, releasing: Releasing, demand: DemandIndex, type: TypeId): boolean {
+    design();
+}

@@ -1,0 +1,34 @@
+/** [lld]
+ * Owns: Closed machine operation to native runtime and primitive selection.
+ * Excludes: Reading an ordinary class by spelling to infer a machine operation.
+ */
+
+import { design } from "../../../design.js";
+import type { mut } from "@platform/core";
+import type { Frame } from "../frame/frame.js";
+import type { ExpressionId } from "../frame/expression.js";
+import type { IdList } from "@base/identity/list";
+import type { Expression } from "../../tree/expression.js";
+import type { Invocation } from "@program/targets/control/bodies";
+import type { Interior, MachineTarget, Storage } from "@core/operations/machine";
+import type { RuntimeName } from "../../runtime/catalog.js";
+
+/** [lld] Name the requested typed storage primitive and retain initialized-range obligations. */
+export function storageName(row: Storage): RuntimeName {
+    design();
+}
+
+/** [lld] Use the selected cell action and access without strengthening its exclusion guarantee. */
+export function interiorName(row: Interior): RuntimeName {
+    design();
+}
+
+/** [lld] Dispatch the exact carrier, atomic, list, slice, scalar, error or replacement action. Preserve order and width after handoff. */
+export function machineCall(
+    frame: mut<Frame>,
+    call: Invocation,
+    values: IdList<Expression>,
+    target: MachineTarget,
+): ExpressionId | null {
+    design();
+}

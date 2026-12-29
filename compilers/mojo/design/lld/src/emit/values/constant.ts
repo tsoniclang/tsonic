@@ -1,0 +1,50 @@
+import { design } from "../../../design.js";
+import { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import { type ConstantId } from "@core/storage/constant";
+import { type mut } from "@platform/core";
+import type { Program } from "@program/rows/program";
+import type { TypeId } from "@types/rows/type-rows";
+import type { Binding } from "../../tree/binding.js";
+import { type Expression } from "../../tree/expression.js";
+import { type ExpressionId } from "../frame/expression.js";
+import type { Frame } from "../frame/frame.js";
+import type { Link } from "../frame/link.js";
+
+export function constantOperand(link: mut<Link>, program: Program, id: ConstantId): ExpressionId {
+    design();
+}
+
+export function constantValue(link: mut<Link>, program: Program, id: ConstantId): ExpressionId {
+    design();
+}
+
+export function kept(frame: mut<Frame>, maker: Id<Binding>, id: ConstantId, type: TypeId): ExpressionId {
+    design();
+}
+
+export function writeMaker(link: mut<Link>, binding: Id<Binding>, type: TypeId, value: ExpressionId): void {
+    design();
+}
+
+export function textPlace(frame: mut<Frame>, id: ConstantId, type: TypeId, value: ExpressionId): ExpressionId {
+    design();
+}
+
+export function constantLoan(
+    frame: mut<Frame>,
+    program: Program,
+    id: ConstantId,
+    type: TypeId,
+    confined: boolean,
+): ExpressionId {
+    design();
+}
+
+export function inMemory(link: mut<Link>, name: Id<Binding>): ExpressionId {
+    design();
+}
+
+export function objectValue(link: mut<Link>, type: TypeId, parts: IdList<Expression>): ExpressionId {
+    design();
+}

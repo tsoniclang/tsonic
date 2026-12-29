@@ -1,0 +1,52 @@
+/** [lld]
+ * Owns: Native pointer, view and independent scalar representation.
+ * Excludes: Inferring loan escape from native use.
+ */
+
+import { design } from "../../design.js";
+import type { Graph } from "@base/order/graph";
+import { type ImplicitlyCopyable } from "@platform/core";
+import type { Selection } from "@program/targets/control/select";
+import type { Program } from "@program/rows/program";
+import type { TypeId } from "@types/rows/type-rows";
+
+class LoanForm implements ImplicitlyCopyable {
+    readonly label: string;
+    readonly whole: boolean;
+
+    constructor(label: string, whole: boolean) {
+        this.label = label;
+        this.whole = whole;
+    }
+
+    same(other: LoanForm): boolean {
+        design();
+    }
+}
+
+export type { LoanForm };
+
+export const loanValue = new LoanForm("value", true);
+export const loanView = new LoanForm("view", true);
+export const loanMaybe = new LoanForm("maybe", true);
+export const loanUnion = new LoanForm("union", true);
+export const loanWide = new LoanForm("wide", true);
+export const loanPointer = new LoanForm("pointer", false);
+
+/** [lld] Forbid a scalar snapshot when the selected storage escapes or requires an address, or when change is true. */
+export function loanForm(program: Program, type: TypeId, change: boolean, fixed: boolean): LoanForm {
+    design();
+}
+
+export class Loans {
+    constructor(program: Program, selection: Selection, places: Graph) {
+        design();
+    }
+
+    cell(type: TypeId): boolean {
+        design();
+    }
+    keeps(type: TypeId): boolean {
+        design();
+    }
+}

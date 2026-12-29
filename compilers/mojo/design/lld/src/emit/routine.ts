@@ -1,0 +1,24 @@
+/** [lld]
+ * Owns: Mojo signatures and assembly of native routines from completed blocks.
+ * Excludes: Writing statements, closure bodies and binding layout.
+ */
+
+import { design } from "../../design.js";
+import type { mut } from "@platform/core";
+import type { SelectedBody } from "@program/targets/control/bodies";
+import type { Block } from "../tree/block.js";
+import type { Routine } from "../tree/routine.js";
+import type { Run } from "../tree/run.js";
+import type { Parameter } from "../tree/type.js";
+import type { Frame } from "./frame/frame.js";
+import type { Link } from "./frame/link.js";
+
+/** [lld] Place the receiver, formal inputs, captures and selected implicit inputs in ABI order. Use ref for a fixed address and mut for writable rights. */
+export function bindInputs(frame: mut<Frame>): Run<Parameter> {
+    design();
+}
+
+/** [lld] Use signature.result and fails, or the selected task result convention. Attach definition.site and the cost hint without changing identity. */
+export function sourceRoutine(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter>, code: Block): Routine {
+    design();
+}

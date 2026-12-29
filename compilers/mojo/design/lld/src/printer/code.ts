@@ -1,0 +1,45 @@
+import { design } from "../../design.js";
+import { Id } from "@base/identity/id";
+import { type mut, type uint32 } from "@platform/core";
+import type { Binding } from "../tree/binding.js";
+import { type Expression } from "../tree/expression.js";
+import type { Method, StructItem } from "../tree/item.js";
+import { type Deprecation, Routine } from "../tree/routine.js";
+import { Capturing } from "../tree/statement.js";
+import type { Tree } from "../tree/tree.js";
+import { TypePrinter } from "./types.js";
+
+export class Code {
+    text: TypePrinter;
+
+    constructor(tree: Tree) {
+        design();
+    }
+
+    declare(this: mut<Code>, binding: Id<Binding>): void {
+        design();
+    }
+    name(this: mut<Code>, binding: Id<Binding>): void {
+        design();
+    }
+
+    expression(this: mut<Code>, id: Id<Expression>, least: uint32): void {
+        design();
+    }
+
+    routine(this: mut<Code>, routine: Routine, method: Method | null, nested: Capturing | null): void {
+        design();
+    }
+
+    structure(this: mut<Code>, item: StructItem): void {
+        design();
+    }
+
+    notice(this: mut<Code>, note: Deprecation): void {
+        design();
+    }
+
+    labels(this: mut<Code>, routine: Routine): void {
+        design();
+    }
+}

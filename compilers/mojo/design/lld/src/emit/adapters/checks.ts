@@ -1,0 +1,39 @@
+/** [lld]
+ * Owns: Device diagnostics at the selected event site.
+ * Excludes: Introducing a host exception on a device.
+ */
+
+import { design } from "../../../design.js";
+import type { mut, uint32 } from "@platform/core";
+import type { Frame } from "../frame/frame.js";
+import type { ExpressionId } from "../frame/expression.js";
+import type { Link } from "../frame/link.js";
+import type { SourceSite } from "@program/rows/program";
+import type { BoundCheck } from "@program/targets/control/events";
+import type { NumericOperation } from "@types/domains/operators";
+
+/** [lld] Use the original module and span for the native failure record. */
+export function devicePlace(link: mut<Link>, site: SourceSite, message: string): ExpressionId {
+    design();
+}
+
+/** [lld] Encode the first reported device fault without changing its source. */
+export function noted(link: mut<Link>, site: SourceSite, code: uint32, message: string): ExpressionId {
+    design();
+}
+
+/** [lld] Read the checked index and length once. Apply the selected policy and device failure convention. */
+export function deviceBound(frame: mut<Frame>, check: BoundCheck, site: SourceSite): void {
+    design();
+}
+
+/** [lld] Guard the selected division and preserve truncation and failure attribution. */
+export function division(
+    frame: mut<Frame>,
+    operation: NumericOperation,
+    first: ExpressionId,
+    second: ExpressionId,
+    site: SourceSite,
+): ExpressionId {
+    design();
+}
