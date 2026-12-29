@@ -215,7 +215,7 @@ allow(
 );
 allow(
     "core/bodies/statements",
-    `Sequence Evaluate Declare Part Destructure PatternCheck StoreCondition Store Update Split Branch Arm
+    `Sequence Evaluate Declare Part Destructure PatternCheck PatternDelivery StoreCondition StoreOperand Store Update Split Branch Arm
     Choose Loop Elements Scalars Cursor Producer Protocol Traversal Handler Protected ReturnValue
     ThrowValue BreakLoop ContinueLoop CloseBody Offer StatementKind`,
 );
@@ -250,6 +250,8 @@ allow(
     "select Selection SelectionIssue Choice ById ByName Demand Subject Source Entry SelectedKernels DeviceCapture DeviceEnvironment DeviceSupplier",
 );
 allow("program/targets/selection/facts", "Facts");
+allow("program/targets/selection/dispatch", "Dispatch CallableLink");
+allow("program/targets/supply", "Supply");
 allow("program/targets/selection/ends", "SelectedEnds");
 allow("program/targets/selection/storage", "StorageNeeds");
 allow(
@@ -271,7 +273,7 @@ export function targetSources() {
 }
 
 const constructible = words(
-    "PackedProjection ById ByName Host Device BindingRef Refusal SourceSite NativeSlots Releasing",
+    "PackedProjection ById ByName Host Device BindingRef Refusal SourceSite NativeSlots Releasing Supply",
 );
 // Part 24 also grants read-only field types. Use the declaring path here.
 // This gives no additional imports from the modules behind a selection.
@@ -285,14 +287,13 @@ const fieldTypes = new Map([
     ["program/targets/selection/facts.ById", words("entry")],
     ["program/targets/selection/facts.ByName", words("root name")],
     ["program/targets/selection/facts.SelectionIssue", words("position reason site related")],
-    ["program/targets/selection/dispatch.Dispatch", words("count target")],
     ["program/targets/selection/demand.DeviceSupplier", words("layout invocation")],
     ["program/targets/selection/demand.DeviceEnvironment", words("closure fields")],
     ["program/targets/selection/demand.DeviceCapture", words("type mode layout")],
     ["program/rows/demand.UseSite", words("origin home source body")],
     [
         "program/targets/selection/demand.SelectedKernels",
-        words("hosts launches devices hostNumber hostInstance deviceNumber environments"),
+        words("hosts launches devices additionalHosts hostNumber hostInstance deviceNumber environments"),
     ],
 ]);
 
@@ -303,6 +304,9 @@ const fields = new Map([
     ["LoanFlow", words("crossings")],
     ["Assembly", words("program")],
     ["Selection", words("facts body")],
+    ["Dispatch", words("count callable callableCount supplierType seenType")],
+    ["CallableLink", words("type supplier")],
+    ["Supply", words("at repeated")],
     [
         "Facts",
         words(`entries demand index contents bodies loans outside dispatch failures ends names kernels attributes driver
@@ -320,7 +324,7 @@ const fields = new Map([
     [
         "TypeContents",
         words(
-            `first next edge reads changes containsLoan functions interfaces finish visible hookThrows throws group hasRestrictedField hasExplicitHook named exposure`,
+            `first next edge reads changes containsLoan functions interfaces finish visible hookThrows throws group hasRestrictedField hasExplicitHook named owned exposure`,
         ),
     ],
     ["CallbackExecutor", words("fresh")],
