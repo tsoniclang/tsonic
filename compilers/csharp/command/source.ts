@@ -83,7 +83,7 @@ function inspect(
     if (lines.len() !== 0 && lines[0] === "error") {
         throw new Error(lines.join("\n"));
     }
-    if (lines.len() !== paths.len() + 2) {
+    if (lines.len() !== paths.len() + 3) {
         throw new Error("Incomplete SDK source report");
     }
     return move(lines);
@@ -166,8 +166,9 @@ export class Sources {
             const image = decode(lines[1], reader.assemblies.remaining);
             reader.assemblies.source(inputs.project, true, move(image));
         }
+        this.raw.usings = jsonOf(lines[2]).text("usings");
         for (let i: uint32 = 0; i < paths.len(); i += 1) {
-            const fields = lines[i + 2].split("\t");
+            const fields = lines[i + 3].split("\t");
             if (!fields[0].isEmpty()) {
                 this.raw.add(paths[i], fields[0]);
             } else if (i >= installed && paths[i] !== bounded) {
@@ -180,7 +181,7 @@ export class Sources {
                 continue;
             }
             const space = moduleKey(use);
-            const names = lines[files[path] + 2].split("\t");
+            const names = lines[files[path] + 3].split("\t");
             for (let j: uint32 = 1; j < names.len(); j += 1) {
                 if (!names[j].isEmpty()) {
                     reader.assemblies.spellings.expose(space, names[j]);

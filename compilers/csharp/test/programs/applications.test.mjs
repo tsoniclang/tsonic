@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { applications, runApplication } from "../../../../tests/programs/applications/run.mjs";
-import { application } from "../support/project.mjs";
+import { application, sdkTargets } from "../support/project.mjs";
 
 const contract = `import { Printer } from "./print.cs";
 import { attr, native } from "lang:attributes";
@@ -26,8 +26,16 @@ function runProgram(files, inputs) {
     writeFileSync(join(cwd, "src/print.cs"), printer);
     const options = { cwd, encoding: "utf8", timeout: 60000 };
     const command = resolve(process.env.TSONIC_CSHARP_COMMAND);
-    execFileSync(process.execPath, [command, "build"], options);
-    execFileSync("dotnet", ["build", "Example.csproj", "--no-restore", "--disable-build-servers", "-m:1"], options);
+    const generated = spawnSync(process.execPath, [command, "build"], options);
+    assert.ifError(generated.error);
+    assert.equal(generated.status, 0, generated.stdout + generated.stderr);
+    const build = spawnSync(
+        "dotnet",
+        ["build", "Example.csproj", "--no-restore", "--disable-build-servers", "-m:1", ...sdkTargets(cwd)],
+        options,
+    );
+    assert.ifError(build.error);
+    assert.equal(build.status, 0, build.stdout + build.stderr);
     const result = spawnSync("dotnet", ["bin/Debug/net11.0/Example.dll", ...inputs], options);
     assert.ifError(result.error);
     return { code: result.status, output: result.stdout, errors: result.stderr };

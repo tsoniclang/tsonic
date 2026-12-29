@@ -5,9 +5,9 @@ import { readFileSync } from "node:fs";
 
 const printer = "src/printer/pointer.ts";
 const digests = new Map([
-    ["reader/inspection/Fields.cs", "41340f2c844e23d3a20c913ebdc1ea6848fb98899e7934cc1eab4ae6c431783e"],
+    ["reader/inspection/Fields.cs", "2bfaa61d37f4eca60811647687ec42a096cb64b401a2e812286e9d10598826ee"],
     [printer, "223c04fb839a04c142e97dde1664fc63e3dfd5de7186212b94872a66089d8fe4"],
-    ["command/raw.ts", "2004d0a63b1646189bebb6b9dffc379b371fc3c7b47ee675a1dc2fbb4b7f8726"],
+    ["command/raw.ts", "adc067566aee4e6cab1cbd18441ac30b464c329dee5374c374119ee2e28e6648"],
 ]);
 
 export function rawTemplate(path, source) {
