@@ -1,9 +1,16 @@
+import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
-import type { BodyStamps } from "../../../core/bodies/structure.js";
+import type { Body } from "../../../core/bodies/body.js";
+import { FunctionValue } from "../../../core/bodies/expressions.js";
+import type { Child } from "../../../core/bodies/links.js";
+import { type BodyStamps, ExpressionRef } from "../../../core/bodies/structure.js";
+import type { ClosureId, ClosureKey } from "../../../core/storage/key.js";
+import { Input } from "../../../core/storage/signature.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import { type Assembly, type Program } from "../../rows/program.js";
 import { type Choice, entriesOf, Facts, SelectionIssue } from "../selection/facts.js";
+import type { DeviceEnvironment } from "../selection/demand.js";
 import { storage } from "../selection/storage.js";
 import { Suppliers } from "../selection/suppliers.js";
 import { TaskFields } from "../selection/task-fields.js";
@@ -21,12 +28,78 @@ function key(domain: Domain): uint32 {
     return is<Host>(domain) ? 0 : 1;
 }
 
+function include(positions: mut<PairIndex>, id: ClosureId): void {
+    const next = positions.count();
+    positions.insert(id.position, 0, next);
+}
+
+// A closed capture signature belongs to the closure. A body number also
+// distinguishes device bindings and would duplicate or omit environments.
+class Environments {
+    private readonly positions: PairIndex;
+    private readonly rows: List<List<Input>>;
+
+    constructor(program: Program, facts: Facts, bodies: List<SelectedBody>) {
+        let positions = new PairIndex();
+        for (let i: uint32 = 0; i < rowCount(bodies); i += 1) {
+            const body = rowAt(bodies, i);
+            const id = body.id;
+            if (is<Id<ClosureKey>>(id)) {
+                include(positions, id);
+            }
+            // Ordinary closures already have host code. A device-only
+            // function value can be constructed without any invocation.
+            if (program.kernels.exclusive.count() !== 0 && is<Host>(body.domain)) {
+                const proof = is<Id<ClosureKey>>(id) ? facts.bodies.closure(id) : facts.bodies.instance(id);
+                const tree = facts.bodies.code(program, proof).body.structure();
+                for (let j: uint32 = 0; j < rowCount(tree.expressions); j += 1) {
+                    const row = rowAt(tree.expressions, j);
+                    if (is<FunctionValue<Child>>(row.kind)) {
+                        const fn = row.kind.functionId;
+                        if (is<Id<ClosureKey>>(fn) && body.expression(new ExpressionRef(body.owner, j)).reachable) {
+                            include(positions, fn);
+                        }
+                    }
+                }
+            }
+        }
+        const layouts: borrow<List<DeviceEnvironment>> = facts.kernels.environments;
+        for (let i: uint32 = 0; i < rowCount(layouts); i += 1) {
+            const nested = rowAt(layouts, i).closure;
+            if (nested !== null) {
+                include(positions, nested);
+            }
+        }
+        let rows = createList<List<Input>>();
+        for (let i: uint32 = 0; i < positions.count(); i += 1) {
+            const body: borrow<Body> = program.closure(new Id<ClosureKey>(positions.leftAt(i))).code.body;
+            let fields = createList<Input>();
+            for (let j: uint32 = 0; j < body.captures.count; j += 1) {
+                const slot = body.slot(body.at(body.captures, j));
+                appendRow(fields, new Input(slot.type, slot.content));
+            }
+            appendRow(rows, move(fields));
+        }
+        this.positions = move(positions);
+        this.rows = move(rows);
+    }
+
+    fields(id: ClosureId): borrow<List<Input>, this> {
+        const at = this.positions.lookup(id.position, 0);
+        if (at === null) {
+            throw new Error("Closure environment was not selected");
+        }
+        return rowAt(this.rows, at);
+    }
+}
+
 export class Selection {
     readonly facts: Facts;
     private readonly positions: PairIndex;
     private readonly rows: List<SelectedBody>;
+    private readonly environments: Environments;
 
-    constructor(facts: owned<Facts>, bodies: owned<List<SelectedBody>>) {
+    constructor(program: Program, facts: owned<Facts>, bodies: owned<List<SelectedBody>>) {
         let positions = new PairIndex();
         for (let i: uint32 = 0; i < rowCount(bodies); i += 1) {
             const row = rowAt(bodies, i);
@@ -41,8 +114,13 @@ export class Selection {
             }
         }
         this.positions = move(positions);
+        this.environments = new Environments(program, facts, bodies);
         this.facts = move(facts);
         this.rows = move(bodies);
+    }
+
+    environment(id: ClosureId): borrow<List<Input>, this> {
+        return this.environments.fields(id);
     }
 
     body(number: uint32, domain: Domain): borrow<SelectedBody, this> {
@@ -79,7 +157,7 @@ function publish(program: Program, facts: owned<Facts>, stamps: mut<BodyStamps>)
             appendRow(rows, move(body));
         }
     }
-    return new Selection(move(facts), move(rows));
+    return new Selection(program, move(facts), move(rows));
 }
 
 export function select(assembly: mut<Assembly>, choices: List<Choice>): Selection | SelectionIssue {

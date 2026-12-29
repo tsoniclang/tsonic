@@ -69,6 +69,16 @@ test("a writer can query one selection and use the four reads of its selected bo
     `);
 });
 
+test("the closure identity supplies its environment without a body number", () => {
+    check(`
+        import type { ClosureId } from "@core/storage/key";
+        import type { Selection } from "@program/targets/control/select";
+        function fields(selection: Selection, id: ClosureId) {
+            return selection.environment(id);
+        }
+    `);
+});
+
 test("only the writer record permits marking handled signals", () => {
     const read = `
         import type {Event} from "@program/targets/control/events";
