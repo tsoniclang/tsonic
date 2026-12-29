@@ -177,6 +177,10 @@ export class Observations {
      * including every earlier operand. A block change, suspension or
      * intervening effect requires the observed binding. Uninterrupted
      * copies and borrows need no snapshot.
+     * For a joined value held across a later operand's suspension,
+     * name the common result slot in Use.save at observation. Keep
+     * the supporting roots of all arms alive as required. Those roots
+     * do not identify which value or loan reached the join.
      * When the child creates an owned temporary and lends that whole
      * value, name the newly filled backing as its save, even for immediate
      * handoff. The loan needs that home before it can be activated.
