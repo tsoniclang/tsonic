@@ -25,6 +25,12 @@ cleanup. An adapter for a body with less demand can ignore an unneeded
 hidden input. Thread affinity and starting a task are separate facts.
 Selection has closed all suppliers and ends. Never recompute their demand.
 
+Resolve the driver's declared CLR class once. Pass a reference to that
+class through hidden calls, without acquiring its disposal duty. The
+source owner still owns close. A generated adapter takes its hidden input
+first. An inspected provider declaring caller entry receives it **last**,
+after all written parameters. Count it in the CLR signature only.
+
 ### Release
 
 Pass the executor by value to a demanded hook, generated policy or
@@ -45,7 +51,10 @@ owns entry, draining and close. Library publication never starts a loop.
 Use `rules.input(i).executor` for an actual input including the receiver
 and `rules.parameter(i)` for a declaration parameter. For ordinary entry
 retain the caller executor when required. For receiver entry the actual
-receiver is the executor of the once-only callback. Capture it once.
+receiver is the executor of the once-only callback. The provider passes
+that reference to the delegate as its first argument. Keep this separate
+from an ordinary delegate that closes over the caller. Both use the
+same selected dispatch, omitting an unused input there.
 
 At a fresh input without `launch`, `Targets.job` gives null. Pass the
 job itself. With `launch` emit the selected ordinary call at the point of
