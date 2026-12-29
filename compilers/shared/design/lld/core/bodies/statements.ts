@@ -82,8 +82,18 @@ export class Destructure<U> {
     readonly parts: List<Part<U>>;
     /** [lld] Exit after all acquisitions. */
     readonly complete: Point;
+    /** [lld] Count saved at source acquisition for later pattern checks, when requested. */
+    readonly count: BindingRef | null;
+    /** [lld] Storage for skipped elements held together until release. */
+    readonly skipped: BindingRef | null;
 
-    constructor(source: owned<U>, parts: owned<List<Part<U>>>, complete: Point) {
+    constructor(
+        source: owned<U>,
+        parts: owned<List<Part<U>>>,
+        complete: Point,
+        count: BindingRef | null,
+        skipped: BindingRef | null,
+    ) {
         design();
     }
 }
