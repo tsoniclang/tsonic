@@ -491,6 +491,13 @@ with an input that needs the general form. Check the retained source site.
 
 ## Managed output checks
 
+The isolated raw printer has one pinned template at
+`src/printer/machine/pointer.ts`. Check its full SHA-256 in
+`test/architecture/raw.mjs`. The module writer calls the two generated
+`internal static` methods from a separate type in the same assembly.
+The approved relocation changes only those two access modifiers and the
+relative paths of the imports. Reject the former path as an exception.
+
 The architecture test scans the printer templates and runtime, the compiler
 project templates and the generated C# collected by program and case tests.
 Reject unsafe contexts, fixed blocks, pointer conversions, function pointers,
