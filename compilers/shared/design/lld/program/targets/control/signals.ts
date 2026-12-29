@@ -125,3 +125,13 @@ export function proofOnly(code: Verified, point: Point): boolean {
 export function resumption(code: Verified, id: StartId): boolean {
     design();
 }
+
+/** [lld]
+ * A Leave replaces incoming waits only when the same explicit transfer
+ * escapes in every case. Require identical payload, destination and entry
+ * effects. A throw escaping to the caller or closer delivers that same
+ * error. A local catch or differing displaced cleanup retains its context.
+ */
+export function commonLeave(code: Verified, landings: Landings, rows: List<AlternativesAt>): boolean {
+    design();
+}
