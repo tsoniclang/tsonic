@@ -47,7 +47,7 @@ The command, library API and manifest share that single native index.
 | --- | --- | --- | --- |
 | native files, spellings and ABI for selected demand | `src/selection` | Rust index | [1](lld/01-output.md) |
 | how each type and each loan is represented | `src/layout` | types of Rust | [2](lld/02-values.md), [3](lld/03-loans-and-releases.md) |
-| checked machine calls and executor arguments | `src/machine` | typed instructions | [10](lld/10-machine.md) |
+| checked machine calls and executor arguments | `src/emit/operations`, `src/layout`, `src/tree`, `src/printer` | typed instructions | [10](lld/10-machine.md) |
 | operations to statements, in a form that keeps the rules for loans | `src/emit` | a tree for each module | [3](lld/03-loans-and-releases.md), [4](lld/04-functions.md), [5](lld/05-tasks-and-threads.md) |
 | Rust as data | `src/tree` | | [1](lld/01-output.md#4-tree) |
 | text | `src/printer` | the text of each module | [1](lld/01-output.md#5-printer) |
