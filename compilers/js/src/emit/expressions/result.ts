@@ -111,15 +111,22 @@ export function load(frame: mut<Frame>, value: Stored): ExpressionId {
     return value.key === null ? value.value : content(frame.link.tree, new Address(value.value, value.key, null, null));
 }
 
-export function testInput(frame: mut<Frame>, source: Source, use: Use, value: Stored): Stored {
-    const point = use.handoff;
-    const branch = use.decision;
-    if (samePoint(point, use.observe) || (branch !== null && samePoint(point, branch)) || quiet(frame, source, point)) {
+export function completedValue(frame: mut<Frame>, source: Source, point: Point | null, value: Stored): Stored {
+    if (point === null || quiet(frame, source, point)) {
         return value;
     }
     const saved = held(frame, value);
     complete(frame, source, point);
     return saved;
+}
+
+export function testInput(frame: mut<Frame>, source: Source, use: Use, value: Stored): Stored {
+    const point = use.handoff;
+    const branch = use.decision;
+    if (samePoint(point, use.observe) || (branch !== null && samePoint(point, branch))) {
+        return value;
+    }
+    return completedValue(frame, source, point, value);
 }
 
 export function knownDecision(frame: Frame, source: Source, point: Point | null): boolean | null {

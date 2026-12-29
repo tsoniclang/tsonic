@@ -62,7 +62,7 @@ import { Binding, Label } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Assign, Choice, Element, type Expression, YieldValue } from "../../tree/expression.js";
 import { TruthLiteral } from "../../tree/literal.js";
-import { operatorLess, operatorNot, operatorEqual, operatorAdd } from "../../tree/operator.js";
+import { operatorLess, operatorNot, operatorAdd } from "../../tree/operator.js";
 import {
     DoWhile,
     ArrayPattern,
@@ -113,6 +113,7 @@ import {
     controlledRequest,
     exhaustionWork,
     advance,
+    advanceCursor,
     deliver,
     exhaust,
     close,
@@ -786,7 +787,13 @@ function loopTest(frame: mut<Frame>, source: Source, loop: Loop<Use>): Expressio
     const raw = writeUse(frame, source, test);
     const value = decision(frame, source, test, raw, false);
     const prefix = frame.leave();
-    if (prefix.count() === 0) {
+    const exit = loop.exhausted;
+    if (exit === null) {
+        throw new Error("Missing false exit for a loop test");
+    }
+    const leave = eventAt(source.body, exit);
+    if (prefix.count() === 0 && !explicitWork(frame, source, leave, left)) {
+        nativeStep(frame, source, leave, left);
         return value.value;
     }
     for (let i: uint32 = 0; i < prefix.count(); i += 1) {
@@ -794,6 +801,7 @@ function loopTest(frame: mut<Frame>, source: Source, loop: Loop<Use>): Expressio
     }
     const done = unary(frame.link.tree, operatorNot, value.value);
     frame.enter();
+    writeSignal(frame, source, leave, left, null);
     frame.statement(new Break(null));
     const items = frame.leave();
     const body = frame.link.tree.block(items);
@@ -948,7 +956,9 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
     let index: Id<Binding> | null = null;
     let iterator: Id<Binding> | null = null;
     let test: ExpressionId | null = null;
-    if (controlled) {
+    if (is<Cursor<Use>>(protocol)) {
+        advanceCursor(frame, source, loop, protocol);
+    } else if (controlled) {
         advance(frame, source, loop, sequence);
     } else if (direct) {
         iterator = frame.homes.name(loop.item);
@@ -975,17 +985,6 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
             const item = frame.link.tree.addExpression(new Element(base, at));
             deliver(frame, source, loop, new Stored(item, null));
         }
-    } else if (is<Cursor<Use>>(protocol)) {
-        const next = writeUse(frame, source, protocol.advance);
-        const item = frame.keep(next.value, "next");
-        const empty = nothing(frame.link.tree);
-        const done = binary(frame.link.tree, operatorEqual, item, empty);
-        frame.enter();
-        frame.statement(new Break(null));
-        const items = frame.leave();
-        const end = frame.link.tree.block(items);
-        frame.statement(new If(done, end, null));
-        deliver(frame, source, loop, new Stored(item, next.key));
     } else {
         iterator = frame.link.tree.bindings.add(new Binding("item"));
         let value = reference(frame.link.tree, iterator);

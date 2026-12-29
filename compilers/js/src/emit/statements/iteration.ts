@@ -11,18 +11,18 @@ import {
 
 import { writeSignal, complete } from "../cleanup/entries.js";
 import { IdList } from "@base/identity/list";
-import { Elements, Producer, type Protocol, type Traversal } from "@core/bodies/statements";
+import { Cursor, Elements, Producer, type Protocol, type Traversal } from "@core/bodies/statements";
 import { type borrow, is, type mut } from "@platform/core";
 import { CopyValue, type ItemDelivery, type Suspension, type Use } from "@program/targets/control/events";
 import { type Expression } from "../../tree/expression.js";
-import { operatorAwait } from "../../tree/operator.js";
+import { operatorEqual, operatorAwait } from "../../tree/operator.js";
 import { Break, If } from "../../tree/statement.js";
 import { copied, same } from "../values/copy.js";
 import { suspend, resume } from "../suspension/resume.js";
 import { protectedOperation } from "../expressions/result.js";
 import { writeUse } from "../expressions/expression.js";
 import { eventAt } from "../frame/events.js";
-import { unary, type ExpressionId, invokeMember, member } from "../frame/expression.js";
+import { binary, nothing, unary, type ExpressionId, invokeMember, member } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Stored } from "../frame/address.js";
@@ -56,6 +56,9 @@ export function nativeElements(frame: Frame, source: Source, loop: Walk, shape: 
 }
 
 export function controlledRequest(frame: Frame, source: Source, loop: Walk): boolean {
+    if (is<Cursor<Use>>(loop.protocol)) {
+        return true;
+    }
     if (!is<Producer>(loop.protocol)) {
         return false;
     }
@@ -104,6 +107,23 @@ export function close(frame: mut<Frame>, source: Source, loop: Walk): void {
         const result = writeUse(frame, source, release);
         frame.effect(result.value);
     }
+}
+
+export function advanceCursor(frame: mut<Frame>, source: Source, loop: Walk, cursor: Cursor<Use>): void {
+    const next = writeUse(frame, source, cursor.advance);
+    const item = frame.keep(next.value, "next");
+    const key = next.key;
+    const saved = new Stored(item, key === null ? null : frame.keep(key, "key"));
+    nativeRequest(frame, source, loop);
+    const empty = nothing(frame.link.tree);
+    const done = binary(frame.link.tree, operatorEqual, item, empty);
+    frame.enter();
+    exhaust(frame, source, loop);
+    frame.statement(new Break(null));
+    const items = frame.leave();
+    const end = frame.link.tree.block(items);
+    frame.statement(new If(done, end, null));
+    deliver(frame, source, loop, saved);
 }
 
 export function advance(frame: mut<Frame>, source: Source, loop: Walk, sequence: ExpressionId): void {

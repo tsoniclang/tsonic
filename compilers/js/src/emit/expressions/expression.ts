@@ -1,6 +1,16 @@
 import type { Selection } from "@program/targets/control/select";
 import { fallthrough, nativeStep } from "../cleanup/groups.js";
-import { decision, knownDecision, testInput, load, assign, delivery, protectedOperation, temporary } from "./result.js";
+import {
+    completedValue,
+    decision,
+    knownDecision,
+    testInput,
+    load,
+    assign,
+    delivery,
+    protectedOperation,
+    temporary,
+} from "./result.js";
 import {
     signalCompleted as completed,
     signalReplacement as replacement,
@@ -110,14 +120,11 @@ export function writeExpression(frame: mut<Frame>, source: Source, use: Use, pas
     const site = source.body.expression(id).site;
     const mark = frame.link.tree.current;
     frame.link.from(source.program, site);
-    let result = selected(frame, source, use, passLocation);
+    const raw = selected(frame, source, use, passLocation);
     const row = source.body.expression(id);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
     const acquire = is<Read>(kind) ? kind.acquire : is<Projection<Use>>(kind) ? kind.acquire : null;
-    if (acquire !== null && !quiet(frame, source, acquire)) {
-        result = held(frame, result);
-        complete(frame, source, acquire);
-    }
+    const result = completedValue(frame, source, acquire, raw);
     fallthrough(frame, source, row.events);
     frame.link.tree.from(mark);
     return result;
