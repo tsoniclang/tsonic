@@ -4,6 +4,7 @@ import { Uint32Vector } from "@base/identity/uint32-vector";
 import type { InstanceId } from "@core/storage/key";
 import { carrierUnsafeCell } from "@types/rows/carrier";
 import { Error, move, type mut, type uint32 } from "@platform/core";
+import { closeFrames } from "../types/frames.js";
 import { kindArray, kindList, kindSequence, produces } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { ownStruct } from "../../layout/class.js";
@@ -37,6 +38,7 @@ import {
     member,
     method0,
     method1,
+    method2,
     reference,
     take,
 } from "../frame/expression.js";
@@ -112,7 +114,7 @@ function releaseCall(
             : method0(link.tree, value, "release");
     }
     if (produces(kind)) {
-        return releaseProducer(link, value, loop);
+        return releaseProducer(link, type, value, loop);
     }
     const inside = insideOf(link.program, type);
     if (inside === null) {
@@ -122,11 +124,21 @@ function releaseCall(
 }
 
 // A task or a sequence, whether released directly or as a step.
-export function releaseProducer(link: mut<Link>, value: ExpressionId, loop: ExpressionId | null): ExpressionId {
+export function releaseProducer(
+    link: mut<Link>,
+    type: TypeId,
+    value: ExpressionId,
+    loop: ExpressionId | null,
+): ExpressionId {
     if (loop === null) {
         throw new Error("Expected a body that has the loop");
     }
-    return method1(link.tree, value, "release", loop);
+    if (link.program.types.kind(type).same(kindSequence)) {
+        return method1(link.tree, value, "release", loop);
+    }
+    const close = link.common(closeFrames);
+    const dispatch = reference(link.tree, close);
+    return method2(link.tree, value, "release", loop, dispatch);
 }
 
 // The call of the runtime that releases the values in a container, for values with a function `release`.

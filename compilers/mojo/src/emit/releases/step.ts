@@ -245,7 +245,7 @@ function produced(step: mut<Step>): IdList<Statement> {
     let result = new IdList<Statement>();
     const place = step.place();
     const value = runtimeCall(step.link, runtimeTakefrom, place);
-    const end = releaseProducer(step.link, value, step.loop);
+    const end = releaseProducer(step.link, step.type, value, step.loop);
     step.call(result, end);
     return move(result);
 }
