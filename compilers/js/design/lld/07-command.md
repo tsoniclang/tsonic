@@ -194,7 +194,7 @@ Use the library's own source directory in that case. The compiler's
 virtual source map owns the Tsonic aliases of the assembled project.
 
 For the first build and installed commands use the same JavaScript reader
-for the selected source, its ordinary declaration, and the actual import
+for the selected source, its declaration when required by part 6, and the actual import
 from the output folder. Use one set of selected function identities.
 A reader binding excludes a second search for a companion. Keep runtime
 operations separate. Plain library imports still use the first command's
@@ -294,7 +294,7 @@ validity and known width errors.
 
 The shared plan registers package and source folders with `packagePaths`.
 Use the exact file that collection resolved inside the source folder.
-Read its adjacent `.d.ts` and use the same reader identity for the emitted
+Read its adjacent `.d.ts` for direct use. For a native binding check the export shape under part 6. Use the same reader identity for the emitted
 import, including the installed-package lookup of part 6 §8. Reject a
 demanded declaration with no binding. A filename match never selects an
 implementation. Use the selected external’s checked discriminant. For the first compiler
