@@ -64,6 +64,18 @@ export function enclosed(rows: TypedRows, arrow: ArrowValue): List<Enclosed> {
     design();
 }
 
+/** [lld] The closure and the point at which it takes its captures. */
+export class Closed implements ImplicitlyCopyable {
+    /** [lld] Built function value. */
+    readonly result: SlotId;
+    /** [lld] One acceptance after the last successful capture. */
+    readonly handoff: Point;
+
+    constructor(result: SlotId, handoff: Point) {
+        design();
+    }
+}
+
 /** [lld]
  * Create FunctionValue with captures in evaluation order and the numbered
  * arrow body. Use distinct bindings in that body's own stamped frame.
@@ -71,6 +83,6 @@ export function enclosed(rows: TypedRows, arrow: ArrowValue): List<Enclosed> {
  * uses the very same constant as its storage step. The capture handoff
  * shares the closure build point after the final successful capture.
  */
-export function close(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, arrow: ArrowValue): SlotId {
+export function close(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, arrow: ArrowValue): Closed {
     design();
 }
