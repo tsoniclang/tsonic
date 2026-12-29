@@ -107,7 +107,14 @@ same identity. Take clears the payload once. Release then returns the
 header once. Follow the [common ownership contract](../../../common/design/LLD.md#public-value-ownership-and-service-libraries).
 Neither operation invokes user code. KeyIndex stores only
 the association between the checked key and the numeric slot. The
-common ordered table owns iteration and cleanup. A sequentially
+common ordered table owns iteration and cleanup. The exclusive owner
+can move because its private Map stores only scalar keys and numeric
+rows. Shared calls read only size or perform a lookup. They cannot
+invoke user code or expose the Map, an iterator or a stored reference.
+Insertion, removal and clear require the exclusive receiver. These
+properties justify Send and Sync for the index.
+
+A sequentially
 consistent operation on a shared word supplies each requested fence.
 
 The text boundary uses UTF-16 offsets. Interior surrogates have no scalar.

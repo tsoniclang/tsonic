@@ -163,6 +163,8 @@ In patterns/machine.ts use one cursor in the original text. In patterns/work.ts 
 
 A repetition attempts its body before stopping for greedy and afterwards for lazy. Clear its capture interval only when starting another iteration. Refuse another empty iteration once the minimum has already been met. Compare exact counts without narrowing bounds. Literal, range, class and dot each consume one scalar. A failed start tries the next scalar boundary with clean captures, including the end once. No state belongs to the shared Pattern.
 
+In `patterns/search.ts` both forms use `Prepared = Pattern | Arc<Dynamic>`. A literal keeps the checked pattern. One dynamic owner holds its checked pattern and exposes the search and test operations. On JavaScript it also privately owns the compiled engine. Clones share the same owner. Keep the input and search position local to each call.
+
 In patterns/search.ts search from a checked position without slicing away prior context. A hit retains the original input and half-open intervals including group zero. Preserve unmatched versus empty, and the language error for unknown groups. A scan asks for one hit at a time. After an empty hit advance one scalar or finish at end. Replacement copies untouched text, inserts the literal or callback answer once per match and appends the tail. The split operation omits captures and obeys the separate empty input and boundary rules of checked-program. Compare the existing pattern cases against a direct ets call and keep the original matcher selected pending paired target trials.
 
 ### Letter case and text search
