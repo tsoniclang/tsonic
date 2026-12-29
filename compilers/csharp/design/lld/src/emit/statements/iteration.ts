@@ -95,7 +95,7 @@ export function collectTail(frame: mut<Frame>, base: uint32, home: uint32, first
     design();
 }
 
-/** [lld] Append remaining elements starting at first, moving each exactly once into the existing receiver. The same ordered loop handles a fixed rest and a skipped suffix. */
-function appendTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
+/** [lld] Append remaining elements starting at first, moving each exactly once into the existing receiver. The same ordered loop handles a fixed rest and a skipped suffix. The destructuring writer also calls this directly to collect the remaining elements into the skipped owner when a rest value is discarded. */
+export function appendTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
     design();
 }
