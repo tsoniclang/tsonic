@@ -343,8 +343,10 @@ diagnostics and fragments. The language checker owns all semantic judgments.
 ### Private compiler platform
 
 The two command source sets use the same shared inventory and logical
-module names. The bootstrap set uses the shared declarations and JavaScript
-provider. For a native host, place every source from selfBuildSources("utf16")
+module names. Both import the ordinary collection and text operations from
+`common:prelude`. Array methods belong to the language. Compiler run counts
+belong to their published pools. The bootstrap uses the shared declarations
+and JavaScript provider. For a native host, place every source from selfBuildSources("utf16")
 once at the shared path. Use its text, units, IEEE, formatting and Wide
 bodies. Supply frontend/platform/bitcast.ts with four ordinary calls
 to BitConverter. Place host/backend/assets.ts beside assets.cs. Its explicit
