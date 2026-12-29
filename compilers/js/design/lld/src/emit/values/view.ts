@@ -12,6 +12,7 @@ export function viewed(tree: mut<Tree>, view: ExpressionId): ExpressionId {
     design();
 }
 
+/** [lld] Supply the viewed value or its location inside this view according to the slot signature. */
 export function receiver(tree: mut<Tree>, view: ExpressionId, location: boolean): Stored {
     design();
 }
