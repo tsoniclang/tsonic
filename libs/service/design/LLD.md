@@ -63,6 +63,18 @@ through each private reader. Require a complete valid mapping even for
 an operation allowed on any thread. Check every projected symbol against
 the selection and compile a restricted worker call beside a permitted one.
 
+Only process exit, changing the working directory, credentials, group
+membership, terminal state and replacement of the file mask require the
+program thread. Check the complete restricted set in the service test.
+In particular, workers can create channels, use sockets, observe the
+file mask and manage subscriptions under the process signal lock.
+
+Use separate producer entries for fileMask() and replaceMask(mask).
+A thread rule belongs to a function and cannot vary with a nullable
+argument. The two public umask overloads keep their signatures and
+share the same mask lock. On Darwin the read restores the saved value
+before releasing the lock.
+
 ## Staging
 
 Track the selection, staging code, package manifest and documentation.
@@ -174,7 +186,7 @@ operations after the synchronous walk passes. In the same package select
 programArguments, executablePath, changeDirectory, abortProgram,
 finishProgram, processNumber, identityNumber, signalProcess, setNumber,
 groupNumbers, setSupplementary, initializeGroups, addressLimit,
-resourceNumbers, taskSnapshot, fileMask and accountNumber in process.
+resourceNumbers, taskSnapshot, fileMask, replaceMask and accountNumber in process.
 Select date zone. Use the supplier declarations for Resources, TaskInfo
 and Zone. Do not import
 the platform in the consumer. Track each group once in selection.mjs.

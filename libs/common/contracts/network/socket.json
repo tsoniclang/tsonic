@@ -4,7 +4,7 @@
         "result": "Endpoint",
         "fails": true,
         "reenters": false,
-        "thread": "program",
+        "thread": "any",
         "requires": "nothing",
         "reason": "Allocate a nonblocking socket of the requested address family and kind.",
         "demand": "common/src/network/socket.ts#open"
@@ -14,7 +14,7 @@
         "result": "void",
         "fails": true,
         "reenters": false,
-        "thread": "program",
+        "thread": "any",
         "requires": "nothing",
         "reason": "Reserve a local address before connecting, listening or receiving.",
         "demand": "common/src/network/socket.ts#bind"
@@ -24,7 +24,7 @@
         "result": "void",
         "fails": true,
         "reenters": false,
-        "thread": "program",
+        "thread": "any",
         "requires": "nothing",
         "reason": "Only the OS can install a pending connection queue.",
         "demand": "common/src/network/socket.ts#listen"
@@ -34,7 +34,7 @@
         "result": "Endpoint | null",
         "fails": true,
         "reenters": false,
-        "thread": "program",
+        "thread": "any",
         "requires": "nothing",
         "reason": "Take one pending connection or report that accepting would block.",
         "demand": "common/src/network/socket.ts#accept"
@@ -44,7 +44,7 @@
         "result": "boolean",
         "fails": true,
         "reenters": false,
-        "thread": "program",
+        "thread": "any",
         "requires": "nothing",
         "reason": "Start one nonblocking stream connection. Return true if established, false only when connection is in progress.",
         "demand": "common/src/network/socket.ts#connect"
@@ -54,7 +54,7 @@
         "result": "void",
         "fails": true,
         "reenters": false,
-        "thread": "program",
+        "thread": "any",
         "requires": "nothing",
         "reason": "After write readiness read the pending socket error once. Raise the original error on failure without restarting connect.",
         "demand": "common/src/network/socket.ts#finishConnect"
@@ -64,7 +64,7 @@
         "result": "void",
         "fails": true,
         "reenters": false,
-        "thread": "program",
+        "thread": "any",
         "requires": "nothing",
         "reason": "Set or clear the kernel peer filter without a stream handshake.",
         "demand": "common/src/network/socket.ts#datagramPeer"
@@ -74,7 +74,7 @@
         "result": "Address",
         "fails": true,
         "reenters": false,
-        "thread": "program",
+        "thread": "any",
         "requires": "nothing",
         "reason": "Ask the system for the bound address or connected peer, including assigned ephemeral ports.",
         "demand": "common/src/network/socket.ts#name"
@@ -84,7 +84,7 @@
         "result": "void",
         "fails": true,
         "reenters": false,
-        "thread": "program",
+        "thread": "any",
         "requires": "nothing",
         "reason": "End only the send direction while preserving incoming data.",
         "demand": "common/src/network/socket.ts#halfClose"
@@ -94,7 +94,7 @@
         "result": "void",
         "fails": true,
         "reenters": false,
-        "thread": "program",
+        "thread": "any",
         "requires": "nothing",
         "reason": "Apply one typed transport or membership option to the underlying socket.",
         "demand": "common/src/network/socket.ts#setOption"
@@ -104,7 +104,7 @@
         "result": "uint32",
         "fails": true,
         "reenters": false,
-        "thread": "program",
+        "thread": "any",
         "requires": "nothing",
         "reason": "The effective receive or send buffer can differ from the requested value.",
         "demand": "common/src/network/socket.ts#bufferSize"
@@ -128,7 +128,7 @@
         "result": "Packet | null",
         "fails": true,
         "reenters": false,
-        "thread": "program",
+        "thread": "any",
         "requires": "nothing",
         "reason": "Consume one datagram into nonempty data and report sender and count. An empty datagram is a packet. Null means retry.",
         "demand": "common/src/network/socket.ts#receive",
@@ -140,7 +140,7 @@
         "result": "boolean",
         "fails": true,
         "reenters": false,
-        "thread": "program",
+        "thread": "any",
         "requires": "nothing",
         "reason": "Send one intact packet to its destination or report would-block without a partial write.",
         "demand": "common/src/network/socket.ts#send"

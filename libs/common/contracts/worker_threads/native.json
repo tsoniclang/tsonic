@@ -4,7 +4,7 @@
         "result": "Endpoint[2]",
         "fails": true,
         "reenters": false,
-        "thread": "program",
+        "thread": "any",
         "requires": "nothing",
         "reason": "Create two connected full-duplex local channels capable of transferring endpoint rights.",
         "demand": "common/src/process/ports.ts#channelPair"
@@ -14,7 +14,7 @@
         "result": "uint32 | null",
         "fails": true,
         "reenters": false,
-        "thread": "program",
+        "thread": "any",
         "requires": "nothing",
         "reason": "Attach endpoint rights atomically to the first accepted byte. Retry with zero, report a broken pipe with null and keep any required receipt at the host.",
         "demand": "common/src/process/frames.ts#sendHandles"
@@ -38,7 +38,7 @@
         "result": "Packet | null",
         "fails": true,
         "reenters": false,
-        "thread": "program",
+        "thread": "any",
         "requires": "nothing",
         "reason": "Read into nonempty data with attached endpoints, rejecting truncated control data. Null retries. A count of zero ends input.",
         "demand": "common/src/process/frames.ts#receiveHandles",
