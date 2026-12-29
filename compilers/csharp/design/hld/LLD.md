@@ -871,3 +871,26 @@ Initialize a local ref to storage in the consuming scope and rebind
 it by `ref` to the one successful invocation. The handler rethrows.
 No failing path observes the temporary and no copy replaces a returned
 mutable location. A call without residual work stays a direct expression.
+
+### Nonreturning branches, interface loans and dispatch
+
+In a conditional, an arm typed `never` contributes its work and no
+value. In that block evaluate the arm once and finish with the CLR
+unreachable endpoint if its method has a void signature. Only the
+other arm reaches the continuation. Do not use a void invocation as
+a C# operand or initialize a local from it. The unreachable exception
+is outside the language fault hierarchy.
+
+For a borrowed interface delivery, give `View` the actual typed loan
+as its source. A native range already has its own descriptor. Every
+other borrow uses the existing stored-loan operation. For a reference
+to an owned local, make that local's home a managed cell when an
+escaping getter needs a CLR-stable place. Reuse its descriptor from
+the declaration through field storage and capture. Plain captures by
+value stay plain. A closure borrowing a local consumes this descriptor
+directly. A projected borrow uses its selected path from the managed
+home. Never synthesize a descriptor name from a slot number.
+
+Emit callable and interface dispatch methods as internal members
+of `M0` and qualify direct calls to them. A method on a generated
+struct can therefore call the same dispatch as a module function.

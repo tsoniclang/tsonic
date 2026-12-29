@@ -107,6 +107,7 @@ export class Negated {
 export class View implements ImplicitlyCopyable {
     local: uint32 | null;
     readonly armIndex: uint32;
+    /** [lld] Actual source home. A borrow uses the prepared managed descriptor or range. */
     readonly source: uint32;
     readonly own: boolean;
     readonly type: Type;
