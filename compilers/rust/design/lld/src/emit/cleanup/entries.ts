@@ -16,7 +16,7 @@ import type { SelectedBody } from "@program/targets/control/bodies";
 import type { Cleanup } from "@program/targets/control/cleanup";
 import type { List } from "@platform/list";
 import type { Region } from "@program/targets/control/cleanup";
-import type { BindingRef } from "@core/bodies/structure";
+import type { BindingRef, Point } from "@core/bodies/structure";
 
 /** [lld] Save the evaluated destination and source together until the selected installation. */
 export class Prepared implements ImplicitlyCopyable {
@@ -30,7 +30,16 @@ export class Prepared implements ImplicitlyCopyable {
     }
 }
 
-export type CleanupInput = Prepared | BindingRef | null;
+/** [lld] The native operation performs the range end at this point, including all removed elements. */
+export class RangeCall implements ImplicitlyCopyable {
+    readonly at: Point;
+    readonly value: ExpressionId;
+    constructor(at: Point, value: ExpressionId) {
+        design();
+    }
+}
+
+export type CleanupInput = Prepared | RangeCall | BindingRef | null;
 
 /** [lld] Use body.cleanup(retained) once after choosing storage. Keep distinct replacement plans even in a scope with a null region. */
 export function projectCleanup(body: SelectedBody, retained: List<BindingRef>): Cleanup {

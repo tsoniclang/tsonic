@@ -355,6 +355,8 @@ export class ReportEnd implements ImplicitlyCopyable {
 export type EndFailure = Remember | PassEnd | SaveEnd | Block | null;
 
 export class End implements ImplicitlyCopyable {
+    /** [lld] A shortening call is itself the end. Print its raw result inside the selected failure arm. */
+    range: boolean;
     readonly value: Id<Expression> | null;
     readonly failed: EndFailure;
 

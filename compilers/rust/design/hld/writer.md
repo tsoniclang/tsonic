@@ -181,6 +181,10 @@ A handler needs a normal branch past the catch only when its protected sequence 
 
 For a call with a prepared owner still held by the caller, evaluate later required input observations before moving that owner into the argument list. A later failure can then consume the owner in the indicated cleanup. Mutable selections record a write to the supplied owned root, including a mutable loan. A write through an incoming Rust reference targets its pointee. Compare an unsaved copy by borrowing at the comparison. A save still snapshots the specified value.
 
+### Ends of removed contents
+
+Follow [the common call rule](../../../shared/design/hld/writers.md) in checkedValue. At each reachable phase read the selected Outcomes. An operation failure follows failed. At a replacement enter the named entry even when failed is absent. Supply the native invocation with its evaluated operands to this entry. Its EndRange.bounds names the same point. The invocation itself shortens and consumes the removed range in reverse order. Use its one Result as the end result and route the last error through the action’s failure, preserving the handler, enclosing ends and pending transfer. Emit the raw operation once without an implicit question mark inside this arm. Never release the remaining collection here. With no projected work keep the ordinary invocation. A handed-out item, including pop, remains the responsibility of its receiving use. Ordinary stores still supply their prepared destination and source to Install.
+
 ### Rust form of a failing interval
 
 An interval here is the native code leading to one selected failure destination. Use the entry and context already supplied at each site. Never group sites by comparing reconstructed paths. In `emit/statements/exits` choose the first applicable form below, once for the interval. The expression handlers and printer have no independent choice.

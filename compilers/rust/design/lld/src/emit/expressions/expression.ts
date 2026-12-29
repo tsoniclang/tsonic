@@ -161,6 +161,11 @@ function writeFunctionValue(
     design();
 }
 
+/** [lld] Consume failed and replacement at their own phases. An effective content end writes the invocation once and completes with unit. */
+function checkedValue(frame: mut<Frame>, page: Source, id: ExpressionRef, value: ExpressionId): ExpressionId | null {
+    design();
+}
+
 /** [lld] Evaluate callee, receiver and inputs in that order. Check each child departure, then prepareCall with the containing Expression. Only success reaches handoff and then invoke, each once. */
 function writeCall(
     frame: mut<Frame>,
