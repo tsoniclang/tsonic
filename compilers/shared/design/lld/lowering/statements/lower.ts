@@ -85,7 +85,10 @@ export function arrowsOf(rows: TypedRows, first: uint32): Arrows {
  * arm body. Save the subject in a loan temporary at subject.take. Its
  * last use is the last reached key, so it need not pin the subject in
  * the body. Join the answers of grouped keys before entering their one
- * body. For each constant arm record exactly the phases added on the
+ * body. Retain that joint Test alone as Arm.decision even for computed
+ * keys. A direct key keeps its own decision. An exhaustive last arm
+ * without a joint test has null here however many keys it evaluates.
+ * For each constant arm record exactly the phases added on the
  * open Choose while lowering its keys and their joint decision. Include
  * the staging writes and key scope exits. Finish this list before the
  * guard or body. The final clause is exhaustive by typing. Keep its tests in
@@ -104,6 +107,8 @@ export function arrowsOf(rows: TypedRows, first: uint32): Arrows {
  * Complete point is the continuation after the handler and finalizer.
  * Each explicit departure owns its reason, even if it has no cleanup.
  * Keep the Leave emitted at the departure on the exiting statement.
+ * Keep the point returned by install for the staged return value before
+ * this departure. A bare return never adds a staging write.
  * Use the result of jump for break and continue. Keep the same rule
  * for synthesized returns. Where there is a payload its take and the
  * exit operation share one Leave. Await and Yield

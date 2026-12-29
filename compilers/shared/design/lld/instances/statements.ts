@@ -6,6 +6,7 @@
  * Relocate the Leave of every retained explicit exit with the exit,
  * independently of its destination and of whether it carries a value.
  * An exit reduced to an interrupted evaluation has no Leave.
+ * Relocate the retained return installation independently of the Leave.
  * Owns: Close the retained statements, ordered children and transfer destinations in one body
  * Excludes: Deciding truth, resolving a loop by nesting or computing verification exits
  */
@@ -89,6 +90,8 @@ function statement(ids: Occurrences, id: StatementRef, extra: mut<Additions>): S
  * a constant from a predicate. The default arm and computed predicates carry no constant list.
  * With a surviving constant list relocate that original arm's label points once,
  * dropping only erased phases. Otherwise discard the label points as well.
+ * Relocate Arm.decision with the joint test regardless of whether the
+ * labels are constant. Clear it only when that decision is eliminated.
  * New impossible destinations are empty sequences. The original body may still be reachable on a miss.
  */
 function choice(ids: Occurrences, id: StatementRef, value: Choose<Child>, extra: mut<Additions>): Choose<Child> {

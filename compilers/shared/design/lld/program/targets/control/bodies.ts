@@ -800,6 +800,12 @@ export const impossibleSignal = new Disposition(24);
  * cleanup needs handling at the emitting construct. Writers must not
  * sweep over the remaining events to mark them as native.
  *
+ * Each remaining obligation must be reachable by a named point on the
+ * selected operation or one of its uses, including the initial suspension.
+ * The shared coverage test handles only points obtained from these roles
+ * and requires a complete record in each projection. An event's own point,
+ * a transfer destination and the order of phases cannot supply a role.
+ *
  * Preserve explicit handling of supplied completions and all validation.
  * No mutation of the body, cleanup projection or generated program.
  */
