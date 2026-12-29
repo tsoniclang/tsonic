@@ -119,6 +119,7 @@ export function invoke(
         is<CallSignature>(signature) &&
         is<Id<InstanceKey> | Id<ClosureKey>>(target) &&
         !type.view &&
+        type.keyword !== "global::Tsonic.Runtime.UnionLoan" &&
         !signature.content.owned()
     ) {
         if (signature.content.mutable() || type.interior) {

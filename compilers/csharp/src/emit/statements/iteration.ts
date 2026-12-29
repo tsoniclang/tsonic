@@ -10,8 +10,9 @@ import { completeAt } from "../cleanup/entries.js";
 import type { Protocol } from "@core/bodies/statements";
 import type { Outcome, Event } from "@program/targets/control/events";
 import { Cursor, Producer } from "@core/bodies/statements";
+import { armOf } from "../values/place.js";
 import { elementOf } from "../values/array.js";
-import { Path, MoveValue } from "@program/targets/control/events";
+import { Path, MoveValue, CopyValue } from "@program/targets/control/events";
 import { writeUse } from "../expressions/expression.js";
 import { suspend } from "../suspension/resume.js";
 import { eventAt, emitGroup, handled } from "../frame/events.js";
@@ -234,4 +235,40 @@ function requestWork(source: Source, event: Event): boolean {
         }
     }
     return false;
+}
+
+export function cursorItem(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    result: uint32,
+): uint32 {
+    const item = source.body.binding(loop.item);
+    const previous = frame.type;
+    const type = frame.routine.variables[frame.homes.local(loop.item)].type;
+    if (
+        (item.storage.suspended || item.storage.storedLoan || item.storage.captured) &&
+        !frame.routine.variables[frame.homes.local(loop.item)].mode.isEmpty() &&
+        frame.routine.expressionTypes[result].keyword === "global::Tsonic.Runtime.UnionLoan"
+    ) {
+        const spelling = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
+        frame.type = type;
+        frame.type.address = true;
+        const descriptor = frame.add(new Syntax(["", `.Place<${spelling}>()`], [result]));
+        frame.type = previous;
+        return descriptor;
+    }
+    const payload = armOf(frame, source, result, item.type);
+    const access = loop.deliver.access;
+    let suffix = "";
+    if (type.storage()) {
+        if (is<MoveValue>(access)) {
+            suffix = ".Take()";
+        } else if (is<CopyValue>(access) && type.copyMethod()) {
+            suffix = ".Copy()";
+        }
+    }
+    const value = suffix.isEmpty() ? payload : frame.add(new Syntax(["", suffix], [payload]));
+    frame.type = previous;
+    return value;
 }

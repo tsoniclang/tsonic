@@ -1,5 +1,5 @@
 import { BindingRef } from "@core/bodies/structure";
-import { carrierWord } from "@types/rows/carrier";
+import { carrierWord, carrierBlock } from "@types/rows/carrier";
 import { Host } from "@program/targets/control/bodies";
 import { storedInput } from "../../layout/loan.js";
 import { stableHome } from "../expressions/expression.js";
@@ -44,6 +44,11 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
             return;
         }
         const value = location(frame, source, end.value);
+        if (carrier !== null && carrierBlock.same(carrier.kind)) {
+            const free = frame.add(new Syntax(["", ".Free()"], [value]));
+            frame.emit(new Evaluate(free));
+            return;
+        }
         const hook = end.hook;
         const layout = source.program.cleanup(end.type);
         if (is<Cleanup>(layout) && layout.parts.count !== 0) {
@@ -118,9 +123,10 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
         return;
     }
     const index = frame.homes.local(owner);
-    const type = frame.routine.variables[index].type;
+    const carrier = source.program.types.carrier(source.body.binding(owner).type);
+    const release = carrier !== null && carrierBlock.same(carrier.kind) ? ".Free()" : ".End()";
     const reference = frame.add(new Reference(index));
-    const call = frame.add(new Syntax(["", ".End()"], [reference]));
+    const call = frame.add(new Syntax(["", release], [reference]));
     frame.emit(new Evaluate(call));
 }
 

@@ -41,6 +41,18 @@ export function statement(symbols: Symbols, row: Routine, value: Statement): str
         const type = symbols.spelling(typeName(variable.type));
         const name = symbols.slots[value.variable];
         const initial = value.initial;
+        if (variable.conditional) {
+            const cell = variable.backing;
+            if (initial === null) {
+                return cell.isEmpty()
+                    ? `${type} ${name} = default!;`
+                    : `${symbols.support("Loan")}<${type}> ${cell} = default;`;
+            }
+            const supplied = childCode(symbols, row, initial);
+            return cell.isEmpty()
+                ? `${name} = ${supplied};`
+                : `${cell} = ${symbols.support("Loan")}.Of(new ${symbols.support("Cell")}<${type}>(${supplied}));`;
+        }
         if (!variable.backing.isEmpty()) {
             const source = initial === null ? "default" : childCode(symbols, row, initial);
             if (!variable.mode.isEmpty()) {

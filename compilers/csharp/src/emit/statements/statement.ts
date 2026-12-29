@@ -3,8 +3,7 @@ import { kindNever, kindVoid } from "@types/domains/domains";
 import { emitOffer } from "../suspension/close.js";
 import { declareGuards, completeAt } from "../cleanup/entries.js";
 import { type Expression } from "../../tree/expression.js";
-import { BoundCheck, MoveValue, CopyValue, Impossible, Outcomes } from "@program/targets/control/events";
-import { armOf } from "../values/place.js";
+import { BoundCheck, MoveValue, Impossible, Outcomes } from "@program/targets/control/events";
 import { armType } from "../../layout/shape.js";
 import { FunctionValue, type ExpressionKind } from "@core/bodies/expressions";
 import { StatementRef, Enter, Complete } from "@core/bodies/structure";
@@ -23,7 +22,7 @@ import { eventAt, decisionAt, nativeAt } from "../frame/events.js";
 import { mark } from "../frame/frame.js";
 import { writeExpression, writeUse, writeInto, writeStoredLoan, finishNever } from "../expressions/expression.js";
 import { storePlace, replace as replaceValue } from "./stores.js";
-import { request, exhaust, close, implicitLeave, nativeRequest } from "./iteration.js";
+import { request, exhaust, close, implicitLeave, nativeRequest, cursorItem } from "./iteration.js";
 import { deliver, retainLocal, traversalElement, traversalSource } from "./iteration.js";
 import { operation } from "../values/number.js";
 import { protectedStarts, suffix } from "../cleanup/ordered.js";
@@ -930,21 +929,7 @@ function writeCursor(
     frame.routine.leave();
     frame.emit(new If(empty, stop, null));
     completeAt(frame, source, loop.request);
-    const item = source.body.binding(loop.item);
-    const previous = frame.type;
-    const payload = armOf(frame, source, result, item.type);
-    const type = frame.routine.variables[frame.homes.local(loop.item)].type;
-    const access = loop.deliver.access;
-    let suffix = "";
-    if (type.storage()) {
-        if (is<MoveValue>(access)) {
-            suffix = ".Take()";
-        } else if (is<CopyValue>(access) && type.copyMethod()) {
-            suffix = ".Copy()";
-        }
-    }
-    const value = suffix.isEmpty() ? payload : frame.add(new Syntax(["", suffix], [payload]));
-    frame.type = previous;
+    const value = cursorItem(frame, source, loop, result);
     deliver(frame, source, loop, value);
     writeStatement(frame, source, loop.body);
     frame.routine.leave();

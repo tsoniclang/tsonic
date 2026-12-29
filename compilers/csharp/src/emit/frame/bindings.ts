@@ -350,6 +350,7 @@ export function bindingSlot(layout: Layout, row: Binding, type: Type): Variable 
     );
     local.captured = row.storage.captured;
     local.localStorage = row.mode.owned();
+    local.conditional = row.name === null && row.mode.owned() && row.storage.conditional;
     return local;
 }
 

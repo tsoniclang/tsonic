@@ -96,17 +96,19 @@ export function declareGuards(frame: mut<Frame>, region: Region): void {
     for (let i: uint32 = 0; i < rowCount(region.initial); i += 1) {
         const item = rowAt(region.initial, i);
         const guard = item.guard;
-        const initial = frame.add(new Syntax([item.value ? "true" : "false"], []));
+        const initial = item.initialRead ? frame.add(new Syntax([item.value ? "true" : "false"], [])) : null;
         const home: uint32 = frame.guards[`${guard.scope.position}.${guard.position}`];
         frame.emit(new Declare(home, initial, false));
     }
 }
 
 export function freshGuards(frame: mut<Frame>, source: Source): void {
-    if (frame.guards.len() === 0) {
-        return;
-    }
     let code = replace(frame.routine.blocks[0].nodes, []);
+    for (let slot: uint32 = 0; slot < frame.routine.variables.len(); slot += 1) {
+        if (frame.routine.variables[slot].conditional) {
+            frame.emit(new Declare(slot, null, false));
+        }
+    }
     for (let i: uint32 = 0; i < rowCount(source.cleanup.regions); i += 1) {
         const region = rowAt(source.cleanup.regions, i);
         if (region !== null && region.enter === null) {
