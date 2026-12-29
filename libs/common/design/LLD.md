@@ -2000,3 +2000,21 @@ and Reader.queue in libs/modules/node/js/src/readline/engine.ts use
 `origins<Mutex<Plan>, never>` and `origins<Mutex<Lines>, never>`.
 Each constructor creates fresh empty state. Neither field borrows from
 a constructor input. Every replacement must preserve that promise.
+
+### Waiting for a turn on the host
+
+Keep tickets, the post inbox, coalescing, subscriptions, questions,
+deadlines, frame ends and retirement in the common executor. The drive
+module selects blocking or host waiting. Both use the same ready turn,
+including microtask priority, and the same timeout and retirement checks.
+The blocking drive polls the broker before dispatch. Node already polled
+its host. A host callback can be a producer even with no package timer.
+
+On JavaScript install one callback on the executor. A post to the inbox
+requests a host turn. A local change to readiness or liveness requests
+the same turn. Drain ready work, arm only the earliest deadline and give
+control back to Node. An empty set of live claims permits retirement
+only at host idle, after ready promises. Recheck questions there and on
+the next host callback. Retire the inbox before returning completion.
+Late posts see the closed inbox. Retire executor slots after the last
+callback has returned.
