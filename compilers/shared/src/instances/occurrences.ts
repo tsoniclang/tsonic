@@ -363,6 +363,12 @@ export class Occurrences {
         return new Point(this.node(value.node), number(this.plan.numbered, slot));
     }
 
+    labelPoint(value: Point): Point | null {
+        const slot = this.columns.slot(this.source.owner, value);
+        const index = this.plan.numbered.at(slot);
+        return index === 0 ? null : new Point(this.node(value.node), index - 1);
+    }
+
     child(value: Child): Child {
         const change: borrow<Specialization | Renumbering> = this.change;
         const test = value.decision;

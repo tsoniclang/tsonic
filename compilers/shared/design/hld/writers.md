@@ -214,6 +214,8 @@ Start one `body.emission()` record in the writer frame. Each event with `reachab
 
 At the operation handling a signal call `handle(event, row, signal, how)` for that one signal. Record explicit work with `writtenSignal`, a transfer or fallthrough supplied by the target with `nativeSignal`, and a checked impossible outcome with `impossibleSignal`. Use the checked index or the actual native group for that event. A read, preflight pass or group comparison discharges nothing. In particular a direct failure decision never covers replacement.
 
+When native switch labels implement the equalities of one arm from `Arm.constants`, call `labels(body, cleanup, id, index)` at that operation. It covers just the arm's key evaluations and decision, including the joint test for grouped keys. Evaluate the subject once and handle the guard and body separately. A writer emitting comparisons handles their signals individually.
+
 Call `check()` before accepting every emitted body, including suspended bodies and device code. Any unmet obligation is a compiler error. Keep the negative test that reads all signals and skips just the replacement of a clearing call, and compare actual ordered cleanup independently.
 
 ## Types and instructions
