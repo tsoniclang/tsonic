@@ -68,9 +68,20 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
  * Publish Signature.homes from actual entry initializations, including
  * an input used only after a wait. Check both stamps and a single
  * initialization per destination. Do not infer pairs from names or types.
+ * Require the source save to identify the actual owner for every owned
+ * traversal. Check the binding against requests and any source cleanup,
+ * including a general end after break with no explicit closing child.
  * For Cursor require the source save and an advance receiver whose place
  * has that binding as root and an empty path. Keep its backing through
  * the last request and cursor cleanup. Never synthesize a second cursor.
+ * For each pause in an active traversal, retain the acquired source or
+ * supported view for every continuation that needs another request,
+ * an item loan or cleanup. For an element or scalar traversal retain
+ * its protocol index while progress is needed. Include each required
+ * binding in Resumption.live for the corresponding case, including
+ * enclosing traversals. A cursor or producer carries its own progress.
+ * Never infer liveness from Traversal.waiting alone. A body may offer
+ * or wait even when its request is synchronous.
  * Compute Storage.directCallOnly across every reachable use of a local
  * closure, including nested bodies. Reject the optimization on uncertainty.
  * Publish Signature.captures from the body in capture order. When the

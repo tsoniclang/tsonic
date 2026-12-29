@@ -1,3 +1,4 @@
+import { addExecutor, addFrame } from "../entry/executor.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { bodyClient, compileEntries, readBody } from "../bodies.mjs";
@@ -722,5 +723,53 @@ test("a conditional discard sets presence on declaration completion before an ea
                 ),
             ),
         );
+    }
+});
+
+test("a local read and a successful call in finally keep one completion across throw and return", () => {
+    const body = compile(`
+        export function run(b: boolean, log: mut<int32[]>): void {
+            try { if (b) { log.push(1); throw new Error("a"); } log.push(2); return; }
+            finally { log.push(3); return; }
+        }
+    `)();
+    const call = body
+        .named("call")
+        .find(row => body.source.slice(row.row.site.start, row.row.site.end) === "log.push(3)");
+    const read = body.named("read").find(row => row.row.site.start === call.row.site.start);
+    const acquire = read.events.find(event => api.phaseName(event.phase) === "Acquire");
+    for (const event of [acquire, body.event(call.value.invoke)]) {
+        const outcome = event.outcomes.value;
+        assert.deepEqual(outcome.context, { waiting: [], closing: [] });
+        assert.ok(outcome.completed.value.transfer);
+        assert.deepEqual(outcome.completed.value.transfer.context, outcome.context);
+    }
+});
+
+test("a call before an await shares only its local completion across finalizer contexts", () => {
+    const body = compile(
+        `
+        class View { n: borrow<int32,x>; constructor(x: int32) { this.n = x; } }
+        async function pause(): Task<int32> { return 42; }
+        export async function run(v: owned<View>, b: owned<boolean>): Task<int32> {
+            const x: int32 = 1;
+            try { if (b) return 2; v = new View(x); }
+            finally { await pause(); }
+            return v.n;
+        }
+    `,
+        (client, project) => {
+            addExecutor(client, project);
+            addFrame(client, project);
+        },
+    )();
+    const call = body.named("call").find(row => body.source.slice(row.row.site.start, row.row.site.end) === "pause()");
+    const answer = body.event(call.value.invoke).outcomes.value;
+    assert.deepEqual(answer.context, { waiting: [], closing: [] });
+    assert.ok(answer.completed.value.transfer);
+    const suspend = body.named("wait")[0].events.find(event => api.phaseName(event.phase) === "Suspend");
+    assert.equal(suspend.outcomes.value.length, 2);
+    for (const context of suspend.outcomes.value) {
+        assert.equal(context.context.waiting.length, 1);
     }
 });

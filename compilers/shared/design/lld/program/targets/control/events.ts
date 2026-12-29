@@ -494,11 +494,14 @@ export class Completion {
     left: Outcome | null;
     /** [lld] Supply `Outcomes.completesReceiver` for this context. */
     completesReceiver: boolean;
+    /** [lld] Supply `Outcomes.conditionalReceiver` from the same proof. */
+    conditionalReceiver: boolean;
     constructor(
         completed: owned<Outcome | null>,
         failed: owned<Outcome | null>,
         left: owned<Outcome | null>,
         completesReceiver: boolean,
+        conditionalReceiver: boolean,
     ) {
         design();
     }
@@ -565,6 +568,13 @@ export class Outcomes {
      * point. A false value makes no change to the receiver's representation.
      */
     readonly completesReceiver: boolean;
+    /** [lld]
+     * True exactly at a completion reached both with an already whole
+     * receiver and with a split receiver. Only the latter path assembles
+     * it. An unconditional completion needs no presence test. Always
+     * false when completesReceiver is false.
+     */
+    readonly conditionalReceiver: boolean;
     /** [lld]
      * Payload type actually deliverable from this return, successful provider task
      * call, wait or offer in this context. Null if none can reach the recipient,

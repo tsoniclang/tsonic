@@ -34,9 +34,11 @@ export class Publication {
     }
 
     /** [lld]
-     * Bind a fieldless receiver opened by the root statement at entry. For each completed direct receiver
-     * write take the proof from its own settled point. Neither evaluation failures
-     * nor replacement starts carry that proof.
+     * Bind the fieldless receiver that the root statement opens at body entry.
+     * For each completed direct receiver write take the proof from its own
+     * settled point. Preserve the conditional case under that same start when
+     * some visits were already whole. Fieldless entry is unconditional. Neither
+     * evaluation failures nor replacement starts carry that proof.
      */
     run(this: mut<Publication>, survivors: Survivors, outcomes: List<Outcome>): boolean {
         design();

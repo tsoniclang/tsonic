@@ -20,12 +20,15 @@ import type { Frame } from "../frame/frame.js";
 /** [lld]
  * Build one Traversal, preserving the selected element, scalar, cursor or
  * producer protocol. Private loop counters need no public index unless a
- * value, location or required check uses that index.
+ * value, location, required check or suspended continuation uses that
+ * index. Bind the actual element position, distinct from the item.
+ * For scalar progress retain the position separately from the scalar.
  */
 export class Walk implements ImplicitlyCopyable {
     /** [lld]
      * One acquisition of the source or the iterator-producing call. Link
-     * the latter to the slot receiving its result. Record the whole place
+     * each owned traversal source to the slot held by its requests and
+     * cleanup. For a cursor record the whole place
      * of this slot on the mutable receiver of the advance call.
      */
     readonly acquired: Child;

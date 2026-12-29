@@ -165,6 +165,11 @@ export class Observations {
      * preserves its acquisition for later reads. For a cursor traversal the
      * same acquisition rule saves the iterator result in the binding
      * borrowed by each advance, separately from its iterable backing.
+     * Name the acquired source in Use.save for every owned traversal,
+     * including a fresh producer, an owned list and a binding reused
+     * directly. Preserve an already held owner in place without a
+     * second move. Save the stable view of a borrowed source when a
+     * later request needs it across suspension.
      * An element selector and the index input of an insertion save the
      * checked index binding at observation. Reuse that value through
      * intervening effects and the access. Constants need no binding.

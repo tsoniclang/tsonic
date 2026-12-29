@@ -716,8 +716,6 @@ function localPath(code: Verified, landings: Landings, a: StartId, b: StartId, e
             !is<Possible>(y) ||
             !localRoute(code.route(x.route), exhaustion) ||
             !localRoute(code.route(y.route), exhaustion) ||
-            landings.changes(left) ||
-            landings.changes(right) ||
             !landings.sameWork(code, left, right) ||
             !arrives(code.start(left), code.arrival(x.route)) ||
             !arrives(code.start(right), code.arrival(y.route))
@@ -880,9 +878,7 @@ function equivalent(code: Verified, landings: Landings, previous: StartId | null
     if (!sameEscape(code, first, id)) {
         return false;
     }
-    return (
-        previous === null || (!landings.changes(first) && !landings.changes(id) && landings.sameWork(code, first, id))
-    );
+    return previous === null || landings.sameWork(code, first, id);
 }
 
 export function commonLeave(code: Verified, landings: Landings, rows: List<AlternativesAt>): boolean {
@@ -923,8 +919,7 @@ export function commonFailure(code: Verified, landings: Landings, rows: List<Alt
             row.closed !== null ||
             row.exhausted !== null ||
             row.replacement !== null ||
-            !equivalent(code, landings, prior, failed) ||
-            landings.changes(failed)
+            !equivalent(code, landings, prior, failed)
         ) {
             return false;
         }
