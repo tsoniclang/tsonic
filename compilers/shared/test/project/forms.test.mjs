@@ -113,9 +113,9 @@ test("only the file of the target uses a module for this target", () => {
     assert.deepEqual(refused.codes, ["LINK09"]);
 });
 
-function checkMembers(common, target, paths, claim = "") {
+function checkMembers(common, target, paths, claim = "", targetPrefix = "") {
     return check(project => {
-        add(project, "p.t.ts", "p.ts", `export class Box { ${target} }`);
+        add(project, "p.t.ts", "p.ts", `${targetPrefix} export class Box { ${target} }`);
         const capabilities = claim === "" ? "" : 'import { Send, Sync } from "lang:capabilities";';
         add(
             project,
@@ -178,12 +178,13 @@ test("an omitted field does not hide a public field or a later method", () => {
 
 test("a displaced class with unavailable storage keeps each stated thread promise", () => {
     const hidden = "private driver: Driver | null; constructor() { this.driver = null; }";
-    const local = "private f: (() => void) | null; constructor() { this.f = null; }";
-    const unstated = checkMembers(hidden, local, []);
+    const prefix = 'import { ThreadBound } from "lang:capabilities"; class Local implements ThreadBound {}';
+    const local = "private f: Local | null; constructor() { this.f = null; }";
+    const unstated = checkMembers(hidden, local, [], "", prefix);
     assert.ok(unstated.program, JSON.stringify(unstated.codes));
     for (const capability of ["Send", "Sync"]) {
         const claim = "implements " + capability;
-        const lost = checkMembers(hidden, local, [], claim);
+        const lost = checkMembers(hidden, local, [], claim, prefix);
         assert.ok(lost.codes.includes("LINK08"), JSON.stringify(lost.codes));
         const retained = checkMembers(hidden, "constructor() {}", [], claim);
         assert.ok(retained.program, JSON.stringify(retained.codes));
