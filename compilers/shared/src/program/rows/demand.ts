@@ -20,6 +20,7 @@ import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platfo
 import { type List, rowAt, rowCount } from "../../platform/list.js";
 import type { ModuleId } from "../../source/project.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
+import type { DriverBodies } from "./driver.js";
 import type { BodyList } from "./body-list.js";
 import type { Entry, ExportedAlias } from "./boundary.js";
 import type { Program } from "./program.js";
@@ -89,19 +90,10 @@ export class DemandIndex {
     private deliveries: Uint32Vector;
     private releases: Uint32Vector;
 
-    readonly install: InstanceId | null;
-    readonly frame: InstanceId | null;
+    readonly driver: DriverBodies;
 
-    constructor(
-        program: Program,
-        bodies: BodyList,
-        entries: List<Entry>,
-        demand: List<Demand>,
-        install: InstanceId | null,
-        frame: InstanceId | null,
-    ) {
-        this.install = install;
-        this.frame = frame;
+    constructor(program: Program, bodies: BodyList, entries: List<Entry>, demand: List<Demand>, driver: DriverBodies) {
+        this.driver = driver;
         this.jobs = new PairIndex();
         this.code = zeros(bodies.count);
         this.exposed = zeros(bodies.instances);
