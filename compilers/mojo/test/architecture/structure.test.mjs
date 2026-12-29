@@ -79,6 +79,8 @@ test("the rules refuse a later folder and a stage of the frontend that a program
     inspect(rules, "layout/release.ts", from("@source/facts"));
     for (const [file, path] of [
         ["layout/a.ts", "@source/facts"],
+        ["selection/options.ts", "@source/facts"],
+        ["emit/adapters/runtime.ts", "@source/facts/private"],
         ["layout/release.ts", "@source/facts/private"],
         ["selection/a.ts", "../emit/body.js"],
         ["printer/a.ts", "../emit/slots/operand.js"],

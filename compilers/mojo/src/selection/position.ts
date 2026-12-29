@@ -8,11 +8,12 @@ import type { Verified } from "@core/bodies/verified";
 import { Call } from "@core/operations/call";
 import type { OperationId } from "@core/operations/operation";
 import type { InstanceKey } from "@core/storage/key";
-import type { Run } from "@core/storage/run";
+import type { Run, VerifiedPool } from "@core/storage/run";
 import type { Slot, SlotId } from "@core/storage/slot";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
+import type { Selection } from "@program/targets/selection/selection";
 import { initialized, type Paths, Returns, supports } from "./paths.js";
 
 export class Landing implements ImplicitlyCopyable {
@@ -24,7 +25,13 @@ export class Landing implements ImplicitlyCopyable {
     }
 }
 
-function backing(code: Verified, fillers: Fillers, call: Call, input: uint32, rights: Run<Support>): SlotId | null {
+function backing(
+    code: Verified,
+    fillers: Fillers,
+    call: Call,
+    input: uint32,
+    rights: Run<Support, VerifiedPool>,
+): SlotId | null {
     if (input >= call.inputs.count) {
         return null;
     }
@@ -58,7 +65,7 @@ export class Positions {
         this.owners = new Uint32Vector(0xffff_ffff);
     }
 
-    collect(this: mut<Positions>, program: Program, body: uint32, code: Verified): void {
+    collect(this: mut<Positions>, program: Program, selection: Selection, body: uint32, code: Verified): void {
         let fillers: Fillers | null = null;
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const live = code.live(id);
@@ -73,7 +80,11 @@ export class Positions {
                     continue;
                 }
                 const call = code.body.row(grant).operation;
-                if (!is<Call>(call) || !is<Id<InstanceKey>>(call.target)) {
+                if (!is<Call>(call)) {
+                    continue;
+                }
+                const target = selection.index.target(body, grant, call);
+                if (!is<Id<InstanceKey>>(target)) {
                     continue;
                 }
                 const holder = wholeSlot(code.body, right.at);
@@ -89,13 +100,13 @@ export class Positions {
                 if (!singleGrant(code, rights, holder, grant)) {
                     continue;
                 }
-                const paths = this.returns.collect(program, call.target);
+                const paths = this.returns.collect(program, selection, target);
                 if (paths === null) {
                     continue;
                 }
                 const base = this.owners.count();
-                for (let tag: uint32 = 0; tag < paths.count; tag += 1) {
-                    const route = this.returns.route(paths, tag);
+                for (let offset: uint32 = 0; offset < paths.count; offset += 1) {
+                    const route = this.returns.route(paths, offset);
                     const owner = backing(code, fillers, call, route.input, rights);
                     if (owner === null) {
                         break;
@@ -123,12 +134,12 @@ export class Positions {
         return at === null ? null : rowAt(this.landings, at);
     }
 
-    owner(landing: Landing, tag: uint32): SlotId {
-        return new Id<Slot>(this.owners.at(landing.base + tag));
+    owner(landing: Landing, offset: uint32): SlotId {
+        return new Id<Slot>(this.owners.at(landing.base + offset));
     }
 }
 
-function singleGrant(code: Verified, rights: Run<Support>, holder: SlotId, grant: OperationId): boolean {
+function singleGrant(code: Verified, rights: Run<Support, VerifiedPool>, holder: SlotId, grant: OperationId): boolean {
     for (let i: uint32 = 0; i < rights.count; i += 1) {
         const right = code.support(code.at(rights, i));
         const at = wholeSlot(code.body, right.at);

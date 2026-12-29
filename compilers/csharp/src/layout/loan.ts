@@ -56,7 +56,7 @@ export function lend(rows: Body, value: Reference): boolean {
     if (value.descriptor) {
         return false;
     }
-    if (value.constant || value.fields.count !== 0) {
+    if (value.constant || value.fields.len() !== 0) {
         return true;
     }
     return !rows.slot(new Id<Slot>(value.slot)).content.read();

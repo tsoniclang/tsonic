@@ -1,5 +1,5 @@
 import { IdList } from "@base/identity/list";
-import { type Call, externalOfTarget, ValueTarget } from "@core/operations/call";
+import { type Call, type Target, externalOfTarget, ValueTarget } from "@core/operations/call";
 import type { ExternalId } from "@core/storage/key";
 import type { OperationId } from "@core/operations/operation";
 import { devicePlace, noted } from "./checks.js";
@@ -107,14 +107,12 @@ function native(frame: mut<Frame>, source: Source, id: OperationId, call: Call, 
 }
 
 // A verified edge is a direct call, also when the source called a function value.
-function selected(
-    frame: mut<Frame>,
-    source: Source,
-    id: OperationId,
-    call: Call,
-    index: uint32,
-    placed: boolean,
-): ExpressionId {
+function selected(frame: mut<Frame>, source: Source, call: Call, target: Target, placed: boolean): ExpressionId {
+    const id = frame.current;
+    const index = frame.link.gpu.device;
+    if (index === null) {
+        throw new Error("A device call without an instance");
+    }
     const instance = rowAt(source.program.kernels.devices, index);
     const child = instance.calls.lookup(id.position, 0);
     if (child === null) {
@@ -124,7 +122,6 @@ function selected(
     const callee = reference(frame.link.tree, binding);
     let inputs = new IdList<Expression>();
     inputs.append(frame.link.gpu.at());
-    const target = call.target;
     if (is<ValueTarget>(target)) {
         const value = nameOnly(source, target) ? null : taken(frame, source, target.callee);
         const body = rowAt(source.program.kernels.devices, child).body;
@@ -153,15 +150,12 @@ function selected(
     return invoke(frame.link.tree, callee, inputs);
 }
 
-export function deviceCall(frame: mut<Frame>, source: Source, variables: Variables, id: OperationId, call: Call): void {
-    const index = frame.link.gpu.device;
-    if (index === null) {
-        throw new Error("A device call without an instance");
-    }
-    const target = externalOfTarget(call.target);
+export function deviceCall(frame: mut<Frame>, source: Source, variables: Variables, call: Call, chosen: Target): void {
+    const id = frame.current;
+    const target = externalOfTarget(chosen);
     let value: ExpressionId;
     if (target === null) {
-        value = selected(frame, source, id, call, index, false);
+        value = selected(frame, source, call, chosen, false);
     } else {
         const external = source.program.external(target);
         const effect = external.rules.effects.device;
@@ -171,7 +165,7 @@ export function deviceCall(frame: mut<Frame>, source: Source, variables: Variabl
             if (effect === null) {
                 throw new Error("A device method without its device declaration");
             }
-            value = selected(frame, source, id, call, index, effect.place);
+            value = selected(frame, source, call, chosen, effect.place);
         }
     }
     finish(frame, source, variables, id, value);

@@ -1,202 +1,86 @@
-// LLD 11. All actuals and the result place are prepared by the ordinary
-// call path. This printer never evaluates an address or an input twice.
-import {
-    type MachineTarget,
-    validMachineShape,
-    Storage,
-    Allocate,
-    Capacity,
-    Put,
-    Read,
-    Edit,
-    Take,
-    End,
-    Transfer,
-    Slide,
-    Interior,
-    Enclose,
-    Open,
-    Atomic,
-    ListAction,
-    SliceAction,
-    ScalarUnit,
-    CharCode,
-    Code8,
-    Code16,
-    ErrorAction,
-    NativeError,
-} from "@core/operations/machine";
-import { type Carrier, Block, UnsafeCell } from "@types/rows/carrier";
-import type { TypeId } from "@types/rows/type-rows";
-import { carrierType, type Element } from "../layout/carrier.js";
+// LLD 11. Inputs are already evaluated. A retained result keeps the original place.
+import type { MachineUnit } from "../tree/expression.js";
 import { wordCall } from "./word.js";
-import { Indexed, listAction, sliceAction } from "./indexed.js";
 
 const runtime = "global::Tsonic.Runtime.";
 
-export class MachineSite {
-    readonly type: TypeId;
-    readonly number: uint32;
-    readonly element: Element;
-    readonly carrier: Carrier | null;
-    readonly instrument: boolean;
-    kept: boolean;
-    end: string;
-    project: string;
-    indexed: Indexed;
-
-    constructor(type: TypeId, number: uint32, element: Element, carrier: Carrier | null, instrument: boolean) {
-        this.type = type;
-        this.number = number;
-        this.element = element;
-        this.carrier = carrier;
-        this.instrument = instrument;
-        this.kept = false;
-        this.end = "";
-        this.project = "";
-        this.indexed = new Indexed();
-    }
-
-    owner(): string {
-        const row = this.carrier;
-        if (row === null) {
-            throw new Error("Missing carrier");
-        }
-        return carrierType(row, this.element);
-    }
-}
-
-function storage(row: Storage, site: MachineSite, args: string[]): string {
-    const action = row.action;
+function storage(row: MachineUnit, args: string[], kept: boolean): string {
+    const name = row.method.name;
     const block = args[0];
-    if (is<Allocate>(action)) {
-        return "new " + site.owner() + "(" + block + ", " + (site.instrument ? "true" : "false") + ")";
+    if (name === "Create") {
+        return "new " + row.owner + "(" + block + ", " + (row.instrument ? "true" : "false") + ")";
     }
-    if (is<Capacity>(action)) {
-        return block + ".Count()";
+    if (name === "Element" && kept) {
+        return (
+            runtime +
+            "Loan.Index<" +
+            row.owner +
+            ", " +
+            row.element +
+            ">(" +
+            block +
+            ", " +
+            args[1] +
+            ", static (b, i) => ref b.Element(i))"
+        );
     }
-    if (is<Put>(action)) {
-        return block + ".Put(" + args[1] + ", " + args[2] + ")";
-    }
-    if (is<Read>(action) || is<Edit>(action)) {
-        if (site.kept) {
-            return (
-                runtime +
-                "Loan.Index<" +
-                site.owner() +
-                ", " +
-                site.element.spelling +
-                ">(" +
-                block +
-                ", " +
-                args[1] +
-                ", static (b, i) => ref b.Element(i))"
-            );
+    if (name === "End") {
+        const release = row.release;
+        if (release === null) {
+            return block + ".Take(" + args[1] + ")";
         }
-        return "ref " + block + ".Element(" + args[1] + ")";
+        return block + ".End(" + args[1] + ", M0.R" + `${release}` + ".End)";
     }
-    if (is<End>(action) && !site.end.isEmpty) {
-        return block + ".End(" + args[1] + ", " + site.end + ")";
+    let actuals = "";
+    for (let i: uint32 = 1; i < args.len(); i += 1) {
+        if (i > 1) {
+            actuals += ", ";
+        }
+        actuals += args[i];
     }
-    if (is<Take>(action) || is<End>(action)) {
-        return block + ".Take(" + args[1] + ")";
-    }
-    if (is<Transfer>(action)) {
-        return block + ".Transfer(" + args[1] + ", " + args[2] + ", " + args[3] + ", " + args[4] + ")";
-    }
-    if (is<Slide>(action)) {
-        return block + ".Slide(" + args[1] + ", " + args[2] + ", " + args[3] + ")";
-    }
-    return block + ".Free()";
+    return block + "." + name + "(" + actuals + ")";
 }
 
-function interior(row: Interior, site: MachineSite, value: string): string {
-    if (is<Enclose>(row.action)) {
-        return "new " + site.owner() + "(" + value + ")";
+function interior(row: MachineUnit, value: string, kept: boolean): string {
+    if (row.method.name === "Create") {
+        return "new " + row.owner + "(" + value + ")";
     }
-    if (is<Open>(row.action)) {
+    if (row.method.name === "Open") {
         return runtime + "Place.Exchange(ref " + value + ".Value, default!)";
     }
-    if (site.kept) {
+    if (kept) {
         return (
             runtime +
             "Loan.Field<" +
-            site.owner() +
+            row.owner +
             ", " +
-            site.element.spelling +
+            row.element +
             ">(" +
             value +
             ", static cell => ref cell.Value.Value)"
         );
     }
-    return "ref " + value + ".Value";
+    return value + ".Value";
 }
 
-// The implicit cell end detaches its element exactly as Open would.
-// Silent ends of cells and blocks require no generated cleanup.
-export function carrierEnd(site: MachineSite, receiver: string): string {
-    const carrier = site.carrier;
-    if (carrier === null) {
-        throw new Error("Expected a closed carrier end");
+export function machineCall(row: MachineUnit, args: string[], site: string, kept: boolean): string {
+    const owner = row.method.owner;
+    const name = row.method.name;
+    if (owner === "Place") {
+        return runtime + "Place.Exchange(ref " + args[0] + ", " + args[1] + ")";
     }
-    if (is<Block>(carrier.kind)) {
-        return site.instrument ? receiver + ".Free()" : "";
+    if (owner === "Block") {
+        return storage(row, args, kept);
     }
-    if (!is<UnsafeCell>(carrier.kind) || site.end.isEmpty) {
-        return "";
+    if (owner === "Interior") {
+        return interior(row, args[0], kept);
     }
-    return receiver + ".Retire(" + site.end + ")";
-}
-
-export function unitCall(target: MachineTarget, value: string, site: string): string {
-    const row = target.operation;
-    if (is<ErrorAction>(row)) {
-        if (is<NativeError>(row.action)) {
-            return runtime + "ErrorValue.Import(" + value + ", " + site + ")";
-        }
-        return runtime + "ErrorValue.Create(" + value + ")";
+    if (owner === "Word") {
+        return wordCall(row, args);
     }
-    if (!is<ScalarUnit>(row)) {
-        throw new Error("Expected a scalar or error operation");
+    if (name === "CharCode") {
+        return args[0];
     }
-    if (is<CharCode>(row.action)) {
-        return value;
-    }
-    const method = is<Code8>(row.action) ? "Code8" : is<Code16>(row.action) ? "Code16" : "FromCode";
-    return runtime + "Scalar." + method + "(" + value + ", " + site + ")";
-}
-
-export function machineCall(target: MachineTarget, site: MachineSite, args: string[]): string {
-    if (!target.type.same(site.type) || !validMachineShape(target, site.carrier, args.count)) {
-        throw new Error("Invalid closed machine call");
-    }
-    const row = target.operation;
-    const at = `${site.number}U`;
-    if (is<Storage>(row)) {
-        return storage(row, site, args);
-    }
-    if (is<Interior>(row)) {
-        return interior(row, site, args[0]);
-    }
-    if (is<Atomic>(row)) {
-        return wordCall(row, site.owner(), site.element, args);
-    }
-    if (is<ListAction>(row)) {
-        return listAction(row, site.indexed, args, at);
-    }
-    if (is<SliceAction>(row)) {
-        return sliceAction(row, site.indexed, args, at);
-    }
-    if (is<ScalarUnit | ErrorAction>(row)) {
-        return unitCall(target, args[0], at);
-    }
-    const old = runtime + "Place.Exchange(ref " + args[0] + ", " + args[1] + ")";
-    const view = target.view;
-    if (view === null || view.same(target.type)) {
-        return old;
-    }
-    if (site.project.isEmpty) {
-        throw new Error("Missing narrowed result projection");
-    }
-    return site.project + "(" + old + ")";
+    const tail = owner === "Scalar" || name === "Import" ? ", " + site : "";
+    return runtime + owner + "." + name + "(" + args[0] + tail + ")";
 }

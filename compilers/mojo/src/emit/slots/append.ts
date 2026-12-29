@@ -5,7 +5,7 @@ import { Arm, Direct, type Prefix } from "@core/bodies/verified";
 import { Join } from "@core/operations/build";
 import type { OperationId, OperationRow } from "@core/operations/operation";
 import { Copy, Write } from "@core/operations/transfer";
-import type { Run } from "@core/storage/run";
+import type { Run, VerifiedPool } from "@core/storage/run";
 import type { Slot } from "@core/storage/slot";
 import { Binding } from "../../tree/binding.js";
 import type { Expression } from "../../tree/expression.js";
@@ -62,7 +62,12 @@ export class Appends {
     }
 
     // With no forwarding a native += can take its parts directly at Replace.
-    private direct(this: mut<Appends>, source: mut<Source>, id: OperationId, prefix: Run<Prefix>): boolean {
+    private direct(
+        this: mut<Appends>,
+        source: mut<Source>,
+        id: OperationId,
+        prefix: Run<Prefix, VerifiedPool>,
+    ): boolean {
         if (prefix.count !== 2) {
             return false;
         }
@@ -95,7 +100,7 @@ export class Appends {
         source: mut<Source>,
         id: OperationId,
         write: Write,
-        prefix: Run<Prefix>,
+        prefix: Run<Prefix, VerifiedPool>,
         positions: Uint32Vector,
     ): void {
         let choice = false;
@@ -197,7 +202,12 @@ export class Appends {
 
 // Follow the named first input of this arm. A nested choice assigns the
 // selector itself. Zero denotes an ordinary arm, including a constant.
-function supplier(source: Source, prefix: Run<Prefix>, positions: Uint32Vector, store: OperationId): uint32 | null {
+function supplier(
+    source: Source,
+    prefix: Run<Prefix, VerifiedPool>,
+    positions: Uint32Vector,
+    store: OperationId,
+): uint32 | null {
     let step = store;
     while (true) {
         const at = positions.at(step.position);

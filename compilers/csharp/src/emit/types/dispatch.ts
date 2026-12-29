@@ -10,7 +10,7 @@ import type { Program } from "@program/rows/program";
 import { siteOf, type Refusal } from "@program/targets/refusal";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
-import { type Expression, Invoke, TextCall, View } from "../../tree/expression.js";
+import { type Expression, Invoke, View } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { Dispatch, type Tree } from "../../tree/tree.js";
 import { parameter } from "../slots/variable.js";
@@ -36,7 +36,7 @@ function signature(program: Program, layout: mut<Layout>, index: uint32): Dispat
             row.optionalTexts.set(i, tag);
         }
         const bits = scalarInput(field, program.types.resultBinding(type), false, i);
-        row.inputs.add(parameter(field, parameterAccess, 0, bits));
+        row.inputs.push(parameter(field, parameterAccess, 0, bits));
     }
     return move(row);
 }
@@ -55,23 +55,21 @@ export function dispatch(
             }
             const value: borrow<Expression> = item.value;
             if (is<View>(value) && value.own && !value.type.view) {
-                layout.boxes.add(value.concrete);
+                layout.boxes.insert(value.concrete);
             }
             let targetType: uint32 = 0;
             let slot: uint32 | null = null;
             if (is<Invoke>(value) && !value.direct) {
                 targetType = value.method;
                 slot = value.slot;
-            } else if (is<TextCall>(value) && value.callback !== null) {
-                targetType = value.callback;
             } else {
                 continue;
             }
             const key = slot === null ? `D${targetType}` : `I${targetType}_${slot}`;
-            if (done.has(key)) {
+            if (done.contains(key)) {
                 continue;
             }
-            done.add(key);
+            done.insert(key);
             let row =
                 slot === null
                     ? signature(program, layout, targetType)
@@ -90,7 +88,7 @@ export function dispatch(
             if (slot === null) {
                 alternatives(program, choices, row, targetType);
             }
-            tree.dispatches.add(move(row));
+            tree.dispatches.push(move(row));
         }
     }
     return providers(program, layout, choices, tree, done);
@@ -115,27 +113,27 @@ function providers(
                 continue;
             }
             if (input.conversion !== "Method") {
-                ids.add(id);
-            } else if (done.add(`I${id}_0`)) {
+                ids.insert(id);
+            } else if (done.insert(`I${id}_0`)) {
                 const method = delivery(program, layout, choices, id, 0);
                 if (method === null) {
                     return internal("callback delivery", null);
                 }
-                tree.dispatches.add(move(method));
+                tree.dispatches.push(move(method));
             }
         }
         for (const delegate of adapter.delegates) {
-            imported.add(delegate.id);
+            imported.insert(delegate.id);
             for (const input of delegate.inputs) {
                 const id = input.callback;
                 if (id !== null) {
-                    ids.add(id);
+                    ids.insert(id);
                 }
             }
         }
     }
     for (const id of ids) {
-        if (!done.add(`D${id}`)) {
+        if (!done.insert(`D${id}`)) {
             continue;
         }
         let call = signature(program, layout, id);
@@ -143,14 +141,14 @@ function providers(
             return internal("callback signature", null);
         }
         alternatives(program, choices, call, id);
-        tree.dispatches.add(move(call));
+        tree.dispatches.push(move(call));
     }
-    for (let i: uint32 = 0; i < tree.dispatches.count; i += 1) {
+    for (let i: uint32 = 0; i < tree.dispatches.len(); i += 1) {
         const id = tree.dispatches[i].id;
         if (!choices.outside.gives(new Id<TypeRow>(id))) {
             continue;
         }
-        if (tree.hosts.has(id) || (tree.dispatches[i].slot === null && imported.has(id))) {
+        if (tree.hosts.containsKey(id) || (tree.dispatches[i].slot === null && imported.contains(id))) {
             tree.dispatches[i].managed = true;
         }
     }
@@ -159,20 +157,20 @@ function providers(
 
 function alternatives(program: Program, choices: Alternatives, row: mut<Dispatch>, targetType: uint32): void {
     const bodies: borrow<BodyList> = choices.bodies;
-    if (choices.suppliers.has(targetType)) {
+    if (choices.suppliers.containsKey(targetType)) {
         for (const id of choices.suppliers[targetType]) {
-            row.adapters.add(id);
+            row.adapters.push(id);
         }
     }
-    if (choices.functions.has(targetType)) {
+    if (choices.functions.containsKey(targetType)) {
         for (const target of choices.functions[targetType]) {
-            if (choices.stack.has(target)) {
+            if (choices.stack.contains(target)) {
                 continue;
             }
             if (bodies.code(program, target).body.captures.count !== 0) {
-                row.environments.add(target);
+                row.environments.insert(target);
             }
-            row.targets.add(target);
+            row.targets.push(target);
         }
     }
 }

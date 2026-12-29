@@ -59,7 +59,7 @@ if (process.platform === "darwin") {
 }
 
 // Those that start threads.
-const threaded = ["loop.mojo"];
+const threaded = ["claim.mojo", "loop.mojo"];
 
 // Each program tests one file and prints how much it checked. It ends with the code 1 after a wrong result.
 const builds = [{ name: "-O3", flags: ["-O3"] }, memoryCheck(), threadCheck()];

@@ -19,7 +19,7 @@ import type { Scopes } from "../control/scope.js";
 import type { Plan } from "../slots/plan.js";
 import { occupied } from "../slots/access.js";
 import { followed, movedOut, onward, still } from "../slots/moved.js";
-import { assign, forStorage, give, lendInput, taken, whole } from "../slots/operand.js";
+import { Argument, assign, forStorage, give, lendInput, taken, whole } from "../slots/operand.js";
 import { updatePart } from "../values/packed.js";
 import { lentSpot, placeSpot, placeUntil, Spot } from "../values/place.js";
 import type { Source } from "../frame/source.js";
@@ -114,7 +114,7 @@ function write(frame: mut<Frame>, source: Source, variables: Variables, operatio
             return;
         }
         const row = source.slot(root);
-        const value = forStorage(frame, source, operation.value, row.type, row.content);
+        const value = forStorage(frame, source, new Argument(operation.value, row.type, row.content), root);
         // A capture is a slot behind a pointer. After the move there is no value for assignment to end.
         if (
             row.content.owned() &&
@@ -129,7 +129,7 @@ function write(frame: mut<Frame>, source: Source, variables: Variables, operatio
         return give(frame, source, variables, root, new Result(value, late));
     }
     const target = placeSpot(frame, source, operation.place);
-    const value = forStorage(frame, source, operation.value, target.type, target.content);
+    const value = forStorage(frame, source, new Argument(operation.value, target.type, target.content), null);
     if (target.packed !== null) {
         return put(frame, target, value);
     }

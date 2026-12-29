@@ -25,7 +25,7 @@ export class Attributes {
                     name = qualified(doc, 2, owner >> 3);
                 }
             }
-            if (!name.isEmpty) {
+            if (!name.isEmpty()) {
                 this.records.set(`${parent}:${name}`, doc.get(12, i, 2));
             }
         }
@@ -35,7 +35,7 @@ export class Attributes {
         return this.records.get(`${parent}:${name}`) ?? 0;
     }
     has(parent: uint32, name: string): boolean {
-        return this.records.has(`${parent}:${name}`);
+        return this.records.containsKey(`${parent}:${name}`);
     }
     memorySafetyV2(doc: Document): boolean {
         // HasCustomAttribute encodes Module row 1 as (1 << 5) | 7.
@@ -86,7 +86,7 @@ export class Usage {
             const length = cursor.number();
             let name = "";
             for (let j: uint32 = 0; j < length; j += 1) {
-                name += string.fromCode(cursor.take()) ?? "";
+                name += fromCode(cursor.take()) ?? "";
             }
             const value = cursor.take();
             if (value > 1) {
@@ -144,7 +144,7 @@ export class Nulls {
                 if (value > 2) {
                     throw new Error("Invalid nullability");
                 }
-                this.values.add(value);
+                this.values.push(value);
             }
         }
         if (blob.take() !== 0 || blob.take() !== 0) {
@@ -153,10 +153,10 @@ export class Nulls {
     }
 
     next(this: mut<Nulls>): uint32 {
-        if (this.values.count === 0) {
+        if (this.values.len() === 0) {
             return this.fallback;
         }
-        if (this.at >= this.values.count) {
+        if (this.at >= this.values.len()) {
             throw new Error("Missing nested nullability");
         }
         const tag = this.values[this.at];

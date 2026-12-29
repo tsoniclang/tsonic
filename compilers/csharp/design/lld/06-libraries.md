@@ -68,9 +68,11 @@ Only a programmatic reader supplies named operations. An absent field
 is not the collector’s discriminator for authored bytes.
 
 A checked `binds` reference to an explicit native import uses the
-reader's original link id and class identity. The authored declaration
-supplies its contract. Require signature agreement including parameter
-modes and all mandatory reader constraints. Use the nonreceiver input's
+reader's original link id and class identity. Publish a native shape for an unambiguous SDK source definition,
+including its formal slot count. Keep the typed description for ordinary
+imports. Shared selects the form at the use. The authored declaration
+supplies the contract for a shape. Check the closed CLR signature,
+parameter modes and mandatory reader constraints before emission. Use the nonreceiver input's
 checked bound to choose the [bounded ABI](05a-executor-boundary.md#bounded-native-inputs).
 Keep aliases and independent uses of the imported symbol distinct.
 No new runtime keys, inferred companions or private catalog names.

@@ -35,7 +35,7 @@ import type { Link } from "../frame/link.js";
 import { deviceUnion } from "./variant.js";
 import { nativeChoice, testChoice } from "../values/choice.js";
 import { arm as selected, Spot } from "../values/place.js";
-import { typeOf1, typeOf2, valueType } from "./typing.js";
+import { valueType } from "./typing.js";
 
 function extent(link: Link, type: TypeId): uint32 {
     const size = link.program.types.size(link.program.types.extent(type));
@@ -57,7 +57,7 @@ function containerForm(link: mut<Link>, type: TypeId): Id<Type> | null {
             return null;
         }
         const count = link.plain(new CountName(size));
-        return typeOf2(link, intrinsicArray, inside, count);
+        return link.typeOf2(intrinsicArray, inside, count);
     }
     let changed = false;
     for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
@@ -78,7 +78,7 @@ function containerForm(link: mut<Link>, type: TypeId): Id<Type> | null {
         return deviceUnion(link, type);
     }
     const body = deviceForm(link, only);
-    return typeOf1(link, intrinsicOptional, body);
+    return link.typeOf1(intrinsicOptional, body);
 }
 
 // Plain fields retain their usual types. Only a layout containing encoded state needs another struct.

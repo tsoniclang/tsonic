@@ -254,13 +254,18 @@ export function omitted(): boolean { return false; }
     );
     assert.equal(manifest.exports[1].waits, true);
     const source = readFileSync(join(cwd, "out/csharp/generated/Exports.cs"), "utf8");
-    assert.ok(source.includes("namespace " + manifest.host.slice(0, -5) + " {"));
+    assert.ok(!Object.hasOwn(manifest, "host"));
+    assert.deepEqual(
+        manifest.exports.map(row => row.executor),
+        [null, null],
+    );
+    assert.ok(source.includes("namespace " + manifest.exports[0].type.split(".").slice(0, -1).join(".") + " {"));
     const body = name => {
         const target = source.split("@" + name + "(")[1].match(/ExportCalls\.(Encoded_Call\d+)\(/)[1];
         return source.split(" " + target + "(")[1].split("    }")[0];
     };
     assert.doesNotMatch(body("echo"), /Loop\.Current/);
-    assert.match(body("seven"), /Loop\.Current/);
+    assert.doesNotMatch(body("seven"), /Loop\.Current/);
     for (const row of manifest.exports) {
         assert.ok(source.includes("public static class @" + row.type.split(".").at(-1).replace(/^@/, "")));
         assert.ok(source.includes("@" + row.method + "("));
@@ -493,16 +498,16 @@ export function items(): int32[] { return [1, 2]; }
 `,
     );
     invoke(cwd, "build", 0);
-    const { host, exports } = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json")));
+    const { exports } = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json")));
     const owner = exports[0].type;
     writeFileSync(
         join(cwd, "Probe.cs"),
         `using System;
 class Probe {
-    static void Main() => ${host}.Run(async () => {
+    static async System.Threading.Tasks.Task Main() {
         if (${owner}.lookup(null) != null || ${owner}.lookup("a") != "a") throw new Exception();
         if (await ${owner}.later("😀") != "😀" || ${owner}.items()[1] != 2) throw new Exception();
-    });
+    }
 }
 `,
     );

@@ -12,12 +12,12 @@ export function className(module: string): string {
     for (const character of module) {
         const code = character.code;
         const kind = identifierKind(code);
-        if (name.isEmpty && kind === continuationOnly) {
+        if (name.isEmpty() && kind === continuationOnly) {
             name = "_";
         }
-        name += kind === invalidIdentifierUnit ? "_" : (string.fromCode(code) ?? "_");
+        name += kind === invalidIdentifierUnit ? "_" : (fromCode(code) ?? "_");
     }
-    if (name.isEmpty) {
+    if (name.isEmpty()) {
         throw new Error("Missing native module name");
     }
     const words =
@@ -58,7 +58,7 @@ export function qualified(name: string): string | null {
         if (!identifier(part)) {
             return null;
         }
-        pieces.add("@" + part);
+        pieces.push("@" + part);
     }
     return pieces.join(".");
 }

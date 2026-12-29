@@ -1,3 +1,4 @@
+import { rolePointer } from "@source/facts";
 import { type Shapes, separate } from "./size.js";
 import { kindNever, kindCallable, kindInterface } from "@types/domains/domains";
 import type { TypeRow } from "@types/rows/type-rows";
@@ -9,10 +10,11 @@ import { Frames } from "@program/targets/control/frames";
 import { Releasing } from "@program/targets/releasing";
 import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
-import { opaqueValue, fieldAt, fieldRun, inlineCount, ownStruct, platformOwner } from "./class.js";
+import { storedHandle, opaqueValue, fieldAt, fieldRun, inlineCount, ownStruct, platformOwner } from "./class.js";
 import { tagged } from "./union.js";
 import {
     wide,
+    carrierValue,
     handleValue,
     blockKind,
     foreignType,
@@ -37,7 +39,6 @@ export class Layout {
     boxes: Set<uint32>;
     containers: Set<uint32>;
     policies: Set<uint32>;
-    hosted: Set<uint32>;
     structs: TypeId[];
     widths: Set<uint32>;
     rawAddress: boolean;
@@ -66,7 +67,6 @@ export class Layout {
         this.boxes = new Set<uint32>();
         this.containers = new Set<uint32>();
         this.policies = new Set<uint32>();
-        this.hosted = new Set<uint32>();
         this.structs = [];
         this.widths = new Set<uint32>();
         this.rawAddress = false;
@@ -84,13 +84,13 @@ export class Layout {
             if (!blockKind(kind)) {
                 return false;
             }
-            this.containers.add(type.position);
+            this.containers.insert(type.position);
         }
         return true;
     }
 
     select(this: mut<Layout>, program: Program, type: TypeId): Type | null {
-        if (this.done.has(type.position)) {
+        if (this.done.contains(type.position)) {
             return aggregateType(this.shapes, type);
         }
         if (!this.container(program, type)) {
@@ -111,17 +111,24 @@ export class Layout {
         }
         const sequence = sequenceType(this.shapes, type);
         if (sequence !== null) {
-            if (!sequence.inlineStorage.isEmpty) {
+            if (!sequence.inlineStorage.isEmpty()) {
                 const count = program.types.size(program.types.extent(type));
                 if (count === null) {
                     return null;
                 }
-                this.widths.add(count);
+                this.widths.insert(count);
             }
             if (!this.element(program, sequence, program.types.argument(type, 0))) {
                 return null;
             }
             return sequence;
+        }
+        const carrier = program.types.carrier(type);
+        if (carrier !== null) {
+            if (this.select(program, carrier.element) === null) {
+                return null;
+            }
+            return carrierValue(this.shapes, carrier);
         }
         if (platformOwner(program, type)) {
             return foreignType();
@@ -134,10 +141,10 @@ export class Layout {
         if (!union && !ownStruct(program, type)) {
             return null;
         }
-        if (this.active.has(type.position)) {
+        if (this.active.contains(type.position)) {
             return recursive ? aggregateType(this.shapes, type) : null;
         }
-        this.active.add(type.position);
+        this.active.insert(type.position);
         if (union) {
             for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
                 const arm = program.types.member(type, i);
@@ -150,8 +157,8 @@ export class Layout {
             return null;
         }
         this.active.remove(type.position);
-        this.done.add(type.position);
-        this.structs.add(type);
+        this.done.insert(type.position);
+        this.structs.push(type);
         return aggregateType(this.shapes, type);
     }
 
@@ -159,9 +166,10 @@ export class Layout {
         if (handle.keyword === "global::Tsonic.Runtime.Managed") {
             return handle;
         }
-        if (opaqueValue(program, type)) {
+        if (opaqueValue(program, type) || storedHandle(program, type)) {
             for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
-                if (this.select(program, program.types.argument(type, i)) === null) {
+                const arg = program.types.argument(type, i);
+                if (!this.active.contains(arg.position) && this.select(program, arg) === null) {
                     return null;
                 }
             }
@@ -172,7 +180,7 @@ export class Layout {
             return null;
         }
         const row: borrow<ClassLayout | null> = program.classLayout(type);
-        if (row !== null && (row.form.runtime ?? "") === "pointer.Pointer") {
+        if (row !== null && rolePointer.same(row.form.runtime)) {
             this.rawAddress = true;
         }
         const width = inlineCount(program, type);
@@ -181,7 +189,7 @@ export class Layout {
                 return null;
             }
             if (!wide(this.shapes, type)) {
-                this.widths.add(width);
+                this.widths.insert(width);
             }
         }
         return handle;
@@ -199,14 +207,14 @@ export class Layout {
     }
 
     private element(this: mut<Layout>, program: Program, container: Type, type: TypeId): boolean {
-        if (!this.active.has(type.position) && this.select(program, type) === null) {
+        if (!this.active.contains(type.position) && this.select(program, type) === null) {
             return false;
         }
         const policy = container.policy;
         if (policy === null) {
             return true;
         }
-        this.policies.add(policy);
+        this.policies.insert(policy);
         return true;
     }
 
@@ -216,7 +224,7 @@ export class Layout {
             const field: Field = fieldAt(program, type, i);
             // The address cell has fixed size. Its target may mention
             // this same aggregate through a loan and a list header.
-            if (!field.content.owned() && this.active.has(field.type.position)) {
+            if (!field.content.owned() && this.active.contains(field.type.position)) {
                 continue;
             }
             const part = this.select(program, field.type);

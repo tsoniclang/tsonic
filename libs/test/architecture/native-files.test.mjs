@@ -170,8 +170,8 @@ const approved = [
     [
         "platform/mojo/src/native/pointers.mojo",
         30,
-        "9c45a78669bc2d3fc9f995d1ee4beb204bc70c34e66060976aeb1906fbc681f2",
-        "Claude and Ada, 29 December 2026, 341, A-2635, edb988e9 and coordination/signatures/mojo-native.txt.",
+        "e6171a2d4d7c21d71b29080c6157baf5c702602a47aba6b0887f0f6e68c456e0",
+        "Claude and Ada, 29 December 2026, A-2801. Native span origins and read-only view of the loan.",
     ],
     [
         "platform/mojo/src/native/text.mojo",
@@ -181,9 +181,9 @@ const approved = [
     ],
     [
         "platform/mojo/src/native/threads.mojo",
-        169,
-        "d9437b1ac972591e1b62f14c3f87cedfbc051072e5b6b7643ec23948f3c93e94",
-        "Claude and Ada, 29 December 2026, 341, A-2635, edb988e9 and coordination/signatures/mojo-native.txt.",
+        294,
+        "28c25d7ceed35196202645863c49bac384c6e7663dd77513c799cf77d9d20150",
+        "Claude and Ada, 29 December 2026, A-2801. Platform gates and the identity used to enroll waiters.",
     ],
     [
         "platform/mojo/src/native/word_ops.mojo",

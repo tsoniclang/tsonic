@@ -2,8 +2,8 @@ import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import type { InstanceId } from "@core/storage/key";
-import { UnsafeCell } from "@types/rows/carrier";
-import { Error, is, move, type mut, type uint32 } from "@platform/core";
+import { carrierUnsafeCell } from "@types/rows/carrier";
+import { Error, move, type mut, type uint32 } from "@platform/core";
 import { kindArray, kindList, kindSequence, produces } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { ownStruct } from "../../layout/class.js";
@@ -42,7 +42,7 @@ import {
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { movedOut } from "../slots/moved.js";
-import { changesLoans, readsLoans, typeOf1, valueType } from "../types/typing.js";
+import { changesLoans, readsLoans, valueType } from "../types/typing.js";
 
 // The name of the function that releases a value by steps.
 export function stepRelease(number: uint32): string {
@@ -96,7 +96,7 @@ function releaseCall(
     }
     const carrier = link.program.types.carrier(type);
     if (carrier !== null) {
-        if (!is<UnsafeCell>(carrier.kind)) {
+        if (!carrier.kind.same(carrierUnsafeCell)) {
             return runtimeCall(link, runtimeEndvalue, value);
         }
         const item = method0(link.tree, value, "opencell");
@@ -208,7 +208,7 @@ export class Endings {
         }
         const pending = link.tree.bindings.add(new Binding("pending"));
         const error = link.runtimeType(runtimeFailure);
-        const type = incoming === null ? typeOf1(link, intrinsicOptional, error) : error;
+        const type = incoming === null ? link.typeOf1(intrinsicOptional, error) : error;
         const initial = incoming ?? link.tree.expressions.add(absent);
         result.append(link.tree.addStatement(new Variable(pending, type, initial)));
         for (let position: uint32 = 0; position < this.statements.count(); position += 1) {

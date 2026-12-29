@@ -31,7 +31,7 @@ import { structForm } from "../releases/ending.js";
 import { binary, type ExpressionId, integer, invoke, invoke0, member, reference, take } from "../frame/expression.js";
 import { Consumer } from "./traversal.js";
 import type { Link } from "../frame/link.js";
-import { frameTypeAt, inputsType, loopParameter, typeOf1, valueType } from "./typing.js";
+import { frameTypeAt, inputsType, loopParameter, valueType } from "./typing.js";
 
 const addressName = "at";
 
@@ -169,7 +169,7 @@ export function writeSequence(link: mut<Link>, type: TypeId): void {
     let methods = new IdList<Method>();
     const handoff = leave(link, at);
     methods.append(link.tree.methods.add(handoff));
-    const again = typeOf1(link, intrinsicOptional, at);
+    const again = link.typeOf1(intrinsicOptional, at);
     const next = branching(link, type, "next", again);
     methods.append(link.tree.methods.add(next));
     const release = branching(link, type, "release", null);

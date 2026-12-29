@@ -11,10 +11,10 @@ import {
 import type { Item } from "./links";
 
 export function statedCondition(value: string, text: string): ConditionEvidence {
-    if (value === "nothing" && text.isEmpty) {
+    if (value === "nothing" && text.isEmpty()) {
         return new None();
     }
-    if (value === "minimum" && text.isEmpty) {
+    if (value === "minimum" && text.isEmpty()) {
         return new Stated(new AboveMinimum());
     }
     const stated = new Stated(new Residual(text));

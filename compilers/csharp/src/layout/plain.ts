@@ -56,11 +56,11 @@ function describe(layout: Layout, types: Struct[], indices: Map<uint32, uint32>,
             return null;
         }
         row.count = count;
-        row.inline = !type.inlineStorage.isEmpty;
-        if (layout.shapes.table.addressed.inline.has(key) && !row.inline) {
+        row.inline = !type.inlineStorage.isEmpty();
+        if (layout.shapes.table.addressed.inline.contains(key) && !row.inline) {
             return null;
         }
-        row.children.add(layout.shapes.program.types.argument(id, 0).position);
+        row.children.push(layout.shapes.program.types.argument(id, 0).position);
     } else {
         const index = indices.get(key);
         if (index === null || !ownStruct(layout.shapes.program, id) || identity(layout.shapes.program, id)) {
@@ -77,10 +77,10 @@ function describe(layout: Layout, types: Struct[], indices: Map<uint32, uint32>,
             row.stride = placement.size;
             return move(row);
         }
-        if (item.names.count !== fields.count || item.alignment > 8) {
+        if (item.names.len() !== fields.count || item.alignment > 8) {
             return null;
         }
-        if (layout.shapes.table.addressed.inline.has(key) && (item.type.separate || item.alignment > 1)) {
+        if (layout.shapes.table.addressed.inline.contains(key) && (item.type.separate || item.alignment > 1)) {
             return null;
         }
         row.alignment = item.alignment;
@@ -89,8 +89,8 @@ function describe(layout: Layout, types: Struct[], indices: Map<uint32, uint32>,
             if (!field.content.owned()) {
                 return null;
             }
-            row.names.add(item.names[i]);
-            row.children.add(field.type.position);
+            row.names.push(item.names[i]);
+            row.children.push(field.type.position);
         }
     }
     return move(row);
@@ -99,7 +99,7 @@ function describe(layout: Layout, types: Struct[], indices: Map<uint32, uint32>,
 // Give only the operations actually reached by the program to each element.
 function demand(rows: mut<PlainRow[]>, at: Map<uint32, uint32>, root: uint32, read: boolean): void {
     let pending: uint32[] = [root];
-    while (pending.count !== 0) {
+    while (pending.len() !== 0) {
         const next = pending.pop();
         if (next === null) {
             break;
@@ -115,7 +115,7 @@ function demand(rows: mut<PlainRow[]>, at: Map<uint32, uint32>, root: uint32, re
         }
         if (row.count === null || row.count !== 0) {
             for (const child of row.children) {
-                pending.add(child);
+                pending.push(child);
             }
         }
     }
@@ -124,42 +124,48 @@ function demand(rows: mut<PlainRow[]>, at: Map<uint32, uint32>, root: uint32, re
 export function plainRows(layout: Layout, types: Struct[], adapters: Adapter[]): PlainRow[] | null {
     let pending: uint32[] = [];
     for (const row of adapters) {
-        if (row.access === "runtime" && row.name.startsWith("pointer.") && row.values.count !== 0) {
-            pending.add(row.values[0]);
+        if (
+            row.operation === "Pin" ||
+            row.operation === "CopyPrefix" ||
+            row.operation === "Offset" ||
+            row.operation === "Load" ||
+            row.operation === "Store"
+        ) {
+            pending.push(row.values[0]);
         }
     }
     let rows: PlainRow[] = [];
-    if (pending.count === 0) {
+    if (pending.len() === 0) {
         return move(rows);
     }
     let indices = new Map<uint32, uint32>();
-    for (let i: uint32 = 0; i < types.count; i += 1) {
+    for (let i: uint32 = 0; i < types.len(); i += 1) {
         indices.set(types[i].id, i);
     }
     let at = new Map<uint32, uint32>();
-    while (pending.count !== 0) {
+    while (pending.len() !== 0) {
         const key = pending.pop();
         if (key === null) {
             break;
         }
-        if (at.has(key)) {
+        if (at.containsKey(key)) {
             continue;
         }
         const item = describe(layout, types, indices, key);
         if (item === null) {
             return null;
         }
-        at.set(key, rows.count);
+        at.set(key, rows.len());
         for (const child of item.children) {
-            pending.add(child);
+            pending.push(child);
         }
-        rows.add(move(item));
+        rows.push(move(item));
     }
     for (const row of adapters) {
-        if (row.access !== "runtime" || (row.name !== "pointer.read" && row.name !== "pointer.write")) {
+        if (row.operation !== "Load" && row.operation !== "Store") {
             continue;
         }
-        demand(rows, at, row.values[0], row.name === "pointer.read");
+        demand(rows, at, row.values[0], row.operation === "Load");
     }
     return move(rows);
 }

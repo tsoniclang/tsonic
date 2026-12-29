@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { copyFile, mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { commandPackage, root } from "./command-package.mjs";
+import { commandPackage, compilerImports, root } from "./command-package.mjs";
 
 const project = `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
@@ -62,7 +62,7 @@ export async function assemble(folder, provider) {
     await writeFile(
         join(folder, "tsonic.json"),
         JSON.stringify({
-            autoImport: ["lang:defaults", "lang:classes", "lang:capabilities", "lang:text"],
+            autoImport: compilerImports,
             main: "src/backend/command/main.ts",
             targets: ["csharp"],
         }),
@@ -139,7 +139,8 @@ async function inspector(folder) {
         }
     }
     const source = await readFile(join(root, "src/layout/platform.ts"), "utf8");
-    if (!source.includes(`const identifierRows: string = "${rows}";`)) {
+    const table = /^const identifierRows: string =\s*"([0-9a-z]+)";$/m.exec(source);
+    if (table?.[1] !== rows) {
         throw Error("The Roslyn identifier table changed. Expected identifierRows = " + rows);
     }
 }

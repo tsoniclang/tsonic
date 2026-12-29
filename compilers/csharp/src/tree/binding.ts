@@ -72,6 +72,8 @@ export class DelegateCall {
 }
 
 export class Adapter {
+    operation: string;
+    executor: string;
     impossible: boolean;
     products: Transport[][];
     delegates: DelegateCall[];
@@ -105,6 +107,8 @@ export class Adapter {
         this.packCount = 0;
         this.outputs = [];
         this.impossible = false;
+        this.operation = "";
+        this.executor = "";
         this.products = [];
         this.delegates = [];
         this.inputs = [];
@@ -136,54 +140,5 @@ export class PlainRow {
         this.children = [];
         this.read = false;
         this.write = false;
-    }
-}
-
-// Only closed method and type positions reach the runtime printers.
-export class BrokerCalls implements ImplicitlyCopyable {
-    readonly handle: uint32;
-    readonly wake: uint32;
-    readonly wait: uint32;
-    readonly cancel: uint32;
-    readonly shutdown: uint32;
-    constructor(handle: uint32, wake: uint32, wait: uint32, cancel: uint32, shutdown: uint32) {
-        this.handle = handle;
-        this.wake = wake;
-        this.wait = wait;
-        this.cancel = cancel;
-        this.shutdown = shutdown;
-    }
-}
-
-export class NativeArm implements ImplicitlyCopyable {
-    readonly number: boolean;
-    readonly position: uint32;
-    constructor(number: boolean, position: uint32) {
-        this.number = number;
-        this.position = position;
-    }
-}
-
-export class ReportBinding {
-    readonly factory: uint32;
-    readonly report: uint32;
-    readonly detail: uint32;
-    readonly payload: uint32;
-    readonly payloadArm: uint32;
-    category: uint32;
-    native: uint32;
-    kinds: uint32[];
-    arms: NativeArm[];
-
-    constructor(factory: uint32, report: uint32, detail: uint32, payload: uint32, payloadArm: uint32) {
-        this.factory = factory;
-        this.report = report;
-        this.detail = detail;
-        this.payload = payload;
-        this.payloadArm = payloadArm;
-        this.category = 0;
-        this.native = 0;
-        this.kinds = [];
-        this.arms = [];
     }
 }

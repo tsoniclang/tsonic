@@ -101,6 +101,25 @@ export function installedSources(packages, projectSource = () => null) {
             folder: packages.get(instance) ?? root,
             source: selected(instance, specifier),
         }));
+    // All four command bootstraps pass this resolver to collect.
+    library.drivers = () => {
+        const slots = [
+            ["launch", "executor/driver", "launch"],
+            ["executor", "executor/driver", "Executor"],
+            ["install", "tasks/install", "install"],
+            ["frame", "tasks/frame", "frame"],
+            ["uncaught", "tasks", "uncaught"],
+            ["host", "host-failure", "raise"],
+            ["claim", "host-failure", "claim"],
+        ];
+        return slots.map(([slot, path, exported]) => {
+            const row = library(common, "common:" + path);
+            if (row === null) {
+                throw new Error("Missing common driver module " + path);
+            }
+            return { slot, row, exported };
+        });
+    };
     return { source, library, requests };
 }
 

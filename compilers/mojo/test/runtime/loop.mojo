@@ -4,6 +4,7 @@ from std.ffi import external_call
 from std.sys import CompilationTarget, exit
 from tsonic_runtime.fault import Failure
 from tsonic_runtime.loop import Handler, Loop, Moment, Timer, state
+from tsonic_runtime.place import constantplace
 from tsonic_runtime.pool import FinishedJob, Job, Order, PoolShare
 from std.memory import ArcPointer
 from tsonic_runtime.task import Pending, Signal, Work
@@ -269,22 +270,18 @@ struct Ended[number: Int](Defaultable, Movable):
             self.trace.value()[].append(Self.number)
 
 
-def ended[number: Int]() -> Ended[number]:
-    return Ended[number]()
-
-
 def ends(mut checks: Checks) raises Failure:
-    """The states of the libraries end first, the last one first, and then the constants."""
+    """Library states end in reverse creation order."""
     var trace = List[Int]()
     var at = Pointer(to=trace).unsafe_origin_cast[MutUntrackedOrigin]()
     var loop = Loop()
     state[Ended[1]](loop, 0)[].trace = at
-    loop.keep(5, ended[2])[].trace = at
+    state[Ended[2]](loop, 5)[].trace = at
     state[Ended[3]](loop, 2)[].trace = at
-    loop.keep(1, ended[4])[].trace = at
+    state[Ended[4]](loop, 1)[].trace = at
     state[Ended[5]](loop, 7)[].trace = at
     loop^.end()
-    checks.that(trace == [5, 3, 1, 4, 2], "states end before constants, the last one first")
+    checks.that(trace == [5, 4, 3, 2, 1], "states end in reverse creation order")
     _ = trace^
 
 
@@ -665,7 +662,12 @@ def handlers(mut checks: Checks, mut loop: Loop) raises Failure:
 def main() raises:
     var checks = Checks()
     var loop = Loop()
-    checks.that(loop.keep(4, table)[][0] == "one" and loop.keep(4, table) == loop.keep(4, table), "a table is made once")
+    var first = constantplace[List[String], "program.a.4", table]()
+    var again = constantplace[List[String], "program.a.4", table]()
+    var different = constantplace[List[String], "program.a.5", table]()
+    var separate = constantplace[List[String], "program.b.4", table]()
+    checks.that(first[][0] == "one" and first == again, "a table is made once")
+    checks.that(first != different and first != separate, "program and constant both contribute to identity")
     checks.that(count(state[Counts](loop, 1)[], "a") == 1 and count(state[Counts](loop, 1)[], "a") == 2, "a state stays")
     try:
         times(checks, loop)

@@ -1,5 +1,4 @@
 import { needsUnits } from "../layout/class.js";
-import { raises } from "../layout/raising.js";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
@@ -31,7 +30,7 @@ function callable(program: Program, layout: Layout, names: OutputNames, id: Inst
     if (
         names.frames.has(body) ||
         layout.looped(body) ||
-        raises(program.instance(id).code) ||
+        layout.selected.failures.body(body) ||
         names.variants.at(body, 0) !== null
     ) {
         return false;

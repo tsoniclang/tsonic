@@ -27,7 +27,7 @@ export function selectCases(plan: Plan, start: StartId, routine: mut<Routine>, i
         if (inside !== null && inside.same(exit.scope)) {
             continue;
         }
-        if (!routine.selectors.has(exit.scope.position)) {
+        if (!routine.selectors.contains(exit.scope.position)) {
             continue;
         }
         const region: borrow<Region | null> = plan.projection.region(exit.scope);
@@ -35,7 +35,7 @@ export function selectCases(plan: Plan, start: StartId, routine: mut<Routine>, i
             continue;
         }
         const selected = number(region, start);
-        routine.selectedCases.add(`${exit.scope.position}/${selected}`);
+        routine.selectedCases.insert(`${exit.scope.position}/${selected}`);
         routine.add(new SelectCase(exit.scope.position, selected, false));
     }
 }

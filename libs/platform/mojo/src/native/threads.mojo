@@ -1,11 +1,11 @@
 from std.atomic import Atomic
 from std.ffi import _Global, external_call
+from std.sys import CompilationTarget
 from tsonic_runtime.inbox import Condition as Signal, Lock as SleepingLock
-from tsonic_runtime.mutex import Gate, cell, _bind_identity
 from tsonic_runtime.callback import Callback
 from tsonic_runtime.fault import Failure, report
 from tsonic_runtime.loop import Loop
-from tsonic_runtime.place import lendmut
+from tsonic_runtime.place import Change, lendmut
 from tsonic_runtime.pool import FinishedJob, Order, PoolShare, Thread, _start, startthread
 from tsonic_runtime.task import Transfer
 
@@ -106,6 +106,131 @@ def submit[W: Transfer, //](var job: W) raises Failure where W.Result == NoneTyp
         at[].queue.threads -= 1
     at[].condition.one()
     at[].lock.leave()
+
+
+@always_inline
+def cell[T: Movable & Deinitable](ref place: Atomic[T]) -> ref[Change] Atomic[T]:
+    """Several threads change these fields, so they are reached only through their address."""
+    # The lock protocol restricts interior changes to atomic operations.
+    return lendmut(place)[]
+
+
+trait _Gate(Movable, Deinitable):
+    def __init__(out self):
+        ...
+
+    def held(self, thread: UInt64) -> Bool:
+        ...
+
+    def enter(ref self, thread: UInt64):
+        ...
+
+    def leave(ref self):
+        ...
+
+
+# futex(2) on Linux x64: the call, and what it is for.
+comptime futexcall = 202
+comptime futexwait: Int32 = 128
+comptime futexwake: Int32 = 129
+comptime attempts = 64
+
+
+struct _Futex(_Gate):
+    # The thread that has the lock, or 0.
+    var owner: Atomic[UInt64]
+    # Changes with each `leave` for which somebody waits.
+    var turn: Atomic[Int32]
+    var waiting: Atomic[Int32]
+
+    def __init__(out self):
+        self.owner = Atomic[UInt64](0)
+        self.turn = Atomic[Int32](0)
+        self.waiting = Atomic[Int32](0)
+
+    def held(self, thread: UInt64) -> Bool:
+        return cell(self.owner).load() == thread
+
+    def enter(ref self, thread: UInt64):
+        var free: UInt64 = 0
+        if cell(self.owner).compare_exchange(free, thread):
+            return
+        self.wait(thread)
+
+    @no_inline
+    def wait(ref self, thread: UInt64):
+        """Tries for a short time and then sleeps."""
+        for _ in range(attempts):
+            var free: UInt64 = 0
+            if cell(self.owner).compare_exchange(free, thread):
+                return
+        _ = cell(self.waiting).fetch_add(1)
+        while True:
+            var turn = cell(self.turn).load()
+            var free: UInt64 = 0
+            if cell(self.owner).compare_exchange(free, thread):
+                break
+            _ = external_call["syscall", Int](futexcall, lendmut(self.turn), futexwait, turn, 0, 0, 0)
+        _ = cell(self.waiting).fetch_sub(1)
+
+    def leave(ref self):
+        cell(self.owner).store(0)
+        if cell(self.waiting).load() != 0:
+            _ = cell(self.turn).fetch_add(1)
+            _ = external_call["syscall", Int](futexcall, lendmut(self.turn), futexwake, Int32(1), 0, 0, 0)
+
+
+struct _Unfair(_Gate):
+    var owner: Atomic[UInt64]
+    var lock: Atomic[UInt32]
+
+    def __init__(out self):
+        self.owner = Atomic[UInt64](0)
+        self.lock = Atomic[UInt32](0)
+
+    def held(self, thread: UInt64) -> Bool:
+        return cell(self.owner).load() == thread
+
+    def enter(ref self, thread: UInt64):
+        external_call["os_unfair_lock_lock", NoneType](lendmut(self.lock))
+        cell(self.owner).store(thread)
+
+    def leave(ref self):
+        cell(self.owner).store(0)
+        external_call["os_unfair_lock_unlock", NoneType](lendmut(self.lock))
+
+
+comptime Gate: _Gate = _Futex if CompilationTarget.is_linux() else _Unfair
+
+
+def _counter() -> Atomic[UInt64]:
+    return Atomic[UInt64](0)
+
+
+comptime _Identities = _Global["tsonic.platform.threads.identities", _counter]
+
+
+def _bind_identity(ref number: Atomic[UInt64]) raises Failure -> UInt64:
+    var installed = cell(number).load()
+    if installed != 0:
+        return installed
+    # The global owns the counter. All use of its pointee is atomic.
+    try:
+        var counter = _Identities.get_or_create_ptr()
+        var last = counter[].load()
+        while last != ~UInt64(0):
+            var fresh = last + 1
+            if counter[].compare_exchange(last, fresh):
+                # A concurrent factory can win. Use the installed number then.
+                if cell(number).compare_exchange(installed, fresh):
+                    return fresh
+                return installed
+    except error:
+        raise Failure(String(error), "")
+    installed = cell(number).load()
+    if installed != 0:
+        return installed
+    raise Failure("No mutex identities left", "")
 
 
 struct Lock(Movable):

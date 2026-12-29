@@ -17,10 +17,10 @@ import {
 export function jump(to: Destination, routine: mut<Routine>): void {
     if (is<AfterLoop | LoopBody | LoopStep>(to)) {
         const mark = to.loop.position;
-        if (routine.loops.count === 0) {
+        if (routine.loops.len() === 0) {
             throw new Error("Transfer outside a loop");
         }
-        const current: borrow<LoopScope> = routine.loops[routine.loops.count - 1];
+        const current: borrow<LoopScope> = routine.loops[routine.loops.len() - 1];
         if (current.mark === mark) {
             if (is<AfterLoop>(to) && routine.switches === current.switches) {
                 routine.add(new Break());
@@ -32,14 +32,14 @@ export function jump(to: Destination, routine: mut<Routine>): void {
             }
         }
         const part = is<AfterLoop>(to) ? loopDone : is<LoopStep>(to) ? loopStep : loopTest;
-        routine.crossings.add(`L${mark}_${part.suffix}`);
+        routine.crossings.insert(`L${mark}_${part.suffix}`);
         routine.add(new Goto(new Label(mark, part)));
     } else if (is<Caller>(to)) {
         const result = to.result;
         if (!is<Value>(result)) {
             routine.add(new Return(null));
         } else if (routine.slots[result.slot.position].type.storage()) {
-            routine.returns.add(result.slot.position);
+            routine.returns.insert(result.slot.position);
             routine.add(new Goto(new Label(result.slot.position, giveResult)));
         } else {
             routine.add(new Return(result.slot.position));

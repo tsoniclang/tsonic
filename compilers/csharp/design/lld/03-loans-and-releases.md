@@ -478,6 +478,11 @@ evaluating the removing operation once.
 
 ## 9. Deep structures
 
+Use the same physical end when choosing closure storage and emitting its
+release. A captured binding with no end needs no pending action. Free a raw
+block directly after its live elements have been removed. Its element type
+may be recursive, but freeing the empty storage never visits an element.
+
 For recursive release groups use an iterative stack of managed frames.
 Each frame has its typed receiver or transferred value and next step.
 Dispatch the frame through a managed method closed over the action.
@@ -491,8 +496,10 @@ descent. Resume the parent after either child exit. A list walks live
 slots backwards. Clear completed frames
 to let the collector reclaim them. Preserve the pending error and use
 the checked replacement rule after each failure. Space follows depth.
-The CLR call stack stays bounded. A task or sequence close remains a
-call under the control, release and failure rules.
+Fields, lists, union arms, interfaces and captures use bounded CLR stack.
+A drop hook is an ordinary call. Rc, Arc and Map may consume stack per
+level while their hooks release their contents. A task or sequence close
+remains a call under the control, release and failure rules.
 
 ### Stack use during exception propagation
 

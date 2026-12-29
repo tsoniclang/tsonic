@@ -19,6 +19,7 @@ import {
 } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
+import { destroysArguments } from "../layout/release.js";
 import { nativeCount, typeName } from "../layout/shape.js";
 import { scalar, scalarUnion } from "../layout/union.js";
 import { concat } from "../platform/format.js";
@@ -104,9 +105,10 @@ function satisfies(program: Program, layout: Layout, type: TypeId, trait: string
 
 function missing(program: Program, layout: Layout, row: ClassLayout, id: string, links: SuppliedLinks): string | null {
     const count = program.types.argumentCount(row.type);
-    for (let i: uint32 = 0; i < count; i += 1) {
+    const automatic = destroysArguments(row) && links.stores(id);
+    for (let i: uint32 = 0; automatic && i < count; i += 1) {
         const type = program.types.argument(row.type, i);
-        if (links.stores(id) && layout.releasing.requiresPlan(type)) {
+        if (layout.releasing.requiresPlan(type)) {
             return concat(
                 concat(row.name, " cannot hold "),
                 concat(shown(program, type), " with a planned release. Keep the owner in Tsonic"),
@@ -152,10 +154,6 @@ function functionProblem(
     site: External,
     links: SuppliedLinks,
 ): string | null {
-    const role = site.rules.effects.runtime;
-    if (role !== null && (role === "task.spawn" || role === "thread.spawn")) {
-        return workerProblem(program, layout, site);
-    }
     if (site.signature.receiver && site.signature.inputs.count === 2) {
         const grant = site.rules.input(1).bound;
         if (grant !== null && grant.same(boundReceiver)) {

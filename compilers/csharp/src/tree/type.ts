@@ -33,6 +33,8 @@ export class Type implements ImplicitlyCopyable {
     smallElement: boolean;
     retained: boolean;
     moveOnly: boolean;
+    // A CLR readonly receiver would copy a nested Word or Interior.
+    interior: boolean;
     copyMethod(): boolean {
         return (
             this.borrowed ||
@@ -41,7 +43,7 @@ export class Type implements ImplicitlyCopyable {
         );
     }
     storage(): boolean {
-        if (this.address || this.borrowed || !this.listForm.isEmpty) {
+        if (this.address || this.borrowed || !this.listForm.isEmpty()) {
             return false;
         }
         return this.retained || this.indirect || this.block;
@@ -74,6 +76,7 @@ export class Type implements ImplicitlyCopyable {
         this.policy = null;
         this.retained = false;
         this.moveOnly = false;
+        this.interior = false;
         this.stackOnly = false;
         this.scalar = false;
         this.union = false;

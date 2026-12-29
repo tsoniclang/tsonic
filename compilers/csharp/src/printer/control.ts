@@ -44,7 +44,7 @@ function mapped(item: Statement): boolean {
             return false;
         }
         if (is<Reference>(value)) {
-            return value.fields.count !== 0 || value.materialize !== null || value.arm !== null;
+            return value.fields.len() !== 0 || value.materialize !== null || value.arm !== null;
         }
         return true;
     }
@@ -78,18 +78,18 @@ class Mapping {
         const site = this.site;
         if (site !== null && mapped(item)) {
             if (site.hidden) {
-                if (!site.path.isEmpty) {
-                    lines.add(`// source ${site.line} ${quoted(site.path)}`);
+                if (!site.path.isEmpty()) {
+                    lines.push(`// source ${site.line} ${quoted(site.path)}`);
                 }
                 if (this.next !== 0 || this.path !== "") {
-                    lines.add("#line hidden");
+                    lines.push("#line hidden");
                 }
                 this.path = "";
             } else if (site.path !== this.path) {
-                lines.add(`#line ${site.line} "${site.path}"`);
+                lines.push(`#line ${site.line} "${site.path}"`);
                 this.path = site.path;
             } else if (site.line !== this.next) {
-                lines.add(`#line ${site.line}`);
+                lines.push(`#line ${site.line}`);
             }
             this.next = site.hidden ? 0 : site.line;
         }
@@ -106,11 +106,11 @@ export function control(symbols: Symbols, lines: mut<string[]>, row: Routine, in
     for (const index of row.blocks[0].nodes) {
         if (steps) {
             map.next = 0;
-            lines.add(`            case ${number}U:`);
+            lines.push(`            case ${number}U:`);
         }
         node(cx, lines, map, index, indent);
         if (steps) {
-            lines.add("                break;");
+            lines.push("                break;");
         }
         number += 1;
     }
@@ -133,7 +133,7 @@ function node(cx: Context, lines: mut<string[]>, map: mut<Mapping>, index: uint3
         map.site = item;
         return;
     }
-    if (is<Storage>(item) && item.slots.count === 0) {
+    if (is<Storage>(item) && item.slots.len() === 0) {
         block(cx, lines, map, item.body, at);
         return;
     }
@@ -155,7 +155,7 @@ function node(cx: Context, lines: mut<string[]>, map: mut<Mapping>, index: uint3
         cases(cx, lines, map, item, at);
         return;
     }
-    if (is<Wait>(item) && row.omitted.has(item.task)) {
+    if (is<Wait>(item) && row.omitted.contains(item.task)) {
         return;
     }
     const wait = row.readyPairs.get(index);
@@ -167,7 +167,7 @@ function node(cx: Context, lines: mut<string[]>, map: mut<Mapping>, index: uint3
         map.write(lines, item);
         const target = end.result;
         const left = target === null ? "" : `${cx.symbols.slots[target]} = `;
-        lines.add(at + left + invocation(cx.symbols, item.value, "Ready") + ";");
+        lines.push(at + left + invocation(cx.symbols, item.value, "Ready") + ";");
         return;
     }
     if (
@@ -175,34 +175,34 @@ function node(cx: Context, lines: mut<string[]>, map: mut<Mapping>, index: uint3
         !item.returning &&
         item.target !== null &&
         !item.target.constant &&
-        row.omitted.has(item.target.slot)
+        row.omitted.contains(item.target.slot)
     ) {
         return;
     }
     // A local handler stops CLR filter search until the replacing finally has run.
     const isolate = is<Try>(item) && item.handler === null && row.blocks[item.other].replacesFailure;
     if (isolate) {
-        lines.add(at + "try {");
+        lines.push(at + "try {");
     }
     const code = statement(cx.symbols, row, item, map.callback);
-    if (!code.isEmpty) {
+    if (!code.isEmpty()) {
         map.write(lines, item);
-        lines.add(at + code);
+        lines.push(at + code);
     }
     if (is<If>(item)) {
         block(cx, lines, map, item.yes, at + "    ");
         if (item.no !== null) {
-            lines.add(at + "} else {");
+            lines.push(at + "} else {");
             block(cx, lines, map, item.no, at + "    ");
         }
-        lines.add(at + "}");
+        lines.push(at + "}");
     } else if (is<Try | Storage | Guard>(item)) {
         region(cx, lines, map, item, at);
     } else if (is<Wait | Park | RequestItem | Round>(item)) {
         suspension(cx, lines, map, item, at);
     }
     if (isolate) {
-        lines.add(at + "} catch { throw; }");
+        lines.push(at + "} catch { throw; }");
     }
 }
 
@@ -214,20 +214,20 @@ function region(cx: Context, lines: mut<string[]>, map: mut<Mapping>, item: Try 
         for (const slot of item.slots) {
             end += ` ${cx.symbols.slots[slot]}.End();`;
         }
-        lines.add(at + end + " }");
+        lines.push(at + end + " }");
         return;
     }
     if (is<Guard>(item)) {
         const id = item.id;
-        const finish = cx.row.finishes.has(id) ? ` finish${id}: ;` : "";
+        const finish = cx.row.finishes.contains(id) ? ` finish${id}: ;` : "";
         const fault = cx.symbols.support("Fault");
         const caught = cx.waits
             ? `global::System.Exception e${id}) when (e${id} is ${fault} or ${cx.symbols.support("Closed")}`
             : `${fault} e${id}`;
-        lines.add(at + `} catch (${caught}) { pending${id} = e${id}; }` + finish);
+        lines.push(at + `} catch (${caught}) { pending${id} = e${id}; }` + finish);
         block(cx, lines, map, item.finalizer, at);
         if (!cx.row.blocks[item.finalizer].terminal) {
-            lines.add(at + `if (pending${id} != null) throw pending${id};`);
+            lines.push(at + `if (pending${id} != null) throw pending${id};`);
         }
         return;
     }
@@ -235,18 +235,18 @@ function region(cx: Context, lines: mut<string[]>, map: mut<Mapping>, item: Try 
     const id = item.operation;
     if (slot !== null) {
         const filter = cx.waits ? ` when (closing${slot} == Interrupted)` : "";
-        lines.add(
+        lines.push(
             at +
                 `} catch (${cx.symbols.support("Fault")} caught${slot})${filter} { ${cx.symbols.slots[slot]} = ${cx.symbols.support("ErrorValue")}.Hold(caught${slot});`,
         );
     } else if (id !== null) {
         const failed = cx.waits ? `!done${id} && interrupted${id} == Interrupted` : `!done${id}`;
-        lines.add(at + `done${id} = true; } finally { if (${failed}) {`);
+        lines.push(at + `done${id} = true; } finally { if (${failed}) {`);
     } else {
-        lines.add(at + "} finally {");
+        lines.push(at + "} finally {");
     }
     block(cx, lines, map, item.other, inner);
-    lines.add(at + (id !== null ? "} }" : "}"));
+    lines.push(at + (id !== null ? "} }" : "}"));
 }
 
 function suspension(
@@ -260,7 +260,7 @@ function suspension(
         map.callback = item.walk;
         block(cx, lines, map, item.body, item.walk ? at + "    " : at);
         if (item.walk) {
-            lines.add(at + "return true; }");
+            lines.push(at + "return true; }");
         }
         map.callback = false;
         return;
@@ -273,13 +273,13 @@ function suspension(
         return;
     }
     if (!is<Park>(item)) {
-        lines.add(at + leaveWait);
+        lines.push(at + leaveWait);
     }
     block(cx, lines, map, closed, at + "    ");
     if (is<Park>(item) && cx.row.iterator) {
-        lines.add(at + (item.item === null ? "yield break; }" : "} }"));
+        lines.push(at + (item.item === null ? "yield break; }" : "} }"));
     } else {
-        lines.add(at + "} } }");
+        lines.push(at + "} } }");
     }
 }
 
@@ -291,14 +291,14 @@ function loop(cx: Context, lines: mut<string[]>, map: mut<Mapping>, item: Loop, 
     const condition: borrow<Expression | null> = item.test;
     const test = condition === null ? "true" : expression(cx.symbols, condition, "");
     if (cx.waits) {
-        lines.add(at + `bool closingLoop${mark} = Interrupted;`);
+        lines.push(at + `bool closingLoop${mark} = Interrupted;`);
     }
-    if (labels.has(label + "test")) {
-        lines.add(at + label + "test: ;");
+    if (labels.contains(label + "test")) {
+        lines.push(at + label + "test: ;");
     }
     const inner = at + "    ";
     const counter = item.counter;
-    if (cx.waits || labels.has(label + "test")) {
+    if (cx.waits || labels.contains(label + "test")) {
         map.next = 0;
     }
     if (!item.after) {
@@ -307,28 +307,28 @@ function loop(cx: Context, lines: mut<string[]>, map: mut<Mapping>, item: Loop, 
     if (counter !== null) {
         const slot = counter.source;
         const limit = extent(cx.symbols, slot);
-        lines.add(at + `for (uint scan${slot} = 0, extent${slot} = ${limit}; scan${slot} < extent${slot};) {`);
-        lines.add(inner + `${cx.symbols.slots[counter.result]} = scan${slot}++;`);
+        lines.push(at + `for (uint scan${slot} = 0, extent${slot} = ${limit}; scan${slot} < extent${slot};) {`);
+        lines.push(inner + `${cx.symbols.slots[counter.result]} = scan${slot}++;`);
     } else {
-        lines.add(at + (item.after ? "do {" : `while (${test}) {`));
+        lines.push(at + (item.after ? "do {" : `while (${test}) {`));
     }
     block(cx, lines, map, item.body, inner);
-    if (labels.has(label + "step")) {
-        lines.add(inner + label + "step: ;");
+    if (labels.contains(label + "step")) {
+        lines.push(inner + label + "step: ;");
     }
     if (cx.waits) {
-        lines.add(inner + restore);
+        lines.push(inner + restore);
     }
     block(cx, lines, map, item.step, inner);
     if (item.after) {
         map.write(lines, item);
     }
-    lines.add(at + (item.after ? `} while (${test});` : "}"));
-    if (labels.has(label + "done")) {
-        lines.add(at + label + "done: ;");
+    lines.push(at + (item.after ? `} while (${test});` : "}"));
+    if (labels.contains(label + "done")) {
+        lines.push(at + label + "done: ;");
     }
     if (cx.waits) {
-        lines.add(at + restore);
+        lines.push(at + restore);
     }
     map.next = 0;
 }
@@ -336,27 +336,27 @@ function loop(cx: Context, lines: mut<string[]>, map: mut<Mapping>, item: Loop, 
 function cases(cx: Context, lines: mut<string[]>, map: mut<Mapping>, item: Switch, at: string): void {
     const subject = operand(cx.symbols, item.subject) + (item.tag ? ".Tag" : "");
     map.write(lines, item);
-    lines.add(at + `switch (${subject}) {`);
+    lines.push(at + `switch (${subject}) {`);
     for (const arm of item.arms) {
         const key = operand(cx.symbols, arm.key);
         // CLR integer structs do not have C# constant patterns.
         const pattern = arm.key.type.wideInteger()
             ? `var ${cx.symbols.patternLocal} when ${cx.symbols.patternLocal} == ${key}`
             : key;
-        lines.add(at + `    case ${pattern}: {`);
+        lines.push(at + `    case ${pattern}: {`);
         block(cx, lines, map, arm.body, at + "        ");
         if (!cx.row.blocks[arm.body].terminal) {
-            lines.add(at + "        break;");
+            lines.push(at + "        break;");
         }
-        lines.add(at + "    }");
+        lines.push(at + "    }");
     }
     if (cx.row.blocks[item.otherwise].work) {
-        lines.add(at + "    default: {");
+        lines.push(at + "    default: {");
         block(cx, lines, map, item.otherwise, at + "        ");
         if (!cx.row.blocks[item.otherwise].terminal) {
-            lines.add(at + "        break;");
+            lines.push(at + "        break;");
         }
-        lines.add(at + "    }");
+        lines.push(at + "    }");
     }
-    lines.add(at + "}");
+    lines.push(at + "}");
 }

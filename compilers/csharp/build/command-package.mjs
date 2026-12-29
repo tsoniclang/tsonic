@@ -3,6 +3,7 @@ import { readdir, readFile, realpath } from "node:fs/promises";
 import { join, posix, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+export const compilerImports = ["lang:defaults", "lang:classes", "lang:capabilities", "common:prelude"];
 export const root = fileURLToPath(new URL("..", import.meta.url));
 export function dependency(name, folder) {
     const siblings = process.env.TSONIC_WORKSPACE;

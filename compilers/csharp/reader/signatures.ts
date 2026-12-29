@@ -13,15 +13,15 @@ import { callback, delegate } from "./callbacks";
 
 // Pointer syntax is admitted only from the inspector's separate compilation.
 function pointerForm(type: Type): Form {
-    if (type.reference || type.args.count !== 1) {
+    if (type.reference || type.args.len() !== 1) {
         throw new Error("Expected a single scalar pointer");
     }
     const part: borrow<Type> = type.args[0];
     const name = scalar(part.name);
     if (
         part.reference ||
-        part.args.count !== 0 ||
-        name.isEmpty ||
+        part.args.len() !== 0 ||
+        name.isEmpty() ||
         name === "string" ||
         name === "void" ||
         part.name === "System.Char" ||
@@ -72,7 +72,7 @@ export function optional(source: Assembly, method: uint32, count: uint32): uint3
 }
 
 function vector(type: Type, text: string): string | null {
-    if (type.reference || type.name !== "Array" || type.args.count !== 1 || text.endsWith(" | null")) {
+    if (type.reference || type.name !== "Array" || type.args.len() !== 1 || text.endsWith(" | null")) {
         return null;
     }
     const part = type.args[0].name;
@@ -80,7 +80,7 @@ function vector(type: Type, text: string): string | null {
         return null;
     }
     const name = scalar(part);
-    if (name.isEmpty || name === "string" || name === "void") {
+    if (name.isEmpty() || name === "string" || name === "void") {
         return null;
     }
     return name;
@@ -120,33 +120,33 @@ export class Parameters {
         ) {
             return false;
         }
-        const slot = this.text.count;
+        const slot = this.text.len();
         const label = `arg${slot}`;
         let text = "";
-        if (type.name === "Tsonic.Native.BoundedJob" && type.args.count === 0) {
+        if (type.name === "Tsonic.Native.BoundedJob" && type.args.len() === 0) {
             text = "owned<() => void>";
-            item.facts.add(new Fact("input", slot, "region", "receiver", ""));
-            item.link.conversions.add("Receiver");
-            this.labels.add("");
-        } else if (type.name === "Tsonic.Native.ScopeBody\u00601" && type.args.count === 1) {
+            item.facts.push(new Fact("input", slot, "region", "receiver", ""));
+            item.link.conversions.push("Receiver");
+            this.labels.push("");
+        } else if (type.name === "Tsonic.Native.ScopeBody\u00601" && type.args.len() === 1) {
             const token: borrow<Type> = type.args[0];
             if (
                 (token.definition & 3) !== 0 ||
-                token.args.count !== 0 ||
+                token.args.len() !== 0 ||
                 !providerOwner(scope.source.doc, token.definition >> 2)
             ) {
                 throw new Error("Expected a local scope owner");
             }
             references(item.link, token, scope.names);
             text = "(s: " + scope.names.name(token.name) + ") => void";
-            item.facts.add(new Fact("input", slot, "region", "fresh", ""));
-            item.link.conversions.add("Fresh");
-            this.labels.add("");
+            item.facts.push(new Fact("input", slot, "region", "fresh", ""));
+            item.link.conversions.push("Fresh");
+            this.labels.push("");
         } else {
             return false;
         }
-        this.text.add(label + ": " + text);
-        this.forms.add(text);
+        this.text.push(label + ": " + text);
+        this.forms.push(text);
         return true;
     }
 
@@ -162,14 +162,14 @@ export class Parameters {
             return;
         }
         if (callback(type)) {
-            const position = this.text.count;
+            const position = this.text.len();
             const signature = delegate(type, flagsOfType, item, position, scope.names, source.project);
             for (const arg of type.args) {
                 references(item.link, arg, scope.names);
             }
-            this.labels.add("");
-            this.text.add(`arg${position}: ${signature}`);
-            this.forms.add(signature);
+            this.labels.push("");
+            this.text.push(`arg${position}: ${signature}`);
+            this.forms.push(signature);
             return;
         }
         references(item.link, type, scope.names);
@@ -178,16 +178,16 @@ export class Parameters {
                 ? pointerForm(type)
                 : annotated(type, output, flagsOfType, false, scope.names);
         if (output) {
-            if (name.isEmpty || name === "returned") {
+            if (name.isEmpty() || name === "returned") {
                 throw new Error("Ambiguous out name");
             }
             this.variableOut = type.parameter;
-            this.outputs.add(name + ": " + form.text);
-            item.link.outputs.add(name);
-            item.link.conversions.add("out:" + form.conversion);
+            this.outputs.push(name + ": " + form.text);
+            item.link.outputs.push(name);
+            item.link.conversions.push("out:" + form.conversion);
             return;
         }
-        const slot = this.text.count;
+        const slot = this.text.len();
         const write = type.reference && (flags & 1) === 0;
         const mode = write ? "ref:" : type.reference ? "in:" : "";
         const part = vector(type, form.text);
@@ -196,7 +196,7 @@ export class Parameters {
         }
         const handle = this.objectInput && !type.reference && type.name === "System.Object";
         if (handle) {
-            item.link.references.add(type.name);
+            item.link.references.push(type.name);
         }
         const text = handle
             ? scope.names.name(type.name)
@@ -206,13 +206,13 @@ export class Parameters {
                 ? "mut<" + form.text + ">"
                 : form.text;
         const label = `arg${slot}`;
-        this.text.add(label + ": " + text);
-        this.forms.add(text);
-        item.link.conversions.add(handle ? "handle" : mode + form.conversion);
-        this.labels.add(text.startsWith("owned<") ? "" : label);
+        this.text.push(label + ": " + text);
+        this.forms.push(text);
+        item.link.conversions.push(handle ? "handle" : mode + form.conversion);
+        this.labels.push(text.startsWith("owned<") ? "" : label);
         if (write || text.startsWith("mut<")) {
             const effect = form.conversion === "span" ? "contents" : "replace";
-            item.facts.add(new Fact("input", slot, "writes", effect, effect));
+            item.facts.push(new Fact("input", slot, "writes", effect, effect));
         }
     }
 
@@ -221,17 +221,17 @@ export class Parameters {
         if (count === null) {
             return;
         }
-        const element = project(sig.inputs[sig.inputs.count - 1].args[0], false, 3, names);
+        const element = project(sig.inputs[sig.inputs.len() - 1].args[0], false, 3, names);
         const list = count === 9;
         const total: uint32 = list ? 1 : count;
         const type = list ? element.text + "[]" : element.text;
         for (let i: uint32 = 0; i < total; i += 1) {
-            const label = `arg${this.text.count}`;
-            this.labels.add(label);
-            this.text.add(`${label}: ${type}`);
-            this.forms.add(type);
+            const label = `arg${this.text.len()}`;
+            this.labels.push(label);
+            this.text.push(`${label}: ${type}`);
+            this.forms.push(type);
         }
-        item.link.conversions.add(list ? "params:list" : `params:${count}`);
+        item.link.conversions.push(list ? "params:list" : `params:${count}`);
         item.id += `:params:${count}`;
         item.link.defaults = 0;
         item.rank = 4;
@@ -241,27 +241,27 @@ export class Parameters {
     // after out slots, omitted arguments and params expansion have been resolved.
     result(item: mut<Item>, type: Type, text: string): string {
         const variable =
-            this.outputs.count === 0
+            this.outputs.len() === 0
                 ? type.parameter
-                : this.outputs.count === 1 && type.name === "System.Void" && this.variableOut;
+                : this.outputs.len() === 1 && type.name === "System.Void" && this.variableOut;
         const escape = variable ? "result" : "no";
         let names: string[] = [];
         if (item.link.instance) {
             if (variable) {
-                names.add("this");
+                names.push("this");
             }
-            item.facts.add(new Fact("receiver", 0, "escapes", escape, ""));
+            item.facts.push(new Fact("receiver", 0, "escapes", escape, ""));
         }
-        for (let i: uint32 = 0; i < this.labels.count; i += 1) {
-            if (this.labels[i].isEmpty) {
+        for (let i: uint32 = 0; i < this.labels.len(); i += 1) {
+            if (this.labels[i].isEmpty()) {
                 continue;
             }
             if (variable) {
-                names.add(this.labels[i]);
+                names.push(this.labels[i]);
             }
-            item.facts.add(new Fact("input", i, "escapes", escape, ""));
+            item.facts.push(new Fact("input", i, "escapes", escape, ""));
         }
-        return variable && names.count > 1 ? "origins<" + text + ", " + names.join(" | ") + ">" : text;
+        return variable && names.len() > 1 ? "origins<" + text + ", " + names.join(" | ") + ">" : text;
     }
 }
 
@@ -271,14 +271,14 @@ function propertyName(item: mut<Item>, source: Assembly, method: uint32, name: s
         const prefixOfMember = name.startsWith("get_") ? "get_" : "set_";
         const segments = name.split(prefixOfMember);
         item.name = segments[1];
-        for (let k: uint32 = 2; k < segments.count; k += 1) {
+        for (let k: uint32 = 2; k < segments.len(); k += 1) {
             item.name += prefixOfMember + segments[k];
         }
         const read = name.startsWith("get_");
         if (
             item.name === "Item" &&
             item.link.instance &&
-            item.link.conversions.count > (read ? uint32(0) : uint32(1))
+            item.link.conversions.len() > (read ? uint32(0) : uint32(1))
         ) {
             item.name = read ? "get" : "set";
             item.link.access = read ? "index:get" : "index:set";
@@ -286,7 +286,7 @@ function propertyName(item: mut<Item>, source: Assembly, method: uint32, name: s
     }
 }
 
-function requireStaticUse(source: Assembly, method: uint32, name: string): void {
+export function requireStaticUse(source: Assembly, method: uint32, name: string): void {
     if ((source.doc.get(6, method, 2) & 2048) !== 0 && name.startsWith("op_")) {
         throw new Error("CLR operator " + name + " cannot be called as a C# method");
     }
@@ -321,9 +321,9 @@ function resultForm(scope: Scope, type: Type, flags: mut<Nulls>): Form {
         if (!arg.parameter) {
             throw new Error("Expected a provider payload parameter");
         }
-        args.add(arg.name);
+        args.push(arg.name);
     }
-    const suffix = args.count === 0 ? "" : "<" + args.join(", ") + ">";
+    const suffix = args.len() === 0 ? "" : "<" + args.join(", ") + ">";
     return new Form(scope.names.name(type.name) + suffix, "owner", false);
 }
 
@@ -336,7 +336,6 @@ export function methodItem(
 ): Item {
     const source: borrow<Assembly> = scope.source;
     const name = source.doc.text(6, method, 3);
-    requireStaticUse(source, method, name);
     let item = new Item(new Link(source.id, owner, name, method));
     item.owner = source.id + "::" + owner;
     item.link.instance = (sig.convention & 32) !== 0 && name !== ".ctor";
@@ -344,12 +343,8 @@ export function methodItem(
     item.link.defaults = defaults;
     item.rank = defaults === 0 ? 0 : 2;
     const generic = genericParameters(source, method, sig.generic);
-    let native: string[] = [];
-    for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
-        native.add(sig.inputs[i].native());
-        if (i < sig.inputs.count - defaults) {
-            params.add(item, scope, sig.inputs[i], i);
-        }
+    for (let i: uint32 = 0; i < sig.inputs.len() - defaults; i += 1) {
+        params.add(item, scope, sig.inputs[i], i);
     }
     const row = parameter(source.doc, method, 0);
     if (callback(sig.result)) {
@@ -360,10 +355,10 @@ export function methodItem(
     const result = resultForm(scope, sig.result, flags);
     if (result.conversion === "owner" || generic.contains(" extends Plain")) {
         for (let i: uint32 = 0; i < sig.generic; i += 1) {
-            item.facts.add(new Fact("type", i, "takes", "any", ""));
+            item.facts.push(new Fact("type", i, "takes", "any", ""));
         }
     }
-    item.link.signature = `${sig.convention}/${sig.generic}(${native.join(",")}):${sig.result.native()}`;
+    item.link.signature = sig.native();
     item.id += `:${item.link.signature}:${defaults}`;
     if (params.objectInput) {
         item.id += ":object-handle";
@@ -377,19 +372,19 @@ export function methodItem(
     }
     params.expand(item, sig, scope.names);
     item.link.result = result.conversion;
-    if (generic === "<M0 extends Plain>" && sig.inputs.count === 0 && result.conversion === "direct") {
+    if (generic === "<M0 extends Plain>" && sig.inputs.len() === 0 && result.conversion === "direct") {
         item.link.result = "LayoutQuery";
     }
     item.link.waits = result.conversion.startsWith("await(");
     let text = result.text;
-    if (params.outputs.count > 0) {
+    if (params.outputs.len() > 0) {
         item.rank += 1;
     }
-    if (params.outputs.count === 1 && text === "void") {
+    if (params.outputs.len() === 1 && text === "void") {
         text = params.outputs[0].split(": ")[1];
-    } else if (params.outputs.count > 0) {
+    } else if (params.outputs.len() > 0) {
         if (text !== "void") {
-            params.outputs.add("returned: " + text);
+            params.outputs.push("returned: " + text);
         }
         text = "{ " + params.outputs.join("; ") + " }";
     }
@@ -400,7 +395,7 @@ export function methodItem(
     if (
         name === "GetEnumerator" &&
         !cursor &&
-        sig.inputs.count === 0 &&
+        sig.inputs.len() === 0 &&
         sig.result.definition !== 0 &&
         (sig.result.definition & 3) === 0
     ) {
@@ -412,10 +407,10 @@ export function methodItem(
     text = params.result(item, sig.result, text);
     const prefix = item.link.instance ? "" : "static ";
     propertyName(item, source, method, name);
-    const receiver = receiverOf(item, scope, params.text.count === 0);
+    const receiver = receiverOf(item, scope, params.text.len() === 0);
     const args = generic + "(" + receiver + params.text.join(", ") + ")";
     for (const form of params.forms) {
-        item.forms.add(form);
+        item.forms.push(form);
     }
     item.key = prefix + item.name + generic + "(" + params.forms.join(",") + ")";
     item.text = name === ".ctor" ? "constructor" + args + ";" : prefix + item.name + args + ": " + text + ";";
@@ -442,17 +437,17 @@ function receiverOf(item: mut<Item>, scope: Scope, empty: boolean): string {
     ) {
         let types: string[] = [];
         const parts = owner.split("\u0060");
-        const count: uint32 = parts.count > 1 ? (uint32.parse(parts[1]) ?? 0) : 0;
+        const count: uint32 = parts.len() > 1 ? (parseUint32(parts[1]) ?? 0) : 0;
         if (count > 256) {
             throw new Error("Invalid receiver arity");
         }
         for (let i: uint32 = 0; i < count; i += 1) {
-            types.add(`T${i}`);
+            types.push(`T${i}`);
         }
         const suffix = count === 0 ? "" : "<" + types.join(", ") + ">";
         receiver = "this: mut<" + scope.names.name(owner) + suffix + ">" + (empty ? "" : ", ");
         item.link.exclusive = true;
-        item.facts.add(new Fact("receiver", 0, "writes", "replace", "replace"));
+        item.facts.push(new Fact("receiver", 0, "writes", "replace", "replace"));
     }
     return receiver;
 }
@@ -485,16 +480,16 @@ function genericParameters(source: Assembly, method: uint32, count: uint32): str
         if (constraints !== expected) {
             throw new Error("Generic constraint requires a closed proof");
         }
-        names.add(`M${doc.get(42, row, 0)}` + (plain ? " extends Plain" : ""));
+        names.push(`M${doc.get(42, row, 0)}` + (plain ? " extends Plain" : ""));
     }
-    if (names.count !== count) {
+    if (names.len() !== count) {
         throw new Error("Invalid generic arity");
     }
     return "<" + names.join(", ") + ">";
 }
 
 export function variadic(source: Assembly, method: uint32, sig: Signature): boolean {
-    const n = sig.inputs.count;
+    const n = sig.inputs.len();
     if (n === 0 || sig.inputs[n - 1].name !== "Array") {
         return false;
     }
@@ -508,15 +503,15 @@ function references(link: mut<Link>, type: Type, names: Spellings): void {
     }
     const name = type.name;
     if (name === "Array") {
-        link.references.add("Array");
+        link.references.push("Array");
         return;
     }
-    if (type.definition === 0 || !scalar(name).isEmpty || name.startsWith("System.ValueTuple\u0060")) {
+    if (type.definition === 0 || !scalar(name).isEmpty() || name.startsWith("System.ValueTuple\u0060")) {
         return;
     }
     const form = project(type, false, 1, names);
     if (form.conversion === "value" || form.conversion === "handle") {
-        link.references.add(name);
+        link.references.push(name);
     }
 }
 

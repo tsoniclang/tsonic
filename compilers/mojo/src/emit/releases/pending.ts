@@ -2,7 +2,7 @@
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Cleanup } from "@core/storage/layout";
-import { Error, is, type mut, type uint32 } from "@platform/core";
+import { Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { fieldAt, fieldName, fieldRun } from "../../layout/class.js";
 import { armTag, tagged } from "../../layout/union.js";
@@ -34,19 +34,19 @@ import {
     typeValue,
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { loopParameter, typeOf1, valueType } from "../types/typing.js";
+import { loopParameter, valueType } from "../types/typing.js";
 import { takeName } from "../values/fields.js";
 import { hooked, stepRelease } from "./ending.js";
 import { add, call } from "./stepped.js";
 
 function optional(link: mut<Link>, type: TypeId): Id<Type> {
     const owner = valueType(link, type);
-    return typeOf1(link, intrinsicOptional, owner);
+    return link.typeOf1(intrinsicOptional, owner);
 }
 
 function stackType(link: mut<Link>, type: TypeId): Id<Type> {
     const item = optional(link, type);
-    return typeOf1(link, intrinsicList, item);
+    return link.typeOf1(intrinsicList, item);
 }
 
 function write(link: mut<Link>, name: string, inputs: IdList<Parameter>, statements: IdList<Statement>): void {
@@ -75,23 +75,34 @@ function stackOf(types: IdList<TypeRow>, type: TypeId): uint32 {
     throw new Error("An owner outside its recursive group");
 }
 
+// Each order entry identifies one typed value stack in this recursive group.
+class Pending {
+    readonly types: IdList<TypeRow>;
+    readonly stacks: IdList<Expression>;
+    readonly order: ExpressionId;
+
+    constructor(types: owned<IdList<TypeRow>>, stacks: owned<IdList<Expression>>, order: ExpressionId) {
+        this.types = move(types);
+        this.stacks = move(stacks);
+        this.order = order;
+    }
+}
+
 function push(
     link: mut<Link>,
     body: mut<IdList<Statement>>,
-    types: IdList<TypeRow>,
-    stacks: IdList<Expression>,
-    order: ExpressionId,
+    pending: Pending,
     type: TypeId,
     value: ExpressionId,
 ): void {
-    const index = stackOf(types, type);
+    const index = stackOf(pending.types, type);
     const form = optional(link, type);
     const make = typeValue(link.tree, form);
     const some = invoke1(link.tree, make, value);
-    const put = method1(link.tree, stacks.at(index), "append", some);
+    const put = method1(link.tree, pending.stacks.at(index), "append", some);
     call(link, body, put);
     const number = integer(link.tree, index);
-    const schedule = method1(link.tree, order, "append", number);
+    const schedule = method1(link.tree, pending.order, "append", number);
     call(link, body, schedule);
 }
 
@@ -103,17 +114,18 @@ function changing(link: mut<Link>, inputs: mut<IdList<Parameter>>, name: string,
 
 // Only a consuming method can dismantle a non-deinitable native struct field by field.
 export function pendingFields(link: mut<Link>, type: TypeId): Method {
-    const types = link.names.structs.pending.members(type);
+    let types = link.names.structs.pending.members(type);
     const value = link.tree.expressions.add(receiver);
     let inputs = new IdList<Parameter>();
     const number = link.plain(intrinsicUInt32);
-    const form = typeOf1(link, intrinsicList, number);
+    const form = link.typeOf1(intrinsicList, number);
     const order = changing(link, inputs, "order", form);
     let stacks = new IdList<Expression>();
     for (let i: uint32 = 0; i < types.count(); i += 1) {
         const stack = stackType(link, types.at(i));
         stacks.append(changing(link, inputs, concat("pending_", decimal(i)), stack));
     }
+    const pending = new Pending(move(types), move(stacks), order);
     const loop = link.layout.releaseLooped(type) ? loopParameter(link, inputs) : null;
     let body = new IdList<Statement>();
     const cleanup = link.program.cleanup(type);
@@ -131,7 +143,7 @@ export function pendingFields(link: mut<Link>, type: TypeId): Method {
         const name = fieldName(link.program, type, field.name);
         const part = member(link.tree, value, name);
         const moved = take(link.tree, part);
-        push(link, body, types, stacks, order, field.type, moved);
+        push(link, body, pending, field.type, moved);
     }
     const parameters = link.tree.parameters.run(inputs);
     const block = link.tree.block(body);
@@ -142,9 +154,7 @@ export function pendingFields(link: mut<Link>, type: TypeId): Method {
 function pendingArm(
     link: mut<Link>,
     body: mut<IdList<Statement>>,
-    types: IdList<TypeRow>,
-    stacks: IdList<Expression>,
-    order: ExpressionId,
+    pending: Pending,
     type: TypeId,
     value: ExpressionId,
 ): void {
@@ -163,7 +173,7 @@ function pendingArm(
         const item = method0(link.tree, owner, takeName(arm));
         let branch = new IdList<Statement>();
         if (link.layout.releasing.requiresPlan(arm)) {
-            push(link, branch, types, stacks, order, arm, item);
+            push(link, branch, pending, arm, item);
         } else {
             add(link, branch, new Evaluate(item, false));
         }
@@ -176,34 +186,27 @@ function pendingArm(
     add(link, body, dispatch);
 }
 
-function consume(
-    link: mut<Link>,
-    types: IdList<TypeRow>,
-    stacks: IdList<Expression>,
-    order: ExpressionId,
-    loop: ExpressionId | null,
-    body: mut<IdList<Statement>>,
-): void {
+function consume(link: mut<Link>, pending: Pending, loop: ExpressionId | null, body: mut<IdList<Statement>>): void {
     const head = link.tree.bindings.add(new Binding("kind"));
-    const pop = method0(link.tree, order, "pop");
+    const pop = method0(link.tree, pending.order, "pop");
     add(link, body, new Inferred(head, pop, false));
     const kind = reference(link.tree, head);
-    for (let i: uint32 = 0; i < types.count(); i += 1) {
-        const type = types.at(i);
+    for (let i: uint32 = 0; i < pending.types.count(); i += 1) {
+        const type = pending.types.at(i);
         let one = new IdList<Statement>();
-        const stack = stacks.at(i);
+        const stack = pending.stacks.at(i);
         const item = method0(link.tree, stack, "pop");
         const owner = runtimeCall(link, runtimeTakeOption, item);
         const binding = link.tree.bindings.add(new Binding("current"));
         add(link, one, new Inferred(binding, owner, false));
         const value = reference(link.tree, binding);
         if (tagged(link.program, type)) {
-            pendingArm(link, one, types, stacks, order, type, value);
+            pendingArm(link, one, pending, type, value);
         } else {
             let inputs = new IdList<Expression>();
-            inputs.append(order);
-            for (let j: uint32 = 0; j < stacks.count(); j += 1) {
-                inputs.append(stacks.at(j));
+            inputs.append(pending.order);
+            for (let j: uint32 = 0; j < pending.stacks.count(); j += 1) {
+                inputs.append(pending.stacks.at(j));
             }
             if (loop !== null) {
                 inputs.append(loop);
@@ -220,7 +223,7 @@ function consume(
     }
 }
 
-function driver(link: mut<Link>, types: IdList<TypeRow>, name: string, looped: boolean): void {
+function driver(link: mut<Link>, types: owned<IdList<TypeRow>>, name: string, looped: boolean): void {
     let inputs = new IdList<Parameter>();
     const root = link.tree.bindings.add(new Binding("root"));
     const number = link.plain(intrinsicUInt32);
@@ -235,7 +238,7 @@ function driver(link: mut<Link>, types: IdList<TypeRow>, name: string, looped: b
     const loop = looped ? loopParameter(link, inputs) : null;
     let body = new IdList<Statement>();
     const codes = link.tree.bindings.add(new Binding("order"));
-    const form = typeOf1(link, intrinsicList, number);
+    const form = link.typeOf1(intrinsicList, number);
     const make = typeValue(link.tree, form);
     const first = reference(link.tree, root);
     const initial = invoke0(link.tree, make);
@@ -244,28 +247,26 @@ function driver(link: mut<Link>, types: IdList<TypeRow>, name: string, looped: b
     const begin = method1(link.tree, order, "append", first);
     call(link, body, begin);
     let actions = new IdList<Statement>();
-    consume(link, types, stacks, order, loop, actions);
+    const pending = new Pending(move(types), move(stacks), order);
+    consume(link, pending, loop, actions);
     const step = link.tree.block(actions);
     const len = link.tree.expressions.add(intrinsicLen);
     const count = invoke1(link.tree, len, order);
     const zero = integer(link.tree, 0);
     const more = binary(link.tree, operatorNotEqual, count, zero);
     add(link, body, new While(more, step));
-    for (let i: uint32 = 0; i < types.count(); i += 1) {
-        const end = consumeEmpty(link, types.at(i), stacks.at(i));
+    for (let i: uint32 = 0; i < pending.types.count(); i += 1) {
+        const end = consumeEmpty(link, pending.types.at(i), pending.stacks.at(i));
         call(link, body, end);
     }
     write(link, name, inputs, body);
 }
 
 export function owningRelease(link: mut<Link>, type: TypeId, number: uint32): void {
-    const types = link.names.structs.pending.members(type);
+    let types = link.names.structs.pending.members(type);
     const root = stackOf(types, type);
     const name = concat("end_group_", decimal(types.at(0).position));
     const looped = link.layout.releaseLooped(type);
-    if (root === 0) {
-        driver(link, types, name, looped);
-    }
     const input = link.tree.bindings.add(new Binding("value"));
     const form = valueType(link, type);
     let inputs = new IdList<Parameter>();
@@ -295,6 +296,9 @@ export function owningRelease(link: mut<Link>, type: TypeId, number: uint32): vo
     }
     if (looped) {
         args.append(loopParameter(link, inputs));
+    }
+    if (root === 0) {
+        driver(link, move(types), name, looped);
     }
     const runner = link.common(name);
     const callee = reference(link.tree, runner);

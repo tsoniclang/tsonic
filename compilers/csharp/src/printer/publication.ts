@@ -41,40 +41,41 @@ class Arguments {
     }
 
     add(this: mut<Arguments>, slot: Transport, waits: boolean, parameter: string): void {
-        const i = this.inputs.count;
+        const i = this.inputs.len();
         const mutable = slot.mode === "ref ";
+        const passed = slot.mode === "in " && slot.type.interior ? "ref " : slot.mode;
         const mode = mutable ? "ref " : "";
-        this.publicInputs.add(`${mode}${slot.native} @${parameter}`);
-        this.forward.add(`${mode}@${parameter}`);
-        this.inputs.add(`${mode}${slot.native} a${i}`);
+        this.publicInputs.push(`${mode}${slot.native} @${parameter}`);
+        this.forward.push(`${mode}@${parameter}`);
+        this.inputs.push(`${mode}${slot.native} a${i}`);
         if (slot.handleId !== null) {
             if (waits && slot.mode !== "") {
                 this.waits = true;
             }
-            this.leases.add(`        using var lease${i} = a${i}.Encoded_Cell.Acquire(${slot.mode !== "in "});`);
+            this.leases.push(`        using var lease${i} = a${i}.Encoded_Cell.Acquire(${slot.mode !== "in "});`);
             const place = slot.kept
                 ? `global::Tsonic.Runtime.Loan.Of(() => ref lease${i}.Value)`
-                : `${slot.mode}lease${i}.Value`;
-            this.args.add(slot.mode === "" ? `lease${i}.Take()` : place);
+                : `${passed}lease${i}.Value`;
+            this.args.push(slot.mode === "" ? `lease${i}.Take()` : place);
             if (mutable && slot.type.indirect) {
-                this.writes.add(`            a${i} = ${slot.native}.Encoded_Receive(lease${i}.Take());`);
+                this.writes.push(`            a${i} = ${slot.native}.Encoded_Receive(lease${i}.Take());`);
             }
             return;
         }
         if (slot.mode === "span") {
-            this.args.add(`a${i}`);
+            this.args.push(`a${i}`);
             return;
         }
         if (slot.mode === "writeSlice" || slot.mode === "readSlice") {
             if (waits) {
                 this.waits = true;
             }
-            this.locals.add(`        ${slot.type.keyword} t${i} = default;`);
-            this.conversions.add(`            t${i} = global::Tsonic.Runtime.${slot.conversion}.Import(a${i});`);
-            this.args.add(`t${i}.Part()`);
-            this.ends.add(`            t${i}.End();`);
+            this.locals.push(`        ${slot.type.keyword} t${i} = default;`);
+            this.conversions.push(`            t${i} = global::Tsonic.Runtime.${slot.conversion}.Import(a${i});`);
+            this.args.push(`t${i}.Part()`);
+            this.ends.push(`            t${i}.End();`);
             if (slot.mode === "writeSlice") {
-                this.writes.add(
+                this.writes.push(
                     `            global::Tsonic.Runtime.${slot.conversion}.Export(t${i}).CopyTo(a${i}, 0);`,
                 );
             }
@@ -82,20 +83,20 @@ class Arguments {
         }
         const width = slot.extent;
         if (!slot.type.block && width !== null) {
-            this.conversions.add(
+            this.conversions.push(
                 `            if (a${i} >= ${width}U) throw new global::System.ArgumentOutOfRangeException("${parameter}");`,
             );
         }
         if (waits && slot.conversion === "LentDelegate") {
             this.waits = true;
         }
-        if (slot.mode === "ref " && slot.native === slot.type.keyword && slot.conversion.isEmpty) {
-            this.args.add(`ref a${i}`);
+        if (slot.mode === "ref " && slot.native === slot.type.keyword && slot.conversion.isEmpty()) {
+            this.args.push(`ref a${i}`);
             return;
         }
         const type = slot.type.keyword;
-        if (!slot.kept && slot.native === type && slot.armIndex === 0 && slot.conversion.isEmpty) {
-            this.args.add(`${slot.mode}a${i}`);
+        if (!slot.kept && slot.native === type && slot.armIndex === 0 && slot.conversion.isEmpty()) {
+            this.args.push(`${passed}a${i}`);
             return;
         }
         if (waits && slot.mode !== "") {
@@ -103,27 +104,27 @@ class Arguments {
         }
         const name = slot.kept ? `t${i}.Value` : `t${i}`;
         if (slot.kept) {
-            this.locals.add(`        var t${i} = new Cell<${type}>(default!);`);
+            this.locals.push(`        var t${i} = new Cell<${type}>(default!);`);
         } else {
-            this.locals.add(`        ${type} t${i} = default!;`);
+            this.locals.push(`        ${type} t${i} = default!;`);
         }
         const source =
             slot.conversion === "LentDelegate" ? `global::Tsonic.Runtime.Binding.Lend(a${i})` : returned(slot, `a${i}`);
-        this.conversions.add(`            ${name} = ${source};`);
+        this.conversions.push(`            ${name} = ${source};`);
         if (slot.type.storage()) {
-            this.ends.add(`            ${name}.End();`);
+            this.ends.push(`            ${name}.End();`);
         }
         if (mutable) {
-            this.writes.add(`            a${i} = ${converted(slot, name)};`);
+            this.writes.push(`            a${i} = ${converted(slot, name)};`);
         }
         if (slot.type.union && slot.mode === "in ") {
-            this.args.add(`global::Tsonic.Runtime.UnionLoan.From(global::Tsonic.Runtime.Loan.Snapshot(${name}))`);
+            this.args.push(`global::Tsonic.Runtime.UnionLoan.From(global::Tsonic.Runtime.Loan.Snapshot(${name}))`);
         } else if (slot.kept) {
-            this.args.add(`global::Tsonic.Runtime.Loan.Of(t${i})`);
+            this.args.push(`global::Tsonic.Runtime.Loan.Of(t${i})`);
         } else if (slot.type.storage() && slot.mode === "" && slot.conversion !== "LentDelegate") {
-            this.args.add(`${name}.Take()`);
+            this.args.push(`${name}.Take()`);
         } else {
-            this.args.add(`${slot.mode}${name}`);
+            this.args.push(`${passed}${name}`);
         }
     }
 }
@@ -139,46 +140,58 @@ class Output {
         this.api = ["using Encoded_Program = global::Tsonic.Generated;", `namespace ${space} {`];
         this.calls = ["namespace Tsonic.Generated {"];
         if (runtime) {
-            this.calls.add("using global::Tsonic.Runtime;");
+            this.calls.push("using global::Tsonic.Runtime;");
         }
-        this.calls.add("internal static class ExportCalls {");
+        this.calls.push("internal static class ExportCalls {");
     }
 }
 
-function method(symbols: Symbols, output: mut<Output>, row: Publication, hosted: boolean, index: uint32): void {
+function method(symbols: Symbols, output: mut<Output>, row: Publication, index: uint32): void {
     let plan = new Arguments();
-    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+    if (!row.executor.isEmpty()) {
+        let name = "__executor";
+        let names = new Set<string>();
+        for (const label of row.parameters) {
+            names.insert(label);
+        }
+        while (names.contains(name)) {
+            name += "_";
+        }
+        plan.publicInputs.push(row.executor + " " + name);
+        plan.forward.push(name);
+        plan.inputs.push(row.executor + " __executor");
+        plan.args.push("__executor");
+    }
+    const offset = plan.publicInputs.len();
+    for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
         plan.add(row.inputs[i], row.waits && !row.inlineTask, row.parameters[i]);
         const marker = output.notices.parameters.get(`${row.id}/${i}`);
         if (marker !== null) {
-            plan.publicInputs[i] = marker + plan.publicInputs[i];
+            plan.publicInputs[offset + i] = marker + plan.publicInputs[offset + i];
         }
     }
     const prefix = plan.waits ? "async " : "";
     const target = `Encoded_Call${index}`;
     const result = signature(row);
-    output.api.add(
+    output.api.push(
         `    public static ${result} @${row.native}(${plan.publicInputs.join(", ")}) => Encoded_Program.ExportCalls.${target}(${plan.forward.join(", ")});`,
     );
-    output.calls.add(`    internal static ${prefix}${result} ${target}(${plan.inputs.join(", ")})`);
-    output.calls.add("    {");
-    if (hosted) {
-        output.calls.add("        global::Tsonic.Runtime.Loop.Current.CheckContext();");
-    }
+    output.calls.push(`    internal static ${prefix}${result} ${target}(${plan.inputs.join(", ")})`);
+    output.calls.push("    {");
     for (const lease of plan.leases) {
-        output.calls.add(lease);
+        output.calls.push(lease);
     }
     for (const local of plan.locals) {
-        output.calls.add(local);
+        output.calls.push(local);
     }
-    if (plan.ends.count !== 0) {
-        output.calls.add("        try {");
+    if (plan.ends.len() !== 0) {
+        output.calls.push("        try {");
     }
     for (const convert of plan.conversions) {
-        output.calls.add(convert);
+        output.calls.push(convert);
     }
-    if (plan.writes.count !== 0) {
-        output.calls.add("            try {");
+    if (plan.writes.len() !== 0) {
+        output.calls.push("            try {");
     }
     const call = `M0.${symbols.method(row.id)}(${plan.args.join(", ")})`;
     const transfer = row.result.handleId !== null;
@@ -190,52 +203,39 @@ function method(symbols: Symbols, output: mut<Output>, row: Publication, hosted:
         const method = empty ? "Publish" : `Publish<${row.result.native}>`;
         const task = `${call}.${method}(static result => ${exported}${transfer ? ", true" : ""})`;
         if (!plan.waits) {
-            output.calls.add(`            return ${task};`);
+            output.calls.push(`            return ${task};`);
         } else {
-            output.calls.add(`            ${empty ? "" : "return "}await ${task}.ConfigureAwait(false);`);
+            output.calls.push(`            ${empty ? "" : "return "}await ${task}.ConfigureAwait(false);`);
         }
     } else if (empty) {
-        output.calls.add(`            ${call};`);
+        output.calls.push(`            ${call};`);
     } else {
-        output.calls.add(`            var result = ${call};`);
+        output.calls.push(`            var result = ${call};`);
         if (!transfer && row.result.type.storage() && !row.readResult) {
-            output.calls.add(`            try { return ${exported}; } finally { result.End(); }`);
+            output.calls.push(`            try { return ${exported}; } finally { result.End(); }`);
         } else {
-            output.calls.add(`            return ${exported};`);
+            output.calls.push(`            return ${exported};`);
         }
     }
-    if (plan.writes.count !== 0) {
-        output.calls.add("            } finally {");
+    if (plan.writes.len() !== 0) {
+        output.calls.push("            } finally {");
         for (const write of plan.writes) {
-            output.calls.add(write);
+            output.calls.push(write);
         }
-        output.calls.add("            }");
+        output.calls.push("            }");
     }
-    if (plan.ends.count !== 0) {
-        output.calls.add("        } finally {");
-        for (let i = plan.ends.count; i !== 0; i -= 1) {
-            output.calls.add(plan.ends[i - 1]);
+    if (plan.ends.len() !== 0) {
+        output.calls.push("        } finally {");
+        for (let i = plan.ends.len(); i !== 0; i -= 1) {
+            output.calls.push(plan.ends[i - 1]);
         }
-        output.calls.add("        }");
+        output.calls.push("        }");
     }
-    output.calls.add("    }");
+    output.calls.push("    }");
 }
 
-export function library(
-    symbols: Symbols,
-    namespaceName: string,
-    rows: Publication[],
-    hosted: Set<uint32>,
-    notices: Notices,
-): string {
+export function library(symbols: Symbols, namespaceName: string, rows: Publication[], notices: Notices): string {
     let output = new Output(namespaceName, symbols.runtime, notices);
-    if (hosted.count !== 0) {
-        output.api.add("public static class Host {");
-        output.api.add(
-            `    public static void Run(global::System.Func<${tasks}> entry) => global::Tsonic.Runtime.Host.Run(entry);`,
-        );
-        output.api.add("}");
-    }
     let handles = new Set<uint32>();
     for (const row of rows) {
         handle(output.api, handles, row.result, notices);
@@ -245,59 +245,59 @@ export function library(
     }
     let owners = new Set<string>();
     for (const row of rows) {
-        if (!owners.add(row.owner)) {
+        if (!owners.insert(row.owner)) {
             continue;
         }
-        output.api.add(`public static class ${row.owner.startsWith("@") ? "" : "@"}${row.owner}`);
-        output.api.add("{");
-        for (let i: uint32 = 0; i < rows.count; i += 1) {
+        output.api.push(`public static class ${row.owner.startsWith("@") ? "" : "@"}${row.owner}`);
+        output.api.push("{");
+        for (let i: uint32 = 0; i < rows.len(); i += 1) {
             const item: borrow<Publication> = rows[i];
             if (item.owner !== row.owner) {
                 continue;
             }
             const notice = notices.methods.get(item.id);
-            if (notice !== null && !notice.isEmpty) {
-                output.api.add("    " + notice);
+            if (notice !== null && !notice.isEmpty()) {
+                output.api.push("    " + notice);
             }
-            method(symbols, output, item, hosted.has(item.id), i);
+            method(symbols, output, item, i);
         }
-        output.api.add("}");
+        output.api.push("}");
     }
-    output.calls.add("}");
+    output.calls.push("}");
     projections(symbols, output.api, output.calls, rows, notices);
-    output.api.add("}");
-    output.calls.add("}");
+    output.api.push("}");
+    output.calls.push("}");
     return output.api.join("\n") + "\n" + output.calls.join("\n") + "\n";
 }
 
 function handle(lines: mut<string[]>, seen: mut<Set<uint32>>, slot: Transport, notices: Notices): void {
     const id = slot.handleId;
-    if (id === null || !seen.add(id)) {
+    if (id === null || !seen.insert(id)) {
         return;
     }
     const name = slot.spelling;
-    lines.add(
+    lines.push(
         `${notices.types.get(slot.type.keyword) ?? ""}public sealed class ${name.startsWith("@") ? "" : "@"}${name} : global::System.IDisposable {`,
     );
-    lines.add(`    private ${name}() {}`);
+    lines.push(`    private ${name}() {}`);
     const type = slot.type.indirect ? "global::Tsonic.Runtime.Owner" : "Encoded_Program." + typeName(slot.type);
     const gate = slot.type.indirect ? ", global::Tsonic.Runtime.ReferenceHandles.Gate" : "";
-    lines.add(
+    lines.push(
         `    internal global::Tsonic.Runtime.HandleCell<${type}> Encoded_Cell { get; } = new(nameof(${name})${gate});`,
     );
     if (slot.type.indirect) {
-        lines.add(
+        lines.push(
             `    internal static ${name} Encoded_Receive(${type} value) => global::Tsonic.Runtime.ReferenceHandles.Receive(value, static () => new ${name}(), static item => item.Encoded_Cell);`,
         );
     } else {
-        lines.add(`    internal static ${name} Encoded_Receive(${type} value) {`);
-        lines.add(`        var item = new ${name}();`);
-        lines.add("        item.Encoded_Cell.Attach(value);");
-        lines.add("        return item;");
-        lines.add("    }");
+        lines.push(`    internal static ${name} Encoded_Receive(${type} value) {`);
+        lines.push(`        var item = new ${name}();`);
+        lines.push("        item.Encoded_Cell.Attach(value);");
+        lines.push("        return item;");
+        lines.push("    }");
     }
-    lines.add("    public void Dispose() {");
-    lines.add(`        if (Encoded_Cell.Detach(out var value)) Encoded_Program.M0.R${id}.End(ref value);`);
-    lines.add("    }");
-    lines.add("}");
+    lines.push("    public void Dispose() {");
+    lines.push(`        if (Encoded_Cell.Detach(out var value)) Encoded_Program.M0.R${id}.End(ref value);`);
+    lines.push("    }");
+    lines.push("}");
 }

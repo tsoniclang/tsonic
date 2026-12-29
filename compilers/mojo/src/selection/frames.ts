@@ -1,3 +1,4 @@
+import { roleTaskSuspend } from "@source/facts";
 import { PairIndex } from "@base/identity/pair-index";
 import { IdList } from "@base/identity/list";
 import { Call } from "@core/operations/call";
@@ -233,10 +234,7 @@ export class FrameNames {
         for (let position: uint32 = 0; position < order.externals.count(); position += 1) {
             const id = order.externals.at(position);
             const role = program.external(id).rules.effects.runtime;
-            if (
-                role !== null &&
-                (role === "task.suspend" || role === "task.spawn" || role === "thread.spawn" || role === "thread.join")
-            ) {
+            if (roleTaskSuspend.same(role)) {
                 continue;
             }
             const result = program.external(id).signature.result;

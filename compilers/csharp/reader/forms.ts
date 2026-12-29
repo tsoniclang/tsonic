@@ -45,7 +45,7 @@ export function scalar(name: string): string {
         "uint64",
         "string",
     ];
-    for (let i: uint32 = 0; i < native.count; i += 1) {
+    for (let i: uint32 = 0; i < native.len(); i += 1) {
         if ("System." + native[i] === name) {
             return forms[i];
         }
@@ -80,14 +80,14 @@ export function annotated(type: Type, output: boolean, flags: mut<Nulls>, return
     const basic = scalar(type.name);
     const skip =
         type.name === "System.Nullable\u00601" ||
-        (type.value && type.args.count === 0) ||
-        (!basic.isEmpty && basic !== "string");
+        (type.value && type.args.len() === 0) ||
+        (!basic.isEmpty() && basic !== "string");
     const nullable: uint32 = skip ? 0 : flags.next();
     let value = plain(type, output, flags, names);
     if (value.reference && (nullable === 2 || (output && nullable !== 1))) {
         value.text += " | null";
     }
-    if (returned && type.reference && output && (value.reference || basic.isEmpty) && basic !== "string") {
+    if (returned && type.reference && output && (value.reference || basic.isEmpty()) && basic !== "string") {
         throw new Error("No stable origin for a returned reference");
     }
     return move(value);
@@ -109,7 +109,7 @@ function plain(type: Type, output: boolean, flags: mut<Nulls>, names: Spellings)
     }
     const name = type.name;
     const basic = scalar(name);
-    if (!basic.isEmpty) {
+    if (!basic.isEmpty()) {
         if (basic === "string") {
             return new Form(basic, "text", true);
         }
@@ -122,10 +122,10 @@ function plain(type: Type, output: boolean, flags: mut<Nulls>, names: Spellings)
     let conversions: string[] = [];
     for (const arg of type.args) {
         const part = annotated(arg, output, flags, false, names);
-        args.add(part.text);
-        conversions.add(part.conversion);
+        args.push(part.text);
+        conversions.push(part.conversion);
     }
-    if (args.count === 0 && name.contains("\u0060")) {
+    if (args.len() === 0 && name.contains("\u0060")) {
         throw new Error("Open type in signature");
     }
     if (name === "System.Nullable\u00601") {
@@ -142,7 +142,7 @@ function plain(type: Type, output: boolean, flags: mut<Nulls>, names: Spellings)
         return new Form(name === "System.Span\u00601" ? "mut<" + text + ">" : text, "span", false);
     }
     if (taskProjection(name)) {
-        const result = args.count === 0 ? "void" : args[0];
+        const result = args.len() === 0 ? "void" : args[0];
         const task = "Task<" + result + ">";
         return new Form(output ? task : "owned<" + task + ">", "await(" + conversions.join(",") + ")", false);
     }
@@ -152,16 +152,16 @@ function plain(type: Type, output: boolean, flags: mut<Nulls>, names: Spellings)
     if (name.startsWith("System.ValueTuple\u0060")) {
         let fields: string[] = [];
         const labels = tupleFields();
-        if (args.count > labels.count) {
+        if (args.len() > labels.len()) {
             throw new Error(
                 "CLR tuples of eight or more elements have a nested tail. Expose a named record in the .NET signature.",
             );
         }
-        for (let i: uint32 = 0; i < args.count; i += 1) {
-            fields.add(labels[i] + ": " + args[i]);
+        for (let i: uint32 = 0; i < args.len(); i += 1) {
+            fields.push(labels[i] + ": " + args[i]);
         }
         return new Form("{ " + fields.join("; ") + " }", "tuple(" + conversions.join(",") + ")", false);
     }
-    const suffix = args.count === 0 ? "" : "<" + args.join(", ") + ">";
+    const suffix = args.len() === 0 ? "" : "<" + args.join(", ") + ">";
     return new Form(names.name(name) + suffix, type.value ? "value" : "handle", !type.value);
 }

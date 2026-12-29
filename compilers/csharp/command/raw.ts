@@ -34,7 +34,7 @@ export class RawSources {
     }
 
     add(this: mut<RawSources>, path: string, digest: string): void {
-        if (digest.toBytes().count !== 64 || this.files.has(path)) {
+        if (digest.toBytes().len() !== 64 || this.files.containsKey(path)) {
             throw new Error("Invalid raw input receipt");
         }
         for (const c of digest.toBytes()) {
@@ -48,66 +48,66 @@ export class RawSources {
     identity(): string {
         let hashes: string[] = [];
         for (const file of this.files) {
-            hashes.add(file.value);
+            hashes.push(file.value);
         }
         return content(hashes.join("\n").toBytes());
     }
 }
 
 function input(rows: mut<string[]>, path: string, digest: string): void {
-    rows.add(`    <_TsonicUnit Include="$(MSBuildThisFileDirectory)${path}" Expected="${digest}" />`);
+    rows.push(`    <_TsonicUnit Include="$(MSBuildThisFileDirectory)${path}" Expected="${digest}" />`);
 }
 
 // Only the imported files classified by the inspector may join the
 // generated unit. Validate its inputs again even for an incremental build.
 export function rawTarget(rows: mut<string[]>, digest: string | null, raw: RawSources, folder: string): void {
-    const native = raw.files.count !== 0;
+    const native = raw.files.len() !== 0;
     const name = "Tsonic.Raw." + (native ? raw.identity() : (digest ?? ""));
-    rows.add("  <ItemGroup>");
+    rows.push("  <ItemGroup>");
     if (digest !== null) {
         input(rows, "generated/RawStorage.cs", digest);
     }
     for (const file of raw.files) {
         input(rows, projectPath(relative(folder, file.key)), file.value);
     }
-    rows.add('    <Compile Remove="@(_TsonicUnit)" MatchOnMetadata="FullPath" MatchOnMetadataOptions="PathLike" />');
-    rows.add("  </ItemGroup>");
+    rows.push('    <Compile Remove="@(_TsonicUnit)" MatchOnMetadata="FullPath" MatchOnMetadataOptions="PathLike" />');
+    rows.push("  </ItemGroup>");
     const steps = native ? "ResolveTargetingPackAssets;GenerateGlobalUsings" : "ResolveTargetingPackAssets";
-    rows.add(`  <Target Name="_TsonicStorage" BeforeTargets="ResolveAssemblyReferences" DependsOnTargets="${steps}">`);
-    rows.add('    <GetFileHash Files="@(_TsonicUnit)" Algorithm="SHA256">');
-    rows.add('      <Output TaskParameter="Items" ItemName="_TsonicChecked" />');
-    rows.add("    </GetFileHash>");
-    rows.add(
+    rows.push(`  <Target Name="_TsonicStorage" BeforeTargets="ResolveAssemblyReferences" DependsOnTargets="${steps}">`);
+    rows.push('    <GetFileHash Files="@(_TsonicUnit)" Algorithm="SHA256">');
+    rows.push('      <Output TaskParameter="Items" ItemName="_TsonicChecked" />');
+    rows.push("    </GetFileHash>");
+    rows.push(
         `    <Error Condition="'%(_TsonicChecked.FileHash)' != '%(_TsonicChecked.Expected)'" Text="Changed generated storage operations or raw file %(_TsonicChecked.Identity)" />`,
     );
-    rows.add("    <ItemGroup>");
+    rows.push("    <ItemGroup>");
     if (native) {
-        rows.add(
+        rows.push(
             `      <_TsonicUsings Include="$(GeneratedGlobalUsingsFile)" Condition="'@(Using)' != '' and Exists('$(GeneratedGlobalUsingsFile)')" />`,
         );
         for (const path of raw.references) {
             const file = projectPath(relative(folder, path));
-            rows.add(`      <_TsonicFramework Include="$(MSBuildThisFileDirectory)${file}" />`);
+            rows.push(`      <_TsonicFramework Include="$(MSBuildThisFileDirectory)${file}" />`);
         }
     } else {
-        rows.add(
+        rows.push(
             `      <_TsonicFramework Include="@(Reference)" Condition="'%(Reference.FrameworkReferenceName)' == 'Microsoft.NETCore.App'" />`,
         );
     }
-    rows.add("    </ItemGroup>");
-    rows.add(
+    rows.push("    </ItemGroup>");
+    rows.push(
         '    <Csc Sources="@(_TsonicChecked);@(_TsonicUsings)" References="@(_TsonicFramework)" TargetType="Library"',
     );
-    rows.add(
+    rows.push(
         '         AllowUnsafeBlocks="true" NoConfig="true" NoStandardLib="true" Deterministic="true" Optimize="true"',
     );
     if (native) {
-        rows.add('         LangVersion="$(LangVersion)" DefineConstants="$(DefineConstants)" Nullable="$(Nullable)"');
-        rows.add('         CheckForOverflowUnderflow="$(CheckForOverflowUnderflow)" Features="$(Features)"');
+        rows.push('         LangVersion="$(LangVersion)" DefineConstants="$(DefineConstants)" Nullable="$(Nullable)"');
+        rows.push('         CheckForOverflowUnderflow="$(CheckForOverflowUnderflow)" Features="$(Features)"');
     }
-    rows.add(`         OutputAssembly="$(IntermediateOutputPath)${name}.dll" />`);
-    rows.add("    <ItemGroup>");
-    rows.add(`      <Reference Include="$(IntermediateOutputPath)${name}.dll" Private="true" />`);
-    rows.add("    </ItemGroup>");
-    rows.add("  </Target>");
+    rows.push(`         OutputAssembly="$(IntermediateOutputPath)${name}.dll" />`);
+    rows.push("    <ItemGroup>");
+    rows.push(`      <Reference Include="$(IntermediateOutputPath)${name}.dll" Private="true" />`);
+    rows.push("    </ItemGroup>");
+    rows.push("  </Target>");
 }

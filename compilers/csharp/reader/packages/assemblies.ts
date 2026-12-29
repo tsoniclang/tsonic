@@ -61,7 +61,7 @@ export class Assemblies {
     runtime(this: mut<Assemblies>, path: string): Stamp {
         try {
             let data = image(path, this.remaining);
-            this.remaining -= data.count;
+            this.remaining -= data.len();
             const digest = content(data);
             const doc = new Document(move(data));
             return new Stamp(assembly(doc, 0), digest);
@@ -90,10 +90,10 @@ export class Assemblies {
         raw: boolean,
         data: owned<uint8[]>,
     ): Stamp {
-        if (data.count > this.remaining) {
+        if (data.len() > this.remaining) {
             throw new Error("Assembly image exceeds byte limit");
         }
-        this.remaining -= data.count;
+        this.remaining -= data.len();
         let row = new Assembly(path, trusted, project, raw, move(data));
         for (const other of this.rows) {
             if (row.id !== other.id) {
@@ -112,7 +112,7 @@ export class Assemblies {
             this.spellings.add(name);
         }
         const stamp = new Stamp(row.id, row.content);
-        this.rows.add(move(row));
+        this.rows.push(move(row));
         return stamp;
     }
 }
