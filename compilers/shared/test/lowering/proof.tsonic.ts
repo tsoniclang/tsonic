@@ -71,7 +71,7 @@ export function proofBody(
     const site = new Site(new Origin(new Id<Node>(0), roleWritten), move(phases));
     const sequence = new Sequence(scope, createList<StatementRef>(), new Point(root, 0), new Point(root, 2));
     let statements = createList<StatementRow>();
-    appendRow(statements, new StatementRow(move(site), move(sequence)));
+    appendRow(statements, new StatementRow(move(site), move(sequence), null));
     rows.seal(root, move(statements), createList<ExpressionRow>(), move(locals), move(scopes));
     return new Body(move(rows), inputs, captures, result, block);
 }

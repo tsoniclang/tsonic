@@ -928,6 +928,12 @@ export function publishBody(
         const site = siteOf(view.program, row.site.origin);
         const kind = statement(exits, row.kind);
         if (
+            (is<Store<Use>>(kind) && kind.place.place === null) ||
+            (is<Update<Use>>(kind) && kind.place.place === null)
+        ) {
+            return new SelectionIssue(null, "Missing selected destination", site, null);
+        }
+        if (
             is<Traversal<Child, Pause, Point>>(row.kind) &&
             is<Traversal<Use, Suspension, ItemDelivery>>(kind) &&
             !matchingSource(view, row.kind, kind.source)

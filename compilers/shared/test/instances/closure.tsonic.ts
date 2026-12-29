@@ -319,6 +319,7 @@ export function declared(mode: uint32): boolean {
         const left = builder.expression(at(4), type);
         builder.point(new SelectPlace());
         builder.endExpression(left, new Read(local, null));
+        builder.destination(place);
         const select = builder.point(new SelectPlace());
         const value = builder.expression(at(4), type);
         builder.point(new Observe());

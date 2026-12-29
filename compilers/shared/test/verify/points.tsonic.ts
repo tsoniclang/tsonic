@@ -354,6 +354,7 @@ export function conditional(fault: uint32): boolean {
     const old = builder.point(new Observe());
     const previous = builder.temporary(type, scope);
     const destination = builder.place(left);
+    builder.destination(destination);
     let ops = new IdList<OperationRow>();
     builder.append(ops, site, new Copy(previous, destination), old);
     const predicate = builder.place(fault === 2 ? right : previous);

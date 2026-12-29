@@ -476,25 +476,47 @@ class PhaseIndex {
         return true;
     }
 
-    // An update writes through the change loan acquired by the statement.
-    // Ordinary stores can also write through a loan acquired elsewhere.
+    // A right operand can prevent the write. When an old value was
+    // observed, its access still proves the private change loan.
     private destination(
         this: mut<PhaseIndex>,
         code: Verified,
         makers: Fillers,
         install: Point,
         selected: Point,
+        place: PlaceId,
         old: Point | null,
-    ): PlaceId | null {
-        if (this.position(install) === null || this.at(install).operations.count() !== 1) {
-            return null;
+    ): boolean {
+        if (this.position(install) === null || place.position >= code.body.rows.places.count()) {
+            return false;
         }
-        const id = this.at(install).operations.at(0);
-        const write = code.body.row(id).operation;
-        if (!is<Write>(write)) {
-            return null;
+        let target: PlaceId | null = null;
+        const writes = this.at(install).operations.count();
+        if (writes !== 0) {
+            if (writes !== 1) {
+                return false;
+            }
+            const write = code.body.row(this.at(install).operations.at(0)).operation;
+            if (!is<Write>(write)) {
+                return false;
+            }
+            target = write.place;
         }
-        const path = code.body.place(write.place);
+        if (old !== null) {
+            if (this.position(old) === null || this.at(old).operations.count() !== 1) {
+                return false;
+            }
+            const read = code.body.row(this.at(old).operations.at(0)).operation;
+            const held = is<Copy>(read) ? read.place : is<Borrow>(read) ? read.place : null;
+            if (held === null || (target !== null && !target.same(held))) {
+                return false;
+            }
+            target = held;
+        }
+        if (target === null) {
+            return true;
+        }
+        const path = code.body.place(target);
         const slot = path.root;
         const source = is<Id<Slot>>(slot) ? makers.source(slot) : null;
         const tree = code.body.structure();
@@ -509,24 +531,17 @@ class PhaseIndex {
                 path.steps.count === 1 &&
                 is<TargetStep>(code.body.step(code.body.at(path.steps, 0)))
             ) {
-                if (old !== null) {
-                    if (
-                        this.position(old) === null ||
-                        this.at(old).operations.count() !== 1 ||
-                        acquire.phase >= old.phase
-                    ) {
-                        return null;
-                    }
-                    const before = code.body.row(this.at(old).operations.at(0)).operation;
-                    if (!is<Copy>(before) || !before.place.same(write.place)) {
-                        return null;
-                    }
+                if (
+                    !loan.place.same(place) ||
+                    (old !== null && sameNode(old.node, acquire.node) && acquire.phase >= old.phase)
+                ) {
+                    return false;
                 }
-                this.destinations.replace(write.place.position, loan.place.position + 1);
-                return loan.place;
+                this.destinations.replace(target.position, place.position + 1);
+                return true;
             }
         }
-        return old === null ? write.place : null;
+        return old === null && target.same(place);
     }
 
     private access(code: Verified, node: ExpressionRef, site: Site, at: Point | null, after: Point | null): boolean {
@@ -602,34 +617,37 @@ class PhaseIndex {
                 return false;
             }
             const kind: borrow<StatementKind<Child, Pause, Point>> = statement.kind;
+            const place = statement.destination;
             if (is<Store<Child>>(kind)) {
-                let place = this.destination(code, makers, kind.install, kind.place.take, null);
+                const previous = kind.previous;
+                const old = previous === null ? null : previous.old;
+                if (place === null || !this.destination(code, makers, kind.install, kind.place.take, place, old)) {
+                    return false;
+                }
                 const condition = kind.condition;
-                if (condition !== null && this.position(condition.old) !== null) {
-                    if (this.at(condition.old).operations.count() !== 1) {
+                if (condition !== null) {
+                    if (this.position(condition.old) === null || this.at(condition.old).operations.count() !== 1) {
                         return false;
                     }
                     const read = code.body.row(this.at(condition.old).operations.at(0)).operation;
-                    const selected =
+                    const checked =
                         is<Presence>(read) && condition.presence
                             ? read.place
                             : is<Copy>(read) && !condition.presence
                               ? read.place
                               : null;
-                    if (selected === null || (place !== null && !place.same(selected))) {
+                    if (checked === null || !place.same(checked)) {
                         return false;
                     }
-                    place = selected;
                 }
-                if (place !== null) {
-                    editRow(this.inputs, kind.place.expression.position).location(place);
-                }
+                editRow(this.inputs, kind.place.expression.position).location(place);
             } else if (is<Update<Child>>(kind)) {
-                const place = this.destination(code, makers, kind.install, kind.place.take, kind.old);
-                if (place === null) {
+                if (place === null || !this.destination(code, makers, kind.install, kind.place.take, place, kind.old)) {
                     return false;
                 }
                 editRow(this.inputs, kind.place.expression.position).location(place);
+            } else if (place !== null) {
+                return false;
             }
         }
         for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {

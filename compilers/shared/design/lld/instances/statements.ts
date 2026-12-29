@@ -1,6 +1,8 @@
 /** [lld]
  * Keep both binding identities and the exact acquisition of a checked
  * pattern delivery together with the check across selection.
+ * Relocate the selected place with each surviving Store or Update.
+ * When only the destination evaluation survives, discard the store evidence.
  * Owns: Close the retained statements, ordered children and transfer destinations in one body
  * Excludes: Deciding truth, resolving a loop by nesting or computing verification exits
  */
