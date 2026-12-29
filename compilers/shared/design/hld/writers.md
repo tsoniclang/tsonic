@@ -416,6 +416,16 @@ and end cross into the package. The two rights cross back. Reject an
 executor requirement on invoking or ending the wake right. Use the
 checked result fields. There is no writer lookup of package names.
 
+The writer supplies two callable values to the selected frame. Include
+their invocation in the shared executor graph. A retained task or a
+background transfer requires the owner for both poll and end. For
+selected asynchronous bodies include the executor demands of running
+and closing them, including the release of an unread result. Propagate
+these demands through the checked input types and their ordinary
+callers. Read `needsExecutorValue` for each callback. Pass the owner at
+invocation without keeping a loan from admission. This adds no demand
+to the Send wake or to the release of the callbacks themselves.
+
 Read an already ready await or advance inline. For a pending operation
 publish the waiting state before enabling notification. Pass the caller
 executor to the selected body when it requires one. Poll and end run
