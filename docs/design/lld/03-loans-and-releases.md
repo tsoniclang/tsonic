@@ -200,10 +200,10 @@ a store across an old end, a selector change or another effect.
 
 With the same grant at a consuming input, put an adjacent physical Copy
 or Take directly there. Keep its checked access, count and source clear.
-For `const part=items[i].clone();` keep the bounds check, then write
-`part = items.Element(i).Copy();`. For `save(item.clone())` write
-`Save(item.Copy())` only when preceding inputs are already settled and no
-later input can fail before handoff. A tagged arm can take the copy
+For `const part=items[i].clone();` keep the bounds check, then pass the
+element to the selected instance. For `save(item.clone())` nest that
+instance call at the consuming input only when preceding inputs are
+settled and no later input can fail before handoff. A tagged arm can take the copy
 directly. A borrow, conversion requiring a home, replacement, delayed
 handoff or missing grant keeps the temporary. Never substitute a borrow
 for an owned argument. Omit the eliminated temporary's storage end and
