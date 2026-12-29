@@ -2,17 +2,33 @@ import { inlineDeclarations } from "../build.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+// Enter on a new executor even when only the job's cleanup needs it.
+const launch = `import { attr, native } from "lang:attributes";
+import { once, move, owned, mut } from "lang:ownership";
+attr(native({ category: "owner", release: "platform" }), {
+    constructor: native({ fails: false, reenters: false, thread: "any", requires: "nothing" }),
+    enter: [
+        native({ fails: true, reenters: true, thread: "any", requires: "nothing", receiver: { escapes: "no" } }),
+        { job: native({ executor: "receiver", accepts: "passes", calls: ["during"], keeps: false }) }
+    ],
+    close: native({ fails: true, reenters: true, thread: "any", requires: "nothing", receiver: { escapes: "no" } })
+});
+export declare class Executor {
+    constructor();
+    enter(this: Executor, job: owned<once<() => void>>): void;
+    close(this: mut<Executor>): void;
+}
+export function drive(job: owned<once<() => void>>): void {
+    let executor = new Executor();
+    try { executor.enter(move(job)); } finally { executor.close(); }
+}
+export function drive(job: owned<once<() => Task<void>>>): void {
+    drive(move((): void => { job(); }));
+}`;
+
 export function addLaunch(api, project) {
-    api.addModule(
-        project,
-        "driver",
-        "launch.ts",
-        Buffer.from(`
-        export function drive(job: owned<once<() => void>>): void { job(); }
-        export function drive(job: owned<once<() => Task<void>>>): void {}
-    `),
-    );
-    api.addDriver(project, "launch", "driver", "launch.ts", "drive");
+    api.addModule(project, "driver", "executor.ts", Buffer.from(launch));
+    api.addDriver(project, "launch", "driver", "executor.ts", "drive");
 }
 
 export function freshJobTests(compile, client, whole) {

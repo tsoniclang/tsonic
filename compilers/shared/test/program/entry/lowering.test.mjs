@@ -183,6 +183,25 @@ test("task entry requires the synchronous launcher and ordinary recursion does n
     assert.equal(api.driverState(registeredDriver(source, { absent: true }).program), "Missing driver start");
 });
 
+test("the case launcher enters both kinds of main without requiring an incoming executor", () => {
+    for (const main of [
+        "export async function main(): Task<void> {}",
+        "async function work(): Task<void> {} export function main(): void { work(); }",
+    ]) {
+        const project = api.createProject(true);
+        api.limitSource(project, 16, 1000000, 100000, 100);
+        api.limitAnalysis(project, 128, 100000000, 1000);
+        api.limitEvaluation(project, 10000, 128, 100000);
+        api.addModule(project, "app", "main.ts", Buffer.from(main));
+        api.addRoot(project, "app", "main.ts");
+        addExecutor(api, project);
+        addFrame(api, project);
+        const checked = api.checkSource(project);
+        assert.ok(checked.program, JSON.stringify([checked.issue, checked.limit, checked.diagnostics]));
+        assert.equal(api.driverState(checked.program), "selected");
+    }
+});
+
 test("ordered choices keep one observation, distinct values and the original default", () => {
     const program = compile(`
         function side(x: int32): int32 { return x; }
