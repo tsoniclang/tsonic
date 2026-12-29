@@ -1,0 +1,70 @@
+import { Cursor, Elements, Producer, Scalars, Sequence, Traversal } from "../../../src/core/bodies/statements.js";
+import { Deliver, StatementRef } from "../../../src/core/bodies/structure.js";
+import { Error, is, type uint32 } from "../../../src/platform/core.js";
+import { rowAt, rowCount } from "../../../src/platform/list.js";
+import type { SelectedBody } from "../../../src/program/targets/control/bodies.js";
+import {
+    CopyValue,
+    type ItemDelivery,
+    Lend,
+    type Suspension,
+    type Use,
+} from "../../../src/program/targets/control/events.js";
+
+type Walk = Traversal<Use, Suspension, ItemDelivery>;
+
+export class Delivery {
+    readonly protocol: string;
+    readonly access: string;
+    readonly unchanged: boolean;
+    readonly requiresBacking: boolean;
+
+    constructor(loop: Walk, requiresBacking: boolean) {
+        this.requiresBacking = requiresBacking;
+        const answer = loop.deliver;
+        if (is<Elements>(loop.protocol)) {
+            this.protocol = "elements";
+        } else if (is<Cursor<Use>>(loop.protocol)) {
+            this.protocol = "cursor";
+        } else if (is<Scalars>(loop.protocol)) {
+            this.protocol = "scalars";
+        } else if (is<Producer>(loop.protocol)) {
+            this.protocol = "producer";
+        } else {
+            throw new Error("Unknown traversal protocol");
+        }
+        this.access = is<Lend>(answer.access) ? "lend" : is<CopyValue>(answer.access) ? "copy" : "move";
+        this.unchanged = answer.sourceUnchanged;
+    }
+}
+
+// These fixtures each have one loop in the root block. Follow the actual
+// statement children, without asking the verified body for a position.
+export function delivery(body: SelectedBody): Delivery {
+    const root = body.statement(body.root);
+    if (!is<Sequence>(root.kind)) {
+        throw new Error("Expected a block");
+    }
+    for (let i: uint32 = 0; i < rowCount(root.kind.children); i += 1) {
+        const ref = rowAt(root.kind.children, i);
+        const statement = body.statement(ref);
+        if (!is<Walk>(statement.kind)) {
+            continue;
+        }
+        const point = statement.kind.deliver.point;
+        const node = point.node;
+        if (!is<StatementRef>(node) || node.owner.serial !== body.owner.serial || node.position !== ref.position) {
+            throw new Error("Item delivery names a different occurrence");
+        }
+        const event = rowAt(statement.events, point.phase);
+        if (!is<Deliver>(event.phase) || !event.reachable) {
+            throw new Error("Expected an executable delivery");
+        }
+        const item = body.binding(statement.kind.item);
+        if (item.scope.owner.serial !== body.owner.serial) {
+            throw new Error("Item binding belongs to a different body");
+        }
+        return new Delivery(statement.kind, item.storage.addressRequired || item.storage.escapes);
+    }
+    throw new Error("Expected a root traversal");
+}
