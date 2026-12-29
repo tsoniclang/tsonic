@@ -141,6 +141,13 @@ For `try { return file } finally { work() }` keep the owned result pending. A ha
 
 Use the P24 ownership group even for plain members. Read Finish, Visible, hook and end failure from `contents`. Register each needed helper before its callees. Recursive ends of fields, lists, unions, interfaces and captures use an explicit stack in P0 cleanup order. A hook that releases a value itself, including Rc, Arc and Map, uses ordinary nested calls. Its depth is subject to the native stack limit. Never derive groups from helper calls.
 
+Pass the caller executor last when selected by the release demand of the
+type. Carry it through the existing work list loop and through every
+selected hook, including when releasing after failure. A callback that
+accepts only the value captures the executor for its selected end. The
+work list stays separate from the executor. No release discovers an
+executor through global state.
+
 **Step of a type.** For each recursive helper generate a step. Use the same work list throughout. With file before next in the plan, write
 
     function release_Node(value) { unwind(step_Node, value); }
@@ -152,11 +159,11 @@ Use the P24 ownership group even for plain members. Read Finish, Visible, hook a
 
 The loop in `runtime/release.mjs` runs each step.
 
-    export function unwind(step, value) {
+    export function unwind(step, value, executor) {
         const work = [];
         let failed = false, error;
         for (;;) {
-            try { step(value, work); } catch (found) { failed = true; error = found; }
+            try { step(value, work, executor); } catch (found) { failed = true; error = found; }
             if (work.length === 0) break;
             value = work.pop();
             step = work.pop();
@@ -173,7 +180,7 @@ Preserve the hook and part order. Schedule pending work last first on the stack.
 | union | enqueue the actual payload's step, if any |
 | unopened interior cell | transfer its live element to the pending work before advancing |
 | function | `step(work)` of the closure, if it owns something |
-| interface | reserved `step(value, work)` for group work or `release` for direct cleanup. Neither is a requirement key. |
+| interface | reserved `step(value, work, executor)` for group work or `release` for direct cleanup. Neither is a requirement key. |
 
 A closure of such a type has `release` as well, because a native file that keeps one may call it. It is the same function of the runtime for all, `unwindClosure`, and starts the loop with the closure itself.
 

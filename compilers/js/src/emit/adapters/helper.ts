@@ -151,27 +151,27 @@ function writeNext(link: mut<Link>, program: Program, layout: Layout): boolean {
     }
     const release = link.nextRelease();
     if (release !== null) {
-        writeRelease(link, new Closed(program, layout), release);
+        writeRelease(link, new Closed(program, layout, null), release);
     }
     const step = link.nextStep();
     if (step !== null) {
-        writeStep(link, new Closed(program, layout), step);
+        writeStep(link, new Closed(program, layout, null), step);
     }
     const external = link.nextExternal();
     if (external !== null) {
-        writeLibrary(link, new Closed(program, layout), external);
+        writeLibrary(link, new Closed(program, layout, null), external);
     }
     const object = link.nextObject();
     if (object !== null) {
-        writeObject(link, new Closed(program, layout), object);
+        writeObject(link, new Closed(program, layout, null), object);
     }
     const given = link.nextRecord(false);
     if (given !== null) {
-        writeRecord(link, new Closed(program, layout), given, false);
+        writeRecord(link, new Closed(program, layout, null), given, false);
     }
     const received = link.nextRecord(true);
     if (received !== null) {
-        writeRecord(link, new Closed(program, layout), received, true);
+        writeRecord(link, new Closed(program, layout, null), received, true);
     }
     const view = link.nextView();
     if (view !== null) {

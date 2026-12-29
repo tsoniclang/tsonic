@@ -14,8 +14,7 @@ import type { Tree } from "../../tree/tree.js";
 import { Closed } from "../frame/closed.js";
 import { type ExpressionId, member, object, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { releaser } from "../releases/release.js";
-import { returns, stepOf } from "../releases/unwind.js";
+import { releaseEntry } from "../releases/unwind.js";
 import { viewName } from "../values/view.js";
 
 // The functions of the class, and its release.
@@ -27,12 +26,8 @@ function table(link: mut<Link>, program: Program, layout: Layout, id: DeliveryId
         const callee = reference(link.tree, binding);
         fields.append(link.tree.fields.add(new FieldValue(memberName(position), callee)));
     }
-    const types = new Closed(program, layout);
-    // A class that no value of the interface comes back to has its release as the step. It ignores the list.
-    const release =
-        returns(types, row.seen, row.concrete) && layout.releasing.has(row.concrete)
-            ? stepOf(link, row.concrete)
-            : releaser(link, program, layout, row.concrete);
+    const types = new Closed(program, layout, null);
+    const release = releaseEntry(link, types, row.seen, row.concrete);
     fields.append(
         link.tree.fields.add(
             new FieldValue(layout.releasing.group(row.seen) === null ? releaseName : stepName, release),

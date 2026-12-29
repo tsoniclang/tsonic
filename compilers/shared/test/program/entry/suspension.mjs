@@ -219,6 +219,14 @@ export function jobTests(compile, client, whole) {
             assert.equal(client().callbackContext(program, name), name === "submit" ? "fresh" : "receiver");
             assert.equal(client().needsExecutor(program), false);
         }
+        // The submitted callback runs on a fresh executor. Dropping an unrelated
+        // native owner cannot cause that callback to run on the submitter.
+        const drop = compile(prefix + "export function run(r:owned<Runner>):void { submit(()=>wait()); }", {
+            native,
+            named,
+            executor: true,
+        });
+        assert.equal(client().needsExecutor(drop), false);
         for (const invalid of [{ ...fresh, keeps: false }, { ...fresh, calls: ["later"] }, receiver]) {
             const changed = named.map(x =>
                 x.name === "submit" ? { ...x, facts: { ...whole, fails: true, inputs: [invalid] } } : x,

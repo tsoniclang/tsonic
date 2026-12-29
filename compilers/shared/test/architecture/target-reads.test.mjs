@@ -210,6 +210,22 @@ test("layout reads closed type arguments, integer spelling and a known external 
     assert.throws(() => check(reader.replace("applied(t)", "actuals(t)")), /Types.actuals/);
 });
 
+test("a writer can query implicit copies and copied handles without changing the program", () => {
+    const reader = `
+        import type { Program } from "@program/rows/program";
+        import { copiedHandle } from "@program/types/type-contents";
+        import type { TypeId } from "@types/rows/type-rows";
+        function implicitHandle(program: Program, type: TypeId) {
+            return program.implicit(type) && copiedHandle(program, type);
+        }
+    `;
+    check(reader);
+    assert.throws(
+        () => check(reader.replace("program.implicit(type)", "(program.implicit = null)")),
+        /write to Program.implicit/,
+    );
+});
+
 test("a writer can distinguish stored, pending and absent arguments without changing the evidence", () => {
     const reader = `
         import type { Program } from "@program/rows/program";

@@ -1,3 +1,4 @@
+import { Closed } from "../frame/closed.js";
 import { IdList } from "@base/identity/list";
 import type { Call } from "@core/operations/call";
 import {
@@ -42,7 +43,7 @@ import { copierOf } from "../adapters/helper.js";
 import type { Frame } from "../frame/frame.js";
 import { create, type ExpressionId, member, nothing, reference, text } from "../frame/expression.js";
 import { faultSite, type Source } from "../frame/source.js";
-import { releaser } from "../releases/release.js";
+import { endAction } from "../releases/release.js";
 import type { Homes } from "../slots/homes.js";
 import { give } from "../slots/result.js";
 import { atomicArray } from "../values/word.js";
@@ -105,7 +106,7 @@ function block(frame: mut<Frame>, source: Source, call: Call, target: MachineTar
         parts.append(text(frame.link.tree, arrayKind(kind)));
     }
     if (storageEnd.same(op.action)) {
-        parts.append(releaser(frame.link, source.program, source.layout, carrier.element));
+        parts.append(endAction(frame.link, new Closed(source.program, source.layout, frame.executor), carrier.element));
     }
     const value = frame.link.invoke(helper, parts);
     if (storageRead.same(op.action) || storageEdit.same(op.action)) {
@@ -205,7 +206,7 @@ function list(
         }
     }
     if (!packed && (listClear.same(op.action) || is<Resize>(op.action))) {
-        parts.append(releaser(frame.link, source.program, source.layout, shape.element));
+        parts.append(endAction(frame.link, new Closed(source.program, source.layout, frame.executor), shape.element));
     }
     const result = call.result;
     if (listPop.same(op.action) && result !== null && !packed) {
