@@ -102,7 +102,7 @@ without driver work calls main directly. A library keeps each selected export
 and receives the caller executor. Never infer a start from a task result.
 
 Check `executor` against the closed receiver type and each selected
-`uncaught`, `host` and `claim` id against its external link. Only the
+`host` and `claim` id against its external link. Only the
 supplied ids have these duties. [Part 5](05-tasks-and-threads.md#10-threads)
 gives the hidden argument and fresh-job conventions.
 
