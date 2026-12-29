@@ -398,6 +398,21 @@ The reader publishes declarations and link recipes in one traversal. The command
 
 ### Resolution and native comparisons
 
+For a native file, project each supported function, struct and inherent
+method twice when both descriptions are available. Retain one Rust link.
+Give its typed declaration and its binding shape distinct ids that
+resolve to this link. Shared selects the id at the import. Never infer
+authored facts from use.
+
+Use the original signature for the shape. Count the formal inputs without
+the receiver. Publish a struct as a class of arity zero before its members.
+Use the same constructor decision as for its direct declaration. Preserve
+the distinction between a method and a static function. Trait methods,
+field projections, variadic promotions and alternate pointer conversions
+do not introduce another binding. Leave an unsupported or ambiguous
+signature unavailable. The writer must still check its conversion, safety
+and instantiated bounds before emitting the call.
+
 Keep native member names, including `File.from`, `value.delete` and `item.type`.
 Escape only reserved bindings, types and parameters with a trailing underscore.
 Contextual words stay unchanged, as do native paths. Project the constructor
