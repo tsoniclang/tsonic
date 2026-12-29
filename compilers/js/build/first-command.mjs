@@ -113,6 +113,9 @@ export function described(api, project, requests) {
     }
     for (const row of modules) {
         api.describeModule(project, row.instance, row.module, row.native, row.content);
+        for (const { id, owner, name, form, arity } of row.bindings ?? []) {
+            api.declareBinding(project, id, owner, name, form, arity);
+        }
         for (const item of row.items) {
             api[item.members === undefined ? "declareItem" : "declareType"](
                 project,

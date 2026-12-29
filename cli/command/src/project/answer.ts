@@ -1,5 +1,6 @@
 // The answer of a target about its libraries. Every row goes to the frontend at once.
 import {
+    declareBinding,
     declareItem,
     declareMember,
     declareType,
@@ -104,6 +105,9 @@ export class Answer {
         describeModule(this.project, instance, module, native, content);
     }
 
+    binding(this: mut<Answer>, id: string, owner: string | null, name: string, form: string, arity: uint32): void {
+        declareBinding(this.project, id, owner, name, form, arity);
+    }
     item(this: mut<Answer>, id: string, name: string, native: string, text: string): void {
         declareItem(this.project, id, name, native, text);
     }

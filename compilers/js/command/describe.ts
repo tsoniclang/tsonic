@@ -36,6 +36,8 @@ export function describe(reader: mut<Reader>, question: Question, answer: mut<An
 function declared(reader: Reader, answer: mut<Answer>, word: string): boolean {
     if (word === "module") {
         answer.module(reader.text(0), reader.text(1), reader.text(2), reader.text(3));
+    } else if (word === "binding") {
+        answer.binding(reader.text(0), reader.maybe(1), reader.text(2), reader.text(3), count(reader, 4));
     } else if (word === "item") {
         answer.item(reader.text(0), reader.text(1), reader.text(2), reader.text(3));
     } else if (word === "type") {
