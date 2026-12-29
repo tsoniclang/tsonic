@@ -6,7 +6,7 @@
 import { design } from "../design.js";
 import type { BodyStamps } from "../core/bodies/structure.js";
 import { Body } from "../core/bodies/body.js";
-import { type owned } from "../platform/core.js";
+import { type mut, type owned } from "../platform/core.js";
 import { type Kept } from "./kept.js";
 import { Uses } from "./uses.js";
 

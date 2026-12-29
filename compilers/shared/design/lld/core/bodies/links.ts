@@ -6,6 +6,7 @@
 import { design } from "../../design.js";
 import type { ImplicitlyCopyable, owned, uint32 } from "../../platform/core.js";
 import type { List } from "../../platform/list.js";
+import type { QuotationId } from "../../types/formation/quotations.js";
 import type { OpenOperation } from "../../types/builtins/open-numbers.js";
 import type { Target } from "../operations/call.js";
 import type { OperationId } from "../operations/operation.js";
@@ -85,6 +86,15 @@ export class OpenScalar {
     }
 }
 
+/** [lld] A compile-time input. Coverage rejects the row if it reaches publication. */
+export class OpenQuotation implements ImplicitlyCopyable {
+    /** [lld] Parameter position in a template, selected quotation after substitution. */
+    readonly quotation: QuotationId;
+    constructor(quotation: QuotationId) {
+        design();
+    }
+}
+
 /** [lld] Committed expression before selection. */
 export class ExpressionRow {
     /** [lld] Origin and owned phases. */
@@ -92,9 +102,13 @@ export class ExpressionRow {
     /** [lld] Result type subject to closure. */
     readonly type: TypeId;
     /** [lld] Executable shape or an operation awaiting substitution. */
-    readonly kind: ExpressionKind<Child, Target, Pause> | OpenScalar;
+    readonly kind: ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation;
 
-    constructor(site: owned<Site>, type: TypeId, kind: owned<ExpressionKind<Child, Target, Pause> | OpenScalar>) {
+    constructor(
+        site: owned<Site>,
+        type: TypeId,
+        kind: owned<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation>,
+    ) {
         design();
     }
 }

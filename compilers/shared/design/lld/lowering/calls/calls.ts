@@ -7,11 +7,11 @@ import { design } from "../../design.js";
 import { EvaluationTarget } from "../../core/operations/call.js";
 import type { Taken } from "../../core/storage/place.js";
 import { Run, type BodyPool } from "../../core/storage/run.js";
-import type { SlotId } from "../../core/storage/slot.js";
 import { type mut, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import { type DirectCall, type TypedExpression, type ValueCall } from "../../typing/rows/expressions.js";
 import { type TypeId } from "../../types/rows/type-rows.js";
+import type { Invoked } from "../frame/invocation.js";
 import type { Frame } from "../frame/frame.js";
 
 /** [lld]
@@ -31,7 +31,7 @@ export function argumentsOf(
  * Record an evaluation request as an ordinary call until closure selects
  * its result. Retain only the constant when no other evaluation survives.
  */
-export function required(frame: mut<Frame>, row: TypedExpression, target: EvaluationTarget): SlotId | null {
+export function required(frame: mut<Frame>, row: TypedExpression, target: EvaluationTarget): Invoked {
     design();
 }
 
@@ -41,7 +41,7 @@ export function invoke(
     row: TypedExpression,
     call: DirectCall,
     values: mut<List<Taken | null>>,
-): SlotId | null {
+): Invoked {
     design();
 }
 
@@ -54,7 +54,7 @@ export function directed(
     row: TypedExpression,
     call: DirectCall,
     run: Run<Taken, BodyPool>,
-): SlotId | null {
+): Invoked {
     design();
 }
 
@@ -65,6 +65,6 @@ export function invokeValue(
     type: TypeId,
     call: ValueCall,
     values: mut<List<Taken | null>>,
-): SlotId | null {
+): Invoked {
     design();
 }

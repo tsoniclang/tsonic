@@ -3,6 +3,8 @@
  * Excludes: Whether the source can be used
  */
 
+import type { Child, Pause } from "../../core/bodies/links.js";
+import type { Point } from "../../core/bodies/structure.js";
 import { design } from "../../design.js";
 import type { ScopeId } from "../../core/storage/marks.js";
 import { Origin } from "../../core/storage/origin.js";
@@ -21,6 +23,15 @@ import type { Frame } from "../frame/frame.js";
  * value, location or required check uses that index.
  */
 export class Walk implements ImplicitlyCopyable {
+    /** [lld] One acquisition of the source or the iterator-producing call. */
+    readonly acquired: Child;
+    /** [lld] Request made at the start of a round. */
+    readonly request: Point;
+    /** [lld] Suspension points for asynchronous advance only. */
+    readonly waiting: Pause | null;
+    /** [lld] Departure for a request that cannot deliver another item. */
+    readonly exhausted: Point;
+
     private constructor(origin: Origin, frame: mut<Frame>, scope: ScopeId, source: SlotId, cursor: SlotId | null) {
         design();
     }
@@ -45,7 +56,7 @@ export class Walk implements ImplicitlyCopyable {
     }
 
     /** [lld] Install the delivered value in its own binding before entering the body. */
-    item(frame: mut<Frame>, rows: TypedRows, action: Iteration): void {
+    item(frame: mut<Frame>, rows: TypedRows, action: Iteration): Point {
         design();
     }
 
