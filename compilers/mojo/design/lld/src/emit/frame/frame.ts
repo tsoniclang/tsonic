@@ -3,9 +3,9 @@
  * Excludes: Shared semantics, matching proof steps or carrying a second executable representation.
  */
 
+import type { ScopeRef, BindingRef, Point } from "@core/bodies/structure";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { design } from "../../../design.js";
-import type { BindingRef, Point } from "@core/bodies/structure";
 import type { borrow, mut, owned, uint32, ImplicitlyCopyable } from "@platform/core";
 import type { List } from "@platform/list";
 import type { SelectedBody } from "@program/targets/control/bodies";
@@ -23,6 +23,8 @@ import type { Type } from "../../tree/type.js";
 
 /** [lld] One host or device activation. Each generated frame owns its output independently. */
 export class Frame {
+    /** [lld] The root scope whose ordered ends are emitted once in driver close. Null when no native common tail exists. */
+    terminal: ScopeRef | null;
     /** [lld] Kernel position belongs to the individual device routine input, never the module or variant. */
     position: ExpressionId | null;
     /** [lld] Checked access to the current device position. */

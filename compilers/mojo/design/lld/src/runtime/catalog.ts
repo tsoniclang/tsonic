@@ -192,6 +192,7 @@ export const runtimeStepwaits = new RuntimeName(frameFile, "stepwaits", false);
 export const runtimeStepitem = new RuntimeName(frameFile, "stepitem", false);
 export const runtimeStepends = new RuntimeName(frameFile, "stepends", false);
 export const runtimeStepped = new RuntimeName(frameFile, "Stepped", false);
+/** [lld] Suspended.close(mut self, loop: Self.StepInput) raises Failure is the default empty terminal suffix. A task overrides it for an ordered root tail. runframe calls close once on terminal return and on escaping failure, before publishing an answer. closeframe calls it for an unfinished cancellation even if child close or reentry fails. Ended frames never run it again. A provisional result whose cleanup fails remains owned until drop, including when taketask reads the failure. */
 export const runtimeSuspended = new RuntimeName(frameFile, "Suspended", false);
 export const runtimeHeadat = new RuntimeName(frameFile, "headat", false);
 export const runtimeHead = new RuntimeName(frameFile, "Head", false);
@@ -221,7 +222,7 @@ export const runtimeTakeitem = new RuntimeName(frameFile, "takeitem", false);
 /** [lld] start_task[F: Suspended, //, T: Movable](var frame: F, number: UInt32, loop: F.StepInput) -> Task[T]. Take a fully initialized activation, place it at its stable address through makeframe, install the dispatch number and run the eager first step through runframe. Return sole task ownership even on a captured step failure. Never run before the last guarded input is installed. */
 export const runtimeStartTask = new RuntimeName(frameFile, "start_task", false);
 
-/** [lld] Task.attach(deinit self, mut head, state, loop, close) -> Bool. Use Head.inner for the one outstanding Child. Consume the task through takeover, thereby revoking its former wait. Publish the inner address before calling waits. Return the readiness decision directly. Only an unanswered child suspends the parent. There is no parallel child slot.
+/** [lld] Task.attach(deinit self, mut head, state, loop, close, resume_close=False) -> Bool. The pending arm records whether to reenter step for cancellation. A direct close propagates the child failure before the common terminal suffix. received resets the resume state and default reentry before consuming that answer. Use Head.inner for the one outstanding Child. Consume the task through takeover, thereby revoking its former wait. Publish the inner address before calling waits. Return the readiness decision directly. Only an unanswered child suspends the parent. There is no parallel child slot.
  * Base.completed(mut self, var value: T) -> Step fills the sole result slot before returning stepends. Delivery consumes that slot, or close drops it. Head.end_child(mut self) raises and consumes a saved child failure at its selected close point. The chain already consumed the child itself.
  */
 export const runtimeTask = new RuntimeName(frameFile, "Task", false);

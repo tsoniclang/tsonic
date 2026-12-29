@@ -184,7 +184,7 @@ function writeStart(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node
     design();
 }
 
-/** [lld] Take the task once and use the indicated ready or pending edge. Resume at delivery without repeating any prefix. */
+/** [lld] Take the task once and use the indicated ready or pending edge. When Use.save equals the selected outstanding child, Head.inner is that home. Apply the same observation and handoff and never construct a second task field. Materialize a local before any intervening effects. Resume at delivery without repeating any prefix. */
 function writeWait(
     reading: Reading,
     frame: mut<Frame>,

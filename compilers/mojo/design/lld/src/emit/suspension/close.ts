@@ -18,3 +18,8 @@ export function closeUnopened(reading: Reading, frame: mut<Frame>, initial: Susp
 export function closePaused(reading: Reading, frame: mut<Frame>, wait: Suspension, active: Resumption): void {
     design();
 }
+
+/** [lld] Permit driver-only close if the selected closed route is precisely the outstanding whole child with a propagating failure and any driver-owned root suffix. Require Closing with no payload, samples, changes, installs, local handlers or other work. Otherwise reenter the selected close path in step. */
+export function driverClose(reading: Reading, frame: Frame, wait: Suspension, active: Resumption): boolean {
+    design();
+}

@@ -3,9 +3,9 @@
  * Excludes: Discovering a wait by tracing calls or recursively resuming parents.
  */
 
+import type { borrow, mut } from "@platform/core";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
-import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import type { Suspension, Resumption, Delivery } from "@program/targets/control/events";
 import type { ExpressionId } from "../frame/expression.js";
@@ -31,7 +31,7 @@ export function initialClose(reading: Reading, frame: mut<Frame>, initial: Suspe
     design();
 }
 
-/** [lld] Transfer the selected task into Head.inner. Register waits once. Task.attach registers an unanswered child. Only that branch runs pending effects and returns stepwaits. An answered child delivers inline. Resume at the supplied delivery. */
+/** [lld] Transfer the selected task into Head.inner. Register waits once. Task.attach registers an unanswered child. Only that branch runs pending effects and returns stepwaits. An answered child delivers inline. A wait whose closed route needs only native driver work need not emit an inline closing branch. All other waits request reentry in attach and use the selected closing branch. Clear state before the next observation, including errors. Resume at the supplied delivery. */
 export function awaitTask(reading: Reading, frame: mut<Frame>, wait: Suspension, task: ExpressionId): ExpressionId {
     design();
 }
@@ -59,5 +59,10 @@ export function freshPrefix(frame: mut<Frame>): void {
 
 /** [lld] Test for the unopened native state. */
 export function atEntry(frame: mut<Frame>): ExpressionId {
+    design();
+}
+
+/** [lld] Require the selected resumption for this context. Its outstanding identity tells the wait writer which task home the driver owns. */
+export function activeCase(frame: Frame, wait: Suspension): borrow<Resumption, wait> {
     design();
 }
