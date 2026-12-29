@@ -1,0 +1,64 @@
+state 0, without an error
+end of input
+state 0, with an error
+end of input
+state 1, without an error
+end of input
+state 1, with an error
+end of input
+state 2, without an error
+cleanup of inner
+end of inner
+cleanup of outer
+end of outer
+state 2, with an error
+cleanup of inner
+end of inner
+cleanup of outer
+end of outer
+caught: inner failed
+state 3, without an error
+cleanup of inner
+end of inner
+cleanup of outer
+end of outer
+state 3, with an error
+cleanup of inner
+end of inner
+cleanup of outer
+end of outer
+caught: outer failed
+state 4, without an error
+input goes in
+end of item
+cleanup of items
+end of items
+end of input
+state 4, with an error
+input goes in
+end of item
+cleanup of items
+end of items
+end of input
+caught: items failed
+state 5, without an error
+input goes in
+end of item
+cleanup of later
+end of later
+end of input
+state 5, with an error
+input goes in
+end of item
+cleanup of later
+end of later
+end of input
+caught: later failed
+state 6, without an error
+end of result
+state 6, with an error
+end of result
+cleanup of inner
+end of inner
+cleanup of outer
+end of outer

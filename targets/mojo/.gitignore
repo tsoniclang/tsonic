@@ -1,0 +1,6 @@
+.analysis/
+.temp/
+.pixi/
+node_modules/
+dist/
+out/

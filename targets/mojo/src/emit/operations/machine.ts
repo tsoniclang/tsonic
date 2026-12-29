@@ -1,0 +1,126 @@
+// LLD 10. The closed target selects the action and the type of its storage.
+import { IdList } from "@base/identity/list";
+import type { Call } from "@core/operations/call";
+import { Allocate, Atomic, Capacity, CharCode, Code8, Code16, Edit, Enclose, End, ErrorAction, Exclusive,
+    Free, Inspect, Interior, ListAction, type MachineTarget, NativeError, Open, Put, Read, ScalarUnit,
+    SliceAction, Slide, Storage, Transfer, validMachineShape } from "@core/operations/machine";
+import type { OperationId } from "@core/operations/operation";
+import { Error, is, type mut } from "@platform/core";
+import type { Carrier } from "@types/rows/carrier";
+import { type RuntimeName, runtimeAccesscell, runtimeCheckedscalar, runtimeConversion, runtimeEditslot, runtimeEndvalue,
+    runtimeExclusivecell, runtimeExchangeplace, runtimeFromnative, runtimeInspectcell, runtimeMakefailure,
+    runtimePutslot, runtimeReadslot, runtimeSlideslots, runtimeSlotcount, runtimeTakeslot, runtimeTransferslots } from "../../runtime/catalog.js";
+import { intrinsicUInt8, intrinsicUInt16, intrinsicUInt32 } from "../../tree/intrinsic.js";
+import { operatorGreater } from "../../tree/operator.js";
+import { If, Raise, type Statement } from "../../tree/statement.js";
+import { runtimeCall, runtimeCall2 } from "../adapters/apply.js";
+import { binary, type ExpressionId, integer, invoke1, method0, typeValue } from "../frame/expression.js";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import { released } from "../releases/ending.js";
+import { input, plainCall } from "../slots/operand.js";
+import { valueType } from "../types/typing.js";
+import { armOut } from "../values/arm.js";
+import { machineList, part } from "./list.js";
+import { wordCall } from "./word.js";
+
+function exchange(frame: mut<Frame>, source: Source, operation: Call): ExpressionId {
+    const place = input(frame, source, operation, 0);
+    const next = input(frame, source, operation, 1);
+    return runtimeCall2(frame.link, runtimeExchangeplace, place, next);
+}
+
+export function storageName(row: Storage): RuntimeName {
+    const action = row.action;
+    if (is<Capacity>(action)) return runtimeSlotcount;
+    if (is<Put>(action)) return runtimePutslot;
+    if (is<Read>(action)) return runtimeReadslot;
+    if (is<Edit>(action)) return runtimeEditslot;
+    if (is<Transfer>(action)) return runtimeTransferslots;
+    if (is<Slide>(action)) return runtimeSlideslots;
+    if (is<Free>(action)) return runtimeEndvalue;
+    if (is<Allocate>(action)) throw new Error("Allocate uses the closed block constructor");
+    return runtimeTakeslot;
+}
+
+export function interiorName(row: Interior): RuntimeName {
+    const action = row.action;
+    if (is<Exclusive>(action)) return runtimeExclusivecell;
+    if (is<Inspect>(action)) return runtimeInspectcell;
+    if (is<Enclose>(action) || is<Open>(action)) throw new Error("Expected an interior projection");
+    return runtimeAccesscell;
+}
+
+function construct(frame: mut<Frame>, source: Source, call: Call, target: MachineTarget): ExpressionId {
+    const type = valueType(frame.link, target.type);
+    const make = typeValue(frame.link.tree, type);
+    const item = input(frame, source, call, 0);
+    return invoke1(frame.link.tree, make, item);
+}
+
+function storage(frame: mut<Frame>, source: Source, id: OperationId, call: Call, row: Storage, carrier: Carrier): ExpressionId {
+    const result = plainCall(frame, source, id, call, storageName(row));
+    if (!is<End>(row.action)) return result;
+    if (!frame.link.layout.releasing.has(carrier.element)) return runtimeCall(frame.link, runtimeEndvalue, result);
+    return released(frame.link, carrier.element, result, frame.loop);
+}
+
+// LLD 7 §8. Check the full code before narrowing. The failure is at the property read.
+function codeUnit(frame: mut<Frame>, source: Source, id: OperationId, first: ExpressionId, byte: boolean): ExpressionId {
+    const scalar = frame.link.plain(intrinsicUInt32);
+    const code = frame.keep(first, scalar);
+    const limit = integer(frame.link.tree, byte ? 127 : 65535);
+    const outside = binary(frame.link.tree, operatorGreater, code, limit);
+    const site = frame.link.place(source.code.body.row(id).origin);
+    const failure = runtimeCall(frame.link, runtimeConversion, site);
+    let body = new IdList<Statement>();
+    body.append(frame.link.tree.addStatement(new Raise(failure)));
+    const block = frame.link.tree.block(body);
+    frame.statement(new If(outside, block, null));
+    const type = frame.link.plain(byte ? intrinsicUInt8 : intrinsicUInt16);
+    const make = typeValue(frame.link.tree, type);
+    return invoke1(frame.link.tree, make, code);
+}
+
+function scalar(frame: mut<Frame>, source: Source, id: OperationId, call: Call, row: ScalarUnit): ExpressionId {
+    const action = row.action;
+    if (is<CharCode>(action)) return input(frame, source, call, 0);
+    if (is<Code8>(action) || is<Code16>(action)) {
+        const code = input(frame, source, call, 0);
+        return codeUnit(frame, source, id, code, is<Code8>(action));
+    }
+    return plainCall(frame, source, id, call, runtimeCheckedscalar);
+}
+
+// Finish the expression through the same result slot and failure route used
+// by the enclosing Call. The hidden executor fact belongs to the clone edge.
+export function machineCall(frame: mut<Frame>, source: Source, id: OperationId, call: Call,
+    target: MachineTarget): ExpressionId {
+    const carrier = source.program.types.carrier(target.type);
+    if (!validMachineShape(target, carrier, call.inputs.count)) throw new Error("Malformed machine instruction");
+    const row = target.operation;
+    if (is<Storage>(row) || is<Interior>(row) || is<Atomic>(row)) {
+        if (carrier === null) throw new Error("Missing closed carrier");
+        if (is<Storage>(row) && is<Allocate>(row.action)) return construct(frame, source, call, target);
+        if (is<Storage>(row)) return storage(frame, source, id, call, row, carrier);
+        if (is<Atomic>(row)) return wordCall(frame, source, call, row, carrier, target.type);
+        if (is<Enclose>(row.action)) return construct(frame, source, call, target);
+        if (is<Open>(row.action)) {
+            const cell = input(frame, source, call, 0);
+            return method0(frame.link.tree, cell, "opencell");
+        }
+        return plainCall(frame, source, id, call, interiorName(row));
+    }
+    if (is<ListAction>(row)) return machineList(frame, source, id, call, row);
+    if (is<SliceAction>(row)) return part(frame, source, id, call);
+    if (is<ScalarUnit>(row)) return scalar(frame, source, id, call, row);
+    if (is<ErrorAction>(row)) {
+        const value = input(frame, source, call, 0);
+        const place = frame.link.place(source.code.body.row(id).origin);
+        return runtimeCall2(frame.link, is<NativeError>(row.action) ? runtimeFromnative : runtimeMakefailure, value, place);
+    }
+    const old = exchange(frame, source, call);
+    const view = target.view;
+    if (view === null || view.same(target.type)) return old;
+    return armOut(frame.link, target.type, view, old);
+}

@@ -1,0 +1,140 @@
+{
+  "rules": [
+    {
+      "rule": "a throw in a handler that only a release leads to leaves the function",
+      "cases": [
+        {
+          "name": "handler-that-ends",
+          "source": [
+            "async function tick(): Task<void> { }",
+            "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
+            "function f(): void { try { const pending = bad(); } catch { } }",
+            "class Ticket { @finish end(this: owned<Ticket>): void { } }",
+            "export function run(): void { const t = new Ticket(); f(); move(t).end(); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-release-enters-a-handler-that-throws-again",
+          "library": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function bad(): Task<void> {",
+            "    try { await later(); }",
+            "    finally { throw new Error(\"close\"); }",
+            "}",
+            "function f(): void {",
+            "    try { const pending = bad(); }",
+            "    catch (e) { throw new Error(\"again after \" + e.message); }",
+            "}",
+            "export function run(): void { f(); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "throws": "again after close"}],
+          "turn": true
+        }
+      ]
+    },
+    {
+      "rule": "such a throw is one of the source, so a cleanup method cannot let it out",
+      "cases": [
+        {
+          "name": "a-drop-may-catch-the-release-failure",
+          "library": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function bad(): Task<void> {",
+            "    try { await later(); }",
+            "    finally { throw new Error(\"close\"); }",
+            "}",
+            "class Q {",
+            "    log: Shared<Atomic<int32>>;",
+            "    constructor(log: Shared<Atomic<int32>>) { this.log = copy(log); }",
+            "    @drop end(this: mut<Q>): void {",
+            "        try { const pending = bad(); }",
+            "        catch (e) { if (e.message === \"close\") this.log.value.store(7); }",
+            "    }",
+            "}",
+            "export function run(): int32 {",
+            "    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));",
+            "    { const value = new Q(log); }",
+            "    return log.value.load();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}],
+          "turn": true
+        }
+      ]
+    },
+    {
+      "rule": "what the caller has is released on the way",
+      "cases": [
+        {
+          "name": "throw-in-the-handler",
+          "source": [
+            "async function tick(): Task<void> { }",
+            "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
+            "function f(): void { try { const pending = bad(); } catch { throw new Error(\"again\"); } }",
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "class R { l: Shared<Log>; constructor(l: owned<Shared<Log>>) { this.l = move(l); } look(): void { } @drop end(this: mut<R>): void { this.l.value.n.store(this.l.value.n.load() + 1); } }",
+            "export function run(): int32 { const l = new Shared<Log>(new Log()); try { const r = new R(copy(l)); f(); } catch { } return l.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "task-given-away-in-the-region",
+          "source": [
+            "async function tick(): Task<void> { }",
+            "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
+            "function waste(t: owned<Task<void>>): void { }",
+            "function f(t: owned<Task<void>>): void { try { waste(move(t)); } catch { throw new Error(\"again\"); } }",
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "class R { l: Shared<Log>; constructor(l: owned<Shared<Log>>) { this.l = move(l); } look(): void { } @drop end(this: mut<R>): void { this.l.value.n.store(this.l.value.n.load() + 1); } }",
+            "export function run(): int32 { const l = new Shared<Log>(new Log()); try { const r = new R(copy(l)); f(bad()); } catch { } return l.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "moved-in-the-handler",
+          "source": [
+            "async function tick(): Task<void> { }",
+            "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
+            "function take(r: owned<R>): void { }",
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "class R { l: Shared<Log>; constructor(l: owned<Shared<Log>>) { this.l = move(l); } look(): void { } @drop end(this: mut<R>): void { this.l.value.n.store(this.l.value.n.load() + 1); } }",
+            "function f(l: Shared<Log>): void { const r = new R(copy(l)); try { const pending = bad(); } catch { take(move(r)); } }",
+            "export function run(): int32 { const l = new Shared<Log>(new Log()); f(l); return l.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        }
+      ]
+    },
+    {
+      "rule": "a cleanup method that cannot fail makes nothing fail",
+      "cases": [
+        {
+          "name": "beside-one-that-can",
+          "source": [
+            "async function tick(): Task<void> { }",
+            "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
+            "class A { @drop end(this: mut<A>): void { const t = bad(); } }",
+            "class B { @drop end(this: mut<B>): void { } }",
+            "class Ticket { @finish end(this: owned<Ticket>): void { } }",
+            "function f(): void { try { const a = new A(); } catch { } const b = new B(); }",
+            "export function run(): void { const t = new Ticket(); f(); move(t).end(); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
+    }
+  ]
+}

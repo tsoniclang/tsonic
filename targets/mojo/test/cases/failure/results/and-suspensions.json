@@ -1,0 +1,133 @@
+{
+  "rules": [
+    {
+      "rule": "a result whose way out fails is released before the handler, on both sides of a suspension",
+      "cases": [
+        {
+          "name": "the-suspension-comes-first",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "type Logs = Shared<Log>;",
+            "function add(log: Logs, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class K { log: Logs; d: int32; constructor(log: Logs, d: int32) { this.log = copy(log); this.d = d; } @drop end(this: mut<K>): void { add(this.log, this.d); } }",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "async function f(log: owned<Logs>): Task<K> { try { await none(); const t = start(); return new K(log, 1); } catch { const m = new K(log, 2); return new K(log, 3); } }",
+            "export async function run(): Task<int32> { const log = new Shared<Log>(new Log()); try { const r = await f(copy(log)); } catch { } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 123 }]
+        },
+        {
+          "name": "the-suspension-is-in-the-handler",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "type Logs = Shared<Log>;",
+            "function add(log: Logs, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class K { log: Logs; d: int32; constructor(log: Logs, d: int32) { this.log = copy(log); this.d = d; } @drop end(this: mut<K>): void { add(this.log, this.d); } }",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "async function f(log: owned<Logs>): Task<K> { try { const t = start(); return new K(log, 1); } catch { const m = new K(log, 2); await none(); return new K(log, 3); } }",
+            "export async function run(): Task<int32> { const log = new Shared<Log>(new Log()); try { const r = await f(copy(log)); } catch { } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 123 }]
+        },
+        {
+          "name": "the-suspension-is-in-the-finalizer",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "type Logs = Shared<Log>;",
+            "function add(log: Logs, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class K { log: Logs; d: int32; constructor(log: Logs, d: int32) { this.log = copy(log); this.d = d; } @drop end(this: mut<K>): void { add(this.log, this.d); } }",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "async function f(log: owned<Logs>): Task<K> { try { try { const t = start(); return new K(log, 1); } finally { await none(); add(log, 2); } } catch { return new K(log, 3); } }",
+            "export async function run(): Task<int32> { const log = new Shared<Log>(new Log()); try { const r = await f(copy(log)); } catch { } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 123 }]
+        },
+        {
+          "name": "a-loop-goes-on-after-it",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "type Logs = Shared<Log>;",
+            "function add(log: Logs, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class K { log: Logs; d: int32; constructor(log: Logs, d: int32) { this.log = copy(log); this.d = d; } @drop end(this: mut<K>): void { add(this.log, this.d); } }",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "async function f(log: owned<Logs>): Task<K> { for (let i: int32 = 1; i < 4; i += 1) { try { await none(); const t = start(); return new K(log, i); } catch { continue; } } return new K(log, 4); }",
+            "export async function run(): Task<int32> { const log = new Shared<Log>(new Log()); try { const r = await f(copy(log)); } catch { } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1234 }]
+        },
+        {
+          "name": "a-loop-ends-after-it",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "type Logs = Shared<Log>;",
+            "function add(log: Logs, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class K { log: Logs; d: int32; constructor(log: Logs, d: int32) { this.log = copy(log); this.d = d; } @drop end(this: mut<K>): void { add(this.log, this.d); } }",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "async function f(log: owned<Logs>): Task<K> { while (true) { try { await none(); const t = start(); return new K(log, 1); } catch { break; } } add(log, 2); return new K(log, 3); }",
+            "export async function run(): Task<int32> { const log = new Shared<Log>(new Log()); try { const r = await f(copy(log)); } catch { } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 123 }]
+        },
+        {
+          "name": "a-task-that-has-failed-before-keeps-its-error",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "type Logs = Shared<Log>;",
+            "function add(log: Logs, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class K { log: Logs; d: int32; constructor(log: Logs, d: int32) { this.log = copy(log); this.d = d; } @drop end(this: mut<K>): void { add(this.log, this.d); } }",
+            "async function none(): Task<void> {}",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "async function f(log: owned<Logs>): Task<K> { try { const t = start(); await none(); return new K(log, 1); } catch { return new K(log, 3); } }",
+            "export async function run(): Task<int32> { const log = new Shared<Log>(new Log()); try { const r = await f(copy(log)); } catch { } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        }
+      ]
+    },
+    {
+      "rule": "a task that fails releases what it has, and its caller goes on in the handler",
+      "cases": [
+        {
+          "name": "the-release-replaces-the-error",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "type Logs = Shared<Log>;",
+            "function add(log: Logs, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class K { log: Logs; d: int32; constructor(log: Logs, d: int32) { this.log = copy(log); this.d = d; } @drop end(this: mut<K>): void { add(this.log, this.d); } }",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class Bad { log: Logs; constructor(log: Logs) { this.log = copy(log); } @drop end(this: mut<Bad>): void { add(this.log, 1); const t = start(); } }",
+            "async function f(log: owned<Logs>): Task<void> { const k = new K(log, 2); const b = new Bad(log); await none(); throw new Error(\"f\"); }",
+            "export async function run(): Task<int32> { const log = new Shared<Log>(new Log()); try { await f(copy(log)); } catch (e) { if (e.message === \"x\") add(log, 3); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 123 }]
+        }
+      ]
+    }
+  ]
+}

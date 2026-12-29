@@ -1,0 +1,30 @@
+997
+1000
+first begins
+first goes on after first (body)
+end of first (body)
+first done
+42
+closed begins
+taken begins
+taken goes on after taken (body)
+end of taken (body)
+taken done
+leaves with a task that waits
+end of closed (body)
+step 0
+step 1
+step 4
+all of steps
+end of steps
+end of steps
+one
+two
+all of names
+end of names
+end of names
+caught: The operation ended without a result
+caught: no such number
+end of failing
+caught: from failing
+finally

@@ -1,0 +1,2 @@
+Error: The index is out of range
+    at main.ts:6:12
