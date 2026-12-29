@@ -1,5 +1,5 @@
 import { Id } from "../../src/base/identity/id.js";
-import { Call, Literal } from "../../src/core/bodies/expressions.js";
+import { Call, Conditional, Element, Literal, Projection } from "../../src/core/bodies/expressions.js";
 import { TextConstant } from "../../src/core/storage/constant.js";
 import type { Invocation } from "../../src/program/targets/control/bodies.js";
 import type { Use } from "../../src/program/targets/control/events.js";
@@ -290,4 +290,27 @@ export function deviceText(assembly: mut<Assembly>): string {
         }
     }
     return finishText(trace);
+}
+
+export function projectedChoice(program: Program, owner: BodyStamp): boolean {
+    const facts = select(program);
+    const view = new Observations(program, facts, facts.bodies.instance(program.entry(0).instance), new Host(), owner);
+    const tree = view.code.body.structure();
+    for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+        const row = rowAt(tree.expressions, i);
+        if (is<Conditional<Child>>(row.kind)) {
+            const yes = rowAt(tree.expressions, row.kind.yes.expression.position);
+            const no = rowAt(tree.expressions, row.kind.no.expression.position);
+            return (
+                yes.type.same(row.type) &&
+                no.type.same(row.type) &&
+                is<Projection<Child>>(yes.kind) &&
+                is<Projection<Child>>(no.kind) &&
+                is<Element<Child>>(yes.kind.part) &&
+                is<Element<Child>>(no.kind.part) &&
+                yes.kind.part.selector.expression.position !== no.kind.part.selector.expression.position
+            );
+        }
+    }
+    return false;
 }

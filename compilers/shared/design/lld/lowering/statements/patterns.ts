@@ -13,6 +13,8 @@ import type { Frame } from "../frame/frame.js";
 /** [lld]
  * Visit one source, ordered selectors, field positions, holes and rest.
  * UnpackingList transfers hidden parts atomically. Leave holes unbound.
+ * Name the count and skipped storage from that same acquisition when present.
+ * A rest part names the tail binding. Records have neither count nor skipped storage.
  * Keep later checks, defaults and declarations in source order. Failure
  * preserves the earlier acquisitions and skips all later work.
  */

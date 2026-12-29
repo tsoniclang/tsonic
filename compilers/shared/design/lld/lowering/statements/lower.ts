@@ -11,11 +11,21 @@ import type { BodyStamps } from "../../core/bodies/structure.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { Constant } from "../../core/storage/constant.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import { type TypedBody, type TypedRows } from "../../typing/rows/body.js";
 import { Arrows } from "../expressions/closures.js";
 import { type Targets } from "../frame/frame.js";
+
+/** [lld] Share the arrow numbering and resolved targets of the same checked input throughout lowering. */
+export class LoweringInputs {
+    readonly arrows: borrow<Arrows, arrows>;
+    readonly targets: borrow<Targets, targets>;
+
+    constructor(arrows: Arrows, targets: Targets) {
+        design();
+    }
+}
 
 /** [lld]
  * Allocate a fresh identity for the fragment and each enclosed arrow.
@@ -25,8 +35,7 @@ import { type Targets } from "../frame/frame.js";
 export function operand(
     stamps: mut<BodyStamps>,
     fragment: Fragment,
-    arrows: Arrows,
-    targets: Targets,
+    inputs: LoweringInputs,
     constants: mut<Arena<Constant>>,
     reports: mut<Reports>,
 ): List<Body> | null {
@@ -78,8 +87,7 @@ export function arrowsOf(rows: TypedRows, first: uint32): Arrows {
 export function lower(
     stamps: mut<BodyStamps>,
     body: TypedBody,
-    arrows: Arrows,
-    targets: Targets,
+    inputs: LoweringInputs,
     constants: mut<Arena<Constant>>,
     reports: mut<Reports>,
 ): List<Body> | null {

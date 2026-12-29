@@ -62,10 +62,12 @@ export class Enclosed implements ImplicitlyCopyable {
 }
 
 export class Surroundings {
+    /** [lld] Fresh owner shared by the body and every local reference formed here. */
+    readonly owner: BodyStamp;
     readonly numbers: borrow<Numbers, numbers>;
     readonly inputs: List<Enclosed>;
 
-    constructor(numbers: Numbers, inputs: owned<List<Enclosed>>) {
+    constructor(owner: BodyStamp, numbers: Numbers, inputs: owned<List<Enclosed>>) {
         design();
     }
 }
@@ -114,7 +116,6 @@ export class Frame {
      * Inputs and captures are registered before opening the root sequence.
      */
     constructor(
-        owner: BodyStamp,
         body: TypedBody | BodyResult,
         around: Surroundings,
         targets: Targets,
