@@ -18,6 +18,7 @@ import {
     type BodyStamp,
     ExpressionRef,
     type Occurrence,
+    Observe,
     type Phase,
     Point,
     ScopeRef,
@@ -123,12 +124,29 @@ class OpenSite {
     readonly origin: Origin;
     readonly type: TypeId | null;
     phases: List<Phase>;
+    private observed: boolean;
 
     constructor(node: Occurrence, origin: Origin, type: TypeId | null) {
         this.node = node;
         this.origin = origin;
         this.type = type;
         this.phases = createList<Phase>();
+        this.observed = false;
+    }
+
+    add(this: mut<OpenSite>, phase: Phase): Point {
+        const point = new Point(this.node, rowCount(this.phases));
+        appendRow(this.phases, phase);
+        if (is<Observe>(phase)) {
+            this.observed = true;
+        }
+        return point;
+    }
+
+    observe(this: mut<OpenSite>): void {
+        if (!this.observed) {
+            this.add(new Observe());
+        }
     }
 
     close(this: owned<OpenSite>): Site {
@@ -219,9 +237,7 @@ export class Builder {
     point(this: mut<Builder>, phase: Phase): Point {
         const index = this.top();
         let current = editRow(this.open, index);
-        const point = new Point(current.node, rowCount(current.phases));
-        appendRow(current.phases, phase);
-        return point;
+        return current.add(phase);
     }
 
     decision(this: mut<Builder>): Point {
@@ -229,6 +245,8 @@ export class Builder {
         if (!is<ExpressionRef>(id) || rowAt(this.decisions, id.position) !== null) {
             throw new Error("Expected a new controlling expression");
         }
+        const top = this.top();
+        editRow(this.open, top).observe();
         const point = this.point(new Test());
         const parent = rowAt(this.open, this.top() - 1).node;
         replaceRow<Decision | null>(this.decisions, id.position, new Decision(parent, point.phase));
@@ -257,6 +275,7 @@ export class Builder {
         if (type === null) {
             throw new Error("Missing expression type");
         }
+        current.observe();
         this.expressions.put(id.position, new ExpressionRow(move(current).close(), type, move(kind)));
     }
 

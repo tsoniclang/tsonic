@@ -454,7 +454,7 @@ function statements(rows: mut<BodyRows>, t: TicketTypes, change: string): void {
     statement(rows, new Scope(scope(2), guard), new Point(cycle, 0));
     statement(rows, invoke(predicate, slot(3)), new Point(test, 1));
     const stop = part(rows, 6, null);
-    statement(rows, new Choose(place(3), empty, stop), new Point(test, 2));
+    statement(rows, new Choose(place(3), empty, stop), new Point(test, 3));
     statement(rows, new Leave(new BreakExit(loop)), new Point(cycle, 2));
     const inside = part(rows, 8, 9);
     statement(rows, new Scope(scope(3), inside), new Point(body, 1));

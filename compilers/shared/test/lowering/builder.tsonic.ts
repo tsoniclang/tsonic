@@ -80,6 +80,9 @@ export function ordered(): boolean {
         is<Branch<Child>>(rowAt(tree.statements, 1).kind) &&
         is<Sequence>(rowAt(tree.statements, 2).kind) &&
         is<Negate<Child>>(rowAt(tree.expressions, outer.position).kind) &&
+        decision.phase === 2 &&
+        is<Observe>(rowAt(rowAt(tree.expressions, outer.position).site.phases, 1)) &&
+        rowCount(rowAt(tree.expressions, inner.position).site.phases) === 1 &&
         is<Read>(rowAt(tree.expressions, inner.position).kind) &&
         name === "x" &&
         controlled.position === outer.position &&

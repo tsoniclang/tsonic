@@ -27,7 +27,7 @@ export function unsigned(frame: mut<Frame>, n: uint32): ConstantId {
     design();
 }
 
-export function extentOf(frame: mut<Frame>, term: TypeId): Taken {
+export function extentOf(frame: mut<Frame>, term: TypeId): ConstantId {
     design();
 }
 
