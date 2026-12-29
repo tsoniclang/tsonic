@@ -43,7 +43,7 @@ import { concat } from "../platform/format.js";
 export const convertNothing: uint32 = 0;
 export const convertInt: uint32 = 1;
 export const convertUInt: uint32 = 2;
-export const convertStringSpan: uint32 = 3;
+const convertStringSpan: uint32 = 3;
 export const convertTransfer: uint32 = 4;
 
 // The name that a caller writes is the type of Mojo, or empty.
