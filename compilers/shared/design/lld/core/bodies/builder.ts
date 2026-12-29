@@ -5,8 +5,9 @@
  * Test clients move with the signatures. Keep the existing inputs, deliberately
  * malformed proof rows, ids, verification facts and assertions. In tests that
  * exercise a single proof stage, record explicit ProofOnly phases as the
- * fixture writes rows. Do not infer children from a finished block. A fixture
- * used for selection must construct its actual children, decisions and exits.
+ * fixture writes rows. Do not infer children from a finished block. Fixtures
+ * used for closed validation or selection construct their actual children,
+ * decisions and exits. ProofOnly cannot stand for a required effect.
  * Never introduce a test mode or an unsealed Body in the compiler.
  *
  * The following paths are relative to compilers/shared/test. Each stem in

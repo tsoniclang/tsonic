@@ -43,13 +43,30 @@ export class Occurrences {
         design();
     }
 
-    /** [lld] Take the next completed expression for this parent's next operand in evaluation order. */
-    child(this: mut<Occurrences>): Child {
+    /** [lld]
+     * Read the decision reserved on the next completed test before consuming it.
+     * Preserve that point through both arms. Reject a child without a decision.
+     */
+    decision(): Point {
         design();
     }
 
-    /** [lld] Move exactly the requested ordered group, allowing empty inputs, captures or parts. */
-    children(this: mut<Occurrences>, count: uint32): List<Child> {
+    /** [lld]
+     * Attach the next result at the exact point where the parent accepts it.
+     * For a selecting test the decision may be that point. A place selection,
+     * observation or conversion on the child need not be its parent's take.
+     */
+    child(this: mut<Occurrences>, take: Point): Child {
+        design();
+    }
+
+    /** [lld]
+     * Attach an ordered group at one shared take. A call hands off its
+     * prepared receiver and arguments only after the last input succeeds.
+     * A failing argument leaves all earlier acquisitions with the caller.
+     * For separate installation points consume one child at a time.
+     */
+    children(this: mut<Occurrences>, count: uint32, take: Point): List<Child> {
         design();
     }
 
@@ -65,18 +82,16 @@ export class Occurrences {
 
     /** [lld]
      * Require all direct children to have been consumed. Close the expression
-     * through Builder and append its use to the parent. The take point names
-     * the actual observation, selection or delivery. A tested child also
-     * carries its reserved decision. No other child has a decision.
-     * Retain a saved value by
-     * a new binding and distinct reads whenever it is subsequently used twice.
+     * through Builder and queue its identity, mode and optional test decision
+     * for the parent. The evaluating child owns its observations and checks.
+     * Only the consuming parent knows its take point. A result used more than
+     * once needs a retained binding and distinct reads.
      */
     endExpression(
         this: mut<Occurrences>,
         builder: mut<Builder>,
         kind: owned<ExpressionKind<Child, Target, Pause> | OpenScalar>,
         mode: PassingMode,
-        take: Point,
         decision: Point | null,
     ): void {
         design();
