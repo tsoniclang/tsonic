@@ -25,6 +25,8 @@ the repository root.
 | `test/cases/corpus/<group>/<path>.json` | the rules and expectations of the cases about one subject | results that a compiler produced and nobody checked |
 | `test/cases/corpus/<group>/<path>/<case>.ts`, `<case>/<instance>/<module>.ts` | the program of a case with one module, and each module of a case with several | expectations |
 | `test/cases/read.mjs` | reading a file of cases, defaults, checking that a case is well formed | running |
+| `test/cases/public-contracts.test.mjs` | Independently perturb a key trace, clone count, release trace, atomic order and case membership. Require the case runner to expose each difference. | Generating expected results from the compiler |
+| `test/projects/public-contracts/install.test.mjs` | Install independent package sources under distinct identities and roots. Check explicit binding, automatic imports, aliases, ambiguity, local shadowing and missing providers against the same client. | Writer output or library substitutions in the compiler |
 | `test/cases/read.test.mjs` | Repeated structured inputs and distinct module keys in case comparisons | Emitting code |
 | `test/cases/attributes.mjs` | a described library marker imported under an alias, accepted by the shared compiler | each target's support and refusal at the marker |
 | `test/cases/boundary.mjs` | declarations and ownership facts of the native operations of shared cases | target links and implementations |
@@ -430,6 +432,7 @@ operations with the library clients.
 | `lists` | growing storage, insertion, removal, spread, release and loans |
 | `loops` | forms of iteration, labels, lending and changes of control |
 | `maps` | lookup, order, key and value types, loans and release |
+| `public-contracts` | independent users of storage, copying, places, cursors, orders, receivers, suspension, profiles and providers |
 | `records` | shapes, fields, parts, spread, sharing and loans |
 | `results` | inference of result types, written results, calls and cycles |
 | `slices` | views, loans, ends and splitting |
@@ -449,6 +452,7 @@ Paths below are relative to `test/cases/corpus`. The programs of a file stand in
 | `lists` | `append-sources.json`, `elements.json`, `evaluation.json`, `exchange.json`, `extension.json`, `insert.json`, `literals.json`, `loans.json`, `operations.json`, `parts.json`, `release.json`, `spread.json`, `types.json` |
 | `loops` | `cursors.json`, `do.json`, `evaluation.json`, `form.json`, `generator-suspensions.json`, `labels.json`, `lending.json`, `parts.json`, `sequences.json`, `suspensions.json`, `values.json` |
 | `maps` | `generic.json`, `loans.json`, `types.json` |
+| `public-contracts` | `storage.json`, `copy.json`, `places.json`, `cursor.json`, `orders.json`, `receivers.json`, `suspension.json`, `profile.json`, `providers.json` |
 | `records` | `fields-in-programs.json`, `inputs.json`, `literals.json`, `part-calls.json`, `parts.json`, `places.json`, `refused-parts.json`, `shape-loans.json`, `shapes.json`, `shared-fields.json`, `spread.json` |
 | `results` | `calls.json`, `circles.json`, `inferred.json`, `written.json` |
 | `slices` | `ends-in-instances.json`, `loans.json`, `parts-and-splits.json`, `parts.json`, `types.json` |
@@ -548,6 +552,34 @@ The following files have these particular obligations. The check of each branch 
 | `syntax/import-aliases.json` | aliases formed from names that are also keywords |
 | `unions/disjunctions.json` | both branches of a disjunction of presence tests |
 | `unions/value-cases.json` | [Part 20 section 5](20-records-and-patterns.md#5-switch) on flat switches with 1,000 integer cases and 1,000 text cases. Call each program at the first, middle, last and default arms. |
+
+### Independent observations of public contracts
+
+Apply [the package gates](details/package-gates.md#2-observations-and-mutations).
+Use the ordinary case reader and comparison functions. Each observation
+has a hand-written expected value, ordered trace or exact finding. The
+checker, evaluator and target runners consume the same sources. Keep
+target-only executions, platform refusals and link closure in the target
+runs. An interpreter result cannot stand in for a writer run.
+
+| File in `public-contracts` | Shared observation |
+| --- | --- |
+| `storage.json` | Live slots, moves, failed ends, holes, transfer and competing loans |
+| `copy.json` | Explicit clone, partial growth, failure and retirement of committed owners |
+| `places.json` | Base, key, writable projection, right operand and replacement in order |
+| `cursor.json` | Cursor advance, break, failure, cleanup and conflicting access |
+| `orders.json` | Closed atomic orders and the observed old value |
+| `receivers.json` | Independently exported receiver, selected mode and evaluation count |
+| `suspension.json` | Generic and nested values that leave or survive a suspension |
+| `profile.json` | Explicit and implicit lookup, shadowing and selected literal grammar |
+| `providers.json` | Native declarations, conditions, identity and demand |
+
+In `test/architecture/target-reads.test.mjs`, compare the shared answers
+and boundary diagnostics with the expected demand, origin, receiver mode,
+native precondition and unique supply. Change one expectation or input at
+a time. Detect each missing demand, stale origin, wrong mode, missing
+condition and duplicate link. The case runner owns the five independent
+mutations of execution, order and coverage described in its table above.
 
 ## [2. Format of a file](details/12-case-format.md#2-format-of-a-file)
 
@@ -704,7 +736,7 @@ The structure check uses the same subject and size rules for source and test mod
 | `test/program/typing` | types and expressions exposed by a program | `test/program/typing/computed.mjs`, `test/program/typing/computed.tsonic.ts`, `test/program/typing/expressions.test.mjs`, `test/program/typing/expressions.tsonic.ts`, `test/program/typing/cursors.test.mjs`, `test/program/typing/inference.mjs`, `test/program/typing/instances.test.mjs`, `test/program/typing/instances.tsonic.ts`, `test/program/typing/known.test.mjs`, `test/program/typing/known.tsonic.ts`, `test/program/typing/literals.test.mjs`, `test/program/typing/literals.tsonic.ts`, `test/program/typing/members.test.mjs`, `test/program/typing/overloads.mjs` |
 | `test/evaluate` | evaluation of hand-built programs, with scalar arithmetic and comparisons in `scalars.test.mjs` and storage operations in `operations.test.mjs` | `test/evaluate/account.test.mjs`, `test/evaluate/build.mjs`, `test/evaluate/calls.test.mjs`, `test/evaluate/departures.test.mjs`, `test/evaluate/letter-digest.mjs`, `test/evaluate/letters.test.mjs`, `test/evaluate/limits.test.mjs`, `test/evaluate/log.mjs`, `test/evaluate/operations.test.mjs`, `test/evaluate/owners.mjs`, `test/evaluate/ownership.test.mjs`, `test/evaluate/parts.test.mjs`, `test/evaluate/releases.test.mjs`, `test/evaluate/scalars.test.mjs`, `test/evaluate/unicode.test.mjs` |
 | `test/evaluate/client` | rows and operations used to build interpreter inputs | `test/evaluate/client/bodies.tsonic.ts`, `test/evaluate/client/builder.tsonic.ts`, `test/evaluate/client/checked.tsonic.ts`, `test/evaluate/client/constants.tsonic.ts`, `test/evaluate/client/functions.tsonic.ts`, `test/evaluate/client/instances.tsonic.ts`, `test/evaluate/client/operations.tsonic.ts`, `test/evaluate/client/parts.tsonic.ts`, `test/evaluate/client/references.tsonic.ts`, `test/evaluate/client/releases.tsonic.ts`, `test/evaluate/client/session.tsonic.ts`, `test/evaluate/client/types.tsonic.ts` |
-| `test/architecture` | structure, bootstrap, launcher and agreement between documents and code | `test/architecture/bootstrap.test.mjs`, `test/architecture/command.test.ts`, `test/architecture/documents.test.mjs`, `test/architecture/inventory.ts`, `test/architecture/language.test.mjs`, `test/architecture/native-files.mjs`, `test/architecture/native-files.test.mjs`, `test/architecture/platform.test.mjs`, `test/architecture/rules.ts`, `test/architecture/seed.test.ts`, `test/architecture/structure.test.ts`, `test/architecture/structure.ts`, `test/architecture/unused.test.ts`, `test/architecture/unused.ts` |
+| `test/architecture` | structure, bootstrap, launcher and agreement between documents and code | `test/architecture/bootstrap.test.mjs`, `test/architecture/command.test.ts`, `test/architecture/declarations.ts`, `test/architecture/documents.test.mjs`, `test/architecture/inventory.ts`, `test/architecture/language.test.mjs`, `test/architecture/native-files.mjs`, `test/architecture/native-files.test.mjs`, `test/architecture/platform.test.mjs`, `test/architecture/rules.ts`, `test/architecture/seed.test.ts`, `test/architecture/structure.test.ts`, `test/architecture/structure.ts`, `test/architecture/unused.test.ts`, `test/architecture/unused.ts` |
 | `test/types` | type identities, lookup, arithmetic and formation | `test/types/arithmetic.test.ts`, `test/types/faults.test.ts`, `test/types/formation.test.ts`, `test/types/numbers.test.ts`, `test/types/origin-projection.test.ts`, `test/types/records.test.ts`, `test/types/trial-storage.test.ts` |
 | `test/escapes` | conditions for retaining values and loans | `test/escapes/function-holders.mjs`, `test/escapes/function-slots.mjs`, `test/escapes/number-bounds.mjs` |
 | `test/escapes/open` | generic holders and open types | See the tests of the corresponding rule. |

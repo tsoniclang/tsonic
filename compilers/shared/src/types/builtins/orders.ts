@@ -45,9 +45,6 @@ export class MemoryOrder implements ImplicitlyCopyable {
     }
 }
 
-// The existing static argument and the closed machine action share one order.
-export type Order = MemoryOrder;
-
 export const relaxed = new MemoryOrder(0);
 export const acquire = new MemoryOrder(1);
 export const release = new MemoryOrder(2);
@@ -66,19 +63,19 @@ export class OrderChoice implements ImplicitlyCopyable {
     }
 }
 
-export function permitsLoad(order: Order): boolean {
+export function permitsLoad(order: MemoryOrder): boolean {
     return order.same(relaxed) || order.same(acquire) || order.same(sequential);
 }
 
-export function permitsStore(order: Order): boolean {
+export function permitsStore(order: MemoryOrder): boolean {
     return order.same(relaxed) || order.same(release) || order.same(sequential);
 }
 
-export function permitsUpdate(order: Order): boolean {
+export function permitsUpdate(order: MemoryOrder): boolean {
     return order.code <= sequential.code;
 }
 
-function permits(load: boolean, store: boolean, order: Order): boolean {
+function permits(load: boolean, store: boolean, order: MemoryOrder): boolean {
     if (load) {
         return permitsLoad(order);
     }
@@ -101,7 +98,7 @@ export class OrderMismatch implements ImplicitlyCopyable {
 }
 
 // Enumerate only on refusal. The checks and the message use precisely the same domain.
-function refused(load: boolean, store: boolean, input: uint32, actual: Order): OrderMismatch {
+function refused(load: boolean, store: boolean, input: uint32, actual: MemoryOrder): OrderMismatch {
     let text = createText();
     appendText(text, input === 2 ? "failure order " : "memory order ");
     let seen = false;

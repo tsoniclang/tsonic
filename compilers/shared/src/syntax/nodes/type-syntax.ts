@@ -39,7 +39,9 @@ export class FunctionType implements ImplicitlyCopyable {
 export class QualifiedType implements ImplicitlyCopyable {
     readonly base: Child;
 
-    constructor(base: Child) { this.base = base; }
+    constructor(base: Child) {
+        this.base = base;
+    }
 }
 
 export class UnionType implements ImplicitlyCopyable {
@@ -89,5 +91,13 @@ export class NegativeArgument implements ImplicitlyCopyable {
     }
 }
 
-export type TypeSyntax = TypeApplication | ArrayType | FunctionType | QualifiedType | UnionType | GroupedType | TypeSequence
-    | TypeParameter | NegativeArgument;
+export type TypeSyntax =
+    | TypeApplication
+    | ArrayType
+    | FunctionType
+    | QualifiedType
+    | UnionType
+    | GroupedType
+    | TypeSequence
+    | TypeParameter
+    | NegativeArgument;

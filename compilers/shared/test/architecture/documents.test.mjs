@@ -1,3 +1,4 @@
+import { declaredCodes, inputCodes, sentenceCodes } from "./declarations.ts";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -286,26 +287,6 @@ test("the design names every file of the build, the launcher and the comparisons
     assert.deepEqual(list.toSorted(), files.toSorted());
 });
 
-function declaredCodes(source) {
-    const names = new Set(),
-        numbers = new Set();
-    for (const line of source.split("\n").filter(line => /^export const\b/.test(line))) {
-        const row =
-            /^export const issue([A-Z]+\d{2}) = new (?:Code<\w+>|DiagnosticCode)\("([A-Z]+\d{2})", (\d+)\);$/.exec(
-                line,
-            );
-        assert.ok(row, line);
-        const [, name, code, number] = row;
-        assert.equal(name, code, "mismatched code " + name);
-        assert.ok(!names.has(code), "duplicate code " + code);
-        assert.ok(!numbers.has(Number(number)), "duplicate number " + number);
-        names.add(code);
-        numbers.add(Number(number));
-    }
-    assert.ok(names.size > 0, "missing diagnostic declarations");
-    return [...names];
-}
-
 // A code has a family of at least two letters. A01 and B02 identify design requirements.
 // A range like OP01–03 includes both ends. Its second number belongs to the same family.
 function specifiedCodes(documents) {
@@ -335,7 +316,7 @@ const handbookCodes = [...handbook.matchAll(/^\| `([A-Z]+\d+)` \| /gm)].map(row 
 function compilerCodes() {
     const codes = declaredCodes(declarations);
     assert.ok(codes.length > 100);
-    const inputs = new Set([...inputIssues.matchAll(/new InputIssue\("(IN\d{2})"/g)].map(row => row[1]));
+    const inputs = new Set(inputCodes(inputIssues));
     assert.ok(inputs.size, "missing input issue declarations");
     return [...codes, ...inputs];
 }
@@ -380,8 +361,6 @@ test("diagnostic coverage rejects missing and extra codes, a shortened range and
 });
 
 test("the command has a sentence for every code in the handbook, and no other", () => {
-    const sentences = [
-        ...readFileSync("../../cli/command/src/output/messages.ts", "utf8").matchAll(/^    "([A-Z]+\d+)", "[^"]/gm),
-    ].map(row => row[1]);
+    const sentences = sentenceCodes(readFileSync("../../cli/command/src/output/messages.ts", "utf8"));
     assert.deepEqual(sentences.toSorted(), handbookCodes.toSorted());
 });

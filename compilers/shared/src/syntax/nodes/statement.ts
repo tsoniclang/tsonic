@@ -190,5 +190,21 @@ export class Switch implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Block | Branch | WhileLoop | DoLoop | ForLoop | ForEach | Protected | Handler | Finalizer
-    | Return | Evaluation | Assignment | Local | Uninitialized | CaseTest | Clause | Switch;
+export type Statement =
+    | Block
+    | Branch
+    | WhileLoop
+    | DoLoop
+    | ForLoop
+    | ForEach
+    | Protected
+    | Handler
+    | Finalizer
+    | Return
+    | Evaluation
+    | Assignment
+    | Local
+    | Uninitialized
+    | CaseTest
+    | Clause
+    | Switch;

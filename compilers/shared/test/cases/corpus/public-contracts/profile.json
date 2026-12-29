@@ -1,0 +1,67 @@
+{
+  "rules": [
+    {
+      "rule": "explicit names and local declarations take precedence over packages in the automatic imports",
+      "cases": [
+        {
+          "name": "shadow",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 134
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "first",
+              [
+                "one",
+                "lib"
+              ]
+            ],
+            [
+              "app",
+              "second",
+              [
+                "two",
+                "lib"
+              ]
+            ]
+          ],
+          "ambient": {
+            "app": [
+              "lang:defaults",
+              "first",
+              "second"
+            ]
+          },
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "app/entry.ts"
+            },
+            {
+              "instance": "one",
+              "module": "lib",
+              "logical": "lib.ts",
+              "path": "one/lib.ts"
+            },
+            {
+              "instance": "two",
+              "module": "lib",
+              "logical": "lib.ts",
+              "path": "two/lib.ts"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

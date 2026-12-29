@@ -1,13 +1,26 @@
-import type { NumericKind, TypeKind, ThreadCapability as ThreadName, TransferCapability as TransferName } from "../../platform/vocabulary.js";
+import type {
+    NumericKind,
+    TypeKind,
+    ThreadCapability as ThreadName,
+    TransferCapability as TransferName,
+} from "../../platform/vocabulary.js";
 import { Error, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 
 // Positions in the standard vocabulary are also the bit indices of number sets.
 export class NumericDomain implements ImplicitlyCopyable {
     readonly position: uint32;
-    constructor(position: uint32) { this.position = position; }
-    same(other: NumericDomain): boolean { return this.position === other.position; }
-    name(): string { return spellingOf(this).name; }
-    label(): NumericKind { return spellingOf(this).label; }
+    constructor(position: uint32) {
+        this.position = position;
+    }
+    same(other: NumericDomain): boolean {
+        return this.position === other.position;
+    }
+    name(): string {
+        return spellingOf(this).name;
+    }
+    label(): NumericKind {
+        return spellingOf(this).label;
+    }
 }
 
 export const domainInt8 = new NumericDomain(0);
@@ -27,42 +40,85 @@ export const domainFloat64 = new NumericDomain(13);
 export const numericTypes: uint32 = 14;
 
 export function domainAt(position: uint32): NumericDomain {
-    if (position >= numericTypes) throw new Error("Expected a numeric type");
+    if (position >= numericTypes) {
+        throw new Error("Expected a numeric type");
+    }
     return new NumericDomain(position);
 }
 
 class NumericSpelling implements ImplicitlyCopyable {
     readonly name: string;
     readonly label: NumericKind;
-    constructor(name: string, label: NumericKind) { this.name = name; this.label = label; }
+    constructor(name: string, label: NumericKind) {
+        this.name = name;
+        this.label = label;
+    }
 }
 
 function spellingOf(domain: NumericDomain): NumericSpelling {
-    if (domain.same(domainInt8)) return new NumericSpelling("int8", "Int8");
-    if (domain.same(domainInt16)) return new NumericSpelling("int16", "Int16");
-    if (domain.same(domainInt32)) return new NumericSpelling("int32", "Int32");
-    if (domain.same(domainInt64)) return new NumericSpelling("int64", "Int64");
-    if (domain.same(domainInt128)) return new NumericSpelling("int128", "Int128");
-    if (domain.same(domainUInt8)) return new NumericSpelling("uint8", "UInt8");
-    if (domain.same(domainUInt16)) return new NumericSpelling("uint16", "UInt16");
-    if (domain.same(domainUInt32)) return new NumericSpelling("uint32", "UInt32");
-    if (domain.same(domainUInt64)) return new NumericSpelling("uint64", "UInt64");
-    if (domain.same(domainUInt128)) return new NumericSpelling("uint128", "UInt128");
-    if (domain.same(domainFloat16)) return new NumericSpelling("float16", "Float16");
-    if (domain.same(domainBFloat16)) return new NumericSpelling("bfloat16", "BFloat16");
-    if (domain.same(domainFloat32)) return new NumericSpelling("float32", "Float32");
-    if (domain.same(domainFloat64)) return new NumericSpelling("float64", "Float64");
+    if (domain.same(domainInt8)) {
+        return new NumericSpelling("int8", "Int8");
+    }
+    if (domain.same(domainInt16)) {
+        return new NumericSpelling("int16", "Int16");
+    }
+    if (domain.same(domainInt32)) {
+        return new NumericSpelling("int32", "Int32");
+    }
+    if (domain.same(domainInt64)) {
+        return new NumericSpelling("int64", "Int64");
+    }
+    if (domain.same(domainInt128)) {
+        return new NumericSpelling("int128", "Int128");
+    }
+    if (domain.same(domainUInt8)) {
+        return new NumericSpelling("uint8", "UInt8");
+    }
+    if (domain.same(domainUInt16)) {
+        return new NumericSpelling("uint16", "UInt16");
+    }
+    if (domain.same(domainUInt32)) {
+        return new NumericSpelling("uint32", "UInt32");
+    }
+    if (domain.same(domainUInt64)) {
+        return new NumericSpelling("uint64", "UInt64");
+    }
+    if (domain.same(domainUInt128)) {
+        return new NumericSpelling("uint128", "UInt128");
+    }
+    if (domain.same(domainFloat16)) {
+        return new NumericSpelling("float16", "Float16");
+    }
+    if (domain.same(domainBFloat16)) {
+        return new NumericSpelling("bfloat16", "BFloat16");
+    }
+    if (domain.same(domainFloat32)) {
+        return new NumericSpelling("float32", "Float32");
+    }
+    if (domain.same(domainFloat64)) {
+        return new NumericSpelling("float64", "Float64");
+    }
     throw new Error("Expected a numeric type");
 }
 
 // The types that the language has beside numbers, texts and functions.
 export class Library implements ImplicitlyCopyable {
     readonly position: uint32;
-    constructor(position: uint32) { this.position = position; }
-    same(other: Library): boolean { return this.position === other.position; }
-    name(): TypeKind { return libraryInfo(this).name; }
-    arity(): uint32 { return libraryInfo(this).arity; }
-    constructible(): boolean { return libraryInfo(this).constructible; }
+    constructor(position: uint32) {
+        this.position = position;
+    }
+    same(other: Library): boolean {
+        return this.position === other.position;
+    }
+    name(): TypeKind {
+        return libraryInfo(this).name;
+    }
+    arity(): uint32 {
+        return libraryInfo(this).arity;
+    }
+    constructible(): boolean {
+        return libraryInfo(this).constructible;
+    }
 }
 
 // An array and a list have no names of their own. Only the brackets of a type write them.
@@ -92,7 +148,9 @@ export class Primitive implements ImplicitlyCopyable {
         this.raw = raw;
     }
 
-    same(other: Primitive): boolean { return this.name === other.name; }
+    same(other: Primitive): boolean {
+        return this.name === other.name;
+    }
 }
 
 export const primAllocate = new Primitive("allocate", libraryBlock, 1, false);
@@ -119,7 +177,9 @@ export const primFetchAdd = new Primitive("fetchAdd", libraryWord, 2, false);
 export const standardTypes: uint32 = 24;
 
 export function libraryAt(position: uint32): Library {
-    if (position < numericTypes || position >= standardTypes) throw new Error("Expected a library type");
+    if (position < numericTypes || position >= standardTypes) {
+        throw new Error("Expected a library type");
+    }
     return new Library(position);
 }
 
@@ -135,23 +195,45 @@ class LibraryInfo implements ImplicitlyCopyable {
 }
 
 function libraryInfo(family: Library): LibraryInfo {
-    if (family.same(libraryArray)) return new LibraryInfo("Array", true, 2);
-    if (family.same(libraryList)) return new LibraryInfo("List", true, 1);
-    if (family.same(librarySlice)) return new LibraryInfo("Slice", false, 1);
-    if (family.same(libraryTask)) return new LibraryInfo("Task", false, 1);
-    if (family.same(librarySequence)) return new LibraryInfo("Sequence", false, 1);
-    if (family.same(libraryAsyncSequence)) return new LibraryInfo("AsyncSequence", false, 1);
-    if (family.same(libraryError)) return new LibraryInfo("Error", true, 0);
-    if (family.same(libraryBlock)) return new LibraryInfo("Block", false, 1);
-    if (family.same(libraryUnsafeCell)) return new LibraryInfo("UnsafeCell", false, 1);
-    if (family.same(libraryWord)) return new LibraryInfo("Word", false, 1);
+    if (family.same(libraryArray)) {
+        return new LibraryInfo("Array", true, 2);
+    }
+    if (family.same(libraryList)) {
+        return new LibraryInfo("List", true, 1);
+    }
+    if (family.same(librarySlice)) {
+        return new LibraryInfo("Slice", false, 1);
+    }
+    if (family.same(libraryTask)) {
+        return new LibraryInfo("Task", false, 1);
+    }
+    if (family.same(librarySequence)) {
+        return new LibraryInfo("Sequence", false, 1);
+    }
+    if (family.same(libraryAsyncSequence)) {
+        return new LibraryInfo("AsyncSequence", false, 1);
+    }
+    if (family.same(libraryError)) {
+        return new LibraryInfo("Error", true, 0);
+    }
+    if (family.same(libraryBlock)) {
+        return new LibraryInfo("Block", false, 1);
+    }
+    if (family.same(libraryUnsafeCell)) {
+        return new LibraryInfo("UnsafeCell", false, 1);
+    }
+    if (family.same(libraryWord)) {
+        return new LibraryInfo("Word", false, 1);
+    }
     throw new Error("Expected a library type");
 }
 
 // A storage property independent of copying, sending and sharing.
 export class PlainCapability implements ImplicitlyCopyable {
     readonly name: string;
-    constructor(name: string) { this.name = name; }
+    constructor(name: string) {
+        this.name = name;
+    }
 }
 
 export const plainStorage = new PlainCapability("Plain");
@@ -172,10 +254,16 @@ export const shareable = new ThreadCapability("Sync", false);
 export class TransferCapability implements ImplicitlyCopyable {
     readonly name: TransferName;
 
-    constructor(name: TransferName) { this.name = name; }
+    constructor(name: TransferName) {
+        this.name = name;
+    }
 
-    same(other: TransferCapability): boolean { return this.name === other.name; }
-    implicit(): boolean { return this.same(implicitlyCopyable); }
+    same(other: TransferCapability): boolean {
+        return this.name === other.name;
+    }
+    implicit(): boolean {
+        return this.same(implicitlyCopyable);
+    }
 }
 
 export const copyable = new TransferCapability("Clone");
