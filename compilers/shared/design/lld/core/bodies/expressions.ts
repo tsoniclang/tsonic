@@ -307,6 +307,16 @@ export class FunctionValue<U> {
     }
 }
 
+/** [lld] The transfer of prepared arguments precedes invocation on the same call. */
+export class CallPoints implements ImplicitlyCopyable {
+    readonly handoff: Point;
+    readonly invoke: Point;
+
+    constructor(handoff: Point, invoke: Point) {
+        design();
+    }
+}
+
 /** [lld] A written or implicit invocation with an explicit handoff. */
 export class Call<U, C> {
     /** [lld] Resolved target including a machine instruction when selected. */
@@ -327,8 +337,7 @@ export class Call<U, C> {
         callee: owned<U | null>,
         receiver: owned<U | null>,
         inputs: owned<List<U>>,
-        handoff: Point,
-        invoke: Point,
+        points: CallPoints,
     ) {
         design();
     }
