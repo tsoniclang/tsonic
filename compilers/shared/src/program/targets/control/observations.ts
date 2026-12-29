@@ -902,7 +902,7 @@ export class Observations {
                 state.captured,
                 state.changed,
                 replaces,
-                is<InputSlot>(row.role) && !row.content.owned() && storage.storedLoan(node),
+                !row.content.owned() && storage.storedLoan(node),
             );
             const lifetime = new Lifetime(
                 state.conditional,
