@@ -301,7 +301,7 @@ requests the raw unit.
 
 A view or edit from a pointer is an ordinary selected source or native
 call. Preserve the pointer-rooted grant from the memory contract, including owner,
-offset and access through the last use. A read leaves the prefix
+offset and access through the last use. For a managed origin retain the original Memory<T> with its byte displacement through casts. Check the start and count against that memory and slice the original range. Use no pointer after the pin ends. A read leaves the prefix
 unchanged. An edit requires exclusive access. Check displacement, count,
 stride and end before exposing the range. A zero length needs no
 dereference. Keep the origin alive across a cast and offset. A provider

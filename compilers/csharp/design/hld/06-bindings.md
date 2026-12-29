@@ -446,6 +446,8 @@ release earlier pins if a later preparation fails. Recovered physical
 addresses have no managed owner. Refuse signatures that would lose an
 origin required by the result.
 
+For a generic pointer binding, require exactly one unmanaged method parameter T. Match the inspected static signature and the closed T. Accept uint to T*, T* and uint to void, or T* and uint to ReadOnlySpan<T> or Span<T>. For a span result require the declared read or exclusive grant from the first input. Use the original allocation and a checked range. Apply the physical layout of part 10 throughout. Keep the method's actual declaring type and name. Only the isolated bridge converts between native-sized addresses and typed pointers.
+
 For an imported layout query, read the generic parameter flags, its
 unmanaged marker and the count of constraints together. Expect one
 constraint for the unmanaged parameter and zero for an unconstrained
