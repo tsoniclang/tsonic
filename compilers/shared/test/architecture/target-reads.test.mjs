@@ -276,6 +276,10 @@ test("part 24 resolves shared command paths and distinguishes command inputs fro
         import type { Question, Use } from "@command/project/question";
         function first(q: Question): Use { return q.uses[0]; }
         function library(q: Question): boolean { return q.library; }
+        function source(q: Question): string {
+            const type = q.sourceType("pointer");
+            return type.instance + type.module + type.exported;
+        }
         function path(file: string) { return cleaned(forward(file)); }
         import type { Target } from "@command/target";
         import { quoted } from "@command/output/json";
@@ -297,6 +301,17 @@ test("part 24 resolves shared command paths and distinguishes command inputs fro
                 'import type { Question } from "@command/project/question"; function edit(q: Question) { q.library = true; }',
             ),
         /write to Question.library/,
+    );
+    assert.throws(
+        () => check('import { SourceType } from "@command/project/question"; new SourceType("a", "b", "c");'),
+        /cannot construct SourceType/,
+    );
+    assert.throws(
+        () =>
+            check(
+                'import type { SourceType } from "@command/project/question"; function edit(t: SourceType) { t.instance = ""; }',
+            ),
+        /write to SourceType.instance/,
     );
     assert.throws(() => check('import { replaced } from "@command/settings/paths";'), /paths.replaced/);
     assert.throws(() => check('import { allow } from "@command/project/answer";'), /answer.allow/);
