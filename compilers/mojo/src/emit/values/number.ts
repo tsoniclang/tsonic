@@ -1,4 +1,13 @@
-import type { NumericOperation, NumericConversion } from "@types/domains/operators";
+import {
+    type NumericOperation,
+    type NumericConversion,
+    type Relation,
+    relationEqual,
+    relationGreater,
+    relationGreaterEqual,
+    relationLess,
+    relationLessEqual,
+} from "@types/domains/operators";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import {
@@ -36,14 +45,6 @@ import {
 } from "@syntax/tokens/operators";
 import { floating } from "@types/domains/domains";
 import { signedInteger } from "@types/domains/numbers";
-import {
-    type Relation,
-    relationEqual,
-    relationGreater,
-    relationGreaterEqual,
-    relationLess,
-    relationLessEqual,
-} from "@types/domains/operators";
 import { numberKind, numberType } from "../../layout/shape.js";
 import {
     runtimeDivide,
@@ -186,7 +187,12 @@ function symbol(operator: NumericOperator): BinaryOperator {
     throw new Error("Expected an operator that all numbers have");
 }
 
-function decimalNumber(link: mut<Link>, operation: NumericOperation, left: ExpressionId, right: ExpressionId): ExpressionId {
+function decimalNumber(
+    link: mut<Link>,
+    operation: NumericOperation,
+    left: ExpressionId,
+    right: ExpressionId,
+): ExpressionId {
     const domain = operation.domain;
     if (operation.operator.same(opRemainder)) {
         if (domain.same(domainFloat16) || domain.same(domainBFloat16)) {

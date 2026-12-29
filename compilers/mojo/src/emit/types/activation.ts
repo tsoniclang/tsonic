@@ -1,70 +1,102 @@
+import { type Signature, Task, type SelectedBody } from "@program/targets/control/bodies";
+import type { Suspension } from "@program/targets/control/events";
+import type { Reading } from "../frame/source.js";
+import { type borrow, is, type uint32, type mut } from "@platform/core";
+import { traversal } from "./traversal.js";
 import { absent } from "../../tree/literal.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { BindingRef } from "@core/bodies/structure";
-import { is,type uint32 } from "@platform/core";
-import { rowAt,rowCount } from "@platform/list";
-import { Task } from "@program/targets/control/bodies";
+import { rowAt, rowCount, type List } from "@platform/list";
 import type { TypeId } from "@types/rows/type-rows";
-import { runtimeBase,runtimeFailure,runtimeMakeframe,runtimeRunframe,runtimeStep,runtimeStepped,runtimeSuspended,runtimePlaceat } from "../../runtime/catalog.js";
+import {
+    runtimeBase,
+    runtimeFailure,
+    runtimeMakeframe,
+    runtimeRunframe,
+    runtimeStep,
+    runtimeStepped,
+    runtimeSuspended,
+    runtimePlaceat,
+} from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
-import { receiver,type Expression } from "../../tree/expression.js";
-import { copyNever,ElementTrait,Method,StructField,StructForm,StructItem } from "../../tree/item.js";
-import { type Run } from "../../tree/run.js";
-import { Evaluate,If,Return,type Statement } from "../../tree/statement.js";
-import { conventionChange,Outcome,type Type,type Parameter } from "../../tree/type.js";
-import { applied,applied2,runtimeCall2 } from "../adapters/apply.js";
-import { fieldName,type Frame } from "../frame/frame.js";
-import { integer,invoke,invoke0,invoke1,member,method0,method1,named,reference,take,typeValue,type ExpressionId } from "../frame/expression.js";
+import { receiver, type Expression } from "../../tree/expression.js";
+import { copyNever, ElementTrait, Method, StructField, StructForm, StructItem } from "../../tree/item.js";
+import type { Run } from "../../tree/run.js";
+import { Evaluate, If, Return, type Statement } from "../../tree/statement.js";
+import { conventionChange, Outcome, type Type, type Parameter } from "../../tree/type.js";
+import { applied, applied2, runtimeCall2 } from "../adapters/apply.js";
+import { fieldName, type Frame } from "../frame/frame.js";
+import {
+    integer,
+    invoke,
+    invoke0,
+    invoke1,
+    member,
+    method0,
+    method1,
+    named,
+    reference,
+    take,
+    typeValue,
+    type ExpressionId,
+} from "../frame/expression.js";
 import { ending } from "../releases/ending.js";
 import { sourceRoutine } from "../routine.js";
 import { writeStatement } from "../statements/statement.js";
-import { initialClose,finishStep } from "../suspension/resume.js";
-import { closeLoan,frameInput,frameType,frameParameter,valueType } from "./typing.js";
+import { initialClose, finishStep } from "../suspension/resume.js";
+import { closeLoan, frameInput, frameType, frameParameter, valueType } from "./typing.js";
 import type { Link } from "../frame/link.js";
-import type { SelectedBody } from "@program/targets/control/bodies";
-import type { mut } from "@platform/core";
 import { Routine } from "../../tree/routine.js";
 import type { Home } from "../frame/bindings.js";
-import type { List } from "@platform/list";
 
 export function activation(link: mut<Link>, body: SelectedBody, storage: List<Home>, step: Routine): void {
-    const inner=link.program.types.argument(body.signature.result.type,0);
-let rows=new IdList<StructField>();
-const first=baseType(link,body);
-rows.append(link.tree.fields.add(new StructField("base",first)));
-for(let i:uint32=0;i<rowCount(storage);i+=1){
- const field=rowAt(storage,i);
- if(field.field===null||field.type===null){continue;}
- rows.append(link.tree.fields.add(new StructField(fieldName(field.field),field.type)));
-}
-let methods=new IdList<Method>();
-methods.append(link.tree.methods.add(new Method("step",conventionChange,null,step)));
-if(is<Task>(body.form)&&link.layout.releasing.has(inner)){
- const drop=dropping(link,body.number,inner);
- methods.append(link.tree.methods.add(drop));
-}
-const waits=link.layout.looped(body.number)||is<Task>(body.form);
-const bindingTrait=link.runtime(waits?runtimeSuspended:runtimeStepped);
-let trait:ElementTrait|Id<Binding>=bindingTrait;
-if(waits){
- const loan=closeLoan(link,body.number);
- const owner=frameInput(link,loan).type;
- const input=frameInput(link,link.layout.looped(body.number)).type;
- trait=new ElementTrait(bindingTrait,input,"StepInput",owner);
-}
-const form=new StructForm(link.names.frames.origins.reading(body.number,false),link.names.frames.origins.changing(body.number,false),copyNever,null,trait);
-const name=link.frame(body.number);
-const fields=link.tree.fields.run(rows);
-const all=link.tree.methods.run(methods);
-link.item(new StructItem(name,form,fields,all,null));
+    const inner = link.program.types.argument(body.signature.result.type, 0);
+    let rows = new IdList<StructField>();
+    const first = baseType(link, body);
+    rows.append(link.tree.fields.add(new StructField("base", first)));
+    for (let i: uint32 = 0; i < rowCount(storage); i += 1) {
+        const field = rowAt(storage, i);
+        if (field.field === null || field.type === null) {
+            continue;
+        }
+        rows.append(link.tree.fields.add(new StructField(fieldName(field.field), field.type)));
+    }
+    let methods = new IdList<Method>();
+    const action = is<Task>(body.form) ? new Method("step", conventionChange, null, step) : traversal(body, step);
+    methods.append(link.tree.methods.add(action));
+    if (is<Task>(body.form) && link.layout.releasing.has(inner)) {
+        const drop = dropping(link, body.number, inner);
+        methods.append(link.tree.methods.add(drop));
+    }
+    const waits = link.layout.looped(body.number) || is<Task>(body.form);
+    const bindingTrait = link.runtime(waits ? runtimeSuspended : runtimeStepped);
+    let trait: ElementTrait | Id<Binding> = bindingTrait;
+    if (waits) {
+        const loan = closeLoan(link, body.number);
+        const owner = frameInput(link, loan).type;
+        const looped = link.layout.looped(body.number);
+        const input = frameInput(link, looped).type;
+        trait = new ElementTrait(bindingTrait, input, "StepInput", owner);
+    }
+    const form = new StructForm(
+        link.names.frames.origins.reading(body.number, false),
+        link.names.frames.origins.changing(body.number, false),
+        copyNever,
+        null,
+        trait,
+    );
+    const name = link.frame(body.number);
+    const fields = link.tree.fields.run(rows);
+    const all = link.tree.methods.run(methods);
+    link.item(new StructItem(name, form, fields, all, null));
 }
 
-function baseType(link:mut<Link>,body:SelectedBody):Id<Type>{
- const inner=link.program.types.argument(body.signature.result.type,0);
- const value=valueType(link,inner);
- const binding=link.runtime(runtimeBase);
- return link.typeOf1(binding,value);
+function baseType(link: mut<Link>, body: SelectedBody): Id<Type> {
+    const inner = link.program.types.argument(body.signature.result.type, 0);
+    const value = valueType(link, inner);
+    const binding = link.runtime(runtimeBase);
+    return link.typeOf1(binding, value);
 }
 function dropping(link: mut<Link>, body: uint32, type: TypeId): Method {
     let inputs = new IdList<Parameter>();
@@ -92,72 +124,81 @@ function dropping(link: mut<Link>, body: uint32, type: TypeId): Method {
     );
 }
 
-
-function wrapper(frame:mut<Frame>,inputs:Run<Parameter>,loop:ExpressionId|null):Routine{
- const body=frame.body;
- const form=frameType(frame.link,body.number);
- const base=baseType(frame.link,body);
- const init=typeValue(frame.link.tree,base);
- const head=invoke0(frame.link.tree,init);
- let args=new IdList<Expression>();
- args.append(named(frame.link.tree,"base",head));
- for(let i:uint32=0;i<rowCount(frame.storage);i+=1){
- const field=rowAt(frame.storage,i);
- if(field.type===null||field.field===null){continue;}
- const make=typeValue(frame.link.tree,field.type);
- const value=invoke0(frame.link.tree,make);
- args.append(named(frame.link.tree,fieldName(field.field),value));
- }
- const makeFrame=typeValue(frame.link.tree,form);
- const value=invoke(frame.link.tree,makeFrame,args);
- const number=integer(frame.link.tree,frame.link.names.frames.number(body.number,null));
- const address=runtimeCall2(frame.link,runtimeMakeframe,value,number);
- const target=frame.temporary(address,false);
- const storage=applied(frame.link,runtimePlaceat,form,target);
- const sig=body.signature;
- if(sig.receiver!==null){inputField(frame,storage,sig.receiver);}
- for(let i:uint32=0;i<rowCount(sig.parameters);i+=1){inputField(frame,storage,rowAt(sig.parameters,i));}
- if(is<Task>(body.form)){
- const argument=loop??frame.link.tree.expressions.add(absent);
- const start=applied2(frame.link,runtimeRunframe,form,target,argument);
- frame.statement(new Evaluate(start,true));
- }
- const output=valueType(frame.link,sig.result.type);
- const type=typeValue(frame.link.tree,output);
- const result=invoke1(frame.link.tree,type,target);
- frame.statement(new Return(result));
- const code=frame.end();
- return sourceRoutine(frame.link,body,inputs,code);
+function wrapper(reading: Reading, frame: mut<Frame>, inputs: Run<Parameter>, loop: ExpressionId | null): Routine {
+    const body: borrow<SelectedBody> = reading.body;
+    const form = frameType(frame.link, body.number);
+    const base = baseType(frame.link, body);
+    const init = typeValue(frame.link.tree, base);
+    const head = invoke0(frame.link.tree, init);
+    let args = new IdList<Expression>();
+    args.append(named(frame.link.tree, "base", head));
+    for (let i: uint32 = 0; i < rowCount(frame.storage); i += 1) {
+        const field = rowAt(frame.storage, i);
+        if (field.type === null || field.field === null) {
+            continue;
+        }
+        const make = typeValue(frame.link.tree, field.type);
+        const value = invoke0(frame.link.tree, make);
+        args.append(named(frame.link.tree, fieldName(field.field), value));
+    }
+    const makeFrame = typeValue(frame.link.tree, form);
+    const value = invoke(frame.link.tree, makeFrame, args);
+    const number = integer(frame.link.tree, frame.link.names.frames.number(body.number, null));
+    const address = runtimeCall2(frame.link, runtimeMakeframe, value, number);
+    const target = frame.temporary(address, false);
+    const storage = applied(frame.link, runtimePlaceat, form, target);
+    const sig: borrow<Signature> = body.signature;
+    if (sig.receiver !== null) {
+        inputField(reading, frame, storage, sig.receiver);
+    }
+    for (let i: uint32 = 0; i < rowCount(sig.parameters); i += 1) {
+        inputField(reading, frame, storage, rowAt(sig.parameters, i));
+    }
+    if (is<Task>(body.form)) {
+        const argument = loop ?? frame.link.tree.expressions.add(absent);
+        const start = applied2(frame.link, runtimeRunframe, form, target, argument);
+        frame.statement(new Evaluate(start, true));
+    }
+    const output = valueType(frame.link, sig.result.type);
+    const type = typeValue(frame.link.tree, output);
+    const result = invoke1(frame.link.tree, type, target);
+    frame.statement(new Return(result));
+    const code = frame.end();
+    return sourceRoutine(frame.link, body, inputs, code);
 }
-function inputField(frame:mut<Frame>,storage:ExpressionId,id:BindingRef):void{
- const field=rowAt(frame.storage,id.position).field;
- if(field===null){return;}
- const name=frame.name(id);
- const value=reference(frame.link.tree,name);
- const input=frame.body.binding(id).mode.owned()?take(frame.link.tree,value):value;
- const place=member(frame.link.tree,storage,fieldName(field));
- const fill=method1(frame.link.tree,place,"fill",input);
- frame.statement(new Evaluate(fill,true));
+function inputField(reading: Reading, frame: mut<Frame>, storage: ExpressionId, id: BindingRef): void {
+    const field = rowAt(frame.storage, id.position).field;
+    if (field === null) {
+        return;
+    }
+    const name = frame.name(id);
+    const value = reference(frame.link.tree, name);
+    const input = reading.body.binding(id).mode.owned() ? take(frame.link.tree, value) : value;
+    const place = member(frame.link.tree, storage, fieldName(field));
+    const fill = method1(frame.link.tree, place, "fill", input);
+    frame.statement(new Evaluate(fill, true));
 }
-export function writeSuspended(frame:mut<Frame>,inputs:Run<Parameter>):Routine{
- const entryLoop=frame.loop;
- const body=frame.body;
- let parameters=new IdList<Parameter>();
- const demanding=frame.link.layout.looped(body.number);
- if(demanding||is<Task>(body.form)){
- frame.loop=frameParameter(frame.link,parameters,demanding);
- }
- frame.begin();
- const initial=body.initial;
- if(initial!==null){initialClose(frame,initial);}
- writeStatement(frame,body.root);
- finishStep(frame,null);
- const code=frame.end();
- const signature=frame.link.tree.parameters.run(parameters);
- const result=frame.link.runtimeType(runtimeStep);
- const failure=frame.link.runtimeType(runtimeFailure);
- const step=new Routine(signature,new Outcome(result,failure),code,false,null);
- activation(frame.link,body,frame.storage,step);
- frame.loop=entryLoop;
- return wrapper(frame,inputs,entryLoop);
+export function writeSuspended(reading: Reading, frame: mut<Frame>, inputs: Run<Parameter>): Routine {
+    const entryLoop = frame.loop;
+    const body: borrow<SelectedBody> = reading.body;
+    let parameters = new IdList<Parameter>();
+    const demanding = frame.link.layout.looped(body.number);
+    if (demanding || is<Task>(body.form)) {
+        frame.loop = frameParameter(frame.link, parameters, demanding);
+    }
+    frame.begin();
+    const initial: borrow<Suspension | null> = body.initial;
+    if (initial !== null) {
+        initialClose(reading, frame, initial);
+    }
+    writeStatement(reading, frame, body.root);
+    finishStep(frame, null);
+    const code = frame.end();
+    const signature = frame.link.tree.parameters.run(parameters);
+    const result = frame.link.runtimeType(runtimeStep);
+    const failure = frame.link.runtimeType(runtimeFailure);
+    const step = new Routine(signature, new Outcome(result, failure), code, false, null);
+    activation(frame.link, body, frame.storage, step);
+    frame.loop = entryLoop;
+    return wrapper(reading, frame, inputs, entryLoop);
 }

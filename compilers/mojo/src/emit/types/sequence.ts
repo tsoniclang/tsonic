@@ -14,7 +14,6 @@ import {
     runtimeNextnative,
     runtimeNextitem,
     runtimeNextitemlooped,
-    runtimeRequestframe,
     runtimeRequests,
     runtimeUnreached,
     runtimeWalking,
@@ -28,10 +27,10 @@ import { Evaluate, If, Return, type Statement } from "../../tree/statement.js";
 import { type Parameter, conventionEnd, Outcome, type Type } from "../../tree/type.js";
 import { applied, applied2, runtimeCall, runtimeCalls } from "../adapters/apply.js";
 import { structForm } from "../releases/ending.js";
-import { binary, type ExpressionId, integer, invoke, invoke0, member, reference, take } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, invoke0, member, reference, take } from "../frame/expression.js";
 import { Consumer } from "./traversal.js";
 import type { Link } from "../frame/link.js";
-import { frameTypeAt, inputsType, frameInput, frameParameter, valueType } from "./typing.js";
+import { frameTypeAt, frameInput, frameParameter, valueType } from "./typing.js";
 
 const addressName = "at";
 
@@ -79,11 +78,7 @@ function branching(link: mut<Link>, type: TypeId, name: string, result: Id<Type>
         const index = rowAt(rows, position);
         const row: FrameName = link.names.frames.row(index);
         const form = frameTypeAt(link, index);
-        let at = address(link);
-        if (row.inputs !== null) {
-            const pending = inputsType(link, index);
-            at = applied2(link, runtimeRequestframe, pending, at, loop);
-        }
+        const at = address(link);
         let call = at;
         if (link.layout.looped(row.body)) {
             call = applied2(link, result === null ? runtimeEndsequencelooped : runtimeNextitemlooped, form, at, loop);
@@ -127,32 +122,12 @@ function leave(link: mut<Link>, type: Id<Type>): Method {
     return new Method("leave", conventionEnd, null, new Routine(parameters, result, link.tree.block(rows), true, null));
 }
 
-// Enter run only on a program producer still holding its inputs. The
-// same next and release handle every other state, including native sources.
+// Every producer uses the same request and close protocol.
 function consume(link: mut<Link>, type: TypeId, item: Id<Type>): Method {
     let parameters = new IdList<Parameter>();
     const loan = link.layout.releaseLooped(type);
     const consumer = new Consumer(link, parameters, item, loan);
     let body = new IdList<Statement>();
-    let fresh = new IdList<Statement>();
-    const rows = link.names.frames.of(type);
-    for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
-        const index = rowAt(rows, i);
-        const binding = link.runAt(index);
-        const callee = reference(link.tree, binding);
-        const args = consumer.arguments(address(link));
-        const call = invoke(link.tree, callee, args);
-        branch(link, fresh, call, true, index + 1);
-    }
-    if (fresh.count() !== 0) {
-        const at = address(link);
-        const head = runtimeCall(link, runtimeHeadat, at);
-        const state = member(link.tree, head, "state");
-        const zero = integer(link.tree, 0);
-        const unopened = binary(link.tree, operatorEqual, state, zero);
-        const cases = link.tree.block(fresh);
-        body.append(link.tree.addStatement(new If(unopened, cases, null)));
-    }
     const self = link.tree.expressions.add(receiver);
     const args = consumer.arguments(take(link.tree, self));
     const call = runtimeCalls(link, runtimeRequests, args);
@@ -177,7 +152,8 @@ export function writeSequence(link: mut<Link>, type: TypeId): void {
     const release = branching(link, type, "release", null);
     methods.append(link.tree.methods.add(release));
     let form = structForm(link, type, copyNever);
-    if (rowCount(rows)>0||link.names.frames.nativeSource(type)) {
+    const rows = link.names.frames.of(type);
+    if (rowCount(rows) > 0 || link.names.frames.nativeSource(type)) {
         const element = link.program.types.argument(type, 0);
         const item = valueType(link, element);
         const method = consume(link, type, item);

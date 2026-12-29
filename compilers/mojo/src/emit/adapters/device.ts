@@ -1,45 +1,25 @@
+import { type Target, Device, type Invocation } from "@program/targets/control/bodies";
+import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { IdList } from "@base/identity/list";
-import { type Call, type Target, externalOfTarget, ValueTarget } from "@core/operations/call";
-import type { ExternalId } from "@core/storage/key";
-import type { OperationId } from "@core/operations/operation";
+import type { ExternalId, ExternalKey } from "@core/storage/key";
 import { devicePlace, noted } from "./checks.js";
-import { Error, is, type mut, type uint32 } from "@platform/core";
-import { rowAt } from "@platform/list";
 import { encodedField } from "../../selection/native.js";
 import { kindCallable } from "@types/domains/domains";
 import { CountName, type Type } from "../../tree/type.js";
 import { type Expression, Member } from "../../tree/expression.js";
 import { type ExpressionId, invoke, member, reference, truth } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
-import type { Link } from "../frame/link.js";
-import type { Source } from "../frame/source.js";
 import { converted, nativeCallee } from "./foreign.js";
 import { combine } from "./combine.js";
 import { valueType } from "../types/typing.js";
-import { captureName, nameOnly } from "../types/environment.js";
-import { fixedForm } from "../types/fixed.js";
-import { finish, input, taken } from "../slots/operand.js";
-import type { Variables } from "../slots/variable.js";
+import { captureName } from "../types/environment.js";
+import { Id } from "@base/identity/id";
+import { rowCount } from "@platform/list";
 
-export function deviceChoice(link: Link, id: OperationId): boolean | null {
-    const index = link.gpu.device;
-    if (index === null) {
-        return null;
-    }
-    const choice = rowAt(link.program.kernels.devices, index).checks.choice(id);
-    return choice === null ? null : link.gpu.answer(link.program, choice.name) === choice.positive;
-}
-
-function shared(
-    frame: mut<Frame>,
-    source: Source,
-    target: ExternalId,
-    object: ExpressionId,
-    site: uint32,
-): ExpressionId {
-    const actuals = source.program.external(target).application.actuals;
-    const type = source.program.at(actuals, 0);
-    const size = source.program.types.size(source.program.at(actuals, 1));
+function shared(frame: mut<Frame>, target: ExternalId, object: ExpressionId, site: uint32): ExpressionId {
+    const actuals = frame.link.program.external(target).application.actuals;
+    const type = frame.link.program.at(actuals, 0);
+    const size = frame.link.program.types.size(frame.link.program.at(actuals, 1));
     if (size === null) {
         throw new Error("A shared allocation without its static extent");
     }
@@ -52,121 +32,90 @@ function shared(
     return frame.link.tree.expressions.add(new Member(object, name, types));
 }
 
-function native(frame: mut<Frame>, source: Source, id: OperationId, call: Call, target: ExternalId): ExpressionId {
+function native(frame: mut<Frame>, call: Invocation, values: IdList<Expression>, target: ExternalId): ExpressionId {
     const index = frame.link.gpu.device;
-    const external = source.program.external(target);
+    const external = frame.link.program.external(target);
     const effect = external.rules.effects.device;
     if (effect === null || index === null) {
         throw new Error("A host operation in device code");
     }
     const role = effect.role ?? "";
-    const origin = source.code.body.row(id).origin;
+    const placed = effect.place;
+    const signature = external.signature.inputs;
+    const receiver = external.signature.receiver;
+    const origin = frame.site;
     if (role === "has" || role === "fail") {
-        for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
-            input(frame, source, call, i);
-        }
-        const literal = rowAt(source.program.kernels.devices, index).checks.literal(id);
+        const literal = frame.deviceLiteral;
         if (literal === null) {
             throw new Error("A device operation without its literal");
         }
         if (role === "fail") {
             return noted(frame.link, origin, 3, literal);
         }
-        const answer = frame.link.gpu.answer(source.program, literal);
+        const answer = frame.link.gpu.answer(frame.link.program, literal);
         return truth(frame.link.tree, answer);
     }
-    const object = external.signature.receiver ? input(frame, source, call, 0) : null;
+    const object = receiver ? values.at(0) : null;
     let callee: ExpressionId;
     if (role === "shared" && object !== null) {
-        const method = rowAt(source.program.kernels.devices, index).methodSite;
-        const site = frame.link.gpu.allocation(method, origin);
-        callee = shared(frame, source, target, object, site);
+        const site = frame.link.gpu.allocation(origin);
+        callee = shared(frame, target, object, site);
     } else {
         callee = nativeCallee(frame.link, target, object);
     }
     let inputs = new IdList<Expression>();
-    const signature = external.signature.inputs;
-    for (let i: uint32 = external.signature.receiver ? 1 : 0; i < call.inputs.count; i += 1) {
-        const value = input(frame, source, call, i);
-        const type = source.program.input(source.program.at(signature, i)).type;
-        if (source.program.types.kind(type).same(kindCallable)) {
-            inputs.append(combine(frame, source, target, i, value));
+    for (let i: uint32 = receiver ? 1 : 0; i < values.count(); i += 1) {
+        const value = values.at(i);
+        const type = frame.link.program.input(frame.link.program.at(signature, i)).type;
+        if (frame.link.program.types.kind(type).same(kindCallable)) {
+            inputs.append(combine(frame, call, i, value));
             continue;
         }
-        const field = encodedField(source.program, type);
+        const field = encodedField(frame.link.program, type);
         const row = frame.link.names.functions.at(target);
         const conversion = frame.link.names.functions.conversion(row, i);
         inputs.append(
             field === null ? converted(frame.link, conversion, value, type) : member(frame.link.tree, value, field),
         );
     }
-    if (effect.place) {
+    if (placed) {
         inputs.append(devicePlace(frame.link, origin, ""));
     }
     return invoke(frame.link.tree, callee, inputs);
 }
 
-// A verified edge is a direct call, also when the source called a function value.
-function selected(frame: mut<Frame>, source: Source, call: Call, target: Target, placed: boolean): ExpressionId {
-    const id = frame.current;
-    const index = frame.link.gpu.device;
-    if (index === null) {
-        throw new Error("A device call without an instance");
+export function deviceCall(frame: mut<Frame>, call: Invocation, values: IdList<Expression>): ExpressionId | null {
+    const target: borrow<Target> = call.target;
+    let placed = false;
+    if (is<Id<ExternalKey>>(target)) {
+        const external = frame.link.program.external(target);
+        if (external.deviceBody === null) {
+            return native(frame, call, values, target);
+        }
+        const effect = external.rules.effects.device;
+        if (effect === null) {
+            throw new Error("Device method lacks its declaration");
+        }
+        placed = effect.place;
     }
-    const instance = rowAt(source.program.kernels.devices, index);
-    const child = instance.calls.lookup(id.position, 0);
-    if (child === null) {
-        throw new Error("A missing device edge");
-    }
+    const child = frame.link.gpu.routine(call);
     const binding = frame.link.deviceRoutine(child);
     const callee = reference(frame.link.tree, binding);
     let inputs = new IdList<Expression>();
     inputs.append(frame.link.gpu.at());
-    if (is<ValueTarget>(target)) {
-        const value = nameOnly(source, target) ? null : taken(frame, source, target.callee);
-        const body = rowAt(source.program.kernels.devices, child).body;
-        const count = source.layout.bodies.code(source.program, body).body.captures.count;
-        const fixed = instance.functions.lookup(id.position, 0);
-        if (fixed === null) {
-            throw new Error("A device call without a fixed function");
+    const body = frame.link.layout.selected.body(child, new Device());
+    for (let i: uint32 = 0; i < rowCount(body.signature.captures); i += 1) {
+        const captured = frame.prepared;
+        if (captured === null) {
+            throw new Error("Missing device closure environment");
         }
-        if (count !== 0) {
-            if (value === null) {
-                throw new Error("A device call without its closure environment");
-            }
-            const form = fixedForm(frame.link, fixed);
-            const object = count === 1 ? value : frame.keep(value, form);
-            for (let i: uint32 = 0; i < count; i += 1) {
-                inputs.append(member(frame.link.tree, object, captureName(i)));
-            }
-        }
+        inputs.append(member(frame.link.tree, captured, captureName(i)));
     }
-    for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
-        inputs.append(input(frame, source, call, i));
+    for (let i: uint32 = 0; i < values.count(); i += 1) {
+        inputs.append(values.at(i));
     }
     if (placed) {
-        inputs.append(devicePlace(frame.link, source.code.body.row(id).origin, ""));
+        inputs.append(devicePlace(frame.link, frame.site, ""));
     }
     return invoke(frame.link.tree, callee, inputs);
-}
-
-export function deviceCall(frame: mut<Frame>, source: Source, variables: Variables, call: Call, chosen: Target): void {
-    const id = frame.current;
-    const target = externalOfTarget(chosen);
-    let value: ExpressionId;
-    if (target === null) {
-        value = selected(frame, source, call, chosen, false);
-    } else {
-        const external = source.program.external(target);
-        const effect = external.rules.effects.device;
-        if (external.deviceBody === null) {
-            value = native(frame, source, id, call, target);
-        } else {
-            if (effect === null) {
-                throw new Error("A device method without its device declaration");
-            }
-            value = selected(frame, source, call, chosen, effect.place);
-        }
-    }
-    finish(frame, source, variables, id, value);
 }

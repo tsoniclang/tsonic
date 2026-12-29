@@ -1,110 +1,118 @@
+import { move, type borrow, is, Error, type uint32, type mut } from "@platform/core";
+import type { Reading } from "../frame/source.js";
+import type { Fault } from "@types/domains/operators";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { InstanceKey } from "@core/storage/key";
 import type { ConstantId } from "@core/storage/constant";
-import { is,Error,type uint32 } from "@platform/core";
-import { rowAt,rowCount } from "@platform/list";
-import { EndRange,EndOffer,ReleaseStorage } from "@program/targets/control/cleanup";
-import { type Guard,BoundCheck,Location } from "@program/targets/control/events";
+import { rowAt, rowCount, type List } from "@platform/list";
+import { EndRange, EndOffer, ReleaseStorage, type End } from "@program/targets/control/cleanup";
+import { type Guard, BoundCheck, Location, type Change } from "@program/targets/control/events";
 import { runtimeDetachafter } from "../../runtime/catalog.js";
 import type { Expression } from "../../tree/expression.js";
-import { Assign,If,Evaluate } from "../../tree/statement.js";
+import { Assign, If, Evaluate } from "../../tree/statement.js";
 import { operatorNot } from "../../tree/operator.js";
 import { runtimeCall2 } from "../adapters/apply.js";
 import { foreignCall } from "../adapters/foreign.js";
 import { location } from "../expressions/places.js";
-import { method0,truth,take,unary,type ExpressionId } from "../frame/expression.js";
+import { method0, truth, take, unary, type ExpressionId } from "../frame/expression.js";
 import { eventAt } from "../frame/events.js";
-import { ending,hooked } from "../releases/ending.js";
+import { ending, hooked } from "../releases/ending.js";
 import { movedOut } from "../slots/moved.js";
 import { constantOperand } from "../values/constant.js";
-import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
-import type { End } from "@program/targets/control/cleanup";
-import type { Change } from "@program/targets/control/events";
-import type { List } from "@platform/list";
 import type { SourceSite } from "@program/rows/program";
 
-export function writeEnd(frame: mut<Frame>, end: End, site: SourceSite): void {
-    if(is<ReleaseStorage>(end)){
- const form=rowAt(frame.storage,end.binding.position);
- const row=frame.body.binding(end.binding);
- if(form.field!==null||row.storage.conditional){
- const home=frame.home(end.binding);
- const drop=method0(frame.link.tree,home,"empty");
- frame.statement(new Evaluate(drop,true));
- }
- return;
-}
-if(is<EndRange>(end)){
- const source=frame.local(end.source);
- const bound=eventAt(frame.body,end.bounds).check;
- if(bound===null||!is<BoundCheck>(bound)){throw new Error("Missing selected range bound");}
- const count=checkedValue(frame,bound.index);
- const tail=runtimeCall2(frame.link,runtimeDetachafter,source,count);
- const detached=frame.temporary(tail,false);
- const type=frame.body.binding(end.source).type;
- const removed=take(frame.link.tree,detached);
- frame.statement(ending(frame.link,type,removed,frame.loop));
- return;
-}
-if(is<EndOffer>(end)){
- const value=frame.local(end.value);
- const type=frame.body.binding(end.value).type;
- const given=movedOut(frame.link,type,value);
- frame.statement(ending(frame.link,type,given,frame.loop));
- return;
-}
-const place=location(frame,end.value);
-const hook=end.hook;
-if(hook!==null){
- if(is<Id<InstanceKey>>(hook)){
- const call=hooked(frame.link,hook,place,frame.loop);
- frame.statement(new Evaluate(call,true));
- }else{
- let values=new IdList<Expression>();
- values.append(place);
- const call=foreignCall(frame.link,frame.loop,hook,values);
- frame.statement(new Evaluate(call,true));
- }
- return;
-}
-const item=movedOut(frame.link,end.type,place);
-frame.statement(ending(frame.link,end.type,item,frame.loop));
+export function writeEnd(reading: Reading, frame: mut<Frame>, end: End, site: SourceSite): void {
+    if (is<ReleaseStorage>(end)) {
+        const form = rowAt(frame.storage, end.binding.position);
+        const row = reading.body.binding(end.binding);
+        if (form.field !== null || row.storage.conditional) {
+            const home = frame.home(end.binding);
+            const drop = method0(frame.link.tree, home, "empty");
+            frame.statement(new Evaluate(drop, true));
+        }
+        return;
+    }
+    if (is<EndRange>(end)) {
+        const source = frame.local(end.source);
+        const bound: borrow<Fault | BoundCheck | null> = eventAt(reading.body, end.bounds).check;
+        if (bound === null || !is<BoundCheck>(bound)) {
+            throw new Error("Missing selected range bound");
+        }
+        const count = checkedValue(reading, frame, bound.index);
+        const tail = runtimeCall2(frame.link, runtimeDetachafter, source, count);
+        const detached = frame.temporary(tail, false);
+        const type = reading.body.binding(end.source).type;
+        const removed = take(frame.link.tree, detached);
+        const action = ending(frame.link, type, removed, frame.loop);
+        frame.statement(move(action));
+        return;
+    }
+    if (is<EndOffer>(end)) {
+        const value = frame.local(end.value);
+        const type = reading.body.binding(end.value).type;
+        const given = movedOut(frame.link, type, value);
+        const action = ending(frame.link, type, given, frame.loop);
+        frame.statement(move(action));
+        return;
+    }
+    const place = location(reading, frame, end.value);
+    const hook = end.hook;
+    if (hook !== null) {
+        if (is<Id<InstanceKey>>(hook)) {
+            const call = hooked(frame.link, hook, place, frame.loop);
+            frame.statement(new Evaluate(call, true));
+        } else {
+            let values = new IdList<Expression>();
+            values.append(place);
+            const call = foreignCall(frame.link, frame.loop, hook, values);
+            frame.statement(new Evaluate(call, true));
+        }
+        return;
+    }
+    const item = movedOut(frame.link, end.type, place);
+    const action = ending(frame.link, end.type, item, frame.loop);
+    frame.statement(move(action));
 }
 
 export function applyChanges(frame: mut<Frame>, changes: List<Change>): void {
-    let reads=new IdList<Expression>();
-for(let i:uint32=0;i<rowCount(changes);i+=1){
- const condition=rowAt(changes,i).unless;
- if(condition!==null){
- const value=guard(frame,condition);
- reads.append(frame.temporary(value,false));
- }
-}
-let position:uint32=0;
-for(let i:uint32=0;i<rowCount(changes);i+=1){
- const change=rowAt(changes,i);
- const target=guard(frame,change.guard);
- const value=truth(frame.link.tree,change.value);
- if(change.unless===null){frame.statement(new Assign(target,value));}
- else{
- const test=unary(frame.link.tree,operatorNot,reads.at(position));
- position+=1;
- frame.begin();
- frame.statement(new Assign(target,value));
- const body=frame.end();
- frame.statement(new If(test,body,null));
- }
-}
+    let reads = new IdList<Expression>();
+    for (let i: uint32 = 0; i < rowCount(changes); i += 1) {
+        const condition = rowAt(changes, i).unless;
+        if (condition !== null) {
+            const value = guard(frame, condition);
+            reads.append(frame.temporary(value, false));
+        }
+    }
+    let position: uint32 = 0;
+    for (let i: uint32 = 0; i < rowCount(changes); i += 1) {
+        const change = rowAt(changes, i);
+        const target = guard(frame, change.guard);
+        const value = truth(frame.link.tree, change.value);
+        if (change.unless === null) {
+            frame.statement(new Assign(target, value));
+        } else {
+            const test = unary(frame.link.tree, operatorNot, reads.at(position));
+            position += 1;
+            frame.begin();
+            frame.statement(new Assign(target, value));
+            const body = frame.end();
+            frame.statement(new If(test, body, null));
+        }
+    }
 }
 
-export function guard(frame:Frame,flag:Guard):ExpressionId{
- const known=frame.flags.lookup(flag.scope.position,flag.position);
- if(known===null){throw new Error("Guard outside the active cleanup region");}
- return new Id<Expression>(known);
+export function guard(frame: Frame, flag: Guard): ExpressionId {
+    const known = frame.flags.lookup(flag.scope.position, flag.position);
+    if (known === null) {
+        throw new Error("Guard outside the active cleanup region");
+    }
+    return new Id<Expression>(known);
 }
-export function checkedValue(frame:mut<Frame>,value:Location|ConstantId):ExpressionId{
- if(is<Location>(value)){return location(frame,value);}
- return constantOperand(frame.link,frame.link.program,value);
+export function checkedValue(reading: Reading, frame: mut<Frame>, value: Location | ConstantId): ExpressionId {
+    if (is<Location>(value)) {
+        return location(reading, frame, value);
+    }
+    return constantOperand(frame.link, reading.program, value);
 }

@@ -1,13 +1,10 @@
 import { Host } from "@program/targets/control/bodies";
-import { siteOf } from "@program/rows/program";
+import { siteOf, type Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { writeBody } from "./body.js";
-import type { Parameter } from "../tree/type.js";
-import { IdList } from "@base/identity/list";
 import { TextConstant } from "@core/storage/constant";
 import type { InstanceId, ModuleConstantId } from "@core/storage/key";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "@platform/core";
-import type { Program } from "@program/rows/program";
 import type { ModuleId } from "@source/project";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { kindCallable, kindChar, kindSequence, kindUnion } from "@types/domains/domains";
@@ -15,7 +12,6 @@ import { homeKept } from "../layout/constant.js";
 import type { Layout } from "../layout/layout.js";
 import { dispatched } from "../layout/union.js";
 import type { OutputModule } from "../selection/modules.js";
-import { framesModule } from "../selection/frames.js";
 import { typesModule } from "../selection/structs.js";
 import type { OutputNames } from "../selection/names.js";
 import { intrinsicStaticString } from "../tree/intrinsic.js";
@@ -37,10 +33,10 @@ import { valueType } from "./types/typing.js";
 import { writeScalarArm, writeUnion } from "./types/variant.js";
 
 function writeFunction(link: mut<Link>, program: Program, layout: Layout, id: InstanceId): void {
-    const number=layout.bodies.instance(id);
-    const routine=writeBody(link,layout.selected,number,new Host());
-    const name=link.instance(id);
-    link.item(new FunctionItem(name,routine));
+    const number = layout.bodies.instance(id);
+    const routine = writeBody(link, program, layout.selected, number, new Host());
+    const name = link.instance(id);
+    link.item(new FunctionItem(name, routine));
 }
 
 function writeConstant(link: mut<Link>, program: Program, id: ModuleConstantId): void {
@@ -66,9 +62,13 @@ export class Descriptors {
         this.needed = zeros(count);
     }
 
-    initializer(this:mut<Descriptors>,type:TypeId):void{this.needed.replace(type.position,1);}
+    initializer(this: mut<Descriptors>, type: TypeId): void {
+        this.needed.replace(type.position, 1);
+    }
     collect(this: mut<Descriptors>, link: Link): void {
-        for(let i:uint32=0;i<link.initializers.count();i+=1){this.initializer(link.initializers.at(i));}
+        for (let i: uint32 = 0; i < link.initializers.count(); i += 1) {
+            this.initializer(link.initializers.at(i));
+        }
         for (let i: uint32 = 0; i < link.descriptors.count(); i += 1) {
             this.needed.replace(link.descriptors.at(i).position, 1);
         }
@@ -146,7 +146,7 @@ export function emitModule(
     let link = new Link(program, layout, names, module.module, descriptors.test);
     for (let i: uint32 = 0; i < module.aliases.count(); i += 1) {
         const row = program.attributes.at(module.aliases.at(i).position);
-        const location = placeText(program,siteOf(program,row.subject));
+        const location = placeText(program, siteOf(program, row.subject));
         const subject = concat(concat(row.label, " at "), location);
         link.item(new Deprecation(i, subject, program.attributes.text(row)));
     }
@@ -161,10 +161,10 @@ export function emitModule(
         }
     }
     for (let position: uint32 = 0; position < module.closures.count(); position += 1) {
-        const index=layout.bodies.closure(module.closures.at(position));
- const body=layout.selected.body(index,new Host());
- const routine=writeBody(link,layout.selected,index,new Host());
- writeClosure(link,body,routine);
+        const index = layout.bodies.closure(module.closures.at(position));
+        const body = layout.selected.body(index, new Host());
+        const routine = writeBody(link, program, layout.selected, index, new Host());
+        writeClosure(link, body, routine);
     }
     writeSubmissions(link, program, layout);
     descriptors.collect(link);

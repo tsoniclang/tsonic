@@ -1,14 +1,17 @@
+import type { Reading } from "../frame/source.js";
+import type { SourceSite } from "@program/rows/program";
+import type { BoundCheck } from "@program/targets/control/events";
+import type { NumericOperation } from "@types/domains/operators";
+import { checkedValue } from "../cleanup/ends.js";
+import { typed, arithmetic } from "../values/number.js";
 import { IdList } from "@base/identity/list";
-import { type Arithmetic, Bound, through } from "@core/operations/compute";
-import type { OperationId } from "@core/operations/operation";
-import type { Origin } from "@core/storage/origin";
 import { appendRow, rowCount } from "@platform/list";
-import { Error, is, type mut, type uint32 } from "@platform/core";
+import { Error, type mut, type uint32 } from "@platform/core";
 import { kindArray, kindBoolean, kindUnion } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Block } from "../../tree/block.js";
 import { Choice, type Expression } from "../../tree/expression.js";
-import { intrinsicBool, intrinsicOptional } from "../../tree/intrinsic.js";
+import { intrinsicOptional } from "../../tree/intrinsic.js";
 import { operatorEqual, operatorLess, operatorLessEqual, operatorNot } from "../../tree/operator.js";
 import { Assign, Evaluate, If, type Statement } from "../../tree/statement.js";
 import {
@@ -28,25 +31,19 @@ import {
 } from "../frame/expression.js";
 import { type Frame, heldChange, heldRead, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
-import type { Source } from "../frame/source.js";
 import { valueType } from "../types/typing.js";
 import { absence, scalar } from "../../layout/union.js";
 import { absent } from "../../tree/literal.js";
 import { missingValue } from "../values/arm.js";
 import { objectValue } from "../values/constant.js";
-import { arithmetic } from "../values/number.js";
 
-// A source node has one number throughout the program, including across modules and queue submissions.
-export function devicePlace(link: mut<Link>, origin: Origin, message: string): ExpressionId {
-    const site = origin.node.position + 1;
-    if (link.gpu.places.insert(site, 0, rowCount(link.gpu.origins)) === null) {
-        appendRow(link.gpu.origins, origin);
-        appendRow(link.gpu.messages, message);
-    }
-    return integer(link.tree, site);
+export function devicePlace(link: mut<Link>, site: SourceSite, message: string): ExpressionId {
+    appendRow(link.gpu.origins, site);
+    appendRow(link.gpu.messages, message);
+    return integer(link.tree, rowCount(link.gpu.origins));
 }
 
-export function noted(link: mut<Link>, origin: Origin, code: uint32, message: string): ExpressionId {
+export function noted(link: mut<Link>, origin: SourceSite, code: uint32, message: string): ExpressionId {
     const module = link.gpu.provider;
     const binding = link.library(module, "noted");
     const callee = reference(link.tree, binding);
@@ -62,28 +59,15 @@ function block(link: mut<Link>, statement: Statement): Block {
     return link.tree.block(statements);
 }
 
-export function deviceBound(
-    frame: mut<Frame>,
-    source: Source,
-    id: OperationId,
-    index: ExpressionId,
-    length: ExpressionId,
-): void {
-    const device = frame.link.gpu.device;
-    if (device === null) {
-        throw new Error("A device bound without a device");
-    }
-    const bound = source.code.body.row(id).operation;
-    if (!is<Bound>(bound)) {
-        throw new Error("Expected a device bound");
-    }
-    const comparison = bound.comparison.same(through) ? operatorLessEqual : operatorLess;
+export function deviceBound(reading: Reading, frame: mut<Frame>, check: BoundCheck, site: SourceSite): void {
+    const index = checkedValue(reading, frame, check.index);
+    const length = checkedValue(reading, frame, check.length);
+    const comparison = check.inclusive ? operatorLessEqual : operatorLess;
     const valid = binary(frame.link.tree, comparison, index, length);
-    const type = frame.link.plain(intrinsicBool);
-    const test = frame.keep(valid, type);
-    frame.link.gpu.bounds.insert(device, id.position, test.position);
+    const test = frame.temporary(valid, false);
+    frame.valid = test;
     const invalid = unary(frame.link.tree, operatorNot, test);
-    const record = noted(frame.link, source.code.body.row(id).origin, 1, "");
+    const record = noted(frame.link, site, 1, "");
     const failure = block(frame.link, new Evaluate(record, true));
     frame.statement(new If(invalid, failure, null));
 }
@@ -144,7 +128,7 @@ function scratch(frame: mut<Frame>, type: TypeId, test: ExpressionId): Expressio
     const space = frame.link.typeOf1(intrinsicOptional, form);
     const home = typeValue(frame.link.tree, space);
     const empty = invoke0(frame.link.tree, home);
-    const storage = frame.keep(empty, space);
+    const storage = frame.temporary(empty, false);
     const value = deviceZero(frame.link, type);
     const fill = invoke1(frame.link.tree, home, value);
     const invalid = unary(frame.link.tree, operatorNot, test);
@@ -158,7 +142,7 @@ export function deviceRead(frame: mut<Frame>, type: TypeId, value: ExpressionId,
     const zero = deviceZero(frame.link, type);
     const selected = frame.link.tree.expressions.add(new Choice(test, value, zero));
     const form = valueType(frame.link, type);
-    return frame.keep(selected, form);
+    return frame.temporary(selected, false);
 }
 
 export function deviceLoan(
@@ -179,18 +163,16 @@ export function deviceLoan(
 // Materialize both operands before checking either one. The valid branch cannot raise.
 export function division(
     frame: mut<Frame>,
-    source: Source,
-    op: Arithmetic,
+    op: NumericOperation,
     first: ExpressionId,
     second: ExpressionId,
+    origin: SourceSite,
 ): ExpressionId {
-    const type = source.slot(op.result).type;
-    const form = valueType(frame.link, type);
-    const left = frame.keep(first, form);
-    const right = frame.keep(second, form);
+    const left = frame.temporary(first, false);
+    const right = frame.temporary(second, false);
     const zero = integer(frame.link.tree, 0);
-    const result = frame.keep(zero, form);
-    const origin = source.code.body.row(frame.current).origin;
+    const initial = typed(frame.link, op.domain, zero);
+    const result = frame.temporary(initial, false);
     const empty = binary(frame.link.tree, operatorEqual, right, zero);
     const record = noted(frame.link, origin, 2, "");
     const failure = block(frame.link, new Evaluate(record, true));

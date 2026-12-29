@@ -31,7 +31,7 @@ function callable(program: Program, layout: Layout, names: OutputNames, id: Inst
         names.frames.has(body) ||
         layout.looped(body) ||
         layout.selected.facts.failures.body(body) ||
-        layout.selected.facts.kernels.hostInstance(body)!==null
+        layout.selected.facts.kernels.hostInstance(body) !== null
     ) {
         return false;
     }

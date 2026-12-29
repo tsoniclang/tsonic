@@ -1,5 +1,3 @@
-// LLD 05 §5. The package owns registration and turns. The sole native
-// continuation owns its delivery cell and the stop returned by install.
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId, InstanceId } from "@core/storage/key";
@@ -43,6 +41,9 @@ import { valueOf } from "../types/receiver.js";
 import { inputForm, loopParameter, origin, pointerTo, valueType } from "../types/typing.js";
 import { missingValue, someValue } from "../values/arm.js";
 import { applied, runtimeCall, runtimeCalls } from "./apply.js";
+
+// LLD 05 §5. The package owns registration and turns. The sole native
+// continuation owns its delivery cell and the stop returned by install.
 
 // Both arities install the same callback and return the same stop type.
 export function inputType(link: Link, install: InstanceId, position: uint32): TypeId {

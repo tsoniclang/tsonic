@@ -1,51 +1,63 @@
+import { DeviceCapture } from "@program/targets/selection/demand";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { Body } from "@core/bodies/body";
 import type { ClosureId, ClosureKey } from "@core/storage/key";
-import type { Slot, SlotId } from "@core/storage/slot";
-import { type borrow, type mut, type uint32 } from "@platform/core";
-import { rowAt } from "@platform/list";
-import type { Program } from "@program/rows/program";
+import { type mut, type uint32, is } from "@platform/core";
+import { rowAt, rowCount } from "@platform/list";
 import { Binding } from "../../tree/binding.js";
 import { intrinsicBool } from "../../tree/intrinsic.js";
 import { copyBits, copyWritten, type Method, StructField, StructForm, StructItem } from "../../tree/item.js";
 import type { Type } from "../../tree/type.js";
 import type { Link } from "../frame/link.js";
 import { deviceForm } from "./device.js";
-import { captureCount, captureName, captureSlot } from "./environment.js";
+import { captureName } from "./environment.js";
+import { Device } from "@program/targets/control/bodies";
 
-import { Device, type SelectedBody } from "@program/targets/control/bodies";
-import { is } from "@platform/core";
-import {rowCount} from "@platform/list";
-
-export function environment(link:Link,fixed:uint32):ClosureId|null{
- const device=link.layout.selected.body(fixed,new Device());
- const id=device.id;
- return is<Id<ClosureKey>>(id)&&rowCount(device.signature.captures)>0?id:null;
+export function environment(link: Link, fixed: uint32): ClosureId | null {
+    const device = link.layout.selected.body(fixed, new Device());
+    const id = device.id;
+    return is<Id<ClosureKey>>(id) && rowCount(device.signature.captures) > 0 ? id : null;
 }
 
-export function fixedCapture(link:mut<Link>,device:SelectedBody,position:uint32):Id<Type>{
- const slot=device.binding(rowAt(device.signature.captures,position));
- const inner=slot.supplier;
- if(inner===null){return deviceForm(link,slot.type);}
- const child=link.layout.selected.body(inner.invocation,new Device());
- return fixedForm(link,child);
+export function capture(link: Link, device: uint32, position: uint32): DeviceCapture {
+    const body = link.layout.selected.body(device, new Device());
+    const slot = body.binding(rowAt(body.signature.captures, position));
+    const supplier = slot.supplier;
+    return new DeviceCapture(slot.type, slot.mode, supplier === null ? null : supplier.layout);
 }
-// The binding selects the code. Only the values needed by that code belong in the environment.
-export function fixedForm(link: mut<Link>, device: SelectedBody): Id<Type> {
- const fixed=device.number;
-    const known = link.gpu.fixed.lookup(fixed, 0);
+export function fixedCapture(link: mut<Link>, device: uint32, position: uint32): Id<Type> {
+    const field = capture(link, device, position);
+    return fieldType(link, field);
+}
+function fieldType(link: mut<Link>, field: DeviceCapture): Id<Type> {
+    const layout = field.layout;
+    return layout === null ? deviceForm(link, field.type) : fixedLayout(link, layout);
+}
+export function fixedForm(link: mut<Link>, device: uint32): Id<Type> {
+    const body = link.layout.selected.body(device, new Device());
+    const count = rowCount(body.signature.captures);
+    return form(link, device, count, true);
+}
+export function fixedLayout(link: mut<Link>, layout: uint32): Id<Type> {
+    const count = rowCount(rowAt(link.layout.selected.facts.kernels.environments, layout).fields);
+    return form(link, layout, count, false);
+}
+function form(link: mut<Link>, fixed: uint32, count: uint32, invoked: boolean): Id<Type> {
+    const key: uint32 = invoked ? 1 : 0;
+    const known = link.gpu.fixed.lookup(fixed, key);
     if (known !== null) {
         return new Id<Type>(known);
     }
-    const id = environment(link, fixed);
-    if (id === null) {
+    if (count === 0) {
         return link.plain(intrinsicBool);
     }
     let fields = new IdList<StructField>();
     let packed = false;
-    for (let i: uint32 = 0; i < rowCount(device.signature.captures); i += 1) {
-        const type=fixedCapture(link,device,i);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const field = invoked
+            ? capture(link, fixed, i)
+            : rowAt(rowAt(link.layout.selected.facts.kernels.environments, fixed).fields, i);
+        const type = fieldType(link, field);
         if (link.gpu.needsPacking(type.position)) {
             packed = true;
         }
@@ -60,6 +72,6 @@ export function fixedForm(link: mut<Link>, device: SelectedBody): Id<Type> {
     if (packed) {
         link.gpu.markPacked(result.position);
     }
-    link.gpu.fixed.insert(fixed, 0, result.position);
+    link.gpu.fixed.insert(fixed, key, result.position);
     return result;
 }

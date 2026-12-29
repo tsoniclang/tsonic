@@ -1,9 +1,6 @@
-// Erased child addresses carry the number assigned by selection/frames.
-// Only this dispatch recovers the closed frame type and its entry origins.
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { mut, uint32 } from "@platform/core";
-import { Error } from "@platform/core";
+import { type mut, type uint32, Error } from "@platform/core";
 import {
     runtimeAddress,
     runtimeSubscription,
@@ -16,7 +13,6 @@ import {
 import { Binding } from "../../tree/binding.js";
 import { FunctionItem } from "../../tree/item.js";
 import { operatorEqual } from "../../tree/operator.js";
-
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, If, Return, type Statement } from "../../tree/statement.js";
 import { Parameter, conventionRead, Outcome, type Type } from "../../tree/type.js";
@@ -24,6 +20,9 @@ import { applied2, runtimeCall } from "../adapters/apply.js";
 import { binary, integer, invoke0, member, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { closeLoan, frameArgument, frameParameter, frameTypeAt, loopInput, valueType } from "./typing.js";
+
+// Erased child addresses carry the number assigned by selection/frames.
+// Only this dispatch recovers the closed frame type and its entry origins.
 
 export const stepFrames = "stepframes";
 export const closeFrames = "closeframes";

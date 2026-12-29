@@ -1,4 +1,3 @@
-// Lowering §22.2. Typed platform routines for closed runtime operations.
 import { type RuntimeRole, roleFailureHost } from "@source/facts";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -12,7 +11,8 @@ import { runtimeFailure } from "../../runtime/catalog.js";
 import { faultFile } from "../../runtime/files.js";
 import { absent } from "../../tree/literal.js";
 import { armTag } from "../../layout/union.js";
-import { arm, Spot } from "../values/place.js";
+import { armOut } from "../values/arm.js";
+import type { TypeId } from "@types/rows/type-rows";
 import { intrinsicInt, intrinsicOptional } from "../../tree/intrinsic.js";
 import { FunctionItem } from "../../tree/item.js";
 import { operatorEqual, operatorOr } from "../../tree/operator.js";
@@ -35,6 +35,8 @@ import {
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { inputForm, valueType } from "../types/typing.js";
+
+// Lowering §22.2. Typed platform routines for closed runtime operations.
 
 function specialized(link: mut<Link>, module: string, name: string, element: Id<Type>): ExpressionId {
     let types = new IdList<Type>();
@@ -73,16 +75,16 @@ function pointer(link: mut<Link>, id: ExternalId, inputs: IdList<Expression>, bo
 }
 
 // The selected union is a loan. Read a payload only under its own tag.
-function detail(link: mut<Link>, code: Spot, kind: Kind): ExpressionId {
-    for (let i: uint32 = 0; i < link.program.types.memberCount(code.type); i += 1) {
-        const type = link.program.types.member(code.type, i);
+function detail(link: mut<Link>, code: ExpressionId, union: TypeId, kind: Kind): ExpressionId {
+    for (let i: uint32 = 0; i < link.program.types.memberCount(union); i += 1) {
+        const type = link.program.types.member(union, i);
         if (!link.program.types.kind(type).same(kind)) {
             continue;
         }
-        const tag = member(link.tree, code.value, "tag");
+        const tag = member(link.tree, code, "tag");
         const number = integer(link.tree, armTag(link.program, type));
         const present = binary(link.tree, operatorEqual, tag, number);
-        const payload = arm(link, code, type).value;
+        const payload = armOut(link, union, type, code);
         const owned = kind.same(kindString) ? method0(link.tree, payload, "copy") : payload;
         const value = valueType(link, type);
         const optional = link.typeOf1(intrinsicOptional, value);
@@ -98,11 +100,12 @@ function detail(link: mut<Link>, code: Spot, kind: Kind): ExpressionId {
 function host(link: mut<Link>, id: ExternalId, names: IdList<Expression>): ExpressionId {
     const inputs = link.program.external(id).signature.inputs;
     const input = link.program.input(link.program.at(inputs, 1));
-    const code = new Spot(names.at(1), input.type, input.content);
+    const code = names.at(1);
+    const union = input.type;
     let given = new IdList<Expression>();
     given.append(names.at(0));
-    given.append(detail(link, code, kindInt32));
-    given.append(detail(link, code, kindString));
+    given.append(detail(link, code, union, kindInt32));
+    given.append(detail(link, code, union, kindString));
     given.append(names.at(2));
     given.append(names.at(3));
     const name = link.library(faultFile, "raiseHost");

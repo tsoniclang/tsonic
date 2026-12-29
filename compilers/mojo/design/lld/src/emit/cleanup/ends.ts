@@ -3,6 +3,7 @@
  * Excludes: Inferring an end from native reachability.
  */
 
+import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
@@ -12,7 +13,7 @@ import type { List } from "@platform/list";
 import type { SourceSite } from "@program/rows/program";
 
 /** [lld] End a value at its supplied location, a removed interval from high to low after shortening, an unclaimed offer or explicit physical storage. Keep the original site. */
-export function writeEnd(frame: mut<Frame>, end: End, site: SourceSite): void {
+export function writeEnd(reading: Reading, frame: mut<Frame>, end: End, site: SourceSite): void {
     design();
 }
 

@@ -3,6 +3,7 @@
  * Excludes: Creating a pair object or repeating the boundary.
  */
 
+import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
@@ -19,6 +20,12 @@ export function devicePart(frame: mut<Frame>, call: Invocation, values: IdList<E
 }
 
 /** [lld] Install the two chosen views after the single check. Retain both indicated origins. */
-export function deviceSplit(frame: mut<Frame>, node: Split<Use>, source: ExpressionId, at: ExpressionId): void {
+export function deviceSplit(
+    reading: Reading,
+    frame: mut<Frame>,
+    node: Split<Use>,
+    source: ExpressionId,
+    at: ExpressionId,
+): void {
     design();
 }

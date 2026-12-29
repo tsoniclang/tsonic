@@ -58,7 +58,6 @@ import {
     SignatureInput,
     Type,
 } from "../../tree/type.js";
-
 import { type ExpressionId, invoke0, reference, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 
@@ -403,11 +402,6 @@ export function frameType(link: mut<Link>, body: uint32): Id<Type> {
 export function frameTypeAt(link: mut<Link>, position: uint32): Id<Type> {
     const binding = link.frameAt(position);
     return placedType(link, position, binding, false);
-}
-
-export function inputsType(link: mut<Link>, position: uint32): Id<Type> {
-    const binding = link.inputsAt(position);
-    return placedType(link, position, binding, true);
 }
 
 function placedType(link: mut<Link>, position: uint32, binding: Id<Binding>, unopened: boolean): Id<Type> {

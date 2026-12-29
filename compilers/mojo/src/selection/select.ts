@@ -1,4 +1,3 @@
-// LLD 10. Match each reached external and callback once before emission.
 import { Id } from "@base/identity/id";
 import type { ExternalId, ExternalKey } from "@core/storage/key";
 import { is, move, type mut, type uint32 } from "@platform/core";
@@ -14,6 +13,8 @@ import type { TypeRow } from "@types/rows/type-rows";
 import { concat, decimal } from "../platform/format.js";
 import type { OutputOrder } from "./exports.js";
 import { Edge, FunctionLinks, type SuppliedLinks } from "./links.js";
+
+// LLD 10. Match each reached external and callback once before emission.
 
 function bindCallbacks(
     program: Program,

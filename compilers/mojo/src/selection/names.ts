@@ -86,9 +86,12 @@ export class OutputNames {
         this.structs = move(structs);
         this.hosts = createList<string>();
         for (let i: uint32 = 0; i < rowCount(program.kernels.hosts); i += 1) {
-            if(!order.selection.facts.kernels.includesHost(i)){appendRow(this.hosts,"");continue;}
- const number=order.selection.facts.kernels.hostNumber(i);
-const body=order.selection.body(number,new Host());
+            if (!order.selection.facts.kernels.includesHost(i)) {
+                appendRow(this.hosts, "");
+                continue;
+            }
+            const number = order.selection.facts.kernels.hostNumber(i);
+            const body = order.selection.body(number, new Host());
             appendRow(this.hosts, names.free(homeOf(program, body).position, "launch"));
         }
         this.methods = new Methods(program, layout, this.structs);

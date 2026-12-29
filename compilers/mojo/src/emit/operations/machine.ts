@@ -1,7 +1,6 @@
 import type { Invocation } from "@program/targets/control/bodies";
 import { CallSignature } from "@core/storage/signature";
 import type { Expression } from "../../tree/expression.js";
-// LLD 10. The closed target selects the action and the type of its storage.
 import { IdList } from "@base/identity/list";
 import {
     storageAllocate,
@@ -33,7 +32,6 @@ import {
 } from "@core/operations/machine";
 import { Error, is, type mut } from "@platform/core";
 import type { Carrier } from "@types/rows/carrier";
-import { ownedPassing } from "@types/rows/type-rows";
 import {
     type RuntimeName,
     runtimeAccesscell,
@@ -53,20 +51,21 @@ import {
     runtimeTakeslot,
     runtimeTransferslots,
 } from "../../runtime/catalog.js";
-import { intrinsicUInt8, intrinsicUInt16, intrinsicUInt32 } from "../../tree/intrinsic.js";
+import { intrinsicUInt8, intrinsicUInt16 } from "../../tree/intrinsic.js";
 import { operatorGreater } from "../../tree/operator.js";
 import { If, Raise, type Statement } from "../../tree/statement.js";
 import { runtimeCall, runtimeCall2 } from "../adapters/apply.js";
 import { binary, type ExpressionId, integer, invoke1, load, member, method0, typeValue } from "../frame/expression.js";
-import { type Frame,  } from "../frame/frame.js";
+import type { Frame } from "../frame/frame.js";
 import { released } from "../releases/ending.js";
 import { valueType } from "../types/typing.js";
-
 import { armOut } from "../values/arm.js";
-import { machineList, part,plainCall } from "./list.js";
+import { machineList, part, plainCall } from "./list.js";
 import { wordCall } from "./word.js";
 
-function exchange(frame: mut<Frame>, operation: Invocation, values:IdList<Expression>): ExpressionId {
+// LLD 10. The closed target selects the action and the type of its storage.
+
+function exchange(frame: mut<Frame>, operation: Invocation, values: IdList<Expression>): ExpressionId {
     const place = values.at(0);
     const next = values.at(1);
     return runtimeCall2(frame.link, runtimeExchangeplace, place, next);
@@ -115,7 +114,12 @@ export function interiorName(row: Interior): RuntimeName {
     return runtimeAccesscell;
 }
 
-function construct(frame: mut<Frame>, call: Invocation, values:IdList<Expression>, target: MachineTarget): ExpressionId {
+function construct(
+    frame: mut<Frame>,
+    call: Invocation,
+    values: IdList<Expression>,
+    target: MachineTarget,
+): ExpressionId {
     const type = valueType(frame.link, target.type);
     const make = typeValue(frame.link.tree, type);
     const item = values.at(0);
@@ -123,15 +127,21 @@ function construct(frame: mut<Frame>, call: Invocation, values:IdList<Expression
 }
 
 // A runtime read projects an address. The destination may hold the loan as a whole value.
-function readResult(frame:mut<Frame>,call:Invocation,pointer:ExpressionId):ExpressionId{
- const signature=call.signature;
- if(is<CallSignature>(signature)&&!signature.content.owned()){
- return load(frame.link.tree,pointer,signature.content.mutable());
- }
- return pointer;
+function readResult(frame: mut<Frame>, call: Invocation, pointer: ExpressionId): ExpressionId {
+    const signature = call.signature;
+    if (is<CallSignature>(signature) && !signature.content.owned()) {
+        return load(frame.link.tree, pointer, signature.content.mutable());
+    }
+    return pointer;
 }
-function storage(frame: mut<Frame>, call: Invocation, values:IdList<Expression>, row: Storage, carrier: Carrier): ExpressionId {
-    const result = plainCall(frame,values,storageName(row));
+function storage(
+    frame: mut<Frame>,
+    call: Invocation,
+    values: IdList<Expression>,
+    row: Storage,
+    carrier: Carrier,
+): ExpressionId {
+    const result = plainCall(frame, values, storageName(row));
     if (row.action.same(storageRead)) {
         return readResult(frame, call, result);
     }
@@ -145,12 +155,8 @@ function storage(frame: mut<Frame>, call: Invocation, values:IdList<Expression>,
 }
 
 // LLD 7 §8. Check the full code before narrowing. The failure is at the property read.
-function codeUnit(
-    frame: mut<Frame>,
-    first: ExpressionId,
-    byte: boolean,
-): ExpressionId {
-    const code = frame.temporary(first,false);
+function codeUnit(frame: mut<Frame>, first: ExpressionId, byte: boolean): ExpressionId {
+    const code = frame.temporary(first, false);
     const limit = integer(frame.link.tree, byte ? 127 : 65535);
     const outside = binary(frame.link.tree, operatorGreater, code, limit);
     const site = frame.link.place(frame.site);
@@ -164,7 +170,7 @@ function codeUnit(
     return invoke1(frame.link.tree, make, code);
 }
 
-function scalar(frame: mut<Frame>, call: Invocation, values:IdList<Expression>, row: ScalarUnit): ExpressionId {
+function scalar(frame: mut<Frame>, call: Invocation, values: IdList<Expression>, row: ScalarUnit): ExpressionId {
     const action = row.action;
     if (action.same(scalarCharCode)) {
         return values.at(0);
@@ -173,19 +179,20 @@ function scalar(frame: mut<Frame>, call: Invocation, values:IdList<Expression>, 
         const code = values.at(0);
         return codeUnit(frame, code, action.same(scalarCode8));
     }
-    return plainCall(frame,values,runtimeCheckedscalar);
+    return plainCall(frame, values, runtimeCheckedscalar);
 }
 
 // Finish the expression through the same result slot and failure route used
 // by the enclosing Call. The hidden executor fact belongs to the clone edge.
 export function machineCall(
     frame: mut<Frame>,
-    call: Invocation, values:IdList<Expression>,
+    call: Invocation,
+    values: IdList<Expression>,
     target: MachineTarget,
-): ExpressionId|null {
+): ExpressionId | null {
     const row = target.operation;
     if (is<Atomic>(row)) {
-        return wordCall(frame, call,values, row, target.type);
+        return wordCall(frame, call, values, row, target.type);
     }
     if (is<Storage>(row) || is<Interior>(row)) {
         const carrier = frame.link.program.types.carrier(target.type);
@@ -193,29 +200,29 @@ export function machineCall(
             throw new Error("Missing closed carrier");
         }
         if (is<Storage>(row) && row.action.same(storageAllocate)) {
-            return construct(frame, call,values, target);
+            return construct(frame, call, values, target);
         }
         if (is<Storage>(row)) {
-            return storage(frame, call,values, row, carrier);
+            return storage(frame, call, values, row, carrier);
         }
         if (row.action.same(interiorEnclose)) {
-            return construct(frame, call,values, target);
+            return construct(frame, call, values, target);
         }
         if (row.action.same(interiorOpen)) {
             const cell = values.at(0);
             return method0(frame.link.tree, cell, "opencell");
         }
-        const address = plainCall(frame,values,interiorName(row));
+        const address = plainCall(frame, values, interiorName(row));
         return row.action.same(interiorInspect) ? readResult(frame, call, address) : address;
     }
     if (is<ListAction>(row)) {
-        return machineList(frame, call,values, row);
+        return machineList(frame, call, values, row);
     }
     if (is<SliceAction>(row)) {
-        return part(frame, call,values);
+        return part(frame, call, values);
     }
     if (is<ScalarUnit>(row)) {
-        return scalar(frame, call,values, row);
+        return scalar(frame, call, values, row);
     }
     if (is<ErrorAction>(row)) {
         const value = values.at(0);
@@ -231,7 +238,7 @@ export function machineCall(
             place,
         );
     }
-    const old = exchange(frame, call,values);
+    const old = exchange(frame, call, values);
     const view = row.view;
     if (view === null || view.same(target.type)) {
         return old;

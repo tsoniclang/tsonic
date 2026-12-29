@@ -3,6 +3,7 @@
  * Excludes: Choosing an overload, interpreting proof operations or generating a second visitor.
  */
 
+import type { Program } from "@program/rows/program";
 import { design } from "../../design.js";
 import type { mut, uint32 } from "@platform/core";
 import type { Domain } from "@program/targets/control/bodies";
@@ -11,6 +12,12 @@ import type { Routine } from "../tree/routine.js";
 import type { Link } from "./frame/link.js";
 
 /** [lld] Borrow selectedBody, read needsFrame, assign homes in binding order, project cleanup once and emit the root sequence. Seal native continuations and return the single closed routine, including a frame step for a suspended body. */
-export function writeBody(link: mut<Link>, selection: Selection, number: uint32, domain: Domain): Routine {
+export function writeBody(
+    link: mut<Link>,
+    program: Program,
+    selection: Selection,
+    number: uint32,
+    domain: Domain,
+): Routine {
     design();
 }

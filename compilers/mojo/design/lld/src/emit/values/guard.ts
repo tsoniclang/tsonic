@@ -3,6 +3,7 @@
  * Excludes: Selecting a continuation from the presence of an exception.
  */
 
+import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
@@ -15,6 +16,6 @@ export function preserve(frame: mut<Frame>, pending: Pending, context: Context):
 }
 
 /** [lld] Resume the indicated transfer after normal completion. A replacement follows its separate payload end. */
-export function restore(frame: mut<Frame>, arrival: Arrival, context: Context): void {
+export function restore(reading: Reading, frame: mut<Frame>, arrival: Arrival, context: Context): void {
     design();
 }

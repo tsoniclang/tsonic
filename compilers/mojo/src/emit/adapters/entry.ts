@@ -1,5 +1,3 @@
-// LLD 10. Executor.enter consumes a zero-input job. The native receiver
-// lends itself to invoke, including while the job's captures are retired.
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
@@ -18,6 +16,9 @@ import type { Link } from "../frame/link.js";
 import { fieldEnding } from "../releases/ending.js";
 import { add } from "../releases/stepped.js";
 import { changesLoans, readsLoans, valueType } from "../types/typing.js";
+
+// LLD 10. Executor.enter consumes a zero-input job. The native receiver
+// lends itself to invoke, including while the job's captures are retired.
 
 function invokeEntry(link: mut<Link>, operation: TypeId, owner: TypeId): Method {
     const name = link.tree.bindings.add(new Binding("executor"));

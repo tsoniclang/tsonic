@@ -37,7 +37,8 @@ class Parameters {
         for (let position: uint32 = 0; position < count; position += 1) {
             const type = new Id<TypeRow>(position);
             const object =
-                program.types.kind(type).same(kindCallable) && environments.functionObject(type, selection.facts.outside);
+                program.types.kind(type).same(kindCallable) &&
+                environments.functionObject(type, selection.facts.outside);
             if (contents.reads(type) || object || contents.interfaces(type)) {
                 reads.replace(position, 1);
             }
@@ -76,7 +77,7 @@ export class Layout {
     private readonly parameters: Parameters;
     readonly boxes: Boxes;
     readonly places: Graph;
-    readonly environments: Environments;
+    readonly environments: origins<Environments, selection>;
     readonly releasing: origins<Releasing, selection>;
     readonly steps: Steps;
     readonly loans: Loans;
@@ -89,10 +90,12 @@ export class Layout {
         this.selected = selection;
         const bodies: borrow<BodyList> = selection.facts.bodies;
         let environments = new Environments(selection);
-        for(let i:uint32=0;i<bodies.count;i+=1){
- if(selection.facts.index.body(i)){environments.capture(selection.body(i,new Host()));}
-}
-const places = placesOf(program.types.count(), selection.facts.contents);
+        for (let i: uint32 = 0; i < bodies.count; i += 1) {
+            if (selection.facts.index.body(i)) {
+                environments.capture(selection.body(i, new Host()));
+            }
+        }
+        const places = placesOf(program.types.count(), selection.facts.contents);
         this.demand = selection.facts.index;
         this.contents = selection.facts.contents;
         this.outside = selection.facts.outside;

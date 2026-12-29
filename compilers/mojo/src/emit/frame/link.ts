@@ -8,11 +8,10 @@ import { TextIndex } from "@base/text/text-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { type ConstantId, TextConstant } from "@core/storage/constant";
 import type { ClosureId, InstanceId, ModuleConstantId } from "@core/storage/key";
-import type { SourceSite } from "@program/rows/program";
+import type { SourceSite, Program } from "@program/rows/program";
 import { Host } from "@program/targets/control/bodies";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
-import type { Program } from "@program/rows/program";
 import type { ModuleId } from "@source/project";
 import { kindCallable } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
@@ -34,8 +33,8 @@ import { Type, type TypeName } from "../../tree/type.js";
 const typeForms: uint32 = 6;
 
 // `main.ts:3:9`
-export function placeText(program:Program,site:SourceSite):string{
- return concat(concat(site.source,":"),decimal(site.start));
+export function placeText(program: Program, site: SourceSite): string {
+    return concat(concat(site.source, ":"), decimal(site.start));
 }
 
 // One output module while it is written: its tree, and a binding for everything that a body refers to.
@@ -77,16 +76,13 @@ export class Link {
     private environments: Uint32Vector;
     // By body: its frame, and the function with its code.
     private frames: Uint32Vector;
-    private steps: Uint32Vector;
-    private runs: Uint32Vector;
-    private unopened: Uint32Vector;
     // By type of the program and by form: one more than the type of the output, or zero.
     private types: Uint32Vector;
     // By type of the program: one more than the binding of its struct.
     private structs: Uint32Vector;
     // The first native reference to each function descriptor in this module.
     descriptors: IdList<TypeRow>;
-    initializers:IdList<TypeRow>;
+    initializers: IdList<TypeRow>;
     private libraryNames: TextIndex;
     private libraryBindings: IdList<Binding>;
     private readonly nothing: Run<Type>;
@@ -114,16 +110,13 @@ export class Link {
         this.runtimeNames = new TextIndex(0xffff_fff0);
         this.runtimeBindings = new IdList<Binding>();
         this.instances = zeros(program.instances());
-        this.initializers=new IdList<TypeRow>();
+        this.initializers = new IdList<TypeRow>();
         this.constants = zeros(program.constants());
         this.texts = new Uint32Vector(0xffff_ffff);
         this.values = zeros(program.values());
         this.closures = zeros(program.closures());
         this.environments = zeros(program.closures());
         this.frames = zeros(names.frames.count());
-        this.steps = zeros(names.frames.count());
-        this.runs = zeros(names.frames.count());
-        this.unopened = zeros(names.frames.count());
         this.types = zeros(program.types.count() * typeForms);
         this.structs = zeros(program.types.count());
         this.descriptors = new IdList<TypeRow>();
@@ -197,17 +190,19 @@ export class Link {
     }
 
     host(this: mut<Link>, index: uint32): Id<Binding> {
-        const known = this.gpu.hosts.lookup(index,0)??0;
+        const known = this.gpu.hosts.lookup(index, 0) ?? 0;
         if (known !== 0) {
             return new Id<Binding>(known - 1);
         }
-        const body=this.layout.selected.body(index,new Host());
+        const body = this.layout.selected.body(index, new Host());
         const module = homeOf(this.program, body);
-        const instance=this.layout.selected.facts.kernels.hostInstance(index);
-        if(instance===null){throw new Error("Missing host specialization");}
+        const instance = this.layout.selected.facts.kernels.hostInstance(index);
+        if (instance === null) {
+            throw new Error("Missing host specialization");
+        }
         const name = this.names.host(instance);
         const binding = this.own(module, name);
-        this.gpu.hosts.insert(index,0,binding.position+1);
+        this.gpu.hosts.insert(index, 0, binding.position + 1);
         return binding;
     }
 
@@ -260,53 +255,6 @@ export class Link {
         const row: FrameName = this.names.frames.row(position);
         const binding = this.own(row.module, row.name);
         this.frames.replace(position, binding.position + 1);
-        return binding;
-    }
-
-    inputsAt(this: mut<Link>, position: uint32): Id<Binding> {
-        const known = this.unopened.at(position);
-        if (known !== 0) {
-            return new Id<Binding>(known - 1);
-        }
-        const row: FrameName = this.names.frames.row(position);
-        const name = row.inputs;
-        if (name === null) {
-            throw new Error("Expected an unopened sequence");
-        }
-        const binding = this.own(row.module, name);
-        this.unopened.replace(position, binding.position + 1);
-        return binding;
-    }
-
-    step(this: mut<Link>, body: uint32): Id<Binding> {
-        const position = this.names.frames.number(body, this.gpu.host) - 1;
-        const known = this.steps.at(position);
-        if (known !== 0) {
-            return new Id<Binding>(known - 1);
-        }
-        const row: FrameName = this.names.frames.row(position);
-        const binding = this.own(row.module, row.step);
-        this.steps.replace(position, binding.position + 1);
-        return binding;
-    }
-
-    run(this: mut<Link>, body: uint32): Id<Binding> {
-        const position = this.names.frames.number(body, this.gpu.host) - 1;
-        return this.runAt(position);
-    }
-
-    runAt(this: mut<Link>, position: uint32): Id<Binding> {
-        const known = this.runs.at(position);
-        if (known !== 0) {
-            return new Id<Binding>(known - 1);
-        }
-        const row: FrameName = this.names.frames.row(position);
-        const name = row.run;
-        if (name === null) {
-            throw new Error("Expected a consuming entry");
-        }
-        const binding = this.own(row.module, name);
-        this.runs.replace(position, binding.position + 1);
         return binding;
     }
 

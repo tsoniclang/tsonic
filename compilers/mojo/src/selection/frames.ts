@@ -1,10 +1,6 @@
-import { Host,Task,SequenceBody,AsyncSequence,type SelectedBody } from "@program/targets/control/bodies";
-import { PairIndex } from "@base/identity/pair-index";
-import { IdList } from "@base/identity/list";
-import type { BodyList } from "@program/rows/body-list";
+import { Host, Task, SequenceBody, AsyncSequence, type SelectedBody } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
@@ -27,19 +23,13 @@ export class FrameName implements ImplicitlyCopyable {
     readonly module: ModuleId;
     // The struct, and the function with the code.
     readonly name: string;
-    readonly step: string;
-    run: string | null;
-    inputs: string | null;
     // The task or the sequence that a call gives.
     readonly result: TypeId;
 
-    constructor(body: uint32, module: ModuleId, name: string, step: string, result: TypeId) {
+    constructor(body: uint32, module: ModuleId, name: string, result: TypeId) {
         this.body = body;
         this.module = module;
         this.name = name;
-        this.step = step;
-        this.run = null;
-        this.inputs = null;
         this.result = result;
     }
 }
@@ -75,28 +65,35 @@ export class FrameNames {
     // By body: its number, or zero.
     private positions: Uint32Vector;
 
-    constructor(program:Program,order:OutputOrder,layout:Layout,names:mut<TakenNames>){
-        const count=layout.bodies.count+layout.selected.facts.kernels.hosts.count();
-        this.origins=new FrameOrigins(count);
-        this.rows=createList<FrameName>();
-        this.positions=zeros(count);
-        for(let i:uint32=0;i<order.bodies.count();i+=1){
-            const number=order.bodies.at(i);
-            const body=order.selection.body(number,new Host());
-            if(!needsFrame(body)){continue;}
-            const module=order.homes.at(i);
-            const owner=body.definition.name??"continuation";
-            const name=names.free(module.position,concat(owner,"_frame"));
-            const step=names.free(module.position,concat(owner,"_step"));
-            const row=new FrameName(number,module,name,step,body.signature.result.type);
-            appendRow(this.rows,row);
-            this.positions.replace(number,rowCount(this.rows));
-            for(let j:uint32=0;j<rowCount(body.bindings);j+=1){
-                const binding=rowAt(body.bindings,j);
-                if(!binding.storage.suspended&&binding.declaration!==null){continue;}
-                const index=this.origins.index(number,false);
-                if(binding.mode.read()||layout.reads(binding.type)){this.origins.reads.replace(index,1);}
-                if(binding.mode.mutable()||layout.changes(binding.type)){this.origins.changes.replace(index,1);}
+    constructor(program: Program, order: OutputOrder, layout: Layout, names: mut<TakenNames>) {
+        const count = layout.bodies.count + layout.selected.facts.kernels.hosts.count();
+        this.origins = new FrameOrigins(count);
+        this.rows = createList<FrameName>();
+        this.positions = zeros(count);
+        for (let i: uint32 = 0; i < order.bodies.count(); i += 1) {
+            const number = order.bodies.at(i);
+            const body = order.selection.body(number, new Host());
+            if (!needsFrame(body)) {
+                continue;
+            }
+            const module = order.homes.at(i);
+            const owner = body.definition.name ?? "continuation";
+            const name = names.free(module.position, concat(owner, "_frame"));
+            const row = new FrameName(number, module, name, body.signature.result.type);
+            appendRow(this.rows, row);
+            this.positions.replace(number, rowCount(this.rows));
+            for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
+                const binding = rowAt(body.bindings, j);
+                if (!binding.storage.suspended && binding.declaration !== null) {
+                    continue;
+                }
+                const index = this.origins.index(number, false);
+                if (binding.mode.read() || layout.reads(binding.type)) {
+                    this.origins.reads.replace(index, 1);
+                }
+                if (binding.mode.mutable() || layout.changes(binding.type)) {
+                    this.origins.changes.replace(index, 1);
+                }
             }
         }
         this.sources = zeros(program.types.count());
@@ -139,7 +136,7 @@ export class FrameNames {
     // Every task publishes an answer. Only a synchronous sequence has its own entry.
     dispatched(program: Program, layout: Layout, position: uint32): boolean {
         const body = this.row(position).body;
-        return layout.looped(body) || is<Task>(layout.selected.body(body,new Host()).form);
+        return layout.looped(body) || is<Task>(layout.selected.body(body, new Host()).form);
     }
 
     // An empty optional or an input can require a typed close without any local producer.
@@ -188,6 +185,6 @@ export class FrameNames {
     }
 }
 
-export function needsFrame(body:SelectedBody):boolean{
- return is<SequenceBody>(body.form)||is<AsyncSequence>(body.form)||(is<Task>(body.form)&&body.canSuspend);
+export function needsFrame(body: SelectedBody): boolean {
+    return is<SequenceBody>(body.form) || is<AsyncSequence>(body.form) || (is<Task>(body.form) && body.canSuspend);
 }

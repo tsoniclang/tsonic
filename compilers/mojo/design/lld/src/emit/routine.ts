@@ -3,6 +3,7 @@
  * Excludes: Writing statements, closure bodies and binding layout.
  */
 
+import type { Reading } from "./frame/source.js";
 import { design } from "../../design.js";
 import type { mut } from "@platform/core";
 import type { SelectedBody } from "@program/targets/control/bodies";
@@ -14,7 +15,7 @@ import type { Frame } from "./frame/frame.js";
 import type { Link } from "./frame/link.js";
 
 /** [lld] Place the receiver, formal inputs, captures and selected implicit inputs in ABI order. Use ref for a fixed address and mut for writable rights. */
-export function bindInputs(frame: mut<Frame>): Run<Parameter> {
+export function bindInputs(reading: Reading, frame: mut<Frame>): Run<Parameter> {
     design();
 }
 

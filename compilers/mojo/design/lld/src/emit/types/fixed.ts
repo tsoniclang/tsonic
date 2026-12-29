@@ -8,14 +8,24 @@ import type { Link } from "../frame/link.js";
 import type { mut, uint32 } from "@platform/core";
 import type { Id } from "@base/identity/id";
 import type { Type } from "../../tree/type.js";
-import type { SelectedBody } from "@program/targets/control/bodies";
+import type { DeviceCapture } from "@program/targets/selection/demand";
 
 /** [lld] Declare the closed device environment for the selected number and captured types. */
-export function fixedForm(link: mut<Link>, device: SelectedBody): Id<Type> {
+export function fixedForm(link: mut<Link>, device: uint32): Id<Type> {
     design();
 }
 
-/** [lld] Read device.binding(device.signature.captures[position]).supplier. Use its invocation in Device for a fixed capture, otherwise use the binding type. Preserve the device ABI. */
-export function fixedCapture(link: mut<Link>, device: SelectedBody, position: uint32): Id<Type> {
+/** [lld] Read the selected device binding at the capture position. A supplier names its layout even if it has no invocation. Use the closed field type for data. */
+export function fixedCapture(link: mut<Link>, device: uint32, position: uint32): Id<Type> {
+    design();
+}
+
+/** [lld] Read the closed field type, access and optional nested layout. */
+export function capture(link: Link, device: uint32, position: uint32): DeviceCapture {
+    design();
+}
+
+/** [lld] Write each retained environment by layout with its original closure, including never-called captures. */
+export function fixedLayout(link: mut<Link>, layout: uint32): Id<Type> {
     design();
 }

@@ -57,7 +57,7 @@ export class Releasing {
     constructor(program: Program, selection: Selection, environments: Environments) {
         let own = countedTypes(program, selection, environments);
         // Types that can own themselves are planned too, because the destructors of Mojo would call each other, and so is what owns them.
-        const first = new Owners(program, selection, own);
+        const first = new Owners(program, selection.facts, own);
         let deep = zeros(program.types.count());
         for (let position: uint32 = 0; position < program.types.count(); position += 1) {
             if (first.group(new Id<TypeRow>(position)) !== null) {
@@ -87,7 +87,7 @@ export class Releasing {
                 own.replace(layout.type.position, 1);
             }
         }
-        const owners = new Owners(program, selection, own);
+        const owners = new Owners(program, selection.facts, own);
         let ended = zeros(program.types.count());
         for (let position: uint32 = 0; position < ended.count(); position += 1) {
             const type = new Id<TypeRow>(position);

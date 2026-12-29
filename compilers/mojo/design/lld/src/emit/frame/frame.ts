@@ -8,7 +8,7 @@ import type { BindingRef, Point } from "@core/bodies/structure";
 import type { borrow, mut, owned, uint32 } from "@platform/core";
 import type { List } from "@platform/list";
 import type { SelectedBody } from "@program/targets/control/bodies";
-import type { Cleanup } from "@program/targets/control/cleanup";
+
 import type { Block } from "../../tree/block.js";
 import type { Statement } from "../../tree/statement.js";
 import type { Home } from "./bindings.js";
@@ -23,12 +23,11 @@ export class Frame {
     readonly body: borrow<SelectedBody, body>;
     /** [lld] Preselected representation in binding order. This writer state is used even when no native activation is emitted. */
     readonly storage: List<Home>;
-    /** [lld] Sole projection, including local replacement entries. */
-    readonly cleanup: Cleanup;
+
     /** [lld] Selected waiting and closing context for this native arm. */
     context: uint32;
     /** [lld] Begin an empty root block and reserve names for shared cleanup and resume joins. */
-    constructor(link: mut<Link>, body: SelectedBody, storage: owned<List<Home>>, cleanup: owned<Cleanup>) {
+    constructor(link: mut<Link>, body: SelectedBody, storage: owned<List<Home>>) {
         design();
     }
     /** [lld] Append to the current native block without moving child effects to the parent. */

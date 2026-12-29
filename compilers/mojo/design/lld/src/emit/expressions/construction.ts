@@ -3,6 +3,7 @@
  * Excludes: Choosing the acquired prefix or pairing a store with a nearby build.
  */
 
+import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
@@ -13,6 +14,7 @@ import type { Use } from "@program/targets/control/events";
 
 /** [lld] Install at the selected position and phase. Publish this duty only when the field has been acquired. */
 export function installField(
+    reading: Reading,
     frame: mut<Frame>,
     receiver: BindingRef,
     field: Initializer<Use>,
@@ -23,6 +25,7 @@ export function installField(
 
 /** [lld] Reserve space including remaining elements. Use Event.giveTo at install for the named store only. Otherwise perform the given range transfer. */
 export function appendRange(
+    reading: Reading,
     frame: mut<Frame>,
     receiver: BindingRef,
     range: AppendRange<Use>,
@@ -32,6 +35,6 @@ export function appendRange(
 }
 
 /** [lld] Bind the spread value at group.binding before the dispatcher visits each selected initializer in order. Preserve even an empty group. */
-export function installGroup(frame: mut<Frame>, group: FieldGroup<Use>, value: ExpressionId): void {
+export function installGroup(reading: Reading, frame: mut<Frame>, group: FieldGroup<Use>, value: ExpressionId): void {
     design();
 }

@@ -1,148 +1,200 @@
+import type { Reading } from "../frame/source.js";
+import {
+    type Outcome,
+    ErrorDelivery,
+    ExhaustedDelivery,
+    Path,
+    ValueDelivery,
+    RequestDelivery,
+    type Suspension,
+    type Resumption,
+    type Delivery,
+} from "@program/targets/control/events";
 import { ExpressionRef } from "@core/bodies/structure";
-import { Error,is,type uint32,type borrow } from "@platform/core";
-import { rowAt,rowCount } from "@platform/list";
-import { ErrorDelivery,ExhaustedDelivery,Path,ValueDelivery,RequestDelivery } from "@program/targets/control/events";
-import { runtimeReceived,runtimeStepitem,runtimeStepwaits,runtimeWaits,runtimeStepends } from "../../runtime/catalog.js";
+import { Error, is, type uint32, type borrow, type mut } from "@platform/core";
+import { rowAt, rowCount } from "@platform/list";
+import {
+    runtimeReceived,
+    runtimeStepitem,
+    runtimeStepwaits,
+    runtimeWaits,
+    runtimeStepends,
+} from "../../runtime/catalog.js";
 import { receiver } from "../../tree/expression.js";
 import { operatorEqual } from "../../tree/operator.js";
-import { Assign,Return,Evaluate,If,Protect,Variable } from "../../tree/statement.js";
+import { Assign, Return, Evaluate, If, Protect, Variable } from "../../tree/statement.js";
 import { Binding } from "../../tree/binding.js";
-import { appliedTo,runtimeCall2 } from "../adapters/apply.js";
-import { eventAt,outcomesAt } from "../frame/events.js";
-import { binary,integer,invoke3,member,method1,method2,reference,type ExpressionId } from "../frame/expression.js";
-import { complete,follow,onFailure } from "../statements/exits.js";
+import { appliedTo, runtimeCall2 } from "../adapters/apply.js";
+import { eventAt, outcomesAt } from "../frame/events.js";
+import {
+    binary,
+    integer,
+    invoke3,
+    member,
+    method1,
+    method2,
+    reference,
+    type ExpressionId,
+} from "../frame/expression.js";
+import { complete, follow, onFailure } from "../statements/exits.js";
 import { closeFrames } from "../types/frames.js";
 import { valueType } from "../types/typing.js";
-import { closePaused,closeUnopened } from "./close.js";
-import type { mut } from "@platform/core";
+import { closePaused, closeUnopened } from "./close.js";
 import type { Frame } from "../frame/frame.js";
-import type { Suspension, Resumption, Delivery } from "@program/targets/control/events";
 
-export function suspend(frame: mut<Frame>, wait: Suspension, active: Resumption): void {
-    const next=frame.destination(wait.resume,active.context);
-const state=headField(frame,"state");
-const label=integer(frame.link.tree,next);
-frame.statement(new Assign(state,label));
-complete(frame,wait.pending);
-const name=frame.link.runtime(active.offer===null?runtimeStepwaits:runtimeStepitem);
-const signal=reference(frame.link.tree,name);
-frame.statement(new Return(signal));
-}
-
-export function resume(frame: mut<Frame>, wait: Suspension, active: Resumption, delivery: Delivery): void {
-    const outer=frame.context;
-frame.context=active.context;
-const event=eventAt(frame.body,wait.resume);
-const edges=outcomesAt(event,active.context);
-if(is<ErrorDelivery>(delivery)){follow(frame,edges.failed);}
-else if(is<ExhaustedDelivery>(delivery)){follow(frame,edges.exhausted);}
-else{follow(frame,edges.completed);}
-frame.context=outer;
+export function suspend(reading: Reading, frame: mut<Frame>, wait: Suspension, active: Resumption): void {
+    const next = frame.destination(wait.resume, active.context);
+    const state = headField(frame, "state");
+    const label = integer(frame.link.tree, next);
+    frame.statement(new Assign(state, label));
+    complete(reading, frame, wait.pending);
+    const name = frame.link.runtime(active.offer === null ? runtimeStepwaits : runtimeStepitem);
+    const signal = reference(frame.link.tree, name);
+    frame.statement(new Return(signal));
 }
 
-function baseField(frame:mut<Frame>,field:string):ExpressionId{
- const self=frame.link.tree.expressions.add(receiver);
- const base=member(frame.link.tree,self,"base");
- return member(frame.link.tree,base,field);
+export function resume(
+    reading: Reading,
+    frame: mut<Frame>,
+    wait: Suspension,
+    active: Resumption,
+    delivery: Delivery,
+): void {
+    const outer = frame.context;
+    frame.context = active.context;
+    const event = eventAt(reading.body, wait.resume);
+    const edges = outcomesAt(event, active.context);
+    if (is<ErrorDelivery>(delivery)) {
+        follow(reading, frame, edges.failed);
+    } else if (is<ExhaustedDelivery>(delivery)) {
+        follow(reading, frame, edges.exhausted);
+    } else {
+        follow(reading, frame, edges.completed);
+    }
+    frame.context = outer;
 }
-function headField(frame:mut<Frame>,field:string):ExpressionId{
- const head=baseField(frame,"head");
- return member(frame.link.tree,head,field);
+
+function baseField(frame: mut<Frame>, field: string): ExpressionId {
+    const self = frame.link.tree.expressions.add(receiver);
+    const base = member(frame.link.tree, self, "base");
+    return member(frame.link.tree, base, field);
 }
-export function initialClose(frame:mut<Frame>,initial:Suspension):void{
- const closing=headField(frame,"closing");
- frame.begin();
- closeUnopened(frame,initial);
- finishStep(frame,null);
- const close=frame.end();
- frame.statement(new If(closing,close,null));
+function headField(frame: mut<Frame>, field: string): ExpressionId {
+    const head = baseField(frame, "head");
+    return member(frame.link.tree, head, field);
 }
-function enterResume(frame:mut<Frame>,wait:Suspension,active:Resumption):void{
- const state=headField(frame,"state");
- const zero=integer(frame.link.tree,0);
- frame.statement(new Assign(state,zero));
- const closing=headField(frame,"closing");
- frame.begin();
- closePaused(frame,wait,active);
- finishStep(frame,null);
- const close=frame.end();
- frame.statement(new If(closing,close,null));
+export function initialClose(reading: Reading, frame: mut<Frame>, initial: Suspension): void {
+    const closing = headField(frame, "closing");
+    frame.begin();
+    closeUnopened(reading, frame, initial);
+    finishStep(frame, null);
+    const close = frame.end();
+    frame.statement(new If(closing, close, null));
 }
-function activeCase(frame:Frame,wait:Suspension):borrow<Resumption,wait>{
- for(let i:uint32=0;i<rowCount(wait.cases);i+=1){
- const arm=rowAt(wait.cases,i);
- if(arm.context===frame.context){return arm;}
- }
- throw new Error("No delivery in the selected suspension context");
+function enterResume(reading: Reading, frame: mut<Frame>, wait: Suspension, active: Resumption): void {
+    const state = headField(frame, "state");
+    const zero = integer(frame.link.tree, 0);
+    frame.statement(new Assign(state, zero));
+    const closing = headField(frame, "closing");
+    frame.begin();
+    closePaused(reading, frame, wait, active);
+    finishStep(frame, null);
+    const close = frame.end();
+    frame.statement(new If(closing, close, null));
 }
-export function awaitTask(frame:mut<Frame>,wait:Suspension,task:ExpressionId):ExpressionId{
- const active=activeCase(frame,wait);
- const state=headField(frame,"state");
- const zero=integer(frame.link.tree,0);
- const fresh=binary(frame.link.tree,operatorEqual,state,zero);
- const loop=frame.loop;
- if(loop===null){throw new Error("No executor for a selected wait");}
- const name=frame.link.common(closeFrames);
- const dispatch=reference(frame.link.tree,name);
- frame.begin();
- const child=method2(frame.link.tree,task,"takeover",loop,dispatch);
- const inner=headField(frame,"inner");
- frame.statement(new Assign(inner,child));
- const label=frame.destination(wait.resume,active.context);
- const number=integer(frame.link.tree,label);
- const head=baseField(frame,"head");
- const pending=runtimeCall2(frame.link,runtimeWaits,head,number);
- frame.begin();
- suspend(frame,wait,active);
- const pause=frame.end();
- frame.statement(new If(pending,pause,null));
- if(wait.turnRequired){suspend(frame,wait,active);}
- const attach=frame.end();
- frame.statement(new If(fresh,attach,null));
- enterResume(frame,wait,active);
- const node=wait.point.node;
- const type=is<ExpressionRef>(node)?frame.body.expression(node).type:outcomesAt(eventAt(frame.body,wait.resume),active.context).delivered;
- if(type===null){throw new Error("Missing delivery type");}
- const form=valueType(frame.link,type);
- const receive=appliedTo(frame.link,runtimeReceived,form);
- const receiving=baseField(frame,"head");
- const received=invoke3(frame.link.tree,receive,receiving,loop,dispatch);
- const error=outcomesAt(eventAt(frame.body,wait.resume),active.context).failed;
- const result=frame.link.tree.bindings.add(new Binding(null));
- frame.statement(new Variable(result,form,null));
- const value=reference(frame.link.tree,result);
- if(error!==null&&is<Path>(error)){
- frame.begin();
- frame.statement(new Assign(value,received));
- const body=frame.end();
- const handler=onFailure(frame,error.transfer);
- frame.statement(new Protect(body,handler,null));
- }else{frame.statement(new Assign(value,received));}
- resume(frame,wait,active,new ValueDelivery());
- return value;
+function activeCase(frame: Frame, wait: Suspension): borrow<Resumption, wait> {
+    for (let i: uint32 = 0; i < rowCount(wait.cases); i += 1) {
+        const arm = rowAt(wait.cases, i);
+        if (arm.context === frame.context) {
+            return arm;
+        }
+    }
+    throw new Error("No delivery in the selected suspension context");
 }
-export function offer(frame:mut<Frame>,wait:Suspension,item:ExpressionId,delegated:boolean):void{
- const active=activeCase(frame,wait);
- const state=headField(frame,"state");
- const zero=integer(frame.link.tree,0);
- const fresh=binary(frame.link.tree,operatorEqual,state,zero);
- frame.begin();
- const result=baseField(frame,"value");
- const given=method1(frame.link.tree,result,"fill",item);
- frame.statement(new Evaluate(given,true));
- suspend(frame,wait,active);
- const body=frame.end();
- frame.statement(new If(fresh,body,null));
- enterResume(frame,wait,active);
- resume(frame,wait,active,new RequestDelivery());
+export function awaitTask(reading: Reading, frame: mut<Frame>, wait: Suspension, task: ExpressionId): ExpressionId {
+    const active = activeCase(frame, wait);
+    const state = headField(frame, "state");
+    const zero = integer(frame.link.tree, 0);
+    const fresh = binary(frame.link.tree, operatorEqual, state, zero);
+    const loop = frame.loop;
+    if (loop === null) {
+        throw new Error("No executor for a selected wait");
+    }
+    const name = frame.link.common(closeFrames);
+    const dispatch = reference(frame.link.tree, name);
+    frame.begin();
+    const child = method2(frame.link.tree, task, "takeover", loop, dispatch);
+    const inner = headField(frame, "inner");
+    frame.statement(new Assign(inner, child));
+    const label = frame.destination(wait.resume, active.context);
+    const number = integer(frame.link.tree, label);
+    const head = baseField(frame, "head");
+    const pending = runtimeCall2(frame.link, runtimeWaits, head, number);
+    frame.begin();
+    suspend(reading, frame, wait, active);
+    const pause = frame.end();
+    frame.statement(new If(pending, pause, null));
+    if (wait.turnRequired) {
+        suspend(reading, frame, wait, active);
+    }
+    const attach = frame.end();
+    frame.statement(new If(fresh, attach, null));
+    enterResume(reading, frame, wait, active);
+    const node = wait.point.node;
+    const type = is<ExpressionRef>(node)
+        ? reading.body.expression(node).type
+        : outcomesAt(eventAt(reading.body, wait.resume), active.context).delivered;
+    if (type === null) {
+        throw new Error("Missing delivery type");
+    }
+    const form = valueType(frame.link, type);
+    const receive = appliedTo(frame.link, runtimeReceived, form);
+    const receiving = baseField(frame, "head");
+    const received = invoke3(frame.link.tree, receive, receiving, loop, dispatch);
+    const error: borrow<Outcome | null> = outcomesAt(eventAt(reading.body, wait.resume), active.context).failed;
+    const result = frame.link.tree.bindings.add(new Binding(null));
+    frame.statement(new Variable(result, form, null));
+    const value = reference(frame.link.tree, result);
+    if (error !== null && is<Path>(error)) {
+        frame.begin();
+        frame.statement(new Assign(value, received));
+        const body = frame.end();
+        const handler = onFailure(reading, frame, error.transfer);
+        frame.statement(new Protect(body, handler, null));
+    } else {
+        frame.statement(new Assign(value, received));
+    }
+    resume(reading, frame, wait, active, new ValueDelivery());
+    return value;
 }
-export function finishStep(frame:mut<Frame>,item:ExpressionId|null):void{
- if(item!==null){
- const place=baseField(frame,"value");
- const given=method1(frame.link.tree,place,"fill",item);
- frame.statement(new Evaluate(given,true));
- }
- const binding=frame.link.runtime(runtimeStepends);
- const signal=reference(frame.link.tree,binding);
- frame.statement(new Return(signal));
+export function offer(
+    reading: Reading,
+    frame: mut<Frame>,
+    wait: Suspension,
+    item: ExpressionId,
+    delegated: boolean,
+): void {
+    const active = activeCase(frame, wait);
+    const state = headField(frame, "state");
+    const zero = integer(frame.link.tree, 0);
+    const fresh = binary(frame.link.tree, operatorEqual, state, zero);
+    frame.begin();
+    const result = baseField(frame, "value");
+    const given = method1(frame.link.tree, result, "fill", item);
+    frame.statement(new Evaluate(given, true));
+    suspend(reading, frame, wait, active);
+    const body = frame.end();
+    frame.statement(new If(fresh, body, null));
+    enterResume(reading, frame, wait, active);
+    resume(reading, frame, wait, active, new RequestDelivery());
+}
+export function finishStep(frame: mut<Frame>, item: ExpressionId | null): void {
+    if (item !== null) {
+        const place = baseField(frame, "value");
+        const given = method1(frame.link.tree, place, "fill", item);
+        frame.statement(new Evaluate(given, true));
+    }
+    const binding = frame.link.runtime(runtimeStepends);
+    const signal = reference(frame.link.tree, binding);
+    frame.statement(new Return(signal));
 }

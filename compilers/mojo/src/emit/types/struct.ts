@@ -109,7 +109,7 @@ function releasing(link: mut<Link>, type: TypeId): Method {
 
 // def __init__(out self, which: Which[1], …)
 function making(link: mut<Link>, program: Program, layout: Layout, id: InstanceId, type: TypeId): Method {
-    const routine=writeBody(link,layout.selected,layout.bodies.instance(id),new Host());
+    const routine = writeBody(link, program, layout.selected, layout.bodies.instance(id), new Host());
     const loans = readsLoans(link, type) || changesLoans(link, type);
     const self: Id<Type> | null = loans ? valueType(link, type) : null;
     return new Method("__init__", conventionMake, self, routine);
@@ -206,7 +206,7 @@ export function writeStruct(link: mut<Link>, program: Program, layout: Layout, t
         }
         const inputs = program.instance(id).signature.inputs;
         const access = program.input(program.at(inputs, 0)).content;
-        const body = writeBody(link,layout.selected,layout.bodies.instance(id),new Host());
+        const body = writeBody(link, program, layout.selected, layout.bodies.instance(id), new Host());
         const method = new Method(name, access.mutable() ? conventionChange : conventionRead, null, body);
         methods.append(link.tree.methods.add(method));
     }

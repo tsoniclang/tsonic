@@ -1,13 +1,11 @@
+import type { DeviceCapture } from "@program/targets/selection/demand";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { zeros } from "@base/identity/uint32-vector";
-import { Call, externalOfTarget } from "@core/operations/call";
-import type { Slot } from "@core/storage/slot";
-import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
+import { type borrow, Error, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { KernelLaunch } from "@program/rows/kernels";
 import type { Program } from "@program/rows/program";
-import { Spot } from "../values/place.js";
 import type { Layout } from "../../layout/layout.js";
 import { concat, decimal } from "../../platform/format.js";
 import { runtimeKnown, runtimePlaceas } from "../../runtime/catalog.js";
@@ -35,29 +33,27 @@ import {
     truth,
     typeValue,
 } from "../frame/expression.js";
-import { behind, Frame, heldAs, heldValue } from "../frame/frame.js";
 import { type Link, placeText } from "../frame/link.js";
-import { Source } from "../frame/source.js";
 import { writeBody } from "../body.js";
-import { deviceForm, encode, Projection } from "../types/device.js";
-import { environment, fixedForm, nested } from "../types/fixed.js";
+import { encode, Projection } from "../types/device.js";
+import { environment, fixedLayout, fixedCapture, capture } from "../types/fixed.js";
 import {
     captureCount,
     captureName,
-    captureSlot,
     environmentPointer,
     environmentType,
     lends,
     objectName,
 } from "../types/environment.js";
 import { applied } from "./apply.js";
+import { Device } from "@program/targets/control/bodies";
+import type { ExternalKey } from "@core/storage/key";
 
-import {Device} from "@program/targets/control/bodies";
-import type {ExternalKey} from "@core/storage/key";
-import {fixedCapture} from "../types/fixed.js";
-function provider(link: Link, index:uint32): string {
-    const key=link.gpu.providers.lookup(index,0);
-    if(key===null){throw new Error("Missing native launch provider");}
+function provider(link: Link, index: uint32): string {
+    const key = link.gpu.providers.lookup(index, 0);
+    if (key === null) {
+        throw new Error("Missing native launch provider");
+    }
     return link.names.functions.at(new Id<ExternalKey>(key)).module;
 }
 
@@ -74,13 +70,13 @@ function local(link: mut<Link>, body: mut<IdList<Statement>>, name: string, valu
     return reference(link.tree, binding);
 }
 
-function routine(link:mut<Link>,layout:Layout,index:uint32):void{
- const binding=link.deviceRoutine(index);
- link.gpu.device=index;
- const body=writeBody(link,layout.selected,index,new Device());
- link.item(new FunctionItem(binding,body));
- link.gpu.device=null;
- link.gpu.position=null;
+function routine(link: mut<Link>, program: Program, layout: Layout, index: uint32): void {
+    const binding = link.deviceRoutine(index);
+    link.gpu.device = index;
+    const body = writeBody(link, program, layout.selected, index, new Device());
+    link.item(new FunctionItem(binding, body));
+    link.gpu.device = null;
+    link.gpu.position = null;
 }
 
 function routines(link: mut<Link>, program: Program, layout: Layout, launch: KernelLaunch): void {
@@ -88,7 +84,7 @@ function routines(link: mut<Link>, program: Program, layout: Layout, launch: Ker
     link.deviceRoutine(layout.selected.facts.kernels.deviceNumber(launch.entry));
     for (let i: uint32 = 0; i < link.gpu.routines.count(); i += 1) {
         const index = link.gpu.routines.leftAt(i);
-        routine(link, layout, index);
+        routine(link, program, layout, index);
     }
 }
 
@@ -129,20 +125,16 @@ class Submission {
     private projected(
         this: mut<Submission>,
         link: mut<Link>,
-        fixed: uint32,
+        slot: DeviceCapture,
         object: ExpressionId,
         i: uint32,
     ): ExpressionId {
-        const id = environment(link, fixed);
-        if (id === null) {
-            throw new Error("A field of an empty kernel environment");
+        const field = member(link.tree, object, captureName(i));
+        const source = slot.mode.owned() ? field : load(link.tree, field, true);
+        const inner = slot.layout;
+        if (inner !== null) {
+            return this.callable(link, inner, source);
         }
-        const device=link.layout.selected.body(fixed,new Device());
-        const slot=device.binding(rowAt(device.signature.captures,i));
-        const field=member(link.tree,object,captureName(i));
-        const source=slot.mode.owned()?field:load(link.tree,field,true);
-        const inner=slot.supplier;
-        if(inner!==null){return this.callable(link,inner.invocation,source);}
         const capture = rowAt(this.launch.captures, this.leaf);
         if (capture.position !== i) {
             throw new Error("Inconsistent device capture order");
@@ -153,8 +145,9 @@ class Submission {
     }
 
     private callable(this: mut<Submission>, link: mut<Link>, fixed: uint32, source: ExpressionId): ExpressionId {
-        const id = environment(link, fixed);
-        if (id === null) {
+        const id = rowAt(link.layout.selected.facts.kernels.environments, fixed).closure;
+        const count = rowCount(rowAt(link.layout.selected.facts.kernels.environments, fixed).fields);
+        if (id === null || count === 0) {
             return truth(link.tree, false);
         }
         const raw = member(link.tree, source, objectName);
@@ -162,10 +155,11 @@ class Submission {
         const pointer = applied(link, runtimeKnown, type, raw);
         const object = load(link.tree, pointer, true);
         let fields = new IdList<Expression>();
-        for (let i: uint32 = 0; i < captureCount(link, id); i += 1) {
-            fields.append(this.projected(link, fixed, object, i));
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const field: DeviceCapture = rowAt(rowAt(link.layout.selected.facts.kernels.environments, fixed).fields, i);
+            fields.append(this.projected(link, field, object, i));
         }
-        const form = fixedForm(link,link.layout.selected.body(fixed,new Device()));
+        const form = fixedLayout(link, fixed);
         const make = typeValue(link.tree, form);
         return invoke(link.tree, make, fields);
     }
@@ -183,9 +177,9 @@ class Submission {
         const object =
             link.tree.types.at(form).inputs.count === 0 ? stored : applied(link, runtimePlaceas, form, stored);
         for (let i: uint32 = 0; i < captureCount(link, id); i += 1) {
-            const value = this.projected(link, fixed, object, i);
-            const device=link.layout.selected.body(fixed,new Device());
-            const type=fixedCapture(link,device,i);
+            const field = capture(link, fixed, i);
+            const value = this.projected(link, field, object, i);
+            const type = fixedCapture(link, fixed, i);
             const binding = link.tree.bindings.add(new Binding(captureName(i)));
             const input = reference(link.tree, binding);
             if (link.gpu.needsPacking(type.position)) {
@@ -223,7 +217,8 @@ class Submission {
         inputs.append(at);
         this.captures(link, inputs);
         inputs.append(at);
-        const entry = link.deviceRoutine(link.layout.selected.facts.kernels.deviceNumber(this.launch.entry));
+        const index = link.layout.selected.facts.kernels.deviceNumber(this.launch.entry);
+        const entry = link.deviceRoutine(index);
         const callee = reference(link.tree, entry);
         const run = invoke(link.tree, callee, inputs);
         let yes = new IdList<Statement>();

@@ -3,6 +3,7 @@
  * Excludes: Introducing a host exception on a device.
  */
 
+import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut, uint32 } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
@@ -23,7 +24,7 @@ export function noted(link: mut<Link>, site: SourceSite, code: uint32, message: 
 }
 
 /** [lld] Read the checked index and length once. Apply the selected policy and device failure convention. */
-export function deviceBound(frame: mut<Frame>, check: BoundCheck, site: SourceSite): void {
+export function deviceBound(reading: Reading, frame: mut<Frame>, check: BoundCheck, site: SourceSite): void {
     design();
 }
 

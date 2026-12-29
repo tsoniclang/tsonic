@@ -3,17 +3,18 @@
  * Excludes: Expanding paths into copies or shipping an action interpreter.
  */
 
+import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import type { GeneralRef, StepRef } from "@program/targets/control/cleanup";
 
 /** [lld] Emit the referenced projection once. Name each step before edges use it. Lower guard snapshots and joins to native control with a shared suffix. */
-export function writeGeneral(frame: mut<Frame>, plan: GeneralRef): void {
+export function writeGeneral(reading: Reading, frame: mut<Frame>, plan: GeneralRef): void {
     design();
 }
 
 /** [lld] Select by plan and position. Test the entry snapshot. For an action consume before changes, then work, branching to success or the exact residual failed departure including Install. */
-export function writeStep(frame: mut<Frame>, at: StepRef): void {
+export function writeStep(reading: Reading, frame: mut<Frame>, at: StepRef): void {
     design();
 }

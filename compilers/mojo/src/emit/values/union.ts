@@ -1,58 +1,91 @@
-import { rowAt,rowCount } from "@platform/list";
-import { type uint32,Error } from "@platform/core";
+import type { Reading } from "../frame/source.js";
+import { fieldChoice, insertField } from "./fields.js";
+import { rowAt, rowCount } from "@platform/list";
+import { type uint32, Error, type mut } from "@platform/core";
 import { kindUnion } from "@types/domains/domains";
-import { absence,armTag,onlyArm,tagged } from "../../layout/union.js";
+import { absence, armTag, onlyArm, tagged } from "../../layout/union.js";
 import { loanForm, type LoanForm, loanMaybe, loanUnion, loanValue, loanWide } from "../../layout/loan.js";
-import { runtimeArmloan,runtimeLoanmaybe,runtimeMaybeloan,runtimeMaybewide,runtimeNarrowloan,runtimePartsof,runtimeWidearm,runtimeWidemaybe } from "../../runtime/catalog.js";
+import {
+    runtimeArmloan,
+    runtimeLoanmaybe,
+    runtimeMaybeloan,
+    runtimeMaybewide,
+    runtimeNarrowloan,
+    runtimePartsof,
+    runtimeWidearm,
+    runtimeWidemaybe,
+} from "../../runtime/catalog.js";
 import { Evaluate } from "../../tree/statement.js";
 import { absent } from "../../tree/literal.js";
-import { operatorEqual,operatorIs,operatorIsNot,operatorOr } from "../../tree/operator.js";
-import { applied,applied2,runtimeCall } from "../adapters/apply.js";
-import { armOut,inUnion,typedNumber,widenValue } from "./arm.js";
-import { binary,integer,invoke1,invoke2,member,method0,take,truth,typeValue } from "../frame/expression.js";
-import type {Link} from "../frame/link.js";
-import { nativeChoice,recordChoice,testChoice } from "./choice.js";
-import { loanType,valueType } from "../types/typing.js";
-import type { mut } from "@platform/core";
+import { operatorEqual, operatorIs, operatorIsNot, operatorOr } from "../../tree/operator.js";
+import { applied, applied2, runtimeCall } from "../adapters/apply.js";
+import { armOut, inUnion, typedNumber, widenValue } from "./arm.js";
+import {
+    binary,
+    integer,
+    invoke1,
+    invoke2,
+    member,
+    method0,
+    truth,
+    typeValue,
+    type ExpressionId,
+} from "../frame/expression.js";
+import type { Link } from "../frame/link.js";
+import { nativeChoice, recordChoice, testChoice } from "./choice.js";
+import { loanType, valueType } from "../types/typing.js";
 import type { Frame } from "../frame/frame.js";
-import type { ExpressionId } from "../frame/expression.js";
 import type { Cast, TypeTest } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
 import type { TypeId } from "@types/rows/type-rows";
 
-export function test(frame: mut<Frame>, node: TypeTest<Use>, value: ExpressionId): ExpressionId {
-    const type=frame.body.expression(node.value.expression).type;
-const count=rowCount(node.types);
-if(count===0||count===frame.link.program.types.memberCount(type)){
- frame.statement(new Evaluate(value,false));
- return truth(frame.link.tree,count!==0);
-}
-const first=rowAt(node.types,0);
-if(onlyArm(frame.link.program,type)!==null){return presence(frame.link,value,first);}
-const variant=nativeChoice(frame.link,type)||recordChoice(frame.link,type);
-let tag=variant?value:member(frame.link.tree,value,"tag");
-if(count>1){tag=frame.temporary(tag,false);}
-let answer=testArm(frame.link,variant?type:null,tag,first);
-for(let i:uint32=1;i<count;i+=1){
- const next=testArm(frame.link,variant?type:null,tag,rowAt(node.types,i));
- answer=binary(frame.link.tree,operatorOr,answer,next);
-}
-return answer;
+export function test(reading: Reading, frame: mut<Frame>, node: TypeTest<Use>, value: ExpressionId): ExpressionId {
+    const type = reading.body.expression(node.value.expression).type;
+    const count = rowCount(node.types);
+    if (count === 0 || count === frame.link.program.types.memberCount(type)) {
+        frame.statement(new Evaluate(value, false));
+        return truth(frame.link.tree, count !== 0);
+    }
+    const first = rowAt(node.types, 0);
+    if (onlyArm(frame.link.program, type) !== null) {
+        return presence(frame.link, value, first);
+    }
+    const variant = nativeChoice(frame.link, type) || recordChoice(frame.link, type);
+    let tag = variant ? value : member(frame.link.tree, value, "tag");
+    if (count > 1) {
+        tag = frame.temporary(tag, false);
+    }
+    let answer = testArm(frame.link, variant ? type : null, tag, first);
+    for (let i: uint32 = 1; i < count; i += 1) {
+        const next = testArm(frame.link, variant ? type : null, tag, rowAt(node.types, i));
+        answer = binary(frame.link.tree, operatorOr, answer, next);
+    }
+    return answer;
 }
 
-export function widen(frame: mut<Frame>, node: Cast<Use>, value: ExpressionId, result: TypeId): ExpressionId {
-    const from=frame.body.expression(node.value.expression).type;
-if(from.same(result)){return value;}
-if(frame.link.program.types.kind(result).same(kindUnion)){
- if(!node.value.mode.owned()){return widenLoan(frame.link,from,result,value);}
- return widenValue(frame.link,from,result,value);
-}
-if(frame.link.program.types.kind(from).same(kindUnion)){
- return armOut(frame.link,from,result,value);
-}
-const form=valueType(frame.link,result);
-const make=typeValue(frame.link.tree,form);
-return invoke1(frame.link.tree,make,value);
+export function widen(
+    reading: Reading,
+    frame: mut<Frame>,
+    node: Cast<Use>,
+    value: ExpressionId,
+    result: TypeId,
+): ExpressionId {
+    const from = reading.body.expression(node.value.expression).type;
+    if (from.same(result)) {
+        return value;
+    }
+    if (frame.link.program.types.kind(result).same(kindUnion)) {
+        if (!node.value.mode.owned()) {
+            return widenLoan(frame.link, from, result, value);
+        }
+        return widenValue(frame.link, from, result, value);
+    }
+    if (frame.link.program.types.kind(from).same(kindUnion)) {
+        return armOut(frame.link, from, result, value);
+    }
+    const form = valueType(frame.link, result);
+    const make = typeValue(frame.link.tree, form);
+    return invoke1(frame.link.tree, make, value);
 }
 
 function presence(link: mut<Link>, union: ExpressionId, arm: TypeId): ExpressionId {

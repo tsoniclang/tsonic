@@ -1,6 +1,7 @@
-import { SelectionIssue } from "@program/targets/control/select";
-import { exportIssue } from "../selection/exports.js";
-import { kindVoid } from "@types/domains/domains";
+import { siteOf, type Assembly, type Program } from "@program/rows/program";
+import { SelectionIssue, type Selection } from "@program/targets/control/select";
+import { exportIssue, OutputOrder, selectExports } from "../selection/exports.js";
+import { kindVoid, kindCallable, kindTask, kindUnion, labelOf } from "@types/domains/domains";
 import { applicationEntry } from "../emit/adapters/driver.js";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { ArgumentPart, DeliveryPart, FieldPart, type TypeContents } from "@program/types/type-contents";
@@ -8,20 +9,16 @@ import { scalar } from "../layout/union.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
-import type { Assembly,Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/control/select";
 import { Refusal } from "@program/targets/refusal";
 import { textOfType } from "@program/types/type-text";
 import type { TypeId } from "@types/rows/type-rows";
 import { concat } from "../platform/format.js";
-import { kindCallable, kindTask, kindUnion, labelOf } from "@types/domains/domains";
 import { placeText } from "../emit/frame/link.js";
 import { Descriptors, emitModule, emitTypes } from "../emit/module.js";
 import { Layout } from "../layout/layout.js";
 import { printModule } from "../printer/module.js";
 import { checkAttributes } from "../selection/attributes.js";
 import { checkArguments } from "../selection/arguments.js";
-import { OutputOrder, selectExports } from "../selection/exports.js";
 import { selectLinks } from "../selection/select.js";
 import { filePath } from "../selection/qualification.js";
 import { OutputNames } from "../selection/names.js";
@@ -133,7 +130,7 @@ function definitions(
         const home = source.module;
         const module = home === null ? typesModule : names.modules.path(home);
         const origin = source.origin;
-        const site = origin === null ? null : placeText(program, origin);
+        const site = origin === null ? null : placeText(program, siteOf(program, origin));
         let row = new MojoType(module, source.name, labelOf(program.types.kind(source.type)), site, source.extended);
         for (let j: uint32 = 0; j < rowCount(source.aliases); j += 1) {
             appendRow(row.aliases, rowAt(source.aliases, j));
@@ -145,10 +142,10 @@ function definitions(
 }
 
 export function emitProject(assembly: mut<Assembly>, options: MojoOptions): MojoEmission {
-    const selection=selectExports(assembly,options.entries);
-const program:borrow<Program>=assembly.program;
+    const selection = selectExports(assembly, options.entries);
+    const program: borrow<Program> = assembly.program;
     if (is<SelectionIssue>(selection)) {
-        return refused(exportIssue(program,options.entries,selection));
+        return refused(exportIssue(program, options.entries, selection));
     }
     const order = new OutputOrder(program, selection);
     return emitSelected(program, order, options);

@@ -3,6 +3,7 @@
  * Excludes: Choosing suppliers or repeating argument preparation.
  */
 
+import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
@@ -15,6 +16,7 @@ import type { Expression } from "../../tree/expression.js";
 
 /** [lld] Bind the native destination and prepare the observed arguments. Take Forward.number or Submissions.launches from expression.kernel. Perform all fallible adapter preparation while the caller still owns the values. */
 export function prepareCall(
+    reading: Reading,
     frame: mut<Frame>,
     expression: SelectedExpression,
     call: Call<Use, Invocation>,
@@ -24,12 +26,18 @@ export function prepareCall(
 }
 
 /** [lld] Exercise the specified simultaneous or deferred rights at their cuts. Commit the prepared transfers at Call.handoff once. No conversion, launch selection or failing preparation remains. */
-export function handoff(frame: mut<Frame>, call: Call<Use, Invocation>, values: mut<IdList<Expression>>): void {
+export function handoff(
+    reading: Reading,
+    frame: mut<Frame>,
+    call: Call<Use, Invocation>,
+    values: mut<IdList<Expression>>,
+): void {
     design();
 }
 
 /** [lld] At Call.invoke enter the already bound routine with the prepared arguments, including any selected executor. Use only its own failed outcome. Attach retention on success. */
 export function invoke(
+    reading: Reading,
     frame: mut<Frame>,
     call: Call<Use, Invocation>,
     target: ExpressionId,

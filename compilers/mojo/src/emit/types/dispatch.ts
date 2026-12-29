@@ -1,4 +1,4 @@
-import { captureCount } from "./environment.js";
+import { captureCount, endObject, environmentType, objectName } from "./environment.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
@@ -51,7 +51,6 @@ import { applied, applied2 } from "../adapters/apply.js";
 import { movedOut } from "../slots/moved.js";
 import { ending, structForm } from "../releases/ending.js";
 import { borrowsExecutor, nativeCode, nativeEnd, nativeReceiver, nativeRecord } from "./callbacks.js";
-import { endObject, environmentType, objectName } from "./environment.js";
 import {
     binary,
     type ExpressionId,
@@ -288,9 +287,9 @@ function calling(link: mut<Link>, type: TypeId): Method {
         let callee: Id<Binding> | null = null;
         if (is<Id<ClosureKey>>(target)) {
             const program: borrow<Program> = dispatch.link.program;
-            const closure=program.closure(target);
-const captures=captureCount(dispatch.link,target);
-            const count=closure.signature.inputs.count;
+            const closure = program.closure(target);
+            const captures = captureCount(dispatch.link, target);
+            const count = closure.signature.inputs.count;
             if (captures !== 0) {
                 const object = dispatch.part(objectName);
                 const form = environmentType(dispatch.link, target);

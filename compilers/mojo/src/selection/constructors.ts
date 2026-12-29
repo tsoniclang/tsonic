@@ -1,12 +1,8 @@
-import { ConstructorBody,Host } from "@program/targets/control/bodies";
+import { ConstructorBody, Host } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { AggregateConstant, type Constant } from "@core/storage/constant";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
-import { is, type mut, type uint32 } from "@platform/core";
-import type { Place } from "@core/storage/place";
-import { rowAt } from "@platform/list";
-import { kindArray } from "@types/domains/domains";
+import { is, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../layout/layout.js";
 import type { OutputOrder } from "./exports.js";
@@ -34,10 +30,12 @@ export class Constructors {
             if (!order.selection.facts.index.body(position)) {
                 continue;
             }
-            const selected=order.selection.body(position,new Host());
-            const form=selected.form;
-            if(!is<ConstructorBody>(form)){continue;}
-            const type=selected.binding(form.receiver).type.position;
+            const selected = order.selection.body(position, new Host());
+            const form = selected.form;
+            if (!is<ConstructorBody>(form)) {
+                continue;
+            }
+            const type = selected.binding(form.receiver).type.position;
             this.types.replace(position, type + 1);
             const number = this.counts.at(type);
             this.numbers.replace(position, number);

@@ -3,7 +3,7 @@ import { IdList } from "@base/identity/list";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ClosureKey, ExternalKey, InstanceKey, ModuleConstantKey } from "@core/storage/key";
 import type { Origin } from "@core/storage/origin";
-import { type borrow,type mut,is, move, type uint32 } from "@platform/core";
+import { type borrow, type mut, is, move, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Assembly, Program } from "@program/rows/program";
 import { ById, select, type Choice, type Selection, SelectionIssue } from "@program/targets/control/select";
@@ -12,8 +12,8 @@ import { Refusal } from "@program/targets/refusal";
 import type { ModuleKey } from "@source/project";
 import type { TypeRow } from "@types/rows/type-rows";
 
-export function selectExports(assembly:mut<Assembly>,entries:List<Choice>):Selection|SelectionIssue{
- return select(assembly,entries);
+export function selectExports(assembly: mut<Assembly>, entries: List<Choice>): Selection | SelectionIssue {
+    return select(assembly, entries);
 }
 
 export function exportIssue(program: Program, entries: List<Choice>, result: SelectionIssue): Refusal {
@@ -36,7 +36,9 @@ export function exportIssue(program: Program, entries: List<Choice>, result: Sel
             reason !== "Missing" &&
             reason !== "Ambiguous")
     ) {
-        let issue=new Refusal("MOJO_LINK",reason,result.site);issue.related=result.related;return issue;
+        let issue = new Refusal("MOJO_LINK", reason, result.site);
+        issue.related = result.related;
+        return issue;
     }
     const index = concat("Export request at index ", decimal(position));
     if (result.reason === "InvalidId") {
@@ -97,7 +99,10 @@ export class OutputOrder {
             } else if (is<Id<ModuleConstantKey>>(key)) {
                 constants.replace(key.position, 1);
             } else if (is<Id<InstanceKey>>(key)) {
-                if (!selection.facts.index.body(selection.facts.bodies.instance(key)) || instances.at(key.position) !== 0) {
+                if (
+                    !selection.facts.index.body(selection.facts.bodies.instance(key)) ||
+                    instances.at(key.position) !== 0
+                ) {
                     continue;
                 }
                 instances.replace(key.position, 1);

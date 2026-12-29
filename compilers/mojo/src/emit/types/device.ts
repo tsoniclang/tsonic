@@ -4,17 +4,16 @@ import { IdList } from "@base/identity/list";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { rowAt } from "@platform/list";
 import type { KernelLaunch } from "@program/rows/kernels";
-import type { TypeId } from "@types/rows/type-rows";
+import { type TypeId, ownedPassing, type PassingMode, readPassing } from "@types/rows/type-rows";
 import { kindArray, kindUnion } from "@types/domains/domains";
 import { loanForm } from "../../layout/loan.js";
 import { absence, armTag, onlyArm } from "../../layout/union.js";
-import { ownedPassing } from "@types/rows/type-rows";
 import { runtimeArmof } from "../../runtime/catalog.js";
 import { intrinsicArray, intrinsicOptional } from "../../tree/intrinsic.js";
 import { absent } from "../../tree/literal.js";
 import { operatorEqual, operatorIsNot } from "../../tree/operator.js";
 import { applied2 } from "../adapters/apply.js";
-import { copiedArm, noArm } from "../values/arm.js";
+import { copiedArm, noArm, armOut } from "../values/arm.js";
 import { fieldAt, fieldName } from "../../layout/class.js";
 import { Binding } from "../../tree/binding.js";
 import { Choice, type Expression, Subscript } from "../../tree/expression.js";
@@ -34,7 +33,6 @@ import {
 import type { Link } from "../frame/link.js";
 import { deviceUnion } from "./variant.js";
 import { nativeChoice, testChoice } from "../values/choice.js";
-import { arm as selected, Spot } from "../values/place.js";
 import { valueType } from "./typing.js";
 
 function extent(link: Link, type: TypeId): uint32 {
@@ -202,12 +200,12 @@ function elements(
         const index = integer(link.tree, i);
         const part = link.tree.expressions.add(new Subscript(value, index));
         const child = at.part(link, launch, i);
-        items.append(encode(link, launch, child, new Spot(part, element, ownedPassing)));
+        items.append(encodeField(link, launch, child, new EncodedField(part, element, ownedPassing)));
     }
     return list(link.tree, items);
 }
 
-function alternative(link: mut<Link>, launch: KernelLaunch, at: Projection, spot: Spot): ExpressionId {
+function alternative(link: mut<Link>, launch: KernelLaunch, at: Projection, spot: EncodedField): ExpressionId {
     const type = spot.type;
     const value = spot.value;
     const form = deviceForm(link, type);
@@ -218,7 +216,7 @@ function alternative(link: mut<Link>, launch: KernelLaunch, at: Projection, spot
         const test = binary(link.tree, operatorIsNot, value, none);
         const part = selected(link, spot, only);
         const child = at.part(link, launch, only.position);
-        const item = encode(link, launch, child, part);
+        const item = encodeField(link, launch, child, part);
         const yes = invoke1(link.tree, make, item);
         const no = invoke1(link.tree, make, none);
         return link.tree.expressions.add(new Choice(test, yes, no));
@@ -235,7 +233,7 @@ function alternative(link: mut<Link>, launch: KernelLaunch, at: Projection, spot
         const test = tag === null ? testChoice(link, type, value, arm) : binary(link.tree, operatorEqual, tag, number);
         const part = selected(link, spot, arm);
         const child = at.part(link, launch, arm.position);
-        const item = encode(link, launch, child, part);
+        const item = encodeField(link, launch, child, part);
         const body = deviceForm(link, arm);
         const pieces = applied2(link, runtimeArmof, body, item, number);
         const yes = invoke1(link.tree, make, pieces);
@@ -245,7 +243,24 @@ function alternative(link: mut<Link>, launch: KernelLaunch, at: Projection, spot
 }
 
 // Encode the leaves independently and rebuild the aggregate in field order.
-export function encode(link: mut<Link>, launch: KernelLaunch, at: Projection, spot: Spot): ExpressionId {
+class EncodedField implements ImplicitlyCopyable {
+    readonly value: ExpressionId;
+    readonly type: TypeId;
+    readonly content: PassingMode;
+    constructor(value: ExpressionId, type: TypeId, content: PassingMode) {
+        this.value = value;
+        this.type = type;
+        this.content = content;
+    }
+}
+function selected(link: mut<Link>, field: EncodedField, arm: TypeId): EncodedField {
+    return new EncodedField(armOut(link, field.type, arm, field.value), arm, ownedPassing);
+}
+export function encode(link: mut<Link>, launch: KernelLaunch, at: Projection, value: ExpressionId): ExpressionId {
+    const type = rowAt(launch.captures, at.capture).type;
+    return encodeField(link, launch, at, new EncodedField(value, type, readPassing));
+}
+function encodeField(link: mut<Link>, launch: KernelLaunch, at: Projection, spot: EncodedField): ExpressionId {
     const type = spot.type;
     const value = spot.value;
     const form = link.gpu.forms.lookup(type.position, 0);
@@ -278,7 +293,7 @@ export function encode(link: mut<Link>, launch: KernelLaunch, at: Projection, sp
         const field: Field = fieldAt(link.program, type, i);
         const part = member(link.tree, value, fieldName(link.program, type, field.name));
         const child = at.part(link, launch, i);
-        inputs.append(encode(link, launch, child, new Spot(part, field.type, field.content)));
+        inputs.append(encodeField(link, launch, child, new EncodedField(part, field.type, field.content)));
     }
     const make = typeValue(link.tree, new Id<Type>(form));
     return invoke(link.tree, make, inputs);

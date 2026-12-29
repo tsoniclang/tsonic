@@ -3,6 +3,7 @@
  * Excludes: Determining liveness, invasively modifying the plan or rebuilding entry chains.
  */
 
+import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
@@ -24,11 +25,11 @@ export function finishScope(frame: mut<Frame>, region: Region | null): void {
 }
 
 /** [lld] Read the named entry. Sample all guards before applying transfer and entry changes once. Emit PassOn, EnterCleanup or Handler according to the selected failure disposition. */
-export function enterCleanup(frame: mut<Frame>, departure: Departure): void {
+export function enterCleanup(reading: Reading, frame: mut<Frame>, departure: Departure): void {
     design();
 }
 
 /** [lld] Emit one entry join for its named start. Follow NoWork, the selected ordered suffix or a general step, then success or onFailure. */
-export function entryBlock(frame: mut<Frame>, key: EntryKey): void {
+export function entryBlock(reading: Reading, frame: mut<Frame>, key: EntryKey): void {
     design();
 }

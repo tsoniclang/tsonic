@@ -1,12 +1,11 @@
 import type { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { SourceSite } from "@program/rows/program";
+import type { SourceSite, Program } from "@program/rows/program";
 import type { Invocation } from "@program/targets/control/bodies";
 import { Error, type mut, type uint32 } from "@platform/core";
-import { createList, type List, rowAt, rowCount } from "@platform/list";
+import { createList, type List, rowAt } from "@platform/list";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
-import type { Program } from "@program/rows/program";
 import type { Expression } from "../../tree/expression.js";
 
 // The current host specialization and the names of one device variant in this module.
@@ -52,9 +51,9 @@ export class KernelOutput {
         this.allocations = new PairIndex();
     }
 
-    allocation(this:mut<KernelOutput>,site:SourceSite):uint32{
-        const next=this.allocations.count()+1;
-        this.allocations.insert(next,0,next);
+    allocation(this: mut<KernelOutput>, site: SourceSite): uint32 {
+        const next = this.allocations.count() + 1;
+        this.allocations.insert(next, 0, next);
         return next;
     }
 
@@ -82,9 +81,11 @@ export class KernelOutput {
         this.messages = createList<string>();
     }
 
-    routine(call:Invocation):uint32{
-        const number=call.device;
-        if(number===null){throw new Error("Missing closed device invocation");}
+    routine(call: Invocation): uint32 {
+        const number = call.device;
+        if (number === null) {
+            throw new Error("Missing closed device invocation");
+        }
         return number;
     }
 

@@ -1,3 +1,5 @@
+import type { BodyList } from "@program/rows/body-list";
+import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import type { SelectedKernels } from "@program/targets/control/select";
 import { Id } from "@base/identity/id";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -12,9 +14,7 @@ import type {
     InstanceId,
     InstanceKey,
 } from "@core/storage/key";
-import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
-import type { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
 import type { OutputOrder } from "./exports.js";
 import type { TypeId } from "@types/rows/type-rows";
@@ -57,19 +57,25 @@ export class Callables {
         this.deliveries = zeros(program.deliveries());
         this.owners = zeros(program.deliveries());
         this.readArms = zeros(program.types.count());
-        const bodies=order.selection.facts.bodies;
-        for(let i:uint32=0;i<program.closures();i+=1){
-            const id=new Id<ClosureKey>(i);
-            if(!order.selection.facts.index.body(bodies.closure(id))){continue;}
-            this.add(program.closure(id).type,id);
-            this.closures.replace(i,rowCount(this.rows));
+        const bodies: borrow<BodyList> = order.selection.facts.bodies;
+        for (let i: uint32 = 0; i < program.closures(); i += 1) {
+            const id = new Id<ClosureKey>(i);
+            if (!order.selection.facts.index.body(bodies.closure(id))) {
+                continue;
+            }
+            this.add(program.closure(id).type, id);
+            this.closures.replace(i, rowCount(this.rows));
         }
-        for(let i:uint32=0;i<program.deliveries();i+=1){
-            const id=new Id<DeliveryKey>(i);
-            if(!order.selection.facts.index.delivery(id)){continue;}
-            this.add(program.delivery(id).seen,id);
-            this.deliveries.replace(i,rowCount(this.rows));
-            if(order.selection.facts.index.ownsDelivery(id)){this.owners.replace(i,1);}
+        for (let i: uint32 = 0; i < program.deliveries(); i += 1) {
+            const id = new Id<DeliveryKey>(i);
+            if (!order.selection.facts.index.delivery(id)) {
+                continue;
+            }
+            this.add(program.delivery(id).seen, id);
+            this.deliveries.replace(i, rowCount(this.rows));
+            if (order.selection.facts.index.ownsDelivery(id)) {
+                this.owners.replace(i, 1);
+            }
         }
         // Each selected delivery contributes once, after all its builds have supplied their access.
         for (let position: uint32 = 0; position < program.deliveries(); position += 1) {
@@ -91,9 +97,11 @@ export class Callables {
             this.readArms.replace(type.position, reads ? previous + 1 : 0xffff_ffff);
         }
         for (let position: uint32 = 0; position < program.values(); position += 1) {
-            const key=new Id<Constant>(position);
-if(!order.selection.facts.index.constant(key)){continue;}
-const constant=program.value(key);
+            const key = new Id<Constant>(position);
+            if (!order.selection.facts.index.constant(key)) {
+                continue;
+            }
+            const constant = program.value(key);
             if (!is<CallableConstant>(constant)) {
                 continue;
             }
@@ -166,7 +174,7 @@ const constant=program.value(key);
                 : is<Id<InstanceKey>>(target)
                   ? target.position
                   : null;
-            if (body !== null && (program.kernels.deviceOnly(body) || selected.hostInstance(body)!==null)) {
+            if (body !== null && (program.kernels.deviceOnly(body) || selected.hostInstance(body) !== null)) {
                 continue;
             }
             appendRow(result, row);

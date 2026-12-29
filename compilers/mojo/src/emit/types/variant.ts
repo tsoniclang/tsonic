@@ -1,21 +1,19 @@
-import { Id } from "@base/identity/id";
-import { IdList } from "@base/identity/list";
-import { Error, type mut, type uint32 } from "@platform/core";
-import { ownedPassing, readPassing, type TypeId } from "@types/rows/type-rows";
-import { loanForm, loanWide } from "../../layout/loan.js";
-import { plainType } from "../../layout/shape.js";
-import { absence, armTag } from "../../layout/union.js";
+import { type LoanForm, loanForm, loanMaybe, loanPointer, loanUnion, loanView, loanWide } from "../../layout/loan.js";
+import { absence, armTag, onlyArm } from "../../layout/union.js";
 import {
+    runtimeLendmaybe,
+    runtimeLendmaybebox,
+    runtimeLoanarm,
+    runtimeLoanwide,
+    runtimeReadview,
+    runtimeUnionarm,
     runtimeArmloan,
     runtimeDroparm,
     runtimeFailure,
-    runtimeLoanarm,
-    runtimeLoanwide,
     runtimePartsof,
     runtimePutarm,
     runtimePutbits,
     runtimeUnpackarm,
-    runtimeUnionarm,
     runtimeUnionLoan,
     runtimeUnionParts,
     runtimeUnionwords,
@@ -23,6 +21,12 @@ import {
     runtimeWideLoan,
     runtimeWordsin,
 } from "../../runtime/catalog.js";
+import { applied, runtimeCall, runtimeCall2, applied2 } from "../adapters/apply.js";
+import { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import { Error, type mut, type uint32 } from "@platform/core";
+import { readPassing, type TypeId } from "@types/rows/type-rows";
+import { plainType } from "../../layout/shape.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { receiver } from "../../tree/expression.js";
@@ -48,7 +52,6 @@ import {
     Outcome,
     Type,
 } from "../../tree/type.js";
-import { applied, applied2, runtimeCall2 } from "../adapters/apply.js";
 import { writeFieldChoice } from "./fields.js";
 import { choiceType, nativeChoice } from "../values/choice.js";
 import { noArm } from "../values/arm.js";
@@ -67,7 +70,6 @@ import {
 } from "../frame/expression.js";
 import { heldAs, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
-import { lentSpot, Spot } from "../values/place.js";
 import { armType, loanType, loopParameter, valueType } from "./typing.js";
 
 function own(link: mut<Link>, name: string): ExpressionId {
@@ -175,7 +177,10 @@ function lending(link: mut<Link>, type: TypeId): Method {
         if (link.layout.boxes.has(arm)) {
             place = method0(link.tree, place, "at");
         }
-        const lent = lentSpot(link, new Spot(place, arm, ownedPassing), readPassing);
+        const form = loanForm(link.program, arm, false);
+        const lent = form.same(loanView)
+            ? runtimeCall(link, runtimeReadview, place)
+            : lentValue(link, arm, form, place);
         const held = heldAs(link, arm, readPassing);
         const loan = holding(link, lent, held);
         const tag = own(link, "tag");
@@ -387,4 +392,19 @@ function variant(link: mut<Link>, type: TypeId, binding: Id<Binding>, device: bo
     const all = link.tree.fields.run(fields);
     const functions = link.tree.methods.run(methods);
     link.item(new StructItem(binding, form, all, functions, null));
+}
+
+function lentValue(link: mut<Link>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
+    if (form.same(loanMaybe)) {
+        const arm = onlyArm(link.program, type);
+        if (arm === null || !loanForm(link.program, arm, false).same(loanPointer)) {
+            throw new Error("Expected an arm whose loan is a pointer");
+        }
+        const boxed = link.layout.boxes.has(arm);
+        return runtimeCall(link, boxed ? runtimeLendmaybebox : runtimeLendmaybe, value);
+    }
+    if (form.same(loanUnion) || form.same(loanWide)) {
+        return method0(link.tree, value, "lent");
+    }
+    return value;
 }

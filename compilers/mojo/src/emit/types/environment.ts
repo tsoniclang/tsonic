@@ -1,27 +1,32 @@
-import { Error } from "@platform/core";
-import { rowAt,rowCount } from "@platform/list";
-import { Host,type Binding as SelectedBinding,type SelectedBody } from "@program/targets/control/bodies";
-import { runtimeNewobject,runtimeObjectof } from "../../runtime/catalog.js";
-import type { Expression } from "../../tree/expression.js";
-import { runtimeCall } from "../adapters/apply.js";
-import { typeValue,invoke0,invoke,named,take } from "../frame/expression.js";
+import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
+import { rowAt, rowCount } from "@platform/list";
+import { Host, type Binding as SelectedBinding, type SelectedBody } from "@program/targets/control/bodies";
+import { runtimeNewobject, runtimeObjectof, runtimeFailure, runtimeTakeobject } from "../../runtime/catalog.js";
+import { type Expression, receiver } from "../../tree/expression.js";
+import { runtimeCall, applied } from "../adapters/apply.js";
+import {
+    typeValue,
+    invoke0,
+    invoke,
+    named,
+    take,
+    type ExpressionId,
+    member,
+    method0,
+    method1,
+    reference,
+} from "../frame/expression.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { ClosureId, ClosureKey, InstanceKey } from "@core/storage/key";
-import { type borrow, is, type mut, type uint32 } from "@platform/core";
-import type { Program } from "@program/rows/program";
+import type { ClosureId, ClosureKey } from "@core/storage/key";
 import { releaseName } from "../../layout/view.js";
 import { concat, decimal } from "../../platform/format.js";
-import { runtimeFailure, runtimeTakeobject } from "../../runtime/catalog.js";
-import { receiver } from "../../tree/expression.js";
 import { Binding } from "../../tree/binding.js";
 import { copyNever, Method, StructEnd, StructField, StructForm, StructItem } from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, If, type Statement } from "../../tree/statement.js";
 import { Parameter, conventionEnd, conventionRead, Outcome, Type } from "../../tree/type.js";
-import { applied } from "../adapters/apply.js";
 import { endField, ending, Endings } from "../releases/ending.js";
-import { type ExpressionId, load, member, method0, method1, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { changesLoans, contentType, loopParameter, origin, pointerTo, readsLoans, storeType } from "./typing.js";
@@ -34,12 +39,12 @@ export function captureName(position: uint32): string {
     return concat("capture_", decimal(position));
 }
 
-export function captureSlot(link:Link,id:ClosureId,position:uint32):borrow<SelectedBinding,link>{
- const body=link.layout.selected.body(link.layout.bodies.closure(id),new Host());
- return body.binding(rowAt(body.signature.captures,position));
+export function captureSlot(link: Link, id: ClosureId, position: uint32): borrow<SelectedBinding, link> {
+    const body = link.layout.selected.body(link.layout.bodies.closure(id), new Host());
+    return body.binding(rowAt(body.signature.captures, position));
 }
-export function captureCount(link:Link,id:ClosureId):uint32{
- return rowCount(link.layout.selected.body(link.layout.bodies.closure(id),new Host()).signature.captures);
+export function captureCount(link: Link, id: ClosureId): uint32 {
+    return rowCount(link.layout.selected.body(link.layout.bodies.closure(id), new Host()).signature.captures);
 }
 
 // Whether the struct has a parameter for loans for reading, or for change.
@@ -130,21 +135,25 @@ function releasing(link: mut<Link>, id: ClosureId, proved: boolean): Method {
     const loop = endsLooped(link, id) ? loopParameter(link, inputs) : null;
     for (let position = captureCount(link, id); position > 0; position -= 1) {
         const slot = captureSlot(link, id, position - 1);
+        const fieldType = slot.type;
         if (!slot.mode.owned() || !link.layout.releasing.has(slot.type)) {
             continue;
         }
         const name = captureName(position - 1);
-        if(link.layout.environments.needsEnd(id)){
-            const self=link.tree.expressions.add(receiver);
-            const field=member(link.tree,self,name);
-            const present=method0(link.tree,field,"there");
-            const value=method0(link.tree,field,"take");
-            const end=ending(link,slot.type,value,loop);
-            let inside=new IdList<Statement>();
+        if (link.layout.environments.needsEnd(id)) {
+            const self = link.tree.expressions.add(receiver);
+            const field = member(link.tree, self, name);
+            const present = method0(link.tree, field, "there");
+            const value = method0(link.tree, field, "take");
+            const end = ending(link, fieldType, value, loop);
+            let inside = new IdList<Statement>();
             inside.append(link.tree.addStatement(end));
-            const guard=new If(present,link.tree.block(inside),null);
-            endings.add(link,guard,link.layout.releasing.throws(slot.type));
-        }else{endField(link,endings,name,slot.type,loop);}
+            const guard = new If(present, link.tree.block(inside), null);
+            const fails = link.layout.releasing.throws(fieldType);
+            endings.add(link, guard, fails);
+        } else {
+            endField(link, endings, name, fieldType, loop);
+        }
     }
     const statements = endings.finish(link);
     const body = link.tree.block(statements);
@@ -159,15 +168,19 @@ function releasing(link: mut<Link>, id: ClosureId, proved: boolean): Method {
 }
 
 // The struct with a field for each capture.
-export function writeEnvironment(link:mut<Link>,body:SelectedBody):void{
- const id=body.id;
- if(!is<Id<ClosureKey>>(id)){throw new Error("Expected closure environment");}
+export function writeEnvironment(link: mut<Link>, body: SelectedBody): void {
+    const id = body.id;
+    if (!is<Id<ClosureKey>>(id)) {
+        throw new Error("Expected closure environment");
+    }
     let rows = new IdList<StructField>();
     link.inside = true;
     for (let position: uint32 = 0; position < captureCount(link, id); position += 1) {
         const slot = captureSlot(link, id, position);
-        const type = contentType(link, slot.type, slot.mode);
-        const tracked = slot.mode.owned() && link.layout.environments.needsEnd(id);
+        const fieldType = slot.type;
+        const mode = slot.mode;
+        const type = contentType(link, fieldType, mode);
+        const tracked = mode.owned() && link.layout.environments.needsEnd(id);
         const form = tracked ? storeType(link, type, true) : type;
         rows.append(link.tree.fields.add(new StructField(captureName(position), form)));
     }
@@ -208,27 +221,31 @@ export function capturedInput(link: mut<Link>, id: ClosureId, extra: mut<IdList<
     return reference(link.tree, given);
 }
 
-export function settleCaptures(frame:mut<Frame>,id:ClosureId,values:IdList<Expression>):ExpressionId{
- let fields=new IdList<Expression>();
- for(let i:uint32=0;i<values.count();i+=1){
- const row=captureSlot(frame.link,id,i);
- let value=values.at(i);
- if(row.mode.owned()&&frame.link.layout.environments.needsEnd(id)){
- const form=contentType(frame.link,row.type,row.mode);
- const kept=storeType(frame.link,form,true);
- const make=typeValue(frame.link.tree,kept);
- const empty=invoke0(frame.link.tree,make);
- const home=frame.temporary(empty,false);
- const fill=method1(frame.link.tree,home,"fill",value);
- frame.statement(new Evaluate(fill,true));
- value=take(frame.link.tree,home);
- }
- fields.append(named(frame.link.tree,captureName(i),value));
- }
- const form=environmentType(frame.link,id);
- const make=typeValue(frame.link.tree,form);
- const environment=invoke(frame.link.tree,make,fields);
- if(frame.link.layout.environments.block(id)){return runtimeCall(frame.link,runtimeNewobject,environment);}
- const local=frame.temporary(environment,false);
- return runtimeCall(frame.link,runtimeObjectof,local);
+export function settleCaptures(frame: mut<Frame>, id: ClosureId, values: IdList<Expression>): ExpressionId {
+    let fields = new IdList<Expression>();
+    for (let i: uint32 = 0; i < values.count(); i += 1) {
+        const row = captureSlot(frame.link, id, i);
+        const fieldType = row.type;
+        const mode = row.mode;
+        let value = values.at(i);
+        if (mode.owned() && frame.link.layout.environments.needsEnd(id)) {
+            const form = contentType(frame.link, fieldType, mode);
+            const kept = storeType(frame.link, form, true);
+            const make = typeValue(frame.link.tree, kept);
+            const empty = invoke0(frame.link.tree, make);
+            const home = frame.temporary(empty, false);
+            const fill = method1(frame.link.tree, home, "fill", value);
+            frame.statement(new Evaluate(fill, true));
+            value = take(frame.link.tree, home);
+        }
+        fields.append(named(frame.link.tree, captureName(i), value));
+    }
+    const form = environmentType(frame.link, id);
+    const make = typeValue(frame.link.tree, form);
+    const environment = invoke(frame.link.tree, make, fields);
+    if (frame.link.layout.environments.block(id)) {
+        return runtimeCall(frame.link, runtimeNewobject, environment);
+    }
+    const local = frame.temporary(environment, false);
+    return runtimeCall(frame.link, runtimeObjectof, local);
 }

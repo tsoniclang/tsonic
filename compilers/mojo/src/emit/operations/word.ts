@@ -1,5 +1,4 @@
 import type { Invocation } from "@program/targets/control/bodies";
-// LLD 10. Order parameters belong to the instruction, never the operand list.
 import { IdList } from "@base/identity/list";
 import { type Atomic, CompareExchange, Exchange, Init, Load, Store, successOrder } from "@core/operations/machine";
 import { Error, is, type mut, type uint32 } from "@platform/core";
@@ -24,6 +23,8 @@ import type { Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { valueType } from "../types/typing.js";
+
+// LLD 10. Order parameters belong to the instruction, never the operand list.
 
 export function wordName(op: Atomic): RuntimeName {
     if (is<Load>(op.action)) {
@@ -67,7 +68,13 @@ function ordered(link: mut<Link>, op: Atomic): ExpressionId {
     return link.tree.expressions.add(new Specialize(binding, types));
 }
 
-export function wordCall(frame: mut<Frame>, call: Invocation, values:IdList<Expression>, op: Atomic, owner: TypeId): ExpressionId|null {
+export function wordCall(
+    frame: mut<Frame>,
+    call: Invocation,
+    values: IdList<Expression>,
+    op: Atomic,
+    owner: TypeId,
+): ExpressionId | null {
     const carrier = frame.link.program.types.carrier(owner);
     if (carrier === null) {
         throw new Error("Missing closed atomic carrier");
@@ -75,7 +82,7 @@ export function wordCall(frame: mut<Frame>, call: Invocation, values:IdList<Expr
     const kind = frame.link.program.types.kind(carrier.element);
     const init = is<Init>(op.action);
     const byte = kind.same(kindBoolean);
-    let argumentsList=new IdList<Expression>();
+    let argumentsList = new IdList<Expression>();
     for (let i: uint32 = 0; i < values.count(); i += 1) {
         const value = values.at(i);
         if (!init && i === 0) {

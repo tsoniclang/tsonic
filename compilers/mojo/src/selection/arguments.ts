@@ -183,14 +183,6 @@ export function checkArguments(
     order: OutputOrder,
     links: SuppliedLinks,
 ): Refusal | null {
-    const unresolved = layout.environments.unresolvedJob;
-    if (unresolved !== null) {
-        return new Refusal(
-            "MOJO_LINK",
-            "A scoped job needs all supplying functions at its handoff",
-            siteOf(program, unresolved),
-        );
-    }
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const row: borrow<ClassLayout | null> = program.classLayout(new Id<TypeRow>(i));
         if (row === null) {

@@ -1,13 +1,9 @@
-import type {DeliveryKey} from "@core/storage/key";
-import { CallableConstant,type Constant } from "@core/storage/constant";
-import {move} from "@platform/core";
-// §36. One receiver binding in the declaring struct for an ordinary
-// method. A function requested by another ABI keeps its module binding.
+import type { DeliveryKey, InstanceId, InstanceKey } from "@core/storage/key";
+import { CallableConstant, type Constant } from "@core/storage/constant";
+import { move, is, type mut, type uint32 } from "@platform/core";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { InstanceId, InstanceKey } from "@core/storage/key";
 import { Cleanup } from "@core/storage/layout";
-import { is, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt } from "@platform/list";
 import { startsAt } from "@platform/strings";
 import { attrCname } from "@program/rows/attributes";
@@ -18,6 +14,9 @@ import type { Layout } from "../layout/layout.js";
 import { plainType } from "../layout/shape.js";
 import type { OutputStructs } from "./structs.js";
 import { TakenNames } from "./taken.js";
+
+// §36. One receiver binding in the declaring struct for an ordinary
+// method. A function requested by another ABI keeps its module binding.
 
 function subject(program: Program, layout: Layout, id: InstanceId, structs: OutputStructs): TypeId | null {
     const instance = program.instance(id);
@@ -84,11 +83,7 @@ export class Methods {
     private names: List<string | null>;
     private transfers: List<string | null>;
 
-    constructor(
-        program: Program,
-        layout: Layout,
-        structs: OutputStructs,
-    ) {
+    constructor(program: Program, layout: Layout, structs: OutputStructs) {
         this.heads = zeros(program.types.count());
         this.next = zeros(program.instances());
         this.names = createList<string | null>();
@@ -102,7 +97,7 @@ export class Methods {
                 blocked.at(i) === 0 &&
                 !layout.selected.facts.index.entry(id) &&
                 !program.kernels.deviceOnly(i) &&
-                layout.selected.facts.kernels.hostInstance(i)===null;
+                layout.selected.facts.kernels.hostInstance(i) === null;
             const type = eligible ? subject(program, layout, id, structs) : null;
             if (type === null) {
                 appendRow<string | null>(this.names, null);

@@ -20,7 +20,6 @@ import type { TypeId } from "@types/rows/type-rows";
 import { onlyArm } from "../../layout/union.js";
 import {
     runtimeAppendarray,
-    runtimeBeginsuffix,
     runtimeAppendone,
     runtimeInsertone,
     runtimeAppendcopied,
@@ -39,7 +38,7 @@ import {
     runtimeResizelist,
 } from "../../runtime/catalog.js";
 import type { Expression } from "../../tree/expression.js";
-import { intrinsicInt, intrinsicLen, intrinsicUInt32 } from "../../tree/intrinsic.js";
+import { intrinsicInt, intrinsicLen } from "../../tree/intrinsic.js";
 import { operatorLess, operatorNotEqual } from "../../tree/operator.js";
 import { Evaluate, type Statement, While } from "../../tree/statement.js";
 import { runtimeCall, runtimeCall2, runtimeCall3, runtimeCalls } from "../adapters/apply.js";
@@ -50,17 +49,18 @@ import type { Frame } from "../frame/frame.js";
 import { callerExecutor } from "../adapters/driver.js";
 import { counted, plainInvoke, viewed } from "../adapters/view.js";
 import { devicePart } from "../adapters/slice.js";
+
 // Int(n) of the input at this position.
-function size(frame: mut<Frame>, call: Invocation, values:IdList<Expression>, position: uint32): ExpressionId {
+function size(frame: mut<Frame>, call: Invocation, values: IdList<Expression>, position: uint32): ExpressionId {
     const value = values.at(position);
     return plainInvoke(frame.link, intrinsicInt, value);
 }
 
 // `poplast(xs)`. The test is written if the result is no `Optional` of the element.
-function pop(frame: mut<Frame>, call: Invocation, values:IdList<Expression>): ExpressionId {
-    const element = frame.link.program.types.argument(inputType(frame,call, 0), 0);
+function pop(frame: mut<Frame>, call: Invocation, values: IdList<Expression>): ExpressionId {
+    const element = frame.link.program.types.argument(inputType(frame, call, 0), 0);
     const place = values.at(0);
-    const to=signature(call).result;
+    const to = signature(call).result;
     const only = onlyArm(frame.link.program, to);
     if (only !== null && only.same(element) && !frame.link.layout.boxes.has(element)) {
         return runtimeCall(frame.link, runtimePoplast, place);
@@ -73,7 +73,7 @@ function pop(frame: mut<Frame>, call: Invocation, values:IdList<Expression>): Ex
 }
 
 // The runtime function with the inputs in their order.
-function called(frame: mut<Frame>, call: Invocation, values:IdList<Expression>, name: RuntimeName): ExpressionId {
+function called(frame: mut<Frame>, call: Invocation, values: IdList<Expression>, name: RuntimeName): ExpressionId {
     let inputs = new IdList<Expression>();
     for (let position: uint32 = 0; position < values.count(); position += 1) {
         inputs.append(values.at(position));
@@ -82,13 +82,9 @@ function called(frame: mut<Frame>, call: Invocation, values:IdList<Expression>, 
 }
 
 // The same with the first input as a slice. The place in the source comes last if the function can fail.
-function viewCall(
-    frame: mut<Frame>,
-    call: Invocation, values:IdList<Expression>,
-    name: RuntimeName,
-): ExpressionId {
+function viewCall(frame: mut<Frame>, call: Invocation, values: IdList<Expression>, name: RuntimeName): ExpressionId {
     let inputs = new IdList<Expression>();
-    const type = inputType(frame,call, 0);
+    const type = inputType(frame, call, 0);
     const place = values.at(0);
     inputs.append(viewed(frame.link, type, place));
     for (let position: uint32 = 1; position < values.count(); position += 1) {
@@ -99,28 +95,24 @@ function viewCall(
 }
 
 // `partof(view, start, end, place)`, `partfrom(view, start, place)`, or all elements.
-export function part(frame: mut<Frame>, call: Invocation, values:IdList<Expression>): ExpressionId {
-    const type = inputType(frame,call, 0);
+export function part(frame: mut<Frame>, call: Invocation, values: IdList<Expression>): ExpressionId {
+    const type = inputType(frame, call, 0);
     if (values.count() > 1 && frame.link.gpu.device !== null) {
-        return devicePart(frame,call,values);
+        return devicePart(frame, call, values);
     }
     if (values.count() > 1) {
-        return viewCall(frame, call,values, values.count() === 2 ? runtimePartfrom : runtimePartof);
+        return viewCall(frame, call, values, values.count() === 2 ? runtimePartfrom : runtimePartof);
     }
     const place = values.at(0);
     return viewed(frame.link, type, place);
 }
 
 // The elements of the last input go behind the others: copies of a slice, or the elements of an owner.
-function append(frame: mut<Frame>, call: Invocation, values:IdList<Expression>, owned: boolean): ExpressionId {
-    const type = inputType(frame,call, 2);
+function append(frame: mut<Frame>, call: Invocation, values: IdList<Expression>, owned: boolean): ExpressionId {
+    const type = inputType(frame, call, 2);
     if (owned) {
-        return called(
-            frame,
-            call,
-            values,
-            frame.link.program.types.kind(type).same(kindArray) ? runtimeAppendarray : runtimeAppendlist,
-        );
+        const array = frame.link.program.types.kind(type).same(kindArray);
+        return called(frame, call, values, array ? runtimeAppendarray : runtimeAppendlist);
     }
     let inputs = new IdList<Expression>();
     for (let position: uint32 = 0; position < 2; position += 1) {
@@ -159,16 +151,16 @@ function endDetached(frame: mut<Frame>, type: TypeId, rest: ExpressionId): Expre
 
 // All inputs have been evaluated. Reads of the fill borrow the same stable
 // place in every iteration. The length changes only after a successful call.
-function changeLength(frame: mut<Frame>, call: Invocation, values:IdList<Expression>, action: Resize): ExpressionId {
-    const type = inputType(frame,call, 0);
+function changeLength(frame: mut<Frame>, call: Invocation, values: IdList<Expression>, action: Resize): ExpressionId {
+    const type = inputType(frame, call, 0);
     const element = frame.link.program.types.argument(type, 0);
     const plain = !frame.link.layout.releasing.has(element);
     if (plain && action.clone === null) {
-        return called(frame, call,values, runtimeResizelist);
+        return called(frame, call, values, runtimeResizelist);
     }
     const list = values.at(0);
     const size = values.at(1);
-    const desired = frame.temporary(size,false);
+    const desired = frame.temporary(size, false);
     const fill = values.at(2);
     const current = counted(frame.link, list);
     const grow = binary(frame.link.tree, operatorLess, current, desired);
@@ -184,28 +176,29 @@ function changeLength(frame: mut<Frame>, call: Invocation, values:IdList<Express
 
 export function machineList(
     frame: mut<Frame>,
-    call: Invocation, values:IdList<Expression>,
+    call: Invocation,
+    values: IdList<Expression>,
     row: ListAction,
-): ExpressionId|null {
+): ExpressionId | null {
     const action = row.action;
     if (is<Resize>(action)) {
-        return changeLength(frame, call,values, action);
+        return changeLength(frame, call, values, action);
     }
     if (action.same(listLen)) {
         const value = values.at(0);
         return counted(frame.link, value);
     }
     if (action.same(listPop)) {
-        return pop(frame, call,values);
+        return pop(frame, call, values);
     }
     if (action.same(listRemove)) {
-        return plainCall(frame,values,runtimeRemoveat);
+        return plainCall(frame, values, runtimeRemoveat);
     }
     if (action.same(listAppend) || action.same(listAppendOwned)) {
-        return append(frame, call,values, action.same(listAppendOwned));
+        return append(frame, call, values, action.same(listAppendOwned));
     }
     if (action.same(listClear)) {
-        const type = inputType(frame,call, 0);
+        const type = inputType(frame, call, 0);
         const element = frame.link.program.types.argument(type, 0);
         const list = values.at(0);
         if (!frame.link.layout.releasing.has(element)) {
@@ -215,32 +208,38 @@ export function machineList(
         return endDetached(frame, type, old);
     }
     if (action.same(listReserve)) {
-        return plainCall(frame,values,runtimeReserveadditional);
+        return plainCall(frame, values, runtimeReserveadditional);
     }
     if (action.same(listPush)) {
-        return plainCall(frame,values,runtimeAppendone);
+        return plainCall(frame, values, runtimeAppendone);
     }
     if (action.same(listInsert)) {
         const place = values.at(0);
-        const at = size(frame, call,values, 1);
+        const at = size(frame, call, values, 1);
         const item = values.at(2);
         return runtimeCall3(frame.link, runtimeInsertone, place, at, item);
     }
-    return viewCall(frame, call,values, runtimeExchangeat);
+    return viewCall(frame, call, values, runtimeExchangeat);
 }
 
-function signature(call:Invocation):CallSignature{
- const sig=call.signature;
- if(is<CallSignature>(sig)){return sig;}
- throw new Error("Machine operation without a direct signature");
+function signature(call: Invocation): CallSignature {
+    const sig = call.signature;
+    if (is<CallSignature>(sig)) {
+        return sig;
+    }
+    throw new Error("Machine operation without a direct signature");
 }
-function inputType(frame:Frame,call:Invocation,position:uint32):TypeId{
- const inputs=signature(call).inputs;
- return frame.link.program.input(frame.link.program.at(inputs,position)).type;
+function inputType(frame: Frame, call: Invocation, position: uint32): TypeId {
+    const inputs = signature(call).inputs;
+    return frame.link.program.input(frame.link.program.at(inputs, position)).type;
 }
-export function plainCall(frame:mut<Frame>,values:IdList<Expression>,name:RuntimeName):ExpressionId{
- let args=new IdList<Expression>();
- for(let i:uint32=0;i<values.count();i+=1){args.append(values.at(i));}
- if(name.placed){args.append(frame.link.place(frame.site));}
- return runtimeCalls(frame.link,name,args);
+export function plainCall(frame: mut<Frame>, values: IdList<Expression>, name: RuntimeName): ExpressionId {
+    let args = new IdList<Expression>();
+    for (let i: uint32 = 0; i < values.count(); i += 1) {
+        args.append(values.at(i));
+    }
+    if (name.placed) {
+        args.append(frame.link.place(frame.site));
+    }
+    return runtimeCalls(frame.link, name, args);
 }
