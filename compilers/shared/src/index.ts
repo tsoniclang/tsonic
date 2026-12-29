@@ -8,7 +8,7 @@ import type { InputBytes } from "./platform/input.js";
 import { appendRow, type List } from "./platform/list.js";
 import { Program } from "./program/rows/program.js";
 import { checkProject } from "./project/check.js";
-import { itemMember, itemType, itemWhole } from "./source/items.js";
+import { itemMember, itemType, itemWhole, NativeBinding } from "./source/items.js";
 import {
     AmbientInput,
     DescribedInput,
@@ -210,6 +210,19 @@ export function describeModule(
     content: string,
 ): void {
     project.input.describe(new DescribedInput(new ModuleKey(instance, module, 0), native, content));
+}
+
+// A native export usable only by an authored contract. Members follow their class.
+export function declareBinding(
+    project: mut<SourceProject>,
+    id: string,
+    owner: string | null,
+    name: string,
+    form: string,
+    arity: uint32,
+): void {
+    let module = project.input.lastDescribed();
+    appendRow(module.bindings, new NativeBinding(id, owner, name, form, arity));
 }
 
 // `name` is the name that the text declares, `native` the one in the library.
