@@ -39,6 +39,16 @@ export class Tested implements ImplicitlyCopyable {
     }
 }
 
+export class ArmResult implements ImplicitlyCopyable {
+    readonly block: Block;
+    readonly install: Point | null;
+
+    constructor(block: Block, install: Point | null) {
+        this.block = block;
+        this.install = install;
+    }
+}
+
 export class Fork implements ImplicitlyCopyable {
     readonly test: Operand;
     readonly decision: Point;
@@ -79,9 +89,9 @@ export class Fork implements ImplicitlyCopyable {
         return new Fork(condition, result, source.right, null, mode);
     }
 
-    arm(frame: mut<Frame>, row: TypedExpression, value: Taken | null): Block {
-        install(frame, new Origin(row.node, roleResult), this.slot, value);
-        return frame.end();
+    arm(frame: mut<Frame>, row: TypedExpression, value: Taken | null): ArmResult {
+        const point = install(frame, new Origin(row.node, roleResult), this.slot, value);
+        return new ArmResult(frame.end(), point);
     }
 
     finish(frame: mut<Frame>, row: TypedExpression, yes: Block, no: Block): SlotId | null {

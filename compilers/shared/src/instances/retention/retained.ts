@@ -1,13 +1,19 @@
-import type { ConstantId } from "../core/storage/constant.js";
-import { expressionInputs, statementInputs } from "../core/bodies/children.js";
-import type { Protocol, StatementKind } from "../core/bodies/statements.js";
-import type { ExpressionKind } from "../core/bodies/expressions.js";
-import { type borrow, type owned, move } from "../platform/core.js";
-import type { Target } from "../core/operations/call.js";
-import { Id } from "../base/identity/id.js";
-import { PairIndex } from "../base/identity/pair-index.js";
-import { Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
-import { type Child, type Pause, type OpenScalar, type OpenQuotation, type Structure } from "../core/bodies/links.js";
+import type { ConstantId } from "../../core/storage/constant.js";
+import { expressionInputs, statementInputs } from "../../core/bodies/children.js";
+import type { Protocol, StatementKind } from "../../core/bodies/statements.js";
+import type { ExpressionKind } from "../../core/bodies/expressions.js";
+import { type borrow, type owned, move } from "../../platform/core.js";
+import type { Target } from "../../core/operations/call.js";
+import { Id } from "../../base/identity/id.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
+import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
+import {
+    type Child,
+    type Pause,
+    type OpenScalar,
+    type OpenQuotation,
+    type Structure,
+} from "../../core/bodies/links.js";
 import {
     BindingRef,
     BodyStamp,
@@ -16,8 +22,16 @@ import {
     type Point,
     ScopeRef,
     StatementRef,
-} from "../core/bodies/structure.js";
-import { Coalesce, Conditional, Construct, FieldGroup, Read, ShortCircuit, Start } from "../core/bodies/expressions.js";
+} from "../../core/bodies/structure.js";
+import {
+    Coalesce,
+    Conditional,
+    Construct,
+    FieldGroup,
+    Read,
+    ShortCircuit,
+    Start,
+} from "../../core/bodies/expressions.js";
 import {
     Branch,
     Choose,
@@ -32,10 +46,10 @@ import {
     Split,
     Store,
     Traversal,
-} from "../core/bodies/statements.js";
-import type { OperationRow } from "../core/operations/operation.js";
-import { Error, is, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
+} from "../../core/bodies/statements.js";
+import type { OperationRow } from "../../core/operations/operation.js";
+import { Error, is, type mut, type uint32 } from "../../platform/core.js";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { Kept } from "./kept.js";
 
 function within(owner: BodyStamp, source: BodyStamp, position: uint32, count: uint32): uint32 {

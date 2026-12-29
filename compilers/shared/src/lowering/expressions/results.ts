@@ -99,7 +99,7 @@ import { buildRecord, type Spread, takeFields } from "./records.js";
 import { deliver, read } from "../places/transfers.js";
 import { argumentsOf, invoke, invokeValue, required } from "../calls/calls.js";
 import { createError } from "../frame/errors.js";
-import type { Fork } from "../values/conditions.js";
+import type { ArmResult, Fork } from "../values/conditions.js";
 import type { Frame } from "../frame/frame.js";
 import { join, partsOf } from "../calls/joining.js";
 import { show } from "../calls/interfaces.js";
@@ -109,7 +109,6 @@ import { wait } from "./suspension.js";
 import { tested, widen } from "../places/unions.js";
 import { constant, resultOfExpression, stored } from "../values/values.js";
 import { CloneInput, Finish, IndexInput, Visit } from "./tasks.js";
-import type { Block } from "../../core/storage/block.js";
 
 type Kind = ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation;
 
@@ -207,7 +206,13 @@ export class Results {
     snapshot(frame: mut<Frame>, rows: TypedRows, segments: Arena<Segment>, task: IndexInput): Snapshot {
         return task.begin(frame, rows, segments, this.values);
     }
-    present(this: mut<Results>, frame: mut<Frame>, rows: TypedRows, row: TypedExpression, fork: Fork): Block | null {
+    present(
+        this: mut<Results>,
+        frame: mut<Frame>,
+        rows: TypedRows,
+        row: TypedExpression,
+        fork: Fork,
+    ): ArmResult | null {
         return presentArm(frame, rows, row, fork, this.values);
     }
 

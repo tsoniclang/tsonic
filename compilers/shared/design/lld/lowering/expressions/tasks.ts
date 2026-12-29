@@ -10,7 +10,6 @@ import type { InstanceId } from "../../core/storage/key.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import type { Point } from "../../core/bodies/structure.js";
-import type { Block } from "../../core/storage/block.js";
 import type { Taken } from "../../core/storage/place.js";
 import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
@@ -20,7 +19,7 @@ import { Element, Transfer, Choice, type ExpressionId } from "../../typing/rows/
 import { type Fill, Snapshot } from "./arrays.js";
 import { ArrayPin } from "../places/pins.js";
 import { Segment } from "../places/places.js";
-import { Fork } from "../values/conditions.js";
+import { type ArmResult, Fork } from "../values/conditions.js";
 import type { Frame } from "../frame/frame.js";
 
 /** [lld]
@@ -91,12 +90,13 @@ export class Fallback implements ImplicitlyCopyable {
 export class Arm implements ImplicitlyCopyable {
     readonly visit: Visit;
     readonly fork: Fork;
-    readonly yes: Block | null;
+    /** [lld] Pair this arm's install with the second arm's in predicate order on the resulting expression. */
+    readonly yes: ArmResult | null;
     /** [lld] Capture the present transfer before lowering any fallback loan. */
     readonly acquire: Point | null;
     readonly selection: Selection | null;
 
-    constructor(visit: Visit, fork: Fork, yes: Block | null, selection: Selection | null, acquire: Point | null) {
+    constructor(visit: Visit, fork: Fork, yes: ArmResult | null, selection: Selection | null, acquire: Point | null) {
         design();
     }
 }

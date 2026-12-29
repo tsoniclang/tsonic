@@ -3,19 +3,19 @@
  * Excludes: Which rows are used
  */
 
-import { design } from "../design.js";
-import type { ConstantId } from "../core/storage/constant.js";
-import type { Block } from "../core/storage/block.js";
-import type { BodyRows } from "../core/bodies/body.js";
-import { Capture } from "../core/operations/build.js";
-import type { ScopeId } from "../core/storage/marks.js";
-import { type Operation, type OperationId } from "../core/operations/operation.js";
-import { NamedElement } from "../core/operations/parts.js";
-import { Place, type PlaceId, type Step, type Taken } from "../core/storage/place.js";
-import type { Pool } from "../core/storage/pool.js";
-import type { Run, BodyPool } from "../core/storage/run.js";
-import { Slot, type SlotId } from "../core/storage/slot.js";
-import { type borrow, type mut, type uint32 } from "../platform/core.js";
+import { design } from "../../design.js";
+import type { ConstantId } from "../../core/storage/constant.js";
+import type { Block } from "../../core/storage/block.js";
+import type { BodyRows } from "../../core/bodies/body.js";
+import { Capture } from "../../core/operations/build.js";
+import type { ScopeId } from "../../core/storage/marks.js";
+import { type Operation, type OperationId } from "../../core/operations/operation.js";
+import { NamedElement } from "../../core/operations/parts.js";
+import { Place, type PlaceId, type Step, type Taken } from "../../core/storage/place.js";
+import type { Pool } from "../../core/storage/pool.js";
+import type { Run, BodyPool } from "../../core/storage/run.js";
+import { Slot, type SlotId } from "../../core/storage/slot.js";
+import { type borrow, type mut, type uint32 } from "../../platform/core.js";
 import type { Kept } from "./kept.js";
 import type { Retained } from "./retained.js";
 import type { Uses } from "./uses.js";

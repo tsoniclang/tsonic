@@ -159,12 +159,24 @@ export class Prefix<U> {
     }
 }
 
+export class ArmInstalls implements ImplicitlyCopyable {
+    readonly yes: Point | null;
+    readonly no: Point | null;
+
+    constructor(yes: Point | null, no: Point | null) {
+        this.yes = yes;
+        this.no = no;
+    }
+}
+
 export class Conditional<U> {
     readonly test: origins<U, test>;
     readonly yes: origins<U, yes>;
     readonly no: origins<U, no>;
+    readonly installs: ArmInstalls;
 
-    constructor(test: owned<U>, yes: owned<U>, no: owned<U>) {
+    constructor(test: owned<U>, yes: owned<U>, no: owned<U>, installs: ArmInstalls) {
+        this.installs = installs;
         this.test = move(test);
         this.yes = move(yes);
         this.no = move(no);
@@ -175,8 +187,10 @@ export class ShortCircuit<U> {
     readonly left: origins<U, left>;
     readonly decisive: boolean;
     readonly right: origins<U, right>;
+    readonly installs: ArmInstalls;
 
-    constructor(left: owned<U>, decisive: boolean, right: owned<U>) {
+    constructor(left: owned<U>, decisive: boolean, right: owned<U>, installs: ArmInstalls) {
+        this.installs = installs;
         this.left = move(left);
         this.decisive = decisive;
         this.right = move(right);
@@ -187,8 +201,10 @@ export class Coalesce<U> {
     readonly left: origins<U, left>;
     readonly fallback: origins<U, fallback>;
     readonly acquire: Point | null;
+    readonly installs: ArmInstalls;
 
-    constructor(left: owned<U>, fallback: owned<U>, acquire: Point | null) {
+    constructor(left: owned<U>, fallback: owned<U>, acquire: Point | null, installs: ArmInstalls) {
+        this.installs = installs;
         this.acquire = acquire;
         this.left = move(left);
         this.fallback = move(fallback);

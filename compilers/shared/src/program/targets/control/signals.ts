@@ -58,7 +58,7 @@ import { Bound } from "../../../core/operations/compute.js";
 import { Leave, Loop as Repeat, Protect, Scope } from "../../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import type { ScopeId } from "../../../core/storage/marks.js";
-import { Borrow, Write } from "../../../core/operations/transfer.js";
+import { Borrow, Move, Write } from "../../../core/operations/transfer.js";
 import {
     Error,
     type borrow,
@@ -199,7 +199,7 @@ export class SignalOwners {
         const tree = code.body.structure();
         if (
             is<Edge>(site) &&
-            is<Borrow>(code.body.row(site.operation).operation) &&
+            is<Borrow | Move>(code.body.row(site.operation).operation) &&
             proofOnly(code, linked) &&
             (carriesWork(code, actions, id) || flags.changes(id).count() !== 0)
         ) {
@@ -576,7 +576,7 @@ function entrance(code: Verified, op: OperationId): Point | OperationId {
         }
         const node = point.node;
         const operation = code.body.row(id).operation;
-        if (is<Borrow>(operation)) {
+        if (is<Borrow | Move>(operation)) {
             if (!code.completes(id) && code.starts(id).count === 0) {
                 return publicEntry(code, node, point.phase);
             }
