@@ -73,7 +73,7 @@ Emit the supplied control routes, including failed ends. Local labels may share 
 
 | Subject | Form | Reason | Part |
 | --- | --- | --- | --- |
-| instances | closed layouts and calls, one generic definition only under [part 4](lld/04-functions.md#3-instances) | preserve instance identity and permit Rust specialization | [2](lld/02-values.md#2-the-form-of-each-type) |
+| instances | one struct or function for each closed instance | Rust makes one copy for each instance as well | [2](lld/02-values.md#2-the-form-of-each-type) |
 | classes, records, arrays | inline unless the Rust size graph or a stable address needs indirection | Keep ordinary moves visible to rustc. | [2](lld/02-values.md) |
 | unions | `enum` | native. Rust stores the tag in unused bits where it can. | [2](lld/02-values.md#4-absence-and-unions) |
 | absence | `Option` | native | [2](lld/02-values.md#4-absence-and-unions) |

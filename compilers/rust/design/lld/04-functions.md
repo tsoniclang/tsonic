@@ -81,11 +81,7 @@ Visit each reached typed construct from its parent. Match exhaustively. The name
 
 Use the closed signature and form from the program tables. Ordinary enters the Rust function directly. Task enters the eager wrapper. Sequence and AsyncSequence package a synchronous or waiting producer. Constructor(receiver) uses part 2's result storage. Closures have only the first four forms. Do not recognize a form from the return type.
 
-Keep one identity per closed instance. A missing slot name gets an id-based binding. Preserve every input position, including an ignored one with end work. Use this body's own ids even if another instance shares a native helper.
-
-A private ordinary function may have one generic Rust definition for several reached applications of the same declaration. Shared must attest that the selected bodies are substitutions of a single typed definition. Compare corresponding children, sites, constants, selected calls, conversions, effects, moves, loans, checks, destinations and ends with the declared parameter left symbolic. Require the same execution domain and implicit inputs. A collapsed union, a new conversion, a different release or a type-dependent choice defeats this permission. Never compare generated text or group by name.
-
-Rust must also express the signature, layout, body and lifetimes by those same substitutions without a new bound, adapter, dispatch, allocation, public name or change of callable identity. Preserve closed demand, diagnostics and call ids. For example, two private uses of `fn pass<T>(x: T) -> T { x }` can share the definition under these conditions. A routine constructing a distinct nominal record per application cannot, unless that record already has one matching generic representation. Keep distinct definitions whenever either test fails. Rust may still monomorphize a shared definition. This is a source reduction only.
+Emit one function per closed instance. A missing slot name gets an id-based binding. Preserve every input position, including an ignored one with end work. Use this body's own ids even if another instance shares a native helper.
 
 Test `made()` before reading an instance declaration. A made copy has only its closed owner, no declaration, type arguments or quotes. Intern and name it by that type, using the supplied module and the first request site for messages. Do not attach it as a source method. Direct calls, function references and the clone edge of Resize use the same selected instance id. Its inputs, failure and release obligations follow the ordinary body convention.
 
