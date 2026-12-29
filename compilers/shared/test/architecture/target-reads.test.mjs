@@ -247,15 +247,17 @@ test("a writer can distinguish stored, pending and absent arguments without chan
         import type { TypeId } from "@types/rows/type-rows";
         function stored(program: Program, type: TypeId) {
             const storage = program.types.hiddenArgument(type, 0);
-            return storage !== null && storage.present() && !storage.pending();
+            return storage !== null && storage.present() && (storage.stored() || storage.pending());
         }
     `;
     check(reader);
     assert.throws(() => check(reader.replace("storage.present()", "storage.same(storage)")), /HiddenStorage.same/);
-    assert.throws(
-        () => check(reader.replace("!storage.pending()", "(storage.pending = null)")),
-        /write to HiddenStorage.pending/,
-    );
+    for (const method of ["present", "stored", "pending"]) {
+        assert.throws(
+            () => check(reader.replace("storage." + method + "()", "(storage." + method + " = null)")),
+            new RegExp("write to HiddenStorage\\." + method),
+        );
+    }
 });
 
 test("candidate providers may index bodies without writing rows or building slot tables", () => {
@@ -460,6 +462,20 @@ test("structurally similar shared variants keep distinct identities across succe
     `;
     check(reads);
     assert.throws(() => check(reads.replace("return exit.loop;", "return exit.error;")), /BreakExit.error/);
+});
+
+test("the target may report a shared refusal without changing any of its fields", () => {
+    const reader = `import type { Refusal } from "@program/targets/refusal";
+        function report(reason: Refusal) {
+            return [reason.code, reason.message, reason.site, reason.related];
+        }`;
+    check(reader);
+    for (const key of ["code", "message", "site", "related"]) {
+        assert.throws(
+            () => check(reader.replace("reason." + key, "(reason." + key + " = null)")),
+            new RegExp("write to Refusal\\." + key),
+        );
+    }
 });
 
 test("the target may initialize a fresh refusal but cannot overwrite shared input", () => {
