@@ -179,3 +179,9 @@ A function of common:checked checks one specified operation. Nested
 arithmetic needs its own call for each checked result. No client selects
 an overflow mode. Use the class declarations and the receiver methods of
 the imported libraries for ownership, checked indices and synchronization.
+
+The examples of JSON, XML and SQL stay with the graph clients. The
+fallback tests widen the parameter of a private copy of each example and
+check the failed constant request and the original throw. Keep the
+comparison of generated checked arithmetic with the same integer widths,
+signedness, arguments and results as the ordinary arithmetic generator.
