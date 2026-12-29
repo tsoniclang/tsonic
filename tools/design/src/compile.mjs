@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
-import { modulePath, tree } from "./tree.mjs";
+import { componentModule, modulePath, tree } from "./tree.mjs";
 import { describe, enclosing, issue, lineAt } from "./contract.mjs";
 
 const root = process.cwd();
@@ -120,6 +120,7 @@ function inputs(components, environment) {
             ambients.push({ instance, specifier, path: "tsonic.json", start: 0, end: 1 });
         }
     };
+    const command = components.some(c => c.name === "command");
     let common = false;
     for (const { name, design } of components) {
         const requests = new Set();
@@ -149,7 +150,7 @@ function inputs(components, environment) {
                 maps.push([name, request, ["common", "exports.ts"]]);
             }
             if (request.startsWith("@")) {
-                maps.push([name, request, ["shared", request.slice(1) + ".ts"]]);
+                maps.push([name, request, componentModule(request, command)]);
             }
         }
     }
@@ -168,9 +169,9 @@ export async function compile(components) {
     const env = await ready;
     const project = inputs(components, env);
     const missing = [];
-    const shared = new Set(project.modules.filter(m => m.instance === "shared").map(m => m.module));
-    for (const [name, request, [, path]] of project.maps) {
-        if (request.startsWith("@") && !shared.has(path)) {
+    const known = new Set(project.modules.map(m => m.instance + "/" + m.module));
+    for (const [name, request, [owner, path]] of project.maps) {
+        if (request.startsWith("@") && !known.has(owner + "/" + path)) {
             const design = components.find(c => c.name === name).design;
             for (const [file, unit] of design.parsed) {
                 for (const n of unit.statements) {
@@ -180,7 +181,7 @@ export async function compile(components) {
                                 1,
                                 file,
                                 n.importClause?.getText() ?? request,
-                                "missing shared module " + path,
+                                "missing " + owner + " module " + path,
                                 lineAt(unit, n.getStart()),
                             ),
                             component: name,

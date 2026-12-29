@@ -165,3 +165,32 @@ test("one writer includes sibling sources in generation, snapshots and Git range
         error => error.status === 1 && /writer\/command\/value.ts:.*start rule 10/.test(error.stderr),
     );
 });
+
+test("a writer resolves @command against the supplied command in the checkout and in history", () => {
+    const { cwd, git, design } = repository();
+    const args = [];
+    for (const name of ["command", "writer"]) {
+        mkdirSync(join(cwd, name, "src"), { recursive: true });
+        args.push("--component", name, name + "/src", name + "/design/lld");
+    }
+    const write = (path, text) => writeFileSync(join(cwd, path), text);
+    const item = "export class Answer { constructor() {} }";
+    write("command/src/answer.ts", item);
+    write(
+        "writer/src/use.ts",
+        'import {Answer} from "@command/answer"; export function make(): Answer { return new Answer(); }',
+    );
+    design("generate", ...args);
+    assert.match(design("check", "--moving", ...args), /0 errors/);
+    git("add", "writer", "command");
+    git("commit", "-qm", "use command");
+    write("command/src/answer.ts", item + "\n// internal edit");
+    git("add", "command");
+    git("commit", "-qm", "edit command");
+    write("writer/design/lld/use.ts", 'import {Answer} from "@command/missing";');
+    assert.match(design("check", "--moving", "--range", "HEAD^..HEAD", ...args), /0 errors/);
+    assert.throws(
+        () => design("check", "--moving", ...args),
+        error => error.stderr.includes("missing command module missing.ts"),
+    );
+});

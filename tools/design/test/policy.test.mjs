@@ -1,3 +1,4 @@
+import { models } from "../src/verify.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { policy, newTexts, dependencies } from "../src/policy.mjs";
@@ -129,4 +130,27 @@ test("the folder table has one owner across the entrance and its subjects", () =
     assert.equal(finding.line, 3);
     hld.set("HLD.md", table + "| . | |");
     assert.match(dependencies(code, hld)[0].problem, /expected one/);
+});
+
+test("a command restriction follows the command alias even when shared has the same subpath", () => {
+    const source = new Map([
+        ["answer.ts", "export class Answer {}"],
+        ["private/use.ts", "export const n = 1;"],
+    ]);
+    const design = new Map(source).set("answer.ts", "// [lld] onlyFor: private\nexport class Answer {}");
+    const shared = new Map([["command/answer.ts", "export class Answer {}"]]);
+    const writer = new Map([
+        ["test.ts", 'import {Answer as Item} from "@command/answer"; export function use(x:Item){}'],
+    ]);
+    const inputs = [
+        { name: "shared", source: shared, design: shared },
+        { name: "writer", source: writer, design: writer },
+    ];
+    const check = () =>
+        policy(models(inputs), true)
+            .get("writer")
+            .findings.map(f => f.rule);
+    assert.deepEqual(check(), []);
+    inputs.push({ name: "command", source, design });
+    assert.deepEqual(check(), [9]);
 });
