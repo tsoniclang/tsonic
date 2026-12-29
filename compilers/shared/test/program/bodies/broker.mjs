@@ -9,8 +9,12 @@ function trial(which, failures) {
     // Each probe starts at one real departure. At the second exchange,
     // pending has already changed. Outside the lock both have changed.
     const installed = new Set();
-    if (which !== "lock" && which !== "pending") installed.add("pending");
-    if (which !== "lock" && which !== "pending" && which !== "notifications") installed.add("notifications");
+    if (which !== "lock" && which !== "pending") {
+        installed.add("pending");
+    }
+    if (which !== "lock" && which !== "pending" && which !== "notifications") {
+        installed.add("notifications");
+    }
     return {
         release(name) {
             const action = name === "guard" ? "unlock" : "end " + name + (installed.has(name) ? " new" : " old");
@@ -43,7 +47,9 @@ function selectedRoutes(api, body) {
     function exits(row, point, way) {
         return contexts(row, point).flatMap(answer => {
             const outcome = answer[way];
-            if (!outcome) return [];
+            if (!outcome) {
+                return [];
+            }
             assert.equal(api.variantOutcome(outcome), "Path");
             return [outcome.value.transfer.entry];
         });
@@ -66,13 +72,19 @@ function selectedRoutes(api, body) {
     }
     const stores = new Map();
     for (const row of rows) {
-        if (api.variantStatement(row.kind) !== "Store") continue;
+        if (api.variantStatement(row.kind) !== "Store") {
+            continue;
+        }
         const op = row.kind.value;
         const base = op.place.place;
-        if (!base || base.path.length || api.variantRoot(base.root) !== "BindingRef") continue;
+        if (!base || base.path.length || api.variantRoot(base.root) !== "BindingRef") {
+            continue;
+        }
         const destination = base.root.value;
         const id = name(destination);
-        if (id !== "notifications" && id !== "pending") continue;
+        if (id !== "notifications" && id !== "pending") {
+            continue;
+        }
         const answers = contexts(row, op.replace);
         assert.equal(answers.length, 1);
         const key = answers[0].replacement;
@@ -150,10 +162,18 @@ function proofRoutes(code, names) {
             if (op.target?.value.callee) {
                 notifications.push(i);
             }
-            if (op.body) calls(op.body);
-            if (op.yes) calls(op.yes);
-            if (op.no) calls(op.no);
-            if (op.step) calls(op.step);
+            if (op.body) {
+                calls(op.body);
+            }
+            if (op.yes) {
+                calls(op.yes);
+            }
+            if (op.no) {
+                calls(op.no);
+            }
+            if (op.step) {
+                calls(op.step);
+            }
         }
     }
     calls(finalizer.body);
@@ -181,9 +201,13 @@ function proofRoutes(code, names) {
             handled++;
         }
         const first = at(answer).first;
-        if (!first) continue;
+        if (!first) {
+            continue;
+        }
         const work = action(first).work.value;
-        if (!work.step) continue;
+        if (!work.step) {
+            continue;
+        }
         const target = name(release(work).place);
         if (site.write && (target === "pending" || target === "notifications")) {
             routes[target].push({ answer, store: site.write });
@@ -193,7 +217,9 @@ function proofRoutes(code, names) {
             routes.finish.push({ answer });
         } else if (site.way?.label === "failed") {
             const index = site.operation.position;
-            if (index === notifications[0]) routes.callback.push({ answer });
+            if (index === notifications[0]) {
+                routes.callback.push({ answer });
+            }
             if (called === "lock") {
                 routes.lock.push({ answer });
             }
@@ -219,7 +245,9 @@ function proofRoutes(code, names) {
                 id = step.then;
                 if (work.step) {
                     const row = release(work);
-                    if (row.plain) continue;
+                    if (row.plain) {
+                        continue;
+                    }
                     const error = run.release(name(row.place));
                     if (error !== null) {
                         result = error;
@@ -249,8 +277,12 @@ export function compareBrokerExits(api, assembly, body) {
         const expected = { events, error: failures.at(-1) ?? null };
         const left = proof(which, failures);
         const right = selected(which, failures);
-        for (const trace of left) assert.deepEqual(trace, expected, "proof " + which);
-        for (const trace of right) assert.deepEqual(trace, expected, "selected " + which);
+        for (const trace of left) {
+            assert.deepEqual(trace, expected, "proof " + which);
+        }
+        for (const trace of right) {
+            assert.deepEqual(trace, expected, "selected " + which);
+        }
         assert.deepEqual(left, right, "all " + which + " contexts");
     }
     compare("lock", outer);
