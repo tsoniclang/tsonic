@@ -3,7 +3,7 @@ import { Id } from "../../../src/base/identity/id.js";
 import type { InstanceId } from "../../../src/core/storage/key.js";
 import { BindingRef, ExpressionRef, StatementRef } from "../../../src/core/bodies/structure.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
-import { type List, appendRow, createList } from "../../../src/platform/list.js";
+import { type List, appendRow, createList, rowAt, rowCount } from "../../../src/platform/list.js";
 import type { Assembly } from "../../../src/program/rows/program.js";
 import {
     type Binding,
@@ -116,4 +116,21 @@ export function callablePairs(selection: Selection): List<uint32> {
         appendRow(pairs, dispatch.seenType(i).position);
     }
     return move(pairs);
+}
+
+export function captureMutability(selection: Selection): List<boolean> {
+    let values = createList<boolean>();
+    for (let i: uint32 = 0; i < selection.facts.bodies.count; i += 1) {
+        if (selection.facts.index.body(i)) {
+            const body = selection.body(i, new Host());
+            const captures: borrow<List<BindingRef>> = body.signature.captures;
+            for (let j: uint32 = 0; j < rowCount(captures); j += 1) {
+                const binding = body.binding(rowAt(captures, j));
+                if (binding.mode.owned()) {
+                    appendRow(values, binding.mutable);
+                }
+            }
+        }
+    }
+    return move(values);
 }
