@@ -94,6 +94,9 @@ function passed(link: mut<Link>, types: Closed, id: ExternalId, row: FunctionLin
     if (located) {
         inputs.append(parameter(link, parameters));
     }
+    if (external.rules.effects.needsExecutor) {
+        inputs.append(parameter(link, parameters));
+    }
     let given = new IdList<Expression>();
     const own: uint32 = !method ? 0 : placed ? 2 : 1;
     for (let position = own; position < inputs.count(); position += 1) {

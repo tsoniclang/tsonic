@@ -153,13 +153,19 @@ class Writer {
             result.append(out);
             this.out = out;
         }
+        if (this.source.layout.selection.needsExecutor(this.source.body)) {
+            const executor = this.frame.link.tree.bindings.add(new Binding("executor"));
+            this.frame.executor = executor;
+            this.frame.settle(executor);
+            result.append(executor);
+        }
         return move(result);
     }
 
     // The inputs up to the last one that has a name or that the body uses or releases. The caller gives all of them.
     private needed(): uint32 {
         const rows = this.source.code.body.inputs;
-        if (this.source.returnsKey()) {
+        if (this.source.returnsKey() || this.source.layout.selection.needsExecutor(this.source.body)) {
             return rows.count;
         }
         let count = rows.count;
