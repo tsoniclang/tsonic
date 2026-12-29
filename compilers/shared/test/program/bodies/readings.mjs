@@ -36,6 +36,82 @@ export function selection(api, content, entry) {
     return api.textSelection(checked(api, content), entry);
 }
 
+export function decidedTests(api) {
+    for (const hit of [true, false]) {
+        const argument = hit ? "{ a: 1 }" : "1";
+        const source = `
+            type A = { a: int32 };
+            type B = { b: int32 };
+            function branch<T>(x: T): int32 { if (has<A>(x)) { return 1; } return 2; }
+            function select<T>(x: T): int32 { return has<A>(x) ? 1 : 2; }
+            function both<T>(x: T, b: boolean): boolean { return has<A>(x) && b; }
+            function either<T>(x: T, b: boolean): boolean { return has<A>(x) || b; }
+            function cycle<T>(x: T): int32 { while (!has<A>(x)) { return 4; } return x.a; }
+            function after<T>(x: T, b: boolean): int32 {
+                let n = 0;
+                do { n += 1; if (b) continue; return 6; } while (has<A>(x));
+                return n;
+            }
+            function label<T>(x: T): int32 { switch (x) { case has<A>: return 1; default: return 2; } }
+            function grouped<T>(x: T): int32 { switch (x) { case has<A>: case has<B>: return 3; default: return 9; } }
+            export function run(): int32 {
+                both(${argument}, true);
+                either(${argument}, false);
+                after(${argument}, false);
+                cycle(${argument});
+                return branch(${argument}) + select(${argument}) + label(${argument}) + grouped<A | B>({ a: 1 });
+            }
+        `;
+        const chosen = selection(api, { library: true, source }, "run");
+        function statements(name) {
+            const body = api.textBody(chosen, name, null);
+            const root = api.textStatement(body, body.root).kind.value;
+            return { body, rows: root.children.map(id => api.textStatement(body, id).kind) };
+        }
+        assert.ok(statements("branch").rows.every(row => api.variantStatement(row) !== "Branch"));
+        for (const name of ["select", "both", "either"]) {
+            const { body, rows } = statements(name);
+            const result = api.textExpression(body, rows[0].value.value.expression);
+            assert.ok(!["Conditional", "ShortCircuit"].includes(api.variantExpression(result.kind)));
+        }
+        function verify(body, use, answer) {
+            const expression = api.textExpression(body, use.expression);
+            const event = expression.events.find(row => row.point.phase === use.decision.phase);
+            assert.ok(event.reachable);
+            assert.deepEqual(event.point, use.decision);
+            const outcomes = api.eventAt(event, 0);
+            for (const [side, taken] of [
+                ["yes", true],
+                ["no", false],
+            ]) {
+                const outcome = outcomes[side];
+                assert.ok(outcome, side);
+                if (answer !== null && answer !== taken) {
+                    assert.equal(api.variantOutcome(outcome), "Impossible");
+                } else {
+                    assert.equal(api.variantOutcome(outcome), "Path");
+                    const plan = api.textFullCleanup(body);
+                    assert.ok(plan.entries[outcome.value.transfer.entry.position]);
+                }
+            }
+        }
+        const cycle = statements("cycle");
+        verify(cycle.body, cycle.rows[0].value.test, !hit);
+        const after = statements("after");
+        verify(after.body, after.rows[1].value.test, hit);
+        const label = statements("label");
+        verify(label.body, label.rows[0].value.arms[0].keys[0], hit);
+        const { body, rows } = statements("grouped");
+        const group = rows[0].value;
+        assert.equal(group.arms.length, 1);
+        assert.deepEqual(group.miss, group.arms[0].body);
+        const keys = group.arms[0].keys;
+        assert.equal(keys.length, 2);
+        verify(body, keys[0], null);
+        verify(body, keys[1], true);
+    }
+}
+
 export function emptyArms(api) {
     for (const arm of ["yes", "no"]) {
         const take = "inspect(move(token))";

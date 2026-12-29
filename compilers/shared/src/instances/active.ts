@@ -418,8 +418,8 @@ class Walk<Q extends Question> {
     private choose(this: mut<Walk<Q>>, id: OperationId, operation: Choose, list: uint32): void {
         const truth = this.operand(operation.test);
         if (truth !== undecided) {
-            this.kept.choose(id, list, truth === surelyTrue);
-            this.enter(truth === surelyTrue ? operation.yes : operation.no, list, null, 0);
+            const selected = this.kept.choose(id, list, truth === surelyTrue);
+            this.enter(truth === surelyTrue ? operation.yes : operation.no, selected, null, 0);
             return;
         }
         this.kept.keep(id, list);

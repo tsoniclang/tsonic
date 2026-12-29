@@ -1,7 +1,7 @@
 import { Specialization } from "./occurrences.js";
 import type { borrow, mut } from "../platform/core.js";
 import type { BodyRows } from "../core/bodies/body.js";
-import { Child, ExpressionRow, type Pause, Site, StatementRow } from "../core/bodies/links.js";
+import { type Child, type Pause, Site, StatementRow } from "../core/bodies/links.js";
 import {
     SplitBindings,
     LoopControl,
@@ -42,10 +42,8 @@ import {
     Update,
     UpdatePoints,
 } from "../core/bodies/statements.js";
-import { Literal, Prefix } from "../core/bodies/expressions.js";
 import type { ConstantId } from "../core/storage/constant.js";
 import type { Origin } from "../core/storage/origin.js";
-import { ownedPassing } from "../types/rows/type-rows.js";
 import {
     Point,
     type BindingRef,
@@ -55,8 +53,6 @@ import {
     type ScopeRef,
     Enter,
     Complete,
-    Test,
-    Observe,
     type Phase,
 } from "../core/bodies/structure.js";
 import { Error, is, move, type uint32 } from "../platform/core.js";
@@ -245,7 +241,7 @@ function statement(ids: Occurrences, id: StatementRef, extra: mut<Additions>): S
         const origin = rowAt(ids.source.statements, value.body.position).site.origin;
         return new Loop<Child>(
             selected(ids, value.initial),
-            test === null ? null : extra.predicate(ids, test),
+            optional(ids, test),
             value.testAfterBody,
             new LoopControl(
                 body === null ? extra.empty(ids.statement(id).owner, origin) : body,
@@ -296,47 +292,11 @@ function survives(ids: Occurrences, child: Child): boolean {
 
 class Additions {
     private readonly first: uint32;
-    private values: mut<List<ExpressionRow>, values>;
-    private readonly fallback: ConstantId | null;
     private blanks: List<Origin>;
 
-    constructor(first: uint32, values: mut<List<ExpressionRow>>, fallback: ConstantId | null) {
+    constructor(first: uint32) {
         this.first = first;
-        this.values = values;
-        this.fallback = fallback;
         this.blanks = createList<Origin>();
-    }
-
-    predicate(this: mut<Additions>, ids: Occurrences, value: Child): Child {
-        if (decision(ids, value) ?? true) {
-            return ids.child(value);
-        }
-        const fallback = this.fallback;
-        if (fallback === null) {
-            throw new Error("Missing predicate constant");
-        }
-        const row = rowAt(ids.source.expressions, value.expression.position);
-        const owner = ids.statement(ids.source.root).owner;
-        const predicate = new ExpressionRef(owner, rowCount(this.values));
-        let phases = createList<Phase>();
-        appendRow<Phase>(phases, new Observe());
-        const test = new Point(predicate, rowCount(phases));
-        appendRow<Phase>(phases, new Test());
-        const site = new Site(row.site.origin, move(phases));
-        if (survives(ids, value)) {
-            const literal = new ExpressionRef(owner, predicate.position + 1);
-            let observations = createList<Phase>();
-            appendRow<Phase>(observations, new Observe());
-            const result = new Child(literal, ownedPassing, new Point(literal, 0), null);
-            let effects = createList<Child>();
-            appendRow(effects, ids.child(value));
-            appendRow(this.values, new ExpressionRow(move(site), row.type, new Prefix<Child>(move(effects), result)));
-            const leaf = new Site(row.site.origin, move(observations));
-            appendRow(this.values, new ExpressionRow(move(leaf), row.type, new Literal(fallback)));
-        } else {
-            appendRow(this.values, new ExpressionRow(move(site), row.type, new Literal(fallback)));
-        }
-        return new Child(predicate, ownedPassing, test, test);
     }
 
     empty(this: mut<Additions>, owner: BodyStamp, origin: Origin): StatementRef {
@@ -383,10 +343,9 @@ function choice(ids: Occurrences, id: StatementRef, value: Choose<Child>, extra:
             const arm = rowAt(cases.arms, i);
             let keys = createList<Child>();
             for (let j: uint32 = 0; j < rowCount(arm.keys); j += 1) {
-                appendRow(keys, extra.predicate(ids, rowAt(arm.keys, j)));
+                appendRow(keys, ids.child(rowAt(arm.keys, j)));
             }
-            const guard = arm.guard;
-            const checked = guard === null ? null : extra.predicate(ids, guard);
+            const checked = optional(ids, arm.guard);
             const next = arm.body;
             const body =
                 next === null
@@ -442,15 +401,10 @@ function traversal(ids: Occurrences, value: Traversal<Child, Pause, Point>): Tra
     );
 }
 
-export function statements(
-    ids: Occurrences,
-    rows: BodyRows,
-    values: mut<List<ExpressionRow>>,
-    fallback: ConstantId | null,
-): List<StatementRow> {
+export function statements(ids: Occurrences, rows: BodyRows): List<StatementRow> {
     const change: borrow<Specialization | Renumbering> = ids.change;
     let first = rowCount(ids.source.statements);
-    if (is<Renumbering>(change) && change.retained().needsFalse()) {
+    if (is<Renumbering>(change)) {
         while (first !== 0) {
             const last = new StatementRef(ids.source.owner, first - 1);
             if (change.retained().statement(last)) {
@@ -460,7 +414,7 @@ export function statements(
             first -= 1;
         }
     }
-    let extra = new Additions(first, values, fallback);
+    let extra = new Additions(first);
     let result = createList<StatementRow>();
     for (let i: uint32 = 0; i < rowCount(ids.source.statements); i += 1) {
         const id = new StatementRef(ids.source.owner, i);

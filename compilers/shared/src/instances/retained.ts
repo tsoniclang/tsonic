@@ -151,7 +151,8 @@ export class Retained {
     private answers: Uint32Vector;
     private switches: List<Cases>;
     private positions: PairIndex;
-    private fallback: boolean;
+    private needsYes: boolean;
+    private needsNo: boolean;
     private quiet: Uint32Vector;
     private intact: boolean;
 
@@ -165,7 +166,8 @@ export class Retained {
         this.answers = new Uint32Vector(0xffff_ffff);
         this.switches = createList<Cases>();
         this.positions = new PairIndex();
-        this.fallback = false;
+        this.needsYes = false;
+        this.needsNo = false;
         this.quiet = zeros(rowCount(source.statements));
         this.intact = true;
         let values = zeros(rowCount(source.expressions));
@@ -341,16 +343,16 @@ export class Retained {
         if (answer === null) {
             return;
         }
-        if (!answer) {
-            this.fallback = true;
+        const test = child.decision;
+        const index = test === null ? null : this.decisions.lookup(this.key(test.node), test.phase);
+        if (index === null) {
+            throw new Error("Missing decision on a retained predicate");
+        }
+        this.answers.replace(index, 2);
+        if (answer) {
+            this.needsYes = true;
         } else {
-            // Its effects, earlier alternatives or a guard require this test at its original position.
-            const test = child.decision;
-            const index = test === null ? null : this.decisions.lookup(this.key(test.node), test.phase);
-            if (index === null) {
-                throw new Error("Missing decision on a retained label");
-            }
-            this.answers.replace(index, 2);
+            this.needsNo = true;
         }
     }
 
@@ -382,8 +384,8 @@ export class Retained {
                     this.predicate(key, answer, waiting);
                     appendRow(keys, key);
                     if (constants !== null) {
-                        if (answer !== null && !answer) {
-                            // This key becomes a prefix followed by false, not an equality.
+                        if (answer !== null) {
+                            // The original predicate must still run at this decision.
                             plain = false;
                         } else {
                             appendRow(matches, rowAt(constants, j));
@@ -397,12 +399,12 @@ export class Retained {
             const accepted = guard === null ? true : this.answer(guard);
             let checked: Child | null = null;
             if (guard !== null) {
-                if (accepted === null || values.at(guard.expression.position) === 3) {
+                if (
+                    accepted === null ||
+                    values.at(guard.expression.position) === 3 ||
+                    (!accepted && rowCount(keys) !== 0)
+                ) {
                     this.predicate(guard, accepted, waiting);
-                    checked = guard;
-                } else if (!accepted && rowCount(keys) !== 0) {
-                    // A pure guard may still be needed to keep short circuit between earlier keys.
-                    this.fallback = true;
                     checked = guard;
                 }
             }
@@ -430,8 +432,8 @@ export class Retained {
         return rowAt(this.switches, index);
     }
 
-    needsFalse(): boolean {
-        return this.fallback;
+    needsLiteral(answer: boolean): boolean {
+        return answer ? this.needsYes : this.needsNo;
     }
 
     private member(
