@@ -153,7 +153,7 @@ existing numeric, layout, effect and device rules of the cited chapters.
 | `simd.Packed`, `simd.pack`, `simd.lanes`, `simd.load`, `simd.store`, `simd.gather` | Native vector layout or instruction with known vector width and element type. |
 | `memory.list`, `memory.array` | Unfilled storage and fill proof. |
 | `pointer.Pointer`, `pointer.address`, `pointer.copyPrefix`, `pointer.cast`, `pointer.read`, `pointer.write`, `pointer.offset` | Raw address layout and exact native operations. No raw address on JS. |
-| `task.suspend`, `task.uncaught` | Register a revocable continuation or route an unhandled task failure on the calling executor under the task rules. |
+| `task.suspend` | Register a revocable continuation on the calling executor under the task rules. |
 | `failure.host`, `failure.claim` | Preserve native identity and exclusive offer state under the failure rules. |
 | `target.linux` | Target system selection. A fixed build gets a constant. Multi-system output gets the selected system test at the checked branch. |
 | `thread.handle`, `thread.spawn`, `thread.join` | Ordinary job APIs. The external contract carries ownership, including pending results. |
@@ -178,7 +178,7 @@ starts after these layouts and may rely on their facts.
 
 ```text
 Driver = (start: InstanceId?, install: InstanceId?, frame: InstanceId?,
-          uncaught: ExternalId?, host: ExternalId?, claim: ExternalId?, executor: TypeId?)
+          host: ExternalId?, claim: ExternalId?, executor: TypeId?)
 Selection.driver = Driver
 ```
 
@@ -195,8 +195,7 @@ enters main directly. Both `task.suspend` overloads use their own
 checked external id and `executor: "caller"` effect. Both use the
 [same installation function](#suspension-on-the-owner).
 Use [frame](#pending-frames) for runnable work and notifications of readiness.
-`uncaught` consumes a pending
-failure without a caller. `host` preserves the host payload in the
+`host` preserves the host payload in the
 language error. `claim` changes the offered state once through exclusive
 access. The task contract owns completion, revocation and late delivery. The failure contract
 owns conversion, first-failure identity and final reporting. Every present
@@ -245,7 +244,7 @@ effects, `selection.needsExecutor(body)` on BodyList indices,
 calls and forwarded values, `selection.needsExecutorRequirement(id)` on
 interface requirements and `selection.needsExecutorRelease(type)` on
 closed ends. Each query reads the same invocation graph. Seed it
-from suspension, background, uncaught and described caller-executor work,
+from suspension, background and described caller-executor work,
 even a zero-input call. Propagate over direct calls, all possible indirect
 suppliers, callbacks, adapters and reached ends to a fixed point. Preserve
 the same executor at callbacks and across returns. A worker starts with
@@ -268,7 +267,6 @@ imports and re-exports.
 | `launch` | `common:executor/driver` | `launch` | Two common overloads accept the synchronous and asynchronous entry respectively. |
 | `install` | `common:tasks/install` | `install` | One common function owns the [suspension handoff](#suspension-on-the-owner). |
 | `frame` | `common:tasks/frame` | `frame` | One common function admits a [pending frame](#pending-frames) on its owner. |
-| `uncaught` | `common:tasks` | `uncaught` | Common declares the external with role `task.uncaught`. |
 | `host` | `common:host-failure` | `raise` | Re-export of `platform:diagnostics` with role `failure.host`. |
 | `claim` | `common:host-failure` | `claim` | Re-export of `platform:diagnostics` with role `failure.claim`. |
 | `executor` | `common:executor/driver` | `Executor` | Re-export of the `platform:loop` class with a receiver callback. |
@@ -395,7 +393,12 @@ call and its plain or fresh job choice.
 
 On completion or stop, retire the registration before end. A stop during
 poll takes effect on return. Call end once to close a pending frame or
-release an unread outcome. Offer unobserved failure to selected uncaught.
+release an unread outcome. The common frame catches an unobserved
+failure from poll or end on the owner and offers the original error
+through the common executor. A throwing poll completes the root.
+Retire it and still call end once. An observed child failure remains a
+result for its parent. A writer must neither consume a root failure
+inside the callback nor install a second reporting path.
 An abandoned stop right does not cancel background work. A late wake
 cannot reach a retired or later frame. Reject admission without leaving
 a live registration. Test immediate and delayed completion, a wake during

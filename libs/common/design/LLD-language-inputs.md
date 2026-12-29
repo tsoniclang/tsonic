@@ -73,8 +73,8 @@ host generator. Supply each authored fact once with `attr(native(...))`
 on the declaration. Select a class member by name and signature where
 needed. Put input facts under the parameter name and keep the position
 of every byte count. State transfer capabilities on the class.
-For example, `task.uncaught` runs on the caller's executor on the
-program thread. It may reenter and returns without failure.
+For example, `task.suspend` runs on the caller's executor on the
+program thread. Its registration callback may reenter during the call.
 
 A bodyless operation needs a checked role, a resolved binding, an archive
 symbol or a reader that knows the native item. Shared signatures replaced
