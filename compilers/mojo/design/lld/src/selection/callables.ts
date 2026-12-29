@@ -4,10 +4,10 @@
  */
 
 import { design } from "../../design.js";
-import { type ConstantId } from "@core/storage/constant";
+import type { ConstantId } from "@core/storage/constant";
 import type { ClosureId, DeliveryId, ExternalId, InstanceId } from "@core/storage/key";
-import { type ImplicitlyCopyable, type uint32 } from "@platform/core";
-import { type List } from "@platform/list";
+import type { ImplicitlyCopyable, uint32 } from "@platform/core";
+import type { List } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { SelectedKernels } from "@program/targets/control/select";
 import type { OutputOrder } from "./exports.js";
@@ -23,7 +23,7 @@ export class Callable implements ImplicitlyCopyable {
 }
 
 export class Callables {
-    /** [lld] Number selected closures by declared type. Use facts.index.constant, delivery and ownsDelivery with facts.outside and facts.dispatch for the demanded alternatives. */
+    /** [lld] Number the closures in OutputOrder.bodies by declared type, including DeviceCode. Host submission needs the value and its release tag even for a device-only body. Only called filters the native dispatch arms. Use facts.index.constant, delivery and ownsDelivery with facts.outside and facts.dispatch for the demanded alternatives. */
     constructor(program: Program, order: OutputOrder) {
         design();
     }

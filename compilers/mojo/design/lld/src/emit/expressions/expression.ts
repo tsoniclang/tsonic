@@ -40,6 +40,11 @@ export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): Express
     design();
 }
 
+/** [lld] Evaluate and observe one operand. At a presence test leave the saved value in its selected home until the present arm takes it. For ordinary delivery transfer a consuming saved operand to its consumer. Never defer the observation itself. */
+function receiveUse(reading: Reading, frame: mut<Frame>, use: Use, inspect: boolean): ExpressionId | null {
+    design();
+}
+
 /** [lld] A false Expression.reachable omits this evaluation and produces no value. It says nothing about a reachable evaluation that cannot return. Read body.expression(id) and dispatch its selected kind, carrying the exact type, site and events. Never visit another operand to predict placement. On a successful read or projection complete its own non-null acquire once, before the enclosing observation or handoff. Record each test at its own operation with decide. Only shared grants implicit sequencing credit. A skipped form gets no credit. */
 export function writeExpression(
     reading: Reading,
