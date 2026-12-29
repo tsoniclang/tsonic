@@ -78,8 +78,15 @@ export declare class Stamp implements Copy {}`,
     invoke(cwd, "build", 0);
     const types = readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8");
     assert.match(types, /global::@stamp\.@Stamp/);
-    supplier("public struct Stamp { public string Name; }");
-    assert.match(invoke(cwd, "check", 1), /stamp\.ts:4:.*CSHARP_LINK.*unmanaged struct/);
+    for (const fields of [
+        "public struct Stamp { public string Name; }",
+        "public struct Inner { public string Name; } public struct Stamp { public Inner State; }",
+    ]) {
+        supplier(fields);
+        assert.match(invoke(cwd, "check", 1), /stamp\.ts:5:.*CSHARP_LINK.*unmanaged struct/);
+    }
+    supplier("public ref struct Stamp { public int Value; }");
+    assert.match(invoke(cwd, "check", 1), /byref-like type needs a scoped conversion/);
 });
 
 test("a provider scalar read keeps its verified origin through forwarding", () => {

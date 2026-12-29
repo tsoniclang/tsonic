@@ -84,6 +84,7 @@ function sourceBindings(module: Library, names: mut<OutputNames>, known: mut<Set
     for (const binding of module.bindings) {
         if (binding.owner === null) {
             names.declarations.set(binding.id, binding.link.owner);
+            names.sourceStorage.set(binding.id, binding.link.unmanaged);
         } else if (known.insert(binding.id)) {
             const index = projected.get(binding.id);
             let supplier =

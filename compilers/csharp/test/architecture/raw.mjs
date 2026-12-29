@@ -5,9 +5,9 @@ import { readFileSync } from "node:fs";
 
 const printer = "src/printer/pointer.ts";
 const digests = new Map([
-    ["reader/inspection/Fields.cs", "a526f548ca7c9eadd6d57a83bc69bca91f8499f3ce0c18c1f2d988136ccb7a1d"],
+    ["reader/inspection/Fields.cs", "a7499b2e9ec104cec2935a68af7951561bc3c6ecba2f850d750cb96c51cdc375"],
     [printer, "223c04fb839a04c142e97dde1664fc63e3dfd5de7186212b94872a66089d8fe4"],
-    ["command/raw.ts", "adc067566aee4e6cab1cbd18441ac30b464c329dee5374c374119ee2e28e6648"],
+    ["command/raw.ts", "5c66c33e9fc1af882ab5ab7b990a1e8d7563cfd365fb66f2eba5f920b5c53af1"],
 ]);
 
 export function rawTemplate(path, source) {
@@ -43,7 +43,7 @@ export function rawUnit(source) {
     for (const line of methods) {
         const index = choices.indexOf(line);
         if (index === -1) {
-            if (!bridge(line, bridges)) {
+            if (!genericBridge(line, bridges) && !bridge(line, bridges)) {
                 return false;
             }
             continue;
@@ -54,6 +54,31 @@ export function rawUnit(source) {
         previous = index;
     }
     return previous >= 0 || bridges.size !== 0;
+}
+
+// Match both sides, including the method parameter and exact argument order.
+function genericBridge(line, seen) {
+    const row =
+        /^    public static (\S+) Call(\d+)<T>\(([^()]*)\) where T : unmanaged => (\(nint\))?global::(?:@[\p{ID_Start}_][\p{ID_Continue}]*\.)+@[\p{ID_Start}_][\p{ID_Continue}]*<T>\((.*)\);$/u.exec(
+            line,
+        );
+    if (!row || seen.has(row[2])) {
+        return false;
+    }
+    const [, result, id, parameters, cast, values] = row;
+    if (cast) {
+        if (result !== "nint" || parameters !== "uint a0" || values !== "a0") {
+            return false;
+        }
+    } else if (
+        !["void", "global::System.ReadOnlySpan<T>", "global::System.Span<T>"].includes(result) ||
+        parameters !== "nint a0, uint a1" ||
+        values !== "(T*)a0, a1"
+    ) {
+        return false;
+    }
+    seen.add(id);
+    return true;
 }
 
 // A bridge contains exactly one call. Only an address can be cast and

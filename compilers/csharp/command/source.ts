@@ -264,9 +264,15 @@ export class Sources {
             }
             const names = lines[index + start].split("\t");
             for (let j: uint32 = 1; j < names.len(); j += 1) {
-                if (!names[j].isEmpty()) {
-                    reader.assemblies.spellings.expose(space, names[j]);
+                const name = names[j];
+                if (name.isEmpty()) {
+                    continue;
                 }
+                const fields = name.split(":");
+                if (fields.len() !== 2 || fields[1].isEmpty()) {
+                    throw new Error("Invalid SDK type evidence");
+                }
+                reader.assemblies.spellings.expose(space, fields[1], fields[0]);
             }
         }
     }
