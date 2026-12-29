@@ -6,6 +6,8 @@ import type { Departures } from "./departures.js";
 import type { CleanupPlan } from "./projection.js";
 
 /** [lld]
+ * Emit a plain initialization's guard writes once, on completion. Verify
+ * its installation against the write. Reserve no separate replacement key.
  * Reserve an entry per departure and crossed scope. Cut each route at
  * ScopeExit.first and after. Chain the last successful entry through
  * any invisible continuation to retain all checked scope crossings.

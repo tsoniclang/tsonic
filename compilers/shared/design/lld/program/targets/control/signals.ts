@@ -125,7 +125,13 @@ export class Landings {
     /** [lld] One ordered map of retained guard writes for path comparison and projection. */
     readonly flags: Flags;
     readonly conflict: Point | null;
-    constructor(code: Verified, points: List<Point | null>, actions: Actions, failed: owned<Uint32Vector>) {
+    constructor(
+        code: Verified,
+        points: List<Point | null>,
+        actions: Actions,
+        failed: owned<Uint32Vector>,
+        flags: owned<Flags>,
+    ) {
         design();
     }
     /** [lld] One lookup for the failed end in cleanup projection and exit comparison. */

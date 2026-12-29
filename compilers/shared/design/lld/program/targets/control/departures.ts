@@ -51,6 +51,8 @@ import type { Observations } from "./observations.js";
  * Reserve a distinct first entry for each checked start before following
  * failed ends or saved continuations. Publish the same key for every
  * reference to that start. Bind its guard writes in the cleanup plan.
+ * A plain initialization owns no separate replacement signal. Its
+ * completion carries the installation changes on the first entry.
  * Use SignalOwners before partitioning. Each observable start has one
  * named point per path and context. Never overwrite a start carrying work.
  */
