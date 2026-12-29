@@ -29,6 +29,8 @@ edition="2024"
 ${library ? '[lib]\npath="out/rust/lib.rs"' : '[[bin]]\nname="app"\npath="out/rust/main.rs"'}
 [dependencies]
 tsonic_runtime={path="node_modules/@tsonic/rust/runtime"}
+platform_rust={path="node_modules/@tsonic/platform-rust"}
+libc="0.2"
 calc={path="math",package="reader-math"}
 `,
     );
@@ -91,10 +93,6 @@ test("Rust traits have separate requirement rows and re-exported types remain us
     const dir = temporaryDirectory("rust trait ");
     const cli = await executable();
     const write = project(dir, true);
-    const manifest = readFileSync(join(dir, "Cargo.toml"), "utf8");
-    write("Cargo.toml", manifest + 'platform_rust={path="node_modules/@tsonic/platform-rust"}\nlibc="0.2"\n');
-    const lock = execute(dir, "cargo", ["generate-lockfile", "--offline"]);
-    assert.equal(lock.status, 0, lock.stderr);
     write("tsonic.json", JSON.stringify({ targets: { rust: { exports: { "src/main.ts": ["main"] } } } }));
     write(
         "math/src/lib.rs",
@@ -576,6 +574,8 @@ name="app"
 path="out/rust/main.rs"
 [dependencies]
 tsonic_runtime.workspace=true
+platform_rust={path="node_modules/@tsonic/platform-rust"}
+libc="0.2"
 `;
         write("src/main.ts", "export function main(): void {}");
         write("Cargo.toml", member);

@@ -107,11 +107,10 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     if (row.effects.yields) {
         producer(out, tree, row);
     } else {
-        out.text(row.holdsExecutor ? " { #[allow(unused_variables)] let ts0_executor = &ts0_executor; " : " ");
+        out.text(" ");
+        out.ownsExecutor = row.holdsExecutor;
         block(out, tree, row.body);
-        if (row.holdsExecutor) {
-            out.text(" }");
-        }
+        out.ownsExecutor = false;
         endImplementation(out, row);
     }
     if (symbol !== null) {

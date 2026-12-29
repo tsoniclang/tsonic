@@ -10,7 +10,7 @@ const native = new Map([
     ["enter", ["Executor::enter", ["&", "FnOnce(&,direct)"]]],
 ]);
 
-export function linkFrame(program, options) {
+export function linkFrame(program, options, uniform) {
     for (const site of api.externalClasses(program)) {
         if (site.instance === "driver" && site.source === "executor.ts" && site.name === "Executor") {
             api.linkClass(options, site.id, "crate::case_driver::Executor");
@@ -22,7 +22,12 @@ export function linkFrame(program, options) {
             continue;
         }
         const [name, inputs] = native.get(site.name);
-        api.linkApplication(options, program, i, "crate::case_driver::" + name);
+        const path = "crate::case_driver::" + name;
+        if (uniform) {
+            api.linkFunction(options, site.id, path);
+        } else {
+            api.linkApplication(options, program, i, path);
+        }
         for (const form of inputs) {
             api.linkValue(options, form);
         }
@@ -31,8 +36,8 @@ export function linkFrame(program, options) {
     }
 }
 
-export function emitClient(program, options) {
-    linkFrame(program, options);
+export function emitClient(program, options, uniform = false) {
+    linkFrame(program, options, uniform);
     const result = api.emitRust(program, options);
     const project = result.project;
     if (!project?.files.some(file => file.text.includes("crate::case_driver::"))) {

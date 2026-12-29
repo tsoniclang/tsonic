@@ -191,7 +191,7 @@ path="out/rust/main.rs"
 [dependencies]
 tsonic_runtime={path="${runtime}"}
 calc={path="math"}
-`;
+${kind === "thread" ? 'platform_rust={path="node_modules/@tsonic/platform-rust"}\nlibc="0.2"\n' : ""}`;
     write("Cargo.toml", manifest);
     write("math/Cargo.toml", '[package]\nname="calc"\nversion="1.0.0"\nedition="2024"\n[features]\nchanged=[]');
     write(
