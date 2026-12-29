@@ -23,6 +23,7 @@ export class Frame {
     loops: uint32[];
     loopBlocks: uint32[];
     guards: Map<string, uint32>;
+    lexicalGuards: Set<uint32>;
     samples: Map<string, uint32>;
     /** [lld] A void call already emitted by its failure region. The enclosing Evaluate consumes the same expression once. */
     performed: uint32 | null;

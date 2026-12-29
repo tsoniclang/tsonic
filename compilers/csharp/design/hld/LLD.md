@@ -785,3 +785,19 @@ ends the work on rejection. Pass the resulting fault once to
 executor argument. Continue the containing block if reporting returns.
 A failure of the report itself escapes, as does rejection of an explicit
 `task.background` invocation. Once admitted, the frame owns failures.
+
+### Guard storage in a fresh routine
+
+Reserve flag homes from the projection before emitting any paths.
+Emit a region's initial declarations at its `Sequence.enter`, including
+re-entry on each loop visit. A region with no lexical declaration has
+its initial values in the fresh routine prologue. Preserve these homes
+across suspension. No second traversal of the body is needed.
+
+At a named normal completion enter its selected `Path` once. A local
+continuation has no such work. A value that precedes the entry must
+be evaluated before the entry. Installation in a replacement plan
+belongs to that plan. Only the first projected entry owns transfer
+changes, including at handoff and after a wait. Keep `before` at the
+enabled end itself. A plain start already has the prepared task.
+Only a background statement needs a native admission expression.

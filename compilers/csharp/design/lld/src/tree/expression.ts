@@ -333,11 +333,10 @@ export class AsyncReader {
     }
 }
 
-/** [lld] Transfer an already evaluated job to the selected root or retain the started job. */
+/** [lld] Transfer an already evaluated job to the selected background root. An ordinary start is its task expression. */
 export class TaskStart {
     readonly task: uint32;
-    readonly background: boolean;
-    constructor(task: uint32, background: boolean) {
+    constructor(task: uint32) {
         design();
     }
 }

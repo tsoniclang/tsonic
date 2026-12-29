@@ -3,7 +3,7 @@ import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Departure, Transfer } from "@program/targets/control/events";
 
-/** [lld] Sample the entry before applying any departure changes and use the selected cleanup start once. Keep a displaced payload live until its residual end. */
+/** [lld] Sample the entry before applying its own changes and use the selected cleanup start once. Keep a displaced payload live until its residual end. */
 export function depart(frame: mut<Frame>, source: Source, departure: Departure): void {
     design();
 }

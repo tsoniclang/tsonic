@@ -2,7 +2,8 @@ import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { SelectedBody } from "@program/targets/control/bodies";
-import type { Cleanup } from "@program/targets/control/cleanup";
+import type { Point } from "@core/bodies/structure";
+import type { Cleanup, Region } from "@program/targets/control/cleanup";
 import type { Departure, EntryKey } from "@program/targets/control/events";
 import type { Homes } from "../frame/bindings.js";
 
@@ -18,5 +19,30 @@ export function enterCleanup(
     start: Departure | EntryKey,
     installation: uint32 | null,
 ): void {
+    design();
+}
+
+/** [lld] Reserve bool homes from the projection before any unopened close or ordinary use. */
+export function reserveGuards(frame: mut<Frame>, source: Source): void {
+    design();
+}
+
+/** [lld] Declare the region's initial values at its lexical entry. */
+export function declareGuards(frame: mut<Frame>, region: Region): void {
+    design();
+}
+
+/** [lld] Place remaining guard declarations at fresh entry without rescanning statements. */
+export function freshGuards(frame: mut<Frame>, source: Source): void {
+    design();
+}
+
+/** [lld] Read only the named phase's reachable ordinary completion. A local continuation needs no entry. */
+export function completedAt(frame: Frame, source: Source, at: Point): borrow<Departure | null, source> {
+    design();
+}
+
+/** [lld] Consume a normal projected path once at its named completion. */
+export function completeAt(frame: mut<Frame>, source: Source, at: Point): void {
     design();
 }
