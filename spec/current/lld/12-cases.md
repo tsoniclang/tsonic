@@ -235,7 +235,12 @@ at the end. Require one end for each birth, including each fresh Held made
 by an explicit clone under part 26 §3. Check the running number and
 the release counts with an independent model of the event stream.
 
-Makers take no input. A nested task or sequence must own its maker.
+Makers take no input. They return fresh values with [no loan source](../OWNERSHIP.md#no-source).
+Declare `f(): origins<T, never>` and `fresh(): origins<MakerView<T>, never>`
+on the interface, each adapter and each concrete maker. Keep this promise
+on callbacks that return the produced value. The caller can then release
+the maker independently of its result.
+A nested task or sequence must own its maker.
 In shared, reproduce the construction of a value without keeping a loan
 into another suspended call. A library client can repeat its Arc or Rc
 handle to share the same object. Shared reads no client source and
