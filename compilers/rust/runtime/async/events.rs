@@ -256,19 +256,20 @@ mod tests {
         let ends = log.clone();
         program(async {
             on_uncaught(move |failure, background| {
-                errors.borrow_mut().push((failure.place(), background as i32));
+                errors.borrow_mut().push((failure.place().to_owned(), background as i32));
                 Ok(true)
             })?;
             assert!(on_uncaught(|_, _| Ok(false)).is_err());
             on_ending(move |before, code| {
-                ends.borrow_mut().push((if before { "before" } else { "exit" }, code));
+                ends.borrow_mut().push((if before { "before" } else { "exit" }.to_owned(), code));
                 Ok(())
             })?;
             set_status(Some(12));
             task::begin(async { task::Delivery::Failed(missing()) }, |_: ()| Ok(()), "call")?.background("detach")?;
             Err(duplicate())
         }).unwrap();
-        assert_eq!(*log.borrow(), [("events", 0), ("events", 1), ("before", 12), ("exit", 12)]);
+        let expected = [("events", 0), ("events", 1), ("before", 12), ("exit", 12)];
+        assert_eq!(*log.borrow(), expected.map(|(s, code)| (s.to_owned(), code)));
         set_status(None);
     }
 

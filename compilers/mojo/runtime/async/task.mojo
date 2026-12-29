@@ -70,7 +70,7 @@ struct Outcome[T: Deinitable & Movable](Movable):
             return self.value.take().open()
         var failure = self.error.take()
         if self.native:
-            failure.place = place
+            failure.place = String(place)
         raise failure^
 
 

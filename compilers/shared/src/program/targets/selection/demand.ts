@@ -57,6 +57,7 @@ import type { ModuleId } from "../../../source/project.js";
 import { kindTask } from "../../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { Entry, ExportedAlias } from "../../rows/boundary.js";
+import { DriverBodies } from "../../rows/driver.js";
 import { Demand, DemandIndex, Source, type Subject, UseSite } from "../../rows/demand.js";
 import type { KernelInstance, KernelLaunch } from "../../rows/kernels.js";
 import { Operands } from "../../rows/operands.js";
@@ -546,7 +547,13 @@ export class Discovery {
         }
     }
     selected(context: Context, entries: List<Entry>): DemandIndex {
-        let index = new DemandIndex(context.program, context.bodies, entries, this.rows, this.install, this.frame);
+        const start = context.program.driverRoots.start;
+        const driver = new DriverBodies(
+            start !== null && this.index.selected(context.bodies.instance(start)) ? start : null,
+            this.install,
+            this.frame,
+        );
+        let index = new DemandIndex(context.program, context.bodies, entries, this.rows, driver);
         this.jobs.install(index);
         return move(index);
     }

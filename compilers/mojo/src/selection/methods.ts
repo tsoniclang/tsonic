@@ -14,7 +14,6 @@ import { fieldAt, fieldName, fieldRun, ownStruct } from "../layout/class.js";
 import type { Layout } from "../layout/layout.js";
 import { plainType } from "../layout/shape.js";
 import { type ElementCalls, separate } from "./elements.js";
-import type { OutputOrder } from "./exports.js";
 import type { HostInstances } from "./kernels.js";
 import type { OutputStructs } from "./structs.js";
 import { TakenNames } from "./taken.js";
@@ -86,7 +85,6 @@ export class Methods {
 
     constructor(
         program: Program,
-        order: OutputOrder,
         layout: Layout,
         structs: OutputStructs,
         variants: HostInstances,
@@ -101,9 +99,9 @@ export class Methods {
         for (let i: uint32 = 0; i < program.instances(); i += 1) {
             const id = new Id<InstanceKey>(i);
             const eligible =
-                order.selection.index.body(i) &&
+                layout.selected.index.body(i) &&
                 blocked.at(i) === 0 &&
-                !order.selection.index.entry(id) &&
+                !layout.selected.index.entry(id) &&
                 !program.kernels.deviceOnly(i) &&
                 variants.at(i, 0) === null &&
                 elements.at(id, 0) === null;

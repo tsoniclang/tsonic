@@ -188,6 +188,10 @@ export function independent(module: string, signature: string, version: string):
     ) {
         return true;
     }
+    return integerArithmetic(signature);
+}
+
+function integerArithmetic(signature: string): boolean {
     // math.mojo 1363–1579, 2694–3014 and 3492–3621. Integer
     // arithmetic with local temporaries and constant lookup tables.
     for (const name of ["align_down", "align_up"]) {

@@ -79,6 +79,11 @@ export class TypePrinter {
         } else if (is<TruthName>(name)) {
             this.out.text(name.value ? "True" : "False");
         } else if (is<TextName>(name)) {
+            const prefix = name.prefix;
+            if (prefix !== null) {
+                this.name(prefix);
+                this.out.text(" + ");
+            }
             quote(this.out, name.value);
         } else if (is<Intrinsic>(name)) {
             this.intrinsic(name.name);

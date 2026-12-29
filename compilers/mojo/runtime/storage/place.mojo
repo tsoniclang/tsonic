@@ -1,5 +1,7 @@
 # Loans, places that Mojo does not follow, and types whose release is planned.
 
+from std.ffi import _Global
+from std.os import abort
 from std.memory import MaybeUninit
 from std.atomic import Atomic, Ordering
 
@@ -14,6 +16,15 @@ def lend[T: AnyType](ref place: T) -> Pointer[T, Read]:
     """A loan for reading. The wildcard keeps the owner alive as long as the loan is used."""
     # Only read access escapes through this loan.
     return Pointer(to=place).unsafe_mut_cast[False]()
+
+
+def constantplace[T: Movable & Deinitable, name: StaticString, make: def() thin -> T]() -> Pointer[T, Read]:
+    comptime Storage = _Global[name, make]
+    try:
+        var slot = Storage.get_or_create_ptr()
+        return lend(slot[])
+    except error:
+        abort(String(error))
 
 
 @always_inline

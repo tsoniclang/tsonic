@@ -73,7 +73,7 @@ export function widen(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
     if (program.types.kind(change.from).same(kindUnion)) {
         const payload = change.payload;
         if (payload !== null && payload.same(change.to)) {
-            const source = tag(forms, change.from, payload, read);
+            const source = tag(tree, forms, change.from, payload, read);
             const item = tree.expressions.add(
                 new Extract(value, source, false, true, !read && frame.layout.boxes.has(payload)),
             );
@@ -109,7 +109,8 @@ export function widen(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
         }
     }
     if (tagged(program, change.to)) {
-        loan = invoke(tree, armPath(forms, change.to, arm, true), loan);
+        const path = armPath(tree, forms, change.to, arm, true);
+        loan = invoke(tree, path, loan);
     }
     if (nullable(program, change.to)) {
         loan = tree.expressions.add(new Optional(loan));
@@ -133,12 +134,11 @@ export function test(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
     }
     if (tagged(program, type)) {
         const option = nullable(program, type);
+        const loan = is<Lent>(tree.expressions.at(value));
         let tags = new IdList<VariantPath>();
         for (let i: uint32 = 0; i < row.arms.count; i += 1) {
             const member = code.body.at(row.arms, i);
-            const path = absence(program, member)
-                ? ""
-                : armPath(forms, type, member, is<Lent>(tree.expressions.at(value)));
+            const path = absence(program, member) ? "" : armPath(tree, forms, type, member, loan);
             tags.append(tree.tags.add(new VariantPath(path, option)));
         }
         const run = tree.tags.run(tags);
@@ -149,7 +149,7 @@ export function test(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
     return new Assign(result, tree.expressions.add(new Method(value, method)));
 }
 
-export function tag(forms: Forms, union: TypeId, arm: TypeId, loan: boolean): VariantPath {
+export function tag(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, loan: boolean): VariantPath {
     const program: borrow<Program> = forms.program;
     if (absence(program, arm)) {
         return new VariantPath("", false);
@@ -157,7 +157,7 @@ export function tag(forms: Forms, union: TypeId, arm: TypeId, loan: boolean): Va
     if (optionalPayload(program, union) !== null) {
         return new VariantPath("Some", false);
     }
-    return new VariantPath(armPath(forms, union, arm, loan), nullable(program, union));
+    return new VariantPath(armPath(tree, forms, union, arm, loan), nullable(program, union));
 }
 
 function invoke(tree: mut<Tree>, path: string, value: Id<Expression>): Id<Expression> {
@@ -172,8 +172,8 @@ function remap(tree: mut<Tree>, forms: Forms, code: Verified, change: Conversion
     let pairs = new IdList<Mapping>();
     for (let i: uint32 = 0; i < change.possible.count; i += 1) {
         const member = code.at(change.possible, i);
-        const from = tag(forms, change.from, member, loan);
-        const to = tag(forms, change.to, member, loan);
+        const from = tag(tree, forms, change.from, member, loan);
+        const to = tag(tree, forms, change.to, member, loan);
         pairs.append(tree.mappings.add(new Mapping(from, to, "same")));
     }
     return tree.mappings.run(pairs);
@@ -203,8 +203,8 @@ export function lendUnion(
         } else if (pointer(program, member, readPassing, frame.layout)) {
             action = "address";
         }
-        const from = tag(forms, type, member, false);
-        const to = tag(forms, type, member, true);
+        const from = tag(tree, forms, type, member, false);
+        const to = tag(tree, forms, type, member, true);
         pairs.append(tree.mappings.add(new Mapping(from, to, action)));
     }
     const run = tree.mappings.run(pairs);
@@ -236,8 +236,8 @@ export function copyUnion(
                 action = "rebox";
             }
         }
-        const from = tag(forms, type, member, loan);
-        const to = tag(forms, type, member, false);
+        const from = tag(tree, forms, type, member, loan);
+        const to = tag(tree, forms, type, member, false);
         pairs.append(tree.mappings.add(new Mapping(from, to, action)));
     }
     const run = tree.mappings.run(pairs);
@@ -268,8 +268,8 @@ export function lift(
     pairs.append(tree.mappings.add(new Mapping(none, none, "same")));
     for (let i: uint32 = 0; i < program.types.memberCount(element); i += 1) {
         const member = program.types.member(element, i);
-        const source = new VariantPath(armPath(forms, element, member, false), true);
-        const target = tag(forms, output, member, false);
+        const source = new VariantPath(armPath(tree, forms, element, member, false), true);
+        const target = tag(tree, forms, output, member, false);
         pairs.append(tree.mappings.add(new Mapping(source, target, "same")));
     }
     const run = tree.mappings.run(pairs);

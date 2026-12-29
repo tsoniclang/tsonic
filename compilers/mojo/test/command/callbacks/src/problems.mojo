@@ -28,7 +28,7 @@ def signal(mut loop: Loop) raises Failure:
 
 
 def inspect(failure: Failure):
-    print(failure.text, failure.place, failure.offered)
+    print(failure.text, failure.place, failure.offered())
 
 
 def forward(var failure: Failure) -> Failure:

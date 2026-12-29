@@ -14,6 +14,7 @@ import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/c
 import { type List } from "../../platform/list.js";
 import type { ModuleId } from "../../source/project.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
+import type { DriverBodies } from "./driver.js";
 import type { BodyList } from "./body-list.js";
 import type { Entry, ExportedAlias } from "./boundary.js";
 import type { Program } from "./program.js";
@@ -63,17 +64,9 @@ export class Demand implements ImplicitlyCopyable {
 }
 
 export class DemandIndex {
-    readonly install: InstanceId | null;
-    readonly frame: InstanceId | null;
+    readonly driver: DriverBodies;
 
-    constructor(
-        program: Program,
-        bodies: BodyList,
-        entries: List<Entry>,
-        demand: List<Demand>,
-        install: InstanceId | null,
-        frame: InstanceId | null,
-    ) {
+    constructor(program: Program, bodies: BodyList, entries: List<Entry>, demand: List<Demand>, driver: DriverBodies) {
         design();
     }
 

@@ -76,7 +76,7 @@ export function describe(reader: mut<Reader>, question: Question, answer: mut<An
         }
     }
     for (const entry of rows.modules) {
-        module(entry.value, answer);
+        module(entry.value, question, answer);
     }
     for (let row: uint32 = 0; row < question.uses.count; row += 1) {
         const key = request(question.uses[row]);
@@ -88,31 +88,53 @@ export function describe(reader: mut<Reader>, question: Question, answer: mut<An
     }
 }
 
-function module(row: DescribedModule, answer: mut<Answer>): void {
+function module(row: DescribedModule, question: Question, answer: mut<Answer>): void {
     answer.module(row.instance, row.specifier, row.module, row.identity.content);
     if (row.addresses) {
-        answer.referRole("Pointer", "pointer.Pointer");
+        const type = question.sourceType("pointer");
+        answer.referSource("Pointer", type.instance, type.module, type.exported);
+    }
+    for (const binding of row.bindings.entries) {
+        answer.binding(binding.id, binding.owner, binding.name, binding.form, binding.arity);
     }
     for (const entry of row.handles) {
         const handle: borrow<DescribedHandle> = entry.value;
         const id = handle.link.id;
         const native = `${row.module}.${handle.link.name}`;
-        const parameters = handle.link.phantom ? "<T>" : "";
-        answer.type(id, handle.name, native, `export declare class ${handle.name}${parameters}`);
-        if (handle.link.phantom) {
-            answer.fact(id, "type", 0, "takes", "any");
+        const shape = handle.source;
+        if (shape === null) {
+            const parameters = handle.link.phantom ? "<T>" : "";
+            answer.type(id, handle.name, native, `export declare class ${handle.name}${parameters}`);
+            if (handle.link.phantom) {
+                answer.fact(id, "type", 0, "takes", "any");
+            }
+            answer.fact(id, "whole", 0, "category", "owner");
+            answer.fact(id, "whole", 0, "release", "platform");
+        } else {
+            answer.type(
+                id,
+                handle.name,
+                native,
+                `export declare class ${handle.name}${shape.argumentsText} implements Copy`,
+            );
+            answer.fact(id, "whole", 0, "category", "handle");
+            if (shape.identity) {
+                answer.fact(id, "whole", 0, "identity", "yes");
+            }
+            for (let i: uint32 = 0; i < shape.count; i += 1) {
+                answer.fact(id, "type", i, "takes", "any");
+                answer.fact(id, "type", i, "storage", "stored");
+            }
         }
-        answer.fact(id, "whole", 0, "category", "owner");
-        answer.fact(id, "whole", 0, "release", "platform");
         for (const item of handle.methods) {
-            declare(item, true, answer);
+            declare(item, true, row.local, answer);
         }
         for (const left of handle.omissions) {
             leave(left, id, answer);
         }
     }
     for (const item of row.functions) {
-        declare(item, false, answer);
+        declare(item, false, row.local, answer);
     }
     for (const given of row.passed) {
         answer.pass(given.key, given.value);
@@ -156,6 +178,9 @@ function bounded(row: DescribedFunction, method: boolean, answer: mut<Answer>): 
 function condition(row: DescribedFunction, answer: mut<Answer>): void {
     const fact = row.condition;
     if (is<Unknown>(fact)) {
+        if (row.fromReceiver) {
+            answer.requires(row.id, "whole", 0, "required", null);
+        }
         return;
     }
     if (is<None>(fact)) {
@@ -172,7 +197,7 @@ function condition(row: DescribedFunction, answer: mut<Answer>): void {
     }
 }
 
-function declare(row: DescribedFunction, method: boolean, answer: mut<Answer>): void {
+function declare(row: DescribedFunction, method: boolean, local: boolean, answer: mut<Answer>): void {
     if (method) {
         answer.member(row.id, row.native, row.text);
     } else {
@@ -182,7 +207,12 @@ function declare(row: DescribedFunction, method: boolean, answer: mut<Answer>): 
     if (!row.boundary.isEmpty) {
         return bounded(row, method, answer);
     }
-    answer.thread(row.id, row.anyThread ? "any" : "program", 0);
+    if (row.fromReceiver) {
+        answer.fact(row.id, "receiver", 0, "escapes", "result");
+    }
+    if (!local) {
+        answer.thread(row.id, row.anyThread ? "any" : "program", 0);
+    }
     if (row.resultKind) {
         answer.fact(row.id, "type", 0, "takes", "plain");
     }

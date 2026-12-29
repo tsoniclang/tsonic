@@ -111,6 +111,8 @@ export class DocStruct {
     // The names of its traits.
     readonly traits: string[];
     readonly movable: boolean;
+    readonly implicitCopy: boolean;
+    readonly identifiable: boolean;
     readonly deinitable: boolean;
     readonly fields: DocField[];
     readonly functions: DocFunction[];
@@ -126,6 +128,8 @@ export class DocStruct {
         this.parameters = move(parameters);
         let traits: string[] = [];
         let movable = false;
+        let implicitCopy = false;
+        let identifiable = false;
         let deinitable = false;
         for (const value of row.list("parentTraits")) {
             if (!is<ObjectValue>(value)) {
@@ -133,6 +137,12 @@ export class DocStruct {
             }
             traits.add(value.text("name"));
             const path = value.text("path");
+            if (path === "/std/traits/copyable/ImplicitlyCopyable") {
+                implicitCopy = true;
+            }
+            if (path === "/std/builtin/identifiable/Identifiable") {
+                identifiable = true;
+            }
             if (path === "/std/traits/movable/Movable") {
                 movable = true;
             }
@@ -141,6 +151,8 @@ export class DocStruct {
             }
         }
         this.movable = movable;
+        this.implicitCopy = implicitCopy;
+        this.identifiable = identifiable;
         this.deinitable = deinitable;
         this.traits = move(traits);
         let fields: DocField[] = [];

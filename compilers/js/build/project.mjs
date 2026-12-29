@@ -57,6 +57,12 @@ export async function collect(api, application, roots, { source = () => null, li
         add(row);
         api.addRoot(project, row.instance, row.module);
     }
+    if (library.drivers) {
+        for (const { slot, row, exported } of library.drivers()) {
+            add(row);
+            api.addDriver(project, slot, row.instance, row.module, exported);
+        }
+    }
     const answer = ({ instance, specifier, path }) => {
         const found = path === null ? library(instance, specifier) : source(instance, path);
         if (path === null && found === null) {

@@ -13,7 +13,7 @@ import type { Type } from "../../tree/type.js";
 import { type ExpressionId, integer, invoke, invoke1, member, method0, named, typeValue } from "../frame/expression.js";
 import { bare } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
-import { armType, loanType, typeOf1, valueType } from "../types/typing.js";
+import { armType, loanType, valueType } from "../types/typing.js";
 
 export function fieldChoice(link: Link, type: TypeId): boolean {
     return link.gpu.device === null && tagged(link.program, type) && link.names.structs.at(type).readName !== null;
@@ -38,7 +38,7 @@ export function boxedType(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type>
     }
     const owner = link.library("std.memory", "OwnedPointer");
     const inner = valueType(link, arm);
-    return typeOf1(link, owner, inner);
+    return link.typeOf1(owner, inner);
 }
 
 export function fieldValue(link: mut<Link>, value: ExpressionId, arm: TypeId): ExpressionId {
@@ -76,7 +76,7 @@ export function makeFields(
             continue;
         }
         // A consumed absent owner supplies its None once, to the first empty field.
-        if (tag === 0 && inputs.count() === 1) {
+        if (absence(link.program, arm) && inputs.count() === 1) {
             inputs.append(item);
         } else if (!arm.same(type)) {
             inputs.append(link.tree.expressions.add(absent));

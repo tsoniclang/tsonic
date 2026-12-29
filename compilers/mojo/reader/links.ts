@@ -45,6 +45,8 @@ export class Requirement {
 }
 
 export class NativeLink {
+    readonly signature: string;
+    binding: string | null;
     required: Requirement[];
     boundary: string;
     callbacks: CallbackLink[];
@@ -63,6 +65,8 @@ export class NativeLink {
     readonly state: string;
 
     constructor(id: string, module: string, owner: string, row: DocFunction, before: Before) {
+        this.signature = row.signature;
+        this.binding = null;
         this.boundary = "";
         this.callbacks = [];
         this.required = [];
@@ -74,5 +78,21 @@ export class NativeLink {
         this.raises = row.raises;
         this.looped = before.looped;
         this.state = before.state;
+    }
+}
+
+export class HandleLink implements Copy {
+    readonly id: string;
+    readonly module: string;
+    readonly name: string;
+    phantom: boolean;
+    binding: string | null;
+
+    constructor(module: string, name: string, id: string | null) {
+        this.binding = null;
+        this.phantom = false;
+        this.id = id ?? `${module}#type#${name}`;
+        this.module = module;
+        this.name = name;
     }
 }

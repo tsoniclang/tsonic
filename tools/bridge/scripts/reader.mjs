@@ -6,6 +6,7 @@ import { fixed, zeroed } from "./fixed.mjs";
 
 const cursor = `import { stop } from "./failure";
 import { unsigned } from "./fixed";
+import { fromBytes } from "common:text/utf8";
 
 export function invalid(): never {
     return stop("Invalid shared service transfer");
@@ -14,7 +15,7 @@ export function invalid(): never {
 export function storage(size: uint32): uint8[] {
     let data: uint8[] = [];
     data.reserve(size);
-    while (data.count < size) data.add(0);
+    while (data.len() < size) data.push(0);
     return move(data);
 }
 
@@ -32,7 +33,7 @@ export class Reader {
     }
 
     unsigned(this: mut<Reader>, width: uint32): uint64 {
-        if (width > this.data.count - this.at) malformed();
+        if (width > this.data.len() - this.at) malformed();
         const n = unsigned(this.data, this.at, width);
         this.at += width;
         return n;
@@ -59,7 +60,7 @@ export class Reader {
 
     private end(this: mut<Reader>): uint32 {
         const length = this.count();
-        if (length > this.data.count - this.at) malformed();
+        if (length > this.data.len() - this.at) malformed();
         const begin = this.at;
         this.at += length;
         return begin;
@@ -67,7 +68,7 @@ export class Reader {
 
     text(this: mut<Reader>): string {
         const start = this.end();
-        const value = string.fromBytes(this.data.slice(start, this.at));
+        const value = fromBytes(this.data.slice(start, this.at));
         if (value === null) malformed();
         return value;
     }
@@ -78,7 +79,7 @@ export class Reader {
     }
 
     zeroes(this: mut<Reader>, length: uint32): void {
-        if (length > this.data.count - this.at) malformed();
+        if (length > this.data.len() - this.at) malformed();
         for (let i: uint32 = 0; i < length; i += 1) {
             if (this.data[this.at] !== 0) malformed();
             this.at += 1;
@@ -86,8 +87,8 @@ export class Reader {
     }
 
     finish(this: mut<Reader>, padding: uint32): void {
-        if (padding !== this.data.count - this.at) malformed();
-        while (this.at < this.data.count) {
+        if (padding !== this.data.len() - this.at) malformed();
+        while (this.at < this.data.len()) {
             if (this.data[this.at] !== 0) malformed();
             this.at += 1;
         }
@@ -186,8 +187,8 @@ function report(info) {
         "    const kind = uint32(reader.unsigned(4));",
         "    const tag = uint32(reader.unsigned(4));",
         "    if (kind === 0xffffffff) {",
-        "        if (tag !== " + info.absent + ") invalid();",
-        "    } else if (kind >= " + info.names.length + ") invalid();",
+        "        if (tag !== " + info.absent + ") { invalid(); }",
+        "    } else if (kind > " + info.lastKind + ") { invalid(); }",
         "    const code = nativeCode(reader, tag);",
         "    const message = reader.text();",
         "    const place = reader.text();",
@@ -277,7 +278,7 @@ function tokenModule(resources, operations) {
     const imports = [];
     const imported = name => (name === local(name) ? name : name + " as " + local(name));
     if (resources.some(type => type.implicit)) {
-        imports.push(languageImport(local, "ImplicitlyCopyable", "capabilities"));
+        imports.push(languageImport(local, "Copy", "capabilities"));
     }
     for (const type of resources) {
         if (type.implicit) {
@@ -400,6 +401,9 @@ function moduleText(rows, wire, resources, support) {
     );
     if (rows.some(([, row]) => !automatic(row))) {
         header.unshift(languageImport(local, "unsafe", "unsafe"));
+        if (context.text) {
+            header.unshift("import { " + imported("toBytes") + ' } from "common:text/utf8";');
+        }
     }
     return [...header, "", ...aliases, "", ...context.helpers, ...methods].join("\n");
 }

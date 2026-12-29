@@ -217,10 +217,8 @@ test("Mojo computes what the tree says", () => {
     assert.deepEqual(runMojo(join(folder, "main.mojo")), { code: 0, out: "end\n", errors: "" });
 });
 
-test("Mojo reads names, texts and numbers as they are meant", () => {
-    const folder = scratch("literals"),
-        r = random(7);
-    const words = [
+function literalNames() {
+    return [
         "False",
         "None",
         "Self",
@@ -302,6 +300,12 @@ test("Mojo reads names, texts and numbers as they are meant", () => {
         "_",
         "__",
     ];
+}
+
+test("Mojo reads names, texts and numbers as they are meant", () => {
+    const folder = scratch("literals"),
+        r = random(7);
+    const words = literalNames();
     const show = { wanted: "show" };
     const body = words.flatMap((wanted, index) => {
         const binding = { wanted },

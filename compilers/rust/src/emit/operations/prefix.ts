@@ -291,7 +291,7 @@ function grow(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, a
             old,
             next,
             at.active,
-            program.types.kind(type).same(kindUnion) ? tag(forms, type, member, false) : null,
+            program.types.kind(type).same(kindUnion) ? tag(tree, forms, type, member, false) : null,
             null,
         );
     }
@@ -302,6 +302,6 @@ function grow(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, a
     if (!is<MachineTarget>(call) || !is<ListAction>(call.operation)) {
         throw new Error("Expected a list append");
     }
-    const arm = program.types.kind(type).same(kindUnion) ? tag(forms, type, call.type, false) : null;
+    const arm = program.types.kind(type).same(kindUnion) ? tag(tree, forms, type, call.type, false) : null;
     return new Grow(old, next, at.active, arm, at.elements);
 }
