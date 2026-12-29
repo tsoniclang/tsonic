@@ -127,8 +127,10 @@ export class Landing implements ImplicitlyCopyable {
  * Enter a round after the initializer or step through the pre-test when
  * present, otherwise through the body. Specializing a constant condition
  * may leave no operation at its test. The child still owns entry.
+ * Enter the first semantic phase of the occurrence, past any private
+ * preparations that have no signal of their own.
  */
-export function roundEntry(loop: Loop<Child>): Point {
+export function roundEntry(code: Verified, loop: Loop<Child>): Point {
     design();
 }
 
@@ -139,7 +141,9 @@ export function roundEntry(loop: Loop<Child>): Point {
  * This includes predicates retained as evaluations by specialization.
  * A Next or First entering a private preparation follows the normal
  * completion of the loan in the arriving context. Require a unique
- * effect-free continuation. Never jump to a guessed phase of the parent.
+ * effect-free continuation. A preparation that cannot complete and has
+ * no start belongs to the attempted operation in the same occurrence.
+ * Enter its first following semantic phase, without inventing a completion.
  * A Completed arrives at that operation's
  * checked completion in the arriving context. Resume normal transfers
  * from a protected body, catch or finalizer at Protected.after. Follow a proof-only wrapper
