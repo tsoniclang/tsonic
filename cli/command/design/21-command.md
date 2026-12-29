@@ -145,6 +145,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `package/metadata` | JSON objects, arrays, strings and scalar text in installed metadata and tool output | settings and interpretation of fields |
 | `package/npm` | direct dependencies, hoisted installations and package identities on every target | matching an import |
 | `package/libraries` | the Tsonic libraries of a package, and what a name means there | how a platform installs them |
+| `project/availability` | targets of each selected library source, the import edges that remove a target and the resulting chains | typing a body or guessing from errors |
 | `project/collect` | the rounds of questions and answers, each module once | where an answer comes from |
 | `project/question` | the package's library status, open names, members, reached library folders and resolved source types | deciding whether the package has an entry, the answer |
 | `project/answer` | the calls of the frontend for an answer of the target, the alternatives of an omission | reading a library |
