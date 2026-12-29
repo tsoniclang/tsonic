@@ -27,7 +27,7 @@ import {
 } from "./expression.js";
 
 import { Rows } from "./rows.js";
-import { type Pause, type MatchArm, type Destination, type Statement } from "./statement.js";
+import { type MatchArm, type Destination, type Statement } from "./statement.js";
 import type { Parameter, Type } from "./type.js";
 
 export class Tree {
@@ -140,18 +140,6 @@ export class Tree {
     }
 
     constructor() {
-        design();
-    }
-
-    caught(error: Id<Binding>): boolean {
-        design();
-    }
-
-    pause(this: mut<Tree>, body: uint32, row: Pause): Id<Statement> {
-        design();
-    }
-
-    saved(body: uint32, number: uint32): boolean {
         design();
     }
 

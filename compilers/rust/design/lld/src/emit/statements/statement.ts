@@ -101,7 +101,7 @@ function writeTraversal(
     design();
 }
 
-/** [lld] Protect the body with its actual handler, including entry on a failed end. Emit one source finalizer for all waiting transfers and preserve a locally caught error. */
+/** [lld] Protect the body with its actual handler, including entry on a failed end. Write the finalizer once. Use nativeGroups for local work. Resume the exact incoming route after its residual cleanup and preserve a locally caught error. */
 function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node: Protected): void {
     design();
 }

@@ -630,6 +630,8 @@ export class TailValue implements ImplicitlyCopyable {
 export class IfValue implements ImplicitlyCopyable {
     /** [lld] Keep the original option on a present bare coalescence with unchanged result type. */
     keepOption: boolean;
+    /** [lld] Acquisition at the selected present arm of a coalescence, before returning the match binding. */
+    present: Block | null;
     readonly test: Id<Expression>;
     readonly yes: Id<Expression> | null;
     readonly no: Id<Expression>;

@@ -126,7 +126,7 @@ function writeShortCircuit(
     design();
 }
 
-/** [lld] Observe the nullable left once. Preserve the option when the result type is unchanged. Evaluate fallback only for absence. Preserve the carried origins on either result. */
+/** [lld] Observe the left once, apply acquire on presence before delivery and evaluate the fallback only on absence. */
 function writeCoalesce(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Coalesce<Use>): ExpressionId | null {
     design();
 }
