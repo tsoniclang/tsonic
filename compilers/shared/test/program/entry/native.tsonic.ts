@@ -417,25 +417,23 @@ export function listGroups(program: Program, selected: Selection): StorageUses {
     return storage(program, selected);
 }
 
-export function listGroup(
-    program: Program,
-    selected: Selection,
-    uses: StorageUses,
-    body: uint32,
-    name: string,
-): uint32 {
+export function listNode(program: Program, selected: Selection, body: uint32, name: string): uint32 {
     const code: borrow<Verified> = selected.bodies.code(program, body);
     for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
         const slot = new Id<Slot>(i);
         if (called(code.body.slot(slot), name)) {
-            return uses.group(selected.loans.nodes.slot(body, slot));
+            return selected.loans.nodes.slot(body, slot);
         }
     }
     throw new Error("Expected a named slot");
 }
 
-export function groupNeeds(uses: StorageUses, group: uint32): StorageNeeds | null {
-    return uses.needs(group);
+export function sameListGroup(uses: StorageUses, left: uint32, right: uint32): boolean {
+    return uses.sameGroup(left, right);
+}
+
+export function groupNeeds(uses: StorageUses, body: uint32, node: uint32): StorageNeeds | null {
+    return uses.needs(body, node);
 }
 
 export function driverState(program: Program): string {

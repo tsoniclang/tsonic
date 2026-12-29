@@ -221,23 +221,53 @@ export class Statement {
     }
 }
 
+export class Forward implements ImplicitlyCopyable {
+    readonly number: uint32;
+
+    constructor(number: uint32) {
+        this.number = number;
+    }
+}
+
+export class Submissions {
+    readonly launches: List<uint32 | null>;
+
+    constructor(launches: owned<List<uint32 | null>>) {
+        this.launches = move(launches);
+    }
+}
+
+export class ExpressionSite {
+    readonly site: SourceSite;
+    readonly type: TypeId;
+    place: Location | null;
+
+    constructor(site: SourceSite, type: TypeId, place: owned<Location | null>) {
+        this.site = site;
+        this.type = type;
+        this.place = move(place);
+    }
+}
+
 export class Expression {
     readonly site: SourceSite;
     readonly type: TypeId;
     readonly place: Location | null;
     readonly kind: ExpressionKind<Use, Invocation, Suspension>;
     readonly events: List<Event>;
+    readonly kernel: Forward | Submissions | null;
 
     constructor(
-        site: SourceSite,
-        type: TypeId,
-        place: owned<Location | null>,
+        source: owned<ExpressionSite>,
+        kernel: owned<Forward | Submissions | null>,
         kind: owned<ExpressionKind<Use, Invocation, Suspension>>,
         events: owned<List<Event>>,
     ) {
-        this.site = site;
-        this.type = type;
-        this.place = move(place);
+        this.site = source.site;
+        this.type = source.type;
+        this.place = move(source.place);
+        source.place = null;
+        this.kernel = move(kernel);
         this.kind = move(kind);
         this.events = move(events);
     }
@@ -309,7 +339,16 @@ export class DeclarationSite implements ImplicitlyCopyable {
     readonly declaration: StatementRef | null;
     readonly name: string | null;
     readonly scope: ScopeRef;
-    constructor(site: SourceSite, declaration: StatementRef | null, name: string | null, scope: ScopeRef) {
+    readonly supplier: CallbackSupplier | null;
+
+    constructor(
+        site: SourceSite,
+        declaration: StatementRef | null,
+        name: string | null,
+        scope: ScopeRef,
+        supplier: CallbackSupplier | null,
+    ) {
+        this.supplier = supplier;
         this.site = site;
         this.declaration = declaration;
         this.name = name;
@@ -326,10 +365,12 @@ export class Binding {
     readonly mode: PassingMode;
     readonly mutable: boolean;
     readonly storage: Storage;
+    readonly supplier: CallbackSupplier | null;
 
     constructor(source: DeclarationSite, type: TypeId, mode: PassingMode, mutable: boolean, storage: owned<Storage>) {
         this.site = source.site;
         this.declaration = source.declaration;
+        this.supplier = source.supplier;
         this.name = source.name;
         this.type = type;
         this.scope = source.scope;
