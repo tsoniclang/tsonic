@@ -12,6 +12,18 @@ Write `label.ts` in the import. Its public declarations describe the
 interface for every caller. Add the file for each target that needs a
 different implementation.
 
+Check the library itself on every target it supports before distributing
+it. That check compares each replacement with the public declarations of
+its common file, including the values of public constants. The same
+comparison applies to a pair in your own application.
+
+When your application uses an installed library, the compiler loads
+only the implementation selected for your target. For example, when it
+selects `label.js.ts`, the private imports of the displaced `label.ts`
+do not become JavaScript dependencies. The selected implementation
+still has to pass all ordinary checks. A file available only on one
+target is still restricted to imports from a file for that target.
+
 | Target | Selected file for `label.ts` | Selected file for `page.ts` |
 | --- | --- | --- |
 | JavaScript | `label.js.ts` | `page.js.ts` |
