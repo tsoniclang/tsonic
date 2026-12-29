@@ -132,7 +132,8 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     if (end.reachable) {
         writeSignal(frame, source, end, completed, null);
         writeSignal(frame, source, end, left, null);
-        if (end.resumesWaiting) {
+        const active = frame.active;
+        if (active !== null && active.position === id.position) {
             resumeWaiting(frame, source);
         }
     }
@@ -466,6 +467,7 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
     const entry = frame.guardedOffers;
     let finalizer: Block | null = null;
     if (last !== null && source.body.statement(last).reachable) {
+        frame.finalizerDepth.insert(last.position, 0, frame.handlers.count());
         finalizer = finalizerBlock(frame, source, last);
     }
     const before = frame.guardedOffers;

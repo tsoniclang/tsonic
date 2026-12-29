@@ -39,8 +39,29 @@ export function bypassesCatch(frame: Frame, departure: Departure): boolean {
     if (count === 0 || !is<Raise>(departure.pending.reason)) {
         return false;
     }
-    const arrival = departure.arrival;
-    return is<Finish>(arrival) || (is<CatchAt>(arrival) && arrival.handler.position !== frame.handlers.at(count - 1));
+    return retainedHandlers(frame, departure.arrival) < count;
+}
+
+export function retainedHandlers(frame: Frame, arrival: Arrival): uint32 {
+    if (is<Finish>(arrival)) {
+        return 0;
+    }
+    if (is<FinalizeAt>(arrival)) {
+        const depth = frame.finalizerDepth.lookup(arrival.body.position, 0);
+        if (depth === null) {
+            throw new Error("Finalizer outside its native protected statement");
+        }
+        return depth;
+    }
+    if (is<CatchAt>(arrival)) {
+        for (let i = frame.handlers.count(); i > 0; i -= 1) {
+            if (frame.handlers.at(i - 1) === arrival.handler.position) {
+                return i;
+            }
+        }
+        return 0;
+    }
+    return frame.handlers.count();
 }
 
 export function finalizerEntry(body: SelectedBody, id: StatementRef): borrow<Event, body> {

@@ -1,3 +1,4 @@
+import { Read } from "@core/bodies/expressions";
 import { payload } from "../cleanup/groups.js";
 import { libraryUnsafeCell, libraryWord } from "@names/declarations/standard";
 import type { TypeId } from "@types/rows/type-rows";
@@ -99,7 +100,15 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: Stor
     }
     const result =
         value.key === null ? value.value : content(frame.link.tree, new Address(value.value, value.key, null, null));
-    return new Stored(is<CopyValue>(use.access) ? copied(frame.link, source.layout, type, result) : result, null);
+    const row = source.body.expression(use.expression);
+    let loaded = new Stored(result, null);
+    if (is<Read>(row.kind)) {
+        const root = row.kind.root;
+        if (is<BindingRef>(root)) {
+            loaded = represented(frame, source, source.body.binding(root).type, type, loaded);
+        }
+    }
+    return is<CopyValue>(use.access) ? new Stored(copied(frame.link, source.layout, type, loaded.value), null) : loaded;
 }
 
 export function represented(frame: mut<Frame>, source: Source, from: TypeId, target: TypeId, value: Stored): Stored {

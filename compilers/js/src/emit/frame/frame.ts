@@ -45,6 +45,7 @@ export class Frame {
     active: StatementRef | null;
     delegated: BindingRef | null;
     handlers: Uint32Vector;
+    finalizerDepth: PairIndex;
     bypasses: PairIndex;
     guardedOffers: uint32;
     closing: Id<Binding> | null;
@@ -73,6 +74,7 @@ export class Frame {
         this.active = null;
         this.delegated = null;
         this.handlers = new Uint32Vector(0xffff_ffff);
+        this.finalizerDepth = new PairIndex();
         this.bypasses = new PairIndex();
         this.guardedOffers = 0;
         this.closing = null;

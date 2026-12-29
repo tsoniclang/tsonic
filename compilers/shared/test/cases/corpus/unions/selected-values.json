@@ -1,0 +1,85 @@
+{
+  "rules": [
+    {
+      "rule": "An impossible membership test after narrowing evaluates to false",
+      "cases": [
+        {
+          "name": "repeated-tests",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 12
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Each later case reads the original binding with the selected narrower type",
+      "cases": [
+        {
+          "name": "narrowed-case",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Task resolution preserves a selected union arm through a second await",
+      "cases": [
+        {
+          "name": "task-union",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 98
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A cast on a moved union input retires the previous owner before the handoff",
+      "cases": [
+        {
+          "name": "moved-narrowed-arm",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": [
+                1,
+                2
+              ],
+              "evaluation": "CONST03"
+            }
+          ],
+          "boundary": true
+        }
+      ]
+    }
+  ]
+}

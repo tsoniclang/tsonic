@@ -50,7 +50,7 @@ import {
     Start,
     Wait,
 } from "@core/bodies/expressions";
-import { BindingRef, type ExpressionRef, type Point, samePoint } from "@core/bodies/structure";
+import { Acquire, Convert, BindingRef, type ExpressionRef, type Point, samePoint } from "@core/bodies/structure";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import { type Location, type Suspension, Use } from "@program/targets/control/events";
 import {
@@ -272,8 +272,16 @@ export function writeCast(
     node: Cast<Use>,
     passLocation: boolean,
 ): Stored {
-    const input = operand(frame, source, node.value, passLocation || node.delivery !== null);
-    const to = source.body.expression(id).type;
+    let input = operand(frame, source, node.value, passLocation || node.delivery !== null);
+    const row = source.body.expression(id);
+    for (let i: uint32 = 0; i < rowCount(row.events); i += 1) {
+        const event = rowAt(row.events, i);
+        if (is<Acquire | Convert>(event.phase) && explicitWork(frame, source, event, completed)) {
+            input = held(frame, input);
+            writeSignal(frame, source, event, completed, null);
+        }
+    }
+    const to = row.type;
     const numeric = node.numeric;
     if (numeric !== null) {
         const point = fault(source, id);
@@ -873,7 +881,13 @@ function shortcut(
     return result;
 }
 
-function protectedOperation(frame: mut<Frame>, source: Source, event: Event, value: Stored, effect: boolean): Stored {
+export function protectedOperation(
+    frame: mut<Frame>,
+    source: Source,
+    event: Event,
+    value: Stored,
+    effect: boolean,
+): Stored {
     let items = frame.leave();
     if (!event.reachable) {
         for (let i: uint32 = 0; i < items.count(); i += 1) {

@@ -4,7 +4,15 @@ import { Assign } from "../../tree/expression.js";
 import { completed, explicitWork, failed, writeSignal } from "./groups.js";
 import { operatorEqual } from "../../tree/operator.js";
 import type { Point } from "@core/bodies/structure";
-import { bypassesCatch, contexts, dispatch, finalizerEntry, eventAt, silentTransfer } from "../frame/events.js";
+import {
+    retainedHandlers,
+    bypassesCatch,
+    contexts,
+    dispatch,
+    finalizerEntry,
+    eventAt,
+    silentTransfer,
+} from "../frame/events.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { appendRow, popRow, rowAt, rowCount } from "@platform/list";
@@ -19,7 +27,7 @@ import {
 } from "@program/targets/control/cleanup";
 import {
     type Arrival,
-    CatchAt,
+    Raise as Raised,
     Departure,
     type Event,
     EntryKey,
@@ -131,7 +139,7 @@ export function enterCleanup(
     }
     if (is<Departure>(start)) {
         if (bypassesCatch(frame, start)) {
-            bypass(frame, start);
+            bypass(frame, start.arrival);
         }
         selectArrival(frame, source, start.arrival);
     }
@@ -158,20 +166,30 @@ export function resumeWaiting(frame: mut<Frame>, source: Source): void {
             continue;
         }
         const waiting = rowAt(row.context.waiting, 0);
-        if (rowCount(waiting.resume) === 0 || dispatch(frame, rowAt(waiting.resume, 0)) === null) {
+        if (rowCount(waiting.resume) === 0) {
             continue;
         }
+        const arrival = rowAt(waiting.resume, 0);
+        const skips = is<Raised>(waiting.pending.reason) && retainedHandlers(frame, arrival) < frame.handlers.count();
+        if (!skips && dispatch(frame, arrival) === null) {
+            continue;
+        }
+        frame.enter();
+        if (skips) {
+            bypass(frame, arrival);
+        }
+        selectArrival(frame, source, arrival);
+        const items = frame.leave();
         if (contexts(entry) === 1) {
-            selectArrival(frame, source, rowAt(waiting.resume, 0));
+            for (let j: uint32 = 0; j < items.count(); j += 1) {
+                frame.include(items.at(j));
+            }
             return;
         }
         const selector = frame.selector(active);
         const tag = reference(frame.link.tree, selector);
         const index = integer(frame.link.tree, waiting.entry);
         const matches = binary(frame.link.tree, operatorEqual, tag, index);
-        frame.enter();
-        selectArrival(frame, source, rowAt(waiting.resume, 0));
-        const items = frame.leave();
         const body = frame.link.tree.block(items);
         frame.statement(new If(matches, body, null));
     }
@@ -188,13 +206,10 @@ export function quiet(frame: Frame, source: Source, point: Point): boolean {
 }
 
 // A return can retire an outer owner while its text is still inside a source try.
-function bypass(frame: mut<Frame>, departure: Departure): void {
-    const arrival = departure.arrival;
-    for (let i = frame.handlers.count(); i > 0; i -= 1) {
+function bypass(frame: mut<Frame>, arrival: Arrival): void {
+    const depth = retainedHandlers(frame, arrival);
+    for (let i = frame.handlers.count(); i > depth; i -= 1) {
         const handler = frame.handlers.at(i - 1);
-        if (is<CatchAt>(arrival) && arrival.handler.position === handler) {
-            break;
-        }
         let flag = frame.bypasses.lookup(handler, 0);
         if (flag === null) {
             const binding = frame.link.tree.bindings.add(new Binding("leaving"));
