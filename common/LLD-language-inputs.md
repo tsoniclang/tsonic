@@ -140,3 +140,28 @@ methods. Part 14 permits no instance member alias.
 For SIMD and JSON, import TypeAst, TypeReference and FunctionAst
 together from the common graph module. These three declarations
 identify one graph for ast and code requests under part 22.
+
+## Row cleanup, worker notification and Rust host contracts
+
+Parts 8, 9 and 26 require release failures to pass through a drop hook
+without a written throw. Rows.clear and Rows.close share one drain.
+Removal validates its argument before unlinking. The drain already owns
+a live tail. Unlink it directly, then end the row in storage. On the
+ordinary path walk the tails in a loop. In finally, visit any remaining
+tails in two halves, with the second in finally even if the first fails.
+The slot count bounds the number left. Stop at an empty tail, skipping
+holes. This uses logarithmic stack space after a failure. Reset the links
+and the free head in a final cleanup. The last failed release wins.
+
+Keep pooled dispatch beside the target's notice delivery in
+threads/notice. On native targets, register the ticket before submission
+and post it in finally. On JavaScript, reach the unsupported submit
+declaration directly. Importing threads alone needs no native readiness
+broker. There is no local replacement for a cross-thread job.
+
+Under part 14 the Rust claim and damaged operations run on any thread.
+Neither retains its argument, reenters or reports a failure. Claim writes
+the error contents. Stack capture runs on the program thread and can
+fail. Cloning a host Handle retains its object on the program thread
+without retaining the receiver loan. Neither operation reenters. Clone
+cannot fail. None of these four calls needs a caller precondition.
