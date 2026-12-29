@@ -3,12 +3,14 @@ import { type borrow, Error, is, move, type uint32 } from "../../../src/platform
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../src/platform/list.js";
 import type { SelectedBody } from "../../../src/program/targets/control/bodies.js";
 import {
+    type Arrive,
     type Cleanup,
     EnterCleanup,
     type Entry,
     type GeneralRef,
     Guarded,
     Install,
+    NoWork,
     Ordered,
     OrderedStart,
     ReleaseStorage,
@@ -114,6 +116,14 @@ function checkEntry(plan: Cleanup, row: Entry, position: uint32): void {
     const next = row.success;
     if (is<EntryKey>(next)) {
         entry(plan, next);
+        if (!sameDestination(plan.first(next), next)) {
+            throw new Error("Projected successor is not effective");
+        }
+    }
+    const work =
+        !is<NoWork>(row.start) || row.install !== null || rowCount(row.sample) !== 0 || rowCount(row.changes) !== 0;
+    if (!sameDestination(plan.first(row.key), work ? row.key : next)) {
+        throw new Error("Projection skipped required work or kept an empty entry");
     }
     const failure = row.failure;
     if (is<EnterCleanup>(failure)) {
@@ -253,13 +263,34 @@ function count(body: SelectedBody, plan: Cleanup, retained: boolean): Counts {
     return move(counts);
 }
 
-function sameSuccess(a: Entry, b: Entry): boolean {
-    const first = a.success;
-    const second = b.success;
+function sameDestination(first: EntryKey | Arrive, second: EntryKey | Arrive): boolean {
     if (is<EntryKey>(first)) {
-        return is<EntryKey>(second) && first.position === second.position;
+        return is<EntryKey>(second) && first.owner.serial === second.owner.serial && first.position === second.position;
     }
     return !is<EntryKey>(second);
+}
+
+// Every edge of the full chain must project to the corresponding edge in
+// the reduced chain. Arrive delivers the original transfer unchanged.
+function sameSuccess(empty: Cleanup, a: Entry, b: Entry): boolean {
+    const full = b.success;
+    const expected = is<EntryKey>(full) ? empty.first(full) : full;
+    return sameDestination(a.success, expected);
+}
+
+function reachesArrival(plan: Cleanup): void {
+    const count = rowCount(plan.entries);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        let next = rowAt(plan.entries, i).success;
+        let left = count;
+        while (is<EntryKey>(next)) {
+            if (left === 0) {
+                throw new Error("Cleanup success does not arrive at its transfer");
+            }
+            left -= 1;
+            next = rowAt(plan.entries, next.position).success;
+        }
+    }
 }
 
 function sameScope(a: ScopeRef | null, b: ScopeRef | null): boolean {
@@ -288,12 +319,18 @@ export class Projections {
         for (let i: uint32 = 0; i < rowCount(empty.entries); i += 1) {
             const a = rowAt(empty.entries, i);
             const b = rowAt(full.entries, i);
-            if (!sameScope(a.scope, b.scope) || !sameSuccess(a, b) || (a.install === null) !== (b.install === null)) {
+            if (
+                !sameScope(a.scope, b.scope) ||
+                !sameSuccess(empty, a, b) ||
+                (a.install === null) !== (b.install === null)
+            ) {
                 throw new Error("Projection changed entry identity, destination or replacement");
             }
         }
         this.none = count(body, empty, false);
         this.all = count(body, full, true);
+        reachesArrival(empty);
+        reachesArrival(full);
     }
 }
 
