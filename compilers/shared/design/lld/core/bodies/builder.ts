@@ -29,7 +29,7 @@
 
 import { design } from "../../design.js";
 import { IdList } from "../../base/identity/list.js";
-import { type ImplicitlyCopyable, type mut, type owned } from "../../platform/core.js";
+import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { Block } from "../storage/block.js";
 import { Body, BodyRows, type Result } from "./body.js";
 import { type LoopId, type ScopeId } from "../storage/marks.js";
