@@ -102,7 +102,9 @@ export class Observations {
      * including mutable inputs of that same call.
      * A switch and a retaining type test save their subject in the exact
      * destination of its acquisition write. Predicates and selected arm
-     * reads refer to the same evaluation.
+     * reads refer to the same evaluation. For a cursor traversal the
+     * same acquisition rule saves the iterator result in the binding
+     * borrowed by each advance, separately from its iterable backing.
      * Resolve activation at observation, deferred until the named child or
      * jointly at call handoff using the verified jointActivation proof. An
      * absent permission preserves the original grant and required saves.
