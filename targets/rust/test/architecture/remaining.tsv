@@ -1,0 +1,315 @@
+libraries/packages/memory/src/index.rs	arrayMemory	pub unsafe fn arrayMemory<T, const N: usize>(_count: u32, _kind: u8) -> [T; N] {
+libraries/packages/memory/src/index.rs	arrayMemory	unsafe { MaybeUninit::<[T; N]>::zeroed().assume_init() }
+libraries/packages/memory/src/index.rs	fill_plain_without_copy	assert!(unsafe { arrayMemory::<u32, 0>(0, 0) }.is_empty());
+libraries/packages/memory/src/index.rs	fill_plain_without_copy	assert!(unsafe { listMemory::<u8>(0, 1) }.unwrap().is_empty());
+libraries/packages/memory/src/index.rs	fill_plain_without_copy	let mut bytes = unsafe { arrayMemory::<u8, 2>(2, 1) };
+libraries/packages/memory/src/index.rs	fill_plain_without_copy	let mut list = unsafe { listMemory::<Pair>(2, 0) }.unwrap();
+libraries/packages/memory/src/index.rs	listMemory	pub unsafe fn listMemory<T>(count: u32, _kind: u8) -> Result<Vec<T>, Failure> {
+libraries/packages/memory/src/index.rs	listMemory	unsafe {
+libraries/packages/pointers/src/index.rs	Pointer	pub struct Pointer<T>(*mut T);
+libraries/packages/pointers/src/index.rs	copyPrefix	pub unsafe fn copyPrefix<T>(target: Pointer<T>, source: Pointer<T>, count: u32) {
+libraries/packages/pointers/src/index.rs	copyPrefix	unsafe { source.0.copy_to_nonoverlapping(target.0, count as usize) };
+libraries/packages/pointers/src/index.rs	freeBlock	pub unsafe fn freeBlock<T>(first: Pointer<T>, count: u32) {
+libraries/packages/pointers/src/index.rs	freeBlock	unsafe { dealloc(first.0.cast(), layout) };
+libraries/packages/pointers/src/index.rs	heapAllocate	let block = unsafe { alloc(layout) };
+libraries/packages/pointers/src/index.rs	interior_offset	unsafe {
+libraries/packages/pointers/src/index.rs	move_prefix_and_free_original_size	unsafe {
+libraries/packages/pointers/src/index.rs	offset	Self(unsafe { self.0.offset(delta as isize) })
+libraries/packages/pointers/src/index.rs	offset	pub unsafe fn offset(self, delta: i64) -> Self {
+libraries/packages/pointers/src/index.rs	read	pub unsafe fn read(self) -> T { unsafe { self.0.read() } }
+libraries/packages/pointers/src/index.rs	view	pub unsafe fn view<'a, T>(first: Pointer<T>, count: u32) -> &'a [T] {
+libraries/packages/pointers/src/index.rs	view	unsafe { std::slice::from_raw_parts(first.0, count as usize) }
+libraries/packages/pointers/src/index.rs	write	pub unsafe fn write(self, value: T) { unsafe { self.0.write(value) } }
+runtime/async/poller.rs	change	fflags: 0, data: 0, udata: id as *mut _,
+runtime/async/poller.rs	change	let n = unsafe {
+runtime/async/poller.rs	change	let n = unsafe { libc::epoll_ctl(self.queue.as_raw_fd(), operation, fd, &mut event) };
+runtime/async/poller.rs	interrupt_before_close_and_immediate_descriptor_reuse	assert_eq!(unsafe { libc::dup2(new.as_raw_fd(), fd) }, fd);
+runtime/async/poller.rs	new	if unsafe { libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC) } < 0 {
+runtime/async/poller.rs	new	if unsafe { libc::fcntl(fd, libc::F_SETFL, libc::O_NONBLOCK) } < 0 {
+runtime/async/poller.rs	new	if unsafe { libc::pipe(ends.as_mut_ptr()) } < 0 { return Err(io::Error::last_os_error()); }
+runtime/async/poller.rs	new	let queue = owned(unsafe { libc::epoll_create1(libc::EPOLL_CLOEXEC) })?;
+runtime/async/poller.rs	new	let queue = owned(unsafe { libc::kqueue() })?;
+runtime/async/poller.rs	new	let wake = owned(unsafe { libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK) })?;
+runtime/async/poller.rs	notify	let n = unsafe { libc::write(self.output(), one.as_ptr().cast(), one.len()) };
+runtime/async/poller.rs	owned	Ok(unsafe { OwnedFd::from_raw_fd(fd) })
+runtime/async/poller.rs	receive	Ok((n > 0).then(|| unsafe { event.assume_init().udata as usize }))
+runtime/async/poller.rs	receive	let n = unsafe {
+runtime/async/poller.rs	receive	let n = unsafe { libc::epoll_wait(self.queue.as_raw_fd(), &mut event, 1, ms) };
+runtime/async/poller.rs	wait	unsafe { libc::read(self.wake.as_raw_fd(), bytes.as_mut_ptr().cast(), bytes.len()); }
+runtime/async/start.rs	reader	Poll::Ready(Delivery::Delivered(unsafe { *value }))
+runtime/async/start.rs	reader	fn reader(value: *const u32, count: Rc<Cell<u32>>) -> impl Future<Output = Delivery<u32>> {
+runtime/async/turns.rs	Loop	polling: Cell<Option<(usize, *const Waker)>>,
+runtime/async/turns.rs	poll	let previous = self.polling.replace(Some((id, &raw const waker)));
+runtime/collections/map.rs	crate	unsafe impl<K, V: crate::Step> crate::Step for Entry<K, V> {
+runtime/collections/map.rs	crate	unsafe impl<K, V: crate::Step> crate::Step for Map<K, V> {
+runtime/collections/map.rs	different_slots_keep_their_addresses	let base = &raw mut map;
+runtime/collections/map.rs	different_slots_keep_their_addresses	unsafe {
+runtime/collections/map.rs	step	steps.native(&raw mut (*at).key);
+runtime/collections/map.rs	step	steps.native(&raw mut (*at).slots);
+runtime/collections/map.rs	step	steps.visit(&raw mut (*at).entries);
+runtime/collections/map.rs	step	steps.visit(&raw mut (*at).value);
+runtime/collections/map.rs	step	unsafe fn step(at: *mut Self, steps: &mut crate::Steps) -> Result<(), crate::Failure> {
+runtime/collections/map.rs	step	unsafe fn step(at: *mut Self, steps: &mut crate::Steps) -> Result<(), crate::Failure> {
+runtime/collections/map.rs	step	unsafe {
+runtime/collections/map.rs	step	unsafe {
+runtime/collections/map.rs	value_mut	let entries = unsafe { &mut (*map).entries };
+runtime/collections/map.rs	value_mut	let entry = unsafe { &*slot }.as_ref().unwrap();
+runtime/collections/map.rs	value_mut	pub unsafe fn value_mut<K, V>(map: *mut Map<K, V>, index: u32) -> *mut V {
+runtime/collections/slice.rs	empty	pub fn empty<T>(_: *const crate::Empty<T>) -> *const [T] {
+runtime/collections/slice.rs	empty_mut	pub fn empty_mut<T>(items: *mut crate::Empty<T>) -> *mut [T] { empty(items).cast_mut() }
+runtime/collections/slice.rs	from	pub fn from<T>(items: *const [T], start: u32, place: &'static str) -> Result<*const [T], Failure> {
+runtime/collections/slice.rs	from_mut	pub fn from_mut<T>(items: *mut [T], start: u32, place: &'static str) -> Result<*mut [T], Failure> {
+runtime/collections/slice.rs	halves	pub fn halves<T>(items: *const [T], at: u32) -> (*const [T], *const [T]) {
+runtime/collections/slice.rs	halves_mut	pub fn halves_mut<T>(items: *mut [T], at: u32) -> (*mut [T], *mut [T]) {
+runtime/collections/slice.rs	list	let header = unsafe { &*items };
+runtime/collections/slice.rs	list	pub unsafe fn list<T>(items: *const Vec<T>) -> *const [T] {
+runtime/collections/slice.rs	list_mut	let header = unsafe { &mut *items };
+runtime/collections/slice.rs	list_mut	pub unsafe fn list_mut<T>(items: *mut Vec<T>) -> *mut [T] {
+runtime/collections/slice.rs	part	pub fn part<T>(items: *const [T], start: u32, end: u32, place: &'static str) -> Result<*const [T], Failure> {
+runtime/collections/slice.rs	part_mut	pub fn part_mut<T>(items: *mut [T], start: u32, end: u32, place: &'static str) -> Result<*mut [T], Failure> {
+runtime/collections/slice.rs	region	fn region<T>(items: *const [T], start: usize, end: usize) -> *const [T] {
+runtime/collections/slice.rs	split	pub fn split<T>(items: *const [T], at: u32, place: &'static str) -> Result<(*const [T], *const [T]), Failure> {
+runtime/collections/slice.rs	split_mut	pub fn split_mut<T>(items: *mut [T], at: u32, place: &'static str) -> Result<(*mut [T], *mut [T]), Failure> {
+runtime/collections/slice.rs	split_retains_two_disjoint_mutable_regions	unsafe {
+runtime/collections/slice.rs	whole	pub fn whole<T>(items: *const [T]) -> *const [T] { items }
+runtime/collections/slice.rs	whole_mut	pub fn whole_mut<T>(items: *mut [T]) -> *mut [T] { items }
+runtime/sharing/block.rs	Send	unsafe impl<T: Send> Send for Block<T> {}
+runtime/sharing/block.rs	Sync	unsafe impl<T: Sync> Sync for Block<T> {}
+runtime/sharing/block.rs	clone	fn clone(&self) -> Self { Self::new(unsafe { self.0.as_ref() }.clone()) }
+runtime/sharing/block.rs	crate	unsafe impl<T: crate::Step> crate::Step for Block<T> {
+runtime/sharing/block.rs	drop	fn drop(&mut self) { unsafe { drop(Box::from_raw(self.0.as_ptr())) } }
+runtime/sharing/block.rs	handle_moves_preserve_the_payload_address	unsafe { *at += 1 };
+runtime/sharing/block.rs	into_inner	unsafe { *Box::from_raw(owner.0.as_ptr()) }
+runtime/sharing/block.rs	payload	pub fn payload(&self) -> *const T { self.0.as_ptr() }
+runtime/sharing/block.rs	payload_mut	pub fn payload_mut(&mut self) -> *mut T { self.0.as_ptr() }
+runtime/sharing/block.rs	step	let payload = unsafe { (*at).0.as_ptr() };
+runtime/sharing/block.rs	step	unsafe fn step(at: *mut Self, steps: &mut crate::Steps) -> Result<(), crate::Failure> {
+runtime/sharing/block.rs	step	unsafe {
+runtime/sharing/mutex.rs	crate	unsafe impl<T: crate::Step> crate::Step for Mutex<T> {
+runtime/sharing/mutex.rs	step	let lock = unsafe { at.read() };
+runtime/sharing/mutex.rs	step	unsafe fn step(at: *mut Self, steps: &mut crate::Steps) -> Result<(), Failure> {
+runtime/sharing/mutex.rs	step	unsafe {
+runtime/sharing/releases.rs	exactly_one_release_path	let value = unsafe { Owned::new(log.clone(), finish).transfer() };
+runtime/sharing/releases.rs	get_mut	pub unsafe fn get_mut(&mut self) -> &mut T { self.value.as_mut().unwrap() }
+runtime/sharing/releases.rs	transfer	pub unsafe fn transfer(mut self) -> T { self.value.take().unwrap() }
+runtime/sharing/shared.rs	crate	unsafe impl<T: crate::Step + 'static, C: Count> crate::Step for Shared<T, C> {
+runtime/sharing/shared.rs	step	unsafe fn step(at: *mut Self, steps: &mut crate::Steps) -> Result<(), Failure> {
+runtime/sharing/shared.rs	step	unsafe {
+runtime/sharing/steps.rs	Link	counter: *mut usize,
+runtime/sharing/steps.rs	Node	struct Node(Option<Box<dyn View>>, *mut usize);
+runtime/sharing/steps.rs	Step	pub unsafe trait Step: Sized {
+runtime/sharing/steps.rs	Step	unsafe impl Step for Box<dyn View> {
+runtime/sharing/steps.rs	Step	unsafe impl Step for Link {
+runtime/sharing/steps.rs	Step	unsafe impl Step for Node {
+runtime/sharing/steps.rs	Step	unsafe impl<T: Step, const N: usize> Step for [T; N] {
+runtime/sharing/steps.rs	Step	unsafe impl<T: Step> Step for Option<T> {
+runtime/sharing/steps.rs	Step	unsafe impl<T: Step> Step for Vec<T> {
+runtime/sharing/steps.rs	Step	unsafe impl<T> Step for crate::Empty<T> {
+runtime/sharing/steps.rs	Work	at: *mut (),
+runtime/sharing/steps.rs	Work	run: unsafe fn(*mut (), usize, &mut Steps) -> Result<(), Failure>,
+runtime/sharing/steps.rs	attempt	pub unsafe fn attempt<T: TryRelease>(&mut self, at: *mut T) {
+runtime/sharing/steps.rs	attempt	unsafe fn attempt<T: TryRelease>(at: *mut (), _: usize, _: &mut Steps) -> Result<(), Failure> {
+runtime/sharing/steps.rs	attempt	unsafe { at.cast::<T>().read() }.try_release()
+runtime/sharing/steps.rs	boxed	unsafe { self.visit(at) }
+runtime/sharing/steps.rs	deep_chain_in_a_list	next = Some(Block::new(Link { counter: &raw mut visited, next }));
+runtime/sharing/steps.rs	dynamic_dispatch_keeps_the_original_allocation_until_children_end	chain = Some(Box::new(Node(chain, &raw mut count)));
+runtime/sharing/steps.rs	elements	unsafe fn elements<T: Step>(at: *mut (), next: usize, steps: &mut Steps) -> Result<(), Failure> {
+runtime/sharing/steps.rs	elements	unsafe { steps.visit(last) };
+runtime/sharing/steps.rs	free_box	unsafe fn free_box<T>(at: *mut (), _: usize, _: &mut Steps) -> Result<(), Failure> {
+runtime/sharing/steps.rs	free_box	unsafe { drop(Box::from_raw(at.cast::<std::mem::MaybeUninit<T>>())) };
+runtime/sharing/steps.rs	native	pub unsafe fn native<T>(&mut self, at: *mut T) {
+runtime/sharing/steps.rs	native	unsafe fn native<T>(at: *mut (), _: usize, _: &mut Steps) -> Result<(), Failure> {
+runtime/sharing/steps.rs	native	unsafe { at.cast::<T>().drop_in_place() };
+runtime/sharing/steps.rs	release	pub unsafe fn release<T: Release>(&mut self, at: *mut T) {
+runtime/sharing/steps.rs	release	unsafe fn release<T: Release>(at: *mut (), _: usize, _: &mut Steps) -> Result<(), Failure> {
+runtime/sharing/steps.rs	release	unsafe { at.cast::<T>().read() }.release();
+runtime/sharing/steps.rs	release_steps	let mut pending = unsafe { T::step(&raw mut *value, &mut steps) };
+runtime/sharing/steps.rs	release_steps	let result = unsafe { (work.run)(work.at, work.next, &mut steps) };
+runtime/sharing/steps.rs	step	if let Some(item) = unsafe { &mut *at } {
+runtime/sharing/steps.rs	step	let items = unsafe { &mut *at };
+runtime/sharing/steps.rs	step	steps.visit(&raw mut (*at).0);
+runtime/sharing/steps.rs	step	steps.visit(&raw mut (*at).next);
+runtime/sharing/steps.rs	step	unsafe fn step(_: *mut Self, _: &mut Steps) -> Result<(), Failure> { Ok(()) }
+runtime/sharing/steps.rs	step	unsafe fn step(at: *mut Self, steps: &mut Steps) -> Result<(), Failure> {
+runtime/sharing/steps.rs	step	unsafe fn step(at: *mut Self, steps: &mut Steps) -> Result<(), Failure> {
+runtime/sharing/steps.rs	step	unsafe fn step(at: *mut Self, steps: &mut Steps) -> Result<(), Failure> {
+runtime/sharing/steps.rs	step	unsafe fn step(at: *mut Self, steps: &mut Steps) -> Result<(), Failure> {
+runtime/sharing/steps.rs	step	unsafe fn step(at: *mut Self, steps: &mut Steps) -> Result<(), Failure> {
+runtime/sharing/steps.rs	step	unsafe fn step(at: *mut Self, steps: &mut Steps) -> Result<(), Failure> {
+runtime/sharing/steps.rs	step	unsafe fn step(at: *mut Self, steps: &mut Steps) -> Result<(), Failure>;
+runtime/sharing/steps.rs	step	unsafe {
+runtime/sharing/steps.rs	step	unsafe {
+runtime/sharing/steps.rs	step	unsafe {
+runtime/sharing/steps.rs	step	unsafe { at.read() }.end(steps)
+runtime/sharing/steps.rs	step	unsafe { elements::<T>(at.cast(), N, steps) }
+runtime/sharing/steps.rs	step	unsafe { items.set_len(0) };
+runtime/sharing/steps.rs	step	unsafe { steps.visit(item) };
+runtime/sharing/steps.rs	visit	pub unsafe fn visit<T: Step>(&mut self, at: *mut T) {
+runtime/sharing/steps.rs	visit	unsafe fn visit<T: Step>(at: *mut (), _: usize, steps: &mut Steps) -> Result<(), Failure> {
+runtime/sharing/steps.rs	visit	unsafe { T::step(at.cast(), steps) }
+runtime/storage/function.rs	Action	type Action = Function<unsafe fn(*mut ())>;
+runtime/storage/function.rs	Captures	struct Captures(*mut i32);
+runtime/storage/function.rs	Chain	visited: *mut usize,
+runtime/storage/function.rs	Code	pub release: unsafe fn(*mut (), Option<&mut Steps>) -> Result<(), Failure>,
+runtime/storage/function.rs	Function	environment: *mut (),
+runtime/storage/function.rs	Step	unsafe impl Step for Chain {
+runtime/storage/function.rs	Step	unsafe impl<F> Step for Function<F> {
+runtime/storage/function.rs	Unary	type Unary = Function<unsafe fn(*mut (), i32) -> Result<i32, crate::Failure>>;
+runtime/storage/function.rs	add	fn add(at: *mut Captures, n: i32) -> i32 {
+runtime/storage/function.rs	add	unsafe { *(*at).0 += n; *(*at).0 }
+runtime/storage/function.rs	declared_entry_and_arrow_share_one_signature	let f = unsafe { Unary::plain(&Code { call: |_, x| Ok(next(x)), release: nothing }) };
+runtime/storage/function.rs	declared_entry_and_arrow_share_one_signature	let g = unsafe { Unary::plain(&Code { call: |_, x| Ok(-x), release: nothing }) };
+runtime/storage/function.rs	declared_entry_and_arrow_share_one_signature	let result = unsafe { (function.call())(function.environment(), 3) };
+runtime/storage/function.rs	end	let value = unsafe { at.cast::<T>().read() };
+runtime/storage/function.rs	end	pub unsafe fn end<T: TryRelease>(at: *mut (), _: Option<&mut Steps>) -> Result<(), Failure> {
+runtime/storage/function.rs	end_steps	pub unsafe fn end_steps<T: Step + TryRelease>(at: *mut (), steps: Option<&mut Steps>) -> Result<(), Failure> {
+runtime/storage/function.rs	end_steps	unsafe { end::<T>(at, None) }
+runtime/storage/function.rs	end_steps	unsafe { walk.visit(at.cast::<T>()) };
+runtime/storage/function.rs	environment	pub fn environment(&self) -> *mut () { self.environment }
+runtime/storage/function.rs	frame_and_box_share_one_walk	let head = unsafe {
+runtime/storage/function.rs	frame_and_box_share_one_walk	let value = Chain { next, visited: &raw mut count };
+runtime/storage/function.rs	frame_and_box_share_one_walk	let value = Chain { next, visited: &raw mut count };
+runtime/storage/function.rs	frame_and_box_share_one_walk	next = Some(unsafe {
+runtime/storage/function.rs	free	let value = unsafe { Box::from_raw(at.cast::<T>()) };
+runtime/storage/function.rs	free	pub unsafe fn free<T: TryRelease>(at: *mut (), _: Option<&mut Steps>) -> Result<(), Failure> {
+runtime/storage/function.rs	free_steps	pub unsafe fn free_steps<T: Step + TryRelease + 'static>(at: *mut (), steps: Option<&mut Steps>) -> Result<(), Failure> {
+runtime/storage/function.rs	free_steps	unsafe { free::<T>(at, None) }
+runtime/storage/function.rs	free_steps	walk.boxed(unsafe { Box::from_raw(at.cast::<T>()) });
+runtime/storage/function.rs	local	pub unsafe fn local<T>(at: *mut T, value: T, code: &'static Code<F>) -> Self {
+runtime/storage/function.rs	local	unsafe { at.write(value); }
+runtime/storage/function.rs	nothing	pub fn nothing(_: *mut (), _: Option<&mut Steps>) -> Result<(), Failure> { Ok(()) }
+runtime/storage/function.rs	owned	pub unsafe fn owned<T>(value: T, code: &'static Code<F>) -> Self {
+runtime/storage/function.rs	owned_callback_releases_when_the_native_closure_is_dropped	let callback = move |x| unsafe {
+runtime/storage/function.rs	owned_callback_releases_when_the_native_closure_is_dropped	let function = unsafe {
+runtime/storage/function.rs	plain	pub const unsafe fn plain(code: &'static Code<F>) -> Self {
+runtime/storage/function.rs	release_a_borrowed_capture_in_either_storage	let f = Unary::local(space.at(), Captures(&raw mut sum), &Code {
+runtime/storage/function.rs	release_a_borrowed_capture_in_either_storage	let g = Unary::owned(Captures(&raw mut sum), &Code {
+runtime/storage/function.rs	release_a_borrowed_capture_in_either_storage	unsafe {
+runtime/storage/function.rs	step	let value = unsafe { at.read() };
+runtime/storage/function.rs	step	steps.visit(&raw mut (*at).next);
+runtime/storage/function.rs	step	unsafe fn step(at: *mut Self, steps: &mut Steps) -> Result<(), Failure> {
+runtime/storage/function.rs	step	unsafe fn step(at: *mut Self, steps: &mut Steps) -> Result<(), Failure> {
+runtime/storage/function.rs	step	unsafe {
+runtime/storage/function.rs	step	unsafe { (value.code.release)(value.environment, Some(steps)) }
+runtime/storage/function.rs	try_release	fn try_release(self) -> Result<(), Failure> { unsafe { (self.code.release)(self.environment, None) } }
+runtime/storage/function.rs	try_release	fn try_release(self) -> Result<(), Failure> { unsafe { *self.0 += 1; } Ok(()) }
+runtime/storage/place.rs	Pair	let base = &raw mut value;
+runtime/storage/place.rs	Pair	let left = &raw const (*block.payload()).0;
+runtime/storage/place.rs	Pair	let right = &raw mut (*block.payload().cast_mut()).1;
+runtime/storage/place.rs	Pair	unsafe {
+runtime/storage/place.rs	Pair	unsafe {
+runtime/storage/place.rs	addresses_do_not_require_an_element_borrow	let base: *mut [i32] = &raw mut values;
+runtime/storage/place.rs	at	pub fn at<T>(slice: *const [T], index: u32) -> *const T {
+runtime/storage/place.rs	at_mut	pub fn at_mut<T>(slice: *mut [T], index: u32) -> *mut T {
+runtime/storage/place.rs	exchange	pub unsafe fn exchange<T>(place: *mut T, value: T) -> T { unsafe { place.replace(value) } }
+runtime/storage/place.rs	fill	pub unsafe fn fill<T>(place: *mut T, value: T) { unsafe { place.write(value) } }
+runtime/storage/place.rs	inside	pub unsafe fn inside<T>(slot: *const Option<T>) -> *const T {
+runtime/storage/place.rs	inside	unsafe { &*slot }.as_ref().expect("verified present arm")
+runtime/storage/place.rs	project	pub fn project<T, U>(base: *const T, part: &U) -> *const U {
+runtime/storage/place.rs	take	pub unsafe fn take<T>(place: *const T) -> T { unsafe { place.read() } }
+runtime/storage/space.rs	Part	address: *mut (),
+runtime/storage/space.rs	Part	destroy: unsafe fn(*mut ()),
+runtime/storage/space.rs	Send	unsafe impl<T> Send for Fixed<T> {}
+runtime/storage/space.rs	Sync	unsafe impl<T> Sync for Fixed<T> {}
+runtime/storage/space.rs	abandon_replace_and_transfer	drop(unsafe { space.take() });
+runtime/storage/space.rs	abandon_replace_and_transfer	unsafe {
+runtime/storage/space.rs	abandon_replace_and_transfer	unsafe { fields.write(1, at, shared.clone()); }
+runtime/storage/space.rs	at	pub fn at(&mut self) -> *mut T { self.0.as_mut_ptr() }
+runtime/storage/space.rs	bind	pub unsafe fn bind(value: T) -> Self {
+runtime/storage/space.rs	destroy	unsafe fn destroy<T>(at: *mut ()) { unsafe { at.cast::<T>().drop_in_place() } }
+runtime/storage/space.rs	destroy	unsafe { at.write(value); }
+runtime/storage/space.rs	drop	fn drop(&mut self) { unsafe { (self.destroy)(self.address) } }
+runtime/storage/space.rs	get	LazyLock::new(|| unsafe { Fixed::new(vec![crate::Text::literal("text")]) });
+runtime/storage/space.rs	new	pub const unsafe fn new(value: T) -> Self { Self(value) }
+runtime/storage/space.rs	project	pub unsafe fn project(&self) -> &T { &self.value }
+runtime/storage/space.rs	project_mut	pub unsafe fn project_mut(&mut self) -> &mut T { &mut self.value }
+runtime/storage/space.rs	take	pub unsafe fn take(&mut self) -> T { unsafe { self.0.assume_init_read() } }
+runtime/storage/space.rs	transfer	pub unsafe fn transfer(self) -> T { self.value }
+runtime/storage/space.rs	write	pub unsafe fn write<T>(&mut self, index: usize, at: *mut T, value: T) {
+src/emit/adapters/conversion.ts	outgoing	if (form === "borrow" && type.name === "*const") return tree.expressions.add(new Adapt(value, form));
+src/emit/adapters/conversion.ts	outgoing	if (form === "mut" && type.name === "*mut") return tree.expressions.add(new Adapt(value, form));
+src/emit/routine.ts	environmentInput	inputs.append(tree.parameters.add(new Parameter(id, new Type("*mut", record, null, null))));
+src/emit/types/typing.ts	contentType	return new Type(input ? "&" : "*const", inner, null, null);
+src/emit/types/typing.ts	contentType	return new Type(mode.mutable() ? "*mut" : "*const", row, null, null);
+src/printer/code.ts	adapt	if (name === "optional-copy") out.text(".map(|item| unsafe { core::clone::Clone::clone(item.as_ref()) })");
+src/printer/code.ts	common	else if (field.boxed) out.text(row.write ? " => &raw mut (*payload.payload().cast_mut())." : " => &raw const (*payload.payload()).");
+src/printer/code.ts	common	if (lent) out.text(" => &raw const (*payload.as_ptr()).");
+src/printer/code.ts	functionValue	out.text("unsafe { ");
+src/printer/code.ts	indirect	out.text("; unsafe { (function.call())(function.environment()");
+src/printer/code.ts	indirect	out.text(raw ? "{ let function = unsafe { &" : "{ let function = &");
+src/printer/code.ts	invocation	if (contract) out.text("unsafe { ");
+src/printer/code.ts	openProjection	out.text(write ? "(*{ let base = &raw mut " : "(*{ let base = &raw const ");
+src/printer/code.ts	place	else out.text(row.mutable ? "&raw mut " : "&raw const ");
+src/printer/code.ts	plain	out.text("(unsafe { ");
+src/printer/code.ts	printExpression	if (guard) out.text("(unsafe { ");
+src/printer/code.ts	remap	else if (action === "block") out.text("unsafe { core::ptr::NonNull::new_unchecked(payload.payload().cast_mut()) }");
+src/printer/code.ts	remap	else if (action === "read") out.text("unsafe { payload.as_ref() }.clone()");
+src/printer/code.ts	remap	else if (action === "rebox") out.text("tsonic_runtime::Block::new(unsafe { payload.as_ref() }.clone())");
+src/printer/code.ts	remap	out.text("::Object(&raw const **payload)");
+src/printer/frame.ts	pinned	if (manual) out.text("unsafe { ");
+src/printer/frame.ts	pinned	out.text("unsafe { tsonic_runtime::sequence::local::<_, _, ");
+src/printer/module.ts	exportResult	else if (gate.mode === "loan") out.text(row.changes ? "unsafe { &mut *result }" : "unsafe { &*result }");
+src/printer/module.ts	exportResult	if (gate.mode === "bound") out.text("unsafe { tsonic_runtime::Borrowed::bind(");
+src/printer/module.ts	exportResult	if (gate.mode === "optional") out.text("result.map(|pointer| unsafe { pointer.as_ref() })");
+src/printer/module.ts	exported	if (gate.contract) out.text("unsafe { ");
+src/printer/module.ts	invokeEntry	if (bound || ownedValue) out.text("unsafe { ");
+src/printer/module.ts	invokeEntry	out.text("unsafe { a");
+src/printer/module.ts	producer	out.text("unsafe { tsonic_runtime::sequence::");
+src/printer/module.ts	producer	out.text(row.effects.contract ? "pub(crate) async unsafe fn produce_" : "pub(crate) async fn produce_");
+src/printer/module.ts	routine	out.text(row.effects.contract ? "unsafe fn " : "fn ");
+src/printer/module.ts	storage	if (row.fixed) out.text("unsafe { tsonic_runtime::Fixed::new(");
+src/printer/names.ts	binding	if (tree.bindings.at(id).manual) return concat("(&raw mut ", concat(field, ")"));
+src/printer/parts.ts	initialize	out.text("unsafe { (&raw mut ");
+src/printer/parts.ts	install	out.text(", &raw mut ");
+src/printer/parts.ts	install	out.text("unsafe { fields");
+src/printer/parts.ts	store	if (raw) out.text("unsafe { ");
+src/printer/statement.ts	delivery	if (manual) out.text("unsafe { ");
+src/printer/statement.ts	guarded	if (manual) out.text("unsafe { ");
+src/printer/statement.ts	request	if (held) out.text("unsafe { ");
+src/printer/statement.ts	statement	if (manual) out.text("unsafe { ");
+src/printer/statement.ts	statement	out.text("(&raw mut (*at).field");
+src/printer/statement.ts	statement	out.text("unsafe { steps.");
+src/printer/statement.ts	visit	if (manual) out.text("unsafe { ");
+src/printer/step.ts	enumStep	out.text("(item) => unsafe { steps.");
+src/printer/step.ts	enumStep	out.text("match unsafe { &*at } {");
+src/printer/step.ts	header	out.text(" { unsafe fn step(at: *mut Self, steps: &mut tsonic_runtime::Steps) -> Result<(), tsonic_runtime::Failure> {");
+src/printer/step.ts	header	out.text("unsafe impl tsonic_runtime::Step for ");
+src/printer/struct.ts	method	if (call.contract) out.text("unsafe { ");
+src/printer/struct.ts	method	out.text("(unsafe { &*p }");
+src/printer/struct.ts	method	out.text(dispatch ? "pub(crate) unsafe fn call_" : "fn call_");
+src/printer/struct.ts	sliceView	out.text("), Slice(*const ");
+src/printer/struct.ts	sliceView	out.text("_Read { Object(*const dyn ");
+src/printer/struct.ts	trait	if (row.trusted) out.text(type === null ? "pub unsafe trait " : "unsafe impl ");
+src/printer/struct.ts	trait	out.text("unsafe { at.read() }.end(steps)");
+src/printer/types.ts	arrowType	out.text(" = tsonic_runtime::function::Function<unsafe fn(*mut ()");
+src/printer/types.ts	printType	const generic = type.name !== "&'a" && type.name !== "&'a mut" && type.name !== "&" && type.name !== "&mut" && type.name !== "*const" && type.name !== "*mut";
+test/command/command.test.mjs	render	#[doc(hidden)] #[unsafe(export_name="occupied")] fn private() {}
+test/command/command.test.mjs	render	#[unsafe(no_mangle)] pub extern "C" fn exposed() {}
+test/command/manifest.test.mjs	inspectionProject	const source = "/// # Safety\n/// Call on the main thread.\npub unsafe fn restricted() {}";
+test/libraries/libraries.test.mjs	checked	pub unsafe fn checked(_x: i32) {}
+test/libraries/libraries.test.mjs	missing	pub unsafe fn missing() {}
+test/libraries/libraries.test.mjs	wrong	pub fn wrong(_x: *const i32) {}
+test/output/generators.test.mjs	main	let mut stream = unsafe { library::values(1000).transfer() };
+test/output/generators.test.mjs	main	let mut xs = unsafe { library::outer(4)?.transfer() };
+test/output/storage.test.mjs	run	checkClient(project, `let task = unsafe { library::run()?.transfer() };
+test/output/waits.test.mjs	main	let task = ${arrow ? "unsafe { parent.transfer() }" : "parent"};
+test/output/waits.test.mjs	main	let task = unsafe { library::later()?.transfer() };
+test/output/waits.test.mjs	main	let task = unsafe { library::run()?.transfer() };
+test/support/boundary/native.rs	Action	type Action = Function<unsafe fn(*mut ()) -> Result<(), Failure>>;
+test/support/boundary/native.rs	Consumer	type Consumer = Function<unsafe fn(*mut (), i32, Action) -> Result<(), Failure>>;
+test/support/boundary/native.rs	Forward	type Forward = Function<unsafe fn(*mut (), Action) -> Result<(), Failure>>;
+test/support/boundary/native.rs	Later	type Later = Function<unsafe fn(*mut ()) -> Result<Text, Failure>>;
+test/support/boundary/native.rs	Nested	type Nested = Function<unsafe fn(*mut (), *const Action) -> Result<Forward, Failure>>;
+test/support/boundary/native.rs	consume	fn consume(_: *mut (), action: Action) -> Result<(), Failure> {
+test/support/boundary/native.rs	consumer	unsafe { Function::plain(&Code { call: recorded, release: nothing }) }
+test/support/boundary/native.rs	delayed	run(unsafe { &*at.cast::<Action>() })?;
+test/support/boundary/native.rs	delayed	unsafe fn delayed(at: *mut ()) -> Result<Text, Failure> {
+test/support/boundary/native.rs	first_call	run(unsafe { &*action })?;
+test/support/boundary/native.rs	first_call	unsafe fn first_call(_: *mut (), action: *const Action) -> Result<Forward, Failure> {
+test/support/boundary/native.rs	forward	unsafe { Function::plain(&Code { call: consume, release: nothing }) }
+test/support/boundary/native.rs	later_call	unsafe { Function::owned(action, &Code { call: delayed, release: free::<Action> }) }
+test/support/boundary/native.rs	nested	unsafe { Function::plain(&Code { call: first_call, release: nothing }) }
+test/support/boundary/native.rs	recorded	fn recorded(at: *mut (), n: i32, action: Action) -> Result<(), Failure> {
+test/support/boundary/native.rs	run	unsafe { (action.call())(action.environment()) }
+test/support/emission.mjs	input	return "unsafe { tsonic_runtime::Borrowed::bind(" + inner + ") }";
+test/support/emission.mjs	invocation	const handle = entry.task ? "unsafe { " + task + ".transfer() }" : task;

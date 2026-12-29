@@ -1,0 +1,410 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { emit } from "./source.mjs";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import * as api from "@tsonic/rust";
+import { sourceProject } from "../support/adapter.mjs";
+import { runClient, runtime, application, build, execute } from "../support/build.mjs";
+
+const keywords = [
+    "as async await break const continue crate dyn else enum extern false fn for if impl in let loop match",
+    "mod move mut pub ref return self Self static struct super trait true type unsafe use where while",
+    "abstract become box do final gen macro override priv try typeof unsized virtual yield",
+].join(" ").split(" ");
+const unusual = ["_", "$x", "ts0_36_120_"];
+const words = [...keywords, ...unusual];
+const restricted = new Set("await break const continue else enum false for if in let return static super true while do try typeof yield".split(" "));
+
+function external(name) {
+    if (["crate", "Self", "self", "super", ...unusual].includes(name)) {
+        return "ts0_" + [...name].map(c => c.codePointAt(0) + "_").join("");
+    }
+    return "r#" + name;
+}
+
+test("Rust reserved words remain distinct as exports and as fields of one type", () => {
+    const fields = words.map(k => k + ": int32").join("; ");
+    // The constructor follows RecordLayout (part 2 §3). Exercise a different source order.
+    const values = words.toSorted().map(k => words.indexOf(k) + 1);
+    const aliases = words.map((k, i) => `function f${i}(x: Keys): int32 { return x.${k}; } export { f${i} as ${k} };`);
+    const { project, diagnostic } = emit("export type Keys = {" + fields + "};\n" + aliases.join("\n"));
+    assert.equal(diagnostic, null);
+    const calls = words.map((k, i) => `
+        assert_eq!(library::${external(k)}(&keys), ${i + 1});
+        assert_eq!(*keys.get_${external(k).replace(/^r#/, "")}(), ${i + 1});`);
+    runClient(project, `fn main() {
+        let keys = library::types::Keys::new(${values.join(", ")});
+        ${calls.join("\n")}
+    }`);
+});
+
+test("every legal binding survives in a parameter and local, illegal ones stop before emission", () => {
+    const functions = [], calls = [];
+    for (const [i, name] of words.entries()) {
+        const parameter = `export function arg${i}(${name}: int32): int32 { return ${name}; }`;
+        const local = `export function val${i}(x: int32): int32 { const ${name} = x; return ${name}; }`;
+        if (restricted.has(name)) {
+            assert.throws(() => emit(parameter), /SYN05/);
+            assert.throws(() => emit(local), /SYN05/);
+        } else {
+            functions.push(parameter, local);
+            calls.push(`assert_eq!(library::arg${i}(library::val${i}(${i})), ${i});`);
+        }
+    }
+    const { project, diagnostic } = emit(functions.join("\n"));
+    assert.equal(diagnostic, null);
+    runClient(project, `fn main() { ${calls.join("\n")} }`);
+});
+
+test("classes named like Rust prelude types coexist with generated uses of those types", () => {
+    const types = ["Vec", "Option", "String", "Result"];
+    const functions = types.map(t => `
+export class ${t} { n: int32; constructor(n: int32) { this.n = n; } }
+export function make${t}(x: int32[]): ${t} { return new ${t}(x[0]); }
+export function read${t}(x: ${t}): int32 | null { return x.n; }`);
+    const { project, diagnostic } = emit(functions.join("\n"));
+    assert.equal(diagnostic, null);
+    const calls = types.map(t => `
+        let item: library::types::${t} = library::make${t}(&vec![7]).unwrap();
+        assert_eq!(library::read${t}(&item), Some(7));`);
+    runClient(project, `fn main() { ${calls.join("\n")} }`);
+});
+
+const arithmetic = {
+    "+": (a, b) => a + b, "-": (a, b) => a - b, "*": (a, b) => a * b,
+    "/": (a, b) => a / b, "%": (a, b) => a % b, "**": (a, b) => a ** b,
+};
+const whole = {
+    ...arithmetic, "&": (a, b) => a & b, "|": (a, b) => a | b, "^": (a, b) => a ^ b,
+    "<<": (a, b) => a << b, ">>": (a, b) => a >> b, ">>>": (a, b) => a >> b,
+};
+const compare = {
+    "<": (a, b) => a < b, "<=": (a, b) => a <= b, ">": (a, b) => a > b,
+    ">=": (a, b) => a >= b, "===": (a, b) => a === b, "!==": (a, b) => a !== b,
+};
+
+function pairs(type, operations) {
+    const integral = type === "uint32";
+    const rows = [];
+    const domain = n => integral && typeof n === "bigint" ? BigInt.asUintN(32, n) : n;
+    for (const [inside, inner] of Object.entries(operations)) {
+        for (const [outside, outer] of Object.entries({ ...operations, ...compare })) {
+            // The nested shift counts stay below 32. Neither divisor is zero.
+            const args = integral ? [9n, inside === "&" ? 7n : 5n, 2n] : [4, 3, 2];
+            const [a, b, c] = args;
+            rows.push({ args, body: `(a ${inside} b) ${outside} c`, value: domain(outer(domain(inner(a, b)), c)) });
+            rows.push({ args, body: `a ${outside} (b ${inside} c)`, value: domain(outer(a, domain(inner(b, c)))) });
+        }
+    }
+    return rows;
+}
+
+function operators(type, rows) {
+    const declarations = rows.map(({ body, value }, i) => {
+        const result = typeof value === "boolean" ? "boolean" : type;
+        return `export function f${i}(a:${type}, b:${type}, c:${type}): ${result} { return ${body}; }`;
+    });
+    const { project, diagnostic } = emit(declarations.join("\n"));
+    assert.equal(diagnostic, null);
+    const calls = rows.map(({ body, value, args }, i) => {
+        const suffix = type === "float64" ? "f64" : "u32";
+        const inputs = args.map(n => n + suffix).join(", ");
+        const actual = `library::f${i}(${inputs})` + (project.manifest.exports[i].fails ? ".unwrap()" : "");
+        if (type === "float64" && typeof value === "number") {
+            return `assert!((${actual} - (${value}f64)).abs() <= 1e-10, "${body}");`;
+        }
+        return `assert_eq!(${actual}, ${value}, "${body}");`;
+    });
+    runClient(project, `fn main() { ${calls.join("\n")} }`);
+}
+
+test("both nestings of integer arithmetic, bitwise operations, shifts and comparisons", () => {
+    operators("uint32", pairs("uint32", whole));
+});
+test("both nestings of floating operations and comparisons", () => {
+    operators("float64", pairs("float64", arithmetic));
+});
+
+test("nested checked integer methods keep both operands and each group", () => {
+    const rows = [];
+    const checked = ["+", "-", "*", "**"];
+    for (const left of checked) {
+        for (const right of checked) {
+            const l = whole[left], r = whole[right], args = [5n, 2n, 1n];
+            rows.push({ args, body: `checked((a ${left} b) ${right} c)`, value: r(l(...args), args[2]) });
+            rows.push({ args, body: `checked(a ${left} (b ${right} c))`, value: l(args[0], r(args[1], args[2])) });
+        }
+    }
+    operators("uint32", rows);
+});
+
+test("literal bits survive negative zero, a decimal tie and a large integer", () => {
+    const { project, diagnostic } = emit(`
+export function negative(): float64 { return -0.0; }
+export function tie(): float64 { return 1000000000000000.25; }
+export function large(): uint64 { return 18446744073709551615; }`);
+    assert.equal(diagnostic, null);
+    runClient(project, `fn main() {
+        assert_eq!(library::negative().to_bits(), 1u64 << 63);
+        assert_eq!(library::tie().to_bits(), 1000000000000000.25_f64.to_bits());
+        assert_eq!(library::large(), u64::MAX);
+    }`);
+});
+
+test("comparisons compose on either side of a boolean operator", () => {
+    const functions = [], calls = [];
+    const combine = { "===": compare["==="], "!==": compare["!=="], "&&": (a, b) => a && b, "||": (a, b) => a || b };
+    for (const [relation, evaluate] of Object.entries(compare)) {
+        for (const [op, apply] of Object.entries(combine)) {
+            for (const left of [true, false]) {
+                const name = "compare" + functions.length;
+                const body = left ? `(a ${relation} b) ${op} c` : `c ${op} (a ${relation} b)`;
+                functions.push(`export function ${name}(a:int32, b:int32, c:boolean):boolean {return ${body};}`);
+                for (const [a, b] of [[1, 2], [1, 1], [2, 1]]) {
+                    for (const c of [true, false]) {
+                        const result = left ? apply(evaluate(a, b), c) : apply(c, evaluate(a, b));
+                        calls.push(`assert_eq!(library::${name}(${a}, ${b}, ${c}), ${result});`);
+                    }
+                }
+            }
+        }
+    }
+    const { project, diagnostic } = emit(functions.join("\n"));
+    assert.equal(diagnostic, null);
+    runClient(project, `fn main() { ${calls.join("\n")} }`);
+});
+
+test("a warning in a generated public library fails the client check", () => {
+    const { project, diagnostic } = emit("export function read(): int32 { return 1; }");
+    assert.equal(diagnostic, null);
+    const files = project.files.map(file => file.path === "lib.rs"
+        ? { ...file, text: file.text + "\nuse core::fmt::Write;\n" } : file);
+    assert.throws(() => runClient({ ...project, files }, "fn main() {}"), /unused import/);
+});
+
+test("the crate covers an uncommon public record getter even with ASCII type and function names", () => {
+    const { project, diagnostic } = emit(`
+export type Row = { 𐐀: int32 };
+export function read(row: Row): int32 { return row.𐐀; }`);
+    assert.equal(diagnostic, null);
+    const root = project.files.find(row => row.path === "lib.rs").text;
+    assert.match(root, /#!\[allow\(uncommon_codepoints\)\]/);
+    const types = project.files.find(row => row.path === "tsonic_types.rs").text;
+    assert.match(types, /pub fn get_𐐀\(/);
+    runClient(project, "fn main() { assert_eq!(library::read(&library::types::Row::new(42)), 42); }");
+    const hidden = emit(`
+export function read(n: int32): int32 { const row = { 𐐀: n }; return row.𐐀; }`).project;
+    assert.match(hidden.files.find(row => row.path === "lib.rs").text, /#!\[allow\(uncommon_codepoints\)\]/);
+    const ascii = emit("export function read(n: int32): int32 { const row = { x: n }; return row.x; }").project;
+    assert.doesNotMatch(ascii.files.find(row => row.path === "lib.rs").text, /uncommon_codepoints/);
+});
+
+test("name a part before the hundredth nested operation", () => {
+    const lengths = [99, 100, 112];
+    const { project, diagnostic } = emit(lengths.map(n =>
+        `export function deep${n}(x: int32): int32 { return x${" + 1".repeat(n)}; }`).join("\n"));
+    assert.equal(diagnostic, null);
+    const body = project.files.find(row => row.path.endsWith("/m0.rs")).text;
+    const additions = body.split("\n").map(line => line.match(/\.wrapping_add\(/g)?.length ?? 0);
+    assert.equal(Math.max(...additions), 99);
+    assert.equal(additions.reduce((a, b) => a + b), lengths.reduce((a, b) => a + b));
+    runClient(project, `fn main() {
+        ${lengths.map(n => `assert_eq!(library::deep${n}(3), ${n + 3});`).join("\n")}
+    }`);
+});
+
+test("only a changed constructor part is mutable and the method keeps its spelling", () => {
+    const { project, diagnostic } = emit(`
+class Pair {
+    first: int32;
+    second: int32;
+    constructor(n: int32) { this.first = n; this.second = 3; this.first += this.second; }
+    readValue(): int32 { return this.first; }
+}
+export function main(): void {
+    const p = new Pair(1);
+    if (p.readValue() !== 4) throw new Error("value");
+}`, true);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    const root = project.files.find(file => file.path === "main.rs").text;
+    assert.doesNotMatch(root, /#!\[allow\(/);
+    assert.match(body, /let mut part\d+: i32/);
+    assert.match(body, /let part\d+: i32/);
+    assert.match(body, /#\[allow\(non_snake_case\)\][^{}]*fn readValue\(/);
+    assert.doesNotMatch(body, /= \(_v\d+ != 4i32\);/);
+});
+
+test("the generated reader confines the remaining raw group allowances to statements", () => {
+    const reader = readFileSync(join(runtime, "pattern_reader.rs"), "utf8");
+    const groups = reader.match(/#\[allow\(unused_parens\)\]/g) ?? [];
+    assert.ok(groups.length <= 86, groups.length + " raw group allowances");
+    for (const line of reader.split("\n")) {
+        if (line.includes("#[allow(unused_parens)]")) assert.ok(line.includes("(unsafe {"), line);
+    }
+    assert.doesNotMatch(reader, /#!\[allow\(unused_parens\)\]/);
+});
+
+test("scalar calls and direct results use their granted expressions", () => {
+    const { diagnostic, project } = emit(`
+        function triple(n: int32): int32 { return n * 3; }
+        export function calc(n: int32): int32 { return triple(n) + triple(n + 1); }`);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.match(body, /return \(\w+\)\.wrapping_mul\(3i32\);/);
+    assert.match(body, /return .*\.wrapping_add\(/);
+    assert.equal(body.match(/crate::main::\w+\(/g)?.length, 2);
+});
+
+test("source inputs and locals keep spelling across a Rust keyword and a write", () => {
+    const { project, diagnostic } = emit(`
+        function bump(n: mut<int32>): void { n += 1; }
+        export function add(firstValue: int32): int32 {
+            let match = firstValue;
+            bump(match);
+            return match;
+        }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.match(code, /firstValue: i32/);
+    assert.match(code, /let mut r#match: i32;/);
+    assert.match(code, /r#match = firstValue;/);
+    assert.match(code, /::bump\(&mut r#match\)/);
+});
+
+test("the loop index leaves an input named at visible", () => {
+    const { project, diagnostic } = emit(`
+        export function total(at: int32, xs: int32[]): int32 {
+            let sum: int32 = 0;
+            for (const n of xs) sum += n + at;
+            return sum;
+        }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.match(code, /fn total\(at: i32,/);
+    assert.match(code, /let Some\(\(ts0_at, /);
+    assert.match(code, /\.wrapping_add\(at\)/);
+});
+
+test("a field named stride coexists with the identity byte and a Rust keyword", () => {
+    const { project, diagnostic } = emit(`
+        @reference class Row {
+            stride: int32;
+            match: int32;
+            constructor(n: int32) { this.stride = n; this.match = n + 1; }
+        }
+        export function run(n: int32): int32 {
+            const row = new Row(n);
+            return row.stride + row.match;
+        }`);
+    assert.equal(diagnostic, null);
+    const types = project.files.find(file => file.path === "tsonic_types.rs").text;
+    assert.match(types, /pub\(crate\) ts0_stride: \[/);
+    assert.match(types, /pub\(crate\) stride: i32/);
+    assert.match(types, /pub\(crate\) r#match: i32/);
+    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.match(body, /stride: part\d+, r#match: part\d+/);
+    assert.match(body, /\.r#match/);
+});
+
+test("closed classes share the type namespace with keywords and reserved suffixes", () => {
+    const { project, diagnostic } = emit(`
+        class Cell<T> {
+            x: T;
+            constructor(x: owned<T>) { this.x = move(x); }
+        }
+        class Cell_2 { constructor() {} value(): int32 { return 3; } }
+        class match { constructor() {} value(): int32 { return 9; } }
+        export function main(): void {
+            const n = new Cell<int32>(4);
+            const truth = new Cell<boolean>(true);
+            if (n.x !== 4 || !truth.x || new Cell_2().value() !== 3 ||
+                new match().value() !== 9) throw new Error("cell");
+        }`, true);
+    assert.equal(diagnostic, null);
+    const types = project.files.find(file => file.path === "tsonic_types.rs").text;
+    assert.match(types, /pub struct Cell \{/);
+    assert.match(types, /pub struct Cell_3 \{/);
+    assert.match(types, /pub struct Cell_2;/);
+    assert.match(types, /pub struct r#match;/);
+    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.match(body, /::Cell_2::new\(\)/);
+    assert.match(body, /::r#match::new\(\)/);
+});
+
+test("module basenames reserve authored suffixes, escape keywords and keep numeric filenames", () => {
+    const input = sourceProject(true);
+    const modules = {
+        "main.ts": `
+            import { a } from "./left/piece";
+            import { b } from "./right/piece";
+            import { c } from "./piece_2";
+            import { d } from "./match";
+            import { e } from "./std";
+            export function main(): void {
+                if (a() + b() + c() + d() + e() !== 15) throw new Error("order");
+            }`,
+        "left/piece.ts": "export function a(): int32 { return 1; }",
+        "right/piece.ts": "export function b(): int32 { return 2; }",
+        "piece_2.ts": "export function c(): int32 { return 3; }",
+        "match.ts": "export function d(): int32 { return 4; }",
+        "std.ts": "export function e(): int32 { return 5; }",
+    };
+    for (const [path, text] of Object.entries(modules)) api.addModule(input, "project", path, Buffer.from(text));
+    api.addRoot(input, "project", "main.ts");
+    const checked = api.checkSource(input);
+    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
+    const { project, diagnostic } = api.emitRust(checked.program, api.createOptions());
+    assert.equal(diagnostic, null);
+    const root = project.files.find(file => file.path === "main.rs").text;
+    const names = [...root.matchAll(/path = "tsonic_program\/m\d+\.rs"\] mod ([^;]+);/g)].map(row => row[1]);
+    assert.deepEqual(names.sort(), ["main", "piece", "piece_2", "piece_3", "r#match", "std_2"]);
+    const folder = application(project);
+    const result = execute(folder, build(folder, false), []);
+    assert.equal(result.status, 0, result.stderr);
+});
+
+test("an embedded module prefix precedes keyword escaping and must be a reserved identifier", () => {
+    const input = sourceProject(false);
+    api.addModule(input, "project", "match.ts", Buffer.from("export function read(): int32 { return 1; }"));
+    api.addRoot(input, "project", "match.ts");
+    const { program, diagnostics } = api.checkSource(input);
+    assert.ok(program, JSON.stringify(diagnostics));
+    const options = api.createOptions();
+    api.selectEntry(options, 0);
+    options.modulePrefix = "ts0_reader_";
+    const { project, diagnostic } = api.emitRust(program, options);
+    assert.equal(diagnostic, null);
+    const root = project.files.find(file => file.path === "lib.rs").text;
+    assert.match(root, /mod ts0_reader_match;/);
+    assert.match(root, /crate::ts0_reader_match::read/);
+    for (const prefix of ["user_", "ts0_a::b", "ts0_bad-"]) {
+        options.modulePrefix = prefix;
+        assert.equal(api.emitRust(program, options).diagnostic.code, "RUST_LINK");
+    }
+});
+
+test("temporary roles leave authored words and their suffixes visible in a traversal", () => {
+    const { project, diagnostic } = emit(`
+function read(n: int32): int32 { return n; }
+function* numbers(): Sequence<int32> { yield 1; yield 2; }
+function count(value: int32, value_2: int32): int32 {
+    let result = value;
+    for (const item of numbers()) result += item + value_2;
+    return read(result) + read(value);
+}
+export function main(): void {
+    if (count(2, 4) !== 15) throw new Error("roles");
+}`, true);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.match(body, /fn count\(value: i32, value_2: i32\)/);
+    assert.match(body, /let mut result: i32;/);
+    assert.match(body, /let mut _v\d+: Option<i32>;/);
+    assert.match(body, /value_\d+ = ts0_item;/);
+    assert.match(body, /fn read\(n: i32\) -> i32 \{\s*return n;/);
+    const folder = application(project);
+    const result = execute(folder, build(folder, false), []);
+    assert.equal(result.status, 0, result.stderr);
+});

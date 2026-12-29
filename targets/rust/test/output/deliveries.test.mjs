@@ -1,0 +1,280 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { application, build, execute } from "../support/build.mjs";
+import { emit } from "./source.mjs";
+
+function checked(source, executable = true) {
+    const { project, diagnostic } = emit(source, executable);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const types = project.files.find(file => file.path === "tsonic_types.rs").text;
+    return { types, project, code: project.files.map(file => file.text).join("\n") };
+}
+
+function run(project) {
+    const folder = application(project);
+    const result = execute(folder, build(folder, false), []);
+    assert.equal(result.status, 0, result.stderr);
+}
+
+test("private deliveries keep arrows and each method independent", () => {
+    const { project, types, code } = checked(`
+interface Source { read(): int32; fail(): int32; }
+class First implements Source {
+    read(): int32 { return 3; }
+    fail(): int32 { throw new Error("first"); }
+}
+class Second implements Source {
+    read(): int32 { return 4; }
+    fail(): int32 { return 5; }
+}
+function apply(f: () => int32): int32 { return f(); }
+function read(x: Source): int32 { return x.read(); }
+function fail(x: Source): int32 { return x.fail(); }
+function plain(): int32 { return 6; }
+export function main(): void {
+    const n = read(new First());
+    const capture = (): int32 => n;
+    if (apply(capture) !== 3 || apply(plain) !== 6 || read(new Second()) !== 4) throw new Error("plain");
+    if (fail(new Second()) !== 5) throw new Error("second");
+    try { fail(new First()); } catch (error) { return; }
+    throw new Error("missed failure");
+}`);
+    assert.match(types, /Plain\(fn\(\) -> i32\), Stored\(Box<dyn Fn\(\) -> i32>\)/);
+    assert.match(types, /fn call_0\(&self\) -> i32;/);
+    assert.match(types, /fn call_1\(&self\) -> Result<i32,/);
+    assert.doesNotMatch(code, /expect\("verified infallible call"\)/);
+    run(project);
+});
+
+for (const order of ["plain, fails", "fails, plain"]) {
+    test("mixed private deliveries in order " + order, () => {
+        const { types } = checked(`
+function plain(): int32 { return 6; }
+function fails(): int32 { throw new Error("failed"); }
+function both(x: () => int32, y: () => int32): void { x(); y(); }
+export function main(): void { both(` + order + `); }`);
+        assert.match(types, /pub type Function_\d+ = fn\(\) -> Result<i32,/);
+    });
+}
+
+test("boundary deliveries and task starts retain the failure convention", () => {
+    for (const entry of [
+        "export function take(f: () => int32): int32 { return f(); } export function run(): int32 { return take(one); }",
+        "export function give(): () => int32 { return one; }"
+    ]) {
+        const arrow = checked("function one(): int32 { return 1; } " + entry, false);
+        assert.match(arrow.types, /Function<unsafe fn\(\*mut \(\)\) -> Result<i32,/);
+    }
+    const boundary = checked(`
+export interface Source { read(): int32; }
+class First implements Source { read(): int32 { return 1; } }
+export function read(x: Source): int32 { return x.read(); }
+export function run(): int32 { return read(new First()); }`, false);
+    assert.match(boundary.types, /fn call_0\(&self\) -> Result<i32,/);
+    const task = checked(`
+async function start(): Task<int32> { return 3; }
+export function run(): Task<int32> {
+    const f: () => Task<int32> = start;
+    return f();
+}`, false);
+    assert.match(task.types, /Function<unsafe fn\(\*mut \(\)\) -> Result</);
+    assert.match(task.code, /call: \|_env\| tsonic_runtime::task::begin/);
+});
+
+test("a private call keeps a failure from release at the end of its scope", () => {
+    const { project, types, code } = checked(`
+function* numbers(fail: owned<boolean>): Sequence<int32> {
+    try { yield 2; yield 3; }
+    finally { if (fail) throw new Error("end"); }
+}
+function read(f: () => int32): int32 {
+    for (const n of numbers(true)) { if (n === 2) return f(); }
+    return 0;
+}
+export function main(): void {
+    try { read((): int32 => 4); } catch (error) { return; }
+    throw new Error("missed release");
+}`);
+    assert.doesNotMatch(code, /ControlFlow::Break\(\(0u32,/);
+    assert.match(code, /ControlFlow::Continue\(\(\)\)\s*\}\) \{/);
+    assert.match(types, /pub type Function_\d+ = fn\(\) -> i32;/);
+    run(project);
+});
+
+test("a plain private invocation stays plain through its ordinary callers", () => {
+    const { project, code } = checked(`
+function one(): int32 { return 1; }
+function apply(f: () => int32): int32 { return f(); }
+function outer(): int32 { return apply(one); }
+export function main(): void { if (outer() !== 1) throw new Error("outer"); }`);
+    assert.doesNotMatch(code, /-> Result<i32,/);
+    assert.doesNotMatch(code, /expect\("verified infallible call"\)/);
+    run(project);
+});
+
+test("a plain replacement callback adapts at the runtime call", () => {
+    const { project, code } = checked(`
+export function main(): void {
+    const text = "aa";
+    if (text.replaceAll(/a/, m => "b") !== "bb") throw new Error("pattern");
+}`);
+    assert.match(code, /\|found\| Ok\(/);
+    run(project);
+});
+
+test("plain calls leave no catch or finalizer arm for an impossible failure", () => {
+    const { project, code } = checked(`
+function one(): int32 { return 1; }
+function apply(f: () => int32): int32 {
+    try {
+        try { return f(); } finally { one(); }
+    } catch (error) { throw new Error("unreachable catch"); }
+}
+export function main(): void { if (apply(one) !== 1) throw new Error("outer"); }`);
+    assert.doesNotMatch(code, /'catch\d+|-> Result<i32,|mut _?pending\d+/);
+    run(project);
+});
+
+test("a stored read capture and a plain item use the same typed callable", () => {
+    const { project, code, types } = checked(`
+function apply(f: () => int32): int32 { return f(); }
+function one(): int32 { return 1; }
+export function main(): void {
+    const n = one();
+    const f = (): int32 => n;
+    if (apply(f) !== 1 || apply(one) !== 1) throw new Error("stored");
+}`);
+    assert.match(types, /pub fn new\(call: impl Fn\(\) -> i32 \+ 'static\)/);
+    assert.match(code, /::new\(\{ let environment = Captures_/);
+    assert.match(code, /function\.call\(\)/);
+    assert.doesNotMatch(code, /function::Code|\.environment\(\)|\*mut Captures|spacecapture/);
+    run(project);
+});
+
+test("an owned read capture uses a typed receiver after leaving its maker", () => {
+    const { project, code } = checked(`
+function make(n: owned<int32>): () => int32 { return move((): int32 => n); }
+function apply(f: owned<() => int32>): int32 { return f(); }
+export function main(): void { if (apply(make(5)) !== 5) throw new Error("moved read"); }`);
+    assert.match(code, /::new\(\{ let environment = Captures_/);
+    assert.match(code, /environment\d+: & Captures_/);
+    assert.doesNotMatch(code, /\.environment\(\)|&raw mut .*environment/);
+    run(project);
+});
+
+test("an exclusive supplier updates the same moved capture twice", () => {
+    const { project, code } = checked(`
+export function main(): void {
+    let n: int32 = 0;
+    let next = move((): int32 => { n += 1; return n; });
+    if (next() !== 1 || next() !== 2) throw new Error("counter");
+}`);
+    assert.match(code, /let next: /);
+    assert.match(code, /Space::<Captures_/);
+    assert.match(code, /function::end::<Captures_/);
+    assert.doesNotMatch(code, /environment\d+: & Captures_/);
+    run(project);
+});
+
+test("only the stored environment ends on each exit of a mixed callable scope", () => {
+    const { project } = checked(`
+function one(): int32 { return 1; }
+function make(n: owned<int32>): () => int32 { return move((): int32 => n); }
+function call(f: () => int32): int32 { return f(); }
+export function main(): void {
+    const a: () => int32 = one;
+    const b = (): int32 => 4;
+    const c = make(6);
+    if (call(a) !== 1 || call(b) !== 4 || call(c) !== 6) throw new Error("mixed");
+}`);
+    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    const ends = [...body.matchAll(/TryRelease::try_release\((\w+)\)/g)];
+    assert.equal(ends.length, 2);
+    assert.equal(ends[0][1], ends[1][1]);
+    assert.doesNotMatch(body, /expect\("infallible end"\)/);
+    run(project);
+});
+
+test("a replacement and an ordinary call use the stored callback convention", () => {
+    const { project, code } = checked(`
+export function main(): void {
+    const text = "aa";
+    const choose = true;
+    if (text.replaceAll(/a/, m => choose ? "b" : "c") !== "bb") throw new Error("callback");
+}`);
+    assert.match(code, /\|found\| Ok\(\{ let function = by; function\.call\(found\)/);
+    assert.doesNotMatch(code, /by\.environment\(\)/);
+    run(project);
+});
+
+test("a private function item and an empty arrow need no environment or owner end", () => {
+    const { project, types } = checked(`
+function one(): int32 { return 1; }
+class Holder {
+    f: () => int32;
+    constructor(f: owned<() => int32>) { this.f = move(f); }
+}
+function apply(f: owned<() => int32>): int32 { return f(); }
+export function main(): void {
+    const holder = new Holder(one);
+    if (holder.f() !== 1 || apply((): int32 => 4) !== 4) throw new Error("value");
+}`);
+    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.match(types, /pub type Function_\d+ = fn\(\) -> i32;/);
+    assert.doesNotMatch(types, /Stored\(|impl tsonic_runtime::(?:Try)?Release/);
+    assert.doesNotMatch(body, /\.call\(|::Plain|try_release\(|\.environment\(/);
+    assert.match(body, /function\(\)/);
+    run(project);
+});
+
+test("a plain item adapts to the selected fallible pointer once", () => {
+    const { project, types } = checked(`
+function one(): int32 { return 1; }
+function fail(): int32 { throw new Error("failed"); }
+function call(f: () => int32): int32 { return f(); }
+export function main(): void {
+    if (call(one) !== 1) throw new Error("plain");
+    try { call(fail); } catch (error) { return; }
+    throw new Error("lost");
+}`);
+    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.match(types, /pub type Function_\d+ = fn\(\) -> Result<i32,/);
+    assert.match(body, /\|\| Ok\(crate::/);
+    assert.doesNotMatch(body, /::Plain|\.call\(|LazyLock|::Fixed/);
+    run(project);
+});
+
+test("a read of a nullable field keeps the whole union at the call", () => {
+    const { project, code } = checked(`
+type Settings = { shell: boolean | string | null };
+function select(shell: boolean | string | null, command: boolean): boolean | string | null {
+    if (command && !is<string>(shell)) return true;
+    return shell;
+}
+function run(settings: Settings): boolean | string | null { return select(settings.shell, true); }
+export function main(): void {
+    const first = run({ shell: "ok" });
+    const second = run({ shell: null });
+    if (!is<string>(first) || first !== "ok" || !is<boolean>(second) || !second) throw new Error("loan");
+}`);
+    assert.match(code, /fn select\(shell: &\s*Option<crate::tsonic_types::Union_\d+>/);
+    assert.match(code, /matches!\(\*shell,/);
+    assert.doesNotMatch(code, /select\(match &/);
+    run(project);
+});
+
+test("an interface can drop its thread guarantee in the same box", () => {
+    const { project, types } = checked(`
+interface Shape { area(): int32; }
+class Box implements Shape { area(): int32 { return 5; } }
+type Mobile = Shape & Send;
+function erase(x: owned<Mobile>): Shape { return move(x); }
+export function main(): void {
+    const shape: Mobile = new Box();
+    const local = erase(move(shape));
+    if (local.area() !== 5) throw new Error("shape");
+}`);
+    assert.match(types, /trait View_\d+: Send \+ View_\d+/);
+    assert.match(types, /Ok\(View_\d+::call_0\(self\)\)/);
+    run(project);
+});

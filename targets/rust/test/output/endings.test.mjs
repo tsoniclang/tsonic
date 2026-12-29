@@ -1,0 +1,212 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { runClient } from "../support/build.mjs";
+import { runProgram } from "../support/program.mjs";
+import { emit } from "./source.mjs";
+
+test("plain recursive storage ends iteratively on return and failure in debug Rust", () => {
+    const { project, diagnostic } = emit(`
+class Link {
+    readonly items: Link[];
+    constructor(items: owned<Link[]>) { this.items = move(items); }
+}
+function chain(count: int32): Link {
+    let value = new Link([]);
+    for (let i = 1; i < count; i += 1) value = new Link([move(value)]);
+    return move(value);
+}
+export function run(count: int32, fail: boolean): int32 {
+    const top = chain(count);
+    const others = [chain(count)];
+    if (fail) throw new Error("failed");
+    return 7;
+}`);
+    assert.equal(diagnostic, null);
+    const types = project.files.find(file => file.path === "tsonic_types.rs").text;
+    assert.match(types, /pending\.push\(self\.items\.into_iter\(\)\)/);
+    assert.match(types, /items\.next_back\(\)/);
+    assert.doesNotMatch(types, /unsafe impl tsonic_runtime::Step|release_steps/);
+    const module = project.files.find(file => /tsonic_program\/m\d+\.rs$/.test(file.path));
+    assert.match(module.text, /tsonic_runtime::Release::release\(/);
+    runClient(project, `
+fn main() {
+    assert_eq!(library::run(50000, false).unwrap(), 7);
+    assert_eq!(library::run(50000, true).unwrap_err().message().as_str(), "failed");
+}`);
+});
+
+const pending = `
+use tsonic_runtime::{Owned, TryRelease, task::{begin, Task}, native_future, fault};
+use std::{cell::RefCell, rc::Rc};
+fn pending(ends: &Rc<RefCell<Vec<i32>>>, n: i32, fail: bool) -> Owned<Task<i32>> {
+    let ends = ends.clone();
+    let wait = native_future(std::future::pending::<i32>(), move |_| {
+        ends.borrow_mut().push(n);
+        if !fail { return Ok(()); }
+        if n == 0 { Err(fault::bounds("first")) } else { Err(fault::wrongorder("other")) }
+    });
+    Owned::new(begin(wait, |_| Ok(()), "child").unwrap(), TryRelease::try_release)
+}`;
+
+test("one release per owner on the common suffix of a fallible exit", context => {
+    for (const count of [10, 20, 40]) {
+        const ids = Array.from({ length: count }, (_, i) => i);
+        const args = ids.map(i => `item${i}: owned<Task<int32>>`).join(", ");
+        const { project, diagnostic } = emit(`export function run(${args}): void {}`);
+        assert.equal(diagnostic, null);
+        const code = project.files.find(f => f.path === "tsonic_program/m0.rs").text;
+        const ends = code.match(/TryRelease::try_release\(/g)?.length ?? 0;
+        context.diagnostic(`${count} owners, ${ends} releases, ${code.split("\n").length} lines`);
+        assert.equal(ends, count);
+        if (count === 40) runClient(project, pending + `
+fn main() {
+    tsonic_runtime::start::enter(|| {
+        let ends = Rc::new(RefCell::new(Vec::new()));
+        let result = library::run(${ids.map(i => `pending(&ends, ${i}, true)`).join(", ")});
+        assert_eq!(result.unwrap_err().place(), "first");
+        assert_eq!(*ends.borrow(), (0..40).rev().collect::<Vec<_>>());
+        Ok(())
+    }).unwrap();
+}`);
+    }
+});
+
+test("a saved failure reaches the checked handler after every later end", () => {
+    const { project, diagnostic } = emit(`
+export function run(a: owned<Task<int32>>, b: owned<Task<int32>>, fail: boolean): string {
+    try {
+        const first = move(a);
+        const second = move(b);
+        if (fail) throw new Error("body");
+    } catch (e) { return e.message; }
+    return "ok";
+}`);
+    assert.equal(diagnostic, null);
+    runClient(project, pending + `
+fn main() {
+    tsonic_runtime::start::enter(|| {
+        let first = fault::bounds("first").message();
+        let second = fault::wrongorder("other").message();
+        for fail in [true, false] {
+            for (a, b) in [(true, true), (false, true), (true, false), (false, false)] {
+                let ends = Rc::new(RefCell::new(Vec::new()));
+                let text = library::run(pending(&ends, 0, a), pending(&ends, 1, b), fail)?;
+                let expected = if a { first.as_str() } else if b { second.as_str() }
+                    else if fail { "body" } else { "ok" };
+                assert_eq!(text.as_str(), expected);
+                assert_eq!(*ends.borrow(), [1, 0]);
+            }
+        }
+        Ok(())
+    }).unwrap();
+}`);
+});
+
+test("union arms and outer records release recursive storage through plain fields", () => {
+    const { project, diagnostic } = emit(`
+class Link {
+    readonly items: Link[];
+    constructor(items: owned<Link[]>) { this.items = move(items); }
+}
+class Wrap {
+    readonly head: Link;
+    constructor(head: owned<Link>) { this.head = move(head); }
+}
+function chain(count: int32): Link {
+    let value = new Link([]);
+    for (let i = 1; i < count; i += 1) value = new Link([move(value)]);
+    return move(value);
+}
+function either(count: int32): Wrap | int32 {
+    if (count === 0) return 0;
+    return new Wrap(chain(count));
+}
+export function run(count: int32): int32 {
+    const top = either(count);
+    return 8;
+}`);
+    assert.equal(diagnostic, null);
+    runClient(project, `
+fn main() {
+    assert_eq!(library::run(0), 8);
+    assert_eq!(library::run(50000), 8);
+}`);
+});
+
+test("a conditionally moved plain owner needs only Rust's native drop flag", () => {
+    const { project, diagnostic } = emit(`
+        class Row {
+            values: int32[];
+            constructor() { this.values = [1]; }
+        }
+        function take(x: owned<Row>): void {}
+        export function use(b: boolean): void {
+            const a = new Row();
+            if (b) take(move(a));
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.match(body, /if b \{/);
+    assert.doesNotMatch(body, /Space::|live\d+|_released|Release::release|\.read\(\)/);
+});
+
+test("a recursive hook precedes the right subtree and then the left subtree", () => {
+    const code = `
+import { print } from "./console.js";
+class Link {
+    readonly index: int32;
+    readonly items: Link[];
+    constructor(index: int32, items: owned<Link[]>) {
+        this.index = index;
+        this.items = move(items);
+    }
+    @drop close(this: mut<this>): void { print(\`\${this.index}\`); }
+}
+export function main(): void {
+    const root = new Link(0, [new Link(1, []), new Link(2, [new Link(3, []), new Link(4, [])])]);
+}`;
+    const result = runProgram({
+        "console.ts": "export declare function print(text: string): void;",
+        "main.ts": code,
+    }, []);
+    assert.deepEqual(result, { code: 0, output: "0\n2\n4\n3\n1\n", errors: "" });
+});
+
+test("clearing saved shared handlers follows the selected suppliers of their environments", () => {
+    for (const failing of [false, true]) {
+        const { project, diagnostic } = emit(`
+type Handler = () => int32;
+function* values(): Sequence<int32> {
+    try { yield 1; } finally { throw new Error("end"); }
+}
+class Mark {
+    value: int32;
+    pending: Sequence<int32>;
+    constructor() { this.value = 3; this.pending = values(); }
+}
+class Entry {
+    readonly handler: Handler;
+    constructor(handler: owned<Handler>) { this.handler = move(handler); }
+}
+class List {
+    private saved: Shared<Shared<Entry>[]> | null;
+    constructor(handler: owned<Handler>) {
+        this.saved = new Shared<Shared<Entry>[]>([new Shared<Entry>(new Entry(move(handler)))]);
+    }
+    clear(this: mut<List>): void { this.saved = null; }
+}
+function plain(): int32 { return 3; }
+export function run(): void {
+    ${failing ? "const mark = new Mark();" : ""}
+    let list = new List(${failing ? "move((): int32 => mark.value)" : "plain"});
+    list.clear();
+}`);
+        assert.equal(diagnostic, null);
+        const text = project.files.filter(x => x.path.includes("tsonic_program/")).map(x => x.text).join("\n");
+        const method = text.match(/fn clear\([^\n]*\)[^{]*\{[\s\S]*?\n    \}/);
+        assert.ok(method, text);
+        assert.equal(method[0].includes("Result<"), failing, method[0]);
+        assert.equal(method[0].includes("return Err(ts0_error)"), failing, method[0]);
+    }
+});

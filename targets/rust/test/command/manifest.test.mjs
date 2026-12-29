@@ -1,0 +1,429 @@
+import assert from "node:assert/strict";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { commandResult, commandsForInputs, supplyRuntime } from "./cli.mjs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { symlink } from "node:fs/promises";
+import { manifest, roots, version } from "../../libraries/tool.mjs";
+
+test("staging without the backend API reports the build step before creating any output", async () => {
+    const root = mkdtempSync(join(tmpdir(), "rust unbuilt "));
+    const scripts = join(root, "scripts");
+    mkdirSync(scripts);
+    await symlink(fileURLToPath(new URL("../../node_modules", import.meta.url)), join(root, "node_modules"), "dir");
+    for (const file of ["command-package.mjs", "target-sources.mjs"]) {
+        copyFileSync(new URL("../../scripts/" + file, import.meta.url), join(scripts, file));
+    }
+    const destination = join(root, "command");
+    const result = spawnSync(process.execPath, [join(scripts, "command-package.mjs"), destination], { encoding: "utf8" });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /npm run build -- --runtime/);
+    assert.equal(existsSync(destination), false);
+});
+
+test("the command package finds its native files through linked script and output folders", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "tsonic-rust-command-"));
+    const scripts = join(folder, "scripts"), parent = join(folder, "deep", "inside"), link = join(folder, "link");
+    await symlink(fileURLToPath(new URL("../../scripts", import.meta.url)), scripts, "dir");
+    mkdirSync(parent, { recursive: true });
+    await symlink(parent, link, "dir");
+    const { commandPackage } = await import(join(scripts, "command-package.mjs"));
+    const { hostFile } = await import(join(scripts, "bootstrap.mjs"));
+    const { sources, output } = await commandPackage(join(link, "package"));
+    const folder = join(output, "out/js");
+    const from = hostFile(sources, "src/backend/libraries/bytes.ts", folder);
+    const bytes = await import(join(parent, "package/out/js", from));
+    assert.equal(bytes.input, (await import("../../libraries/bytes.mjs")).input);
+});
+
+function fields(toml) {
+    const folder = mkdtempSync(join(tmpdir(), "tsonic-rust-manifest-"));
+    writeFileSync(join(folder, "Cargo.toml"), toml);
+    return manifest(folder);
+}
+
+test("the runtime is the crate in the installed backend", () => {
+    const head = '[package]\nedition = "2024"\nrust-version = "1.98.1"\n[dependencies]\n';
+    const folder = mkdtempSync(join(tmpdir(), "tsonic-rust-path-"));
+    const runtime = "node_modules/@tsonic/rust/runtime";
+    mkdirSync(join(folder, runtime), { recursive: true });
+    writeFileSync(join(folder, runtime, "Cargo.toml"), `[package]\nname = "tsonic_runtime"\nversion = "${version()}"`);
+    const path = `tsonic_runtime = { path = "./${runtime}" }`;
+    writeFileSync(join(folder, "Cargo.toml"), head + path);
+    assert.deepEqual(manifest(folder), ["", "2024", "1.98.1", "tsonic_runtime", version()]);
+    writeFileSync(join(folder, "Cargo.toml"), head + path.replace("{", '{ package = "other",'));
+    assert.equal(manifest(folder)[3], "");
+    assert.equal(fields(head + 'tsonic_runtime = "1"')[3], "");
+    assert.notEqual(fields(head + "tsonic_runtime = {")[0], "");
+});
+
+test("Cargo roots distinguish every binary from the library and ignore panic profiles", () => {
+    const folder = mkdtempSync(join(tmpdir(), "tsonic-rust-roots-"));
+    writeFileSync(join(folder, "Cargo.toml"), `
+[package]
+name = "tool"
+[lib]
+path = "dist/lib.rs"
+[[bin]]
+name = "other"
+path = "src/other.rs"
+[[bin]]
+name = "tool"
+path = "dist/main.rs"
+[profile.dev]
+panic = "abort"`);
+    assert.deepEqual(roots(folder), ["", "tool", "dist/lib.rs", "src/other.rs", "dist/main.rs"]);
+});
+
+test("workspace fields and runtime paths resolve from the declaring root", () => {
+    const root = mkdtempSync(join(tmpdir(), "rust-workspace-"));
+    const folder = join(root, "members/app");
+    const runtime = "members/app/node_modules/@tsonic/rust/runtime";
+    mkdirSync(join(root, runtime), { recursive: true });
+    writeFileSync(join(root, runtime, "Cargo.toml"), `[package]\nname="tsonic_runtime"\nversion="${version()}"`);
+    const file = join(root, "Cargo.toml");
+    const parent = `[workspace]
+members=["members/app"]
+[workspace.package]
+edition="2024"
+rust-version="1.98.1"
+[workspace.dependencies]
+tsonic_runtime={path="${runtime}"}`;
+    writeFileSync(file, parent);
+    const child = `[package]
+edition.workspace=true
+rust-version.workspace=true
+[dependencies]
+tsonic_runtime.workspace=true`;
+    const local = join(folder, "Cargo.toml");
+    writeFileSync(local, child);
+    const expected = ["", "2024", "1.98.1", "tsonic_runtime", version(), realpathSync(file)];
+    assert.deepEqual(manifest(folder), expected);
+    writeFileSync(local, child.replace("[package]", '[package]\nworkspace="../.."'));
+    assert.deepEqual(manifest(folder), expected);
+    writeFileSync(local, child + "\ntsonic_runtime.optional=true");
+    assert.equal(manifest(folder)[3], "");
+    writeFileSync(file, parent.replace('edition="2024"', ""));
+    assert.match(manifest(folder)[0], /workspace.package.edition/);
+});
+
+const withoutTools = { ...process.env, PATH: "" };
+
+function setupText(lines) {
+    assert.match(lines, /cargo init --bin --name app/);
+    assert.match(lines, /cargo add --path node_modules\/@tsonic\/rust\/runtime/);
+    assert.match(lines, /cargo build --release/);
+    assert.match(lines, /build scripts/);
+    assert.match(lines, /procedural macros/);
+    assert.equal(lines.split("https://tsonic.org/handbook/rust/build/").length, 2);
+}
+
+test("version, help and package creation need neither a Cargo project nor tools", async () => {
+    for (const cmd of await commandsForInputs()) {
+        const root = mkdtempSync(join(tmpdir(), "rust fresh "));
+        const info = commandResult(cmd, root, "--version", 0, withoutTools);
+        assert.equal(info.trim(), "tsonic-rust " + version());
+        assert.match(commandResult(cmd, root, "--help", 0, withoutTools), /tsonic-rust check/);
+        setupText(commandResult(cmd, root, "help", 0, withoutTools));
+        assert.deepEqual(readdirSync(root), []);
+        setupText(commandResult(cmd, root, "new", 0, withoutTools));
+        assert.deepEqual(readdirSync(root).sort(), ["src", "tsconfig.json", "tsonic.json"]);
+        assert.deepEqual(JSON.parse(readFileSync(join(root, "tsonic.json"), "utf8")),
+            { main: "src/main.ts", targets: ["rust"] });
+        assert.match(readFileSync(join(root, "src/main.ts"), "utf8"), /export function main/);
+        const config = JSON.parse(readFileSync(join(root, "tsconfig.json"), "utf8"));
+        assert.deepEqual(config.compilerOptions.types, ["tsonic"]);
+        assert.deepEqual(config.compilerOptions.paths, {
+            "*": ["./node_modules/*/types/index.d.ts", "./node_modules/*/src/index.ts"]
+        });
+        assert.deepEqual(config.compilerOptions.moduleSuffixes, [".rust", ""]);
+    }
+});
+
+test("new preserves the Cargo project and its sample", async () => {
+    for (const cmd of await commandsForInputs()) {
+        const root = mkdtempSync(join(tmpdir(), "rust application "));
+        execFileSync("cargo", ["init", "--vcs", "none", "--bin", "--name", "app"], { cwd: root, stdio: "pipe" });
+        const read = name => readFileSync(join(root, name), "utf8");
+        const cargo = read("Cargo.toml"), sample = read("src/main.rs");
+        setupText(commandResult(cmd, root, "new", 0, withoutTools));
+        assert.equal(read("Cargo.toml"), cargo);
+        assert.equal(read("src/main.rs"), sample);
+        assert.match(read("src/main.ts"), /export function main/);
+        assert.equal(existsSync(join(root, "Cargo.lock")), false);
+    }
+});
+
+function inspectionProject(kind) {
+    const root = mkdtempSync(join(tmpdir(), "rust inspect "));
+    const write = (name, text) => writeFileSync(join(root, name), text);
+    const runtime = "node_modules/@tsonic/rust/runtime";
+    for (const dir of ["src", "math/src", runtime + "/src"]) mkdirSync(join(root, dir), { recursive: true });
+    write("tsonic.json", JSON.stringify({ main: "src/main.ts", targets: ["rust"] }));
+    write(runtime + "/Cargo.toml", '[package]\nname="tsonic_runtime"\nedition="2024"\nversion="' + version() + '"');
+    write(runtime + "/src/lib.rs", "");
+    const manifest = `[package]
+name="app"
+edition="2024"
+version="0.1.0"
+[[bin]]
+name="app"
+path="out/rust/main.rs"
+[dependencies]
+tsonic_runtime={path="${runtime}"}
+calc={path="math"}
+`;
+    write("Cargo.toml", manifest);
+    write("math/Cargo.toml", '[package]\nname="calc"\nversion="1.0.0"\nedition="2024"\n[features]\nchanged=[]');
+    write("math/src/lib.rs", kind === "broken" ? "pub fn wrong( {" :
+        '#[cfg(not(feature="changed"))] pub fn twice(n:i32)->i32 { n*2 }');
+    write("src/main.ts", kind === "plain" ? "export function main(): void {}" :
+        'import { twice } from "calc"; export function main(): void { const n = twice(2); }');
+    if (kind !== "absent" && kind !== "plain") {
+        execFileSync("cargo", ["generate-lockfile", "--offline"], { cwd: root, stdio: "pipe" });
+    }
+    if (kind === "unfetched") write("Cargo.toml", manifest + 'no_such_tsonic_crate="1"\n');
+    return { root, manifest, write };
+}
+
+test("a project without native imports checks and emits with no tools or lock", async () => {
+    for (const cmd of await commandsForInputs()) {
+        const { root, manifest } = inspectionProject("plain");
+        commandResult(cmd, root, "check", 0, withoutTools);
+        assert.equal(existsSync(join(root, "out")), false);
+        assert.match(commandResult(cmd, root, "build", 0, withoutTools), /cargo build --release/);
+        assert.equal(readFileSync(join(root, "Cargo.toml"), "utf8"), manifest);
+        assert.equal(existsSync(join(root, "Cargo.lock")), false);
+        assert.equal(existsSync(join(root, "target")), false);
+    }
+});
+
+test("check and build both report missing locked inputs and a broken crate", async () => {
+    for (const cmd of await commandsForInputs()) {
+        for (const [kind, message] of [["absent", /Cargo\.lock|lock file/],
+            ["unfetched", /no_such_tsonic_crate/], ["broken", /unclosed delimiter/]]) {
+            const { root } = inspectionProject(kind);
+            const lock = join(root, "Cargo.lock");
+            const original = kind === "absent" ? null : readFileSync(lock);
+            for (const action of ["check", "build"]) {
+                const output = commandResult(cmd, root, action, 1);
+                assert.match(output, /tsonic\.json RUST_LINK/);
+                assert.match(output, message);
+                if (kind !== "broken") assert.match(output, /cargo fetch/);
+                assert.equal(existsSync(join(root, "out")), false);
+                if (original === null) assert.equal(existsSync(lock), false);
+                else assert.deepEqual(readFileSync(lock), original);
+            }
+        }
+    }
+});
+
+test("a feature change invalidates the crate answer for check and build", async () => {
+    for (const cmd of await commandsForInputs()) {
+        const { root, manifest, write } = inspectionProject("feature");
+        commandResult(cmd, root, "check", 0);
+        commandResult(cmd, root, "check", 0);
+        assert.equal(existsSync(join(root, "out")), false);
+        write("Cargo.toml", manifest.replace('path="math"', 'path="math",features=["changed"]'));
+        for (const action of ["check", "build"]) {
+            const output = commandResult(cmd, root, action, 1);
+            assert.match(output, /src\/main\.ts:1:10 LINK03 "twice"/);
+            assert.equal(existsSync(join(root, "out")), false);
+        }
+    }
+});
+
+test("an unsafe Rust import keeps its thread premise and a written declaration keeps its thread fact", async () => {
+    for (const cmd of await commandsForInputs()) {
+        const { root, write } = inspectionProject("thread");
+        supplyRuntime(root);
+        const source = "/// # Safety\n/// Call on the main thread.\npub unsafe fn restricted() {}";
+        write("math/src/lib.rs", "pub fn twice(n:i32)->i32 { n*2 }\n" + source);
+        commandResult(cmd, root, "check", 0);
+        function call(path) {
+            write("src/main.ts", 'import { restricted } from "' + path +
+                '"; export function main(): void { unsafe(() => restricted()); }');
+        }
+        call("calc");
+        commandResult(cmd, root, "build", 0);
+        assert.match(readFileSync(join(root, "out/rust/main.rs"), "utf8"), /mod ts0_native_external_/);
+        write("src/main.ts", 'import { restricted } from "calc"; export function main(): void { restricted(); }');
+        assert.match(commandResult(cmd, root, "check", 1), /Call on the main thread/);
+        function transfer(body, path = "calc") {
+            write("src/main.ts", 'import { twice } from "calc"; import { restricted } from "' + path + '";' +
+                'class Work { @drop end(this: mut<Work>): void { ' + body + ' } }' +
+                'function send<T extends Send>(job: owned<T>): T { return move(job); }' +
+                'export function main(): void { const job = send<Work>(new Work()); }');
+        }
+        transfer("twice(2);");
+        commandResult(cmd, root, "check", 0);
+        transfer("unsafe(() => restricted());");
+        commandResult(cmd, root, "check", 0);
+
+        call("./local");
+        write("src/local.ts", `import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "program", requires: { text: "Call on the main thread." } }));
+export declare function restricted(): void;`);
+        write("src/local.rs", source);
+        commandResult(cmd, root, "build", 0);
+        assert.match(readFileSync(join(root, "out/rust/main.rs"), "utf8"), /mod ts0_native_external_/);
+        transfer("unsafe(() => restricted());", "./local");
+        assert.match(commandResult(cmd, root, "check", 1), /SEND01/);
+    }
+});
+
+test("a retained native callback carries an explicit static bound at its own position", async () => {
+    for (const command of await commandsForInputs()) {
+        const { root, write } = inspectionProject("callback");
+        write("node_modules/@tsonic/rust/runtime/src/lib.rs", "pub struct Failure;");
+        write("src/local.ts", `import { attr, native } from "lang:attributes";
+attr(native({ thread: "program", requires: "nothing", fails: false }),
+    { f: native({ keeps: true, calls: ["later"], accepts: "native" }) });
+export declare function keep(n: int32, f: owned<() => int32>): void;`);
+        write("src/main.ts", 'import { keep } from "./local"; export function main(): void { keep(1, (): int32 => 42); }');
+        for (const named of [false, true]) {
+            const bound = "FnOnce() -> Result<i32, Failure>";
+            function provider(lifetime) {
+                const signature = named ? "keep<F>(n:i32, f:F) where F: " + bound + lifetime
+                    : "keep(n:i32, f:impl " + bound + lifetime + ")";
+                write("src/local.rs", "use tsonic_runtime::Failure; pub fn " + signature + " { drop((n,f)); }");
+            }
+            provider("");
+            const problem = commandResult(command, root, "check", 1);
+            assert.match(problem, /RUST_LINK.*'static/);
+            provider(" + 'static");
+            commandResult(command, root, "build", 0);
+            assert.match(readFileSync(join(root, "out/rust/main.rs"), "utf8"), /Held::new/);
+        }
+    }
+});
+
+function importForInspection(native) {
+    const { root, write } = inspectionProject("tools");
+    if (native) {
+        write("src/main.ts", 'import { twice } from "./two"; export function main(): void { const n = twice(2); }');
+        write("src/two.ts", `import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "any", requires: "nothing", reenters: false }));
+export declare function twice(value: int32): int32;`);
+        write("src/two.rs", "pub fn twice(value: i32) -> i32 { value * 2 }");
+    }
+    return root;
+}
+
+test("inspection checks the active compiler and locates a missing tool before reading a crate", async () => {
+    for (const cmd of await commandsForInputs()) {
+        for (const native of [false, true]) {
+            const root = importForInspection(native);
+            const old = join(root, "old rustc");
+            writeFileSync(old, '#!/bin/sh\necho "rustc 1.97.0 (test)"\n', { mode: 0o755 });
+            for (const [env, reason] of [
+                [{ ...withoutTools, RUSTC: "" }, /rustc.*1\.98\.1/],
+                [{ ...process.env, RUSTC: old }, /rustc.*1\.97\.0.*1\.98\.1/],
+            ]) {
+                for (const action of ["check", "build"]) {
+                    const text = commandResult(cmd, root, action, 1, env);
+                    assert.match(text, native ? /src\/two\.ts:1:\d+ RUST_VERSION/ : /tsonic\.json RUST_VERSION/);
+                    assert.match(text, reason);
+                    assert.equal(text.match(/RUST_VERSION/g)?.length, 1);
+                    assert.doesNotMatch(text, /cargo fetch|RUST_LINK/);
+                    assert.equal(existsSync(join(root, "out")), false);
+                }
+            }
+        }
+    }
+});
+
+test("a missing documentation tool or Cargo names that tool", async () => {
+    for (const cmd of await commandsForInputs()) {
+        const root = importForInspection(false);
+        writeFileSync(join(root, "rustc"), '#!/bin/sh\necho "rustc 1.98.1 (test)"\n', { mode: 0o755 });
+        const env = { ...process.env, PATH: root, RUSTC: "" };
+        for (const tool of ["rustdoc", "cargo"]) {
+            const result = commandResult(cmd, root, "check", 1, env);
+            assert.match(result, /tsonic\.json RUST_VERSION/);
+            assert.ok(result.includes(tool), result);
+            assert.doesNotMatch(result, /cargo fetch/);
+            writeFileSync(join(root, tool), '#!/bin/sh\necho "' + tool + ' 1.98.1 (test)"\n', { mode: 0o755 });
+        }
+    }
+});
+
+test("a source library needs Cargo only for a crate request", async () => {
+    for (const cmd of await commandsForInputs()) {
+        const root = mkdtempSync(join(tmpdir(), "rust library "));
+        setupText(commandResult(cmd, root, ["new", "--library", "tools"], 0, withoutTools));
+        assert.deepEqual(JSON.parse(readFileSync(join(root, "tsonic.json"), "utf8")),
+            { name: "tools", targets: ["rust"] });
+        const source = join(root, "src/index.ts");
+        assert.equal(readFileSync(source, "utf8"), "");
+        writeFileSync(source, "export function two(): int32 { return 2; }");
+        commandResult(cmd, root, "check", 0, withoutTools);
+        assert.match(commandResult(cmd, root, "build", 2, withoutTools), /nothing to build/);
+        writeFileSync(source, 'import { twice } from "calc"; export function four(): int32 { return twice(2); }');
+        missingCargo(cmd, root);
+        assert.equal(existsSync(join(root, "out")), false);
+        assert.equal(existsSync(join(root, "target")), false);
+    }
+});
+
+function missingCargo(cmd, root) {
+    const message = commandResult(cmd, root, "check", 1, withoutTools);
+    assert.match(message, /tsonic\.json RUST_VERSION .*Cargo\.toml/);
+    assert.equal(message.match(/RUST_VERSION/g)?.length, 1);
+    assert.match(message, /cargo init --bin --name app/);
+    assert.equal(message.split("https://tsonic.org/handbook/rust/build/").length, 2);
+}
+
+test("both kinds of output validate Cargo even with no native imports", async () => {
+    for (const cmd of await commandsForInputs()) {
+        const root = mkdtempSync(join(tmpdir(), "rust output "));
+        commandResult(cmd, root, "new", 0, withoutTools);
+        missingCargo(cmd, root);
+        const exports = { "src/main.ts": ["main"] };
+        writeFileSync(join(root, "tsonic.json"), JSON.stringify({ targets: { rust: { exports } } }));
+        missingCargo(cmd, root);
+    }
+});
+
+test("standard rename resolves two path inputs, replacement and a missing source", async () => {
+    for (const command of await commandsForInputs()) {
+        const root = mkdtempSync(join(tmpdir(), "rust rename "));
+        const runtime = "node_modules/@tsonic/rust/runtime";
+        mkdirSync(join(root, "node_modules/@tsonic/rust"), { recursive: true });
+        await symlink(fileURLToPath(new URL("../../dist/runtime", import.meta.url)), join(root, runtime), "dir");
+        mkdirSync(join(root, "src"));
+        writeFileSync(join(root, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["rust"] }));
+        writeFileSync(join(root, "Cargo.toml"), `[package]
+name="rename_case"
+version="0.1.0"
+edition="2024"
+[[bin]]
+name="rename_case"
+path="out/rust/main.rs"
+[dependencies]
+tsonic_runtime={path="${runtime}"}
+`);
+        writeFileSync(join(root, "src/main.ts"), `
+import { rename } from "std::fs";
+export function main(): void {
+    rename("from-ü", "to-猫");
+    try { rename("from-ü", "to-猫"); } catch (e) {
+        if (e.message === "") throw new Error("missing error text");
+        return;
+    }
+    throw new Error("missing source accepted");
+}`);
+        writeFileSync(join(root, "from-ü"), "before");
+        writeFileSync(join(root, "to-猫"), "replaced");
+        execFileSync("cargo", ["generate-lockfile", "--offline"], { cwd: root });
+        commandResult(command, root, "build", 0);
+        const source = readFileSync(join(root, "out/rust/main.rs"), "utf8");
+        assert.match(source, /std::fs::rename\(.*\.as_str\(\).*\.as_str\(\)/);
+        execFileSync("cargo", ["run", "--quiet", "--offline", "--locked"], { cwd: root });
+        assert.equal(existsSync(join(root, "from-ü")), false);
+        assert.equal(readFileSync(join(root, "to-猫"), "utf8"), "before");
+    }
+});

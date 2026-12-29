@@ -1,0 +1,137 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { runClient } from "../support/build.mjs";
+import { checkClient, emit } from "./source.mjs";
+
+test("a Rust caller can distinguish direct tasks, returned task owners and plain results", () => {
+    const { project, diagnostic } = emit(`
+export async function work(): Task<int32> { return 4; }
+export function later(): Task<int32> { return work(); }
+export function plain(): int32 { return 2; }`);
+    assert.equal(diagnostic, null);
+    const flags = project.manifest.exports.map(e => [e.symbol, e.fails, e.waits, e.task]);
+    assert.deepEqual(flags, [["work", true, true, false], ["later", true, false, true], ["plain", false, false, false]]);
+    runClient(project, `
+use tsonic_runtime::task::Delivery::Delivered;
+fn main() {
+    assert_eq!(library::plain(), 2);
+    assert!(library::work().is_err());
+    assert!(library::later().is_err());
+    tsonic_runtime::start::finish(async {
+        assert!(matches!(library::work()?.wait().await, Delivered(4)));
+        let task = unsafe { library::later()?.transfer() };
+        assert!(matches!(task.wait().await, Delivered(4)));
+        Ok(())
+    }).unwrap();
+}`);
+});
+
+const body = `
+    let n: int32 = 0;
+    try { n = await move(work); }
+    catch (e) { n = 1; }
+    finally {
+        if (n === 0) throw new Error("closed");
+        n += 2;
+    }
+    return n;`;
+
+for (const arrow of [false, true]) {
+    test("a suspended close skips catch and runs finally, arrow = " + arrow, () => {
+        const { project, diagnostic } = emit(arrow ? `
+export function run(child: owned<Task<int32>>): Task<int32> {
+    const task = async (work: owned<Task<int32>>): Task<int32> => { ${body} };
+    return task(move(child));
+}` : `export async function run(work: owned<Task<int32>>): Task<int32> { ${body} }`);
+        assert.equal(diagnostic, null);
+        runClient(project, `
+use tsonic_runtime::{Owned, TryRelease, task::{begin, Delivery::*}, native_future};
+use std::{rc::Rc, cell::Cell};
+fn main() {
+    tsonic_runtime::start::finish(async {
+        let calls = Rc::new(Cell::new(0));
+        let mark = calls.clone();
+        let wait = native_future(std::future::pending::<i32>(), move |_| {
+            mark.set(mark.get() + 1);
+            Ok(())
+        });
+        let input = begin(wait, |_| Ok(()), "child")?;
+        let parent = library::run(Owned::new(input, TryRelease::try_release))?;
+        let error = parent.${arrow ? "release" : "close"}().unwrap_err();
+        assert_eq!(calls.get(), 1);
+        assert_eq!(error.message().as_str(), "closed");
+
+        for fail in [false, true] {
+            let child = begin(async move {
+                if fail { Failed(tsonic_runtime::fault::bounds("child")) } else { Delivered(5) }
+            }, |_| Ok(()), "start")?;
+            let parent = library::run(Owned::new(child, TryRelease::try_release))?;
+            let task = ${arrow ? "unsafe { parent.transfer() }" : "parent"};
+            let answer = task.wait().await;
+            assert!(matches!(answer, Delivered(n) if n == (if fail { 3 } else { 7 })));
+        }
+        Ok(())
+    }).unwrap();
+}`);
+    });
+}
+
+test("an async arrow starts at invocation even if it fails before waiting", () => {
+    const { project, diagnostic } = emit(`
+export function run(): Task<int32> {
+    const work = async (): Task<int32> => { throw new Error("inside"); };
+    return work();
+}`);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /call: \|_env\| tsonic_runtime::task::begin\(closure_\d+\(\), /);
+    runClient(project, `
+fn main() {
+    assert!(library::run().is_err());
+    tsonic_runtime::start::finish(async {
+        let task = unsafe { library::run()?.transfer() };
+        let failure = task.wait().await;
+        assert!(matches!(failure, tsonic_runtime::task::Delivery::Failed(e) if e.message().as_str() == "inside"));
+        Ok(())
+    }).unwrap();
+}`);
+});
+
+test("unread execution errors end quietly and a pending task's close error enters its catch", () => {
+    const { project, diagnostic } = emit(`
+        async function bad(): Task<void> { throw new Error("execution"); }
+        export function run(input: owned<Task<int32>>): int32 {
+            try { const task = bad(); }
+            catch (e) { return 1; }
+            try { const pending = move(input); }
+            catch (e) { return 2; }
+            return 3;
+        }`);
+    assert.equal(diagnostic, null);
+    runClient(project, `
+use tsonic_runtime::{Owned, TryRelease, task::begin, native_future, fault};
+fn main() {
+    tsonic_runtime::start::enter(|| {
+        for fails in [false, true] {
+            let wait = native_future(std::future::pending::<i32>(), move |_| {
+                if fails { Err(fault::bounds("close")) } else { Ok(()) }
+            });
+            let input = begin(wait, |_| Ok(()), "child")?;
+            assert_eq!(library::run(Owned::new(input, TryRelease::try_release))?, if fails { 2 } else { 3 });
+        }
+        Ok(())
+    }).unwrap();
+}`);
+});
+
+test("a wait with no possible value has no successful fallthrough", () => {
+    const { project, diagnostic } = emit(`
+async function fail(): Task<never> { throw new Error("missing"); }
+export async function statement(): Task<int32> { await fail(); }
+export async function expression(): Task<int32> { return await fail(); }`);
+    assert.equal(diagnostic, null);
+    checkClient(project, `
+        use tsonic_runtime::task::Delivery::Failed;
+        assert!(matches!(library::statement()?.wait().await, Failed(_)));
+        assert!(matches!(library::expression()?.wait().await, Failed(_)));`);
+});
