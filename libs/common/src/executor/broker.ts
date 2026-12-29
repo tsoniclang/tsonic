@@ -30,8 +30,9 @@ export class Wake implements Clone {
     signal(): void {
         try {
             let gate = this.driver.value.lock();
-            if (gate.value !== null) {
-                gate.value.wake();
+            const current: borrow<WaitSet | null> = gate.value;
+            if (current !== null) {
+                current.wake();
             }
         } catch {
             damaged("Executor wake failed. The owner may be asleep with work pending.");
@@ -205,8 +206,9 @@ class Broker {
 
     set(): WaitSet {
         let gate = this.driver.value.lock();
-        if (gate.value !== null) {
-            return gate.value.clone();
+        const current: borrow<WaitSet | null> = gate.value;
+        if (current !== null) {
+            return current.clone();
         }
         const set = new WaitSet();
         gate.value = set.clone();
@@ -215,8 +217,9 @@ class Broker {
 
     retire(keepPair: boolean): void {
         let gate = this.driver.value.lock();
-        if (keepPair && gate.value !== null) {
-            gate.value.discard();
+        const current: borrow<WaitSet | null> = gate.value;
+        if (keepPair && current !== null) {
+            current.discard();
             return;
         }
         const old = replace(gate.value, null);
