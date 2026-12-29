@@ -64,6 +64,14 @@ export class Observations {
     }
 
     /** [lld]
+     * Return the position kept with a suspended traversal source. Use the same
+     * binding in its protocol and in every resumption that retains the source.
+     */
+    progress(source: BindingRef | null): BindingRef | null {
+        design();
+    }
+
+    /** [lld]
      * Translate the root and all steps in order. Keep the selected field of
      * each union member, constant or saved index, bounds, arm and dereference.
      * Use Member and SharedField from core/bodies/expressions for the same
@@ -219,7 +227,8 @@ export class Observations {
      * Use selected capture edges and reaching writes to distinguish capture,
      * later mutation and escape. Require a shared cell when distinct aliases
      * must observe the same writes. Set suspended from actual live frame
-     * cases, including their supporting owners and selectors. Follow the
+     * cases, including their supporting owners, selectors and traversal positions.
+     * Each scalar position is a mutable uint32 in its source scope. Follow the
      * identity of a lent item through saved loans, returned loans, captures,
      * identity comparisons and reborrows. A copied value alone exposes no address.
      */
