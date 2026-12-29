@@ -246,7 +246,7 @@ before the closed body is checked. No open request leaves the template,
 and null in `Resize` means a copy of the representation.
 
     class D implements Clone { v: C; constructor(v: owned<C>) { this.v = move(v); } }   // C has a hook
-    function twice<T extends Clone>(x: T): owned<T> { return x.clone(); }
+    function twice<T extends Clone>(x: T): T { return x.clone(); }
     twice<D>(d);                          // the made body of D, which calls the hook of C
     list.resize(3, d);                    // the same body
 
