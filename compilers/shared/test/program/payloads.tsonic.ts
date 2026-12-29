@@ -1,4 +1,4 @@
-import { Destructure, PatternCheck, Declare } from "../../src/core/bodies/statements.js";
+import { Cursor, Destructure, PatternCheck, Declare, Traversal } from "../../src/core/bodies/statements.js";
 import { Id } from "../../src/base/identity/id.js";
 import {
     AppendRange,
@@ -14,9 +14,9 @@ import {
 } from "../../src/core/bodies/expressions.js";
 import { TextConstant } from "../../src/core/storage/constant.js";
 import type { Invocation } from "../../src/program/targets/control/bodies.js";
-import type { Use } from "../../src/program/targets/control/events.js";
-import type { Child } from "../../src/core/bodies/links.js";
-import { BindingRef, type BodyStamp, ExpressionRef } from "../../src/core/bodies/structure.js";
+import type { Location, Use } from "../../src/program/targets/control/events.js";
+import type { Child, Pause } from "../../src/core/bodies/links.js";
+import { BindingRef, type BodyStamp, ExpressionRef, type Point } from "../../src/core/bodies/structure.js";
 import type { Target } from "../../src/core/operations/call.js";
 import { Await, Leave, ReturnExit, Yield } from "../../src/core/operations/control.js";
 import type { OperationRow } from "../../src/core/operations/operation.js";
@@ -458,4 +458,39 @@ export function patternNames(program: Program, owner: BodyStamp): string {
         }
     }
     return finishText(trace);
+}
+
+export function cursorStorage(program: Program, owner: BodyStamp): boolean {
+    const facts = select(program);
+    const view = new Observations(program, facts, facts.bodies.instance(program.entry(0).instance), new Host(), owner);
+    const tree = view.code.body.structure();
+    for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
+        const row = rowAt(tree.statements, i);
+        if (!is<Traversal<Child, Pause, Point>>(row.kind) || !is<Cursor<Child>>(row.kind.protocol)) {
+            continue;
+        }
+        const source = view.use(row.kind.source);
+        const saved = source.save;
+        const step = rowAt(tree.expressions, row.kind.protocol.advance.expression.position);
+        if (saved === null || !source.mode.owned() || !is<Call<Child, Target>>(step.kind)) {
+            return false;
+        }
+        const receiver = step.kind.receiver;
+        if (receiver === null) {
+            return false;
+        }
+        const request = view.use(receiver);
+        const place: borrow<Location | null> = request.place;
+        if (!request.mode.mutable() || place === null || !is<BindingRef>(place.root) || rowCount(place.path) !== 0) {
+            return false;
+        }
+        const item = view.binding(rowAt(tree.bindings, row.kind.item.position).slot);
+        return (
+            saved.position !== item.position &&
+            saved.position === place.root.position &&
+            saved.owner.serial === place.root.owner.serial &&
+            saved.owner.serial === owner.serial
+        );
+    }
+    return false;
 }
