@@ -4,6 +4,7 @@ from std.ffi import external_call
 from std.sys import CompilationTarget, exit
 from tsonic_runtime.fault import Failure
 from tsonic_runtime.loop import Handler, Loop, Moment, Timer, state
+from tsonic_runtime.place import constantplace
 from tsonic_runtime.pool import FinishedJob, Job, Order, PoolShare
 from std.memory import ArcPointer
 from tsonic_runtime.task import Pending, Signal, Work
@@ -665,7 +666,12 @@ def handlers(mut checks: Checks, mut loop: Loop) raises Failure:
 def main() raises:
     var checks = Checks()
     var loop = Loop()
-    checks.that(loop.keep(4, table)[][0] == "one" and loop.keep(4, table) == loop.keep(4, table), "a table is made once")
+    var first = constantplace[List[String], "program.a.4", table]()
+    var again = constantplace[List[String], "program.a.4", table]()
+    var different = constantplace[List[String], "program.a.5", table]()
+    var separate = constantplace[List[String], "program.b.4", table]()
+    checks.that(first[][0] == "one" and first == again, "a table is made once")
+    checks.that(first != different and first != separate, "program and constant both contribute to identity")
     checks.that(count(state[Counts](loop, 1)[], "a") == 1 and count(state[Counts](loop, 1)[], "a") == 2, "a state stays")
     try:
         times(checks, loop)
