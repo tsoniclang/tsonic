@@ -207,7 +207,7 @@ function construction(ids: Occurrences, value: Construct<Child>): Construct<Chil
         } else if (is<AppendRange<Child>>(part)) {
             appendRow<ConstructionPart<Child>>(
                 parts,
-                new AppendRange<Child>(ids.child(part.source), part.remaining, ids.point(part.install)),
+                new AppendRange<Child>(ids.child(part.source), part.remaining, ids.point(part.install), part.whole),
             );
         } else {
             let fields = createList<Initializer<Child>>();
