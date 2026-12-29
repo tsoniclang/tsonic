@@ -13,13 +13,15 @@ stops publication at that site.
 
 Use `selection.index.target(bodyNumber, operationId, call)` for emission,
 placement and job preparation. Read operands in order from the verified
-body with `body.taken(body.at(call.inputs, i))`. Dispatch by action
-before requesting a carrier.
+body with `body.taken(body.at(call.inputs, i))`. Read verification runs
+with `verified.at` and program runs with `program.at`. Dispatch by
+action before requesting a carrier. Compare payload-free actions and
+carrier kinds with their named constants.
 Use `layout/carrier.ts` for Storage, Interior and Atomic, `selection/machine.ts`
 for selected support, `printer/machine.ts` for the instruction,
 `printer/indexed.ts` for list and slice actions and `printer/word.ts` for
-atomic instructions. Only ReplaceValue may have a view of the old value.
-Only Resize can have a selected clone. Executable operands contain no
+atomic instructions. Read the old view on ReplaceValue, the selected
+clone on Resize and the orders on the individual atomic action. Executable operands contain no
 type or order arguments. Apply the same rules to source and fixture input.
 
 ## 1. Managed storage
@@ -140,6 +142,8 @@ binds only the reached `selection.driver` identities. Start names the reached wr
 uses the exported signature and caller executor. Resolve
 uncaught, host and claim by their ExternalIds to the selected adapters.
 A present slot has exactly one link, absent slots cause no discovery.
+Carry RuntimeRole through the adapter. Compare named roles by identity
+and use the key only in external text.
 A suspension call uses its own external adapter and effects.needsExecutor.
 The driver carries the closed executor type. Uncaught consumes
 the pending failure. Host preserves the payload. Claim takes exclusive
