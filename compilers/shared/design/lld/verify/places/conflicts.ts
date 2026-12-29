@@ -1,0 +1,37 @@
+/** [lld]
+ * Owns: Invalidate grants for an access, a scope end or a suspension. Charge matching input crossings when a holder is
+ *   needed
+ * Excludes: Path construction and findings
+ */
+
+import { design } from "../../design.js";
+import { type SetId } from "../../base/identity/sets.js";
+import type { ScopeId } from "../../core/storage/marks.js";
+import type { OperationId } from "../../core/operations/operation.js";
+import { type SlotId } from "../../core/storage/slot.js";
+import type { Region } from "../../flow/regions.js";
+import { type mut } from "../../platform/core.js";
+import { by, Reached, Touch } from "../state/entries.js";
+import type { Crossings } from "../effects/crossings.js";
+import { type Lending } from "../state/supports.js";
+import type { Ledger } from "./access.js";
+
+export function part(ledger: mut<Ledger>, held: mut<Lending>, scope: ScopeId, kept: SetId<Region>): void {
+    design();
+}
+
+export function strike(ledger: mut<Ledger>, held: mut<Lending>, at: Reached, touch: Touch): void {
+    design();
+}
+
+export function start(ledger: mut<Ledger>, held: mut<Lending>, slot: SlotId, by: OperationId): void {
+    design();
+}
+
+export function witness(ledger: mut<Ledger>, held: Lending, crossings: mut<Crossings>): void {
+    design();
+}
+
+export function suspend(ledger: mut<Ledger>, held: mut<Lending>, crossings: mut<Crossings>): void {
+    design();
+}

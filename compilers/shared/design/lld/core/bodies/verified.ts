@@ -1,0 +1,499 @@
+/** [lld]
+ * Owns: Checked body and evidence, including the tables and queries for contextual starts and per-action answers
+ * Excludes: proving them
+ */
+
+import { design } from "../../design.js";
+import { Arena } from "../../base/identity/arena.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
+import { Id } from "../../base/identity/id.js";
+import { Table } from "../../base/identity/table.js";
+import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
+import type { Body } from "./body.js";
+import type { ClosureId } from "../storage/key.js";
+import type { PlaceId } from "../storage/place.js";
+import type { SlotId } from "../storage/slot.js";
+import type { ConstantId } from "../storage/constant.js";
+import type { Block } from "../storage/block.js";
+import type { ScopeId, ScopeMark } from "../storage/marks.js";
+import type { OperationId, OperationRow } from "../operations/operation.js";
+import type { PassingMode, TypeId, TypeRow } from "../../types/rows/type-rows.js";
+import { Pool } from "../storage/pool.js";
+import {
+    type Action,
+    type ActionId,
+    type Flag,
+    type FlagChange,
+    type LivePlace,
+    type Release,
+    type RemainingParts,
+    type Replacement,
+    type ReplacementId,
+    type ScopeExit,
+    type Frame,
+    type FrameDelivery,
+    type Support,
+    type Answer,
+    type Closing,
+    type Context,
+    type Route,
+    type RouteId,
+    type Start,
+    type StartId,
+    type Waiting,
+} from "./release.js";
+import type { Run } from "../storage/run.js";
+import type { Proof } from "./ways.js";
+
+export class ConversionDetails implements ImplicitlyCopyable {
+    readonly payload: TypeId | null;
+    readonly absent: boolean;
+    readonly access: PassingMode;
+
+    constructor(payload: TypeId | null, absent: boolean, access: PassingMode) {
+        design();
+    }
+}
+
+export class Conversion implements ImplicitlyCopyable {
+    readonly from: TypeId;
+    readonly to: TypeId;
+    readonly possible: Run<TypeRow>;
+    readonly payload: TypeId | null;
+    readonly absent: boolean;
+    readonly access: PassingMode;
+
+    constructor(from: TypeId, to: TypeId, possible: Run<TypeRow>, details: ConversionDetails) {
+        design();
+    }
+}
+
+class UseAction implements ImplicitlyCopyable {
+    readonly label: string;
+
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: UseAction): boolean {
+        design();
+    }
+}
+
+export type { UseAction };
+export const useRead = new UseAction("Read");
+export const useChange = new UseAction("Change");
+export const useTake = new UseAction("Take");
+export const usePut = new UseAction("Put");
+export const useLend = new UseAction("Lend");
+export const useEnd = new UseAction("End");
+
+export class Callee implements ImplicitlyCopyable {
+    constructor() {
+        design();
+    }
+}
+
+export class Thread implements ImplicitlyCopyable {
+    constructor() {
+        design();
+    }
+}
+
+export class None implements ImplicitlyCopyable {
+    constructor() {
+        design();
+    }
+}
+
+export type Subject = PlaceId | SlotId | ConstantId;
+
+export type Recipient = PlaceId | SlotId | Callee | Thread | None;
+
+export class UseDetails implements ImplicitlyCopyable {
+    readonly recipient: Recipient;
+    readonly access: PassingMode;
+    readonly support: Run<Support>;
+    readonly until: Run<Start>;
+
+    constructor(recipient: Recipient, access: PassingMode, support: Run<Support>, until: Run<Start>) {
+        design();
+    }
+}
+
+export class Use implements ImplicitlyCopyable {
+    readonly site: OperationId | ActionId;
+    readonly order: uint32;
+    readonly action: UseAction;
+    readonly subject: Subject;
+    readonly recipient: Recipient;
+    readonly access: PassingMode;
+    readonly support: Run<Support>;
+    readonly until: Run<Start>;
+
+    constructor(site: OperationId | ActionId, order: uint32, action: UseAction, subject: Subject, details: UseDetails) {
+        design();
+    }
+}
+
+export class Direct implements ImplicitlyCopyable {
+    readonly step: OperationId;
+
+    constructor(step: OperationId) {
+        design();
+    }
+}
+
+export class Arm implements ImplicitlyCopyable {
+    readonly choice: OperationId;
+    readonly yes: boolean;
+    readonly store: OperationId;
+
+    constructor(choice: OperationId, yes: boolean, store: OperationId) {
+        design();
+    }
+}
+
+export type PrefixSource = Direct | Arm;
+
+export class Prefix implements ImplicitlyCopyable {
+    readonly step: OperationId;
+    readonly sources: Run<PrefixSource>;
+    readonly canGive: boolean;
+
+    constructor(step: OperationId, sources: Run<PrefixSource>, canGive: boolean) {
+        design();
+    }
+}
+
+class Effect implements ImplicitlyCopyable {
+    readonly label: string;
+
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: Effect): boolean {
+        design();
+    }
+}
+
+export type { Effect };
+export const neverFails = new Effect("NeverFails");
+export const releaseFailureOnly = new Effect("ReleaseFailureOnly");
+export const writtenFailurePossible = new Effect("WrittenFailurePossible");
+
+export class Outcome implements ImplicitlyCopyable {
+    readonly reached: boolean;
+    readonly fails: boolean;
+    readonly completes: boolean;
+
+    constructor(reached: boolean, fails: boolean, completes: boolean) {
+        this.reached = reached;
+        this.fails = fails;
+        this.completes = completes;
+    }
+}
+
+export class OperationFacts implements ImplicitlyCopyable {
+    readonly outcome: Outcome;
+    readonly starts: Run<Start>;
+    readonly live: Run<LivePlace>;
+    readonly continuations: Run<Waiting>;
+    readonly uses: Run<Use>;
+
+    constructor(
+        outcome: Outcome,
+        starts: Run<Start>,
+        live: Run<LivePlace>,
+        continuations: Run<Waiting>,
+        uses: Run<Use>,
+    ) {
+        design();
+    }
+}
+
+export class FunctionEnd implements ImplicitlyCopyable {
+    readonly closure: ClosureId | null;
+
+    constructor(closure: ClosureId | null) {
+        design();
+    }
+}
+
+export class FunctionEnds {
+    constructor() {
+        design();
+    }
+
+    note(this: mut<FunctionEnds>, slot: SlotId, known: FunctionEnd): void {
+        design();
+    }
+
+    at(slot: SlotId): FunctionEnd | null {
+        design();
+    }
+}
+
+export class FailureStep implements ImplicitlyCopyable {
+    readonly from: uint32;
+    readonly also: uint32 | OperationId | TypeId | null;
+    readonly to: uint32;
+
+    constructor(from: uint32, also: uint32 | OperationId | TypeId | null, to: uint32) {
+        design();
+    }
+}
+
+export class FailurePaths {
+    readonly steps: Arena<FailureStep>;
+    readonly count: uint32;
+
+    constructor(steps: owned<Arena<FailureStep>>, count: uint32) {
+        design();
+    }
+}
+
+export class Facts {
+    readonly effect: Effect;
+    paths: FailurePaths | null;
+    readonly fails: boolean;
+    pool: Pool;
+    ends: FunctionEnds;
+    blocks: Arena<Block>;
+    starts: Arena<Start>;
+    routes: Arena<Route>;
+    actions: Arena<Action>;
+    releases: Arena<Release>;
+    parts: Arena<RemainingParts>;
+    replacements: Arena<Replacement>;
+    flags: Arena<Flag>;
+    changes: Arena<FlagChange>;
+    exits: Arena<ScopeExit>;
+    proofs: Arena<Proof>;
+    closings: Arena<Closing>;
+    waiting: Arena<Waiting>;
+    supports: Arena<Support>;
+    saved: PairIndex;
+    live: Arena<LivePlace>;
+    frames: Arena<Frame>;
+    deliveries: Arena<FrameDelivery>;
+    uses: Arena<Use>;
+    conversions: Arena<Conversion>;
+    prefixes: Arena<Prefix>;
+    sources: Arena<PrefixSource>;
+    operations: Table<OperationRow, OperationFacts>;
+    boundaries: Table<ScopeMark, Run<Start>>;
+    answers: Table<Start, Answer>;
+    arrivals: Table<Route, Context>;
+    spans: Table<Start, Run<ScopeExit>>;
+    replaced: Table<Start, ReplacementId | null>;
+    actionUses: Table<Action, Run<Use>>;
+    conversion: Table<OperationRow, Id<Conversion> | null>;
+    prefix: Table<OperationRow, Run<Prefix>>;
+
+    constructor(effect: Effect) {
+        design();
+    }
+}
+
+export class Verified {
+    readonly body: Body;
+    readonly facts: Facts;
+
+    constructor(body: owned<Body>, facts: owned<Facts>) {
+        design();
+    }
+
+    at<T>(run: Run<T>, position: uint32): Id<T> {
+        design();
+    }
+    block(id: Id<Block>): Block {
+        design();
+    }
+    start(id: Id<Start>): Start {
+        design();
+    }
+    route(id: Id<Route>): Route {
+        design();
+    }
+    action(id: Id<Action>): Action {
+        design();
+    }
+    release(id: Id<Release>): Release {
+        design();
+    }
+    remaining(id: Id<RemainingParts>): RemainingParts {
+        design();
+    }
+    replacement(id: Id<Replacement>): Replacement {
+        design();
+    }
+    flag(id: Id<Flag>): Flag {
+        design();
+    }
+    change(id: Id<FlagChange>): FlagChange {
+        design();
+    }
+    exit(id: Id<ScopeExit>): ScopeExit {
+        design();
+    }
+    proof(id: Id<Proof>): Proof {
+        design();
+    }
+    closing(id: Id<Closing>): Closing {
+        design();
+    }
+    waiting(id: Id<Waiting>): Waiting {
+        design();
+    }
+    support(id: Id<Support>): Support {
+        design();
+    }
+    livePlace(id: Id<LivePlace>): LivePlace {
+        design();
+    }
+    frameRow(id: Id<Frame>): Frame {
+        design();
+    }
+    delivery(id: Id<FrameDelivery>): FrameDelivery {
+        design();
+    }
+    use(id: Id<Use>): Use {
+        design();
+    }
+    prefixRow(id: Id<Prefix>): Prefix {
+        design();
+    }
+    source(id: Id<PrefixSource>): PrefixSource {
+        design();
+    }
+
+    blockCount(): uint32 {
+        design();
+    }
+    startCount(): uint32 {
+        design();
+    }
+    routeCount(): uint32 {
+        design();
+    }
+    actionCount(): uint32 {
+        design();
+    }
+    releaseCount(): uint32 {
+        design();
+    }
+    remainingCount(): uint32 {
+        design();
+    }
+    replacementCount(): uint32 {
+        design();
+    }
+    flagCount(): uint32 {
+        design();
+    }
+    changeCount(): uint32 {
+        design();
+    }
+    exitCount(): uint32 {
+        design();
+    }
+    proofCount(): uint32 {
+        design();
+    }
+    closingCount(): uint32 {
+        design();
+    }
+    waitingCount(): uint32 {
+        design();
+    }
+    supportCount(): uint32 {
+        design();
+    }
+    livePlaceCount(): uint32 {
+        design();
+    }
+    frameRowCount(): uint32 {
+        design();
+    }
+    deliveryCount(): uint32 {
+        design();
+    }
+    useCount(): uint32 {
+        design();
+    }
+    prefixRowCount(): uint32 {
+        design();
+    }
+    sourceCount(): uint32 {
+        design();
+    }
+
+    effect(): Effect {
+        design();
+    }
+    flags(): Run<Flag> {
+        design();
+    }
+    reached(id: OperationId): boolean {
+        design();
+    }
+    fails(id: OperationId): boolean {
+        design();
+    }
+    completes(id: OperationId): boolean {
+        design();
+    }
+
+    starts(id: OperationId): Run<Start> {
+        design();
+    }
+    boundaries(id: ScopeId): Run<Start> {
+        design();
+    }
+    answer(id: StartId): Answer {
+        design();
+    }
+    arrival(id: RouteId): Context {
+        design();
+    }
+    exits(id: StartId): Run<ScopeExit> {
+        design();
+    }
+    continuations(id: OperationId): Run<Waiting> {
+        design();
+    }
+    live(id: OperationId): Run<LivePlace> {
+        design();
+    }
+    prefix(write: OperationId): Run<Prefix> {
+        design();
+    }
+
+    uses(site: OperationId | ActionId): Run<Use> {
+        design();
+    }
+
+    replaced(start: StartId): Replacement {
+        design();
+    }
+
+    conversion(widen: OperationId): Conversion {
+        design();
+    }
+
+    frame(start: StartId): Frame {
+        design();
+    }
+
+    request(loop: OperationId): OperationId | null {
+        design();
+    }
+
+    nextReached(start: uint32): OperationId | null {
+        design();
+    }
+
+    end(place: PlaceId | SlotId): FunctionEnd | null {
+        design();
+    }
+}

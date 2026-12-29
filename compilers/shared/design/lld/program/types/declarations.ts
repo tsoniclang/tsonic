@@ -1,0 +1,90 @@
+/** [lld]
+ * Owns: Callable definitions, signatures and body annotations
+ * Excludes: Computing a type again
+ */
+
+import { design } from "../../design.js";
+import { type InstanceId, type InstanceKey } from "../../core/storage/key.js";
+import type { Body } from "../../core/bodies/body.js";
+import { type BodyForm } from "../../core/bodies/function.js";
+import { Origin } from "../../core/storage/origin.js";
+import { CallSignature, Definition } from "../../core/storage/signature.js";
+import type { Verified } from "../../core/bodies/verified.js";
+import { type DeclarationId } from "../../names/declarations/declaration.js";
+import type { Bindings } from "../../names/resolution/scopes.js";
+import { type mut, type owned } from "../../platform/core.js";
+import type { Headers } from "../../signatures/contracts/completed.js";
+import { CallableHeader } from "../../signatures/types/publication.js";
+import type { Arrows } from "../../lowering/expressions/closures.js";
+import type { FunctionModifier } from "../../syntax/tokens/modifier.js";
+import { PassingMode, type TypeId } from "../../types/rows/type-rows.js";
+import type { Selected } from "../../typing/rows/targets.js";
+import type { ProgramRows } from "../rows/program.js";
+
+export function formOf(modifier: FunctionModifier | null): BodyForm {
+    design();
+}
+
+export function settled(body: Body, early: boolean): void {
+    design();
+}
+
+export function construction(body: Body, owner: TypeId): BodyForm {
+    design();
+}
+
+export function definition(bindings: Bindings, id: DeclarationId): Definition {
+    design();
+}
+
+export function publish(
+    bindings: Bindings,
+    headers: Headers,
+    target: Selected,
+    code: owned<Verified>,
+    rows: mut<ProgramRows>,
+): void {
+    design();
+}
+
+export function copyDefinition(bindings: Bindings, headers: Headers, key: InstanceKey, origin: Origin): Definition {
+    design();
+}
+
+export function publishCopy(
+    source: Definition,
+    headers: Headers,
+    header: CallableHeader,
+    code: owned<Verified>,
+    rows: mut<ProgramRows>,
+): void {
+    design();
+}
+
+export function publishClosure(headers: Headers, arrows: Arrows, code: owned<Verified>, rows: mut<ProgramRows>): void {
+    design();
+}
+
+export function declaredSignature(
+    headers: Headers,
+    type: TypeId,
+    owner: TypeId | null,
+    access: PassingMode | null,
+    rows: mut<ProgramRows>,
+): CallSignature {
+    design();
+}
+
+export function publishClassForms(bindings: Bindings, headers: Headers, rows: mut<ProgramRows>): void {
+    design();
+}
+
+export function publishExternal(
+    bindings: Bindings,
+    headers: Headers,
+    target: Selected,
+    deviceBody: InstanceId | null,
+    rows: mut<ProgramRows>,
+): void {
+    design();
+}

@@ -1,0 +1,103 @@
+/** [lld]
+ * Owns: Represent demand and index membership by checked identity
+ * Excludes: Deciding reachability
+ */
+
+import { design } from "../../design.js";
+import { Call, type Target } from "../../core/operations/call.js";
+import { Id } from "../../base/identity/id.js";
+import type { OperationId } from "../../core/operations/operation.js";
+import type { ConstantId } from "../../core/storage/constant.js";
+import type { ClosureId, DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../../core/storage/key.js";
+import type { Origin } from "../../core/storage/origin.js";
+import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { type List } from "../../platform/list.js";
+import type { ModuleId } from "../../source/project.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
+import type { BodyList } from "./body-list.js";
+import type { Entry, ExportedAlias } from "./boundary.js";
+import type { Program } from "./program.js";
+
+export type Subject =
+    TypeId | InstanceId | ClosureId | ExternalId | DeliveryId | ModuleConstantId | ConstantId | Id<ExportedAlias>;
+
+export class Source implements ImplicitlyCopyable {
+    readonly origin: Origin;
+    readonly position: uint32;
+
+    constructor(origin: Origin, position: uint32) {
+        design();
+    }
+}
+
+export class UseSite implements ImplicitlyCopyable {
+    readonly origin: Origin;
+    readonly home: ModuleId;
+    readonly source: Source | null;
+    readonly body: uint32 | null;
+    readonly operation: OperationId | null;
+
+    constructor(
+        origin: Origin,
+        home: ModuleId,
+        source: Source | null,
+        body: uint32 | null,
+        operation: OperationId | null,
+    ) {
+        design();
+    }
+}
+
+export class Demand implements ImplicitlyCopyable {
+    readonly subject: Subject;
+    readonly reason: string;
+    readonly origin: Origin;
+    readonly home: ModuleId;
+    readonly source: Source | null;
+    readonly body: uint32 | null;
+    readonly operation: OperationId | null;
+
+    constructor(subject: Subject, reason: string, at: UseSite) {
+        design();
+    }
+}
+
+export class DemandIndex {
+    constructor(program: Program, bodies: BodyList, entries: List<Entry>, demand: List<Demand>) {
+        design();
+    }
+
+    choose(this: mut<DemandIndex>, body: uint32, operation: OperationId, target: InstanceId): void {
+        design();
+    }
+
+    target(body: uint32, operation: OperationId, call: Call): Target {
+        design();
+    }
+
+    call(body: uint32, operation: OperationId, row: Call): Call {
+        design();
+    }
+
+    body(number: uint32): boolean {
+        design();
+    }
+    entry(id: InstanceId): boolean {
+        design();
+    }
+    external(id: ExternalId): boolean {
+        design();
+    }
+    constant(id: ConstantId): boolean {
+        design();
+    }
+    delivery(id: DeliveryId): boolean {
+        design();
+    }
+    ownsDelivery(id: DeliveryId): boolean {
+        design();
+    }
+    release(type: TypeId): boolean {
+        design();
+    }
+}

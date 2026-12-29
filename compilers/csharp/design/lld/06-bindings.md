@@ -124,7 +124,7 @@ only a different overload of the same constructor is called.
 
 ## 15. Foreign operations
 
-Apply [shared part 14 §4](../../../shared/design/lld/14-descriptions.md)
+Apply [shared part 14 §4](../../../shared/design/legacy/lld/14-descriptions.md)
 to every library. The import reader owns .NET identity, direction, lifetime
 and physical layout. The generator owns any selected P/Invoke adapter,
 its cleanup and its unsafe inventory. Do not add a package-specific
@@ -157,7 +157,7 @@ partial failure cleanup, before admitting a foreign binding.
 ## 16. Runtime operations
 
 Read the reached ExternalId and `program.external(id).rules` first.
-Use only [shared writer boundaries](../../../shared/design/lld/program/writers.md#selected-boundaries).
+Use only [shared writer boundaries](../../../shared/design/legacy/lld/program/writers.md#selected-boundaries).
 Use the device plan in part 9 and the exact SIMD, unfilled memory
 and pointer obligations in part 10. Parts 5 and 5a own task suspension,
 uncaught reporting and executor input. Section 18 owns host conversion

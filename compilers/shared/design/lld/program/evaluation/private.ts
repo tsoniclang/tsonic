@@ -1,0 +1,137 @@
+/** [lld]
+ * Responsibility: The numbered roots of one private group: module constants, explicit operands and at most one
+ *   question about a body
+ */
+
+import { design } from "../../design.js";
+import type { Span } from "../../source/span.js";
+import type { IdList } from "../../base/identity/list.js";
+import type { InstanceId } from "../../core/storage/key.js";
+import type { Reports } from "../../diagnostics/reports.js";
+import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
+import type { Bindings } from "../../names/resolution/scopes.js";
+import { type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type List } from "../../platform/list.js";
+import type { Headers } from "../../signatures/contracts/completed.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
+import type { Bodies } from "../search/bodies.js";
+import type { Demand } from "../applications/demand.js";
+import type { Initializers } from "../templates/initializers.js";
+import type { ProgramRows } from "../rows/program.js";
+import { type Applied } from "../templates/requests.js";
+import { type Source } from "../applications/translation.js";
+import { type Waiting } from "../search/waiting.js";
+
+export class Asked {
+    readonly owner: DeclarationId;
+    readonly node: NodeId;
+    readonly source: Source;
+
+    readonly use: Span | null;
+
+    constructor(owner: DeclarationId, node: NodeId, source: owned<Source>, use: Span | null) {
+        design();
+    }
+}
+
+export type Extent = OnlyCalls | CallsAndClaims;
+export class OnlyCalls {}
+export class CallsAndClaims {}
+
+export class Reached {
+    readonly constants: IdList<Declaration>;
+    readonly helpers: IdList<Declaration>;
+    readonly applied: boolean;
+    readonly waiting: List<Waiting>;
+    readonly extent: Extent;
+
+    constructor(
+        constants: owned<IdList<Declaration>>,
+        helpers: owned<IdList<Declaration>>,
+        applied: boolean,
+        waiting: owned<List<Waiting>>,
+        extent: owned<Extent>,
+    ) {
+        design();
+    }
+}
+
+export function requestsIn(bindings: Bindings, headers: Headers, helpers: IdList<Declaration>): boolean {
+    design();
+}
+
+export class PrivateGroup {
+    constructor(bindings: Bindings, inputs: Initializers, reached: Reached, asked: Asked | null) {
+        design();
+    }
+
+    count(): uint32 {
+        design();
+    }
+    end(): uint32 {
+        design();
+    }
+    text(number: uint32): uint32 {
+        design();
+    }
+    textCount(): uint32 {
+        design();
+    }
+    isText(position: uint32): boolean {
+        design();
+    }
+    refused(id: DeclarationId): boolean {
+        design();
+    }
+    has(id: DeclarationId): boolean {
+        design();
+    }
+    whole(position: uint32): uint32 {
+        design();
+    }
+    single(position: uint32): boolean {
+        design();
+    }
+    caller(site: NodeId): NodeId | null {
+        design();
+    }
+
+    application(position: uint32): Applied | null {
+        design();
+    }
+
+    use(position: uint32): Span | null {
+        design();
+    }
+
+    at(position: uint32): DeclarationId {
+        design();
+    }
+
+    site(bindings: Bindings, position: uint32): NodeId {
+        design();
+    }
+
+    idle(position: uint32): boolean {
+        design();
+    }
+
+    root(position: uint32): InstanceId | null {
+        design();
+    }
+
+    requireRoot(position: uint32): InstanceId {
+        design();
+    }
+
+    verify(
+        this: mut<PrivateGroup>,
+        headers: mut<Headers>,
+        bodies: mut<Bodies>,
+        group: mut<Demand>,
+        rows: mut<ProgramRows>,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+}

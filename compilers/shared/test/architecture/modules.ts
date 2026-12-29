@@ -17,7 +17,7 @@ function words(value: string): string[] {
 
 function readMap(): Map<string, Module> {
     const map = new Map<string, Module>();
-    const text = readFileSync("design/lld/README.md", "utf8");
+    const text = readFileSync("design/legacy/lld/README.md", "utf8");
     const start = text.indexOf("| Folder | Owns | May import | Public files | Private files | Parts | Tests |");
     assert.ok(start >= 0, "Missing compiler module map");
     for (const row of text.slice(start).split("\n\n")[0]!.split("\n").slice(2)) {
@@ -98,7 +98,7 @@ export function checkFolders(roots: string[]): void {
         }
     }
     for (const [folder, files] of byFolder) {
-        subject(folder, files, folder === "design/lld" ? 30 : 20);
+        subject(folder, files, folder === "design/legacy/lld" ? 30 : 20);
     }
     subject("tests/programs/comparisons/libraries", new Set(["one.json", "one.LICENSE"]), 1);
     assert.throws(() => subject("test", new Set(["a.test.mjs"])), /needs a subject/);

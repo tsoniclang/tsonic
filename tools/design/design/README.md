@@ -1,0 +1,116 @@
+# Checking a compiler against its design
+
+From the root build the shared compiler with `npm --prefix compilers/shared run build`.
+Run `npm run design -- check`. The tool uses the compiler of the calling checkout.
+`npm run design -- generate` creates missing design files from the public
+surface, including private constructors, storage that gives a result its borrowed
+origins and dependencies needed by constants.
+It uses the root formatter, inserts a call to `design()` in place of a body
+and opens each new file exclusively. It never updates an existing file. It keeps blank lines between declarations
+and members and separates the imports from the first declaration.
+`npm run design -- generate --check` compares file coverage and signatures
+without writing anything. It ignores differences in prose and function bodies.
+
+The default component is `shared compilers/shared/src compilers/shared/design/lld`.
+Repeat `--component NAME SOURCE DESIGN` for other trees. Paths are relative to
+the working directory. A component supplies just these two paths under its
+name. Its high-level design is `HLD.md` beside the design source directory.
+Include shared when checking a writer that uses it.
+
+`check` reads the working files. With `--range BASE..HEAD` it reads committed
+trees from Git, without changing the checkout. An error names the file,
+declaration and problem and gives a nonzero exit. A missing directory,
+unreadable input or parse failure also fails the check.
+
+Run `npm run test:design` for the tool suite. Normal tests exercise a freshly
+generated skeleton in isolation and the checked-in design when present.
+Use `--moving` only until the folder table lands. This permits a missing
+table while the existing dependency tests run. See [shared structure
+coverage](shared-tests.md) for the separate guarantees.
+
+A snapshot hints when a named export has no observed outside use or use
+in another public signature. It distinguishes file-local use from no observed
+use. The package entry and build-supplied platform are excluded. Test imports,
+writer imports, re-exports and the generated owner test inventory count.
+Dynamic consumers may escape observation. A hint never authorizes removal.
+
+## 1. The design compiles
+
+Check design modules together as library roots with Tsonic and the compiler's
+platform declarations. No source implementation fills a missing declaration.
+A function returning `int32` can call the supplied never-returning stub.
+Returning `"zero"` instead fails. Report invalid inputs and exhausted limits too.
+
+## 2. Files correspond
+
+Pair all `.ts` files by relative path in both directions. A pair named
+`flow/edge.ts` passes. A source alone or an orphan design fails. Only the
+tool's root `design.ts` stub belongs exclusively to the design.
+
+## 3. Declarations agree
+
+Compare ordered overloads, modifiers, attributes, bounds, types, values and
+member signatures. Resolve imported names through aliases and re-exports.
+Allow unmentioned private helpers. The same `Id<Row>` from the same module
+passes. Another module's `Id`, an added public member or reversed overloads fail.
+
+## 4. Retained statements and comments agree
+
+Within each matched declaration and block, find the retained statements and
+ordinary comments in order. Extra implementation steps are allowed. Only
+the standalone statement `design();` stands for omitted work. A kept
+`close();` after `flush();` passes with logging between. Reversing them or
+moving the comment on the close into a conditional fails.
+
+## 5. Design text stays in the design
+
+Recognize `// [lld]`, `/* [lld] */` and `/** [lld] */` at the start of comment
+text, including inside a body. A string containing the marker passes in
+source. An actual marked comment in source fails.
+
+## 6. New public declarations and files have text
+
+A range checks additions against their parents. Existing source can acquire
+a skeleton without prose. A new file needs marked text at the top about its
+responsibility. A new public declaration needs text immediately above it.
+Class text may cover a constructor or plain accessor. A new class with a
+description and a constructor passes. Adding an undocumented operation
+fails. Metadata alone supplies no description. Reviewers judge the prose.
+
+## 7. Rule names resolve
+
+Read `id: loan.storage` and `cites: loan.storage` on their own lines in
+marked text. Lists use commas. A writer may cite `shared#loan.storage`.
+One definition and two citations pass. A repeated id in one component or
+a citation to a missing id fails.
+
+## 8. Folders respect their dependencies
+
+Read one Markdown table with columns `Folder` and `May use`. Entries are
+source-relative folders, comma separated. A dot names the root. An empty
+cell grants no other folder. The longest matching row owns each file.
+Imports within a folder are free. Check private files and re-exports too.
+With a row granting `verify` access to `flow`, an import from `flow` passes.
+An import from `lowering`, a row naming a nonexistent folder or a grant
+that no import uses fails.
+
+## 9. Restricted declarations keep their consumers
+
+`onlyFor: verify, flow/edge.ts` permits the named subtree and file, plus
+use within the declaring file. Follow resolved uses through aliases and
+re-exports. An alias used by `verify/check.ts` passes. Its use in
+`emit/run.ts` fails, as does a restriction naming an absent file.
+
+## 10. The design changes first
+
+For a code change in a range, compare the changed contract with the design
+in its parent. A design-only commit followed by the matching code passes.
+Introducing both signatures together fails. Retained rules also have to
+hold against the preceding design. A change only to a function body with
+unchanged text produces a hint. Reviewers decide whether a body changes a
+rule. A hint alone does not fail a check.
+
+Check each commit on each side of a merge against its own parent. Inheriting
+either parent’s declaration introduces no new change at the merge. A
+conflict resolution that differs from both parents is a change at the merge
+and needs a matching design in a parent.

@@ -1,0 +1,14 @@
+/** [lld]
+ * Owns: the pin, the loan, the `Split` and the names
+ */
+
+import { design } from "../../design.js";
+import { type mut } from "../../platform/core.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
+import type { TypedRows } from "../../typing/rows/body.js";
+import type { Splitting } from "../../typing/rows/statements.js";
+import type { Frame } from "../frame/frame.js";
+
+export function split(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Splitting): void {
+    design();
+}

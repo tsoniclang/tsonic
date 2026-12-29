@@ -12,7 +12,7 @@ spec: ["lld/21-command.md", "lld/07-evaluation.md", "lld/23-code.md", "lld/11-in
 
 | 1. Tsonic writes the files | 2. The platform builds them |
 | --- | --- |
-| `npx tsonic build` writes the selected output and stops. | [Run the platform command](../command-line/build.md) separately. Node runs JavaScript directly. |
+| `npx tsonic build` writes the selected output and stops. | [Run the platform command](build.md) separately. Node runs JavaScript directly. |
 
 The command normally reports up to 200 findings. Use `--diagnostics` to ask for fewer while correcting a first error. This option affects the report. It gives the compiler no extra space for a calculation.
 

@@ -134,7 +134,7 @@ function chapters(directory: string): Map<string, string> {
     const files = readdirSync(directory, { recursive: true, encoding: "utf8" })
         .filter(name => name.endsWith(".md") && name !== "README.md")
         .map(name => name.replaceAll(sep, "/"));
-    const command = "../../../../cli/command/design/";
+    const command = "../../../../../cli/command/design/";
     for (const file of readdirSync(join(directory, command), { recursive: true, encoding: "utf8" })) {
         if (file.endsWith(".md")) {
             files.push(command + file);
@@ -194,7 +194,7 @@ test("the written files of each stage match the low-level design", () => {
     const planned = new Set<string>();
     const written = new Set<string>();
     const owners = new Map<string, string>();
-    const directory = "design/lld";
+    const directory = "design/legacy/lld";
     for (const [file, part] of chapters(directory)) {
         const text = readFileSync(join(directory, file), "utf8");
         for (const line of text.split("\n")) {

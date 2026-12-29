@@ -1,0 +1,15 @@
+/** [lld]
+ * Owns: Substitute a verified body, its places, slots, operations, constants and targets
+ * Excludes: Choosing calls
+ */
+
+import { design } from "../design.js";
+import type { Ways } from "../core/bodies/ways.js";
+import { Body } from "../core/bodies/body.js";
+import { type mut } from "../platform/core.js";
+import type { Relocation } from "./relocate.js";
+import type { SharedFields } from "./shared-fields.js";
+
+export function substitute(fields: SharedFields, body: Body, map: Relocation, ways: Ways, selected: mut<Ways>): Body {
+    design();
+}

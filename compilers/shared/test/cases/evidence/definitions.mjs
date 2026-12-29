@@ -186,7 +186,7 @@ function executableBuiltins(extra) {
 }
 
 export function checkCatalog(extra = "") {
-    const spec = readFileSync(new URL("../design/lld/program/checked-program.md", source), "utf8");
+    const spec = readFileSync(new URL("../design/legacy/lld/program/checked-program.md", source), "utf8");
     function exact(header, count, actual) {
         const start = spec.indexOf(header);
         assert.notEqual(start, -1, header);

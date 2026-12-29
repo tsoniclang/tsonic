@@ -1,0 +1,106 @@
+/** [lld]
+ * Data and work: Required and supplied member pairs, receiver convention, inputs and result after substitution
+ * Excludes: overload selection at a call
+ */
+
+import { design } from "../../design.js";
+import { type borrow, type mut, type owned } from "../../platform/core.js";
+import { type Declarations, MemberEvidence } from "../types/publication.js";
+import { type DeclarationId } from "../../names/declarations/declaration.js";
+import type { Bindings } from "../../names/resolution/scopes.js";
+import { type NodeId } from "../../syntax/nodes/node.js";
+import { Finding } from "../../diagnostics/finding.js";
+import { type Reports } from "../../diagnostics/reports.js";
+import type { ValueRequirements } from "../../types/relations/requirements.js";
+import type { Syntax } from "../../syntax/tree/tree.js";
+
+import type { Types } from "../../types/formation/formation.js";
+import type { SignatureFormation } from "../types/annotations.js";
+import { type Contract, type Contracts } from "./contracts.js";
+
+export class Conformance {
+    evidence: MemberEvidence;
+
+    constructor() {
+        design();
+    }
+
+    answered(head: NodeId, required: DeclarationId, concrete: boolean): boolean {
+        design();
+    }
+
+    finished(): borrow<MemberEvidence> {
+        design();
+    }
+
+    refuse(
+        this: mut<Conformance>,
+        head: NodeId,
+        required: DeclarationId,
+        finding: owned<Finding>,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+
+    implement(
+        this: mut<Conformance>,
+        head: NodeId,
+        required: DeclarationId,
+        candidate: DeclarationId,
+        generic: boolean,
+    ): void {
+        design();
+    }
+
+    checkDomains(
+        this: mut<Conformance>,
+        syntax: Syntax,
+        types: mut<Types>,
+        values: ValueRequirements,
+        contracts: Contracts,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+
+    domains(
+        syntax: Syntax,
+        types: mut<Types>,
+        values: ValueRequirements,
+        contracts: Contracts,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+}
+
+export class Witnesses {
+    constructor(bindings: Bindings, contracts: Contracts, results: mut<Conformance>) {
+        design();
+    }
+
+    member(
+        this: mut<Witnesses>,
+        types: mut<Types>,
+        formation: mut<SignatureFormation>,
+        contract: Contract,
+        required: DeclarationId,
+        reports: mut<Reports>,
+    ): boolean | DeclarationId {
+        design();
+    }
+
+    check(this: mut<Witnesses>, types: mut<Types>, formation: mut<SignatureFormation>, reports: mut<Reports>): boolean {
+        design();
+    }
+}
+
+export function checkSuppliers(
+    bindings: Bindings,
+    evidence: MemberEvidence,
+    rows: Declarations,
+    reports: mut<Reports>,
+): boolean {
+    design();
+}

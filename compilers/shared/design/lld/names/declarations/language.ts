@@ -1,0 +1,37 @@
+/** [lld]
+ * Data and work: The text of the source of the language in its parts, its module, and the contract of its functions
+ * Excludes: which programs have it
+ */
+
+import { design } from "../../design.js";
+import { type mut, type uint32 } from "../../platform/core.js";
+import { type List } from "../../platform/list.js";
+import { UnitSource } from "../../source/project.js";
+import type { Syntax } from "../../syntax/tree/tree.js";
+import type { ParsedFile } from "../../syntax/events/file.js";
+import type { CoreCatalog } from "./core.js";
+
+export const codeName = "code";
+export const astName = "ast";
+
+export function needsAst(files: List<ParsedFile>): boolean {
+    design();
+}
+
+export function languageModule(position: uint32): UnitSource {
+    design();
+}
+
+export const defaultImports = "lang:defaults";
+
+export function included(specifier: string, home: string, name: string): boolean {
+    design();
+}
+
+export function catalogModule(core: CoreCatalog, specifier: string, position: uint32): UnitSource | null {
+    design();
+}
+
+export function stateLanguage(syntax: mut<Syntax>): void {
+    design();
+}

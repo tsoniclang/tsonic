@@ -1,0 +1,112 @@
+/** [lld]
+ * Owns: `External`, `ModuleConstant`, `Entry`, `ExportedAlias`, `Module`, `Site`
+ * Excludes: loading an implementation
+ */
+
+import { design } from "../../design.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
+import type { ConstantId } from "../../core/storage/constant.js";
+import type { Application } from "../../core/bodies/function.js";
+import type { InstanceId } from "../../core/storage/key.js";
+import type { Origin } from "../../core/storage/origin.js";
+import type { DeclarationId } from "../../names/declarations/declaration.js";
+import { type ImplicitlyCopyable, type owned, type uint32 } from "../../platform/core.js";
+import type { ExternalRules } from "../../source/external.js";
+import type { ModuleId } from "../../source/project.js";
+import type { CallSignature, Definition } from "../../core/storage/signature.js";
+
+export class Overload implements ImplicitlyCopyable {
+    readonly declaringClass: DeclarationId | null;
+    readonly position: uint32;
+
+    readonly deviceBody: InstanceId | null;
+
+    constructor(declaringClass: DeclarationId | null, position: uint32, deviceBody: InstanceId | null) {
+        design();
+    }
+}
+
+export class External {
+    readonly origin: Origin;
+    readonly module: ModuleId;
+    readonly name: string;
+    readonly declaringClass: DeclarationId | null;
+    readonly overload: uint32;
+    readonly application: Application;
+    readonly signature: CallSignature;
+    readonly deviceBody: InstanceId | null;
+    readonly rules: ExternalRules;
+
+    constructor(
+        definition: Definition,
+        overload: Overload,
+        application: Application,
+        signature: CallSignature,
+        rules: owned<ExternalRules>,
+    ) {
+        design();
+    }
+
+    constructs(): boolean {
+        design();
+    }
+}
+
+export class ModuleConstant implements ImplicitlyCopyable {
+    readonly origin: Origin;
+    readonly module: ModuleId;
+    readonly owner: DeclarationId | null;
+    readonly name: string;
+    readonly type: TypeId;
+    readonly value: ConstantId;
+
+    constructor(definition: Definition, owner: DeclarationId | null, type: TypeId, value: ConstantId) {
+        design();
+    }
+}
+
+export class ExportedAlias implements ImplicitlyCopyable {
+    readonly root: ModuleId;
+    readonly name: string;
+    readonly type: TypeId;
+    readonly origin: Origin;
+
+    constructor(root: ModuleId, name: string, type: TypeId, origin: Origin) {
+        design();
+    }
+}
+
+export class Entry implements ImplicitlyCopyable {
+    readonly root: ModuleId;
+    readonly name: string;
+    readonly instance: InstanceId;
+    readonly origin: Origin;
+
+    constructor(root: ModuleId, name: string, instance: InstanceId, origin: Origin) {
+        design();
+    }
+}
+
+export class Module implements ImplicitlyCopyable {
+    readonly packageInstance: string;
+    readonly name: string;
+    readonly path: string;
+
+    constructor(packageInstance: string, name: string, path: string) {
+        design();
+    }
+
+    language(): boolean {
+        design();
+    }
+}
+
+export class Site implements ImplicitlyCopyable {
+    readonly module: ModuleId;
+    readonly start: uint32;
+    readonly end: uint32;
+
+    constructor(module: ModuleId, start: uint32, end: uint32) {
+        design();
+    }
+}

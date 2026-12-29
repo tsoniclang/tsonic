@@ -119,7 +119,7 @@ no error exit, and no list is left half grown.
 ### A release that fails
 
 The following examples of a task closing at release use immediate close as on Mojo, C# and Rust.
-[Part 9](../../compilers/shared/design/lld/09-concurrency.md#ending-ownership-of-a-task) distinguishes the
+[Part 9](../../compilers/shared/design/legacy/lld/09-concurrency.md#ending-ownership-of-a-task) distinguishes the
 end of ownership from physical cancellation on JavaScript.
 
 Closing a task or a sequence can end with an error: its `finally` can
@@ -239,7 +239,7 @@ initialized only after evaluation and installation succeed. Before the last
 required field is installed, allow only direct initialization and operations
 on already initialized parts. No use, capture, publication or cleanup hook
 of incomplete `this`. On failure, release **only** installed fields in
-reverse [order of arrival](../../compilers/shared/design/lld/03-ownership.md), using the field rule for replacement. Construction with no fields starts
+reverse [order of arrival](../../compilers/shared/design/legacy/lld/03-ownership.md), using the field rule for replacement. Construction with no fields starts
 complete. From the instant the last field is installed the normal whole-value
 release rule applies, even if a later validation fails. A successful exit
 requires a complete receiver. Code relying on additional invariants in a
@@ -378,7 +378,7 @@ function f(w: owned<Tx | K | null>, b: boolean): void {
 
 ## Shared ownership and mutation
 
-Use [Rc or Arc](../../compilers/shared/design/lld/details/library-surface.md#4-shared-ownership-and-interior-change).
+Use [Rc or Arc](../../compilers/shared/design/legacy/lld/details/library-surface.md#4-shared-ownership-and-interior-change).
 A clone produces another owner of the same allocation. A move transfers
 an existing claim. `downgrade` supplies a weak observer. Strong cycles
 need deliberate weak links. `.value` grants read access rooted in a live
@@ -401,7 +401,7 @@ The library returns an ordinary `MutexGuard`. Its hook releases the
 lock on every exit after successful entry. Moving the guard transfers
 that obligation. The guard retains the lock, and a protected loan is
 rooted in the guard. A wait needs its exclusive reborrow. The guard
-implements `ThreadBound` and [`MustNotSuspend`](../../compilers/shared/design/lld/26-public-contracts.md#8-mustnotsuspend).
+implements `ThreadBound` and [`MustNotSuspend`](../../compilers/shared/design/legacy/lld/26-public-contracts.md#8-mustnotsuspend).
 The library detects same-thread reentry even through another handle before
 blocking. There is no static second-acquisition diagnostic and no general
 guarantee against deadlock involving several locks.
@@ -410,7 +410,7 @@ guarantee against deadlock involving several locks.
 
 `Send` means exclusive ownership can safely change thread, including
 destruction on the recipient. `Sync` means concurrent shared access is
-safe. Derive them separately. A [class claim](../../compilers/shared/design/lld/09-concurrency.md#class-claims)
+safe. Derive them separately. A [class claim](../../compilers/shared/design/legacy/lld/09-concurrency.md#class-claims)
 requests the same check at the class. With `Unsafe` the author takes
 responsibility for that capability of the whole class. For derivation
 check fields, capture modes, cleanup, accessed native state and component
@@ -485,7 +485,7 @@ owns any result that was prepared but not delivered.
 
 At every possible suspension, including an await that may complete immediately:
 
-1. Determine continuation and cleanup liveness. Reject live synchronous guards and unprotected loans, including those in captures and views. A dead trivial view needs no frame slot. A guard remains live until released. Apply the [four conditions in part 9](../../compilers/shared/design/lld/09-concurrency.md#5-what-lives-across-a-suspension) to every incoming grant. Keep the backing and required rights through every resume and close, including cleanup-only uses.
+1. Determine continuation and cleanup liveness. Reject live synchronous guards and unprotected loans, including those in captures and views. A dead trivial view needs no frame slot. A guard remains live until released. Apply the [four conditions in part 9](../../compilers/shared/design/legacy/lld/09-concurrency.md#5-what-lives-across-a-suspension) to every incoming grant. Keep the backing and required rights through every resume and close, including cleanup-only uses.
    A completed left operand can still be needed by a binary operation
    whose right operand suspends. A scalar observation is a value. An
    identity comparison needs the observed object to remain live.
@@ -502,5 +502,5 @@ At every possible suspension, including an await that may complete immediately:
 
 This defines safety at suspension, not a mandate for the frontend to
 synthesize machines. The provider must specify start, completion and the consequences of ending
-ownership. [Part 15](../../compilers/shared/design/lld/15-iteration-and-async.md#3-async-generators) covers
+ownership. [Part 15](../../compilers/shared/design/legacy/lld/15-iteration-and-async.md#3-async-generators) covers
 the native iterator protocol and the limitations of close before first use.
