@@ -37,7 +37,6 @@ import { design } from "../design.js";
 import type { borrow, mut, owned, uint32 } from "../platform/core.js";
 import type { Uint32Vector } from "../base/identity/uint32-vector.js";
 import type { List } from "../platform/list.js";
-import type { Body } from "../core/bodies/body.js";
 import type { Child, Structure } from "../core/bodies/links.js";
 import type {
     BodyStamp,
@@ -96,26 +95,13 @@ export class Cases {
  */
 export class Retained {
     /** [lld] Associate the final decisions with their typed children, including a selected empty alternative. */
-    constructor(body: Body, kept: Kept) {
-        design();
-    }
-
-    /** [lld]
-     * For a removed predicate return the statement that owns its remaining
-     * verification reads. Only type tests with no other surviving operation
-     * in the predicate may move to proof-only phases. Use the operation
-     * itself as evidence. Retain calls, moves and checked accesses.
-     */
-    proofOwner(expression: ExpressionRef): StatementRef | null {
+    constructor(source: Structure, kept: Kept) {
         design();
     }
 
     /**
      * [lld] Walk keys up to the first sure match and guards only after possible matches. A false test with
-     * effects stays in place. A decided key with only verification reads is
-     * no longer a semantic test. Remove the miss or end the search on a hit.
-     * Preserve earlier dynamic keys and their order within a group.
-     * Preserve an otherwise pure false guard if earlier keys still have effects.
+     * effects stays in place. Preserve an otherwise pure false guard if earlier keys still have effects.
      * Keep constant ids at exactly the retained indices. A key replaced by a prefix and a false
      * predicate no longer denotes an equality. No constant list survives that replacement.
      * End the search on an unconditional match. Keep a default shared by a live label and miss only once.
