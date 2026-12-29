@@ -54,6 +54,10 @@ export function methodItem(
     design();
 }
 
+export function genericParameters(source: Assembly, method: uint32, count: uint32): string {
+    design();
+}
+
 export function variadic(source: Assembly, method: uint32, sig: Signature): boolean {
     design();
 }

@@ -53,11 +53,13 @@ export class Supplier {
 export class OutputNames {
     images: Map<uint32, string>;
     declarations: Map<string, string>;
+    sourceStorage: Map<string, string>;
     owners: Map<uint32, string>;
     suppliers: Supplier[];
     constructor() {
         this.images = new Map<uint32, string>();
         this.declarations = new Map<string, string>();
+        this.sourceStorage = new Map<string, string>();
         this.owners = new Map<uint32, string>();
         this.suppliers = [];
     }

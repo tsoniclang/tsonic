@@ -67,7 +67,8 @@ export class CSharp implements Target {
     }
 
     emit(this: mut<CSharp>, program: Program, plan: Plan, output: mut<Output>): void {
-        if (!projectReady(plan.folder, this.classLibrary, this.references.providers, output)) {
+        const owner = projectReady(plan.folder, this.classLibrary, this.references.providers, output);
+        if (owner === null) {
             return;
         }
         let options = createOptions();
@@ -132,7 +133,10 @@ export class CSharp implements Target {
         const targets =
             raw.files.len() !== 0 || extra.len() !== 0 || options.names.images.len() !== 0 || digest !== null;
         if (targets) {
-            output.text("Tsonic.targets", imageTargets(options.names.images, digest, raw, extra, plan));
+            output.text(
+                "Tsonic.targets",
+                imageTargets(options.names.images, digest, this.references.sources, plan.output, owner),
+            );
         }
         write(project, this.references, output, targets ? join(plan.output, "Tsonic.targets") : null);
     }

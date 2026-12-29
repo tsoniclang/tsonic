@@ -81,7 +81,8 @@ export class Library {
         const project = source.project && !dependency && !inherited;
         if (project) {
             const name = scope.names.name(path);
-            const link = new Link(source.id, path, "", 0);
+            let link = new Link(source.id, path, "", 0);
+            link.unmanaged = scope.names.unmanaged(path);
             this.bindings.push(new SourceBinding(null, name, "class", 0, move(link)));
         }
         let group = new Group();

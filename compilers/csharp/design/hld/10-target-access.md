@@ -197,9 +197,8 @@ is a selection failure, never a guessed word size or a managed bit copy.
 ### Managed storage and allocators
 
 For either checked pointer.address input, read or writable, bind Pin
-on the original Memory<T> of the exact slice. The method group retains
-the view across a collection and includes its starting index. It holds
-no pin. Do not materialize an element, promote a read loan to a write
+on the original Memory<T> of the exact slice. Keep the memory including
+its starting index across a collection. Acquire no pin until physical access. Do not materialize an element, promote a read loan to a write
 loan or change a count. Offset changes only the signed displacement.
 Preserve the source access obligation through all casts and transfers.
 For example, the address of the suffix starting at 2 and an offset of
@@ -301,7 +300,7 @@ requests the raw unit.
 
 A view or edit from a pointer is an ordinary selected source or native
 call. Preserve the pointer-rooted grant from the memory contract, including owner,
-offset and access through the last use. A read leaves the prefix
+offset and access through the last use. For a managed origin retain the original Memory<T> with its byte displacement through casts. Check the start and count against that memory and slice the original range. Use no pointer after the pin ends. A read leaves the prefix
 unchanged. An edit requires exclusive access. Check displacement, count,
 stride and end before exposing the range. A zero length needs no
 dereference. Keep the origin alive across a cast and offset. A provider
@@ -311,8 +310,17 @@ copy the elements to satisfy this contract.
 Allocation and disposal are ordinary linked operations. Verify the
 declared alignment, product of count and stride, empty sentinel,
 original allocator and one release after all element ends. A view
-cannot free its owner. No generated allocator, pointer-backed span
-factory or extra unsafe context follows from those calls.
+cannot free its owner. A call-local heap view uses the provider span.
+Only a range live across suspension borrows through a private MemoryManager<T>.
+It keeps the checked address and extent, exposes only the granted access and
+never frees the block. A managed view uses a slice of the retained memory.
+For a changed element type, project the checked bytes from the current span
+each time. Never save a physical address into movable storage.
+
+Pin the isolated bridge forms before emission. Each generic bridge has one
+unmanaged T and calls one inspected method with T. Convert only the address
+between nint and T*. Pass the count unchanged. Validate result, parameter
+order and unique call number. Keep all allocation and release in the provider.
 
 ### Ordinary forms in the same selection
 

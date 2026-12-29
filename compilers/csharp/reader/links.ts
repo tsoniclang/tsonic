@@ -49,6 +49,7 @@ export class Link {
     instance: boolean;
     exclusive: boolean;
     raw: boolean;
+    unmanaged: string;
     defaults: uint32;
     bindingId(): string {
         const suffix = this.method === 0 ? "" : `#${this.method}`;
@@ -71,6 +72,7 @@ export class Link {
         this.instance = false;
         this.exclusive = false;
         this.raw = false;
+        this.unmanaged = "never";
         this.defaults = 0;
     }
 }

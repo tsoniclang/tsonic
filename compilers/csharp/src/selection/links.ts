@@ -1,9 +1,13 @@
+import type { Shapes } from "../layout/size.js";
 import { Id } from "@base/identity/id";
+import { kindArray } from "@types/domains/domains";
+import { scalarName, sequenceType } from "../layout/shape.js";
+import { separate } from "../layout/size.js";
 import { IdList } from "@base/identity/list";
 import type { ExternalKey } from "@core/storage/key";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { ClassLayout } from "@core/storage/layout";
-import { platformOwner } from "../layout/class.js";
+import { fieldAt, identity, opaqueValue, ownStruct, platformOwner } from "../layout/class.js";
 import type { Origin } from "@core/storage/origin";
 import { appendRow, createList, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
@@ -41,7 +45,65 @@ function retained(program: Program, selected: Selection, type: Id<TypeRow>, orig
     return null;
 }
 
-export function selectLinks(program: Program, selected: Selection, names: OutputNames): Link[] | Refusal {
+// Follow the physical fields of closed arguments. A separately allocated
+// payload, an identity object or a loan introduces a managed reference.
+function unmanaged(shapes: Shapes, names: OutputNames, root: Id<TypeRow>): boolean {
+    const program: borrow<Program> = shapes.program;
+    let pending: Id<TypeRow>[] = [root];
+    let seen = new Set<uint32>();
+    for (let i: uint32 = 0; i < pending.len(); i += 1) {
+        const type = pending[i];
+        const kind = program.types.kind(type);
+        if (!seen.insert(type.position) || scalarName(kind) !== null) {
+            continue;
+        }
+        if (opaqueValue(program, type)) {
+            const row: borrow<ClassLayout | null> = program.classLayout(type);
+            const id = row === null ? null : row.form.external;
+            const rule = id === null ? null : names.sourceStorage.get(id);
+            if (rule === null || rule === "never") {
+                return false;
+            }
+            if (!rule.isEmpty()) {
+                for (const text of rule.split(",")) {
+                    const position = parseUint32(text);
+                    if (position === null || position >= program.types.argumentCount(type)) {
+                        return false;
+                    }
+                    pending.push(program.types.argument(type, position));
+                }
+            }
+            continue;
+        }
+        if (kind.same(kindArray)) {
+            const array = sequenceType(shapes, type);
+            if (array === null || array.inlineStorage.isEmpty()) {
+                return false;
+            }
+            pending.push(program.types.argument(type, 0));
+            continue;
+        }
+        if (!ownStruct(program, type) || identity(program, type) || separate(shapes, type)) {
+            return false;
+        }
+        const fields = program.fieldsOf(type);
+        if (fields === null) {
+            return false;
+        }
+        for (let j: uint32 = 0; j < fields.count; j += 1) {
+            const field = fieldAt(program, type, j);
+            if (!field.content.owned()) {
+                return false;
+            }
+            pending.push(field.type);
+        }
+    }
+    return true;
+}
+
+export function selectLinks(shapes: Shapes, names: OutputNames): Link[] | Refusal {
+    const program: borrow<Program> = shapes.program;
+    const selected: borrow<Selection> = shapes.selected;
     let ids = createList<string>();
     for (const supplier of names.suppliers) {
         appendRow(ids, supplier.id);
@@ -52,6 +114,19 @@ export function selectLinks(program: Program, selected: Selection, names: Output
         const item = rowAt(selected.demand, n);
         const key = item.subject;
         if (item.reason === "Type" && is<Id<TypeRow>>(key)) {
+            if (opaqueValue(program, key)) {
+                const row: borrow<ClassLayout | null> = program.classLayout(key);
+                if (row !== null) {
+                    const id = row.form.external;
+                    if (id !== null && names.sourceStorage.containsKey(id) && !unmanaged(shapes, names, key)) {
+                        return new Refusal(
+                            "CSHARP_LINK",
+                            "Expected a public unmanaged struct for " + row.name,
+                            siteOf(program, row.origin),
+                        );
+                    }
+                }
+            }
             const issue = retained(program, selected, key, item.origin);
             if (issue !== null) {
                 return move(issue);

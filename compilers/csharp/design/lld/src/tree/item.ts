@@ -31,6 +31,10 @@ export class Struct {
     }
 }
 
+export function reserveStorage(taken: mut<Set<string>>): void {
+    design();
+}
+
 export function distinct(stem: string, taken: mut<Set<string>>): string {
     design();
 }
