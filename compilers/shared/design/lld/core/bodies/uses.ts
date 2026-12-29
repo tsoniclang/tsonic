@@ -89,8 +89,15 @@ export class PointUses {
      * Equal operands still have separate uses. A copied input can arrive
      * as a read loan only through the recorded acquisition of its own
      * value before handoff. Trace the whole temporary through widening
-     * or literal storage to its child. Reject a different producer,
-     * a projected place or a change loan. Do not invent a use for a
+     * or literal storage to its child. The same producer check applies
+     * to a read consumed through a whole temporary place. The copy must
+     * belong to that exact child and read its declared root. Follow only
+     * reached producers, in phase order within an occurrence.
+     * A joined result has one owner when all its incoming writes install
+     * the result of that conditional, short circuit or coalescence. No
+     * other producer or loan for change may supply it. Index these
+     * owners once per body. Reject projected intermediates and crossed
+     * producers even for equal types. Do not invent a use for a
      * skipped arm, a bare selection or a literal with no consuming operation.
      * A pattern check consumes only its limit child. An indexed access
      * consumes its selector. The other bound operand is proof evidence.
