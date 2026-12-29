@@ -77,13 +77,23 @@ for (const name of ["LICENSE.txt", "ThirdPartyNotices.txt"]) {
 await runtime(assets, framework);
 
 const mit = await readFile(new URL("../LICENSE", import.meta.url), "utf8");
-const provider = join(generation, "node_modules/@tsonic/node-csharp/LICENSE");
-if (mit !== (await readFile(provider, "utf8"))) {
-    throw Error("Review the node-csharp license");
+const dependencies = JSON.parse(await readFile(join(generation, "package.json"), "utf8")).dependencies;
+const names = Object.keys(dependencies).sort();
+for (const name of names) {
+    const path = join(generation, "node_modules", name, "package.json");
+    const info = JSON.parse(await readFile(path, "utf8"));
+    if (info.name !== name || info.version !== dependencies[name] || info.license !== "MIT") {
+        throw Error("Review the installed package and license for " + name);
+    }
+}
+const brotli = await readFile(join(generation, "node_modules/@tsonic/common/RFC7932-NOTICE.txt"), "utf8");
+if (!brotli.trim()) {
+    throw Error("Missing Brotli data notice");
 }
 const license = [
-    "Tsonic C# compiler, runtime and node-csharp provider",
+    "Tsonic C# compiler, runtime and " + names.join(", "),
     mit,
+    brotli,
     "The shared compiler has its own MIT license in NOTICE-frontend.md.",
     "The NativeAOT executable includes parts of the .NET runtime and class libraries.",
     "See NOTICE-dotnet.txt for their terms and the third-party notices supplied with .NET.",

@@ -16,10 +16,10 @@ import {
     CharacterClass,
 } from "./program";
 import { Action, Attempt, EndGroup, EndLook, Enter, Iteration, Sequence, Span, Work } from "./work";
-import { Unicode } from "./unicode";
+import { canonical } from "./unicode";
 import { accepts, boundary, inClass, line } from "./sets";
 
-function reference(data: Unicode, work: mut<Work>, index: uint32, back: boolean, fold: boolean): boolean {
+function reference(work: mut<Work>, index: uint32, back: boolean, fold: boolean): boolean {
     const span = work.captures[index].span;
     if (span === null) {
         return true;
@@ -40,7 +40,7 @@ function reference(data: Unicode, work: mut<Work>, index: uint32, back: boolean,
         if (a === null || b === null) {
             return false;
         }
-        if (a !== b && (!fold || data.canonical(a) !== data.canonical(b))) {
+        if (a !== b && (!fold || canonical(a) !== canonical(b))) {
             return false;
         }
         if (!back) {
@@ -51,12 +51,12 @@ function reference(data: Unicode, work: mut<Work>, index: uint32, back: boolean,
     return true;
 }
 
-function consume(data: Unicode, pattern: Pattern, atom: Atom, work: mut<Work>, back: boolean): boolean {
+function consume(pattern: Pattern, atom: Atom, work: mut<Work>, back: boolean): boolean {
     switch (atom) {
         case is<Boundary>:
-            return boundary(data, atom.kind, work.at, pattern.options.multiline, pattern.options.ignoreCase);
+            return boundary(atom.kind, work.at, pattern.options.multiline, pattern.options.ignoreCase);
         case is<Reference>:
-            return reference(data, work, pattern.group(atom.key), back, pattern.options.ignoreCase);
+            return reference(work, pattern.group(atom.key), back, pattern.options.ignoreCase);
         case is<Group>:
             if (atom.capture !== 0) {
                 work.push(new EndGroup(atom.capture, work.at));
@@ -85,11 +85,11 @@ function consume(data: Unicode, pattern: Pattern, atom: Atom, work: mut<Work>, b
                 case is<Dot>:
                     return pattern.options.dotAll || !line(c);
                 case is<CharacterClass>:
-                    return inClass(data, atom, pattern.members, c, pattern.options.ignoreCase);
+                    return inClass(atom, pattern.members, c, pattern.options.ignoreCase);
                 case is<Range>:
-                    return accepts(data, atom, c, pattern.options.ignoreCase);
+                    return accepts(atom, c, pattern.options.ignoreCase);
                 case is<Predicate>:
-                    return accepts(data, atom, c, pattern.options.ignoreCase);
+                    return accepts(atom, c, pattern.options.ignoreCase);
             }
         }
     }
@@ -149,7 +149,7 @@ function repeat(pattern: Pattern, work: mut<Work>, step: Iteration): boolean {
     return true;
 }
 
-function step(data: Unicode, pattern: Pattern, work: mut<Work>, action: Action): boolean {
+function step(pattern: Pattern, work: mut<Work>, action: Action): boolean {
     switch (action) {
         case is<Enter>: {
             const other = pattern.choices[action.choice].next;
@@ -167,7 +167,7 @@ function step(data: Unicode, pattern: Pattern, work: mut<Work>, action: Action):
             const term: borrow<Term> = choices.terms[offset(pattern, action)];
             work.push(new Sequence(action.choice, action.offset + 1, action.back));
             if (term.repeat === null) {
-                return consume(data, pattern, term.atom, work, action.back);
+                return consume(pattern, term.atom, work, action.back);
             }
             return repeat(pattern, work, new Iteration(action, "0", null));
         }
@@ -180,7 +180,7 @@ function step(data: Unicode, pattern: Pattern, work: mut<Work>, action: Action):
                 work.put(i, null);
             }
             work.push(new Iteration(sequence, increment(action.count), action.optional ? work.at : null));
-            return consume(data, pattern, term.atom, work, sequence.back);
+            return consume(pattern, term.atom, work, sequence.back);
         }
         case is<EndGroup>: {
             const forward = action.start.compare(work.at) <= 0;
@@ -195,7 +195,7 @@ function step(data: Unicode, pattern: Pattern, work: mut<Work>, action: Action):
     }
 }
 
-export function run(data: Unicode, pattern: Pattern, work: mut<Work>): boolean {
+export function run(pattern: Pattern, work: mut<Work>): boolean {
     const start = work.at;
     work.push(new Enter(0, false));
     while (true) {
@@ -204,7 +204,7 @@ export function run(data: Unicode, pattern: Pattern, work: mut<Work>): boolean {
             work.put(0, new Span(start, work.at));
             return true;
         }
-        if (!step(data, pattern, work, action) && !work.retry()) {
+        if (!step(pattern, work, action) && !work.retry()) {
             return false;
         }
     }

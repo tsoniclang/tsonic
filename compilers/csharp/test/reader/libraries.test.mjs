@@ -273,7 +273,7 @@ export function main(): void { console.log("client"); }`,
     );
     const result = await runClient(
         folder,
-        process.env.TSONIC_GLOBALS_CSHARP ?? join(import.meta.dirname, "../../../../libs/modules/js/native"),
+        process.env.TSONIC_GLOBALS_NATIVE ?? join(import.meta.dirname, "../../../../libs/modules/js/native"),
     );
     assert.equal(result.ok, true, result.errors + result.output);
     assert.equal(result.code, 0);
@@ -286,7 +286,7 @@ export function main(): void { console.log("client"); }`,
 test("the installed driver separates a failed build from a deliberate nonzero client exit", async () => {
     const { runClient } = await import("./client.mjs");
     const provider =
-        process.env.TSONIC_NODE_CSHARP ?? join(import.meta.dirname, "../../../../libs/modules/node/native");
+        process.env.TSONIC_NODE_NATIVE ?? join(import.meta.dirname, "../../../../libs/modules/node/native");
     for (const accepted of [true, false]) {
         const folder = mkdtempSync(join(tmpdir(), "node client "));
         mkdirSync(join(folder, "src"));

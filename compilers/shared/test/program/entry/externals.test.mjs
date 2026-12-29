@@ -210,7 +210,7 @@ test("promises apply to the class independently of native requests", () => {
     }
 });
 
-test("an external operation asks only for its explicit bounds, including forwarded ones", () => {
+test("an external operation publishes the premises of exactly its declared bounds, including forwarded ones", () => {
     for (const [bound, expected] of [
         [" extends Send", [true, false]],
         [" extends Sync", [false, true]],
@@ -226,9 +226,61 @@ export function run(x: P[]): void { pass<P[]>(x); }`,
             { native, named: [use] },
         );
         assert.deepEqual(proofs(program, "P[]"), expected, bound);
-        assert.deepEqual(proofs(program, "P"), [false, false]);
+        assert.deepEqual(proofs(program, "P"), expected, bound);
         assert.equal(api.instanceCount(program), 2);
     }
+});
+
+test("native proofs follow closed fields and each premise of a trusted conditional promise", () => {
+    const native = "export declare function use<T extends Send>(x: T): void;";
+    const program = compile(
+        `import { use } from "./native";
+class Data implements Unsafe<Send> {}
+class Local implements ThreadBound {}
+class Lock<T> implements Unsafe<Sync, Send<T>> {
+    readonly data: UnsafeCell<T>;
+    constructor(value: owned<T>) { this.data = enclose(move(value)); }
+}
+class Shared<T> implements Unsafe<Send, Sync<T>> {}
+class Signals<T> {
+    readonly item: T;
+    constructor(item: owned<T>) { this.item = move(item); }
+}
+export function run(s: Shared<Signals<Lock<Data>>>, unused: Lock<Local>): void {
+    use<Shared<Signals<Lock<Data>>>>(s);
+}`,
+        { native, named: [use] },
+    );
+    assert.deepEqual(proofs(program, "Shared<Signals<Lock<Data>>>"), [true, false]);
+    assert.deepEqual(proofs(program, "Signals<Lock<Data>>"), [false, true]);
+    assert.deepEqual(proofs(program, "Lock<Data>"), [false, true]);
+    assert.deepEqual(proofs(program, "Data"), [true, false]);
+    assert.deepEqual(proofs(program, "UnsafeCell<Data>"), [false, false]);
+    assert.deepEqual(proofs(program, "Lock<Local>"), [false, false]);
+    assert.deepEqual(proofs(program, "Local"), [false, false]);
+});
+
+test("the closure of a native class bound terminates on recursive fields and skips empty arrays", () => {
+    const native = "export declare class Holder<T extends Sync> { private items: T[]; }";
+    const program = compile(
+        `import { Holder } from "./native";
+class Item implements Unsafe<Sync> {}
+class Empty {}
+class Chain {
+    next: Chain[];
+    rest: { item: Item | null; absent: Empty[0] };
+    constructor(next: owned<Chain[]>, rest: owned<{ item: Item | null; absent: Empty[0] }>) {
+        this.next = move(next);
+        this.rest = move(rest);
+    }
+}
+export function run(h: Holder<Chain>): void {}`,
+        { native, named: [holder] },
+    );
+    assert.deepEqual(proofs(program, "Chain"), [false, true]);
+    assert.deepEqual(proofs(program, "Chain[]"), [false, true]);
+    assert.deepEqual(proofs(program, "Item"), [false, true]);
+    assert.deepEqual(proofs(program, "Empty"), [false, false]);
 });
 
 test("native class bounds use the declared position, also in a signature without a call", () => {

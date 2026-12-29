@@ -323,8 +323,8 @@ export function pending(onlyHandles = false) {
     const root = process.env.TSONIC_WORKSPACE ?? resolve("../..");
     sources(process.env.TSONIC_LIBRARIES ?? join(root, "libs"), "libs", rows, onlyHandles);
     for (const [name, env] of [
-        ["globals-csharp", "TSONIC_GLOBALS_CSHARP"],
-        ["node-csharp", "TSONIC_NODE_CSHARP"],
+        ["globals-native", "TSONIC_GLOBALS_NATIVE"],
+        ["node-native", "TSONIC_NODE_NATIVE"],
     ]) {
         if (process.env[env]) {
             sources(process.env[env], name, rows, onlyHandles);
