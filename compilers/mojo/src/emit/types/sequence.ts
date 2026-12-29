@@ -177,7 +177,7 @@ export function writeSequence(link: mut<Link>, type: TypeId): void {
     const release = branching(link, type, "release", null);
     methods.append(link.tree.methods.add(release));
     let form = structForm(link, type, copyNever);
-    if (link.names.frames.rounds.indirect(type)) {
+    if (rowCount(rows)>0||link.names.frames.nativeSource(type)) {
         const element = link.program.types.argument(type, 0);
         const item = valueType(link, element);
         const method = consume(link, type, item);

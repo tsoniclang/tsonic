@@ -34,7 +34,7 @@ function frameAt(link: mut<Link>, index: uint32): Id<Type> {
     if (index < count) {
         return frameTypeAt(link, index);
     }
-    const install = link.layout.selected.driver.install;
+    const install = link.layout.selected.facts.driver.install;
     if (install === null) {
         throw new Error("Subscription dispatch without its selected installer");
     }
@@ -53,7 +53,7 @@ function dispatch(link: mut<Link>, close: boolean, demanding: boolean): void {
     const loop = frameParameter(link, inputs, demanding);
     let statements = new IdList<Statement>();
     const count = link.names.frames.count();
-    const total = link.layout.selected.driver.install === null ? count : count + 1;
+    const total = link.layout.selected.facts.driver.install === null ? count : count + 1;
     const action = close ? runtimeCloseframe : runtimeRunframe;
     for (let index: uint32 = 0; index < total; index += 1) {
         if (index < count && !link.names.frames.dispatched(link.program, link.layout, index)) {
@@ -86,7 +86,7 @@ function dispatch(link: mut<Link>, close: boolean, demanding: boolean): void {
     const callee = reference(link.tree, fail);
     const call = invoke0(link.tree, callee);
     statements.append(link.tree.addStatement(new Evaluate(call, true)));
-    const inline = !demanding && link.layout.selected.driver.executor !== null;
+    const inline = !demanding && link.layout.selected.facts.driver.executor !== null;
     const binding = link.common(close ? (inline ? closeInline : closeFrames) : stepFrames);
     const error = close ? link.runtimeType(runtimeFailure) : null;
     const parameters = link.tree.parameters.run(inputs);
@@ -95,7 +95,7 @@ function dispatch(link: mut<Link>, close: boolean, demanding: boolean): void {
 }
 
 export function writeFrames(link: mut<Link>): void {
-    const demanding = link.layout.selected.driver.executor !== null;
+    const demanding = link.layout.selected.facts.driver.executor !== null;
     dispatch(link, false, demanding);
     dispatch(link, true, demanding);
     if (demanding && link.names.frames.closesInline(link.program, link.layout)) {

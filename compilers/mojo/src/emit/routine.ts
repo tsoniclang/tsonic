@@ -1,3 +1,12 @@
+import {Device} from "@program/targets/control/bodies";
+import {fixedCapture} from "./types/fixed.js";
+import type { ClosureKey } from "@core/storage/key";
+import { Error } from "@platform/core";
+import { Binding } from "../tree/binding.js";
+import { conventionRead } from "../tree/type.js";
+import { load,method0 } from "./frame/expression.js";
+import { capturedInput } from "./types/environment.js";
+import { whichType } from "./types/typing.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { BindingRef } from "@core/bodies/structure";
@@ -25,15 +34,43 @@ import type { Link } from "./frame/link.js";
 export function bindInputs(frame: mut<Frame>): Run<Parameter> {
     let inputs=new IdList<Parameter>();
 const sig=frame.body.signature;
+const identity=frame.body.id;
+if(is<Device>(frame.body.domain)){
+ const at=frame.link.tree.bindings.add(new Binding("position"));
+ const module=frame.link.gpu.provider;
+ const binding=frame.link.library(module,"At");
+ const type=frame.link.plain(binding);
+ inputs.append(frame.link.tree.parameters.add(new Parameter(conventionRead,at,type)));
+ frame.link.gpu.position=reference(frame.link.tree,at);
+ for(let i:uint32=0;i<rowCount(sig.captures);i+=1){
+ const name=frame.link.tree.bindings.add(new Binding(captureName(i)));
+ const form=fixedCapture(frame.link,frame.body,i);
+ inputs.append(frame.link.tree.parameters.add(new Parameter(conventionRead,name,form)));
+ const value=reference(frame.link.tree,name);
+ frame.bind(rowAt(sig.captures,i),value);
+ }
+}
+if(is<ConstructorBody>(frame.body.form)&&is<Id<InstanceKey>>(identity)){
+ const number=frame.link.names.constructors.number(identity);
+ if(number!==0){
+ const which=whichType(frame.link,number);
+ const name=frame.link.tree.bindings.add(new Binding("which"));
+ inputs.append(frame.link.tree.parameters.add(new Parameter(conventionRead,name,which)));
+ }
+}
 for(let i:uint32=0;i<rowCount(sig.implicit);i+=1){
  const input=rowAt(sig.implicit,i);
  if(is<Executor>(input.purpose)){
  const loop=loopParameter(frame.link,inputs);
  frame.loop=loop;
  frame.bind(input.binding,loop);
- }else{
- const value=parameter(frame,input.binding,inputs);
+ }else if(is<Host>(frame.body.domain)){
+ const closure=frame.body.id;
+ if(!is<Id<ClosureKey>>(closure)){throw new Error("An environment requires a selected closure");}
+ const pointer=capturedInput(frame.link,closure,inputs);
+ const value=load(frame.link.tree,pointer,true);
  frame.environment=value;
+ frame.bind(input.binding,value);
  }
 }
 const object=sig.receiver;
@@ -54,7 +91,10 @@ if(environment!==null){
  for(let i:uint32=0;i<rowCount(sig.captures);i+=1){
  const capture=rowAt(sig.captures,i);
  const field=member(frame.link.tree,environment,captureName(i));
- frame.bind(capture,field);
+ const row=frame.body.binding(capture);
+ const key=frame.body.id;
+ const value=is<Id<ClosureKey>>(key)&&row.mode.owned()&&frame.link.layout.environments.needsEnd(key)?method0(frame.link.tree,field,"at"):field;
+ frame.bind(capture,value);
  }
 }
 for(let i:uint32=0;i<rowCount(sig.parameters);i+=1){parameter(frame,rowAt(sig.parameters,i),inputs);}

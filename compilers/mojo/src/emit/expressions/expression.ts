@@ -303,6 +303,7 @@ if(receiver!==null){args.append(required(frame,receiver));}
 for(let i:uint32=0;i<rowCount(node.inputs);i+=1){
  args.append(required(frame,rowAt(node.inputs,i)));
 }
+frame.site=expr.site;
 frame.prepared=callable;
 const target=prepareCall(frame,expr,node,args);
 handoff(frame,node,args);

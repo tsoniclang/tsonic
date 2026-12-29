@@ -30,8 +30,8 @@ function callable(program: Program, layout: Layout, names: OutputNames, id: Inst
     if (
         names.frames.has(body) ||
         layout.looped(body) ||
-        layout.selected.failures.body(body) ||
-        names.variants.at(body, 0) !== null
+        layout.selected.facts.failures.body(body) ||
+        layout.selected.facts.kernels.hostInstance(body)!==null
     ) {
         return false;
     }

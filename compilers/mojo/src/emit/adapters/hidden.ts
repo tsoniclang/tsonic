@@ -57,10 +57,10 @@ function environment(step: mut<Step>, statements: mut<IdList<Statement>>, id: Cl
     step.call(statements, freed);
     const form = environmentType(step.link, id);
     let stepped = false;
-    for (let position: uint32 = 0; position < captureCount(step.link.program, id); position += 1) {
-        const slot = captureSlot(step.link.program, id, position);
+    for (let position: uint32 = 0; position < captureCount(step.link, id); position += 1) {
+        const slot = captureSlot(step.link, id, position);
         const type = slot.type;
-        if (!slot.content.owned() || (plainType(step.link.program, type) && !step.link.layout.releasing.has(type))) {
+        if (!slot.mode.owned() || (plainType(step.link.program, type) && !step.link.layout.releasing.has(type))) {
             continue;
         }
         const numbered = step.link.layout.steps.at(type) !== null;
@@ -74,7 +74,7 @@ function environment(step: mut<Step>, statements: mut<IdList<Statement>>, id: Cl
         const pointer = applied(step.link, runtimeKnown, form, from);
         const all = load(step.link.tree, pointer, true);
         const field = member(step.link.tree, all, captureName(position));
-        if (step.link.layout.environments.once(id)) {
+        if (step.link.layout.environments.needsEnd(id)) {
             const present = method0(step.link.tree, field, "there");
             let inside = new IdList<Statement>();
             if (numbered) {

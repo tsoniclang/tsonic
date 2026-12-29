@@ -91,7 +91,7 @@ function callback(link: mut<Link>, id: ExternalId, type: TypeId, end: boolean): 
         body.append(link.tree.addStatement(new Evaluate(call, true)));
     }
     const binding = entryName(link, end ? "end_delivery_" : "deliver_", id);
-    const raises = end ? link.layout.releasing.throws(type) : link.layout.selected.failures.value(type);
+    const raises = end ? link.layout.releasing.throws(type) : link.layout.selected.facts.failures.value(type);
     const failure = raises ? link.runtimeType(runtimeFailure) : null;
     const parameters = link.tree.parameters.run(inputs);
     const statements = link.tree.block(body);
@@ -230,7 +230,7 @@ export function subscribe(
     loop: ExpressionId | null,
     given: IdList<Expression>,
 ): ExpressionId {
-    const install = link.layout.selected.driver.install;
+    const install = link.layout.selected.facts.driver.install;
     if (install === null || loop === null) {
         throw new Error("Selected task suspension lacks its installer or caller executor");
     }

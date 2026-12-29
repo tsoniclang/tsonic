@@ -141,7 +141,7 @@ function callback(link: mut<Link>, type: TypeId, poll: boolean, end: boolean): E
     }
     const label = poll ? "poll_root" : "end_root";
     const name = link.tree.bindings.add(new Binding(end ? concat("release_", label) : label));
-    const raises = end ? link.layout.releasing.throws(type) : link.layout.selected.failures.value(type);
+    const raises = end ? link.layout.releasing.throws(type) : link.layout.selected.facts.failures.value(type);
     const failure = raises ? link.runtimeType(runtimeFailure) : null;
     routine(link, name, inputs, body, new Outcome(result, failure));
     link.admissions.insert(type.position, key, name.position);
@@ -288,7 +288,7 @@ function admission(
 }
 
 function report(link: mut<Link>, loop: ExpressionId): Handler {
-    const id = link.layout.selected.driver.report;
+    const id = link.layout.selected.facts.driver.report;
     if (id === null) {
         throw new Error("A background statement requires the selected failure report");
     }
@@ -314,7 +314,7 @@ function adapter(link: mut<Link>, task: TypeId, mode: uint32): Id<Binding> {
     if (known !== null) {
         return new Id<Binding>(known);
     }
-    const frame = link.layout.selected.driver.frame;
+    const frame = link.layout.selected.facts.driver.frame;
     if (frame === null) {
         throw new Error("A started task lacks its selected frame");
     }

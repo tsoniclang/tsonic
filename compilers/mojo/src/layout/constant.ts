@@ -12,7 +12,7 @@ import type { ModuleConstantKey } from "@core/storage/key";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { Cleanup } from "@core/storage/layout";
 import type { BodyList } from "@program/rows/body-list";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import type { LoanFlow } from "@program/loans/flow";
 import { attrAlign } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
@@ -59,8 +59,8 @@ export class Bits {
     constructor(program: Program, selection: Selection, places: Graph, boxes: Boxes) {
         this.others = zeros(program.types.count());
         this.tags = zeros(program.types.count());
-        for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
-            const type = rowAt(selection.demand, i).subject;
+        for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
+            const type = rowAt(selection.facts.demand, i).subject;
             if (!is<Id<TypeRow>>(type)) {
                 continue;
             }
@@ -79,7 +79,7 @@ export class Bits {
         for (let position: uint32 = 0; position < program.values(); position += 1) {
             const id = new Id<Constant>(position);
             if (is<TextConstant>(program.value(id)) || this.home(program, id).same(homeKept)) {
-                this.escaping(program, selection.bodies, selection.loans);
+                this.escaping(program, selection.facts.bodies, selection.facts.loans);
                 break;
             }
         }

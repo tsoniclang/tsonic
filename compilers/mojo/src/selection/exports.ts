@@ -3,24 +3,20 @@ import { IdList } from "@base/identity/list";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ClosureKey, ExternalKey, InstanceKey, ModuleConstantKey } from "@core/storage/key";
 import type { Origin } from "@core/storage/origin";
-import { type borrow, is, move, type uint32 } from "@platform/core";
+import { type borrow,type mut,is, move, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
-import type { Program } from "@program/rows/program";
-import { ById, select, type Choice, type Selection, SelectionIssue } from "@program/targets/selection/selection";
+import type { Assembly, Program } from "@program/rows/program";
+import { ById, select, type Choice, type Selection, SelectionIssue } from "@program/targets/control/select";
 import { concat, decimal } from "../platform/format.js";
 import { Refusal } from "@program/targets/refusal";
 import type { ModuleKey } from "@source/project";
 import type { TypeRow } from "@types/rows/type-rows";
 
-export function selectExports(program: Program, entries: List<Choice>): Selection | Refusal {
-    let result = select(program, entries);
-    if (!is<SelectionIssue>(result)) {
-        return move(result);
-    }
-    return exportIssue(program, entries, result);
+export function selectExports(assembly:mut<Assembly>,entries:List<Choice>):Selection|SelectionIssue{
+ return select(assembly,entries);
 }
 
-function exportIssue(program: Program, entries: List<Choice>, result: SelectionIssue): Refusal {
+export function exportIssue(program: Program, entries: List<Choice>, result: SelectionIssue): Refusal {
     // Only a failed export lookup has an index into choices. A driver issue
     // can carry a body number instead, including for an application with no choices.
     const reason = result.reason;
@@ -40,7 +36,7 @@ function exportIssue(program: Program, entries: List<Choice>, result: SelectionI
             reason !== "Missing" &&
             reason !== "Ambiguous")
     ) {
-        return new Refusal("MOJO_LINK", reason, null);
+        let issue=new Refusal("MOJO_LINK",reason,result.site);issue.related=result.related;return issue;
     }
     const index = concat("Export request at index ", decimal(position));
     if (result.reason === "InvalidId") {
@@ -71,7 +67,7 @@ export class OutputOrder {
     readonly homes: IdList<ModuleKey>;
     readonly externals: IdList<ExternalKey>;
     readonly origins: List<Origin>;
-    // Positions in selection.demand for first uses of native classes and calls, interleaved.
+    // Positions in selection.facts.demand for first uses of native classes and calls, interleaved.
     readonly providers: Uint32Vector;
 
     constructor(program: Program, selection: Selection) {
@@ -86,8 +82,8 @@ export class OutputOrder {
         let externals = new IdList<ExternalKey>();
         let origins = createList<Origin>();
         let providers = new Uint32Vector(0xffff_ffff);
-        for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
-            const row = rowAt(selection.demand, i);
+        for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
+            const row = rowAt(selection.facts.demand, i);
             const key = row.subject;
             if (is<Id<TypeRow>>(key)) {
                 if (types.at(key.position) !== 0) {
@@ -101,11 +97,11 @@ export class OutputOrder {
             } else if (is<Id<ModuleConstantKey>>(key)) {
                 constants.replace(key.position, 1);
             } else if (is<Id<InstanceKey>>(key)) {
-                if (!selection.index.body(selection.bodies.instance(key)) || instances.at(key.position) !== 0) {
+                if (!selection.facts.index.body(selection.facts.bodies.instance(key)) || instances.at(key.position) !== 0) {
                     continue;
                 }
                 instances.replace(key.position, 1);
-                bodies.append(selection.bodies.instance(key));
+                bodies.append(selection.facts.bodies.instance(key));
                 homes.append(program.instance(key).module);
             } else if (is<Id<ClosureKey>>(key)) {
                 // A device arrow still needs its capture environment at the host launch.
@@ -113,7 +109,7 @@ export class OutputOrder {
                     continue;
                 }
                 closures.replace(key.position, 1);
-                bodies.append(selection.bodies.closure(key));
+                bodies.append(selection.facts.bodies.closure(key));
                 homes.append(program.instance(program.closure(key).owner).module);
             } else if (is<Id<ExternalKey>>(key)) {
                 // Placement and capability questions alone use no executable symbol.

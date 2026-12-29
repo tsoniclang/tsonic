@@ -334,7 +334,7 @@ export function inputForm(link: mut<Link>, type: TypeId, content: PassingMode): 
 }
 
 export function loopInput(link: mut<Link>): SignatureInput {
-    const executor = link.layout.selected.driver.executor;
+    const executor = link.layout.selected.facts.driver.executor;
     if (executor === null) {
         throw new Error("A selected executor loan needs its closed type");
     }

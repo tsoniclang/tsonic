@@ -1,3 +1,4 @@
+import { Host } from "@program/targets/control/bodies";
 import { Cleanup, type Field } from "@core/storage/layout";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -32,7 +33,7 @@ import type { Link } from "../frame/link.js";
 import { packedInput, storage, storedField, PackedValue } from "../values/packed.js";
 import { pendingFields } from "../releases/pending.js";
 import { movedOut } from "../slots/moved.js";
-import { instanceBody } from "../routine.js";
+import { writeBody } from "../body.js";
 import { changesLoans, contentType, loopParameter, readsLoans, valueType, whichType } from "./typing.js";
 
 // The fields in the order of the program.
@@ -108,14 +109,7 @@ function releasing(link: mut<Link>, type: TypeId): Method {
 
 // def __init__(out self, which: Which[1], …)
 function making(link: mut<Link>, program: Program, layout: Layout, id: InstanceId, type: TypeId): Method {
-    const number = link.names.constructors.number(id);
-    let extra = new IdList<Parameter>();
-    if (number !== 0) {
-        const binding = link.tree.bindings.add(new Binding("which"));
-        const which = whichType(link, number);
-        extra.append(link.tree.parameters.add(new Parameter(conventionRead, binding, which)));
-    }
-    const routine = instanceBody(link, program, layout, id, extra);
+    const routine=writeBody(link,layout.selected,layout.bodies.instance(id),new Host());
     const loans = readsLoans(link, type) || changesLoans(link, type);
     const self: Id<Type> | null = loans ? valueType(link, type) : null;
     return new Method("__init__", conventionMake, self, routine);
@@ -212,7 +206,7 @@ export function writeStruct(link: mut<Link>, program: Program, layout: Layout, t
         }
         const inputs = program.instance(id).signature.inputs;
         const access = program.input(program.at(inputs, 0)).content;
-        const body = instanceBody(link, program, layout, id, new IdList<Parameter>());
+        const body = writeBody(link,layout.selected,layout.bodies.instance(id),new Host());
         const method = new Method(name, access.mutable() ? conventionChange : conventionRead, null, body);
         methods.append(link.tree.methods.add(method));
     }

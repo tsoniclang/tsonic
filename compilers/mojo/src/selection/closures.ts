@@ -1,3 +1,5 @@
+import { Host } from "@program/targets/control/bodies";
+import {rowCount} from "@platform/list";
 import { Id } from "@base/identity/id";
 import type { Closure } from "@core/bodies/function";
 import type { ClosureId, ClosureKey } from "@core/storage/key";
@@ -44,7 +46,7 @@ export class ClosureNames {
             const module = order.homes.at(position);
             const owner = program.instance(closure.owner).name;
             const name = names.free(module.position, concat(owner, "_closure"));
-            const captures = closure.code.body.captures.count;
+            const captures = rowCount(order.selection.body(body,new Host()).signature.captures);
             const environment = captures === 0 ? "" : names.free(module.position, concat(owner, "_captures"));
             exchangeRow<ClosureName | null>(this.rows, id.position, new ClosureName(module, name, environment));
         }

@@ -94,7 +94,7 @@ export function selectLinks(program: Program, order: OutputOrder, supplied: Supp
     let result = new FunctionLinks(program, supplied);
     let next: uint32 = 0;
     for (let i: uint32 = 0; i < order.providers.count(); i += 1) {
-        const use = rowAt(order.selection.demand, order.providers.at(i));
+        const use = rowAt(order.selection.facts.demand, order.providers.at(i));
         const key = use.subject;
         if (is<Id<TypeRow>>(key)) {
             const problem = result.selectType(program, supplied, key);

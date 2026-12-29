@@ -2,7 +2,7 @@ import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ClassLayout } from "@core/storage/layout";
 import { type borrow, move, type origins, type uint32 } from "@platform/core";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import type { Program } from "@program/rows/program";
 import { Releasing as Owners } from "@program/targets/releasing";
 import { categoryOwner } from "@source/facts";
@@ -35,7 +35,7 @@ function countedTypes(program: Program, selection: Selection, environments: Envi
         if (layout !== null && providerOwns(layout)) {
             own.replace(position, 1);
         }
-        if (kind.same(kindCallable) && selection.outside.gives(type)) {
+        if (kind.same(kindCallable) && selection.facts.outside.gives(type)) {
             own.replace(position, 1);
         }
         if (kind.same(kindInterface) || produces(kind) || environments.owned(type)) {
@@ -64,7 +64,7 @@ export class Releasing {
                 deep.replace(position, 1);
             }
         }
-        selection.contents.owned().spread(deep);
+        selection.facts.contents.owned().spread(deep);
         for (let position: uint32 = 0; position < deep.count(); position += 1) {
             if (deep.at(position) !== 0) {
                 own.replace(position, 1);

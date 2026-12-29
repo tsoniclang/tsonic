@@ -1,8 +1,8 @@
 import type { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { Origin } from "@core/storage/origin";
-import type { OperationId } from "@core/operations/operation";
+import type { SourceSite } from "@program/rows/program";
+import type { Invocation } from "@program/targets/control/bodies";
 import { Error, type mut, type uint32 } from "@platform/core";
 import { createList, type List, rowAt, rowCount } from "@platform/list";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
@@ -11,7 +11,7 @@ import type { Expression } from "../../tree/expression.js";
 
 // The current host specialization and the names of one device variant in this module.
 export class KernelOutput {
-    hosts: Uint32Vector;
+    hosts: PairIndex;
     host: uint32 | null;
     launch: uint32 | null;
     device: uint32 | null;
@@ -26,13 +26,13 @@ export class KernelOutput {
     answers: Uint32Vector;
     places: PairIndex;
     bounds: PairIndex;
-    origins: List<Origin>;
+    origins: List<SourceSite>;
     messages: List<string>;
-    private roots: PairIndex;
+    providers: PairIndex;
     private allocations: PairIndex;
 
-    constructor(program: Program) {
-        this.hosts = zeros(rowCount(program.kernels.hosts));
+    constructor() {
+        this.hosts = new PairIndex();
         this.host = null;
         this.launch = null;
         this.device = null;
@@ -45,29 +45,16 @@ export class KernelOutput {
         this.submissions = new PairIndex();
         this.places = new PairIndex();
         this.bounds = new PairIndex();
-        this.origins = createList<Origin>();
+        this.origins = createList<SourceSite>();
         this.messages = createList<string>();
         this.answers = zeros(0);
-        this.roots = new PairIndex();
+        this.providers = new PairIndex();
         this.allocations = new PairIndex();
-        for (let i: uint32 = 0; i < rowCount(program.kernels.hosts); i += 1) {
-            const row = rowAt(program.kernels.hosts, i);
-            if (row.bindings === 0) {
-                this.roots.insert(row.body, 0, i);
-            }
-        }
     }
 
-    // One scratch identity for the original method call and the allocation within its helper.
-    allocation(this: mut<KernelOutput>, method: Origin | null, origin: Origin): uint32 {
-        const caller: uint32 = method === null ? 0 : method.node.position + 1;
-        const site = origin.node.position;
-        const known = this.allocations.lookup(caller, site);
-        if (known !== null) {
-            return known;
-        }
-        const next = this.allocations.count() + 1;
-        this.allocations.insert(caller, site, next);
+    allocation(this:mut<KernelOutput>,site:SourceSite):uint32{
+        const next=this.allocations.count()+1;
+        this.allocations.insert(next,0,next);
         return next;
     }
 
@@ -91,30 +78,14 @@ export class KernelOutput {
         this.routines = new PairIndex();
         this.bounds = new PairIndex();
         this.places = new PairIndex();
-        this.origins = createList<Origin>();
+        this.origins = createList<SourceSite>();
         this.messages = createList<string>();
     }
 
-    selected(program: Program, body: uint32, id: OperationId): uint32 | null {
-        const host = this.host ?? this.roots.lookup(body, 0);
-        if (host === null) {
-            return null;
-        }
-        return rowAt(program.kernels.hosts, host).calls.lookup(id.position, 0);
-    }
-
-    submission(program: Program, body: uint32, id: OperationId, input: uint32): uint32 | null {
-        const host = this.host ?? this.roots.lookup(body, 0);
-        if (host === null) {
-            return null;
-        }
-        for (let i: uint32 = 0; i < rowCount(program.kernels.launches); i += 1) {
-            const launch = rowAt(program.kernels.launches, i);
-            if (launch.host === host && launch.operation.same(id) && launch.input === input) {
-                return i;
-            }
-        }
-        return null;
+    routine(call:Invocation):uint32{
+        const number=call.device;
+        if(number===null){throw new Error("Missing closed device invocation");}
+        return number;
     }
 
     at(): Id<Expression> {

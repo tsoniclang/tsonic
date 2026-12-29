@@ -1,3 +1,4 @@
+import type { Assembly } from "@program/rows/program";
 import { invalidRange, is, isUint32, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
@@ -113,6 +114,6 @@ export function linkClass(options: mut<MojoOptions>, id: string, module: string,
     options.links.type(id, new TypeLink(module, name));
 }
 
-export function emitMojo(program: Program, options: MojoOptions): MojoEmission {
-    return emitProject(program, options);
+export function emitMojo(assembly: mut<Assembly>, options: MojoOptions): MojoEmission {
+    return emitProject(assembly, options);
 }

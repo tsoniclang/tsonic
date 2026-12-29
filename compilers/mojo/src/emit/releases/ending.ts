@@ -137,7 +137,7 @@ export function releaseProducer(
     }
     const demanding = loan || loop !== null;
     const input = frameArgument(link, loop, demanding);
-    const inline = !demanding && link.layout.selected.driver.executor !== null;
+    const inline = !demanding && link.layout.selected.facts.driver.executor !== null;
     const close = link.common(inline ? closeInline : closeFrames);
     const dispatch = reference(link.tree, close);
     return method2(link.tree, value, "release", input, dispatch);

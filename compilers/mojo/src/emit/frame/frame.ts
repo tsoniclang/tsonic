@@ -1,3 +1,4 @@
+import type { SourceSite } from "@program/rows/program";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
@@ -43,6 +44,7 @@ loop:ExpressionId|null;
 environment:ExpressionId|null;
 resumeAt:ExpressionId|null;
 arms:IdList<MatchCase>;
+site:SourceSite;
 prepared:ExpressionId|null;
 failure:ExpressionId|null;
 
@@ -103,7 +105,7 @@ this.loop=null;
 this.environment=null;
 this.resumeAt=null;
 this.arms=new IdList<MatchCase>();
-this.prepared=null;
+this.prepared=null;this.site=body.definition.site;
 this.failure=null;
     }
     statement(this: mut<Frame>, value: owned<Statement>): void {

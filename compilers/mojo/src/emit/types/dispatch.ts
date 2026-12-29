@@ -1,3 +1,4 @@
+import { captureCount } from "./environment.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
@@ -270,7 +271,7 @@ function calling(link: mut<Link>, type: TypeId): Method {
     const gives = resultOf(link, given);
     const inputs = link.program.types.parameterCount(type);
     const incoming = link.layout.outside.gives(type);
-    const rows = link.names.callables.called(link.program, type, link.names.variants);
+    const rows = link.names.callables.called(link.program, type, link.layout.selected.facts.kernels);
     let dispatch = new Dispatch(link);
     if (dispatch.link.layout.valueLooped(type)) {
         dispatch.takesLoop();
@@ -287,8 +288,9 @@ function calling(link: mut<Link>, type: TypeId): Method {
         let callee: Id<Binding> | null = null;
         if (is<Id<ClosureKey>>(target)) {
             const program: borrow<Program> = dispatch.link.program;
-            const captures = program.closure(target).code.body.captures.count;
-            const count = program.closure(target).code.body.inputs.count;
+            const closure=program.closure(target);
+const captures=captureCount(dispatch.link,target);
+            const count=closure.signature.inputs.count;
             if (captures !== 0) {
                 const object = dispatch.part(objectName);
                 const form = environmentType(dispatch.link, target);
@@ -321,7 +323,7 @@ function calling(link: mut<Link>, type: TypeId): Method {
     } else if (rowCount(rows) === 0) {
         dispatch.nothing();
     }
-    const fails = dispatch.link.layout.selected.failures.value(type);
+    const fails = dispatch.link.layout.selected.facts.failures.value(type);
     return dispatch.finish("call", conventionRead, result, fails);
 }
 
@@ -389,7 +391,7 @@ function requiring(link: mut<Link>, type: TypeId, position: uint32, signature: C
         dispatch.incoming(type, memberName(position), consume, gives);
     }
     const requirement = dispatch.link.program.requirementAt(type, position);
-    const fails = dispatch.link.layout.selected.failures.requirement(requirement);
+    const fails = dispatch.link.layout.selected.facts.failures.requirement(requirement);
     return dispatch.finish(memberName(position), conventionRead, result, fails);
 }
 

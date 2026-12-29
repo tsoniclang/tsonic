@@ -1,3 +1,6 @@
+import type {DeliveryKey} from "@core/storage/key";
+import { CallableConstant,type Constant } from "@core/storage/constant";
+import {move} from "@platform/core";
 // §36. One receiver binding in the declaring struct for an ordinary
 // method. A function requested by another ABI keeps its module binding.
 import { Id } from "@base/identity/id";
@@ -13,8 +16,6 @@ import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { fieldAt, fieldName, fieldRun, ownStruct } from "../layout/class.js";
 import type { Layout } from "../layout/layout.js";
 import { plainType } from "../layout/shape.js";
-import { type ElementCalls, separate } from "./elements.js";
-import type { HostInstances } from "./kernels.js";
 import type { OutputStructs } from "./structs.js";
 import { TakenNames } from "./taken.js";
 
@@ -87,8 +88,6 @@ export class Methods {
         program: Program,
         layout: Layout,
         structs: OutputStructs,
-        variants: HostInstances,
-        elements: ElementCalls,
     ) {
         this.heads = zeros(program.types.count());
         this.next = zeros(program.instances());
@@ -99,12 +98,11 @@ export class Methods {
         for (let i: uint32 = 0; i < program.instances(); i += 1) {
             const id = new Id<InstanceKey>(i);
             const eligible =
-                layout.selected.index.body(i) &&
+                layout.selected.facts.index.body(i) &&
                 blocked.at(i) === 0 &&
-                !layout.selected.index.entry(id) &&
+                !layout.selected.facts.index.entry(id) &&
                 !program.kernels.deviceOnly(i) &&
-                variants.at(i, 0) === null &&
-                elements.at(id, 0) === null;
+                layout.selected.facts.kernels.hostInstance(i)===null;
             const type = eligible ? subject(program, layout, id, structs) : null;
             if (type === null) {
                 appendRow<string | null>(this.names, null);
@@ -123,7 +121,7 @@ export class Methods {
         }
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
-            if (elements.unpacks(type) && needsTransfer(program, layout, type)) {
+            if (needsTransfer(program, layout, type)) {
                 if (this.heads.at(i) === 0) {
                     reserveFields(program, names, type);
                 }
@@ -146,4 +144,21 @@ export class Methods {
     after(i: uint32): uint32 {
         return this.next.at(i - 1);
     }
+}
+
+export function separate(program: Program): Uint32Vector {
+    let blocked = zeros(program.instances());
+    for (let i: uint32 = 0; i < program.values(); i += 1) {
+        const value = program.value(new Id<Constant>(i));
+        if (is<CallableConstant>(value) && is<Id<InstanceKey>>(value.target)) {
+            blocked.replace(value.target.position, 1);
+        }
+    }
+    for (let i: uint32 = 0; i < program.deliveries(); i += 1) {
+        const functions = program.delivery(new Id<DeliveryKey>(i)).functions;
+        for (let k: uint32 = 0; k < functions.count; k += 1) {
+            blocked.replace(program.at(functions, k).position, 1);
+        }
+    }
+    return move(blocked);
 }
