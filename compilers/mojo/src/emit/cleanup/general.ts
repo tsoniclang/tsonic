@@ -1,6 +1,7 @@
+import type { Guard, Departure } from "@program/targets/control/events";
+import type { ExpressionId } from "../frame/expression.js";
 import { Installation, install } from "../statements/stores.js";
 import { passThrough, onFailure } from "../statements/exits.js";
-import type { Departure } from "@program/targets/control/events";
 import {
     type Work,
     type InstallValue,
@@ -13,8 +14,6 @@ import {
 import type { Reading } from "../frame/source.js";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { type borrow, is, Error, type mut } from "@platform/core";
-import { Id } from "@base/identity/id";
-import type { Expression } from "../../tree/expression.js";
 import { If, Protect } from "../../tree/statement.js";
 import { guard, applyChanges, writeEnd } from "./ends.js";
 import type { Frame } from "../frame/frame.js";
@@ -30,9 +29,7 @@ export function writeStep(reading: Reading, frame: mut<Frame>, at: StepRef, inst
     const steps: borrow<List<Step>> = rowAt(reading.cleanup.generals, at.plan.position).steps;
     const step = rowAt(steps, at.position);
     if (is<Guarded>(step)) {
-        const key = step.sample;
-        const read = frame.samples.lookup(key.scope.position, key.position);
-        const test = read === null ? guard(frame, key) : new Id<Expression>(read);
+        const test = sampled(frame, step.sample);
         const yes = step.yes;
         const no = step.no;
         frame.begin();
@@ -77,4 +74,14 @@ export function writeStep(reading: Reading, frame: mut<Frame>, at: StepRef, inst
     if (next !== null) {
         writeStep(reading, frame, next, remaining);
     }
+}
+
+function sampled(frame: Frame, key: Guard): ExpressionId {
+    for (let i = rowCount(frame.samples); i !== 0; i -= 1) {
+        const snapshot = rowAt(frame.samples, i - 1);
+        if (snapshot.key.scope.position === key.scope.position && snapshot.key.position === key.position) {
+            return snapshot.value;
+        }
+    }
+    return guard(frame, key);
 }

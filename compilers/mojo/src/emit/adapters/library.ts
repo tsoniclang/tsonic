@@ -1,9 +1,4 @@
-import {
-    type Forward,
-    Submissions,
-    type Expression as SelectedExpression,
-    type Invocation,
-} from "@program/targets/control/bodies";
+import { type Forward, Submissions, type Expression as SelectedExpression } from "@program/targets/control/bodies";
 import { type borrow, is, type uint32, type mut } from "@platform/core";
 import { Id } from "@base/identity/id";
 import { rowAt, rowCount } from "@platform/list";
@@ -13,7 +8,6 @@ import { applied } from "./apply.js";
 import { invoke1, member, reference, truth, type ExpressionId } from "../frame/expression.js";
 import { environmentType, objectName } from "../types/environment.js";
 import { environment } from "../types/fixed.js";
-import { nativeCallee } from "./foreign.js";
 import type { Link } from "../frame/link.js";
 import type { Frame } from "../frame/frame.js";
 import type { IdList } from "@base/identity/list";
@@ -22,11 +16,10 @@ import type { ExternalId } from "@core/storage/key";
 
 export function prepareLibrary(
     frame: mut<Frame>,
-    call: Invocation,
     values: mut<IdList<Expression>>,
     target: ExternalId,
     expression: SelectedExpression,
-): ExpressionId {
+): void {
     const kernel: borrow<Forward | Submissions | null> = expression.kernel;
     const signature = frame.link.program.external(target).signature;
     const first: uint32 = signature.receiver ? 1 : 0;
@@ -43,8 +36,6 @@ export function prepareLibrary(
             values.replace(i + first, ready);
         }
     }
-    const object = signature.receiver ? values.at(0) : null;
-    return nativeCallee(frame.link, target, object);
 }
 
 // The host adapter borrows the environment only until submit has encoded its values.

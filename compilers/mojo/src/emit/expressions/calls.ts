@@ -15,7 +15,7 @@ import {
 } from "@program/targets/control/bodies";
 import type { Call } from "@core/bodies/expressions";
 import { type Activation, Immediate, type Use } from "@program/targets/control/events";
-import { nativeCallee, foreignCall } from "../adapters/foreign.js";
+import { foreignCall } from "../adapters/foreign.js";
 import { Id } from "@base/identity/id";
 import type { ExternalKey, InstanceKey, ClosureKey } from "@core/storage/key";
 import { MachineTarget } from "@core/operations/machine";
@@ -31,11 +31,11 @@ import { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
 
 export class PreparedCall implements ImplicitlyCopyable {
-    readonly target: ExpressionId;
+    readonly target: ExpressionId | null;
     readonly callee: ExpressionId | null;
     readonly site: SourceSite;
     readonly diagnostic: string | null;
-    constructor(target: ExpressionId, callee: ExpressionId | null, site: SourceSite, diagnostic: string | null) {
+    constructor(target: ExpressionId | null, callee: ExpressionId | null, site: SourceSite, diagnostic: string | null) {
         this.target = target;
         this.callee = callee;
         this.site = site;
@@ -49,26 +49,20 @@ export function prepareCall(
     expression: SelectedExpression,
     call: Call<Use, Invocation>,
     values: mut<IdList<Expression>>,
-): ExpressionId {
+): ExpressionId | null {
     const invocation: borrow<Invocation> = call.target;
     const target: borrow<Target> = invocation.target;
     const specialized: borrow<Forward | Submissions | null> = expression.kernel;
+    if (is<MachineTarget>(target) || is<Device>(invocation.domain) || is<DispatchSlot>(target)) {
+        return null;
+    }
     if (is<Id<ExternalKey>>(target)) {
-        if (is<Device>(invocation.domain)) {
-            const external = frame.link.program.external(target);
-            const object = external.signature.receiver ? values.at(0) : null;
-            return nativeCallee(frame.link, target, object);
-        }
-        return prepareLibrary(frame, invocation, values, target, expression);
+        prepareLibrary(frame, values, target, expression);
+        return null;
     }
     if (specialized !== null && is<Forward>(specialized)) {
         const name = frame.link.host(specialized.number);
         return reference(frame.link.tree, name);
-    }
-    if (invocation.device !== null) {
-        const index = invocation.device;
-        const binding = frame.link.deviceRoutine(index);
-        return reference(frame.link.tree, binding);
     }
     if (is<Id<InstanceKey>>(target)) {
         const built = frame.link.names.constructors.type(target);
@@ -93,11 +87,7 @@ export function prepareCall(
         }
         return callee;
     }
-    if (is<DispatchSlot>(target)) {
-        return values.at(0);
-    }
-    const result = valueType(frame.link, target.type);
-    return typeValue(frame.link.tree, result);
+    throw new Error("Missing invocation adapter");
 }
 
 export function handoff(
@@ -163,7 +153,11 @@ export function invoke(
         if (is<DispatchSlot>(chosen)) {
             result = viewCall(frame, invocation, args, chosen);
         } else {
-            const callable = is<Callable>(chosen) ? member(frame.link.tree, prepared.target, "call") : prepared.target;
+            const target = prepared.target;
+            if (target === null) {
+                throw new Error("Direct call without a prepared callee");
+            }
+            const callable = is<Callable>(chosen) ? member(frame.link.tree, target, "call") : target;
             result = invokeNative(frame.link.tree, callable, args);
         }
     }

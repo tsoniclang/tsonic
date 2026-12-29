@@ -1,3 +1,5 @@
+import type { Guard } from "@program/targets/control/events";
+import { createList, type List, rowAt, rowCount } from "@platform/list";
 import { load, integer, binary, type ExpressionId, member, method0, reference } from "./expression.js";
 import { type ScopeRef, StatementRef, type BindingRef, type Point } from "@core/bodies/structure";
 import {
@@ -17,7 +19,6 @@ import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ConstantId } from "@core/storage/constant";
-import { type List, rowAt, rowCount } from "@platform/list";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { loanForm } from "../../layout/loan.js";
 import { runtimeLend, runtimeLendmut } from "../../runtime/catalog.js";
@@ -57,7 +58,7 @@ export class Frame {
     private nodes: PairIndex;
     private constants: PairIndex;
     flags: PairIndex;
-    samples: PairIndex;
+    samples: List<Snapshot>;
     loop: ExpressionId | null;
     environment: ExpressionId | null;
     private segments: Uint32Vector;
@@ -127,7 +128,7 @@ export class Frame {
         this.nodes = new PairIndex();
         this.constants = new PairIndex();
         this.flags = new PairIndex();
-        this.samples = new PairIndex();
+        this.samples = createList<Snapshot>();
         this.loop = null;
         this.environment = null;
         this.segments = new Uint32Vector(0xffff_ffff);
@@ -270,4 +271,13 @@ export function exposed(link: mut<Link>, value: ExpressionId, held: Held): Expre
         return value;
     }
     return load(link.tree, value, held.same(heldChange));
+}
+
+export class Snapshot implements ImplicitlyCopyable {
+    readonly key: Guard;
+    readonly value: ExpressionId;
+    constructor(key: Guard, value: ExpressionId) {
+        this.key = key;
+        this.value = value;
+    }
 }

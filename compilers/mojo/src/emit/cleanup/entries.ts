@@ -1,13 +1,13 @@
+import { Snapshot, type Frame } from "../frame/frame.js";
+import { appendRow, popRow, rowAt, rowCount, type List } from "@platform/list";
 import type { Installation } from "../statements/stores.js";
 import { EnterCleanup, OrderedStart, StepRef, type Cleanup, type Region } from "@program/targets/control/cleanup";
 import type { Reading } from "../frame/source.js";
 import { is, Error, type uint32, type mut } from "@platform/core";
-import { rowAt, rowCount, type List } from "@platform/list";
 import { truth } from "../frame/expression.js";
 import { guard, applyChanges } from "./ends.js";
 import { writeOrdered } from "./ordered.js";
 import { writeStep } from "./general.js";
-import type { Frame } from "../frame/frame.js";
 import { type Departure, EntryKey } from "@program/targets/control/events";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { BindingRef } from "@core/bodies/structure";
@@ -51,7 +51,7 @@ export function entryBlock(
         const sample = rowAt(item.sample, i);
         const original = guard(frame, sample);
         const snapshot = frame.temporary(original, false);
-        frame.samples.insert(sample.scope.position, sample.position, snapshot.position);
+        appendRow(frame.samples, new Snapshot(sample, snapshot));
     }
     applyChanges(frame, item.changes);
     const work = item.start;
@@ -61,7 +61,7 @@ export function entryBlock(
         writeStep(reading, frame, work, installation);
     }
     for (let i: uint32 = 0; i < rowCount(item.sample); i += 1) {
-        frame.samples.pop();
+        popRow(frame.samples);
     }
     const next = item.success;
     if (is<EntryKey>(next)) {

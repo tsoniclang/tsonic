@@ -1,3 +1,4 @@
+import { kindNever, floating, kindArray, kindList, kindVoid } from "@types/domains/domains";
 import { exposed, heldAs, holding, type Frame } from "../frame/frame.js";
 import { onlyArm } from "../../layout/union.js";
 import {
@@ -62,7 +63,6 @@ import {
 import { type borrow, Error, is, move, type uint32, type mut } from "@platform/core";
 import { deviceNumber } from "../adapters/numeric.js";
 import { opDivide, opRemainder, opShiftLeft, opShiftRight, opShiftRightUnsigned } from "@syntax/tokens/operators";
-import { floating, kindArray, kindList, kindVoid } from "@types/domains/domains";
 import { IdList } from "@base/identity/list";
 import { BindingRef, type ExpressionRef } from "@core/bodies/structure";
 import { NumericDomain } from "@names/declarations/standard";
@@ -424,6 +424,10 @@ function writeConstruct(
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         if (is<Initializer<Use>>(part)) {
+            if (reading.program.types.kind(reading.body.expression(part.value.expression).type).same(kindNever)) {
+                writeUse(reading, frame, part.value);
+                return null;
+            }
             const value = required(reading, frame, part.value);
             if (collection) {
                 installField(reading, frame, node.receiver, part, value);
