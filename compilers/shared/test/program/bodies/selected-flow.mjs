@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 // Use the exact suspended live set instead of keeping the whole activation.
 export function selectedFlow(api, body, names, literal, script) {
     let values = new Map(body.signature.parameters.map((ref, i) => [ref.position, script.inputs[i]]));
+    if (body.signature.receiver !== null) values.set(body.signature.receiver.position, script.receiver);
     function get(ref) {
         api.textBinding(body, ref.position);
         assert.ok(values.has(ref.position), "absent selected binding " + ref.position);
@@ -19,6 +20,39 @@ export function selectedFlow(api, body, names, literal, script) {
         assert.deepEqual(result.point, point);
         assert.ok(result.reachable);
         return result;
+    }
+    // A visible departure may cross several cleanup entries. Never hunt
+    // through unnamed events for work omitted by the published departure.
+    function depart(outcome, result) {
+        if (!outcome || api.variantOutcome(outcome) === "ContinueHere") return result;
+        assert.equal(api.variantOutcome(outcome), "Path");
+        const cleanup = api.textCleanup(body);
+        let key = outcome.value.transfer.entry;
+        const seen = new Set();
+        for (;;) {
+            assert.ok(!seen.has(key.position), "cleanup cycle");
+            seen.add(key.position);
+            const entry = cleanup.entries[key.position];
+            const start = api.variantStart(entry.start);
+            if (start === "OrderedStart") {
+                const region = cleanup.regions[entry.scope.position];
+                assert.equal(api.variantRegion(region.form), "Ordered");
+                for (const end of region.form.value.ends.slice(entry.start.value.index)) {
+                    assert.equal(end.condition, null);
+                    assert.equal(api.variantWork(end.work), "EndValue");
+                    const work = end.work.value;
+                    assert.equal(api.variantRoot(work.value.root), "BindingRef");
+                    const failure = script.end(get(work.value.root.value), work.type, work.hook);
+                    if (failure) {
+                        assert.ok(end.fails);
+                        assert.equal(api.variantArrival(entry.onFailure.arrival), "Finish");
+                        result = failure;
+                    }
+                }
+            } else assert.equal(start, "NoWork");
+            if (api.variantSuccess(entry.success) === "Arrive") return result;
+            key = entry.success.value;
+        }
     }
     function test(use) {
         const result = expression(use);
@@ -44,7 +78,11 @@ export function selectedFlow(api, body, names, literal, script) {
                 const left = test(op.left);
                 return left === op.decisive ? left : expression(op.right);
             }
+            case "Compare":
+                assert.equal(op.relation.label, "equal");
+                return expression(op.left) === expression(op.right);
             case "Projection": {
+                if (api.variantPart(op.part) === "Field") return expression(op.base).fields[op.part.value.position];
                 assert.equal(api.variantPart(op.part), "Element");
                 const list = expression(op.base);
                 const { selector, bounds } = op.part.value;
@@ -62,7 +100,13 @@ export function selectedFlow(api, body, names, literal, script) {
                 const args = op.inputs.map(child => observe(child, expression(child)));
                 assert.equal(api.phaseName(event(op.handoff).phase), "Handoff");
                 assert.equal(api.phaseName(event(op.invoke).phase), "Invoke");
-                assert.equal(api.variantTarget(op.target.target), "Instance");
+                const targetKind = api.variantTarget(op.target.target);
+                if (targetKind === "MachineTarget") {
+                    assert.equal(op.target.target.value.operation.value.action.label, "Error");
+                    return args[0];
+                }
+                if (targetKind === "External") return script.external(op.target.target.value, args);
+                assert.equal(targetKind, "Instance");
                 return script.invoke(
                     names[op.target.target.value.position],
                     args.map((value, i) => (op.inputs[i].save === null ? value : get(op.inputs[i].save))),
@@ -105,14 +149,15 @@ export function selectedFlow(api, body, names, literal, script) {
         assert.equal(api.variantOutcome(closed), "Path");
         const { arrival, continuation } = closed.value.transfer;
         if (api.variantArrival(arrival) === "FinalizeAt") {
-            assert.equal(statement(arrival.value.body), null);
+            const replacement = statement(arrival.value.body);
+            if (replacement) return replacement;
             assert.deepEqual(continuation.map(api.variantArrival), ["Finish"]);
         } else assert.equal(api.variantArrival(arrival), "Finish");
         return { closed: true };
     }
 
     function statement(ref) {
-        const { kind } = api.textStatement(body, ref);
+        const { kind, events } = api.textStatement(body, ref);
         const op = kind.value;
         const type = api.variantStatement(kind);
         switch (type) {
@@ -121,7 +166,21 @@ export function selectedFlow(api, body, names, literal, script) {
                     const result = statement(child);
                     if (result) return result;
                 }
+                if (script.end) {
+                    const exits = event(op.fallthrough).outcomes.value;
+                    return depart(exits.completed ?? exits.left, null);
+                }
                 break;
+            case "Branch": {
+                const branch = test(op.test) ? op.yes : op.no;
+                return branch === null ? null : statement(branch);
+            }
+            case "Declare": {
+                values.set(op.binding.position, expression(op.initial));
+                return depart(event(op.complete).outcomes.value.completed, null);
+            }
+            case "ThrowValue":
+                return { raised: expression(op.error) };
             case "Protected": {
                 const result = statement(op.body);
                 if (result) return result;
@@ -132,6 +191,7 @@ export function selectedFlow(api, body, names, literal, script) {
                 assert.ok(event(op.transfer));
                 assert.ok(op.transfer.phase < op.waiting.point.phase);
                 script.log.push("offer " + value);
+                if (script.pauseOnOffer) return { close: () => request(op.waiting) };
                 return request(op.waiting);
             }
             case "Loop":
@@ -146,8 +206,13 @@ export function selectedFlow(api, body, names, literal, script) {
             case "Evaluate":
                 expression(op.value);
                 break;
-            case "ReturnValue":
-                return { returned: expression(op.value) };
+            case "ReturnValue": {
+                const result = { returned: expression(op.value) };
+                if (!script.end) return result;
+                const exits = events.filter(e => api.phaseName(e.phase) === "Leave" && e.outcomes.value.left);
+                assert.equal(exits.length, 1);
+                return depart(exits[0].outcomes.value.left, result);
+            }
             default:
                 assert.fail("unexpected selected flow statement " + type);
         }

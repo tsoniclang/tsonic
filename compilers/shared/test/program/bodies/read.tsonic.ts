@@ -1,4 +1,5 @@
 import { Id } from "../../../src/base/identity/id.js";
+import type { InstanceId } from "../../../src/core/storage/key.js";
 import { BindingRef, ExpressionRef, StatementRef } from "../../../src/core/bodies/structure.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList } from "../../../src/platform/list.js";
@@ -40,12 +41,25 @@ export function textSelection(assembly: mut<Assembly>, root: string | null): Sel
 }
 
 export function textBody(selection: Selection, name: string, module: string | null): borrow<SelectedBody, selection> {
+    return namedBody(selection, name, module, false);
+}
+
+export function textMethod(selection: Selection, name: string, module: string | null): borrow<SelectedBody, selection> {
+    return namedBody(selection, name, module, true);
+}
+
+function namedBody(
+    selection: Selection,
+    name: string,
+    module: string | null,
+    method: boolean,
+): borrow<SelectedBody, selection> {
     let found: uint32 | null = null;
     for (let i: uint32 = 0; i < selection.facts.bodies.count; i += 1) {
         if (!selection.facts.index.body(i)) continue;
         const selected = selection.body(i, new Host());
-        // All text fixtures name free functions. The broker also reaches Broker.retire.
-        if (selected.definition.owner !== null) continue;
+        // The broker reaches both retire and Broker.retire in one module.
+        if ((selected.definition.owner !== null) !== method) continue;
         if (module !== null && selected.definition.site.source !== module) continue;
         const candidate = selected.definition.name;
         if (candidate !== null && candidate === name) {
@@ -71,4 +85,8 @@ export function textBinding(body: SelectedBody, position: uint32): borrow<Bindin
 
 export function textCleanup(body: SelectedBody): Cleanup {
     return body.cleanup(createList<BindingRef>());
+}
+
+export function textInstance(selection: Selection, instance: InstanceId): borrow<SelectedBody, selection> {
+    return selection.body(selection.facts.bodies.instance(instance), new Host());
 }

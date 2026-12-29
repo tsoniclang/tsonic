@@ -35,7 +35,7 @@ export function runSelected(api, body, targets, inputs, calls) {
             for (const end of form.value.ends.slice(work.start.value.index)) {
                 assert.equal(end.condition, null);
                 assert.equal(api.variantWork(end.work), "EndValue");
-                const error = calls.end(local(end.work.value.value.root), "caller");
+                const error = calls.end(local(end.work.value.value.root), "caller", end.work.value.hook);
                 if (error !== null) {
                     assert.ok(end.fails);
                     replacement = error;

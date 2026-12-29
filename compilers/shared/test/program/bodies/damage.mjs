@@ -4,7 +4,7 @@ import { projectOf } from "../../cases/read.mjs";
 
 // Keep load's result alive across a second fallible call. Reversing the
 // parent's inputs or its handoff changes an observable cleanup path.
-export const nested = `
+export const fileClass = `
     import { drop } from "lang:classes";
     import { started } from "./boundary";
     function* pending(): Sequence<int32> {
@@ -18,7 +18,11 @@ export const nested = `
             if (this.n === 2) { const items = started(pending()); }
         }
     }
-    function load(a: int32): File {
+`;
+
+export const nested =
+    fileClass +
+    `    function load(a: int32): File {
         if (a === 0) throw new Error("load");
         return new File(a);
     }

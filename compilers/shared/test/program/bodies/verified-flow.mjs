@@ -19,9 +19,13 @@ export function verifiedFlow(api, code, names, literal, script) {
         const row = rows.places.rows[id.position];
         let value = read(row.root.value);
         for (const step of positions(row.steps)) {
-            const index = rows.steps.rows[step].value.index;
-            value = value[read(index.value)];
-            script.log.push("observe " + value);
+            const part = rows.steps.rows[step].value;
+            if (part.index) {
+                value = value[read(part.index.value)];
+                script.log.push("observe " + value);
+            } else if (part.position !== undefined) {
+                value = value.fields[part.position];
+            } else assert.ok(part.type, "expected a dereference");
         }
         return value;
     }
@@ -33,6 +37,31 @@ export function verifiedFlow(api, code, names, literal, script) {
         assert.equal(path.first, null, "unexpected cleanup in flow route");
         return path.to.value;
     }
+    function depart(index, way, result) {
+        const at = facts.starts.rows.findIndex(
+            ({ site }) => site.value.operation?.position === index && site.value.way?.label === way,
+        );
+        if (at < 0) return result;
+        const answer = facts.answers.facts[at].value;
+        assert.ok(answer.route, "impossible executed departure");
+        let path = facts.routes.rows[answer.route.position];
+        let next = path.first;
+        const seen = new Set();
+        while (next !== null) {
+            assert.ok(!seen.has(next.position), "end cycle");
+            seen.add(next.position);
+            const action = facts.actions.rows[next.position];
+            const release = facts.releases.rows[action.work.value.step.position];
+            const failure = script.end(place(release.place), release.type);
+            if (failure) {
+                result = failure;
+                path = facts.routes.rows[action.failure.value.route.position];
+                next = path.first;
+            } else next = action.then;
+        }
+        if (result?.raised) assert.ok(path.to.value.error);
+        return result;
+    }
     function pause(index, op) {
         const frame = frames.get(index);
         const deliveries = frameRows(frame.deliveries).map(i => facts.deliveries.rows[i]);
@@ -42,15 +71,20 @@ export function verifiedFlow(api, code, names, literal, script) {
                 assert.ok(api.proofConstant(op.value));
                 script.log.push("offer " + taken(op.value));
             }
-            if (script.request()) return null;
-            const finish = route(frame.close);
-            if (finish.waiting) {
-                const waiting = facts.waiting.rows[finish.waiting.position];
-                assert.equal(facts.closings.rows[waiting.closing.position].point.position, index);
-                const protect = opAt(waiting.protect.position);
-                assert.equal(block(protect.finalizer.body), null);
-            } else assert.equal(finish.error, null);
-            return { closed: true };
+            if (script.pauseOnOffer && frame.ready !== null) return { close: closeFrame };
+            return closeFrame();
+            function closeFrame() {
+                if (script.request()) return null;
+                const finish = route(frame.close);
+                if (finish.waiting) {
+                    const waiting = facts.waiting.rows[finish.waiting.position];
+                    assert.equal(facts.closings.rows[waiting.closing.position].point.position, index);
+                    const protect = opAt(waiting.protect.position);
+                    const replacement = block(protect.finalizer.body);
+                    if (replacement) return replacement;
+                } else assert.equal(finish.error, null);
+                return { closed: true };
+            }
         }
         const task = taken(op.task);
         assert.equal(read(frame.outstanding), task);
@@ -96,12 +130,15 @@ export function verifiedFlow(api, code, names, literal, script) {
             } else if (op.body) {
                 result = block(op.body);
                 if (!result && op.finalizer) result = block(op.finalizer.body);
+                if (!result && script.end && op.mark) result = depart(index, "completed", null);
             } else if (op.test) {
                 result = block(place(op.test.value) ? op.yes : op.no);
             } else if (op.exit) {
                 const exit = op.exit.value;
                 if (exit.loop) return { stop: exit.loop.position };
-                return { returned: exit.value === null ? undefined : read(exit.value) };
+                if (exit.error) return { raised: taken(exit.error) };
+                const returned = exit.value === null ? undefined : read(exit.value);
+                return script.end ? depart(index, "left", { returned }) : { returned };
             } else if (op.place && op.value) {
                 const id = rows.places.rows[op.place.position].root.value;
                 slots.set(id.position, taken(op.value));
@@ -112,13 +149,23 @@ export function verifiedFlow(api, code, names, literal, script) {
                 const type = api.variantTarget(op.target);
                 let value;
                 if (type === "MachineTarget") {
-                    assert.equal(op.target.value.operation.value.action.value.label, "Len");
-                    value = args[0].length;
+                    const action = op.target.value.operation.value.action;
+                    if (action.label === "Error") value = args[0];
+                    else {
+                        assert.equal(action.value.label, "Len");
+                        value = args[0].length;
+                    }
+                } else if (type === "External") {
+                    value = script.external(op.target.value, args);
                 } else {
                     assert.equal(type, "Instance");
                     value = script.invoke(names[op.target.value.position], args);
                 }
                 if (op.result !== null) slots.set(op.result.position, value);
+            } else if (op.relation) {
+                assert.equal(op.relation.label, "equal");
+                assert.ok(api.proofConstant(op.right));
+                slots.set(op.result.position, place(op.left.value) === literal(op.right.value));
             } else if (op.comparison) {
                 if (!script.check(place(op.index.value), place(op.length.value)))
                     return { raised: "The index is out of range" };
