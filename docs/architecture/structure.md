@@ -29,7 +29,8 @@ A component creates a directory when it has a file to put there.
 | `cli/command/` | Shared argument handling, package and project selection, settings, messages, output and command contracts |
 | `cli/launcher/` | Installed program selection and startup, its types and tests |
 | `tools/bridge/` | Checked-program reader and author tools |
-| `tools/{design,build,release}/` | Design comparison, cross-component orchestration and release staging respectively |
+| [`tools/design/`](../../tools/design/design/README.md) | Generate missing design signatures and check a compiler against its low-level design and folder table |
+| `tools/{build,release}/` | Cross-component orchestration and release staging respectively |
 | `editors/` | Editor adapters |
 | `tests/{programs,handbook,cost,release}/` | Whole-program comparisons, handbook examples, common timing inputs and installed release checks |
 | `docs/{language,architecture,handbook,guide,examples}/` | Language rules, component boundaries, handbook, guides and worked examples |
