@@ -94,7 +94,7 @@ export class MadeTexts {
         return left !== null && right !== null && compareScalars(left, right) === 0;
     }
 
-    private piece(span: Span): string | null {
+    piece(span: Span): string | null {
         const number = span.key().text();
         return number === null ? null : sliceUnits(rowAt(this.rows, number - 1).text, span.start(), span.end());
     }
