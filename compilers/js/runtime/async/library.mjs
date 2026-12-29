@@ -133,21 +133,6 @@ export function background(task, release, admit, owner) {
     }
 }
 
-export function microtask(callback, owner) {
-    try {
-        queueMicrotask(() => {
-            try {
-                callback(owner);
-            } finally {
-                callback.release?.(owner);
-            }
-        });
-    } catch (error) {
-        callback.release?.(owner);
-        throw error;
-    }
-}
-
 function ignore() {}
 
 // Observe an early rejection without changing what an eventual await receives.
