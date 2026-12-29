@@ -1,3 +1,4 @@
+import type { Facts } from "@program/targets/selection/facts";
 import { Host } from "@program/targets/control/bodies";
 import { replace } from "lang:storage";
 import { optionalPayload } from "@program/types/type-contents";
@@ -448,7 +449,7 @@ class Forms {
                 return false;
             }
             names.set(field.native, arm);
-            const facts = shapes.selected.facts;
+            const facts: borrow<Facts> = shapes.selected.facts;
             if (field.type.address || field.type.borrowed || field.type.block || field.type.indirect ||
                 field.type.view || field.type.union || field.type.stackOnly || field.type.moveOnly ||
                 field.needsFrame || field.exportOnly || field.native.endsWith("[]") ||

@@ -82,7 +82,8 @@ export class Frame {
         if (issue !== null) {
             return issue;
         }
-        return move(this.routine);
+        const { routine } = move(this);
+        return move(routine);
     }
 }
 

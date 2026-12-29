@@ -1,3 +1,5 @@
+import type { Dispatch } from "@program/targets/selection/dispatch";
+import type { Facts } from "@program/targets/selection/facts";
 import { kindCallable, kindInterface } from "@types/domains/domains";
 import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
@@ -25,8 +27,8 @@ export class Alternatives {
         this.functions = new Map<uint32, Set<uint32>>();
         this.suppliers = new Map<uint32, Set<uint32>>();
         this.deliveries = new Map<uint32, Set<uint32>>();
-        const facts = selected.facts;
-        const dispatch = facts.dispatch;
+        const facts: borrow<Facts> = selected.facts;
+        const dispatch: borrow<Dispatch> = facts.dispatch;
         let types = new Map<uint32, uint32>();
         let externals = new Map<uint32, uint32>();
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {

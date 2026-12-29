@@ -1,3 +1,5 @@
+import type { Protocol } from "@core/bodies/statements";
+import type { Outcome } from "@program/targets/control/events";
 import { Cursor, Producer } from "@core/bodies/statements";
 import { Path } from "@program/targets/control/events";
 import { writeUse } from "../expressions/expression.js";
@@ -19,8 +21,8 @@ export function request(
     producer: uint32,
 ): uint32 {
     applyChanges(frame, source, eventAt(source.body, loop.request).changes);
-    const protocol = loop.protocol;
-    const waiting = loop.waiting;
+    const protocol: borrow<Protocol<Use>> = loop.protocol;
+    const waiting: borrow<Suspension | null> = loop.waiting;
     const request = is<Cursor<Use>>(protocol) ? writeUse(frame, source, protocol.advance) :
         frame.add(new Syntax(["", waiting === null ? ".MoveNext()" : ".MoveNextAsync()"], [producer]));
     return waiting === null ? request : suspend(frame, source, waiting, request);
@@ -41,7 +43,7 @@ export function exhaust(frame: mut<Frame>, source: Source, loop: Traversal<Use, 
     const at = eventAt(source.body, loop.exhausted);
     applyChanges(frame, source, at.changes);
     if (at.reachable) {
-        const outcome = outcomesAt(at, frame.context).exhausted;
+        const outcome: borrow<Outcome | null> = outcomesAt(at, frame.context).exhausted;
         if (is<Path>(outcome)) {
             depart(frame, source, outcome.transfer);
         }
@@ -54,7 +56,7 @@ export function close(
     loop: Traversal<Use, Suspension, ItemDelivery>,
     value: uint32,
 ): void {
-    const close = loop.close;
+    const close: borrow<Use | null> = loop.close;
     if (close !== null) {
         const action = writeUse(frame, source, close);
         frame.emit(new Evaluate(action));

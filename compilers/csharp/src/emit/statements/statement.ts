@@ -1,3 +1,7 @@
+import type { Protocol, StatementKind } from "@core/bodies/statements";
+import type { Event, Outcome } from "@program/targets/control/events";
+import type { Fault } from "@types/domains/operators";
+import type { List } from "@platform/list";
 import { rowAt, rowCount } from "@platform/list";
 import { BoundCheck, Path } from "@program/targets/control/events";
 import { Ordered } from "@program/targets/control/cleanup";
@@ -49,7 +53,7 @@ export function writeStatement(frame: mut<Frame>, source: Source, id: StatementR
     const entry = source.body.statement(id);
     const previous = frame.line;
     frame.line = mark(source.program, source.layout.sourceRoot, entry.site);
-    const node = entry.kind;
+    const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = entry.kind;
     if (is<Sequence>(node)) {
         writeSequence(frame, source, id, node);
     } else if (is<Evaluate<Use>>(node)) {
@@ -125,7 +129,7 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     const exit = eventAt(source.body, node.fallthrough);
     if (exit.reachable) {
         applyChanges(frame, source, exit.changes);
-        const result = outcomesAt(exit, frame.context).completed;
+        const result: borrow<Outcome | null> = outcomesAt(exit, frame.context).completed;
         if (is<Path>(result)) {
             depart(frame, source, result.transfer);
         }
@@ -147,7 +151,7 @@ export function writeEvaluate(frame: mut<Frame>, source: Source, id: StatementRe
 }
 
 export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef, node: Declare<Use>): void {
-    const initial = node.initial;
+    const initial: borrow<Use | null> = node.initial;
     const home = frame.homes.local(node.binding);
     const value = initial === null ? null : writeUse(frame, source, initial);
     frame.emit(new NativeDeclare(home, value, false));
@@ -165,7 +169,7 @@ export function writeDestructure(
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const item = rowAt(node.parts, i);
         const field = item.field;
-        const selector = item.selector;
+        const selector: borrow<Use | null> = item.selector;
         const target = item.binding;
         const index = selector === null ? null : writeUse(frame, source, selector);
         if (target !== null) {
@@ -195,7 +199,7 @@ export function writePatternCheck(
     node: PatternCheck<Use>,
 ): void {
     const length = writeUse(frame, source, node.limit);
-    const check = eventAt(source.body, node.check).check;
+    const check: borrow<Fault | BoundCheck | null> = eventAt(source.body, node.check).check;
     if (is<BoundCheck>(check)) {
         const index = frame.add(new Syntax([`${node.index}U`], []));
         checkBound(frame, source, check, index, length);
@@ -265,7 +269,7 @@ export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef,
         for (let j: uint32 = 0; j < rowCount(arm.keys); j += 1) {
             keys.push(writeUse(frame, source, rowAt(arm.keys, j)));
         }
-        const guard = arm.guard;
+        const guard: borrow<Use | null> = arm.guard;
         const test = guard === null ? null : writeUse(frame, source, guard);
         const body = child(frame, source, arm.body);
         cases.push(new Case(move(keys), body, false, test));
@@ -286,7 +290,7 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
     }
     const check = frame.routine.child();
     frame.routine.enter(check);
-    const test = node.test;
+    const test: borrow<Use | null> = node.test;
     const condition = test === null ? frame.add(new Syntax(["true"], [])) : writeUse(frame, source, test);
     frame.routine.leave();
     const body = frame.routine.child();
@@ -316,7 +320,7 @@ export function writeTraversal(frame: mut<Frame>, source: Source, id: StatementR
     const collection = writeUse(frame, source, node.source);
     const body = frame.routine.child();
     const item = frame.homes.local(node.item);
-    const protocol = node.protocol;
+    const protocol: borrow<Protocol<Use>> = node.protocol;
     const unchanged = node.deliver.sourceUnchanged;
     const element = source.body.binding(node.item);
     const each = unchanged && !element.storage.addressRequired && !element.mode.mutable() &&
@@ -383,7 +387,7 @@ export function writeReturnValue(
     id: StatementRef,
     node: ReturnValue<Use>,
 ): void {
-    const value = node.value;
+    const value: borrow<Use | null> = node.value;
     const index = value === null ? null : writeUse(frame, source, value);
     leaving(frame, source, id);
     frame.emit(new Return(index, !source.body.signature.result.mode.owned()));
@@ -470,11 +474,11 @@ function testInBody(frame: mut<Frame>, block: uint32, test: uint32): void {
 }
 
 function leaving(frame: mut<Frame>, source: Source, id: StatementRef): void {
-    const events = source.body.statement(id).events;
+    const events: borrow<List<Event>> = source.body.statement(id).events;
     for (let i: uint32 = 0; i < rowCount(events); i += 1) {
         const event = rowAt(events, i);
         if (event.reachable) {
-            const outcome = outcomesAt(event, frame.context).left;
+            const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context).left;
             if (is<Path>(outcome)) {
                 enterCleanup(frame, source, outcome.transfer, null);
                 return;

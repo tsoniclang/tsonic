@@ -58,6 +58,7 @@ export class Routine {
     required: NativeFields;
     executor: string;
     authored: string;
+    symbol: string | null;
     sourceModule: uint32;
     /** [lld] The native receiver variable carries the chosen in, ref or owning mode. Use a readonly struct member for implicit read access. */
     receiver: uint32 | null;
@@ -131,3 +132,5 @@ export class Variable implements ImplicitlyCopyable {
         design();
     }
 }
+
+// A selected cname export supplies symbol. Authored names continue to name native methods.

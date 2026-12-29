@@ -1,3 +1,6 @@
+import type { Shapes } from "../../layout/size.js";
+import type { Program } from "@program/rows/program";
+import type { Signature } from "@program/targets/control/bodies";
 import { Executor } from "@program/targets/control/bodies";
 import { kindList, kindNever } from "@types/domains/domains";
 import { distinct } from "../../tree/item.js";
@@ -19,7 +22,7 @@ export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, bod
 
 export function listHome(layout: Layout, binding: Binding, type: Type): Type {
     const needs = binding.storage.list;
-    const shapes = layout.shapes;
+    const shapes: borrow<Shapes> = layout.shapes;
     if (needs === null || binding.storage.requiresBacking || !type.block ||
         !shapes.program.types.kind(binding.type).same(kindList)) {
         return type;
@@ -58,7 +61,7 @@ export class Homes {
         for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
             const id = new BindingRef(body.owner, i);
             const row = body.binding(id);
-            const program = layout.shapes.program;
+            const program: borrow<Program> = layout.shapes.program;
             const type = program.types.kind(row.type).same(kindNever) ? new Type("byte") : layout.select(program, row.type);
             if (type === null) {
                 this.issue = internal("binding representation", row.site);
@@ -83,7 +86,7 @@ export class Homes {
                 routine.variables[i].name = name;
             }
         }
-        const signature = body.signature;
+        const signature: borrow<Signature> = body.signature;
         const receiver = signature.receiver;
         if (receiver !== null) {
             routine.receiver = this.local(receiver);

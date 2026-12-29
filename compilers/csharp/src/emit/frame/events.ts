@@ -14,7 +14,7 @@ export function eventAt(body: SelectedBody, point: Point): borrow<Event, body> {
 }
 
 export function outcomesAt(event: Event, active: Context): borrow<Outcomes, event> {
-    const choices = event.outcomes;
+    const choices: borrow<Outcomes | List<Outcomes>> = event.outcomes;
     if (is<Outcomes>(choices)) {
         return choices;
     }
@@ -88,4 +88,12 @@ function sameContext(a: Context, b: Context): boolean {
         }
     }
     return true;
+}
+
+export function resumeAt(event: Event, index: uint32): borrow<Outcomes, event> {
+    const choices: borrow<Outcomes | List<Outcomes>> = event.outcomes;
+    if (is<Outcomes>(choices)) {
+        return choices;
+    }
+    return rowAt(choices, index);
 }

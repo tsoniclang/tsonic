@@ -1,3 +1,4 @@
+import type { Facts } from "@program/targets/selection/facts";
 import { Addressed } from "./address.js";
 import { rowCount } from "@platform/list";
 import { BindingRef } from "@core/bodies/structure";
@@ -139,7 +140,7 @@ function recursiveContainer(program: Program, selected: Selection, type: TypeId)
 // A saved slice needs a backing array from the creation of its origin.
 // The shared loan edges already connect views, fields and direct calls.
 function lastingRows(program: Program, selected: Selection, flags: mut<Uint32Vector>): void {
-    const facts = selected.facts;
+    const facts: borrow<Facts> = selected.facts;
     const count = facts.bodies.count + facts.kernels.additionalHosts();
     for (let i: uint32 = 0; i < count; i += 1) {
         if (i < facts.bodies.count && !facts.index.body(i)) {

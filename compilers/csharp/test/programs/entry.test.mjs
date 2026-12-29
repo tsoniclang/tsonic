@@ -23,8 +23,8 @@ function compile(source, library = null) {
     assert.equal(checked.issue, null);
     assert.equal(checked.limit, null);
     assert.deepEqual(checked.diagnostics, []);
-    assert.ok(checked.program);
-    const output = api.emitCSharp(checked.program, api.createOptions());
+    assert.ok(checked.assembly);
+    const output = api.emitCSharp(checked.assembly, api.createOptions());
     assert.equal(output.diagnostic, null);
     assert.ok(output.project);
     return output.project;

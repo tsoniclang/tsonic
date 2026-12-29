@@ -1,3 +1,4 @@
+import type { Facts } from "@program/targets/selection/facts";
 import { rowAt, rowCount } from "@platform/list";
 import { Host } from "@program/targets/control/bodies";
 import { Alternatives } from "../layout/view.js";
@@ -14,7 +15,7 @@ import { Tree } from "../tree/tree.js";
 
 export function reserveModule(program: Program, selected: Selection, layout: mut<Layout>): Tree | Refusal {
     let tree = new Tree();
-    const facts = selected.facts;
+    const facts: borrow<Facts> = selected.facts;
     const count = facts.bodies.count + facts.kernels.additionalHosts();
     for (let i: uint32 = 0; i < count; i += 1) {
         if (i < facts.bodies.count && !facts.index.body(i)) {
@@ -56,14 +57,14 @@ export function selectMembers(selected: Selection, tree: mut<Tree>, main: uint32
     const separate = entries(selected, tree);
     let members = new Set<string>();
     for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
-        const row = tree.methods[i];
+        const row: borrow<Routine> = tree.methods[i];
         const receiver = row.receiver;
         if (receiver === null) {
             continue;
         }
         const type = row.variables[receiver].type;
         const key = memberKey(row, receiver);
-        const explicit = separate.contains(row.method) || row.method === main ||
+        const explicit = separate.contains(row.method) || (main !== null && row.method === main) ||
             type.scalar || type.storage() || type.view || type.union || !members.insert(key);
         tree.methods[i].explicitReceiver = explicit;
     }

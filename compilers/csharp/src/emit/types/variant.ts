@@ -1,3 +1,4 @@
+import type { Facts } from "@program/targets/selection/facts";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
@@ -8,7 +9,7 @@ import { Struct } from "../../tree/item.js";
 export function variant(program: Program, layout: Layout, type: TypeId): Struct {
     let result = new Struct(aggregateType(layout.shapes, type));
     result.id = type.position;
-    const facts = layout.shapes.selected.facts;
+    const facts: borrow<Facts> = layout.shapes.selected.facts;
     let names = new Set<string>();
     let eligible = !result.type.separate && !result.type.retained && !facts.hasDuty(type);
     for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {

@@ -1,3 +1,4 @@
+import type { Target } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import type { InstanceKey, ExternalKey, ClosureKey } from "@core/storage/key";
 import { MachineTarget } from "@core/operations/machine";
@@ -26,8 +27,8 @@ export function invoke(
     values: uint32[],
     kernel: Forward | Submissions | null,
 ): uint32 {
-    const invocation = call.target;
-    const target = invocation.target;
+    const invocation: borrow<Invocation> = call.target;
+    const target: borrow<Target> = invocation.target;
     const event = eventAt(source.body, call.invoke);
     if (is<MachineTarget>(target)) {
         return emitMachine(frame, source, invocation, values, event);
@@ -47,14 +48,14 @@ export function invoke(
     } else if (is<Id<ClosureKey>>(target)) {
         code.method = source.layout.shapes.selected.facts.bodies.closure(target);
     } else if (is<DispatchSlot>(target)) {
-        const receiver = call.receiver;
+        const receiver: borrow<Use | null> = call.receiver;
         if (receiver === null) {
             throw new Error("No receiver for selected dispatch");
         }
         code.method = source.body.expression(receiver.expression).type.position;
         code.slot = target.position;
     } else {
-        const callee = call.callee;
+        const callee: borrow<Use | null> = call.callee;
         if (callee === null) {
             throw new Error("A callable invocation requires a callee");
         }
@@ -64,7 +65,7 @@ export function invoke(
         first = 1;
     }
     code.retainsTask = invocation.retainsTask;
-    const receiver = call.receiver;
+    const receiver: borrow<Use | null> = call.receiver;
     if (receiver !== null) {
         const value = values[first];
         const type = frame.routine.expressionTypes[value];

@@ -53,7 +53,7 @@ export class Frame {
         design();
     }
 
-    /** [lld] Return the completed routine or the first capability refusal. */
+    /** [lld] Consume the whole frame and extract its routine, or return the first capability refusal. */
     finish(this: owned<Frame>): Routine | Refusal {
         design();
     }

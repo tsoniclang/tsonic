@@ -1,3 +1,6 @@
+import type { InstallValue } from "@program/targets/control/cleanup";
+import type { Departure } from "@program/targets/control/events";
+import type { Work } from "@program/targets/control/cleanup";
 import { rowAt, rowCount } from "@platform/list";
 import { BindingRef } from "@core/bodies/structure";
 import { Guarded, Install } from "@program/targets/control/cleanup";
@@ -38,15 +41,15 @@ export function writeGeneral(frame: mut<Frame>, source: Source, start: StepRef, 
             jump(frame, pending, row.no, base, finish);
             continue;
         }
-        const failure = row.failure;
+        const failure: borrow<Departure | null> = row.failure;
         const block = frame.routine.child();
         frame.routine.enter(block);
         frame.line = mark(source.program, source.layout.sourceRoot, row.site);
         applyChanges(frame, source, row.before);
-        const work = row.work;
+        const work: borrow<Work> = row.work;
         if (is<Install>(work)) {
             const entry = rowAt(source.cleanup.entries, work.entry.position);
-            const target = entry.install;
+            const target: borrow<InstallValue | null> = entry.install;
             if (target === null) {
                 throw new Error("No value for a replacement installation");
             }

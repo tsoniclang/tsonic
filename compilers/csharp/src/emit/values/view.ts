@@ -1,3 +1,4 @@
+import type { Expression } from "../../tree/expression.js";
 import { View, Reference } from "../../tree/expression.js";
 import { Declare } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
@@ -12,7 +13,7 @@ export function view(frame: mut<Frame>, source: Source, node: Cast<Use>, value: 
     }
     const concrete = source.program.delivery(delivery).concrete;
     const type = frame.routine.expressionTypes[value];
-    const row = frame.routine.expressions[value];
+    const row: borrow<Expression> = frame.routine.expressions[value];
     if (is<Reference>(row) && !row.constant) {
         const local = row.slot;
         return frame.add(new View(delivery.position, local, node.value.mode.owned(), type, concrete.position));

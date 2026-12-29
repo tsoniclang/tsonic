@@ -1,3 +1,4 @@
+import type { Execution } from "../tree/routine.js";
 import { frameMethod } from "./runtime/frame.js";
 import { withCaller } from "./runtime/executor.js";
 import { callbacks } from "./callback.js";
@@ -34,7 +35,7 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     }
     for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
         const id = row.inputs[i];
-        if (member && id === receiver) {
+        if (member && receiver !== null && id === receiver) {
             continue;
         }
         const slot = row.variables[id];
@@ -54,7 +55,7 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     if (row.consumesEnvironment) {
         lines.push(`        context.Data<E${row.method}>().entered = true;`);
     }
-    const form = row.execution;
+    const form: borrow<Execution> = row.execution;
     if (is<ReadyTask>(form)) {
         const result = symbols.spelling(typeName(row.outcome));
         const task = "global::System.Threading.Tasks.Task";

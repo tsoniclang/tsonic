@@ -1,9 +1,10 @@
+import type { Storage } from "@program/targets/control/bodies";
 import { rowAt, rowCount } from "@platform/list";
 import { Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
-import { Path, ErrorDelivery, ExhaustedDelivery, Outcomes } from "@program/targets/control/events";
+import { Path, ErrorDelivery, ExhaustedDelivery, type Outcome } from "@program/targets/control/events";
 import { ReadyTask, AsyncTask, Direct, IteratorBody, GatedBody } from "../../tree/routine.js";
 import { Await, Syntax } from "../../tree/expression.js";
-import { eventAt } from "../frame/events.js";
+import { eventAt, resumeAt } from "../frame/events.js";
 import { depart } from "../statements/exits.js";
 import { applyChanges } from "../cleanup/ends.js";
 import { closePaused } from "./close.js";
@@ -23,7 +24,7 @@ export function execution(source: Source, routine: Routine): Execution {
     }
     let fields: uint32[] = [];
     for (let i: uint32 = 0; i < rowCount(source.body.bindings); i += 1) {
-        const storage = rowAt(source.body.bindings, i).storage;
+        const storage: borrow<Storage> = rowAt(source.body.bindings, i).storage;
         if (storage.sharedCell || (storage.suspended && !rowAt(source.body.bindings, i).mode.owned())) {
             fields.push(i);
         }
@@ -69,10 +70,17 @@ export function resume(
 ): void {
     const point = is<ErrorDelivery>(delivery) ? wait.pending : wait.resume;
     const at = eventAt(source.body, point);
-    const signals = at.outcomes;
-    const answer = is<Outcomes>(signals) ? signals : rowAt(signals, active.context);
-    const next = is<ErrorDelivery>(delivery) ? answer.failed :
-        is<ExhaustedDelivery>(delivery) ? answer.exhausted : answer.completed;
+    const answer = resumeAt(at, active.context);
+    if (is<ErrorDelivery>(delivery)) {
+        continueAt(frame, source, answer.failed);
+    } else if (is<ExhaustedDelivery>(delivery)) {
+        continueAt(frame, source, answer.exhausted);
+    } else {
+        continueAt(frame, source, answer.completed);
+    }
+}
+
+function continueAt(frame: mut<Frame>, source: Source, next: Outcome | null): void {
     if (is<Path>(next)) {
         depart(frame, source, next.transfer);
     }

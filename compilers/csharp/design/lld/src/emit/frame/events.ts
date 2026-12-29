@@ -12,3 +12,8 @@ export function eventAt(body: SelectedBody, point: Point): borrow<Event, body> {
 export function outcomesAt(event: Event, active: Context): borrow<Outcomes, event> {
     design();
 }
+
+/** [lld] A paused resumption names the exact outcome by context index on its event. */
+export function resumeAt(event: Event, index: uint32): borrow<Outcomes, event> {
+    design();
+}

@@ -1,6 +1,6 @@
-import { rowAt } from "@platform/list";
-import { Path, Outcomes } from "@program/targets/control/events";
-import { eventAt, outcomesAt } from "../frame/events.js";
+import type { Outcome } from "@program/targets/control/events";
+import { Path } from "@program/targets/control/events";
+import { eventAt, outcomesAt, resumeAt } from "../frame/events.js";
 import { enterCleanup } from "../cleanup/entries.js";
 import { Reference, Syntax } from "../../tree/expression.js";
 import { Evaluate } from "../../tree/statement.js";
@@ -13,7 +13,7 @@ export function closeUnopened(frame: mut<Frame>, source: Source, initial: Suspen
     if (!at.reachable) {
         return;
     }
-    const outcome = outcomesAt(at, frame.context).closed;
+    const outcome: borrow<Outcome | null> = outcomesAt(at, frame.context).closed;
     if (is<Path>(outcome)) {
         const block = frame.routine.child();
         frame.routine.enter(block);
@@ -30,8 +30,7 @@ export function closePaused(frame: mut<Frame>, source: Source, wait: Suspension,
     if (!at.reachable) {
         return;
     }
-    const choice = at.outcomes;
-    const closed = is<Outcomes>(choice) ? choice.closed : rowAt(choice, active.context).closed;
+    const closed: borrow<Outcome | null> = resumeAt(at, active.context).closed;
     if (!is<Path>(closed)) {
         return;
     }

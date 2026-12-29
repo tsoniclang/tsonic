@@ -1,3 +1,5 @@
+import type { Signature } from "@program/targets/control/bodies";
+import type { Suspension } from "@program/targets/control/events";
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
 import { kindVoid, kindNever } from "@types/domains/domains";
@@ -28,7 +30,7 @@ export function writeBody(
     domain: Domain,
 ): Routine | Refusal {
     const body = selectedBody(selected, number, domain);
-    const signature = body.signature;
+    const signature: borrow<Signature> = body.signature;
     const result = layout.select(program, signature.result.type);
     if (result === null) {
         return internal("selected return type", body.definition.site);
@@ -69,7 +71,7 @@ export function writeBody(
     const cleanup = projectCleanup(body, homes);
     const source = new Source(program, body, layout, move(cleanup));
     let frame = new Frame(move(routine), move(homes));
-    const initial = body.initial;
+    const initial: borrow<Suspension | null> = body.initial;
     if (initial !== null) {
         closeUnopened(frame, source, initial);
     }

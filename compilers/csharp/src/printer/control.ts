@@ -1,3 +1,4 @@
+import type { Case, Statement } from "../tree/statement.js";
 import { While, For, ForEach, Switch, BlockStatement, If, Try, Raise, Return, Break, Continue, Goto } from "../tree/statement.js";
 import { childCode } from "./code.js";
 import { statement } from "./statement.js";
@@ -18,7 +19,7 @@ export function control(symbols: Symbols, lines: mut<string[]>, row: Routine, in
             lines.push(prefix + next.text);
             continue;
         }
-        const value = row.statements[id];
+        const value: borrow<Statement> = row.statements[id];
         if (is<BlockStatement>(value)) {
             braces(stack, row, prefix, value.block);
             continue;
@@ -76,7 +77,7 @@ class Piece {
 }
 
 function pushNodes(stack: mut<Piece[]>, row: Routine, indent: string, block: uint32): void {
-    const nodes = row.blocks[block].nodes;
+    const nodes: borrow<uint32[]> = row.blocks[block].nodes;
     let i = nodes.len();
     while (i !== 0) {
         i -= 1;
@@ -96,8 +97,8 @@ function cases(stack: mut<Piece[]>, symbols: Symbols, row: Routine, prefix: stri
     let i = value.arms.len();
     while (i !== 0) {
         i -= 1;
-        const arm = value.arms[i];
-        const nodes = row.blocks[arm.body].nodes;
+        const arm: borrow<Case> = value.arms[i];
+        const nodes: borrow<uint32[]> = row.blocks[arm.body].nodes;
         if (nodes.len() === 0 || !is<Return | Raise | Break | Continue | Goto>(row.statements[nodes[nodes.len() - 1]])) {
             stack.push(new Piece(nested, "    break;", null));
         }

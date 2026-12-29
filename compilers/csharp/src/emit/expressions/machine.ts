@@ -1,3 +1,5 @@
+import type { Target } from "@program/targets/control/bodies";
+import type { Expression } from "../../tree/expression.js";
 import { MachineTarget, ListAction, SliceAction } from "@core/operations/machine";
 import { rolePointer } from "@source/facts";
 import { kindBoolean } from "@types/domains/domains";
@@ -17,13 +19,13 @@ export function emitMachine(
     values: uint32[],
     event: Event,
 ): uint32 {
-    const target = invocation.target;
+    const target: borrow<Target> = invocation.target;
     if (!is<MachineTarget>(target)) {
         throw new Error("Expected a selected machine operation");
     }
     const op = target.operation;
     if (is<ListAction | SliceAction>(op)) {
-        const receiver = frame.routine.expressions[values[0]];
+        const receiver: borrow<Expression> = frame.routine.expressions[values[0]];
         const slot = is<Reference>(receiver) ? receiver.slot : null;
         let home: uint32;
         if (slot !== null) {

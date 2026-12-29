@@ -1,3 +1,4 @@
+import type { Expression } from "../tree/expression.js";
 import { withCaller } from "./runtime/executor.js";
 import { AsyncTask } from "../tree/routine.js";
 import { Reference, Literal } from "../tree/expression.js";
@@ -14,7 +15,8 @@ export function label(value: Label): string {
 }
 
 export function extent(symbols: Symbols, slot: uint32): string {
-    return symbols.slots[slot] + (symbols.lists.get(slot) === "list" ? ".Count" : ".Length");
+    const home = symbols.lists.get(slot);
+    return symbols.slots[slot] + (home !== null && home === "list" ? ".Count" : ".Length");
 }
 
 export function statement(symbols: Symbols, row: Routine, value: Statement): string {
@@ -34,7 +36,7 @@ export function statement(symbols: Symbols, row: Routine, value: Statement): str
     }
     if (is<Evaluate>(value)) {
         const text = childCode(symbols, row, value.value);
-        const node = row.expressions[value.value];
+        const node: borrow<Expression> = row.expressions[value.value];
         return (is<Reference | Literal>(node) ? "_ = " : "") + text + ";";
     }
     if (is<Assign>(value)) {

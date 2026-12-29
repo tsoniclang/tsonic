@@ -1,3 +1,5 @@
+import type { Fault } from "@types/domains/operators";
+import type { ExpressionKind, ThroughLoan } from "@core/bodies/expressions";
 import { rowAt, rowCount } from "@platform/list";
 import { type PlainSubject, compareText, compareIdentity, relationEqual, relationNotEqual,
     relationLess, relationLessEqual, relationGreater } from "@types/domains/operators";
@@ -57,8 +59,8 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
     const outer = frame.type;
     frame.line = mark(source.program, source.layout.sourceRoot, entry.site);
     frame.type = armType(source.layout.shapes, entry.type);
-    const node = entry.kind;
-    const kernel = entry.kernel;
+    const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = entry.kind;
+    const kernel: borrow<Forward | Submissions | null> = entry.kernel;
     let value: uint32;
     if (is<Literal>(node)) {
         value = writeLiteral(frame, source, id, node);
@@ -145,7 +147,7 @@ export function writeProjection(
     node: Projection<Use>,
 ): uint32 {
     const receiver = writeUse(frame, source, node.base);
-    const part = node.part;
+    const part: borrow<Field | SharedField | ArmValue | Element<Use> | ThroughLoan> = node.part;
     if (is<Field>(part)) {
         const owner = source.body.expression(node.base.expression).type;
         const name = frame.routine.expressionTypes[receiver].keyword;
@@ -157,7 +159,7 @@ export function writeProjection(
     if (is<Element<Use>>(part)) {
         const index = writeUse(frame, source, part.selector);
         const event = eventAt(source.body, part.bounds);
-        const check = event.check;
+        const check: borrow<Fault | BoundCheck | null> = event.check;
         if (is<BoundCheck>(check) && !is<Proven>(check.policy)) {
             const length = frame.add(new Syntax(["", ".Length"], [receiver]));
             checkBound(frame, source, check, index, length);
@@ -192,7 +194,7 @@ export function writeCast(frame: mut<Frame>, source: Source, id: ExpressionRef, 
 
 export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Scalar<Use>): uint32 {
     const left = writeUse(frame, source, node.left);
-    const right = node.right;
+    const right: borrow<Use | null> = node.right;
     const value = right === null ? null : writeUse(frame, source, right);
     return binaryNumber(frame, source, node, left, value);
 }
@@ -363,8 +365,8 @@ export function writeCall(
     kernel: Forward | Submissions | null,
 ): uint32 {
     let values: uint32[] = [];
-    const callee = node.callee;
-    const receiver = node.receiver;
+    const callee: borrow<Use | null> = node.callee;
+    const receiver: borrow<Use | null> = node.receiver;
     if (callee !== null) {
         values.push(writeUse(frame, source, callee));
     }

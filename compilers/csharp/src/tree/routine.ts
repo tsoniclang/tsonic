@@ -56,6 +56,7 @@ export class Routine {
     required: NativeFields;
     executor: string;
     authored: string;
+    symbol: string | null;
     sourceModule: uint32;
     receiver: uint32 | null;
     explicitReceiver: boolean;
@@ -119,6 +120,7 @@ export class Routine {
         this.required = new NativeFields();
         this.executor = "";
         this.authored = "";
+        this.symbol = null;
         this.sourceModule = 0;
         this.receiver = null;
         this.explicitReceiver = false;

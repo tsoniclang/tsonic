@@ -160,3 +160,13 @@ Each folder has at most 20 immediate children including subfolders. Each
 source file has at most 1,050 lines, each function 120 lines and five
 inputs. The declaration skeleton describes the destination. The current
 implementation changes only after design acceptance.
+
+## C# package boundary
+
+The package declaration in `build/target.d.ts` shares the host's Assembly.
+Checking owns the program and its stamp supply together. Selection consumes
+that supply through the mutable assembly. Enumeration and provider binding
+only inspect its program. An embedding passes the assembly itself to
+`emitCSharp` and receives either the project or a located refusal.
+The fixture builder includes the shared ownership fixtures' proof authoring
+helper in the same test source set. The writer never imports that helper.

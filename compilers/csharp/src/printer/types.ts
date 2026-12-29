@@ -195,7 +195,7 @@ export class Symbols {
         for (let i: uint32 = 0; i < row.variables.len(); i += 1) {
             const slot = row.variables[i];
             taken.insert(slot.name);
-            this.slots[i] = !row.explicitReceiver && row.receiver === i ? "this" : slot.name;
+            this.slots[i] = !row.explicitReceiver && row.receiver !== null && row.receiver === i ? "this" : slot.name;
             this.defaults[i] = this.slots[i] + " = default!";
             if (!slot.optional.isEmpty()) {
                 this.nullable.insert(i);

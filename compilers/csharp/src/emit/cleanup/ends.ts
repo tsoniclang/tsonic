@@ -1,3 +1,4 @@
+import type { Fault } from "@types/domains/operators";
 import { rowAt, rowCount } from "@platform/list";
 import { Id } from "@base/identity/id";
 import type { ExternalKey } from "@core/storage/key";
@@ -39,7 +40,7 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
         const list = frame.homes.local(end.source);
         const value = frame.add(new Reference(list));
         const range = eventAt(source.body, end.bounds);
-        const check = range.check;
+        const check: borrow<Fault | BoundCheck | null> = range.check;
         if (!is<BoundCheck>(check)) {
             throw new Error("Missing detached range bounds");
         }

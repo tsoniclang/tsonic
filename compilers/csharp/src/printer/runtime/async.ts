@@ -1,3 +1,4 @@
+import type { Execution } from "../../tree/routine.js";
 import { type Routine, IteratorBody, GatedBody } from "../../tree/routine.js";
 import type { Type } from "../../tree/type.js";
 import { type Symbols, typeName } from "../types.js";
@@ -36,9 +37,9 @@ function field(symbols: Symbols, lines: mut<string[]>, row: Routine, i: uint32):
 }
 
 export function activation(symbols: Symbols, lines: mut<string[]>, row: Routine, outcome: Type): void {
-    const form = row.execution;
+    const form: borrow<Execution> = row.execution;
     const sequence = is<IteratorBody | GatedBody>(form);
-    const asynchronous = sequence && form.asyncRequest;
+    const asynchronous = is<IteratorBody | GatedBody>(form) && form.asyncRequest;
     const iterator = sequence && !asynchronous;
     const policy = iterator || asynchronous ? "" : symbols.executor.policy(row.result.policy);
     const argument = policy.isEmpty() ? "" : "__executor";
