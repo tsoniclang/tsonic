@@ -169,12 +169,12 @@ Use an opaque handle for direct link tests and
 | `test/programs/corpus/places` | `test/programs/corpus/places/a-write-survives-a-later-fault-with-its-sibling.json`, `test/programs/corpus/places/evaluate-a-returned-receiver-once-and-arguments.json`, `test/programs/corpus/places/f02-passes-the-caller-s-field-location-to.json` |
 | `test/programs/corpus/selection` | `test/programs/corpus/selection/absence-is-one-arm-distinct-from-zero-false-and.json`, `test/programs/corpus/selection/copyable-fields-are-independent-while-transfer.json` |
 | `test/programs/corpus/selection/specificity` | `test/programs/corpus/selection/specificity/ambiguous-narrow.json`, `test/programs/corpus/selection/specificity/ambiguous-wide.json` |
-| `test/programs/corpus/shared` | `test/programs/corpus/shared/generic-construction-copy-upgrade-and-drop.json`, `test/programs/corpus/shared/posting-nested-handles-moves-the-record-once.json`, `test/programs/corpus/shared/shared-count-serializes-final-release-and.json`, `test/programs/corpus/shared/strong-copies-transfer-live-upgrade-and-final.json` |
+| `test/programs/corpus/shared` | `test/programs/corpus/shared/generic-construction-copy-upgrade-and-drop.json`, `test/programs/corpus/shared/ending-nested-handles-releases-the-record-once.json`, `test/programs/corpus/shared/strong-copies-transfer-live-upgrade-and-final.json` |
 | `test/programs/corpus/specialization` | `test/programs/corpus/specialization/c01-nested-constructors-and-a-unary-alias.json`, `test/programs/corpus/specialization/c05-each-sample-demand-shares-code-by-width-and.json`, `test/programs/corpus/specialization/ordinary-calls-and-user-operators-only-fault.json` |
 | `test/programs/corpus/suspension` | `test/programs/corpus/suspension/closed-guard-can-precede-a-yield-and-the-next.json`, `test/programs/corpus/suspension/generator-consumes-its-input-before-entry-and.json`, `test/programs/corpus/suspension/moved-closure-carries-transferable-state-in-a.json`, `test/programs/corpus/suspension/suspended-parent-closes-the-child-before-its.json`, `test/programs/corpus/suspension/synchronous-borrowed-prefix-movable-state-and.json` |
-| `test/programs/corpus/worker-locks` | `test/programs/corpus/worker-locks/a-contending-worker-reaches-the-wait-wakes.json`, `test/programs/corpus/worker-locks/nonworker-locking-and-unsupported-worker-2.json`, `test/programs/corpus/worker-locks/nonworker-locking-and-unsupported-worker.json`, `test/programs/corpus/worker-locks/packed-wide-class.json`, `test/programs/corpus/worker-locks/the-worker-path-packs-records-and-every-active-2.json`, `test/programs/corpus/worker-locks/the-worker-path-packs-records-and-every-active.json` |
+| `test/programs/corpus/worker-locks` | `test/programs/corpus/worker-locks/nonworker-locking-and-unsupported-worker-2.json`, `test/programs/corpus/worker-locks/nonworker-locking-and-unsupported-worker.json`, `test/programs/corpus/worker-locks/packed-wide-class.json`, `test/programs/corpus/worker-locks/the-worker-path-packs-records-and-every-active-2.json`, `test/programs/corpus/worker-locks/the-worker-path-packs-records-and-every-active.json` |
 | `test/programs/examples` | `test/programs/examples/examples.test.mjs`, `test/programs/examples/recorder.test.mjs` |
-| `test/programs/examples/recorder` | `test/programs/examples/recorder/events.mjs`, `test/programs/examples/recorder/events.ts`, `test/programs/examples/recorder/fixtures.ts`, `test/programs/examples/recorder/main.ts`, `test/programs/examples/recorder/matrix.ts`, `test/programs/examples/recorder/product.ts`, `test/programs/examples/recorder/samples.ts` |
+| `test/programs/examples/recorder` | `test/programs/examples/recorder/record.js`, `test/programs/examples/recorder/events.ts`, `test/programs/examples/recorder/fixtures.ts`, `test/programs/examples/recorder/main.ts`, `test/programs/examples/recorder/matrix.ts`, `test/programs/examples/recorder/product.ts`, `test/programs/examples/recorder/samples.ts` |
 | `test/runtime` | `test/runtime/faults.test.mjs`, `test/runtime/machine.test.mjs`, `test/runtime/runtime.test.mjs`, `test/runtime/wide.test.mjs` |
 | `test/runtime/async` | `test/runtime/async/async.test.mjs`, `test/runtime/async/executor.test.mjs`, `test/runtime/async/frame.test.mjs`, `test/runtime/async/retained.test.mjs`, `test/runtime/async/subscription.test.mjs`, `test/runtime/async/waiting.test.mjs` |
 | `test/runtime/collections` | `test/runtime/collections/elements.test.mjs`, `test/runtime/collections/slices.test.mjs` |
@@ -417,7 +417,18 @@ before selection, including on a binding the program never calls.
 Use explicit native bindings for whole programs. The same source as in
 `examples/` supplies each example case. Use the common library for shared
 ownership, atomic values and locks. Observe published operations and their
-effects, without relying on the private storage of the library.
+effects, without relying on the private storage of the library. In a worker,
+create and use the library objects in that worker. Neither a lock nor a
+reference count in the JavaScript platform promises structured cloning or
+a shared memory address. Test reentry and release in the owning agent.
+Give the JavaScript client a consuming export for each owned result,
+including a weak handle.
+
+Use a distinct relative .js source for a native implementation. Declarations
+with a binds clause need the exported JavaScript value, even without a .d.ts
+file. Ordinary direct imports of declared values need the adjacent .d.ts.
+Compare native links by their declared module, export and binding identity,
+including the platform operations used by the selected library bodies.
 
 Install the command package once above the replay projects so they can
 resolve its runtime through the same lookup as a checkout build. Read
