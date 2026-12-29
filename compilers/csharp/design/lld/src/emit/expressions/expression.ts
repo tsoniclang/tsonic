@@ -171,7 +171,7 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
     design();
 }
 
-/** [lld] Preserve the selected containing address through nested field and element projections. Handle observation and save once. */
+/** [lld] Preserve the selected containing address through nested field and element projections. Handle observation and save once. Preserve the managed descriptor for a stored argument. For ordinary use project its referent at the selected dereference. */
 function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: boolean, stored: boolean): uint32 {
     design();
 }

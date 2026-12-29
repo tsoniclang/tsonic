@@ -20,12 +20,12 @@ export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to
     design();
 }
 
-/** [lld] Read the selected nonempty payload once and keep the fallback conditional. With expression-only alternatives emit ?: directly. Only alternatives with statement prefixes need a result home and separate assignments. */
+/** [lld] Read the selected nonempty payload once and keep the fallback conditional. The present alternatives already agree with the result. Keep the same representation or project the non-null arm or subset. Only explicit Cast nodes change the alternatives. With expression-only alternatives emit ?: directly. Only alternatives with statement prefixes need a result home and separate assignments. */
 export function coalesce(frame: mut<Frame>, source: Source, left: Use, fallback: Use, result: TypeId): uint32 {
     design();
 }
 
-/** [lld] Deliver the selected arm to a typed read descriptor, preserving a supplied backing or forwarding a descriptor. */
+/** [lld] Deliver the selected arm to a typed read descriptor, preserving a supplied backing or forwarding a descriptor. A saved union is a whole physical union even when the actual started as a single arm. Read its tag from storage. Use a static arm tag only with a payload location. */
 export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     design();
 }
