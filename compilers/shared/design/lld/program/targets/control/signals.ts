@@ -5,6 +5,7 @@ import type { ActionId, Context, RouteId, StartId } from "../../../core/bodies/r
 import type { Child } from "../../../core/bodies/links.js";
 import type { Loop } from "../../../core/bodies/statements.js";
 import type { Point } from "../../../core/bodies/structure.js";
+import type { ScopeId } from "../../../core/storage/marks.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import type { borrow, ImplicitlyCopyable, mut, owned, uint32 } from "../../../platform/core.js";
@@ -15,6 +16,14 @@ import type { Actions } from "./exits.js";
 
 /** [lld] Index lexical exits once per body by their verified scope. */
 export class SignalOwners {
+    /** [lld] Reject distinct lexical owners for a scope. Empty arms referring to the root do not own it. */
+    readonly valid: boolean;
+
+    /** [lld] Look up Sequence.enter by the same verified scope used to resolve lexical exits. */
+    enter(code: Verified, scope: ScopeId): Point | null {
+        design();
+    }
+
     constructor(code: Verified) {
         design();
     }

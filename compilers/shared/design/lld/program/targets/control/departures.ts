@@ -13,6 +13,7 @@ import type { ReadyTasks } from "../selection/ready.js";
 import type { Departure, EntryKey, Event, Suspension } from "./events.js";
 import type { Actions } from "./exits.js";
 import type { Flags } from "./flags.js";
+import type { SignalOwners } from "./signals.js";
 import type { Observations } from "./observations.js";
 
 /** [lld]
@@ -57,6 +58,8 @@ import type { Observations } from "./observations.js";
  * named point per path and context. Never overwrite a start carrying work.
  */
 export class Departures {
+    /** [lld] Reuse the same lexical scope owners for signals and cleanup regions. */
+    readonly owners: SignalOwners;
     /** [lld] All references use this one binding and point map. */
     readonly view: borrow<Observations, view>;
     /** [lld] Account for every candidate storage release and the selected effects of each duty. */
