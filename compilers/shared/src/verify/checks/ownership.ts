@@ -469,12 +469,12 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
             return false;
         }
         // Only the destination can change from missing to full at this install.
-        const missing = !whole(stateOf(this.records.subjects, held, target.subject));
+        const before = stateOf(this.records.subjects, held, target.subject);
         if (!this.fill(held, target.subject, operation, reports)) {
             return false;
         }
         const ready = hole(this.records.subjects, held, receiver) === null;
-        this.records.note(new ReceiverInstall(missing, ready));
+        this.records.note(new ReceiverInstall(before, ready));
         return true;
     }
 

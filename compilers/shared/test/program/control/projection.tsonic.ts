@@ -443,7 +443,7 @@ function active(variant: uint32): Context {
 }
 
 function answer(variant: uint32): Outcomes {
-    const completion = new Completion(null, null, null, false);
+    const completion = new Completion(null, null, null, false, false);
     const alternatives = new Alternatives(null, null, null, null);
     return new Outcomes(move(completion), move(alternatives), active(variant), null, null);
 }

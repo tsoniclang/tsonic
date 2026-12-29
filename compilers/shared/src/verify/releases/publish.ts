@@ -768,7 +768,8 @@ export class Publication {
             }
             const op = this.records.body.row(site.operation).operation;
             if (is<Write>(op) && this.records.receiverAt(op.place) !== null && this.work.completesReceiver(t.point)) {
-                this.facts.receiverCompletions.insert(t.start.position, 0, 1);
+                const completion: uint32 = this.work.conditionalReceiver(t.point) ? 2 : 1;
+                this.facts.receiverCompletions.insert(t.start.position, 0, completion);
             }
             if (is<Pin>(op)) {
                 this.pins.insert(op.result.position, 0, 1);
