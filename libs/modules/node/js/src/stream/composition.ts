@@ -5,7 +5,7 @@ import { Completion } from "./completion";
 import { ReadableSource, StreamStage, WritableSink } from "./contracts";
 import { Duplex } from "./duplex";
 import { Transfers, transfer } from "./pipeline";
-import { chooseError, prematureCloseMessage } from "./state";
+import { checkFailure, chooseError, prematureCloseMessage } from "./state";
 
 class Status {
     closed: boolean;
@@ -55,9 +55,7 @@ class Stages implements Transfers {
 
     check(): void {
         let guard = this.status.lock();
-        if (guard.value.error !== null) {
-            throw new Error(guard.value.error.clone());
-        }
+        checkFailure(guard.value.error);
         if (guard.value.closed) {
             throw new Error(prematureCloseMessage());
         }

@@ -3,7 +3,7 @@ import { Rc } from "common:rc";
 import { Clone } from "lang:capabilities";
 
 import { Wake } from "common:tasks/completion";
-import { chooseError, wakeAll, WaiterSet, WaitTicket } from "./state";
+import { checkFailure, chooseError, wakeAll, WaiterSet, WaitTicket } from "./state";
 
 class CompletionState {
     readDone: boolean;
@@ -71,9 +71,7 @@ export class Completion implements Clone {
             let ticket: WaitTicket | null = null;
             {
                 let guard = state.value.lock();
-                if (guard.value.errorText !== null) {
-                    throw new Error(guard.value.errorText.clone());
-                }
+                checkFailure(guard.value.errorText);
                 if (!guard.value.readDone || !guard.value.writeDone) {
                     ticket = guard.value.waiters.add();
                 }
