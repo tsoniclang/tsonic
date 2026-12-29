@@ -37,12 +37,14 @@ attr(
             requires: { text: "Keep the initialized payload live and unchanged throughout the loan." },
         }),
         take: native({
+            receiver: { escapes: "no" },
             thread: "any",
             fails: false,
             reenters: false,
             requires: { text: "Take the live payload exactly once after its last loan. Leave the header live." },
         }),
         release: native({
+            receiver: { escapes: "no" },
             thread: "any",
             fails: false,
             reenters: false,
@@ -56,6 +58,6 @@ export declare class Allocation<H, T>
     constructor(header: owned<H>, value: owned<T>);
     header(): borrow<H, this>;
     value(): borrow<T, this>;
-    take(): T;
-    release(): H;
+    take(): origins<T, never>;
+    release(): origins<H, never>;
 }
