@@ -39,8 +39,11 @@ export class SignalOwners {
      * point starts the body and cannot also signal normal resumption.
      * An empty delegation step resumes the offer independently of the next
      * request. Refuse ambiguous owners and observable work on ProofOnly.
+     * Before resolving a scope exit, refuse a private loan with actions
+     * or flag changes of its own. Use the same Actions and Flags that
+     * supply the selected continuation.
      */
-    point(code: Verified, actions: Actions, id: StartId, linked: Point, outline: Outline): Point | null {
+    point(code: Verified, actions: Actions, flags: Flags, id: StartId, linked: Point, outline: Outline): Point | null {
         design();
     }
 }
