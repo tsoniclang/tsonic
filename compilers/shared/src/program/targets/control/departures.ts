@@ -31,7 +31,9 @@ import {
     type WaitingId,
 } from "../../../core/bodies/release.js";
 import {
+    Destructure,
     Loop,
+    PatternCheck,
     Protected,
     ReturnValue,
     ThrowValue,
@@ -41,7 +43,15 @@ import {
     Traversal,
     Update,
 } from "../../../core/bodies/statements.js";
-import { ExpressionRef, type Occurrence, Point, ScopeRef, StatementRef } from "../../../core/bodies/structure.js";
+import {
+    Acquire,
+    ExpressionRef,
+    type Occurrence,
+    type Phase,
+    Point,
+    ScopeRef,
+    StatementRef,
+} from "../../../core/bodies/structure.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import {
     Breaking,
@@ -91,6 +101,7 @@ import {
     Departure,
     EntryKey,
     Event,
+    EventProof,
     EventSite,
     FinalizeAt,
     Finish,
@@ -123,6 +134,7 @@ import {
     coversSignals,
     Landings,
     proofOnly,
+    replacementAt,
     resumption,
     roundEntry,
     resumesWaiting,
@@ -153,17 +165,27 @@ function replacementOf(kind: NodeKind): Point | null {
     return is<Update<Child>>(kind) ? kind.replace : null;
 }
 
-function replacementPoint(view: Observations, write: OperationId): Point {
-    const point = proofPoint(view, write);
-    const node = point.node;
-    if (is<StatementRef>(node)) {
-        const kind: borrow<NodeKind> = rowAt(view.code.body.structure().statements, node.position).kind;
-        const replacement = replacementOf(kind);
-        if (replacement !== null) {
-            return replacement;
+// Only writes at the destination installation count. Earlier operations
+// within this statement can install staging slots of their own.
+function priorWrite(view: Observations, at: Point, phase: Phase): boolean {
+    const node = at.node;
+    if (!is<StatementRef>(node)) {
+        return false;
+    }
+    if (is<Acquire>(phase)) {
+        const row = rowAt(view.code.body.structure().statements, node.position);
+        if (!is<Destructure<Child> | PatternCheck<Child>>(row.kind)) {
+            return false;
+        }
+    } else if (replacementAt(view.code, at) === null) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < view.points.count(at); i += 1) {
+        if (view.code.priorWrite(view.points.operation(at, i))) {
+            return true;
         }
     }
-    return point;
+    return false;
 }
 
 function lexical(view: Observations, id: ScopeId): ScopeRef {
@@ -215,7 +237,9 @@ function attached(view: Observations, outline: Outline, start: Start): Point | n
         return proofPoint(view, at.operation);
     }
     if (is<Replace>(at)) {
-        return replacementPoint(view, at.write);
+        const point = proofPoint(view, at.write);
+        const replacement = replacementAt(view.code, point);
+        return replacement === null ? point : replacement;
     }
     if (is<Shorten>(at)) {
         return proofPoint(view, at.call);
@@ -865,7 +889,9 @@ export class Departures {
             const resumes =
                 reachable &&
                 resumesWaiting(view.code, this.outline.landings, this.actions, at, this.outline.starts.at(at));
-            const source = new EventSite(view.point(at), rowAt(here.phases, i), origin, reachable, resumes);
+            const phase = rowAt(here.phases, i);
+            const proof = new EventProof(reachable, resumes, reachable && priorWrite(view, at, phase));
+            const source = new EventSite(view.point(at), phase, origin, proof);
             appendRow(rows, new Event(source, checkAt(view, at), this.cases(at, origin, phases), this.growth.at(at)));
         }
         return move(rows);

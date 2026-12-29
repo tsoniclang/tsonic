@@ -49,6 +49,15 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         design();
     }
 
+    /** [lld]
+     * Moving or consuming an installed value leaves its subject vacated
+     * for the rest of this lifetime, including across joins and loop
+     * back edges. Keep this distinction in Replacement.before even
+     * when the old value needs no end. Forget it on leaving the scope.
+     * A fresh declaration on reentry starts over. An incoming parameter
+     * is already filled. Only a successful installation counts, including
+     * one required on failure of the displaced occupant's end.
+     */
     take(this: mut<Ownership>, held: mut<Holdings>, operation: OperationId, reports: mut<Reports>): boolean {
         design();
     }

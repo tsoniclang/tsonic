@@ -825,6 +825,28 @@ export function sum(xs: int32[]): int32 {
     assert.equal(destination(body, traversal.source, "xs").addressRequired, false);
 });
 
+test("an owned cursor item moves from the present arm at delivery", () => {
+    const body = compile(`
+import { operators } from "lang:arithmetic";
+class Cursor {
+    n: borrow<int32, n>;
+    constructor(n: int32) { this.n = n; }
+    [operators.next](this: mut<Cursor>): int32 | null { return this.n; }
+}
+class Values {
+    n: int32;
+    constructor() { this.n = 3; }
+    [operators.iterate](this: Values): origins<Cursor, this> { return new Cursor(this.n); }
+}
+export function run(values: Values): int32 {
+    for (const value of values) return value;
+    return 0;
+}`)();
+    const [traversal] = body.named("traversal");
+    assert.equal(api.variantDeliveryAccess(traversal.value.deliver.access), "MoveValue");
+    assert.equal(api.phaseName(body.event(traversal.value.deliver.point).phase), "Deliver");
+});
+
 test("accumulate selects the actual field and a replaceable whole input requires an address", () => {
     const body = compile(`
 type File = { n: int32 };
