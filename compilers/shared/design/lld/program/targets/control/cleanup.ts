@@ -290,6 +290,7 @@ export class OrderedEnd {
      * Completed acquisition after which every remaining exit of this scope
      * owes this end. Exclude acquisition failure. Null if no single completed
      * acquisition dominates those exits. Never infer the interval from sites.
+     * This certifies only the interval. Entry.success and Entry.onFailure still supply the residual.
      */
     readonly activeFrom: Point | null;
     /** [lld] This end can replace the pending error. Later ends must still run. */

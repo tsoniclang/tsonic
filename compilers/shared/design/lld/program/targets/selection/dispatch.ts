@@ -64,4 +64,21 @@ export class Dispatch {
     target(link: uint32): uint32 {
         design();
     }
+
+    /** [lld]
+     * Distinct direct pairs of callable types from reached Widen operations.
+     * Record each nonidentity pair once during the dispatch walk. Do not
+     * compute a transitive closure or choose a native adapter here.
+     */
+    callableCount(): uint32 {
+        design();
+    }
+    /** [lld] Callable type supplied before widening. */
+    supplierType(pair: uint32): TypeId {
+        design();
+    }
+    /** [lld] Callable type seen after the same widening. */
+    seenType(pair: uint32): TypeId {
+        design();
+    }
 }
