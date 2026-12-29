@@ -106,7 +106,9 @@ export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): Express
             return use.mode.owned() ? movedOut(frame.link, node.type, value) : value;
         }
     }
-    const observed = observe(reading, frame, use, value);
+    // Extraction is the transfer. The projected payload no longer names a place.
+    const extracted = is<Projection<Use>>(kind) && is<ArmValue>(kind.part) && is<MoveValue>(use.access);
+    const observed = extracted ? value : observe(reading, frame, use, value);
     const saved = use.save;
     let result = observed;
     if (saved !== null) {
@@ -221,9 +223,10 @@ function writeProjection(
         return member(frame.link.tree, base, name);
     }
     if (is<ArmValue>(part)) {
-        if (use !== null && !is<MoveValue>(use.access) && onlyArm(reading.program, type) !== null) {
-            const arm = method0(frame.link.tree, base, "value");
-            return frame.link.layout.boxes.has(part.type) ? method0(frame.link.tree, arm, "at") : arm;
+        if (use !== null && onlyArm(reading.program, type) !== null) {
+            const moving = is<MoveValue>(use.access);
+            const arm = method0(frame.link.tree, base, moving ? "take" : "value");
+            return frame.link.layout.boxes.has(part.type) ? method0(frame.link.tree, arm, moving ? "take" : "at") : arm;
         }
         return armOut(frame.link, type, part.type, base);
     }

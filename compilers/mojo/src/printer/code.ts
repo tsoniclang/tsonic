@@ -583,8 +583,15 @@ export class Code {
         while (true) {
             this.expression(row.test, choiceStrength);
             this.text.out.text(":");
-            this.block(row.yes);
             const no = row.no;
+            if (no === null && row.yes.count === 1) {
+                const action = this.tree.statement(row.yes, 0);
+                if (is<Return>(action) || (is<Evaluate>(action) && action.used)) {
+                    this.text.out.text(" ");
+                    return this.statement(action);
+                }
+            }
+            this.block(row.yes);
             if (no === null) {
                 return;
             }

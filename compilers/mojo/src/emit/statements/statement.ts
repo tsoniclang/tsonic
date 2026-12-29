@@ -1,10 +1,5 @@
-import { runtimeTailof, runtimeFirstpart, runtimeSecondpart, runtimeCheckindex } from "../../runtime/catalog.js";
-import { viewed } from "../adapters/view.js";
-import { holding, heldAs, type Frame } from "../frame/frame.js";
-import { Task, ConstructorBody, type Invocation } from "@program/targets/control/bodies";
-import { armOut } from "../values/arm.js";
-import { enterCleanup, enterScope, finishScope } from "../cleanup/entries.js";
 import {
+    Outcomes,
     ReturnResult,
     type Outcome,
     Path,
@@ -14,6 +9,43 @@ import {
     type Suspension,
     type Use,
 } from "@program/targets/control/events";
+import {
+    runtimeUnreached,
+    runtimeTailof,
+    runtimeFirstpart,
+    runtimeSecondpart,
+    runtimeCheckindex,
+} from "../../runtime/catalog.js";
+import {
+    Assign,
+    Evaluate as Discard,
+    If,
+    While,
+    Raise,
+    Return,
+    Variable,
+    Handler,
+    Protect,
+    jumpBreak,
+    jumpContinue,
+} from "../../tree/statement.js";
+import {
+    invoke0,
+    reference,
+    method0,
+    type ExpressionId,
+    invoke1,
+    integer,
+    binary,
+    unary,
+    truth,
+} from "../frame/expression.js";
+import { plainType } from "../../layout/shape.js";
+import { viewed } from "../adapters/view.js";
+import { holding, heldAs, type Frame } from "../frame/frame.js";
+import { Task, ConstructorBody, type Invocation } from "@program/targets/control/bodies";
+import { armOut } from "../values/arm.js";
+import { enterCleanup, enterScope, finishScope } from "../cleanup/entries.js";
 import { type ExpressionKind, Projection, Field, SharedField, Read, Literal } from "@core/bodies/expressions";
 import { applyChanges } from "../cleanup/ends.js";
 import { follow, checkAt, complete, leaving } from "./exits.js";
@@ -25,7 +57,6 @@ import { operatorOr, operatorEqual, operatorIsNot, operatorNot } from "../../tre
 import type { ConstantId } from "@core/storage/constant";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { constantOperand } from "../values/constant.js";
-import { type ExpressionId, invoke1, integer, binary, unary, truth } from "../frame/expression.js";
 import { intrinsicLen } from "../../tree/intrinsic.js";
 import type { Reading } from "../frame/source.js";
 import {
@@ -55,19 +86,6 @@ import { needsFrame } from "../../selection/frames.js";
 import type { Block } from "../../tree/block.js";
 import { Subscript } from "../../tree/expression.js";
 import { absent } from "../../tree/literal.js";
-import {
-    Assign,
-    Evaluate as Discard,
-    If,
-    While,
-    Raise,
-    Return,
-    Variable,
-    Handler,
-    Protect,
-    jumpBreak,
-    jumpContinue,
-} from "../../tree/statement.js";
 import { runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
 import { save, projectField } from "../expressions/places.js";
 import { arithmetic } from "../values/number.js";
@@ -256,7 +274,16 @@ function writePatternCheck(reading: Reading, frame: mut<Frame>, id: StatementRef
 }
 
 function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Store<Use>): void {
-    const place = required(reading, frame, node.place);
+    let place = required(reading, frame, node.place);
+    const previous = node.previous;
+    if (previous !== null) {
+        place = frame.temporary(place, true);
+        const row = reading.body.binding(previous.saved);
+        const copy = row.mode.owned() && !plainType(reading.program, row.type);
+        const old = copy ? method0(frame.link.tree, place, "copy") : place;
+        save(reading, frame, previous.saved, old);
+        complete(reading, frame, previous.old);
+    }
     const condition = node.condition;
     if (condition === null) {
         const observed = required(reading, frame, node.value);
@@ -477,6 +504,7 @@ function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, n
     }
     const finalizer = node.finalizer;
     let final: Block | null = null;
+    let stops = false;
     if (finalizer !== null) {
         const action = inside(reading, frame, finalizer);
         if (reading.body.canSuspend) {
@@ -484,11 +512,28 @@ function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, n
             const ready = atEntry(frame);
             frame.statement(new If(ready, action, null));
             final = frame.end();
+            const suite: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(finalizer).kind;
+            if (is<Sequence>(suite)) {
+                const exit = eventAt(reading.body, suite.fallthrough);
+                const answers: borrow<Outcomes | List<Outcomes>> = exit.outcomes;
+                stops =
+                    !exit.resumesWaiting &&
+                    is<Outcomes>(answers) &&
+                    answers.left === null &&
+                    answers.completed === null;
+            }
         } else {
             final = action;
         }
     }
     frame.statement(new Protect(code, handler, final));
+    if (stops) {
+        // Only a native suspension can skip the terminal suite. It already returned.
+        const binding = frame.link.runtime(runtimeUnreached);
+        const callee = reference(frame.link.tree, binding);
+        const stop = invoke0(frame.link.tree, callee);
+        frame.statement(new Discard(stop, true));
+    }
     complete(reading, frame, node.after);
 }
 
