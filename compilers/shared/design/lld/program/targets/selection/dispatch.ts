@@ -41,6 +41,15 @@ export class Nodes implements ImplicitlyCopyable {
     requirement(id: Id<Requirement>): uint32 {
         design();
     }
+
+    /** [lld]
+     * Decode the checked endpoints using the same ranges that assign
+     * node numbers. A callable destination requires a body or external
+     * supplier. A requirement destination has no callable link.
+     */
+    decodeCallable(source: uint32, target: uint32): CallableLink | null {
+        design();
+    }
 }
 
 export function valueType(program: Program, rows: Body, value: Taken): TypeId | null {
