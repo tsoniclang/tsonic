@@ -139,15 +139,15 @@ const approved = [
     ],
     [
         "platform/mojo/src/native/allocation.mojo",
-        48,
-        "dac0e42b90fd6f3de9aaf7e1d14fb37802df0c0c9a66c9be0363e5bfb62618ff",
-        "Claude and Ada, 29 December 2026, 341, A-2635, edb988e9 and coordination/signatures/mojo-native.txt.",
+        51,
+        "a3913c481d4cff36a386e2885d00e5d9ccce6eb9bd22e828865b408e1629d09b",
+        "Claude and Ada, 29 December 2026, A-2870. Allocation identity.",
     ],
     [
         "platform/mojo/src/native/diagnostics.mojo",
-        90,
-        "b13f9075153bf8c6b7c939cb5c3473d6c4c1065af44fe19348e6463292dd4f0c",
-        "Claude and Ada, 29 December 2026, 341, A-2635, edb988e9 and coordination/signatures/mojo-native.txt.",
+        92,
+        "2af3388e9a6342ad3b76b475c3d2f85d3efdfd9b301f70e7e069802898eb1d05",
+        "Claude and Ada, 29 December 2026, A-2870. Preserved native causes and delivery.",
     ],
     [
         "platform/mojo/src/native/hash.mojo",
@@ -193,15 +193,15 @@ const approved = [
     ],
     [
         "platform/rust/src/native/allocation.rs",
-        75,
-        "0df96903c296021ebb1fdf08d257fb28719a5d7d58188330a886597ad57b62ed",
-        "Claude and Ada, 29 December 2026, 335, 4e18171 and coordination/signatures/rust-native.txt.",
+        79,
+        "86da579ad844a9a966cc9b1455dbc264929c7b9476e7c42fb784921e640b8e09",
+        "Claude and Ada, 29 December 2026, A-2870. Allocation identity.",
     ],
     [
         "platform/rust/src/native/diagnostics.rs",
-        60,
-        "97b566ec527bcb066335fa5c247065223c80130ea6d1912ed9596092e701252c",
-        "Claude and Ada, 29 December 2026, 335, 4e18171 and coordination/signatures/rust-native.txt.",
+        69,
+        "25441520f59aa72d55d6d5471b39d973d7f2d8976ee2ab1ed916dff03d7213f4",
+        "Claude and Ada, 29 December 2026, A-2870. Preserved native names and codes.",
     ],
     [
         "platform/rust/src/native/hash.rs",
@@ -217,9 +217,9 @@ const approved = [
     ],
     [
         "platform/rust/src/native/io.rs",
-        57,
-        "40c9d4f2e081c84d273dd9df7afa970e855169b54fce32920660725cbeb500d3",
-        "Claude and Ada, 29 December 2026, 335, 4e18171 and coordination/signatures/rust-native.txt.",
+        79,
+        "e9f1a830d340a6ee0f2eabf9eb3d3e980d826a4d71d3fff902df59f45168c8c7",
+        "Claude and Ada, 29 December 2026, A-2870. Endpoint identity after close.",
     ],
     [
         "platform/rust/src/native/lib.rs",
@@ -229,9 +229,9 @@ const approved = [
     ],
     [
         "platform/rust/src/native/loop.rs",
-        185,
-        "bb4a7119583a6d5472795cbc8ebcf43dcb301fd45bb00125b936e86401e9ef5c",
-        "Claude and Ada, 29 December 2026, 335, 4e18171 and coordination/signatures/rust-native.txt.",
+        241,
+        "ba74bf3fe610b11f050f06b6d53f510bd169a1b53cb8d7cd4c0dd7e77ac9be92",
+        "Claude and Ada, 29 December 2026, A-2870. Executor table lifetime and thread retirement.",
     ],
     [
         "platform/rust/src/native/native.rs",
@@ -253,9 +253,9 @@ const approved = [
     ],
     [
         "platform/rust/src/native/threads.rs",
-        162,
-        "9ff3d0ba532ab39518cf9aa0eaa0ea5680c0c4ffa570ea084be5c77f55967482",
-        "Claude and Ada, 29 December 2026, 335, 4e18171 and coordination/signatures/rust-native.txt.",
+        165,
+        "4a0f750b26f118da0a310cc5db9310df5688127472f58d740e828f549018e90c",
+        "Claude and Ada, 29 December 2026, A-2870. Thread outcome, retirement and notifications.",
     ],
     [
         "platform/rust/src/native/word_ops.rs",
