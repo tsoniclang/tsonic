@@ -31,7 +31,7 @@ function captureType(tree: mut<Tree>, forms: Forms, id: ClosureId, index: uint32
         }
         return new Type(slot.content.mutable() ? "&'a mut" : "&'a", tree.types.add(job), null, null);
     }
-    const scoped = forms.layout.environments.bounded(position);
+    const scoped = forms.layout.environments.lifetime(position, true);
     const type = contentType(tree, forms, slot.type, slot.content, scoped);
     if (!scoped || type === null || (type.name !== "&" && type.name !== "&mut")) {
         return type;

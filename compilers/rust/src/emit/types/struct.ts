@@ -7,19 +7,9 @@ import { publicWord } from "../../selection/names.js";
 import { internal } from "../../selection/diagnostic.js";
 import { IdList } from "@base/identity/list";
 import { Cleanup as CleanupRow, type ClassLayout } from "@core/storage/layout";
-import type { ThreadPromise } from "@types/formation/bounds";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
-import {
-    Cleanup,
-    NativeDrop,
-    Descent,
-    ThreadBound,
-    CopyForm,
-    NativeAlias,
-    Struct,
-    StructForm,
-} from "../../tree/item.js";
+import { Cleanup, NativeDrop, Descent, CopyForm, NativeAlias, Struct, StructForm } from "../../tree/item.js";
 import { Address, type Expression, Invoke, Receiver } from "../../tree/expression.js";
 import { Attempt, Evaluate, type Statement } from "../../tree/statement.js";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
@@ -29,7 +19,6 @@ import { fieldName, identity } from "../../layout/class.js";
 import type { OutputStructs } from "../../selection/structs.js";
 import { descendingField, schedule } from "../releases/step.js";
 import { marks } from "../attributes.js";
-import { sendable, shareable, type ThreadCapability } from "@names/declarations/standard";
 
 import { Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
@@ -40,29 +29,6 @@ import { kindRecord, kindInterface, kindCallable, kindList } from "@types/domain
 import { tagged } from "../../layout/union.js";
 import { variant } from "./variant.js";
 import { Forms, valueType, contentType, nativeArgument, rustPath } from "./typing.js";
-
-function promise(tree: mut<Tree>, forms: Forms, type: TypeId, row: mut<Struct>, capability: ThreadCapability): boolean {
-    const program: borrow<Program> = forms.program;
-    const claim: borrow<ThreadPromise | null> = program.threadPromise(type, capability);
-    if (claim === null || !(capability.send ? program.sendable(type) : program.shareable(type))) {
-        return true;
-    }
-    let bounds = new IdList<ThreadBound>();
-    for (let i: uint32 = 0; i < claim.count(); i += 1) {
-        const actual = valueType(tree, forms, program.types.argument(type, claim.parameter(i)));
-        if (actual === null) {
-            return false;
-        }
-        bounds.append(tree.predicates.add(new ThreadBound(actual, claim.capability(i).send)));
-    }
-    const predicates = tree.predicates.run(bounds);
-    if (capability.send) {
-        row.send = predicates;
-    } else {
-        row.sync = predicates;
-    }
-    return true;
-}
 
 export function emitTypes(program: Program, forms: Layout, structs: OutputStructs): Tree | Refusal {
     let tree = new Tree();
@@ -182,9 +148,6 @@ function structure(tree: mut<Tree>, typesOf: Forms, type: TypeId, exposed: boole
     const problem = packing(tree, program, type, row);
     if (problem !== null) {
         return problem;
-    }
-    if (!promise(tree, typesOf, type, row, sendable) || !promise(tree, typesOf, type, row, shareable)) {
-        return internal("thread promise argument", site);
     }
     tree.items.add(row);
     return null;

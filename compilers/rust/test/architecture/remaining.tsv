@@ -20,69 +20,6 @@ reader/packages/pointers/src/index.rs	read	pub unsafe fn read(self) -> T { unsaf
 reader/packages/pointers/src/index.rs	view	pub unsafe fn view<'a, T>(first: Pointer<T>, count: u32) -> &'a [T] {
 reader/packages/pointers/src/index.rs	view	unsafe { std::slice::from_raw_parts(first.0, count as usize) }
 reader/packages/pointers/src/index.rs	write	pub unsafe fn write(self, value: T) { unsafe { self.0.write(value) } }
-runtime/storage/function.rs	Action	type Action = Function<unsafe fn(*mut ())>;
-runtime/storage/function.rs	Captures	struct Captures(*mut i32);
-runtime/storage/function.rs	Chain	visited: *mut usize,
-runtime/storage/function.rs	End	pub type End = unsafe fn(*mut (), Option<&mut Steps>) -> Result<(), Failure>;
-runtime/storage/function.rs	EndWith	pub type EndWith<E> = for<'a> unsafe fn(*mut (), Option<&mut Steps<&'a E>>, &'a E) -> Result<(), Failure>;
-runtime/storage/function.rs	Function	environment: *mut (),
-runtime/storage/function.rs	Step	unsafe impl Step for Chain {
-runtime/storage/function.rs	Step	unsafe impl<'a, F, E: 'static> Step<&'a E> for Function<F, EndWith<E>> {
-runtime/storage/function.rs	Step	unsafe impl<F> Step for Function<F> {
-runtime/storage/function.rs	Unary	type Unary = Function<unsafe fn(*mut (), i32) -> Result<i32, crate::Failure>>;
-runtime/storage/function.rs	add	fn add(at: *mut Captures, n: i32) -> i32 {
-runtime/storage/function.rs	add	unsafe { *(*at).0 += n; *(*at).0 }
-runtime/storage/function.rs	declared_entry_and_arrow_share_one_signature	let f = unsafe { Unary::plain(&Code { call: |_, x| Ok(next(x)), release: nothing }) };
-runtime/storage/function.rs	declared_entry_and_arrow_share_one_signature	let g = unsafe { Unary::plain(&Code { call: |_, x| Ok(-x), release: nothing }) };
-runtime/storage/function.rs	declared_entry_and_arrow_share_one_signature	let result = unsafe { (function.call())(function.environment(), 3) };
-runtime/storage/function.rs	end	let value = unsafe { at.cast::<T>().read() };
-runtime/storage/function.rs	end	pub unsafe fn end<T: TryRelease>(at: *mut (), _: Option<&mut Steps>) -> Result<(), Failure> {
-runtime/storage/function.rs	end_steps	pub unsafe fn end_steps<T: Step + TryRelease>(at: *mut (), steps: Option<&mut Steps>) -> Result<(), Failure> {
-runtime/storage/function.rs	end_steps	unsafe { end::<T>(at, None) }
-runtime/storage/function.rs	end_steps	unsafe { walk.visit(at.cast::<T>()) };
-runtime/storage/function.rs	end_steps_with	pub unsafe fn end_steps_with<'a, T: for<'b> Step<&'b E> + TryReleaseWith<E>, E>(at: *mut (), steps: Option<&mut Steps<&'a E>>, executor: &'a E) -> Result<(), Failure> {
-runtime/storage/function.rs	end_steps_with	unsafe { end_with::<T, E>(at, None, executor) }
-runtime/storage/function.rs	end_steps_with	unsafe { walk.visit(at.cast::<T>()) };
-runtime/storage/function.rs	end_with	let value = unsafe { at.cast::<T>().read() };
-runtime/storage/function.rs	end_with	pub unsafe fn end_with<T: TryReleaseWith<E>, E>(at: *mut (), _: Option<&mut Steps<&E>>, executor: &E) -> Result<(), Failure> {
-runtime/storage/function.rs	environment	pub fn environment(&self) -> *mut () { self.environment }
-runtime/storage/function.rs	frame_and_box_share_one_walk	let head = unsafe {
-runtime/storage/function.rs	frame_and_box_share_one_walk	let value = Chain { next, visited: &raw mut count };
-runtime/storage/function.rs	frame_and_box_share_one_walk	let value = Chain { next, visited: &raw mut count };
-runtime/storage/function.rs	frame_and_box_share_one_walk	next = Some(unsafe {
-runtime/storage/function.rs	free	let value = unsafe { Box::from_raw(at.cast::<T>()) };
-runtime/storage/function.rs	free	pub unsafe fn free<T: TryRelease>(at: *mut (), _: Option<&mut Steps>) -> Result<(), Failure> {
-runtime/storage/function.rs	free_steps	pub unsafe fn free_steps<T: Step + TryRelease + 'static>(at: *mut (), steps: Option<&mut Steps>) -> Result<(), Failure> {
-runtime/storage/function.rs	free_steps	unsafe { free::<T>(at, None) }
-runtime/storage/function.rs	free_steps	walk.boxed(unsafe { Box::from_raw(at.cast::<T>()) });
-runtime/storage/function.rs	free_steps_with	pub unsafe fn free_steps_with<'a, T: for<'b> Step<&'b E> + TryReleaseWith<E> + 'static, E>(at: *mut (), steps: Option<&mut Steps<&'a E>>, executor: &'a E) -> Result<(), Failure> {
-runtime/storage/function.rs	free_steps_with	unsafe { free_with::<T, E>(at, None, executor) }
-runtime/storage/function.rs	free_steps_with	walk.boxed(unsafe { Box::from_raw(at.cast::<T>()) });
-runtime/storage/function.rs	free_with	let value = unsafe { Box::from_raw(at.cast::<T>()) };
-runtime/storage/function.rs	free_with	pub unsafe fn free_with<T: TryReleaseWith<E>, E>(at: *mut (), _: Option<&mut Steps<&E>>, executor: &E) -> Result<(), Failure> {
-runtime/storage/function.rs	local	pub unsafe fn local<T>(at: *mut T, value: T, code: &'static Code<F, R>) -> Self {
-runtime/storage/function.rs	local	unsafe { at.write(value); }
-runtime/storage/function.rs	nothing	pub fn nothing(_: *mut (), _: Option<&mut Steps>) -> Result<(), Failure> { Ok(()) }
-runtime/storage/function.rs	nothing_with	pub fn nothing_with<E>(_: *mut (), _: Option<&mut Steps<&E>>, _: &E) -> Result<(), Failure> { Ok(()) }
-runtime/storage/function.rs	owned	pub unsafe fn owned<T>(value: T, code: &'static Code<F, R>) -> Self {
-runtime/storage/function.rs	owned_callback_releases_when_the_native_closure_is_dropped	let callback = move |x| unsafe {
-runtime/storage/function.rs	owned_callback_releases_when_the_native_closure_is_dropped	let function = unsafe {
-runtime/storage/function.rs	plain	pub const unsafe fn plain(code: &'static Code<F, R>) -> Self {
-runtime/storage/function.rs	release_a_borrowed_capture_in_either_storage	let f = Unary::local(space.at(), Captures(&raw mut sum), &Code {
-runtime/storage/function.rs	release_a_borrowed_capture_in_either_storage	let g = Unary::owned(Captures(&raw mut sum), &Code {
-runtime/storage/function.rs	release_a_borrowed_capture_in_either_storage	unsafe {
-runtime/storage/function.rs	step	let value = unsafe { at.read() };
-runtime/storage/function.rs	step	let value = unsafe { at.read() };
-runtime/storage/function.rs	step	steps.visit(&raw mut (*at).next);
-runtime/storage/function.rs	step	unsafe fn step(at: *mut Self, steps: &mut Steps) -> Result<(), Failure> {
-runtime/storage/function.rs	step	unsafe fn step(at: *mut Self, steps: &mut Steps) -> Result<(), Failure> {
-runtime/storage/function.rs	step	unsafe fn step(at: *mut Self, steps: &mut Steps<&'a E>) -> Result<(), Failure> {
-runtime/storage/function.rs	step	unsafe {
-runtime/storage/function.rs	step	unsafe { (value.code.release)(value.environment, Some(steps)) }
-runtime/storage/function.rs	step	unsafe { (value.code.release)(value.environment, Some(steps), executor) }
-runtime/storage/function.rs	try_release	fn try_release(self) -> Result<(), Failure> { unsafe { (self.code.release)(self.environment, None) } }
-runtime/storage/function.rs	try_release	fn try_release(self) -> Result<(), Failure> { unsafe { *self.0 += 1; } Ok(()) }
-runtime/storage/function.rs	try_release_with	unsafe { (self.code.release)(self.environment, None, executor) }
 runtime/storage/machine.rs	access	pub unsafe fn access<T>(cell: &UnsafeCell<T>) -> *mut T { cell.get() }
 runtime/storage/machine.rs	edit	pub unsafe fn edit<T>(block: &mut [MaybeUninit<T>], index: u32) -> &mut T {
 runtime/storage/machine.rs	edit	unsafe { block[index as usize].assume_init_mut() }
@@ -95,32 +32,9 @@ runtime/storage/machine.rs	take	pub unsafe fn take<T>(block: &mut [MaybeUninit<T
 runtime/storage/machine.rs	take	unsafe { slot.assume_init() }
 runtime/storage/machine.rs	transfer	pub unsafe fn transfer<T>(
 runtime/storage/machine.rs	transfer	unsafe { ptr::copy_nonoverlapping(from.as_ptr().add(i), to.as_mut_ptr().add(j), count) }
-runtime/storage/place.rs	Pair	let base = &raw mut value;
-runtime/storage/place.rs	Pair	let left = &raw const (*block.payload()).0;
-runtime/storage/place.rs	Pair	let right = &raw mut (*block.payload().cast_mut()).1;
-runtime/storage/place.rs	Pair	unsafe {
-runtime/storage/place.rs	Pair	unsafe {
-runtime/storage/place.rs	addresses_do_not_require_an_element_borrow	let base: *mut [i32] = &raw mut values;
-runtime/storage/place.rs	at	pub fn at<T>(slice: *const [T], index: u32) -> *const T {
-runtime/storage/place.rs	at_mut	pub fn at_mut<T>(slice: *mut [T], index: u32) -> *mut T {
-runtime/storage/place.rs	exchange	pub unsafe fn exchange<T>(place: *mut T, value: T) -> T { unsafe { place.replace(value) } }
-runtime/storage/place.rs	fill	pub unsafe fn fill<T>(place: *mut T, value: T) { unsafe { place.write(value) } }
-runtime/storage/place.rs	inside	pub unsafe fn inside<T>(slot: *const Option<T>) -> *const T {
-runtime/storage/place.rs	inside	unsafe { &*slot }.as_ref().expect("verified present arm")
-runtime/storage/place.rs	project	pub fn project<T, U>(base: *const T, part: &U) -> *const U {
-runtime/storage/place.rs	take	pub unsafe fn take<T>(place: *const T) -> T { unsafe { place.read() } }
-src/emit/routine.ts	environmentInput	inputs.append(tree.parameters.add(new Parameter(id, new Type("*mut", record, null, null))));
-src/printer/code.ts	plain	out.text("(unsafe { ");
-src/printer/code.ts	printExpression	out.text("(unsafe { ");
-src/printer/driver.ts	callback	out.text("unsafe { ");
-src/printer/driver.ts	invoke	out.text("unsafe { (action.call())(action.environment()");
 src/printer/machine.ts	MachinePrinter	out.text("unsafe { ");
 src/printer/machine.ts	MachinePrinter	out.text("unsafe { ");
 src/printer/machine.ts	MachinePrinter	out.text("unsafe { ");
-src/printer/struct.ts	marker	out.text(send ? "unsafe impl core::marker::Send for " : "unsafe impl core::marker::Sync for ");
-src/printer/types.ts	adapterStart	out.text("unsafe { ");
-src/printer/types.ts	arrowType	out.text(" = tsonic_runtime::function::Function<unsafe fn(*mut ()");
-src/printer/types.ts	beginInvocation	out.text("unsafe { (function.call())(function.environment()");
 test/command/command.test.mjs	render	#[doc(hidden)] #[unsafe(export_name="occupied")] fn private() {}
 test/command/command.test.mjs	render	#[unsafe(no_mangle)] pub extern "C" fn exposed() {}
 test/command/manifest.test.mjs	inspectionProject	const source = "/// # Safety\n/// Call on the main thread.\npub unsafe fn restricted() {}";

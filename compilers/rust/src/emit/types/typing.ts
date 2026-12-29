@@ -134,7 +134,9 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     if (kind.same(kindCallable)) {
         const path = arrowPath(id);
         tree.usage.name(path);
-        return new Type(path, null, null, null);
+        let arrow = new Type(path, null, null, null);
+        arrow.lifetime = forms.layout.environments.borrows(id);
+        return arrow;
     }
     if (tagged(program, id)) {
         const path = unionPath(id);

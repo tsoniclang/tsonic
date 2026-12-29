@@ -13,19 +13,11 @@ function finish(out: mut<Writer>, call: DriverCall): void {
 
 function invoke(out: mut<Writer>, action: DriverAction): void {
     const form = action.form;
-    if (!form.typed) {
-        out.text("unsafe { (action.call())(action.environment()");
-        if (action.caller) {
-            out.text(", &owner");
-        }
-        out.text(") }");
-    } else {
-        out.text(form.pointer ? "action(" : "action.call(");
-        if (action.caller) {
-            out.text("&owner");
-        }
-        out.text(")");
+    out.text(form.pointer ? "action(" : "action.call(");
+    if (action.caller) {
+        out.text("&owner");
     }
+    out.text(")");
 }
 
 function release(out: mut<Writer>, action: DriverAction): void {
@@ -74,9 +66,9 @@ function frameCall(out: mut<Writer>, row: FrameCall, retain: boolean, independen
     out.text(" -> Result<Rights<Action>, Failure> { let rights = ");
     out.text(row.call.path);
     out.text("(");
-    callback(out, row.poll, "poll", "PollRoot", false);
+    callback(out, row.poll, "poll", false);
     out.text(", ");
-    callback(out, row.end, "end", "EndRoot", false);
+    callback(out, row.end, "end", false);
     out.text(", independent");
     finish(out, row.call);
     out.text("; Ok(Rights::new(rights.");
@@ -132,7 +124,7 @@ function installCall(out: mut<Writer>, tree: Tree, row: InstallCall): void {
     out.text("tsonic_runtime::task::subscription(move |deliver| { let action = ");
     out.text(row.call.path);
     out.text("(register, detach, question, ");
-    callback(out, row.deliver, "deliver", "Deliver", true);
+    callback(out, row.deliver, "deliver", true);
     finish(out, row.call);
     out.text("; Ok(cancellation(action, executor)) }) }");
     out.line();
@@ -168,49 +160,21 @@ export function driverModule(out: mut<Writer>, tree: Tree, calls: DriverCalls): 
     out.line();
 }
 
-// Pair the erased entry and its destructor with the same closed box.
-// The borrowed callback cannot move the box or extend an argument's lifetime.
-function callback(out: mut<Writer>, action: DriverAction, name: string, type: string, delivers: boolean): void {
-    const typed = action.form.typed;
-    if (!typed) {
-        out.text("unsafe { ");
-    }
+// Each driver action owns its concrete callable for the full registration.
+function callback(out: mut<Writer>, action: DriverAction, name: string, delivers: boolean): void {
     out.text(action.path);
-    if (typed) {
-        out.text("::new(move |");
-    } else {
-        out.text("::owned(");
-        out.text(name);
-        out.text(", &tsonic_runtime::function::Code { call: |at");
-    }
+    out.text("::new(move |");
     if (delivers) {
-        out.text(typed ? "error" : ", error");
+        out.text("error");
     }
     if (action.caller) {
-        out.text(typed && !delivers ? "_" : ", _");
+        out.text(delivers ? ", _" : "_");
     }
     out.text("| ");
-    if (typed) {
-        out.text(name);
-    } else {
-        out.text("(&*at.cast::<");
-        out.text(type);
-        out.text(">())");
-    }
+    out.text(name);
     out.text(delivers ? ".call(error)" : ".call()");
     if (action.form.plain) {
         out.text('.expect("infallible driver action")');
     }
-    if (typed) {
-        return out.text(")");
-    }
-    out.text(", release: tsonic_runtime::function::free");
-    const owner = action.form.executor;
-    out.text(owner === null ? "::<" : "_with::<");
-    out.text(type);
-    if (owner !== null) {
-        out.text(", ");
-        out.text(owner);
-    }
-    out.text("> }) }");
+    out.text(")");
 }

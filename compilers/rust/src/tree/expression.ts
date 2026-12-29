@@ -288,14 +288,6 @@ export class Global implements ImplicitlyCopyable {
     }
 }
 
-// The emitter has selected an operation with a Rust safety precondition.
-export class VerifiedAccess implements ImplicitlyCopyable {
-    readonly value: Id<Expression>;
-    constructor(value: Id<Expression>) {
-        this.value = value;
-    }
-}
-
 export class RuntimeOperation implements ImplicitlyCopyable {
     readonly key: string;
     readonly inputs: Run<Parameter>;
@@ -311,7 +303,6 @@ export type Expression =
     | Instruction
     | ByteStep
     | RuntimeOperation
-    | VerifiedAccess
     | Separated
     | Joined
     | Part
@@ -533,21 +524,26 @@ export class Captured implements ImplicitlyCopyable {
     readonly entry: FunctionValue;
     readonly name: string;
     readonly object: Id<Expression>;
-    readonly local: Id<Binding> | null;
-    readonly recursive: boolean;
+    readonly local: boolean;
 
-    constructor(
-        entry: FunctionValue,
-        name: string,
-        object: Id<Expression>,
-        local: Id<Binding> | null,
-        recursive: boolean,
-    ) {
-        this.recursive = recursive;
+    constructor(entry: FunctionValue, name: string, object: Id<Expression>, local: boolean) {
         this.entry = entry;
         this.name = name;
         this.object = object;
         this.local = local;
+    }
+}
+
+export class ClosureCase implements ImplicitlyCopyable {
+    readonly entry: FunctionValue;
+    readonly name: string;
+    readonly local: boolean;
+    readonly borrowed: boolean;
+    constructor(entry: FunctionValue, name: string, local: boolean, borrowed: boolean) {
+        this.entry = entry;
+        this.name = name;
+        this.local = local;
+        this.borrowed = borrowed;
     }
 }
 

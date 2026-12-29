@@ -139,15 +139,6 @@ export class StructForm implements ImplicitlyCopyable {
     }
 }
 
-export class ThreadBound implements ImplicitlyCopyable {
-    readonly type: Type;
-    readonly send: boolean;
-    constructor(type: Type, send: boolean) {
-        this.type = type;
-        this.send = send;
-    }
-}
-
 export class StoredField implements ImplicitlyCopyable {
     readonly logical: uint32;
     readonly wrapper: string | null;
@@ -172,8 +163,6 @@ export class Packing implements ImplicitlyCopyable {
 
 export class Struct implements ImplicitlyCopyable {
     packing: Packing | null;
-    send: Run<ThreadBound> | null;
-    sync: Run<ThreadBound> | null;
     readonly name: string;
     readonly fields: Run<Type>;
     readonly attributes: Run<Mark> | null;
@@ -188,8 +177,6 @@ export class Struct implements ImplicitlyCopyable {
         attributes: Run<Mark> | null,
     ) {
         this.packing = null;
-        this.send = null;
-        this.sync = null;
         this.attributes = attributes;
         this.release = release;
         this.name = name;
@@ -331,6 +318,8 @@ export class Supplier implements ImplicitlyCopyable {
 }
 
 export class Arrow implements ImplicitlyCopyable {
+    firstCase: uint32;
+    afterCases: uint32;
     readonly name: string;
     readonly inputs: Run<Type>;
     readonly result: Type;
@@ -338,6 +327,8 @@ export class Arrow implements ImplicitlyCopyable {
     readonly form: ArrowForm;
     readonly suppliers: Run<Supplier>;
     constructor(name: string, inputs: Run<Type>, result: Type, form: ArrowForm, suppliers: Run<Supplier>) {
+        this.firstCase = 0;
+        this.afterCases = 0;
         this.suppliers = suppliers;
         this.form = form;
         this.name = name;

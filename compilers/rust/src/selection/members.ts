@@ -122,7 +122,7 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
     const selection: borrow<Selection> = output.selection;
     const structs = structNames(program, output);
     let words = new RustNames();
-    let names = new RoutineNames(selection.bodies.instances);
+    let names = new RoutineNames(selection.bodies.instances, program.closures());
     for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
         const row = rowAt(selection.demand, i);
         const id = row.subject;
@@ -130,7 +130,9 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
             continue;
         }
         if (is<Id<ClosureKey>>(id)) {
-            words.occupy(modules.name(row.home), closureName(id));
+            const module = modules.name(row.home);
+            words.occupy(module, closureName(id));
+            names.place(id, concat("crate::", concat(module, concat("::", closureName(id)))));
         }
         if (!is<Id<InstanceKey>>(id)) {
             continue;

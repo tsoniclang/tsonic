@@ -1,18 +1,6 @@
 import { Instruction } from "../tree/expression.js";
 import { MachinePrinter } from "./machine.js";
-import {
-    beginInvocation,
-    functionItem,
-    jobEnd,
-    adapterStart,
-    adapterInputs,
-    adapterArguments,
-    adapterEnd,
-    beginTask,
-    openCall,
-    closeCall,
-    taskResult,
-} from "./types.js";
+import { beginInvocation, functionItem, jobEnd, beginTask, openCall, closeCall, taskResult } from "./types.js";
 import { addressEnd, addressStart, runtimeExpression } from "./runtime.js";
 import { iteratorStart, iteratorStep, iteratorEnd, acknowledgedCall, nativeError, nativePath } from "./foreign.js";
 import type { Id } from "@base/identity/id";
@@ -23,7 +11,6 @@ import {
     ByteStep,
     RuntimeOperation,
     AtomicMethod,
-    VerifiedAccess,
     Joined,
     Part,
     Separated,
@@ -87,16 +74,7 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
     if (is<Instruction>(row)) {
         return new MachinePrinter(expression).instruction(out, tree, row, propagate);
     }
-    if (is<VerifiedAccess>(row)) {
-        if (out.access) {
-            return plain(out, tree, row.value, propagate);
-        }
-        out.openGroup();
-        out.text("(unsafe { ");
-        plain(out, tree, row.value, propagate);
-        out.text(" })");
-        out.access = false;
-    } else if (is<NativeResult>(row)) {
+    if (is<NativeResult>(row)) {
         expression(out, tree, row.value);
         nativeError(out, row);
     } else if (is<RuntimeOperation>(row)) {
@@ -561,28 +539,17 @@ function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture
         out.text(row.path);
         return out.text(capture === null ? "()" : "(&environment) }");
     }
-    const typed = row.form.typed;
-    adapterStart(out, tree, row, capture);
-    if (capture !== null) {
-        expression(out, tree, capture.object);
-        if (!typed) {
-            out.text(", ");
-        }
+    out.text(row.alias);
+    if (capture === null) {
+        out.text("::Plain(");
+        functionItem(out, row);
+        return out.text(")");
     }
-    adapterInputs(out, row, capture !== null);
-    if (!row.form.plain) {
-        openCall(out, row.effect);
-    }
-    out.text(row.path);
-    out.text("(");
-    if (capture !== null) {
-        out.text(!typed ? "_env.cast()" : row.form.bound ? "environment" : "&environment");
-    }
-    adapterArguments(out, row, capture !== null);
-    if (!row.form.plain) {
-        closeCall(out, row.effect);
-    }
-    adapterEnd(out, row, capture);
+    out.text("::");
+    out.text(capture.name);
+    out.text(capture.local ? "(" : "(Box::new(");
+    expression(out, tree, capture.object);
+    out.text(capture.local ? ")" : "))");
 }
 function callResult(out: mut<Writer>, fails: boolean | null, propagate: boolean): void {
     if (fails === null) {
@@ -595,27 +562,21 @@ function callResult(out: mut<Writer>, fails: boolean | null, propagate: boolean)
     }
 }
 function indirect(out: mut<Writer>, tree: Tree, row: Indirect, propagate: boolean): void {
-    const enclosing = out.access;
     const form = row.form;
-    const typed = form !== null && form.typed;
     out.text("{ let function = &");
-    if (form !== null && form.consumes) {
+    if (form !== null && (form.consumes || form.exclusive)) {
         out.text("mut ");
     }
     plain(out, tree, row.callee, true);
     out.text("; ");
     beginInvocation(out, form);
-    if (!typed) {
-        out.access = true;
-    }
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
-        if (!typed || i !== 0) {
+        if (i !== 0) {
             out.text(", ");
         }
         expression(out, tree, tree.expressions.item(row.inputs, i));
     }
-    out.text(typed ? ") }" : ") } }");
-    out.access = enclosing;
+    out.text(") }");
     callResult(out, row.fails, propagate);
 }
 function dispatch(out: mut<Writer>, tree: Tree, row: Dispatch, propagate: boolean): void {

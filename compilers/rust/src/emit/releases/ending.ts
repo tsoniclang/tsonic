@@ -69,7 +69,6 @@ import {
     End,
     Endings,
     Hold,
-    Initialize,
     Evaluate,
     Finish,
     Return,
@@ -607,8 +606,8 @@ export class Ending {
                     }
                     const held = at.held;
                     if (held !== null && held.write.same(work.write)) {
-                        const target = tree.dereference(held.address);
-                        out.append(tree.addStatement(new Initialize(target, held.value)));
+                        // The exclusive place already holds the incoming owner.
+                        // Visibility and order flags change here on either route.
                         continue;
                     }
                     this.install(tree, work, out);
@@ -653,16 +652,22 @@ export class Ending {
             throw new Error("IfReady requires pending offer");
         }
         const held = at.held;
-        const owner =
-            held !== null && held.end.same(id)
-                ? tree.verified(new Method(held.address, "read"))
-                : this.owner(tree, release);
+        const owner = held !== null && held.end.same(id) ? this.displace(tree, held) : this.owner(tree, release);
         // A plain end can still need the iterative release of recursive storage.
         if (!this.frame.layout.releasing.has(release.type)) {
             out.append(tree.addStatement(new Destroy(owner, true, false)));
         } else {
             this.end(tree, id, owner, at, out);
         }
+    }
+
+    // A projected destination is exclusively borrowed from evaluation
+    // to install. Keep it initialized while ending the displaced value.
+    private displace(tree: mut<Tree>, held: Held): Id<Expression> {
+        let args = new IdList<Expression>();
+        args.append(held.address);
+        args.append(held.value);
+        return tree.expressions.add(new Builtin("core::mem::replace", tree.expressions.run(args), false));
     }
 
     private owner(tree: mut<Tree>, release: Release): Id<Expression> {

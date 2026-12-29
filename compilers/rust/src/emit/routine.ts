@@ -238,7 +238,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
                 return internal("the capture environment", place);
             }
             const capture = tree.bindings.add(new Binding(null, null, false, new Member(receiver, role.position)));
-            if (layout.environments.bounded(bodyId) && pointer(program, slot.type, slot.content, layout)) {
+            if (pointer(program, slot.type, slot.content, layout)) {
                 tree.markReference(capture);
             }
             continue;
@@ -320,7 +320,7 @@ function writeBody(
     const keep = keptStorage(code, frame, tree);
     const plan = project(program, frame.layout.selection, frame.uses.body, keep);
     const ending = new Ending(tree, code, frame, program, move(plan));
-    const closures = new Closures(tree, frame, code, program, statements);
+    const closures = new Closures(frame);
     const prefixes = new Prefixes(code, tree, statements, program, frame.uses.stays.outline);
     const writer = new Writer(frame, move(ending), move(closures), new Outline(code.body), move(prefixes));
     return writer.root(tree, statements);
@@ -529,12 +529,8 @@ function environmentInput(
         return id;
     }
     const record = tree.types.add(environment);
-    if (layout.environments.reference(body)) {
-        tree.markReference(id);
-        const mode = layout.environments.exclusive(body) ? "&mut" : "&";
-        inputs.append(tree.parameters.add(new Parameter(id, new Type(mode, record, null, null))));
-    } else {
-        inputs.append(tree.parameters.add(new Parameter(id, new Type("*mut", record, null, null))));
-    }
+    tree.markReference(id);
+    const mode = layout.environments.exclusive(body) ? "&mut" : "&";
+    inputs.append(tree.parameters.add(new Parameter(id, new Type(mode, record, null, null))));
     return id;
 }

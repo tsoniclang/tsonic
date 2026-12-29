@@ -1,7 +1,7 @@
 import { ready, type ReadyTasks } from "@program/targets/selection/ready";
 import { Cleanup, type Requirement } from "@core/storage/layout";
 import type { Selection } from "@program/targets/selection/selection";
-import type { DeliveryKey, InstanceId } from "@core/storage/key";
+import type { ClosureId, DeliveryKey, InstanceId } from "@core/storage/key";
 import { TypeContents } from "@program/types/type-contents";
 import { Boxes, needsClone, placesOf } from "./box.js";
 import type { Mark } from "../tree/attribute.js";
@@ -30,9 +30,19 @@ import type { RoutineName } from "../tree/routine.js";
 export class RoutineNames {
     private positions: Uint32Vector;
     private entries: Rows<RoutineName>;
-    constructor(count: uint32) {
+    private homes: Uint32Vector;
+    private closures: Rows<string>;
+    constructor(count: uint32, closures: uint32) {
+        this.homes = zeros(closures);
+        this.closures = new Rows<string>();
         this.positions = zeros(count);
         this.entries = new Rows<RoutineName>();
+    }
+    place(this: mut<RoutineNames>, id: ClosureId, path: string): void {
+        this.homes.replace(id.position, this.closures.add(path).position + 1);
+    }
+    closure(id: ClosureId): string {
+        return this.closures.row(this.homes.at(id.position) - 1);
     }
     add(this: mut<RoutineNames>, id: InstanceId, name: RoutineName): void {
         this.positions.replace(id.position, this.entries.add(name).position + 1);
@@ -140,7 +150,7 @@ export class Layout {
     }
 
     private functionPointer(type: TypeId): boolean {
-        return this.environments.typed(type) && !this.releasing.has(type);
+        return !this.releasing.has(type);
     }
 
     private readonly starts: Reached;
@@ -171,20 +181,16 @@ export class Layout {
     readonly immediate: ReadyTasks;
     environments: Environments;
     arrow(program: Program, type: TypeId): ArrowForm {
-        const form = program.callableOnce(type)
-            ? "consuming"
-            : this.functionPointer(type)
-              ? "pointer"
-              : this.environments.typed(type)
-                ? "stored"
-                : "handle";
+        const form = program.callableOnce(type) ? "consuming" : this.functionPointer(type) ? "pointer" : "stored";
         let row = new ArrowForm(
             this.plainArrow(program, type),
             form,
-            this.environments.bound(type),
+            this.selection.outside.crosses(type),
             program.threadQualified(type, sendable),
             program.threadQualified(type, shareable),
         );
+        row.exclusive = this.environments.changes(type);
+        row.borrowed = this.environments.borrows(type);
         row.executor = this.releaseExecutor(type);
         row.mixed = this.environments.mixed(type);
         row.group = this.releasing.group(type);
@@ -267,7 +273,7 @@ export class Layout {
         contents.named().spread(local);
         this.local = move(local);
         this.releasing = new Releasing(program, selection, native);
-        this.environments = new Environments(program, selection, this.releasing);
+        this.environments = new Environments(program, selection);
         this.selection = selection;
         this.whole = wholeLoans(program, selection);
     }
