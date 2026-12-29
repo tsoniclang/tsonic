@@ -98,7 +98,7 @@ export class Occurrences {
     }
 
     /** [lld] Close a complete statement. Attach it once to its parent or close the root. */
-    endStatement(this: mut<Occurrences>, builder: mut<Builder>, kind: owned<StatementKind<Child, Pause>>): void {
+    endStatement(this: mut<Occurrences>, builder: mut<Builder>, kind: owned<StatementKind<Child, Pause, Point>>): void {
         design();
     }
 }

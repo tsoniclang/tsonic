@@ -22,7 +22,7 @@ import type { BodyId, ExternalId } from "../../../core/storage/key.js";
 import type { CallSignature } from "../../../core/storage/signature.js";
 import type { MachineTarget } from "../../../core/operations/machine.js";
 import type { SourceSite } from "../../rows/program.js";
-import type { Event, Location, Support, Suspension, Use } from "./events.js";
+import type { Event, ItemDelivery, Location, Support, Suspension, Use } from "./events.js";
 import type { Cleanup } from "./cleanup.js";
 import type { CleanupPlan } from "./projection.js";
 
@@ -194,11 +194,15 @@ export class Statement {
     /** [lld] Original source or requesting site. */
     readonly site: SourceSite;
     /** [lld] Named statement children with attached uses. */
-    readonly kind: StatementKind<Use, Suspension>;
+    readonly kind: StatementKind<Use, Suspension, ItemDelivery>;
     /** [lld] Phases belonging directly to this statement. */
     readonly events: List<Event>;
 
-    constructor(site: SourceSite, kind: owned<StatementKind<Use, Suspension>>, events: owned<List<Event>>) {
+    constructor(
+        site: SourceSite,
+        kind: owned<StatementKind<Use, Suspension, ItemDelivery>>,
+        events: owned<List<Event>>,
+    ) {
         design();
     }
 }

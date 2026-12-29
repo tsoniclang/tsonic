@@ -64,9 +64,9 @@ export class StatementRow {
     /** [lld] Origin and owned phases. */
     readonly site: Site;
     /** [lld] Named children with private use and pause references. */
-    readonly kind: StatementKind<Child, Pause>;
+    readonly kind: StatementKind<Child, Pause, Point>;
 
-    constructor(site: owned<Site>, kind: owned<StatementKind<Child, Pause>>) {
+    constructor(site: owned<Site>, kind: owned<StatementKind<Child, Pause, Point>>) {
         design();
     }
 }
