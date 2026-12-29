@@ -1,3 +1,6 @@
+import { Closed } from "../frame/closed.js";
+import { Binding } from "../../tree/binding.js";
+import { Routine } from "../../tree/routine.js";
 import type { Id } from "@base/identity/id";
 import { runtimeAbandon, runtimeReturnIterator } from "../../runtime/catalog.js";
 import { Unary } from "../../tree/expression.js";
@@ -14,11 +17,11 @@ import { Error, is, move, type mut } from "@platform/core";
 import type { Layout } from "../../layout/layout.js";
 import { wholeSlot } from "@core/bodies/fillers";
 import { ArrayShape, ResourceShape } from "../../layout/model/shape.js";
-import { Element, type Expression, Reference } from "../../tree/expression.js";
+import { Arrow, Element, type Expression, Reference } from "../../tree/expression.js";
 import { TruthLiteral } from "../../tree/literal.js";
 import { Evaluate, Finalized, Group, Protect, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
-import { type ExpressionId, integer, invoke, invoke1, member, nothing, reference } from "../frame/expression.js";
+import { type ExpressionId, integer, invoke, member, nothing, reference, returning } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { placeValue } from "../values/place.js";
@@ -78,16 +81,42 @@ export function method(tree: mut<Tree>, value: ExpressionId, name: string): Expr
     return invoke(tree, callee, new IdList<Expression>());
 }
 
-// The method that closes a task or a sequence, or null for another resource.
-// The call that releases one value.
-export function released(
-    link: mut<Link>,
-    program: Program,
-    layout: Layout,
-    type: TypeId,
-    value: ExpressionId,
-): ExpressionId {
-    const shape = layout.shapes.at(type);
+// The same hidden argument follows the value on every selected end.
+export function executorInput(link: mut<Link>, types: Closed, inputs: mut<IdList<Expression>>): void {
+    const binding = types.executor;
+    if (binding === null) {
+        throw new Error("A selected end has no caller executor");
+    }
+    inputs.append(reference(link.tree, binding));
+}
+
+function endCall(link: mut<Link>, types: Closed, type: TypeId, value: ExpressionId): ExpressionId {
+    const callee = releaser(link, types.program, types.layout, type);
+    let inputs = new IdList<Expression>();
+    inputs.append(value);
+    if (types.layout.selection.needsExecutorRelease(type)) {
+        executorInput(link, types, inputs);
+    }
+    return invoke(link.tree, callee, inputs);
+}
+
+// List operations and promise callbacks supply only the value.
+export function endAction(link: mut<Link>, types: Closed, type: TypeId): ExpressionId {
+    if (!types.layout.releasing.has(type) || !types.layout.selection.needsExecutorRelease(type)) {
+        return releaser(link, types.program, types.layout, type);
+    }
+    const binding = link.tree.bindings.add(new Binding("item"));
+    let parameters = new IdList<Binding>();
+    parameters.append(binding);
+    const value = reference(link.tree, binding);
+    const call = endCall(link, types, type, value);
+    const body = returning(link.tree, call);
+    const routine = new Routine(link.tree.bindings.run(parameters), body);
+    return link.tree.expressions.add(new Arrow(routine, false, false));
+}
+
+export function released(link: mut<Link>, types: Closed, type: TypeId, value: ExpressionId): ExpressionId {
+    const shape = types.layout.shapes.at(type);
     if (is<ResourceShape>(shape)) {
         if (shape.library.same(librarySequence)) {
             return method(link.tree, value, "return");
@@ -96,15 +125,14 @@ export function released(
             return link.invoke1(runtimeReturnIterator, value);
         }
         if (shape.library.same(libraryTask)) {
-            const result = program.types.argument(type, 0);
+            const result = types.program.types.argument(type, 0);
             let inputs = new IdList<Expression>();
             inputs.append(value);
-            inputs.append(releaser(link, program, layout, result));
+            inputs.append(endAction(link, types, result));
             return link.invoke(runtimeAbandon, inputs);
         }
     }
-    const callee = releaser(link, program, layout, type);
-    return invoke1(link.tree, callee, value);
+    return endCall(link, types, type, value);
 }
 
 // The function that releases a value of the type, or `null`.
@@ -134,7 +162,7 @@ export function release(frame: mut<Frame>, source: Source, step: Release, fails:
         const end = frame.link.invoke(runtimeReturnIterator, inputs);
         call = frame.link.tree.expressions.add(new Unary(operatorAwait, end));
     } else {
-        call = released(frame.link, source.program, source.layout, step.type, value);
+        call = released(frame.link, new Closed(source.program, source.layout, frame.executor), step.type, value);
     }
     return new Evaluate(call);
 }
@@ -163,7 +191,12 @@ function endArray(frame: mut<Frame>, source: Source, step: Release): Statement |
     for (let count = shape.length; count > 0; count -= 1) {
         const index = integer(frame.link.tree, count - 1);
         const item = frame.link.tree.expressions.add(new Element(value, index));
-        const call = released(frame.link, source.program, source.layout, shape.element, item);
+        const call = released(
+            frame.link,
+            new Closed(source.program, source.layout, frame.executor),
+            shape.element,
+            item,
+        );
         calls.append(frame.link.tree.addStatement(new Evaluate(call)));
     }
     return new Group(null, frame.link.tree.block(calls));
