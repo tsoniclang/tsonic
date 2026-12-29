@@ -56,7 +56,7 @@ export function writePatternCheck(frame: mut<Frame>, source: Source, id: Stateme
     design();
 }
 
-/** [lld] Select the destination once. Test condition.old if present, evaluate value only in the writing arm and replace once. */
+/** [lld] Select the destination once. Test condition.old if present, evaluate value only in the writing arm and replace once. When the right side has no reachable observation, finish its effects inside the selected arm. Neither replace nor install can execute. */
 export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, node: Store<Use>): void {
     design();
 }

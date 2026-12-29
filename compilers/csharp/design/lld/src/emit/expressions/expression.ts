@@ -47,7 +47,7 @@ export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     design();
 }
 
-/** [lld] Evaluate base and selector once. Project the actual field, shared member, active arm, saved element or dereferenced loan. Apply Projection.acquire once after selection succeeds, separate from base and selector acquisition. */
+/** [lld] Evaluate base and selector once. Project the actual field, shared member, active arm, saved element or dereferenced loan. Apply Projection.acquire once after selection succeeds, separate from base and selector acquisition. Preserve the physical loan of the base through a ThroughLoan projection. The consuming use chooses between forwarding that descriptor and accessing its Value. This keeps a retained field from becoming a loan of a loan. */
 export function writeProjection(
     frame: mut<Frame>,
     source: Source,
@@ -83,7 +83,7 @@ export function writeCompare(frame: mut<Frame>, source: Source, id: ExpressionRe
     design();
 }
 
-/** [lld] Emit effects in order inside this child and return its result. */
+/** [lld] Emit effects in order inside this child and return its result. Propagate a nonreturning effect as the entire native expression. It cannot feed the following result. */
 export function writePrefix(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Prefix<Use>): uint32 {
     design();
 }
@@ -114,7 +114,7 @@ export function writeCoalesce(frame: mut<Frame>, source: Source, id: ExpressionR
     design();
 }
 
-/** [lld] Build one receiver. Visit individual, grouped and range contributions once and publish on complete. If a temporary with a release supplies a selected place, materialize its own Construct.receiver for both the projection and subsequent cleanup. */
+/** [lld] Build one receiver. Visit individual, grouped and range contributions once and publish on complete. If a temporary with a release supplies a selected place, materialize its own Construct.receiver for both the projection and subsequent cleanup. An identity type always uses its allocated receiver, including for zero fields. A nonreturning initializer or spread source ends the sequence before the impossible install. */
 export function writeConstruct(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Construct<Use>): uint32 {
     design();
 }
@@ -161,7 +161,7 @@ export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     design();
 }
 
-/** [lld] Apply the destination layout after observation. Use the actual saved union as the source if the save already performed that conversion. No new language conversion is selected here. */
+/** [lld] Apply the destination layout after observation. Use the actual saved union as the source if the save already performed that conversion. No new language conversion is selected here. When this operand never reaches its observation there is no conversion or union injection. */
 export function writeInto(frame: mut<Frame>, source: Source, use: Use, target: TypeId): uint32 {
     design();
 }
@@ -171,7 +171,7 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
     design();
 }
 
-/** [lld] Preserve the selected containing address through nested field and element projections. Handle observation and save once. Preserve the managed descriptor for a stored argument. For ordinary use project its referent at the selected dereference. For an Observe with its own failure signal, evaluate the operand through protectedValue before saving the result. A native division can fail after a sibling has already moved. */
+/** [lld] Preserve the selected containing address through nested field and element projections. Handle observation and save once. Preserve the managed descriptor for a stored argument. For ordinary use project its referent at the selected dereference. For an Observe with its own failure signal, evaluate the operand through protectedValue before saving the result. A native division can fail after a sibling has already moved. When the selected observation cannot be reached, return the operation untouched to the enclosing edge. It produces no value to save, convert or move. */
 function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: boolean, stored: boolean): uint32 {
     design();
 }

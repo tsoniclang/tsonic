@@ -1197,3 +1197,25 @@ element facts permit it. A guard update on either outcome requires
 an explicit advance. A source `break` skips the missing-item path
 and meets it at `onBreak`. The corresponding implicit leave of
 an ordinary loop is the negative test edge, including for `do`.
+
+### Value representation at an edge
+
+A temporary preserves the representation its consumer requires.
+A saved `Slice<T>` that supplies a field keeps its backing even if a
+local span would suffice for the immediate read. A read of a narrowed
+`UnionLoan` selects the typed payload. A choice between two whole
+loans preserves the descriptor until an owning read. A captured loan
+of a field already represented by `Loan<T>` forwards that descriptor.
+Only an unmodified variable reference can supply a capture by slot
+number. A tag, loan or field projection belongs to the captured value.
+
+The checked identity layout uses `Owner.Create<T>()` for construction
+and `Data<T>()` for field installation, even when there are no
+initializers. A closure environment belongs to `M0`. A receiver
+method can construct it with its internal qualified name.
+
+If an operand never reaches its observation, propagate that operation
+through prefixes, spreads and delivery. Do not construct a value at
+an unreachable edge. At a store this stops before evaluating any
+replacement or installation work. A conditional store still skips
+that entire arm on the other branch.

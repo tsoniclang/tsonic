@@ -2,6 +2,7 @@ import { design } from "../../../design.js";
 import type { Routine } from "../../tree/routine.js";
 import { type Symbols } from "../types.js";
 
+/** [lld] Keep the environment part internal to match the capture declaration. An independent action stays private. */
 export function work(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, environment: boolean): void {
     design();
 }

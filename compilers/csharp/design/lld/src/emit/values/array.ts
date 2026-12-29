@@ -31,7 +31,7 @@ export function elementOf(
     design();
 }
 
-/** [lld] Allocate the selected receiver before the first incremental install. Start lists empty and allocate the closed extent of fixed arrays. */
+/** [lld] Allocate the selected receiver before the first incremental install. Start lists empty and allocate the closed extent of fixed arrays. For an indirect nominal use Allocate with the closed payload type. The resulting Owner is created once before any fields are written. */
 export function beginAggregate(frame: mut<Frame>, source: Source, node: Construct<Use>): uint32 {
     design();
 }

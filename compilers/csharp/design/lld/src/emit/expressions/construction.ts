@@ -5,7 +5,7 @@ import type { Source } from "../frame/source.js";
 import type { Initializer, AppendRange, FieldGroup } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
 
-/** [lld] Apply the supplied conversion and mark this field acquired only at install. Preserve unfinished struct storage. */
+/** [lld] Apply the supplied conversion and mark this field acquired only at install. Preserve unfinished struct storage. Select the field through fieldOf for the native payload, including Owner.Data for an identity receiver. */
 export function installField(
     frame: mut<Frame>,
     source: Source,
