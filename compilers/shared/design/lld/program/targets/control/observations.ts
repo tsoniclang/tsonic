@@ -114,6 +114,9 @@ export class Observations {
      * verified consuming use at its own move. The use must discharge
      * that value. Reject a module constant, loan, retained source or
      * mismatched take as missing access. A last use alone grants no move.
+     * An owned field may be consumed without consuming its siblings.
+     * After decomposition, require the first source binding, layout
+     * position and consumed field slot to match the same Unpack.
      * Never infer a copy from missing evidence.
      * Save only
      * the value or selectors that the proof requires at the observation. The
