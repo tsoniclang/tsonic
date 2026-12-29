@@ -12,7 +12,7 @@ import { truth } from "../../types/domains/value.js";
 import type { TypedRows } from "../../typing/rows/body.js";
 import { Choice, type ExpressionId, ShortCircuit, type TypedExpression } from "../../typing/rows/expressions.js";
 import type { Frame } from "../frame/frame.js";
-import { constant, install, operand, resultOfExpression } from "./values.js";
+import { constant, install, operand } from "./values.js";
 
 // Lower the expression before asking for a proved result. Even a known test may have effects.
 export function predicate(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, value: Taken | null): Operand | null {
@@ -72,14 +72,7 @@ export class Fork implements ImplicitlyCopyable {
         this.no = no;
     }
 
-    static begin(
-        frame: mut<Frame>,
-        row: TypedExpression,
-        source: Choice | ShortCircuit,
-        condition: Tested,
-        mode: PassingMode,
-    ): Fork {
-        const result = resultOfExpression(frame, row.type, mode);
+    static begin(result: SlotId | null, source: Choice | ShortCircuit, condition: Tested, mode: PassingMode): Fork {
         if (is<Choice>(source)) {
             return new Fork(condition, result, source.yes, source.no, mode);
         }

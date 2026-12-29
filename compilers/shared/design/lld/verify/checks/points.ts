@@ -52,7 +52,9 @@ import type { Verified } from "../../core/bodies/verified.js";
  * execution, an unmatched start or an omission without verified exclusion.
  * For a cursor traversal match the acquisition write to the result
  * of the iterator call. Require the mutable receiver of advance to
- * read that same binding at an empty path on every request.
+ * read that same binding at an empty path on every request. A cursor
+ * advance hands off at Request and owns its absence Test. Verify the
+ * yes branch leaves through this traversal's exhaustion point.
  * Match every destructuring binding to the unpacked slot at acquisition,
  * including count, skipped elements and the optional tail in source order.
  * At a pattern check require a strict bound before the next pattern step.
