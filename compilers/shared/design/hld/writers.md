@@ -201,9 +201,10 @@ Use this outline below each compiler's `src/emit`. The [five reads](bodies.md#2-
 4. At `depart`, and at every other start, sample the guards of the projected first entry before its changes. Apply each change once there, also when no work follows. An enabled end applies its own changes immediately before the end. `writeOrdered` follows the supplied suffix. `writeGeneral` follows supplied actions and guard edges. A failing end takes the residual departure. When the old end fails, the required installation still runs once. Arrival never installs again. `arrive` transfers the surviving result or failure. Prefer native scope and transfer when they express the whole answer. Suspension uses the same entries for cancellation and close.
 5. Only the private native representation and its spelling vary. Additional native operations live below these functions. There is no parallel visitor over verification instructions and no writer pass to rediscover a construct, an effect or a lifetime.
 
-Follow every supplied `Outcomes.replacement` once at its phase, including ends of contents removed by a call or assignment, and take its own failure path if an end fails even when the operation has no direct `failed` outcome.
+Follow every supplied `Outcomes.replacement` once at its phase, including ends of contents removed by a call or assignment, and take its own failure path if an end fails even when the operation has no direct `failed` outcome. A `pop` hands the item to its consumer without ending it.
 
 Every row of a finalizer's `Sequence.enter` continues locally without transfer work, so a native `finally` that preserves the pending transfer runs `Region.initial` once on entry and follows the body's events in their active context.
+When an event inside that finalizer has several native groups, select the group by the innermost active `Waiting.entry` in each original row's context, which is present and unique to one group at that event.
 
 ## Types and instructions
 
