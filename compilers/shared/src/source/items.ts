@@ -26,6 +26,7 @@ import {
     subjectWhole,
     sameKind,
     type Statement,
+    type NativeSlots,
 } from "./facts.js";
 import type { ModuleKey } from "./project.js";
 
@@ -352,6 +353,7 @@ export class NativeBinding implements ImplicitlyCopyable {
 }
 
 export class Items {
+    slots: NativeSlots | null;
     private nativeNames: TextIndex;
     private nativeExports: PairIndex;
     private nativeMembers: PairIndex;
@@ -374,6 +376,7 @@ export class Items {
     private parts: List<TextPart>;
 
     constructor() {
+        this.slots = null;
         this.ids = new TextIndex(0xffff_ffff);
         this.nativeNames = new TextIndex(0xffff_ffff);
         this.nativeExports = new PairIndex();

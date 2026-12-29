@@ -24,7 +24,6 @@ import { activation, frameOrigins } from "./types/activation.js";
 import { writeSubmissions } from "./adapters/kernel.js";
 import { writeClosure } from "./types/arrow.js";
 import { constantValue, writeMaker } from "./values/constant.js";
-import { CallbackTable } from "./types/callbacks.js";
 import { writeDispatch } from "./types/dispatch.js";
 import { Link, placeText } from "./frame/link.js";
 import { instanceBody } from "./routine.js";
@@ -111,7 +110,6 @@ function writeStructs(
     names: OutputNames,
     module: ModuleId | null,
 ): void {
-    let callbacks = new CallbackTable();
     for (let position: uint32 = 0; position < names.structs.count(); position += 1) {
         const row = names.structs.row(position);
         const own = row.module;
@@ -126,7 +124,7 @@ function writeStructs(
                 link.struct(row.type);
             }
         } else if (dispatched(kind)) {
-            writeDispatch(link, row.type, callbacks);
+            writeDispatch(link, row.type);
         } else if (kind.same(kindSequence)) {
             writeSequence(link, row.type);
         } else if (kind.same(kindUnion)) {
@@ -146,10 +144,9 @@ function writeStructs(
         // Registering a signature can reach another descriptor. Link.struct interns every type once.
         for (let i: uint32 = 0; i < link.descriptors.count(); i += 1) {
             const type = link.descriptors.at(i);
-            writeDispatch(link, type, callbacks);
+            writeDispatch(link, type);
         }
     }
-    callbacks.write(link);
 }
 
 function finished(link: owned<Link>): Tree {

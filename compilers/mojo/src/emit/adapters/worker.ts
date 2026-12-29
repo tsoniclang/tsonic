@@ -158,7 +158,7 @@ function transfer(link: mut<Link>, id: ExternalId, operation: TypeId): Id<Bindin
     const action = valueType(link, operation);
     link.inside = false;
     const answer = workerResult(link, result);
-    const associated = new ElementTrait(link.runtime(runtimeTransfer), answer, "Result");
+    const associated = new ElementTrait(link.runtime(runtimeTransfer), answer, "Result", null);
     const form = new StructForm(
         readsLoans(link, operation),
         changesLoans(link, operation),

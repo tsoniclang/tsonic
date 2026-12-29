@@ -13,7 +13,9 @@ matching the name of a type.
 
 ## Native export identity
 
-A reader may describe the shape of a native export with `declareBinding`. Give a class or function its public name and a unique id. Give each constructor, method or static method its own id, the exported owner name and the number of formal slots in the native implementation. Count defaults and rest as one slot each. Exclude the receiver. When the authored contract asks for the caller's executor, count one extra trailing slot for the executor supplied by the writer. A class row has count zero. A function has no owner. Pass these rows in the defining module, owner first.
+A reader may describe the shape of a native export with `declareBinding`. Give a class or function its public name and a unique id. Give each constructor, method or static method its own id, the exported owner name and the number of formal slots in the native implementation. Count defaults and rest as one slot each. Exclude an implicit receiver. Count explicit receiver parameters and hidden formals. A class row has count zero. A function has no owner. Pass these rows in the defining module, owner first.
+
+With `nativeSlots(project, slots)` the target supplies data describing which loans need a separate location key in its calling convention. Select ordinary mutable loans, mutable slices and shared loans of interior storage (UnsafeCell or Word) independently. A target can also require a method of a plain value to bind a static member with an explicit first input for the receiver. Count that input and any key it needs. This does not change constructors, declared static functions or packed values. The default needs no key or explicit receiver. Use the same choices to write calls. For a checked signature count each explicit input once and add one slot per selected input or result key. Shared adds one trailing slot when the contract requires the caller's executor. Compare exactly before publishing a binding, even for a declaration with no callers. Do not call the reader during the check.
 
 An export can have both a shape and a typed description. A reader supplies the descriptions it can prove without searching the importing source for uses of `binds`. Shared selects the description at the use.
 
@@ -21,6 +23,15 @@ An export can have both a shape and a typed description. A reader supplies the d
 * For an ordinary type or value import, require the typed description. A shape alone never makes an ordinary name available.
 
 A copy of a native handle does not own the payload. Keep hidden stored arguments in the escape, finish, suspension and thread checks. Ending a copy runs no release, loan read or cleanup hook on its payload. A call that takes a stored owner out transfers its ordinary cleanup duty to the result.
+
+For each explicit Send or Sync bound of a published native application,
+publish the closed proof used to discharge it. Follow the required
+capability through structural fields and elements. At an author's promise,
+follow only its stated premises, each with its own capability. For example,
+a Sync promise on Mutex<T> requiring Send<T> does not grant Sync to its
+interior cell. A writer can use a conditional promise only for a closed
+type and capability reached by this proof. The mere presence of the type
+or the promise is insufficient.
 
 ## Delivery
 

@@ -34,7 +34,6 @@ import {
     type AmbientMatch,
     type AmbientModule,
     AmbientOmission,
-    AmbientRestriction,
     Ambients,
     SlashBinding,
     type SlashModule,
@@ -676,8 +675,8 @@ export class Links {
     // What the ambient modules of its package offer to a file under this name. Null if none has it.
     ambient(syntax: Syntax, heads: Heads, file: uint32, name: string, typeOnly: boolean): AmbientMatch | null {
         let match: Targets | AmbientOmission | null = null;
-        let typeRoute: AmbientModule | null = null;
-        let valueRoute: AmbientModule | null = null;
+        let typeRoute: uint32 | null = null;
+        let valueRoute: uint32 | null = null;
         const key = syntax.file(file).parsed.unit().key();
         for (let position: uint32 = 0; position < this.ambients.count(); position += 1) {
             const row = this.ambients.among(position, file, key);
@@ -701,17 +700,18 @@ export class Links {
             if (!is<Targets>(found)) {
                 continue;
             }
-            const allowed = this.ambients.allowed(row, file);
+            const allowed = this.ambients.restriction(position, file) === null;
             if (found.type !== null && (typeRoute === null || allowed)) {
-                typeRoute = row;
+                typeRoute = position;
             }
             if (found.value !== null && (valueRoute === null || allowed)) {
-                valueRoute = row;
+                valueRoute = position;
             }
         }
         const route = typeOnly ? (typeRoute ?? valueRoute) : (valueRoute ?? typeRoute);
-        if (route !== null && !this.ambients.allowed(route, file)) {
-            return new AmbientRestriction(route);
+        const restriction = route === null ? null : this.ambients.restriction(route, file);
+        if (restriction !== null) {
+            return restriction;
         }
         return match === null && this.ambients.lacks(key.instance) ? new AmbientFailure() : match;
     }

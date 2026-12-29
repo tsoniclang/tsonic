@@ -10,15 +10,22 @@ import { type List } from "./platform/list.js";
 import { Program } from "./program/rows/program.js";
 import { SettingsSpan } from "./project/input-data.js";
 import { SourceProject } from "./project/project.js";
+import type { NativeSlots } from "./source/facts.js";
 import { Check } from "./public/check.js";
 import { type EntryRow, type ModuleRow } from "./public/program.js";
 import { Wanted } from "./public/wanted.js";
+
+export type { NativeSlots };
 
 export function createProject(application: boolean): SourceProject {
     design();
 }
 
 export function nativeEnding(project: mut<SourceProject>, extension: string): void {
+    design();
+}
+
+export function nativeSlots(project: mut<SourceProject>, slots: NativeSlots | null): void {
     design();
 }
 
@@ -130,7 +137,27 @@ export function useAmbient(
     design();
 }
 
-export function restrictModule(project: mut<SourceProject>, instance: string, module: string): void {
+export function useTarget(project: mut<SourceProject>, instance: string, module: string, target: string): void {
+    design();
+}
+
+export function offerTarget(
+    project: mut<SourceProject>,
+    instance: string,
+    text: string,
+    library: boolean,
+    target: string,
+): void {
+    design();
+}
+
+export function answerUnavailable(
+    project: mut<SourceProject>,
+    instance: string,
+    text: string,
+    library: boolean,
+    reason: string,
+): void {
     design();
 }
 

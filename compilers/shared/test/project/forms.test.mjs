@@ -95,14 +95,20 @@ test("only the file of the target uses a module for this target", () => {
         add(project, "p.t.ts", "p.ts", own);
         add(project, "p.ts", "p.ts", text, true);
         add(project, "g.t.ts", "g.ts", native);
-        api.restrictModule(project, "app", "g.t.ts");
+        api.offerTarget(project, "app", "g.ts", false, "x");
+        api.useTarget(project, "app", "p.t.ts", "x");
+        api.useTarget(project, "app", "p.ts", "x");
+        api.useTarget(project, "app", "p.ts", "y");
     });
     assert.notEqual(accepted.program, null);
     const refused = check(project => {
         add(project, "p.t.ts", "p.ts", "export type A = int32;");
         add(project, "g.t.ts", "g.ts", "export type A = int32;");
         add(project, "p.ts", "p.ts", 'import type { A as B } from "./g.ts"; export type A = B;', true);
-        api.restrictModule(project, "app", "g.t.ts");
+        api.offerTarget(project, "app", "g.ts", false, "x");
+        api.useTarget(project, "app", "p.t.ts", "x");
+        api.useTarget(project, "app", "p.ts", "x");
+        api.useTarget(project, "app", "p.ts", "y");
     });
     assert.deepEqual(refused.codes, ["LINK09"]);
 });

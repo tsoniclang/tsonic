@@ -1,4 +1,4 @@
-import { carrierUnsafeCell, carrierWord } from "@types/rows/carrier";
+import { NativeSlots } from "@source/facts";
 import type { ResultMode } from "@types/rows/origins";
 import { Id } from "@base/identity/id";
 import {
@@ -29,7 +29,6 @@ import {
 import { appendRow, createList, type List, rowAt } from "@platform/list";
 import type { ClassForm, Field } from "@core/storage/layout";
 import type { ProgramPool, Run } from "@core/storage/run";
-import { categoryValue, roleSimdPacked } from "@source/facts";
 import type { Program } from "@program/rows/program";
 import { type Kind, kindAbsence, kindBoolean, kindChar, kindFloat16, kindString } from "@types/domains/domains";
 import type { Types } from "@types/formation/formation";
@@ -56,7 +55,6 @@ export const formBoolean = new Form("boolean");
 export const formString = new Form("string");
 export const formFunction = new Form("function");
 export const formObject = new Form("object");
-// An `Unknown` can be anything, so no test tells it apart.
 
 // A truth value, a text, a character, an index or absence, or an object of the runtime that never changes: a position, a pattern, a match.
 // An entry of a map is one too.
@@ -135,7 +133,7 @@ export class SliceShape implements ImplicitlyCopyable {
     }
 }
 
-// An object of a library, or an `Unknown`. The program only passes it on.
+// An opaque object. Only the provider can read its contents.
 export class HandleShape implements ImplicitlyCopyable {
     constructor() {}
 }
@@ -230,7 +228,7 @@ function nullable(types: Types, union: TypeId): boolean {
     return false;
 }
 
-// Two arms with the same form need a tag, and so does every arm beside an `Unknown`.
+// Two arms with the same form need a tag.
 function ambiguous(types: Types, union: TypeId): boolean {
     const count = types.alternativeCount(union);
     for (let left: uint32 = 1; left < count; left += 1) {
@@ -252,16 +250,10 @@ function bytes(types: Types, element: TypeId): boolean {
 
 // Read loans of an inline cell or word must observe changes through other loans.
 // A slice loan already carries its array and bounds.
+export const locations = new NativeSlots(true, false, true, true);
+
 export function replaceable(types: Types, type: TypeId, mode: ResultMode): boolean {
-    if (mode.value()) {
-        return false;
-    }
-    const shape = types.at(type).shape;
-    if (mode.mutable()) {
-        return !(is<LibraryType>(shape) && shape.family.same(librarySlice));
-    }
-    const carrier = types.carrier(type);
-    return carrier !== null && (carrierUnsafeCell.same(carrier.kind) || carrierWord.same(carrier.kind));
+    return types.nativeKey(type, mode, locations);
 }
 
 function libraryShape(types: Types, type: TypeId, library: Library): Shape {
@@ -335,13 +327,8 @@ function shapeOf(program: Program, type: TypeId): Shape | null {
     if (layout === null) {
         return null;
     }
-    // Packed lanes are immutable between the two copying boundaries.
-    const runtime = layout.form.runtime;
-    if (roleSimdPacked.same(runtime)) {
-        return new HandleShape();
-    }
     const category = layout.form.category;
-    return category === null || category.same(categoryValue)
+    return category === null || locations.explicitReceiver(category, layout.form.runtime)
         ? new ObjectShape(layout.fields, layout.form)
         : new HandleShape();
 }

@@ -71,18 +71,7 @@ test("a fault carries its category, operation and place, and the text of the lan
     const site = { packageInstance: "project", source: "main.ts" };
     const texts = {};
     for (const [name, fail] of Object.entries(fault)) {
-        if (
-            [
-                "uncopied",
-                "Failure",
-                "installFailure",
-                "failureDetail",
-                "claimFailure",
-                "character",
-                "code8",
-                "code16",
-            ].includes(name)
-        ) {
+        if (["uncopied", "Failure", "raiseFailure", "claimFailure", "character", "code8", "code16"].includes(name)) {
             continue;
         }
         assert.throws(
@@ -92,6 +81,10 @@ test("a fault carries its category, operation and place, and the text of the lan
                 assert.deepEqual(
                     { ...error },
                     {
+                        place: "main.ts@4",
+                        code: null,
+                        kind: null,
+                        offered: false,
                         category: error.category,
                         operation: "Operation",
                         packageInstance: "project",

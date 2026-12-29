@@ -4,7 +4,7 @@ import { appendRow, createList, editRow, rowCount, type List } from "../platform
 import { Route } from "../source/catalog.js";
 import type { AnalysisLimits, EvaluationLimits, SourceLimits } from "../source/limits.js";
 import type { ItemForm, NativeBinding } from "../source/items.js";
-import type { Statement } from "../source/facts.js";
+import type { NativeSlots, Statement } from "../source/facts.js";
 import { type DriverInput, type ModuleKey, SourcePaths } from "../source/project.js";
 
 // What the caller wrote. Nothing here has been checked.
@@ -199,7 +199,18 @@ function lastRow<Row>(rows: mut<List<Row>>): mut<Row, rows> {
     return editRow(rows, count - 1);
 }
 
-// Nothing has this path, or nothing supplies this library. Only a library name has a reason.
+// Null denotes a file's required target. Otherwise the key names a path or library address it can serve.
+export class TargetInput implements ImplicitlyCopyable {
+    readonly key: ModuleKey;
+    readonly library: boolean | null;
+    readonly target: string;
+    constructor(key: ModuleKey, library: boolean | null, target: string) {
+        this.key = key;
+        this.library = library;
+        this.target = target;
+    }
+}
+
 export class Refusal {
     readonly owner: string;
     readonly text: string;
@@ -218,6 +229,7 @@ export class Refusal {
 }
 
 export class ProjectInput {
+    slots: NativeSlots | null;
     ending: string | null;
     readonly application: boolean;
     limits: InputLimits;
@@ -226,7 +238,7 @@ export class ProjectInput {
     includes: List<ModuleKey>;
     drivers: List<DriverInput>;
     mappings: List<Route>;
-    restrictions: List<ModuleKey>;
+    targets: List<TargetInput>;
     refusals: List<Refusal>;
     ambients: List<AmbientInput>;
     slashes: List<SlashInput>;
@@ -242,6 +254,7 @@ export class ProjectInput {
     late: string | null;
 
     constructor(application: boolean) {
+        this.slots = null;
         this.ending = null;
         this.application = application;
         this.limits = new InputLimits();
@@ -250,7 +263,7 @@ export class ProjectInput {
         this.includes = createList<ModuleKey>();
         this.drivers = createList<DriverInput>();
         this.mappings = createList<Route>();
-        this.restrictions = createList<ModuleKey>();
+        this.targets = createList<TargetInput>();
         this.refusals = createList<Refusal>();
         this.ambients = createList<AmbientInput>();
         this.slashes = createList<SlashInput>();
@@ -261,6 +274,11 @@ export class ProjectInput {
         this.settled = 0;
         this.begun = false;
         this.late = null;
+    }
+
+    nativeSlots(this: mut<ProjectInput>, slots: NativeSlots | null): void {
+        this.fixed("native slots");
+        this.slots = slots;
     }
 
     nativeEnding(this: mut<ProjectInput>, extension: string): void {
@@ -320,9 +338,9 @@ export class ProjectInput {
     mapping(this: mut<ProjectInput>, route: Route): void {
         appendRow(this.mappings, route);
     }
-    restrict(this: mut<ProjectInput>, key: ModuleKey): void {
-        this.source("restriction");
-        appendRow(this.restrictions, key);
+    target(this: mut<ProjectInput>, row: TargetInput): void {
+        this.source("target");
+        appendRow(this.targets, row);
     }
 
     slash(this: mut<ProjectInput>, row: SlashInput): void {

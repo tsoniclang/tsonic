@@ -164,8 +164,8 @@ const approved = [
     [
         "platform/mojo/src/native/loop.mojo",
         264,
-        "eca85a1f7637e56b45110d0fba4cb6e34974ef19687e622f2bd44d8d21c770ce",
-        "Claude and Ada, 29 December 2026, 341, A-2635, edb988e9 and coordination/signatures/mojo-native.txt.",
+        "54032d282b7a99c2dcfde0d9f3b617be6b73c7a62a9ecfd7bc05a42089a5f068",
+        "Claude and Ada, 29 December 2026, A-2848. Reserve a slot on the trailing caller executor.",
     ],
     [
         "platform/mojo/src/native/pointers.mojo",
@@ -181,9 +181,9 @@ const approved = [
     ],
     [
         "platform/mojo/src/native/threads.mojo",
-        294,
-        "28c25d7ceed35196202645863c49bac384c6e7663dd77513c799cf77d9d20150",
-        "Claude and Ada, 29 December 2026, A-2801. Platform gates and the identity used to enroll waiters.",
+        293,
+        "57d576e2b78451e46d3c1c3e7eb75377fd2cd6e3a21f1fdf7a5bc1219fb66369",
+        "Claude and Ada, 29 December 2026, A-2848 and A-2850. Stable join rights and a synchronous scope callback.",
     ],
     [
         "platform/mojo/src/native/word_ops.mojo",
@@ -303,6 +303,48 @@ const remaining = [
 
 // LLD 16. Each row names a path, core team decision, measurements and shared tests.
 checkTargetFiles(root, [
+    {
+        path: "common/src/collections/buckets.js.ts",
+        decision: "Claude and Ada, 29 December 2026, A-2851. Map keys to stable row numbers in the engine.",
+        measurements:
+            "The engine holds only keys and indices. Common owns values and insertion order. Common LLD, Collections.",
+        tests: "test/contracts/classes/map/use.ts and test/contracts/classes/set/use.ts",
+    },
+    ...["csharp", "mojo", "rust"].map(target => ({
+        path: `common/src/collections/seed.${target}.ts`,
+        decision: "Claude and Ada, 29 December 2026, A-2851. Select the process seed and common block reader.",
+        measurements:
+            "One seed per process, fixed seed in evaluation. Mix four UTF-8 bytes or two UTF-16 units per step.",
+        tests: "test/contracts/classes/map/use.ts and test/contracts/classes/set/use.ts",
+    })),
+    {
+        path: "common/src/patterns/search.js.ts",
+        decision: "Claude and Ada, 29 December 2026, A-2851. Use the Unicode engine after common grammar validation.",
+        measurements:
+            "Two offsets per capture including the full match. Validate each participating boundary in the adapter.",
+        tests: "test/contracts/common/patterns.ts and test/contracts/library-classes/pattern/use.ts",
+    },
+    ...["csharp", "js", "mojo", "rust"].map(target => ({
+        path: `common/src/text/units.${target}.ts`,
+        decision:
+            "Claude and Ada, 29 December 2026, A-2851. Select the native text units and retain common conversion.",
+        measurements:
+            "Read at a native offset without rescanning the prefix. C# and JS use UTF-16 units, Mojo and Rust use bytes.",
+        tests: "test/contracts/common/scalars.ts and test/contracts/library-classes/text/use.ts",
+    })),
+    {
+        path: "common/src/threads/notice.js.ts",
+        decision: "Claude and Ada, 29 December 2026, A-2851. Use the local Wake for same-thread notifications.",
+        measurements: "A blocking wait prevents Node from delivering a notification. No cross-thread ticket is needed.",
+        tests: "test/contracts/threads/channel-async.ts and test/contracts/threads/reached-pooled.ts",
+    },
+    ...["js", "mojo"].map(target => ({
+        path: `packages/gpu/src/scalar.${target}.ts`,
+        decision: "Claude and Ada, 29 December 2026, A-2851. Bind the scalar operations of gpu:math.",
+        measurements:
+            "JavaScript rounds single results at its number boundary. Mojo calls device math directly. See packages/gpu/docs/kernel.md.",
+        tests: "packages/gpu/test/kernel/numbers.ts",
+    })),
     {
         path: "common/src/executor/drive.js.ts",
         decision: "Claude and Ada, 29 December 2026, host turns",

@@ -191,7 +191,7 @@ function takes(input: DocInput, wanted: Expected): boolean {
 }
 
 // The module of a documented path /package/sub/module/Trait inside the linked native package.
-function callbackOf(
+export function callbackOf(
     row: DocFunction,
     input: DocInput,
     home: string,
@@ -209,6 +209,10 @@ function callbackOf(
         const names = path.split("/");
         if (names.len() < 3 || names[names.len() - 1] !== parameter.bound) {
             continue;
+        }
+        const local = names.slice(1, names.len() - 1).join(".");
+        if (home === local || home.endsWith(`.${local}`)) {
+            return new CallbackLink(position, home, parameter.bound);
         }
         const root = home.split(".").slice(0, 2).join(".");
         const inside = names.slice(2, names.len() - 1).join(".");

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { built } from "../support/packages.mjs";
 import { compile } from "../support/project.mjs";
 
 const cases = [
@@ -21,12 +22,15 @@ const cases = [
 ];
 for (const [form, declaration] of cases) {
     test("a named import rejects " + form + " and gives the adapter remedy", () => {
-        const { stderr } = compile(
+        const { stderr } = built(
             {
-                "main.ts": 'import { choose } from "./helper.js"; export function main(): void {}',
-                "helper.js": 'throw new Error("do not run this file"); export function choose() {}',
-                "helper.d.ts": declaration,
+                helper: {
+                    types: declaration,
+                    code: 'throw new Error("do not run this file"); export function choose() {}',
+                },
             },
+            'import { choose } from "helper"; export function main(): void {}',
+            undefined,
             { reject: /choose.*small \.js file with simple types/ },
         );
         assert.match(stderr, new RegExp(form));
@@ -34,3 +38,16 @@ for (const [form, declaration] of cases) {
         assert.doesNotMatch(stderr, /do not run this file/);
     });
 }
+
+test("a native shape cannot supply the type of an ordinary call", () => {
+    const { stderr } = compile(
+        {
+            "main.ts": 'import { choose } from "./helper.js"; export function main(): void { choose(); }',
+            "helper.js": 'throw new Error("do not run this file"); export function choose() {}',
+            "helper.d.ts": cases[0][1],
+        },
+        { reject: /main\.ts/ },
+    );
+    assert.match(stderr, /choose/);
+    assert.doesNotMatch(stderr, /do not run this file/);
+});

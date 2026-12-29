@@ -437,6 +437,7 @@ export function admitDescriptions(
     reports: mut<Reports>,
 ): Items {
     let items = new Items();
+    items.slots = input.slots;
     const count = rowCount(input.descriptions);
     let batch = new Batch(catalog.count(), input.descriptions);
     if (!problems.admitRows(rowCount(input.statements), reports)) {

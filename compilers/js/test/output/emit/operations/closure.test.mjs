@@ -1,3 +1,4 @@
+import { installed, exercise } from "../../../support/project.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { run } from "../../../support/source.mjs";
@@ -93,7 +94,7 @@ test("every round of a loop has its own variable", async () => {
         type Read = () => int32;
         export function rows(): Read[] {
             let all: Read[] = [];
-            for (let n: int32 = 0; n < 3; n += 1) all.add(move((): int32 => n + 1));
+            for (let n: int32 = 0; n < 3; n += 1) all.push(move((): int32 => n + 1));
             return move(all);
         }`);
     assert.deepEqual(
@@ -110,7 +111,7 @@ test("a copy of an object that changes is another object, a moved one is the sam
             constructor() { this.red = 1; this.blue = 2; }
         }
         export function copied(it: owned<Pixel>): int32 {
-            const kept = copy(it);
+            const kept = it.clone();
             const read = move((): int32 => kept.red + 1);
             it.red = 50;
             return read() + it.red;
@@ -323,21 +324,29 @@ test("a closure returns a loan with a key", async () => {
     assert.deepEqual(given, [1, 9]);
 });
 
-test("an async closure keeps its own copy of a capture while waiting", async () => {
-    const { api } = await run(`
-        type Count = Shared<Atomic<int32>>;
-        export function create(n: int32): Count { return new Shared<Atomic<int32>>(new Atomic<int32>(n)); }
+test("an async closure keeps its own copy of a capture while waiting", () => {
+    const output = installed(
+        `
+        import { Arc } from "common:arc";
+        import { Atomic } from "common:atomic";
+        type Count = Arc<Atomic<int32>>;
+        export function create(n: int32): Count { return new Arc<Atomic<int32>>(new Atomic<int32>(n)); }
         export function read(row: Count): int32 { return row.value.load(); }
         export function end(row: owned<Count>): void {}
         export function begin(row: Count, given: owned<Task<int32>>): Task<int32> {
             const work = async (other: owned<Task<int32>>): Task<int32> => {
-                const own = copy(row);
+                const own = row.clone();
                 const got = await move(other);
                 own.value.store(own.value.load() + got);
                 return own.value.load();
             };
             return work(move(given));
-        }`);
+        }`,
+        ["create", "read", "end", "begin"],
+    );
+    exercise(
+        output,
+        `
     const counts = api.create(5);
     const delivery = Promise.withResolvers();
     const running = api.begin(counts, delivery.promise);
@@ -346,4 +355,6 @@ test("an async closure keeps its own copy of a capture while waiting", async () 
     assert.equal(await running, 12);
     assert.equal(api.read(counts), 12);
     api.end(counts);
+    `,
+    );
 });

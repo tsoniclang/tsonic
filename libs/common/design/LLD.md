@@ -157,7 +157,7 @@ Check the table with empty branches, reversed assertions, named and numbered ref
 
 Use the same ets search for a translated literal and a translated checked dynamic pattern. A platform may select its own matcher only for the full contract, including scalar dot, captures outside a match, variable lookbehind and references to nonparticipating groups. A UTF-16 code unit matcher cannot supply scalar dot directly.
 
-In patterns/unicode.ts use the shared compiler's Unicode 17 data from scripts/unicode.mjs. Generate the data module with common/scripts/unicode.mjs. Keep sorted inclusive property ranges under the reader's aliases and each simple folding equivalence class once. Decode the data once per reached table and lend it unchanged to each search. Patterns/sets.ts tests class predicates, ranges, word and line boundaries. For a complemented Unicode property in u mode, complement before taking the closure under folding. Complement an enclosing negative class last. Fold the input before a word test. Pattern space includes U+FEFF and excludes U+0085.
+In patterns/unicode.ts use the shared compiler's Unicode 17 data from scripts/unicode.mjs. Generate the data module with common/scripts/unicode.mjs. Keep sorted inclusive property ranges under the reader's aliases and each simple folding equivalence class once. Emit scalar ranges, folding classes, lookup offsets and capture name ranges as constant lists of uint32. Emit aliases as a list of strings. Each search reads the same constants directly. Neither constant evaluation nor startup decodes them. Patterns/sets.ts tests class predicates, ranges, word and line boundaries. For a complemented Unicode property in u mode, complement before taking the closure under folding. Complement an enclosing negative class last. Fold the input before a word test. Pattern space includes U+FEFF and excludes U+0085.
 
 In patterns/machine.ts use one cursor in the original text. In patterns/work.ts link pending actions by index. A retry saves the pending link, cursor and capture log length. Restore all three on failure. The chosen alternative runs before later ones in both directions. Bound the native stack independently of input and repetition counts. Store each capture as an optional pair of native positions. An absent reference succeeds empty. Compare participating references scalar by scalar in the current direction. On assertion success return to the entry position and discard inner alternatives. Keep captures of a successful positive assertion. Restore changes on the failure path of a negative assertion.
 
@@ -167,7 +167,7 @@ In patterns/search.ts search from a checked position without slicing away prior 
 
 ### Letter case and text search
 
-In private text/letters.ts apply Unicode 17 full default casing to the original scalar stream. Generate the changed characters, Cased and Case_Ignorable ranges from the compiler's scripts/unicode.mjs using common/scripts/unicode.mjs. Keep letter data separate from pattern data. Text/tables.ts reads the shared four-digit base-36 format and tests inclusive range rows for both. Do not use locale or normalization. For capital sigma on lowercasing, skip case-ignorable characters on both sides. Write final sigma only after a cased character with no following cased character. One input scalar may yield several output scalars. Select a complete native operation where available.
+In private text/letters.ts apply Unicode 17 full default casing to the original scalar stream. Generate the changed characters, Cased and Case_Ignorable ranges from the compiler's scripts/unicode.mjs using common/scripts/unicode.mjs. Keep letter data separate from pattern data. Emit constant lists of uint32 for the mapping rows, the offsets of those variable-width rows and both sets of context ranges. Text/tables.ts tests inclusive range rows for text and patterns. Do not use locale or normalization. For capital sigma on lowercasing, skip case-ignorable characters on both sides. Write final sigma only after a cased character with no following cased character. One input scalar may yield several output scalars. Select a complete native operation where available.
 
 In private text/search.ts keep source boundaries as Position. Check a supplied starting position even for an empty needle. After matches the prefix at a position. StartsWith and endsWith compare a prefix and suffix by scalar. For substring search prepare only the needle as scalars and lengths of proper prefix suffixes. Follow those lengths on mismatch. A hit records both native boundaries. The next overlapping candidate is needed for findLast. Empty text matches immediately and last at end. Split and replaceAll consume a nonempty separator from left to right without overlap. Keep empty pieces at both ends and between neighbors. Insert the replacement literally. An empty separator raises the language error. No search here calls a built-in substring search.
 
@@ -831,6 +831,12 @@ executor entry points are as follows.
   must post this work and wake the owner. No callback under a resource
   lock. shutdown() ends admission and retires the set after posts
   and tasks quiesce. No second scheduler, task table or native poll.
+
+Reserve an executor slot on the caller's executor, on whichever
+thread owns it. The input contract has `thread: "any"` and
+`executor: "caller"`. The caller supplies the live owner. A thread
+without that executor cannot access its slots. Neither the owner
+nor the slot contents gain a transfer capability.
 
 Use `slot<Broker>(executor, create)` per owner. Keep ticket id, endpoint, number,
 direction, generation and owned resume together. Refresh a direction's

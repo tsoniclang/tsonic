@@ -9,6 +9,7 @@ import { Id } from "../../base/identity/id.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { type ModuleId } from "../../source/project.js";
+import { TargetSet } from "../../source/catalog.js";
 import type { Span } from "../../source/span.js";
 
 export class Address implements ImplicitlyCopyable {
@@ -35,6 +36,13 @@ export class ModulePaths {
     }
 
     address(this: mut<ModulePaths>, address: Address): AddressId {
+        design();
+    }
+
+    offer(this: mut<ModulePaths>, id: AddressId, name: string): boolean {
+        design();
+    }
+    targets(id: AddressId): borrow<TargetSet, this> {
         design();
     }
 

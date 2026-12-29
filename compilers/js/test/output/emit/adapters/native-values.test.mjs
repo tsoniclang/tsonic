@@ -61,14 +61,14 @@ test("bytes are a Uint8Array that nobody copies", () => {
         `
         import { read, store, view, parts, maybe, join, page, fill, count } from "./foreign.js";
         import type { Page } from "./foreign.js";
-        export function length(): int32 { const bytes = read(); return int32(bytes.count) * 1000 + int32(bytes[0]); }
-        export function stored(): void { let bytes: uint8[] = [1, 2]; bytes.add(3); view(bytes); view(bytes.slice(1, 3)); store(move(bytes)); }
-        export function listed(): int32 { let sum = 0; for (const part of parts([[1], [2, 3]])) sum += int32(part.count); return sum; }
+        export function length(): int32 { const bytes = read(); return int32(bytes.len()) * 1000 + int32(bytes[0]); }
+        export function stored(): void { let bytes: uint8[] = [1, 2]; bytes.push(3); view(bytes); view(bytes.slice(1, 3)); store(move(bytes)); }
+        export function listed(): int32 { let sum = 0; for (const part of parts([[1], [2, 3]])) sum += int32(part.len()); return sum; }
         export function absent(): boolean { return maybe(false) === null && maybe(true) !== null; }
-        export function joined(): int32 { const all: uint8[][] = [[1, 2], [3], [4]]; return int32(join(all.slice(1, 3)).count); }
+        export function joined(): int32 { const all: uint8[][] = [[1, 2], [3], [4]]; return int32(join(all.slice(1, 3)).len()); }
         export function filled(): int32 {
             let bytes: uint8[] = [1, 2, 3, 4];
-            bytes.add(5);
+            bytes.push(5);
             fill(bytes.slice(1, 5));
             let numbers: int32[] = [1, 2, 3];
             { let part: mut<Slice<int32>> = numbers.slice(1, 3); count(part); }
@@ -77,7 +77,7 @@ test("bytes are a Uint8Array that nobody copies", () => {
             for (const number of numbers) sum = sum * 10 + number;
             return sum;
         }
-        export function paged(): int32 { const next = page({ path: "a", content: [7, 8] }); return int32(next.content.count); }
+        export function paged(): int32 { const next = page({ path: "a", content: [7, 8] }); return int32(next.content.len()); }
     `,
         ["length", "stored", "listed", "absent", "joined", "filled", "paged"],
         [
@@ -116,7 +116,7 @@ test("bytes are a Uint8Array that nobody copies", () => {
     exercise(
         output,
         `
-        import { seen, source } from "./foreign.mjs";
+        import { seen, source } from "./provided.js";
         assert.equal(api.length(), 3097);
         api.stored();
         assert.deepEqual(seen.slice(0, 2), [[true, 1, 2, 3], [true, 2, 3]]);
@@ -134,13 +134,13 @@ test("an async sequence is an async iterable, and leaving the loop ends it", () 
     const output = foreign(
         `
         import { opened, pieces, stream, failing, total } from "./foreign.js";
-        export async function all(): Task<int32> { let sum = 0; for await (const piece of pieces()) sum += int32(piece.count); return sum; }
-        export async function first(): Task<int32> { for await (const piece of stream()) return int32(piece.count); return 0; }
+        export async function all(): Task<int32> { let sum = 0; for await (const piece of pieces()) sum += int32(piece.len()); return sum; }
+        export async function first(): Task<int32> { for await (const piece of stream()) return int32(piece.len()); return 0; }
         export async function broken(): Task<int32> { let count = 0; for await (const piece of failing()) count += 1; return count; }
         async function* own(): AsyncSequence<uint8[]> { yield [1, 2]; yield [3]; }
         export async function given(): Task<int32> { return await total(own()); }
         export function unused(): void { const none = pieces(); }
-        export async function later(): Task<int32> { let sum = 0; for await (const piece of await opened()) sum += int32(piece.count); return sum; }
+        export async function later(): Task<int32> { let sum = 0; for await (const piece of await opened()) sum += int32(piece.len()); return sum; }
     `,
         ["all", "first", "broken", "given", "unused", "later"],
         [
@@ -172,7 +172,7 @@ test("an async sequence is an async iterable, and leaving the loop ends it", () 
     );
     exercise(
         output,
-        `import { seen } from "./foreign.mjs"; ${outcome}
+        `import { seen } from "./provided.js"; ${outcome}
         assert.equal(await outcome(api.all()), 3);
         assert.deepEqual(seen.splice(0), ["ended"]);
         assert.equal(await outcome(api.first()), 3);
@@ -215,7 +215,7 @@ test("unread converted bytes wait for the provider return and never open its ite
     exercise(
         output,
         `
-        import { log } from "./foreign.mjs";
+        import { log } from "./provided.js";
         await assert.rejects(api.run(), /close/);
         assert.deepEqual(log, [1]);
     `,
@@ -253,7 +253,7 @@ test("release of an unread async iterable awaits only a return method that exist
     exercise(
         output,
         `
-        import { log } from "./foreign.mjs";
+        import { log } from "./provided.js";
         assert.equal(await api.run(0, false), 6);
         assert.equal(await api.run(0, true), 0);
         assert.equal(await api.run(1, true), 0);
@@ -280,7 +280,7 @@ test("a task releases its stop handle after the last piece of the answer", () =>
             constructor(head: Head, open: owned<Open>) { this.head = head; this.open = move(open); }
             async size(this: owned<Response>): Task<int32> {
                 let sum = 0;
-                for await (const piece of pieces(this.head)) sum += int32(piece.count);
+                for await (const piece of pieces(this.head)) sum += int32(piece.len());
                 return sum;
             }
         }
@@ -312,21 +312,22 @@ test("a task releases its stop handle after the last piece of the answer", () =>
         }
         export const pieces = head => head;
     `,
-            header: `attr(native({ category: "handle", identity: true }), {
+            header: `import { Stop as NativeStop, get as nativeGet, pieces as nativePieces } from "./provided.js";
+        attr(native({ binds: NativeStop, category: "handle", identity: true }), {
             constructor: ${marker(quiet)}, now: ${marker({ ...quiet, receiver: lent })}
         });
         export declare class Stop implements Copy { constructor(); now(): void; }
         attr(native({ category: "handle", identity: true }));
         export declare class Head implements Copy {}
-        attr(${marker({ ...quiet, ...fails })}, { delay: ${marker(lent)}, stop: ${marker(lent)} });
+        attr(${marker({ ...quiet, ...fails }, "nativeGet")}, { delay: ${marker(lent)}, stop: ${marker(lent)} });
         export declare function get(delay: int32, stop: Stop): Task<Head>;
-        attr(${marker({ ...quiet, ...fails })}, { head: ${marker(lent)} });
+        attr(${marker({ ...quiet, ...fails }, "nativePieces")}, { head: ${marker(lent)} });
         export declare function pieces(head: Head): AsyncSequence<uint8[]>;`,
         },
     );
     exercise(
         output,
-        `import { seen } from "./foreign.mjs"; ${outcome}
+        `import { seen } from "./provided.js"; ${outcome}
         const later = time => new Promise(done => setTimeout(done, time));
         assert.equal(await outcome(api.read(1)), 6);
         assert.deepEqual(seen.splice(0), ["piece", "piece", "piece", "stopped"]);
@@ -362,7 +363,7 @@ test("a function without such a type is used directly, and one that owns somethi
     exercise(
         output,
         `
-        import { sum, kept } from "./foreign.mjs";
+        import { sum, kept } from "./provided.js";
         assert.equal(api.sum(), 2);
         api.hold();
         assert.deepEqual([...kept()], [1, 2]);
@@ -402,7 +403,7 @@ test("a closure that a native file keeps is released with everything that its no
     exercise(
         output,
         `
-        import { sum, kept } from "./foreign.mjs";
+        import { sum, kept } from "./provided.js";
         api.hold(100000);
         assert.deepEqual([kept(), sum], [2, 0]);
         kept.release();
@@ -417,7 +418,7 @@ test("a native file cannot get a task that somebody else owns", () => {
         export async function run(): Task<int32> { const task = one(); watch(task); return await move(task); }`,
         ["run"],
         [{ declaration: "watch(task: Task<int32>): void", parameters: { task: lent } }],
-        { native: "export const watch = () => {};", reject: /JS_PROVIDER watch gets a task that it does not own/ },
+        { native: "export const watch = task => {};", reject: /JS_PROVIDER watch gets a task that it does not own/ },
     );
 });
 
@@ -447,10 +448,11 @@ test("the methods of a class get bytes in the same way, also for a part from the
         ["written", "read"],
         [],
         {
-            header: `attr(${marker(handle)}, { constructor: ${marker(quiet)},
+            header: `import { Encoder as NativeEncoder, Decoder as NativeDecoder } from "./provided.js";
+            attr(${marker(handle, "NativeEncoder")}, { constructor: ${marker(quiet)},
                 encodeInto: [${marker(rules)}, { bytes: native({ escapes: "no", writes: ["contents", "none"] }) }] });
             export declare class Encoder implements Copy { constructor(); encodeInto(text: string, bytes: mut<Slice<uint8>>): void; }
-            attr(${marker(handle)}, { constructor: ${marker(quiet)}, decode: [${marker(rules)}, { bytes: ${marker(lent)} }] });
+            attr(${marker(handle, "NativeDecoder")}, { constructor: ${marker(quiet)}, decode: [${marker(rules)}, { bytes: ${marker(lent)} }] });
             export declare class Decoder implements Copy { constructor(); decode(bytes: Slice<uint8>, more: boolean): string; }`,
             native: `
             export class Encoder { #own = new TextEncoder(); encodeInto(text, bytes) { this.#own.encodeInto(text, bytes); } }
@@ -595,7 +597,7 @@ test("a native sequence supplies byte lists that a slice passes back to a native
         import { rows, sum } from "./foreign.js";
         export function run(): int32 {
             let values: uint8[][] = [[99]];
-            for (const row of rows()) values.add(move(row));
+            for (const row of rows()) values.push(move(row));
             return sum(values.slice(1, 3));
         }
     `,
@@ -728,7 +730,7 @@ test("a native file passes a union of two object types back for the program to i
             const bytes: uint8[] = [1, 2, 3];
             const first = relay(move(bytes));
             const second = relay(new Packet());
-            const length = is<Packet>(first) ? 0 : int32(first.count);
+            const length = is<Packet>(first) ? 0 : int32(first.len());
             return length * 10 + (is<Packet>(second) ? second.label : 0);
         }
     `,
@@ -754,7 +756,7 @@ test("a native result keeps the bounds of a borrowed slice of converted elements
         export function run(): int32 {
             const data: uint8[][] = [[1], [2], [3], [4]];
             const part = middle(data);
-            return int32(part.count) * 100 + int32(part[0][0]) * 10 + int32(part[1][0]);
+            return int32(part.len()) * 100 + int32(part[0][0]) * 10 + int32(part[1][0]);
         }
     `,
         ["run"],

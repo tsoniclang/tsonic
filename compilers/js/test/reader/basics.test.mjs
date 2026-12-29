@@ -35,7 +35,7 @@ test("a selected file copies the visible typed array and returns a growable list
             export function go(): int16 {
                 const values: int16[] = [1, 2, 3, 4];
                 let result = increment(values.slice(1, 3));
-                result.add(5);
+                result.push(5);
                 return result[0] + result[1] + result[2] + values[1];
             }`,
             "host.js": `export function increment(values) {
@@ -86,7 +86,7 @@ test("nullable array inputs have sized arms and preserve absence at a setter and
             const data: uint8[] = [3, 7];
             sample.bytes(data);
             const got = sample.bytes();
-            if (got === null || got.count !== 2 || got[1] !== 7) return false;
+            if (got === null || got.len() !== 2 || got[1] !== 7) return false;
             sample.bytes(null);
             const words: string[] = ["a", "b"];
             return sample.bytes() === null && count(null) === -1 && count(words) === 2;

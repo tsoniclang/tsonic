@@ -20,27 +20,20 @@ function project(source, replace) {
 }
 
 const pure = "export function main(): void {}";
-test("an unused failure provider contributes no factory to the output", () => {
+test("an unused driver contributes no host failure call to the output", () => {
     const cwd = project(pure);
     run(cwd, [command, "build"]);
     const out = join(cwd, "out/js");
     for (const file of readdirSync(out).filter(file => file.endsWith(".mjs"))) {
-        assert.doesNotMatch(readFileSync(join(out, file), "utf8"), /installFailure|makeReport/);
+        assert.doesNotMatch(readFileSync(join(out, file), "utf8"), /raiseFailure|claimFailure/);
     }
 });
 
-test("the wrapper needs the installed version and the checked factory", () => {
-    for (const replace of [
-        metadata => {
-            metadata.dependencies["@tsonic/common"] = "0.0.0";
-        },
-        metadata => {
-            metadata.tsonic.runtime.failure.factory = "missing";
-        },
-    ]) {
-        const cwd = project(pure, replace);
-        assert.match(run(cwd, [command, "build"], { status: 1 }).stderr, /FILE05/);
-    }
+test("the wrapper must declare its own common dependency for private imports", () => {
+    const cwd = project(pure, metadata => {
+        metadata.dependencies = {};
+    });
+    assert.match(run(cwd, [command, "build"], { status: 1 }).stderr, /FILE05/);
 });
 
 test("a Node failure keeps its checked kind and code through a second read and rethrow", () => {
@@ -71,11 +64,12 @@ export function main(): void {
     writeFileSync(
         join(cwd, "src/native.ts"),
         `import { attr, native } from "lang:attributes";
-attr(native({ fails: true, thread: "program", reenters: false, requires: "nothing" }));
+import { fail as failNative } from "./provider.js";
+attr(native({ binds: failNative, fails: true, thread: "program", reenters: false, requires: "nothing" }));
 export declare function fail(): void;`,
     );
     writeFileSync(
-        join(cwd, "src/native.mjs"),
+        join(cwd, "src/provider.js"),
         `import { readFileSync } from "node:fs";
 export function fail() { readFileSync(new URL("missing", import.meta.url)); }`,
     );
@@ -83,7 +77,7 @@ export function fail() { readFileSync(new URL("missing", import.meta.url)); }`,
     run(cwd, ["out/js/start.mjs"]);
 });
 
-test("claim alone selects a report for each index failure", () => {
+test("each index failure has its own claim", () => {
     const cwd = project(`import { claim } from "common:host-failure";
 function at(index: uint32): int32 {
     const values: int32[] = [42];
@@ -104,6 +98,7 @@ export function main(): void {
 
 test("a reached foreign symbol has no JavaScript ABI", () => {
     const cwd = project(`import { value } from "./native";
+import { unsafe } from "lang:unsafe";
 export function main(): void { unsafe(() => value()); }`);
     writeFileSync(
         join(cwd, "src/native.ts"),
@@ -117,10 +112,9 @@ export declare function value(): void;`,
     assert.match(run(cwd, [command, "build"], { status: 1 }).stderr, /JS_PROVIDER.*foreign archive/s);
 });
 
-test("native conversion captures code before text, uses the selected tags and preserves the first place", async () => {
+test("native conversion captures code before text and preserves the first place and claim", async () => {
     const { errorFrom } = await import("../../dist/runtime/library.mjs");
-    const { installFailure, failureDetail, claimFailure } = await import("../../dist/runtime/fault.mjs");
-    installFailure((text, place, detail) => ({ text, place, offered: false, detail }), { NotFound: 42, Other: 3 });
+    const { claimFailure } = await import("../../dist/runtime/fault.mjs");
     const native = new Error();
     let code = "ENOENT";
     Object.defineProperties(native, {
@@ -139,18 +133,13 @@ test("native conversion captures code before text, uses the selected tags and pr
     const failure = errorFrom(native, "main.ts:2:5");
     assert.equal(failure.message, "missing\ufffd");
     assert.equal(errorFrom(failure, "other.ts:7:1"), failure);
-    assert.equal(failure.report.place, "main.ts:2:5");
-    const report = failure.report;
-    const owner = { failure };
-    assert.equal(claimFailure(owner, "failure"), true);
+    assert.equal(failure.place, "main.ts:2:5");
+    assert.equal(failure.code, "ENOENT");
+    assert.equal(failure.cause, native);
+    assert.equal(claimFailure({ failure }, "failure"), true);
     assert.equal(claimFailure([await Promise.resolve(errorFrom(failure))], 0), false);
-    assert.equal(failure.report, report);
-    assert.equal(report.offered, true);
-    assert.equal(report.place, "main.ts:2:5");
-    const first = failureDetail(failure);
-    assert.equal(first.kind.tag, 42);
-    first.kind.tag = 3;
-    assert.deepEqual(failureDetail(failure), { kind: { tag: 42, value: {} }, nativeCode: "ENOENT" });
+    assert.equal(failure.offered, true);
+    assert.equal(failure.code, "ENOENT");
     const denied = new Proxy(
         {},
         {
@@ -159,7 +148,7 @@ test("native conversion captures code before text, uses the selected tags and pr
             },
         },
     );
-    assert.equal(failureDetail(errorFrom(denied)), null);
+    assert.equal(errorFrom(denied).code, null);
 });
 
 const { suspension } = await import(
@@ -185,30 +174,34 @@ for (const { name, source, code, trace } of suspension) {
     });
 }
 
-const operations = [
-    ["thread.spawn", "const thread = spawn<int32>(() => 42); move(thread).join();"],
-    ["task.spawn", "const answer = pooled<int32>(() => 42);"],
+const threads = 'import { Thread, scope, spawn, pooled } from "common:threads";\n';
+
+for (const [name, provider, body] of [
+    ["thread launch and join", "join", "const thread = spawn<int32>(() => 42); move(thread).join();"],
+    ["pooled job", "submit", "const answer = pooled<int32>(() => 42);"],
     [
-        "thread.join",
+        "join alone",
+        "join",
         "let list: Thread<int32>[] = []; const thread = list.pop(); if (thread !== null) move(thread).join();",
     ],
-];
-const threads = 'import { Thread, spawn, pooled } from "common:threads";\n';
-
-for (const [runtime, body] of operations) {
-    test("selection refuses " + runtime + " at its reached use", () => {
+    ["scoped launch", "scope", "scope(group => { group.spawn(() => {}); });"],
+    ["scope", "scope", "scope(group => {});"],
+]) {
+    test("a reached " + name + " requires a JavaScript provider at its use", () => {
         const cwd = project(threads + "export function main(): void { " + body + " }");
         const { stderr } = run(cwd, [command, "build"], { status: 1 });
-        assert.match(stderr, /^src\/main\.ts:2:\d+ JS_PROVIDER /);
-        assert.ok(stderr.includes("No JavaScript runtime operation for " + runtime), stderr);
+        const file = provider === "scope" ? "src/main.ts" : "node_modules/@tsonic/common/src/threads/jobs.ts";
+        assert.ok(stderr.startsWith(file + ":"), stderr);
+        assert.ok(stderr.includes(" JS_PROVIDER " + provider + " has no JavaScript provider"), stderr);
     });
 }
 
-test("unreached thread operations do not demand a JavaScript provider", () => {
+test("unreached job and scope operations do not demand a JavaScript provider", () => {
     const cwd = project(
         threads +
             `
         function unused(): Task<int32> {
+            scope(group => { group.spawn(() => {}); });
             const thread = spawn<int32>(() => 42);
             const result = move(thread).join();
             return pooled<int32>(() => result);
@@ -219,59 +212,17 @@ test("unreached thread operations do not demand a JavaScript provider", () => {
     run(cwd, ["out/js/start.mjs"]);
 });
 
-const bounded =
-    'import { scope, condition, Condition } from "common:threads";\nimport { Mutex } from "lang:threads";\n';
-const existing = "let items: Condition<int32>[] = []; const c = items.pop(); if (c === null) return; ";
-
-for (const [name, body] of [
-    ["scoped launch", "scope(group => { group.spawn(() => {}); });"],
-    ["scope", "scope(group => {});"],
-    ["condition", "const m = new Mutex<int32>(0); const c = condition(m);"],
-    ["guarded wait", existing + "const m = new Mutex<int32>(0); using g = m.lock(); c.wait(g);"],
-    ["signal", existing + "c.signal();"],
-    ["signalAll", existing + "c.signalAll();"],
-]) {
-    test("a reached " + name + " requires a provider at the demand site", () => {
-        const cwd = project(bounded + "export function main(): void { " + body + " }");
-        const { stderr } = run(cwd, [command, "build"], { status: 1 });
-        assert.match(stderr, /^src\/main\.ts:3:\d+ JS_PROVIDER .*has no JavaScript provider/);
-    });
-}
-
-test("unreached scope, wait and signal operations need no JavaScript provider", () => {
-    const cwd = project(
-        bounded +
-            `
-function unused(): void {
-    scope(group => { group.spawn(() => {}); });
-    const mutex = new Mutex<int32>(0);
-    const changed = condition(mutex);
-    using guard = mutex.lock();
-    changed.signal();
-    changed.signalAll();
-    changed.wait(guard);
-}
-export function main(): void {}`,
-    );
-    run(cwd, [command, "build"]);
-    run(cwd, ["out/js/start.mjs"]);
-});
-
-const orders = ["Acquire", "Release", "AcqRel", "SeqCst"];
-for (const order of orders) {
-    test("a reached " + order + " fence requires a JavaScript provider", () => {
-        const cwd = project(`import { fence, ${order} } from "common:threads";
-export function main(): void { fence(${order}); }`);
-        const { stderr } = run(cwd, [command, "build"], { status: 1 });
-        assert.match(stderr, /JS_PROVIDER .*Fence has no JavaScript provider/);
-    });
-}
-
-test("importing memory orders and leaving a fence unused needs no provider", () => {
-    const cwd = project(`import { fence, Relaxed, Acquire, Release, AcqRel, SeqCst } from "common:threads";
-function unused(): void { fence(Release); }
+test("the platform supplies condition notifications and all four supported fences", () => {
+    const cwd = project(`import { Condvar } from "common:mutex";
+import { fence, Acquire, Release, AcqRel, SeqCst } from "common:atomic";
 export function main(): void {
-    if (Relaxed !== 0 || Acquire !== 1 || Release !== 2 || AcqRel !== 3 || SeqCst !== 4) throw new Error("Bad order");
+    const changed = new Condvar();
+    changed.notifyOne();
+    changed.notifyAll();
+    fence(Acquire);
+    fence(Release);
+    fence(AcqRel);
+    fence(SeqCst);
 }`);
     run(cwd, [command, "build"]);
     run(cwd, ["out/js/start.mjs"]);

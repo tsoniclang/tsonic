@@ -128,10 +128,6 @@ export function bytesOfNumbers(list) {
     return makeBytes(Uint8Array.from(list));
 }
 
-export function liveCount(sequence) {
-    return sequence.count;
-}
-
 export function reserveAdditional(list, additional) {
     const size = list.count + additional;
     if (size > 0xffffffff) {

@@ -42,9 +42,6 @@ function fault(category, text, operation, site, start, end) {
 export function divisor(operation, site, start, end) {
     fault("ZeroDivisor", "Division by zero", operation, site, start, end);
 }
-export function overflow(operation, site, start, end) {
-    fault("Overflow", "The result does not fit the type", operation, site, start, end);
-}
 export function shift(operation, site, start, end) {
     fault("ShiftRange", "The shift count is out of range", operation, site, start, end);
 }

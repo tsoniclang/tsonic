@@ -6,9 +6,8 @@ import type { Verified } from "@core/bodies/verified";
 import { inputSlot } from "../../../src/layout/model/input.js";
 import { type borrow, is, type uint32 } from "@platform/core";
 import { createList, rowCount } from "@platform/list";
-import { SelectionIssue } from "@program/targets/selection/selection";
 import { OutputModules } from "../../../src/selection/modules.js";
-import { JavaScriptChoices, prepare } from "../../../src/selection/request.js";
+import { JavaScriptChoices, PreparationIssue, prepare } from "../../../src/selection/request.js";
 import { Outline } from "@program/rows/outline";
 import type { Slot } from "@core/storage/slot";
 import { project, type Retained } from "@program/targets/control/releases";
@@ -38,7 +37,7 @@ export function ticketBindings(program: Program): boolean {
     let choices = new JavaScriptChoices();
     choices.name(0, "run");
     const request = prepare(program, choices);
-    if (is<SelectionIssue>(request)) {
+    if (is<PreparationIssue>(request)) {
         return false;
     }
     if (rowCount(request.selection.entries) !== 1 || request.externals.count() !== program.externals()) {

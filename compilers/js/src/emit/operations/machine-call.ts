@@ -76,14 +76,11 @@ function projected(frame: mut<Frame>, source: Source, call: Call, owner: Express
     return new Stored(content(frame.link.tree, new Address(owner, key, null)), null);
 }
 
-function addressed(frame: mut<Frame>, source: Source, call: Call, helper: RuntimeFunction, project: boolean): Stored {
+function addressed(frame: mut<Frame>, source: Source, call: Call, helper: RuntimeFunction): Stored {
     const place = incoming(frame, source, input(source, call, 0), true);
     const key = place.key;
     if (key === null) {
         throw new Error("Missing carrier address");
-    }
-    if (project) {
-        return projected(frame, source, call, place.value, key);
     }
     let parts = new IdList<Expression>();
     parts.append(place.value);
@@ -120,30 +117,34 @@ function carrierCall(frame: mut<Frame>, source: Source, call: Call, target: Mach
     if (is<Storage>(op)) {
         return block(frame, source, call, target, carrier);
     }
-    const kind = source.program.types.kind(carrier.element);
-    const across = is<Atomic>(op) && source.layout.worker;
-    const helper = instruction(target, kind, across);
     if (is<Interior>(op)) {
         if (!interiorEnclose.same(op.action) && !interiorOpen.same(op.action)) {
-            return addressed(frame, source, call, helper, true);
+            const place = incoming(frame, source, input(source, call, 0), true);
+            const key = place.key;
+            if (key === null) {
+                throw new Error("Missing interior address");
+            }
+            return projected(frame, source, call, place.value, key);
         }
         return new Stored(behind(frame, source, input(source, call, 0)), null);
     }
     if (!is<Atomic>(op)) {
         throw new Error("Expected a word action");
     }
+    const across = source.layout.worker;
+    if (!across && is<Init>(op.action)) {
+        return new Stored(behind(frame, source, input(source, call, 0)), null);
+    }
+    const helper = instruction(target, source.program.types.kind(carrier.element), across);
     if (is<Init>(op.action)) {
         const value = behind(frame, source, input(source, call, 0));
-        if (!across) {
-            return new Stored(value, null);
-        }
         let parts = new IdList<Expression>();
         parts.append(frame.link.tree.expressions.add(atomicArray(source.layout.shapes.at(carrier.element))));
         parts.append(value);
         return new Stored(frame.link.invoke(helper, parts), null);
     }
     if (!across) {
-        return addressed(frame, source, call, helper, false);
+        return addressed(frame, source, call, helper);
     }
     const args = values(frame, source, call);
     return new Stored(frame.link.invoke(helper, args), null);
@@ -152,7 +153,6 @@ function carrierCall(frame: mut<Frame>, source: Source, call: Call, target: Mach
 function list(
     frame: mut<Frame>,
     source: Source,
-    homes: Homes,
     id: OperationId,
     call: Call,
     target: MachineTarget,
@@ -162,9 +162,6 @@ function list(
         throw new Error("Expected a list action");
     }
     const shape = source.layout.shapes.at(target.type);
-    const packed = is<ListShape>(shape) && shape.packed;
-    const kind = source.program.types.kind(target.type);
-    const helper = instruction(target, kind, packed);
     let parts = values(frame, source, call);
     const first = parts.at(0);
     if (listLen.same(op.action)) {
@@ -177,6 +174,8 @@ function list(
     if (!is<ListShape>(shape)) {
         throw new Error("Expected a list shape");
     }
+    const packed = shape.packed;
+    const helper = instruction(target, source.program.types.kind(target.type), packed);
     if (listAppend.same(op.action) || listAppendOwned.same(op.action)) {
         const other = takenType(source.program, source.code.body, input(source, call, 2));
         const whole = new Whole(frame, source, other, parts.at(2));
@@ -191,10 +190,6 @@ function list(
             );
         }
         return frame.link.invoke(helper, args);
-    }
-    if (listRemove.same(op.action)) {
-        const removed = call.result;
-        return remove(frame, source, id, packed, parts, removed !== null && homes.read(removed));
     }
     if (!packed && is<Resize>(op.action)) {
         const clone = op.action.clone;
@@ -224,7 +219,6 @@ function list(
 
 function scalar(frame: mut<Frame>, source: Source, id: OperationId, call: Call, target: MachineTarget): ExpressionId {
     const op = target.operation;
-    const helper = instruction(target, source.program.types.kind(target.type), false);
     let parts = values(frame, source, call);
     if (is<SliceAction>(op)) {
         return sliceOf(frame, source, id, target.type, parts);
@@ -236,6 +230,7 @@ function scalar(frame: mut<Frame>, source: Source, id: OperationId, call: Call, 
         if (errorNativeError.same(op.action)) {
             return frame.link.nativeError(parts.at(0));
         }
+        const helper = instruction(target, source.program.types.kind(target.type), false);
         const binding = frame.link.runtime(helper);
         const error = reference(frame.link.tree, binding);
         parts.append(frame.link.failurePlace());
@@ -247,6 +242,7 @@ function scalar(frame: mut<Frame>, source: Source, id: OperationId, call: Call, 
     if (scalarCharCode.same(op.action)) {
         return parts.at(0);
     }
+    const helper = instruction(target, source.program.types.kind(target.type), false);
     const name = scalarCode8.same(op.action) ? "code8" : scalarCode16.same(op.action) ? "code16" : "char";
     frame.locate(parts, faultSite(source, id, name));
     return frame.link.invoke(helper, parts);
@@ -262,11 +258,24 @@ export function emitMachine(frame: mut<Frame>, source: Source, homes: Homes, id:
     if (carrier !== null) {
         stored = carrierCall(frame, source, call, target, carrier);
     } else if (is<ListAction>(target.operation)) {
-        const output = list(frame, source, homes, id, call, target);
-        if (output === null) {
-            return;
+        const op = target.operation;
+        if (listRemove.same(op.action)) {
+            const shape = source.layout.shapes.at(target.type);
+            if (!is<ListShape>(shape)) {
+                throw new Error("Expected a list shape");
+            }
+            const result = call.result;
+            const used = result !== null && homes.read(result);
+            const inputs = values(frame, source, call);
+            const site = faultSite(source, id, "Remove");
+            stored = new Stored(remove(frame, site, shape.packed, inputs, used), null);
+        } else {
+            const output = list(frame, source, id, call, target);
+            if (output === null) {
+                return;
+            }
+            stored = new Stored(output, null);
         }
-        stored = new Stored(output, null);
     } else {
         stored = new Stored(scalar(frame, source, id, call, target), null);
     }

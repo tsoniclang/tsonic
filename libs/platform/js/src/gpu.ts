@@ -38,11 +38,25 @@ export class Pin<T extends Plain> implements ThreadBound {
     }
 }
 
+export class Entries implements ThreadBound {
+    private constructor() {
+        throw new Error("There is no GPU device");
+    }
+}
+
 export class Pending {
     private constructor() {
         throw new Error("There is no GPU device");
     }
 }
+
+export class Completion {
+    private constructor() {
+        throw new Error("There is no GPU device");
+    }
+}
+
+export type Claim = { entries: Entries; wait: Pending };
 
 export type Properties = {
     device: uint32;
@@ -156,11 +170,15 @@ export function checkpoint(queue: NativeQueue, timed: boolean): Point {
     throw new Error("There is no GPU device");
 }
 
-export function claim(point: Point): Pending {
+export function claim(point: Point): Claim {
     throw new Error("There is no GPU device");
 }
 
-export function synchronize(work: owned<Pending>): Observation {
+export function synchronize(work: owned<Pending>): Completion {
+    throw new Error("There is no GPU device");
+}
+
+export function inspect(entries: owned<Entries>, completed: owned<Completion>): Observation {
     throw new Error("There is no GPU device");
 }
 

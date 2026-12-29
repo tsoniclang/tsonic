@@ -66,6 +66,7 @@ export type JavaScriptEmission =
     | { readonly project: JavaScriptProject; readonly diagnostic: null; readonly internal: null }
     | { readonly project: null; readonly diagnostic: Refusal; readonly internal: InternalError | null };
 
+export function javaScriptSlots(): NativeSlots;
 export function createOptions(worker: boolean): JavaScriptOptions;
 export function createChoices(): JavaScriptChoices;
 export function selectName(choices: JavaScriptChoices, root: number, name: string): void;

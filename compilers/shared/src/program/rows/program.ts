@@ -8,7 +8,8 @@ import { Arena } from "../../base/identity/arena.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Id } from "../../base/identity/id.js";
 import { kindNominal } from "../../types/domains/domains.js";
-import type { TypeId, TypeRange } from "../../types/rows/type-rows.js";
+import { ThreadParts } from "../../signatures/types/threads.js";
+import type { TypeId, TypeRange, TypeRow } from "../../types/rows/type-rows.js";
 import { Table } from "../../base/identity/table.js";
 import type { ChangedElement, Constant } from "../../core/storage/constant.js";
 import type { Delivery } from "../../core/storage/delivery.js";
@@ -87,7 +88,7 @@ export class ProgramRows {
     private cleanupOf: PairIndex;
     // Copy permission from the closed layout. 0 is none, 1 explicit only, 2 implicit.
     private copyOf: PairIndex;
-    // Explicit bounds of published native applications. Only a checked program can use them as proofs.
+    // Native requests and their checked premises, indexed by closed type and capability.
     private nativeBounds: PairIndex;
     // The names of the classes, interfaces and aliases that closed types name.
     private nameOf: PairIndex;
@@ -180,6 +181,31 @@ export class ProgramRows {
             }
             if (share) {
                 this.nativeBounds.insert(type.position, 0, 0);
+            }
+        }
+    }
+
+    // Each inserted pair also queues the premises of that proof. A repeated
+    // pair (including a recursive field) adds no further work.
+    closeNativeBounds(this: mut<ProgramRows>, types: Types): void {
+        for (let row: uint32 = 0; row < this.nativeBounds.count(); row += 1) {
+            const type = new Id<TypeRow>(this.nativeBounds.leftAt(row));
+            const key = this.nativeBounds.rightAt(row);
+            const parts = new ThreadParts(types, type, key === 1 ? sendable : shareable);
+            const count = parts.count;
+            if (count !== null) {
+                for (let i: uint32 = 0; i < count; i += 1) {
+                    this.nativeBounds.insert(parts.part(i).position, parts.requires(i).send ? 1 : 0, 0);
+                }
+            } else if (types.kind(type).same(kindNominal)) {
+                const layout: borrow<ClassLayout | null> = this.classLayout(type);
+                if (layout !== null && layout.form.category === null) {
+                    const fields = layout.fields;
+                    for (let i: uint32 = 0; i < fields.count; i += 1) {
+                        const field = this.fields.at(this.pool.at(fields, i)).type;
+                        this.nativeBounds.insert(field.position, key, 0);
+                    }
+                }
             }
         }
     }

@@ -1,4 +1,5 @@
 // What a target gives to the command, and what it gets.
+import type { NativeSlots } from "@index";
 import type { InputBytes } from "@platform/input";
 import type { Program } from "@program/rows/program";
 import { Answer } from "./project/answer";
@@ -14,6 +15,8 @@ export interface Target {
     program(): string;
     // The extension of an ordinary native source import.
     sourceEnding(): string;
+    // Null for one native formal per explicit input and none for the result.
+    slots(): NativeSlots | null;
     // Bytes in the form that the frontend reads.
     input(content: owned<uint8[]>): InputBytes;
     // Reads the settings of this target, and names functions for callers in the language of the platform.

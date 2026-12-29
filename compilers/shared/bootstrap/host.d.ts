@@ -2,6 +2,7 @@
 declare const handle: unique symbol;
 type Handle<Name extends string> = { readonly [handle]: Name };
 export type SourceProject = Handle<"SourceProject">;
+export type NativeSlots = Handle<"NativeSlots">;
 export type SettingsSpan = Handle<"SettingsSpan">;
 export type Program = Handle<"Program">;
 
@@ -106,6 +107,7 @@ export interface Wanted {
 }
 
 export function createProject(application: boolean): SourceProject;
+export function nativeSlots(project: SourceProject, slots: NativeSlots | null): void;
 export function limitSource(project: SourceProject, modules: number, bytes: number, nodes: number, diagnostics: number): void;
 export function limitAnalysis(project: SourceProject, depth: number, work: number, instances: number): void;
 export function limitEvaluation(project: SourceProject, steps: number, frames: number, bytes: number): void;
@@ -123,7 +125,9 @@ export function settingsSpan(start: number, end: number): SettingsSpan;
 export function useSlash(project: SourceProject, instance: string, specifier: string, exported: string, path: string, moduleSpan: SettingsSpan, nameSpan: SettingsSpan): void;
 export function beginAutoImports(project: SourceProject, instance: string, path: string, start: number, end: number): void;
 export function useAmbient(project: SourceProject, instance: string, specifier: string, path: string, start: number, end: number): void;
-export function restrictModule(project: SourceProject, instance: string, module: string): void;
+export function useTarget(project: SourceProject, instance: string, module: string, target: string): void;
+export function offerTarget(project: SourceProject, instance: string, text: string, library: boolean, target: string): void;
+export function answerUnavailable(project: SourceProject, instance: string, text: string, library: boolean, reason: string): void;
 export function wantedModules(project: SourceProject): Wanted;
 export function activeModules(project: SourceProject, linux: boolean): Wanted;
 export function spelledMembers(project: SourceProject): readonly string[];

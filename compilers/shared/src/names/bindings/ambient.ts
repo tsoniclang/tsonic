@@ -1,11 +1,11 @@
 import type { DeclarationId } from "../declarations/declaration.js";
 import type { Id } from "../../base/identity/id.js";
 import { TextIndex } from "../../base/text/text-index.js";
-import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { issueLINK09, issueLINK10 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { type borrow, is, type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
+import type { TargetSet } from "../../source/catalog.js";
 import type { ModuleKey } from "../../source/project.js";
 import type { Span } from "../../source/span.js";
 import type { SyntaxFile } from "../../syntax/events/file.js";
@@ -56,40 +56,39 @@ export class AmbientModule implements ImplicitlyCopyable {
     readonly specifier: string;
     readonly place: Span;
     readonly module: Id<SyntaxFile>;
-    // It exists for this target only.
-    readonly restricted: boolean;
 
-    constructor(owner: string, specifier: string, place: Span, module: Id<SyntaxFile>, restricted: boolean) {
+    constructor(owner: string, specifier: string, place: Span, module: Id<SyntaxFile>) {
         this.owner = owner;
         this.specifier = specifier;
         this.place = place;
         this.module = module;
-        this.restricted = restricted;
     }
 }
 
 // The ambient modules of all packages, in the order in which they were given.
 export class Ambients {
     private rows: List<AmbientModule>;
-    // For each file one if it can use a module that exists for this target only.
-    private targeted: Uint32Vector;
+    private required: List<TargetSet>;
+    private offered: List<TargetSet>;
     // The packages with an entry that leads to no module.
     private incomplete: TextIndex;
 
     constructor() {
         this.rows = createList<AmbientModule>();
-        this.targeted = new Uint32Vector(0xffff_ffff);
+        this.required = createList<TargetSet>();
+        this.offered = createList<TargetSet>();
         this.incomplete = new TextIndex(0xffff_ffff);
     }
 
-    add(this: mut<Ambients>, row: AmbientModule): void {
+    add(this: mut<Ambients>, row: AmbientModule, offered: TargetSet): void {
         appendRow(this.rows, row);
+        appendRow(this.offered, offered.copied());
     }
     miss(this: mut<Ambients>, owner: string): void {
         this.incomplete.intern(owner);
     }
-    addFile(this: mut<Ambients>, targeted: boolean): void {
-        this.targeted.append(targeted ? 1 : 0);
+    addFile(this: mut<Ambients>, required: TargetSet): void {
+        appendRow(this.required, required.copied());
     }
 
     count(): uint32 {
@@ -110,17 +109,20 @@ export class Ambients {
         return this.incomplete.lookup(owner) !== null;
     }
 
-    allowed(row: AmbientModule, file: uint32): boolean {
-        return !row.restricted || this.targeted.at(file) !== 0;
+    restriction(position: uint32, file: uint32): AmbientRestriction | null {
+        const available = rowAt(this.offered, position);
+        return available.covers(rowAt(this.required, file))
+            ? null
+            : new AmbientRestriction(this.at(position), available.listed());
     }
 
     copied(): Ambients {
         let result = new Ambients();
         for (let position: uint32 = 0; position < this.count(); position += 1) {
-            result.add(this.at(position));
+            result.add(this.at(position), rowAt(this.offered, position));
         }
-        for (let file: uint32 = 0; file < this.targeted.count(); file += 1) {
-            result.addFile(this.targeted.at(file) !== 0);
+        for (let file: uint32 = 0; file < rowCount(this.required); file += 1) {
+            result.addFile(rowAt(this.required, file));
         }
         for (let owner: uint32 = 0; owner < this.incomplete.count(); owner += 1) {
             result.miss(this.incomplete.key(owner));
@@ -145,10 +147,12 @@ export class AmbientOmission implements ImplicitlyCopyable {
     }
 }
 
-// The file is for all targets and the module is not.
+// The address does not cover every target of the importing file.
 export class AmbientRestriction implements ImplicitlyCopyable {
     readonly module: AmbientModule;
-    constructor(module: AmbientModule) {
+    readonly targets: string;
+    constructor(module: AmbientModule, targets: string) {
+        this.targets = targets;
         this.module = module;
     }
 }
@@ -170,5 +174,5 @@ export function ambientFinding(match: AmbientMatch, span: Span, name: string): F
     if (is<AmbientOmission>(match)) {
         return Finding.unavailable(issueLINK10, span, name, match.reason);
     }
-    return Finding.named(issueLINK09, span, match.module.specifier, match.module.place);
+    return Finding.explainedName(issueLINK09, span, match.module.specifier, match.targets, match.module.place);
 }

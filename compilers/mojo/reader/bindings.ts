@@ -1,5 +1,6 @@
 // Native export identities, LLD 06 §8. The authored declaration supplies the contract.
 import { DocFunction, DocModule, DocStruct } from "./document";
+import { callbackOf } from "./native";
 import { functionId } from "./homes";
 import { Before, HandleLink, NativeLink } from "./links";
 
@@ -44,7 +45,11 @@ function implementation(links: mut<NativeLink[]>, path: string, owner: string, r
         }
     }
     let link = new NativeLink(id, path, owner, row, new Before(0, false, ""));
-    for (const input of row.inputs) {
+    for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
+        const callback = callbackOf(row, row.inputs[i], path, i, false);
+        if (callback !== null) {
+            link.callbacks.push(move(callback));
+        }
         link.conversions.push("");
     }
     link.conversions.push("");

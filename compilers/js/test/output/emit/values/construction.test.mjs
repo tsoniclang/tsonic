@@ -1,6 +1,6 @@
 import { traced } from "../../../support/trace.mjs";
 import { test } from "node:test";
-import { compile, exercise } from "../../../support/project.mjs";
+import { compile, exercise, installed } from "../../../support/project.mjs";
 import { foreign, lent } from "../../../support/foreign.mjs";
 
 test("a converted record can hold a class that carries a loan", () => {
@@ -54,13 +54,14 @@ test("a constructor calls a method on the completed receiver or keeps the receiv
 });
 
 test("a branch that stops leaves no arguments pending and an ignored sequence still advances", () => {
-    const output = compile(
-        {
-            "main.ts": `
+    const output = installed(
+        `
+        import { Atomic } from "common:atomic";
+        import { Arc } from "common:arc";
         function stop(): never { throw new Error("stop"); }
         function two(a: int32, b: int32): int32 { return a + b; }
         function first(log: mut<int32>): int32 { log += 1; return log; }
-        function* steps(log: owned<Shared<Atomic<int32>>>): Sequence<int32> {
+        function* steps(log: owned<Arc<Atomic<int32>>>): Sequence<int32> {
             log.value.store(1); yield 4; log.value.store(2); yield 5; log.value.store(3);
         }
         export function run(ok: boolean): int32 {
@@ -69,13 +70,12 @@ test("a branch that stops leaves no arguments pending and an ignored sequence st
             return count;
         }
         export function all(): int32 {
-            const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));
-            for (const ignored of steps(copy(log))) {}
+            const log = new Arc<Atomic<int32>>(new Atomic<int32>(0));
+            for (const ignored of steps(log.clone())) {}
             return log.value.load();
         }
     `,
-        },
-        { names: ["run", "all"] },
+        ["run", "all"],
     );
     exercise(output, "assert.deepEqual([api.run(true), api.run(false), api.all()], [7, 11, 3]);");
 });

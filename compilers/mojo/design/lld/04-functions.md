@@ -23,7 +23,7 @@ How a verified body becomes a function of Mojo: `src/emit` without the bodies th
 | `emit/types/arrow`, `emit/types/environment` | the code of an arrow, and the struct of what it has captured | |
 | `emit/operations/closure`, `layout/environment` | environments and function values | the captures, which are in `Program` |
 | `emit/values/view`, `layout/view` | construction and calls of interface values | the selected methods |
-| `emit/types/dispatch`, `emit/types/callbacks` | dispatch structs, methods, native wrappers and their table | choosing legal targets |
+| `emit/types/dispatch`, `emit/types/callbacks` | dispatch structs, methods and native wrappers | choosing legal targets |
 | `emit/control/control`, `emit/control/jump` | branches, loops and jumps to enclosing loops | releases |
 | `emit/operations/parts` | `Unpack`, `UnpackList`, `Split` | |
 | `layout/raising` | Mojo signatures and `try` sites from the selected effects and routes | the language effect of a call or release |
@@ -243,10 +243,12 @@ alternative. Inspect the generated types and run the chosen calls.
 
 The same descriptor covers all suppliers of one closed signature. Use `Outside.crosses` for boundary representation. Only `gives` introduces a native supplier.
 
-**Function inputs of native files (P33).** A call to such a file constructs `Edge_3(f)` at the argument. Emit one struct per combination of the function type, native trait and ownership. Its only field holds the ordinary function representation. The module of function types imports the trait, which depends on the runtime and native declarations alone. The function type itself has no native traits and never changes when a use is added. A loan wraps the same two fields for reading for the duration of the call. The native function cannot consume the borrowed argument, including when the callback changes its captures.
+**Function inputs of native files (P33).** A call to such a file constructs `Edge_3(f)` at the argument. Emit one struct per combination of the function type, native trait and ownership. Its first field holds the ordinary function representation. The module of function types imports the trait, which depends on the runtime and native declarations alone. The function type itself has no native traits and never changes when a use is added. A loan wraps the same two fields for reading for the duration of the call. The native function cannot consume the borrowed argument, including when the callback changes its captures.
 
+- For a borrowed synchronous input, invoke takes only the declared arguments. When the closed function needs the caller's executor, keep its read loan in the argument wrapper through the call. End both loans on return or failure. No deferred operation may retain either loan. A borrowed wrapper has no consuming end.
+- For the fresh region, the native method receives its token as an ordinary immutable parameter. Forward that place to the closed function with the function's own loan convention. Keep the native parameter convention in the wrapper identity.
 - Invoke uses the declared receiver and parameters. A consuming end takes the function once, even if the native code never called it. Each method has its own selected executor and failure answers.
-- For recursive registration (P31) keep one typed thin entry per method where direct generic instantiation would recur. Use the method signature including its receiver. Initialize the closed entries before registration. Preserve native access, return and failure in both directions. No casting an address to bypass the signature.
+- Call the ordinary numbered dispatch method on the stored function. Pass the selected executor only to a method that needs it. A recursive registration makes a direct call, so no method address depends on its own instantiation. A consuming end takes the stored owner. Neither operation needs a slot on an executor.
 - P33 measures the trait call against a direct call, and checks the import, the move-only type and the bound in the document of the native module.
 
 ## 7. Interface values

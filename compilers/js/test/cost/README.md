@@ -1,6 +1,6 @@
 # Cost of the output
 
-Run the [comparison procedure](../../design/lld/08-tests.md#time-against-javascript-written-by-hand)
+Run the [comparison procedure](../../design/hld/08-tests.md#time-against-javascript-written-by-hand)
 after building the frontend and this repository. Each version of each function runs in a fresh process.
 Compare the smallest of fifteen measurements per side. All answers are checked.
 

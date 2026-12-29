@@ -2,6 +2,8 @@
  * Owns: `ProgramRows`, which are filled once, and `Program`, which supplies closed layout facts to the type store and
  *   takes ownership of the rows. `findRuntime(instance, module, name)` looks up one installed function in those rows.
  *   Repeated paths to the same instance agree. Absence and distinct answers give null.
+ * After layouts settle, close native bounds once per type and capability. Read the signature
+ * premises and the actual closed fields. Never derive a new permission from a representation.
  * Excludes: Checking a driver or broker signature
  */
 
@@ -113,6 +115,10 @@ export class ProgramRows {
     }
 
     nativeArguments(this: mut<ProgramRows>, types: Types, owner: DeclarationId, actuals: TypeRange): void {
+        design();
+    }
+
+    closeNativeBounds(this: mut<ProgramRows>, types: Types): void {
         design();
     }
 

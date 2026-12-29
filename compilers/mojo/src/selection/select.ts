@@ -6,6 +6,7 @@ import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { Supply } from "@program/targets/supply";
+import { boundFresh } from "@source/external";
 import { kindAsyncSequence, kindCallable } from "@types/domains/domains";
 import { carrierWord } from "@types/rows/carrier";
 import { rawPointer } from "../layout/class.js";
@@ -46,7 +47,9 @@ function bindCallbacks(
             continue;
         }
         const name = concat("Edge_", decimal(rowCount(result.edges) + 1));
-        const edge = new Edge(input.type.position, bound.trait, input.content.owned(), name);
+        const grant = program.external(id).rules.input(bound.input).bound;
+        const fresh = grant !== null && grant.same(boundFresh);
+        const edge = new Edge(input.type.position, bound.trait, input.content.owned(), fresh, name);
         if (!result.bind(id, bound.input, edge)) {
             return "Duplicate native callback input";
         }

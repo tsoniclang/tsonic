@@ -1,6 +1,7 @@
 // The target `rust`.
 import { installed } from "@command/package/npm";
 import { Id } from "@base/identity/id";
+import type { NativeSlots } from "@index";
 import type { InputBytes } from "@platform/input";
 import { rowAt, rowCount } from "@platform/list";
 import { ModuleKey } from "@source/project";
@@ -94,6 +95,9 @@ export class Rust implements Target {
     }
     sourceEnding(): string {
         return ".rs";
+    }
+    slots(): NativeSlots | null {
+        return null;
     }
     input(content: owned<uint8[]>): InputBytes {
         return input(move(content));

@@ -33,16 +33,36 @@ export function realFolder(path: string): string {
 
 export class Sources {
     private left: int64;
+    private saved: Map<string, uint8[]>;
     // The paths of everything that was read.
     files: string[];
 
     constructor() {
+        this.saved = new Map<string, uint8[]>();
         this.left = int64(mostBytes);
         this.files = [];
     }
 
+    // Read and charge a library file once. The project receives exactly the bytes that supplied its imports.
+    preview(this: mut<Sources>, path: string, findings: mut<Findings>): uint8[] | null {
+        const bytes = this.bytes(path, findings);
+        if (bytes === null) {
+            return null;
+        }
+        let copy: uint8[] = [];
+        for (let i: uint32 = 0; i < bytes.len(); i += 1) {
+            copy.push(bytes[i]);
+        }
+        this.saved.set(path, move(bytes));
+        return move(copy);
+    }
+
     // The content of a source. `null` if the limit is reached.
     bytes(this: mut<Sources>, path: string, findings: mut<Findings>): uint8[] | null {
+        const saved = this.saved.remove(path);
+        if (saved !== null) {
+            return move(saved);
+        }
         const size = statSync(path).size;
         if (size > this.left) {
             findings.add(shown(path), "FILE03", "With this file the sources have more than 64 MiB.");

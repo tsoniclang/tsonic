@@ -7,7 +7,7 @@
 import { design } from "../design.js";
 import { type ConditionEvidence } from "./conditions.js";
 import { type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
-import { type AllowedValue, type Subject, type Statement } from "./facts.js";
+import { type AllowedValue, type Subject, type Statement, type NativeSlots } from "./facts.js";
 import type { ModuleKey } from "./project.js";
 
 export class ItemForm implements ImplicitlyCopyable {
@@ -194,6 +194,7 @@ export class NativeBinding implements ImplicitlyCopyable {
 }
 
 export class Items {
+    slots: NativeSlots | null;
     constructor() {
         design();
     }

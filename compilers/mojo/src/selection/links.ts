@@ -341,12 +341,14 @@ export class Edge implements ImplicitlyCopyable {
     readonly type: uint32;
     readonly trait: TypeLink;
     readonly owned: boolean;
+    readonly fresh: boolean;
     readonly name: string;
 
-    constructor(type: uint32, trait: TypeLink, owned: boolean, name: string) {
+    constructor(type: uint32, trait: TypeLink, owned: boolean, fresh: boolean, name: string) {
         this.type = type;
         this.trait = trait;
         this.owned = owned;
+        this.fresh = fresh;
         this.name = name;
     }
 
@@ -354,6 +356,7 @@ export class Edge implements ImplicitlyCopyable {
         return (
             this.type === other.type &&
             this.owned === other.owned &&
+            this.fresh === other.fresh &&
             this.trait.module === other.trait.module &&
             this.trait.name === other.trait.name
         );
@@ -613,11 +616,6 @@ export class FunctionLinks {
             throw new Error("A state that was not found before");
         }
         return position;
-    }
-
-    // The callback table follows all states of native libraries.
-    afterStates(): uint32 {
-        return this.states.count();
     }
 
     // Keep the runtime and failure requirements of the selected native entries.

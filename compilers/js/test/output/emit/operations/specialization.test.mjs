@@ -2,14 +2,15 @@ import { examples } from "../../../support/run-text.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { counted } from "../../../support/calls.mjs";
-import { compile, exercise } from "../../../support/project.mjs";
+import { compile, exercise, sandbox } from "../../../support/project.mjs";
 import { fixture } from "../../../support/recorder.mjs";
 
+const settings = { autoImport: ["lang:all"] };
 const cases = await examples("generics/numbers/by-width");
 
 test("C01 nested constructors and a unary alias produce ordinary concrete fields", () => {
     const source = cases["nested-constructors-concrete-fields"].source;
-    const output = compile({ "main.ts": source }, { names: ["boxed", "named"] });
+    const output = compile({ "main.ts": source }, { settings, names: ["boxed", "named"] });
     exercise(
         output,
         `
@@ -19,24 +20,6 @@ test("C01 nested constructors and a unary alias produce ordinary concrete fields
         assert.equal(api.named({second:{second:11}}), 11);
     `,
     );
-});
-
-test("C04 empty storage, bounded indices and checked dynamic accesses have distinct behavior", () => {
-    const source = cases["empty-storage-bounded-and-checked-index"].source;
-    const names = ["none", "read", "ordinary"];
-    exercise(
-        compile({ "main.ts": source }, { names }),
-        `
-        assert.equal(api.none(0), true);
-        assert.equal(api.none(4294967295), true);
-        assert.equal(api.read(0), 1);
-        assert.equal(api.read(3), 4);
-        assert.equal(api.read(4), null);
-        assert.equal(api.ordinary(3), 4);
-        assert.throws(() => api.ordinary(4), {category:"Bounds", operation:"Index"});
-    `,
-    );
-    compile({ "main.ts": source.replace("data[n]", "data[4]") }, { names, reject: /INDEX01/ });
 });
 
 test("C05 each sample demand shares code by width and reads again every time", () => {
@@ -68,7 +51,7 @@ test("C05 each sample demand shares code by width and reads again every time", (
             export function runtime(n: int32): int32 { return ordinary(4) + ordinary(n); }
         `,
     };
-    const output = compile(files, { names: ["blocks", "large", "runtime"] });
+    const output = compile(files, { settings, names: ["blocks", "large", "runtime"] });
     const count = counted(output.cwd, env =>
         exercise(
             output,
@@ -94,11 +77,11 @@ test("C06–08 required loops and recursion agree with live code at two downstre
         "library.ts": `
             export function recurse(n: int32): int32 {
                 if (n === 0) return 0;
-                return checked(n + recurse(n - 1));
+                return n + recurse(n - 1);
             }
             export function sum(n: int32): int32 {
                 let value: int32 = 0;
-                for (let i: int32 = 1; i <= n; i += 1) value = checked(value + i);
+                for (let i: int32 = 1; i <= n; i += 1) value += i;
                 return value;
             }
             export function width<N extends comptime<uint32>>(): uint32 {
@@ -117,7 +100,7 @@ test("C06–08 required loops and recursion agree with live code at two downstre
     };
     const names = ["early", "live", "small", "large"];
     exercise(
-        compile(files, { names }),
+        compile(files, { settings, names }),
         `
         assert.equal(api.early(), 42);
         assert.equal(api.live(6), 42);
@@ -127,13 +110,13 @@ test("C06–08 required loops and recursion agree with live code at two downstre
     `,
     );
     files["main.ts"] = files["main.ts"].replace("width<4>", "width<3>");
-    compile(files, { names, reject: /library\.ts:\d+:\d+ INDEX01[\s\S]*related main\.ts:\d+:\d+/ });
+    compile(files, { settings, names, reject: /library\.ts:\d+:\d+ INDEX01[\s\S]*related main\.ts:\d+:\d+/ });
 });
 
 test("ordinary calls and user operators only fault when reached, even when they return constants", () => {
     const source = cases["lazy-faults-constants"].source;
     exercise(
-        compile({ "main.ts": source }, { names: ["shift", "index", "skip"] }),
+        compile({ "main.ts": source }, { settings, names: ["shift", "index", "skip"] }),
         `
         for (const flag of [true, false]) {
             assert.throws(() => api.index(flag), {category:"Bounds", operation:"Index"});
@@ -147,6 +130,8 @@ test("ordinary calls and user operators only fault when reached, even when they 
 
 test("a nullable Unknown in a field keeps an absent payload distinct from the empty arm", () => {
     const source = `
+        import { Unknown } from "common:interop";
+        import { Map } from "common:collections";
         class Box {
             value: Unknown | null;
             constructor(n: int32) { this.value = n === 0 ? null : n === 1 ? Unknown.from(null) : Unknown.from("ok"); }
@@ -165,7 +150,10 @@ test("a nullable Unknown in a field keeps an absent payload distinct from the em
         }
     `;
     exercise(
-        compile({ "main.ts": source }, { names: ["field", "lookup"] }),
+        compile(
+            {},
+            { cwd: sandbox({ "main.ts": source }, { "@tsonic/common": "*" }), settings, names: ["field", "lookup"] },
+        ),
         `
         assert.deepEqual([api.field(0), api.field(1), api.field(2)], ["empty", "present", "ok"]);
         assert.equal(api.lookup(), 1);

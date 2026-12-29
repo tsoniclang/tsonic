@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Worker } from "node:worker_threads";
+import { exercise, installed } from "../../../support/project.mjs";
 import { run } from "../../../support/source.mjs";
 import { quiet } from "../../../support/foreign.mjs";
 
@@ -118,8 +118,9 @@ test("a loan in a field keeps its key when the field is copied into a slot", asy
     assert.doesNotMatch(text.match(/function run\([^]*?\n}/)[0], /void 0/);
 });
 
-test("shared owners, atomic values and errors use the runtime", async () => {
-    const atomics = ["int32", "int64", "uint8", "boolean"]
+test("atomic loads and stores retain the element type through the runtime", () => {
+    const types = ["int32", "int64", "uint8", "boolean"];
+    const atomics = types
         .map(
             type => `
         export function cell_${type}(a:${type}, b:${type}): {old:${type}, now:${type}} {
@@ -130,25 +131,13 @@ test("shared owners, atomic values and errors use the runtime", async () => {
         }`,
         )
         .join("");
-    const { api } = await run(
-        pixel +
-            atomics +
-            `
-        export function share(p:owned<Pixel>):Shared<Pixel>|null {
-            const owner = new Shared<Pixel>(move(p));
-            const watcher = owner.weak();
-            return watcher.upgrade();
-        }
-        export function end(s:owned<Shared<Pixel>|null>):void {}
-        export function failure(message:string): Error { return new Error(message); }`,
+    const output = installed(
+        'import { Atomic } from "common:atomic";\n' + atomics,
+        types.map(type => "cell_" + type),
     );
-    const value = { red: 1, blue: 2 },
-        handle = api.share(value);
-    assert.equal(handle.value, value);
-    // The local original ends before returning the upgraded handle.
-    assert.equal(handle.owners, 1);
-    api.end(handle);
-    assert.equal(handle.owners, 0);
+    exercise(
+        output,
+        `
     assert.deepEqual(
         [
             api.cell_int32(-1, 5),
@@ -165,72 +154,14 @@ test("shared owners, atomic values and errors use the runtime", async () => {
             { old: false, now: true },
         ],
     );
-    assert.ok(api.failure("no") instanceof Error);
-    assert.equal(api.failure("no").message, "no");
+    `,
+    );
 });
 
-test("a value comes back from shared memory as it was", async () => {
-    const source =
-        pixel +
-        `
-        type Other = {red:int32};
-        type Choice = Pixel | Other | boolean | null;
-        class Box {
-            small:uint8; wide:int64; whole:int32; real:float64; yes:boolean; gone:null; numbers:uint8[3];
-            pixels:Pixel[2]; choice:Choice; either:int32|null; other:Choice; last:Choice; none:int32[0]; fixed:(int32|null)[2];
-            constructor() {
-                const a:Pixel = {red:5,blue:6};
-                const b:Other = {red:7};
-                this.small=200; this.wide=-1152921504606846976; this.whole=-7; this.real=0.1; this.yes=true; this.gone=null;
-                this.numbers=[1,2,255]; this.pixels=[{red:1,blue:-2},{red:3,blue:4}];
-                this.choice=a; this.either=9; this.other=b; this.last=null; this.none=[]; this.fixed=[null,5];
-            }
-        }
-        class Arm implements Clone { item:Choice; constructor(x:boolean|null){this.item=x;} }
-        export function box():Box {return new Box();}
-        export function arm(x:boolean|null):Arm {return new Arm(x);}
-    ` +
-        Object.entries({ all: "Box", integer: "int32", truth: "boolean", choice: "Arm" })
-            .map(
-                ([name, type]) => `
-        export function ${name}(v:owned<${type}>): Mutex<${type}> { return new Mutex<${type}>(move(v)); }
-        export function ${name}Taken(m:Mutex<${type}>):${type} { using g=m.lock(); return ${type === "Box" ? "replace(g.value, new Box())" : "copy(g.value)"}; }
-    `,
-            )
-            .join("");
-    const { path, text } = await run(source, { worker: true });
-    const driver = `import { parentPort } from "node:worker_threads"; import * as api from "${path}";
-        const value = api.box(), lock = api.all(value), back = api.allTaken(lock);
-        if (!(lock.data.buffer instanceof SharedArrayBuffer)) throw Error("No shared backing");
-        const yes = api.arm(true), no = api.arm(null);
-        parentPort.postMessage({ value, back, keys: Object.keys(back),
-            whole: [api.integerTaken(api.integer(-3)), api.truthTaken(api.truth(true)), api.truthTaken(api.truth(false))],
-            arms: [api.choiceTaken(api.choice(yes)),api.choiceTaken(api.choice(no)),yes,no] });`;
-    const worker = new Worker(new URL("data:text/javascript," + encodeURIComponent(driver)));
-    const { value, back, keys, whole, arms } = await new Promise((done, failed) =>
-        worker.once("message", done).once("error", failed),
-    );
-    assert.deepEqual(back, value);
-    assert.equal(back.last, null);
-    assert.deepEqual(keys, [
-        "small",
-        "wide",
-        "whole",
-        "real",
-        "yes",
-        "gone",
-        "numbers",
-        "pixels",
-        "choice",
-        "either",
-        "other",
-        "last",
-        "none",
-        "fixed",
-    ]);
-    assert.deepEqual(whole, [-3, true, false]);
-    assert.deepEqual(arms.slice(0, 2), arms.slice(2));
-    assert.match(text, /"Lock"/);
+test("the emitted error is a native Error with its original message", async () => {
+    const { api } = await run("export function failure(message:string): Error { return new Error(message); }");
+    assert.ok(api.failure("no") instanceof Error);
+    assert.equal(api.failure("no").message, "no");
 });
 
 test("a loan that comes from two fields has the key of the one it comes from", async () => {

@@ -121,9 +121,6 @@ export function listFrom(elements) {
 
 // SA presents the remaining capacity as an additional count. Ordinary
 // JavaScript arrays have no reserve operation. Their arguments still run.
-export function lengthOf(list) {
-    return list.length;
-}
 export function pushItem(list, item) {
     list.push(item);
 }
