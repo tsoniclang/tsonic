@@ -184,7 +184,7 @@ export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     design();
 }
 
-/** [lld] Finish a child use in recursive expressions or the iterative scalar spine. If the supplied save is the new whole owner being lent, establish it first. Otherwise observe then save. Follow the completed observation with Use.convert when present. Preserve the input over guard changes before another operand or handoff, including when the conversion is an installation. */
+/** [lld] Finish a child use in recursive expressions or the iterative scalar spine. If the supplied save is the new whole owner being lent, establish it first. Otherwise observe then save. Save a successful call result before delivery. Finish a separate observation only when Use.observe differs from Call.invoke by samePoint. Follow the completed observation with Use.convert when present. Preserve the input over guard changes before another operand or handoff, including when the conversion is an installation. */
 function observedUse(frame: mut<Frame>, source: Source, use: Use, value: Stored, passLocation: boolean): Stored {
     design();
 }
