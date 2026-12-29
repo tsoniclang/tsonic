@@ -1,7 +1,7 @@
 // The outputs of shared cases without Mojo.
 import { readdir } from "node:fs/promises";
 import * as api from "@tsonic/mojo";
-import { checkWithDriver, linkTurn, turn } from "./adapter.mjs";
+import { checkWithDriver, linkDriver, linkTurn, turn } from "./adapter.mjs";
 import { linkBoundary, boundaryFiles } from "./boundary.mjs";
 import { targetFiles } from "./target.mjs";
 import { entryGroups } from "./entries.mjs";
@@ -22,7 +22,7 @@ export async function localCases() {
 
 // Links with invented names for the functions and classes without a body.
 function linkAll(options, program) {
-    const linked = new Set();
+    const linked = linkDriver(program, options);
     const used = linkBoundary(program, options, linked);
     for (const site of api.externals(program)) {
         const { id, fails, declaringClass, constructs, name, inputs } = site;

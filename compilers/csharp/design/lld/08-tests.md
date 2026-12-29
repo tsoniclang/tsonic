@@ -123,6 +123,11 @@ Compare these traces with the corresponding checked answers.
 | `getFn()(a(),b())` | Evaluate each once. Fail b after a and verify the caller's ends. On success verify that invocation alone never takes the callee. Call a stored function twice. |
 | `take(move(xs))` | Verify `ExportExact(ref xs)` on spare and full storage. Check aliasing on repeated handles, a short mutable slice, retained input and failure during conversion. |
 
+For shared and generated cases install `addFrame` and `addExecutor` before
+`checkSource`. Use the same project for checking and emission. Resolve case
+providers by declaring instance, source and name. Pass the checked id to the
+supplier. Each client supplies the executor only where the export requests it.
+
 Implement `emit(program, root, names)` for `calledCases` and `runCalls`.
 Supply a native `runAll(rows)`. After every called row passes, run shared
 `checkForms` on those same rows. In the separate `everyOutput` test

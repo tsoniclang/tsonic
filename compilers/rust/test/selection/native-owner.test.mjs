@@ -397,7 +397,7 @@ test("public bindings identify foreign owners independently of class names", () 
     assert.match(project.manifest.exports[0].types[0], /Owned<tsonic_runtime::Native</);
 });
 
-function workerProject(worker = "worker") {
+function workerProject(worker = "worker", retirement = false) {
     const local = worker === "boxed-once";
     const type = local ? "once<() => void>" : "once<() => void> & Send";
     const entry = input(
@@ -446,9 +446,10 @@ function workerProject(worker = "worker") {
             }) }, fail);
         }`,
     );
-    const job = local
-        ? { keeps: true, calls: ["later"], accepts: "native" }
-        : { executor: "fresh", accepts: "native", calls: ["later", "foreign"], keeps: true };
+    const job =
+        local || retirement
+            ? { keeps: true, calls: ["later"], accepts: "native" }
+            : { executor: "fresh", accepts: "native", calls: ["later", "foreign"], keeps: true };
     const edge = [
         ["submit", "job: owned<" + type + ">", job],
         ["note", "n: int32", {}],
@@ -516,6 +517,12 @@ fn main() {
     }
 }`,
     );
+});
+
+test("a sendable retirement action without a worker contract cannot use a worker link", () => {
+    const { diagnostic } = workerProject("worker", true);
+    assert.equal(diagnostic.code, "RUST_LINK");
+    assert.match(JSON.stringify(diagnostic), /matching thread evidence|own execution/);
 });
 
 test("an ordinary native closure has no outcome path for a stored consuming job", () => {

@@ -3,11 +3,17 @@
 ## Terminal ownership
 
 Follow [S1.1](LLD.md#s11-terminal-query-and-teardown). A TerminalState
-owns the mutex around Attributes. Construct the state without touching
-stdin. Borrow it to update the terminal under the mutex. Attributes
+owns one Lock around an UnsafeCell of Attributes. Construct the state without touching
+stdin. Borrow it to update the terminal under that lock. Attributes
 remains the only owner of the saved record and the restoration operation.
 Retiring a state consumes it. Dropping its contents makes the same last
 restoration attempt as normal slot teardown.
+
+TerminalState promises Send and Sync through Unsafe. The saved terminal
+record contains plain data. Every update enters the same lock, rejects a
+recursive entry, keeps the borrow within the grant and releases the lock
+in finally. Only the boolean result escapes. Final restoration has
+exclusive ownership after the last lease ends.
 
 In Rust keep a TerminalState in `slot(executor, make)` for rawMode. The service runs
 synchronously without a Rust executor. Its reader returns an automatically

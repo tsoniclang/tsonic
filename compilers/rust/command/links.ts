@@ -16,6 +16,7 @@ import { ExternalType } from "../src/selection/native";
 import { OutputStructs } from "../src/selection/structs";
 import { internalCode } from "../src/selection/diagnostic";
 import { Selected, selectExports } from "../src/selection/exports";
+import { workerContract } from "../src/selection/once";
 import { RustOptions } from "../src/selection/options";
 import {
     linkApplication,
@@ -260,7 +261,12 @@ function supply(
     // The adapter adds the caller's executor after the last declared input.
     for (let input: uint32 = 0; input < link.conversions.len(); input += 1) {
         if (!caller || input !== count) {
-            linkValue(options, link.conversions[input]);
+            const form = link.conversions[input];
+            if (form === "send-once") {
+                linkValue(options, workerContract(external, input) ? "worker" : "FnOnce(direct)");
+            } else {
+                linkValue(options, form);
+            }
         }
     }
     linkNeeds(options, link.immediate, link.waits ? link.error : null, null, link.unsafe ? "unsafe" : "safe");

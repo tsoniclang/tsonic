@@ -66,7 +66,19 @@ export class Demand implements ImplicitlyCopyable {
 export class DemandIndex {
     readonly driver: DriverBodies;
 
-    constructor(program: Program, bodies: BodyList, entries: List<Entry>, demand: List<Demand>, driver: DriverBodies) {
+    constructor(
+        program: Program,
+        bodies: BodyList,
+        entries: List<Entry>,
+        demand: List<Demand>,
+        driver: DriverBodies,
+        retained: List<UseSite>,
+    ) {
+        design();
+    }
+
+    // A pending task from this call needs an owner until awaited, transferred or closed.
+    retainsTask(body: uint32, operation: OperationId): boolean {
         design();
     }
 

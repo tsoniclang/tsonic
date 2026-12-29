@@ -218,7 +218,7 @@ export function emitTypes(
             link.struct(type);
         }
     }
-    if (names.frames.stepped(layout)) {
+    if (names.frames.stepped(program, layout)) {
         writeFrames(link);
     }
     if (layout.steps.any()) {

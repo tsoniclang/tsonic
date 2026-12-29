@@ -161,6 +161,9 @@ function inspect(
     result: mut<Library[]>,
 ): void {
     const root = result[0].module.split("::")[0];
+    for (let i: uint32 = 0; i < result.len(); i += 1) {
+        result[i].nativeFile = homes.nativeFile;
+    }
     if (doc.version === "60") {
         collectSymbols(doc.json, reader.symbols);
     }
@@ -426,7 +429,7 @@ export class Reader {
                 this.standardIds.set(item.path, known === null || known === item.id ? item.id : "");
             }
             const binding = item.binding;
-            if (binding !== null) {
+            if (lib.nativeFile && binding !== null) {
                 this.ids.set(binding.id, this.links.len());
             }
             this.ids.set(item.id, this.links.len());
@@ -458,6 +461,17 @@ export class Reader {
         }
         const canonical = this.definitions.get(dependency) ?? dependency;
         return !canonical.isEmpty() && (this.standardIds.get(canonical) ?? "") === id;
+    }
+
+    // A binding has a file-specific id. Its conversion, requirements and
+    // method path are the defining item's, even across multiple aliases.
+    forwardBinding(this: mut<Reader>, alias: string, item: string): boolean {
+        const index = this.ids.get(item);
+        if (index === null) {
+            return false;
+        }
+        this.ids.set(alias, index);
+        return true;
     }
 
     find(id: string): Link | null {

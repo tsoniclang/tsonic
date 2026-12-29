@@ -1,3 +1,4 @@
+import type { External } from "@program/rows/boundary";
 import { valueExecutor } from "../machine/driver.js";
 import { Suppliers, type Supplier } from "@program/targets/suppliers";
 import { pointer } from "../layout/loan.js";
@@ -22,6 +23,24 @@ import type { Link, Links, Providers } from "./links.js";
 import type { Layout } from "../layout/layout.js";
 
 export const once = "once(direct)";
+
+// Send and a static lifetime describe a representation. Only this
+// particular input's contract can authorize a worker invocation.
+export function workerContract(row: External, index: uint32): boolean {
+    if (index >= row.signature.inputs.count) {
+        return false;
+    }
+    const rule = row.rules.input(index);
+    const executor = rule.executor;
+    return (
+        executor !== null &&
+        executor.fresh &&
+        rule.retained &&
+        rule.calls.later &&
+        rule.calls.foreign &&
+        !rule.calls.overlapping
+    );
+}
 
 // Only this selected call consumes the temporary. The function type
 // itself may also have other inhabitants that need a stored handle.
@@ -88,7 +107,6 @@ export function callbacks(
             }
             if (conversion !== once) {
                 const form = layout.arrow(program, input.type);
-                const executor = row.rules.input(j).executor;
                 if (
                     !form.consumes ||
                     !program.types.kind(program.types.resultType(input.type)).same(kindVoid) ||
@@ -106,8 +124,7 @@ export function callbacks(
                 }
                 if (
                     !form.sent ||
-                    executor === null ||
-                    !executor.fresh ||
+                    !workerContract(row, j) ||
                     link.count !== 2 ||
                     link.unsafe() ||
                     link.error !== "failure" ||

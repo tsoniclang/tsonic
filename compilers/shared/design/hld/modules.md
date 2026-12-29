@@ -77,8 +77,8 @@ The last column names the test folder relative to `test`.
 | program/projection | Interprets a choice in a template under a particular application | answers applications decisions deliveries | program |
 | program/types | Calculates layouts and type contents used by the closed program | contents declarations layouts outside placement public-names type-contents type-text | program |
 | program/targets | Determines which operations and storage a target must retain | refusal releasing reliances supply | program/ownership |
-| program/targets/selection | Select entries and close their demands over checked rows | cycles demand dispatch ends invocations jobs selection storage | program/ownership |
-| program/targets/control | Projects required work and destinations and proves where frames may live | cases exits flags frames ready regions releases stays storage | program/ownership |
+| program/targets/selection | Select entries and close their demands over checked rows | cycles demand dispatch ends invocations jobs ready selection storage | program/ownership |
+| program/targets/control | Projects required work and destinations and proves where frames may live | cases exits flags frames regions releases stays storage | program/ownership |
 | program/reads | Projects slot access, deferred reads, construction runs and list intervals | chain construction guard nesting pattern | program |
 | program/loans | Projects loan positions, referents and dependencies through the closed bodies | flow nodes promises sources table | program/ownership |
 | program/applications | Reserves each needed instance and resolves its concrete call targets | clones demand entries instantiate pending requirements sites targets translation | program/entry |

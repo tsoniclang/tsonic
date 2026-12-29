@@ -55,7 +55,7 @@ pub(crate) fn close_context() -> Context<'static> {
 }
 
 pub fn close_frame<T>(
-    frame: Pin<&mut impl Future<Output = Delivery<T>>>,
+    frame: Pin<&mut (impl Future<Output = Delivery<T>> + ?Sized)>,
     release: fn(T) -> Result<(), Failure>,
 ) -> Result<(), Failure> {
     match frame.poll(&mut close_context()) {
@@ -167,10 +167,19 @@ where F: Future<Output = Delivery<U>>, C: Fn(U) -> Delivery<T> {
     }
 }
 
-pub struct Task<T: 'static> {
+struct Host<T: 'static> {
     turns: Weak<Loop>,
     id: usize,
-    frame: Option<Rc<dyn Producer<T>>>,
+    frame: Rc<dyn Producer<T>>,
+}
+
+enum State<T: 'static> {
+    Host(Host<T>),
+    Installed(Installed<T>),
+}
+
+pub struct Task<T: 'static> {
+    state: Option<State<T>>,
 }
 
 pub fn begin<T: 'static>(
@@ -197,38 +206,75 @@ pub fn begin_with<T: 'static, U: 'static>(
         release,
     });
     let id = turns.register(frame.clone());
-    Ok(Task { turns: Rc::downgrade(&turns), id, frame: Some(frame) })
+    Ok(Task { state: Some(State::Host(Host { turns: Rc::downgrade(&turns), id, frame })) })
 }
 
 impl<T> Task<T> {
     pub async fn wait(mut self) -> Delivery<T> {
         poll_fn(|cx| {
             if closing(cx) { return Poll::Ready(Closed(self.finish())); }
-            let frame = self.frame.as_ref().unwrap();
-            if let Some(result) = frame.take() {
-                self.frame = None;
-                Poll::Ready(result)
-            } else {
-                let turns = self.turns.upgrade().expect("task wait requires its owning loop");
-                frame.listen(turns.waiter(cx));
-                Poll::Pending
-            }
+            let result = match self.state.as_mut().expect("one task owner") {
+                State::Installed(active) => active.poll(cx),
+                State::Host(host) => {
+                    if let Some(result) = host.frame.take() {
+                        Poll::Ready(result)
+                    } else {
+                        let turns = host.turns.upgrade().expect("task wait requires its owning loop");
+                        host.frame.listen(turns.waiter(cx));
+                        Poll::Pending
+                    }
+                }
+            };
+            if result.is_ready() { self.state.take(); }
+            result
         }).await
     }
 
     pub fn background(mut self, place: &'static str) -> Result<(), Failure> {
         let turns = Loop::current(place)?;
-        if !self.turns.ptr_eq(&Rc::downgrade(&turns)) {
+        let Some(State::Host(host)) = self.state.as_ref() else { panic!("expected a host task"); };
+        if !host.turns.ptr_eq(&Rc::downgrade(&turns)) {
             return Err(Failure::new(crate::Text::literal("Task belongs to another loop"), place));
         }
-        turns.detach(self.id, self.frame.take().unwrap());
+        turns.detach(host.id, host.frame.clone());
+        self.state.take();
         Ok(())
     }
 
+    pub fn retain(
+        mut self, independent: bool, admit: impl FnOnce(PollRoot, EndRoot, bool) -> Result<Rights, Failure>,
+    ) -> Result<Self, Failure> {
+        let Some(State::Installed(task)) = &mut self.state else { panic!("expected an installed task"); };
+        if let Err(reason) = task.admit(independent, admit) {
+            return Err(self.finish().err().unwrap_or(reason));
+        }
+        Ok(self)
+    }
+
+    pub fn detach(
+        mut self, admit: impl FnOnce(PollRoot, EndRoot, bool) -> Result<Rights, Failure>,
+    ) -> Result<(), Failure> {
+        let Some(State::Installed(task)) = &mut self.state else { panic!("expected an installed task"); };
+        task.slot.detached.set(true);
+        if !task.slot.live.get() { task.transfer()?; }
+        if let Err(reason) = task.admit(false, admit) {
+            task.slot.detached.set(false);
+            return Err(self.finish().err().unwrap_or(reason));
+        }
+        let stop = task.frame.take().expect("detached root");
+        self.state.take();
+        stop(false)
+    }
+
     fn finish(&mut self) -> Result<(), Failure> {
-        let Some(frame) = self.frame.take() else { return Ok(()) };
-        if let Some(turns) = self.turns.upgrade() { turns.forget(self.id); }
-        frame.close()
+        match self.state.take() {
+            None => Ok(()),
+            Some(State::Host(host)) => {
+                if let Some(turns) = host.turns.upgrade() { turns.forget(host.id); }
+                host.frame.close()
+            }
+            Some(State::Installed(mut task)) => task.finish(),
+        }
     }
 
     pub fn close(mut self) -> Result<(), Failure> { self.finish() }
@@ -470,6 +516,228 @@ impl<A: Send + 'static> WakeRight<A> {
     }
 }
 
+// An installed application gives its checked driver these two owner-local
+// callbacks. Only a clone of the notification waker leaves the owner.
+pub type PollRoot = Box<dyn Fn() -> Result<Option<bool>, Failure>>;
+pub type EndRoot = Box<dyn Fn() -> Result<(), Failure>>;
+pub type Stop = Box<dyn FnOnce(bool) -> Result<(), Failure>>;
+pub type Deliver = Box<dyn Fn(Option<Failure>) -> Result<(), Failure>>;
+
+pub struct Rights {
+    stop: Stop,
+    waker: Waker,
+    revoke: Box<dyn FnOnce() -> Result<(), Failure>>,
+}
+
+impl Rights {
+    pub fn new<A: Send + 'static>(
+        stop: Stop, action: A, post: fn(&A), end: fn(A) -> Result<(), Failure>,
+    ) -> Self {
+        let token = WakeRight::new(action, post);
+        Self { stop, waker: token.waker(), revoke: Box::new(move || end(token.revoke())) }
+    }
+}
+
+type Pending<T> = Pin<Box<dyn Future<Output = Delivery<T>>>>;
+type Revoke = Box<dyn FnOnce() -> Result<(), Failure>>;
+
+struct Slot<T> {
+    pending: RefCell<Option<Pending<T>>>,
+    outcome: RefCell<Option<Delivery<T>>>,
+    notify: RefCell<Option<(Waker, Revoke)>>,
+    release: fn(T) -> Result<(), Failure>,
+    detached: std::cell::Cell<bool>,
+    transferring: std::cell::Cell<bool>,
+    live: std::cell::Cell<bool>,
+}
+
+impl<T> Slot<T> {
+    fn new(release: fn(T) -> Result<(), Failure>) -> Self {
+        Self {
+            pending: RefCell::new(None),
+            outcome: RefCell::new(None),
+            notify: RefCell::new(None),
+            release,
+            detached: std::cell::Cell::new(false),
+            transferring: std::cell::Cell::new(false),
+            live: std::cell::Cell::new(true),
+        }
+    }
+
+    fn publish(&self, result: Delivery<T>) -> Result<(), Failure> {
+        if !self.live.replace(false) {
+            return result.discard(self.release);
+        }
+        if self.detached.get() {
+            return result.end(self.release);
+        }
+        self.outcome.replace(Some(result));
+        Ok(())
+    }
+
+    fn revoke(&self) -> Result<(), Failure> {
+        match self.notify.take() {
+            Some((_, revoke)) => revoke(),
+            None => Ok(()),
+        }
+    }
+
+    fn step(&self, cx: &mut Context<'_>) -> Result<bool, Failure> {
+        let Some(mut future) = self.pending.take() else { return Ok(!self.live.get()); };
+        match future.as_mut().poll(cx) {
+            Poll::Ready(answer) => {
+                drop(future);
+                self.publish(answer)?;
+                Ok(true)
+            }
+            Poll::Pending => {
+                self.pending.replace(Some(future));
+                Ok(false)
+            }
+        }
+    }
+
+    fn resume(&self) -> Result<Option<bool>, Failure> {
+        if let Some(ready) = self.outcome.take() {
+            debug_assert!(self.detached.get());
+            ready.end(self.release)?;
+            return Ok(Some(true));
+        }
+        let waker = self.notify.borrow().as_ref().expect("admitted frame").0.clone();
+        self.step(&mut Context::from_waker(&waker)).map(Some)
+    }
+
+    fn end(&self) -> Result<(), Failure> {
+        let retired = self.revoke();
+        if !self.transferring.get() {
+            if let Some(mut pending) = self.pending.take() {
+                self.live.set(false);
+                close_frame(pending.as_mut(), self.release)?;
+            }
+            if self.detached.get() {
+                if let Some(ready) = self.outcome.take() {
+                    ready.end(self.release)?;
+                }
+            }
+        }
+        retired
+    }
+}
+
+struct Installed<T> {
+    slot: Rc<Slot<T>>,
+    // Stop the registration before transferring the pin to an awaiting parent.
+    frame: Option<Stop>,
+}
+
+impl<T: 'static> Installed<T> {
+    fn new(slot: Rc<Slot<T>>) -> Self {
+        Self { slot, frame: None }
+    }
+
+    fn admit(
+        &mut self,
+        independent: bool,
+        admit: impl FnOnce(PollRoot, EndRoot, bool) -> Result<Rights, Failure>,
+    ) -> Result<(), Failure> {
+        if self.frame.is_some() || (!self.slot.live.get() && !self.slot.detached.get()) {
+            return Ok(());
+        }
+        let poll = self.slot.clone();
+        let end = self.slot.clone();
+        let rights = admit(Box::new(move || poll.resume()), Box::new(move || end.end()), independent)?;
+        self.slot.notify.replace(Some((rights.waker, rights.revoke)));
+        self.frame = Some(rights.stop);
+        Ok(())
+    }
+
+    fn transfer(&mut self) -> Result<(), Failure> {
+        if let Some(stop) = self.frame.take() {
+            self.slot.transferring.set(true);
+            let revoked = self.slot.revoke();
+            let retired = stop(self.slot.live.get());
+            self.slot.transferring.set(false);
+            retired?;
+            revoked?;
+        }
+        Ok(())
+    }
+
+    fn poll(&mut self, cx: &mut Context<'_>) -> Poll<Delivery<T>> {
+        if let Err(reason) = self.transfer() {
+            return Poll::Ready(Failed(self.finish().err().unwrap_or(reason)));
+        }
+        if self.slot.live.get() {
+            if let Err(reason) = self.slot.step(cx) { return Poll::Ready(Failed(reason)); }
+        }
+        match self.slot.outcome.take() {
+            Some(answer) => Poll::Ready(answer),
+            None => Poll::Pending,
+        }
+    }
+
+    fn finish(&mut self) -> Result<(), Failure> {
+        let retired = self.transfer();
+        self.slot.end()?;
+        if let Some(value) = self.slot.outcome.take() { value.discard(self.slot.release)?; }
+        retired
+    }
+}
+
+pub fn started<T: 'static>(
+    future: impl Future<Output = Delivery<T>> + 'static,
+    release: fn(T) -> Result<(), Failure>,
+) -> Result<Task<T>, Failure> {
+    let slot = Rc::new(Slot::new(release));
+    slot.pending.replace(Some(Box::pin(future)));
+    slot.step(&mut Context::from_waker(Waker::noop()))?;
+    Ok(Task { state: Some(State::Installed(Installed::new(slot))) })
+}
+
+struct Subscription {
+    live: std::cell::Cell<bool>,
+    result: RefCell<Option<Delivery<()>>>,
+    waiter: RefCell<Option<Waker>>,
+}
+
+impl Subscription {
+    fn deliver(&self, error: Option<Failure>) -> Result<(), Failure> {
+        if self.live.replace(false) {
+            self.result.replace(Some(match error { Some(e) => Failed(e), None => Delivered(()) }));
+            if let Some(waiter) = self.waiter.take() { waiter.wake(); }
+        }
+        Ok(())
+    }
+}
+
+pub fn subscription(
+    install: impl FnOnce(Deliver) -> Result<Stop, Failure>,
+) -> Result<Task<()>, Failure> {
+    let slot = Rc::new(Subscription {
+        live: std::cell::Cell::new(true),
+        result: RefCell::new(None),
+        waiter: RefCell::new(None),
+    });
+    let deliver = slot.clone();
+    let mut ticket = Some(install(Box::new(move |error| deliver.deliver(error)))?);
+    let waiting = poll_fn(move |cx| {
+        if closing(cx) {
+            slot.waiter.take();
+            let live = slot.live.replace(false);
+            return Poll::Ready(Closed(ticket.take().unwrap()(live)));
+        }
+        if let Some(value) = slot.result.take() {
+            return Poll::Ready(match ticket.take().unwrap()(false) {
+                Ok(()) => value,
+                Err(error) => Failed(error),
+            });
+        }
+        slot.waiter.replace(Some(cx.waker().clone()));
+        Poll::Pending
+    });
+    started(waiting, |_| Ok(()))
+}
+
 #[cfg(test)]
 mod notifications {
     use super::*;
@@ -519,5 +787,144 @@ mod notifications {
             assert_eq!(Arc::strong_count(&count), 2);
         });
         assert_eq!(Arc::strong_count(&count), 1);
+    }
+}
+#[cfg(test)]
+mod installed {
+    use super::*;
+    use std::cell::Cell;
+    use std::sync::{Arc, atomic::{AtomicUsize, Ordering::SeqCst}};
+
+    #[derive(Clone, Default)]
+    struct Queue {
+        frame: Rc<RefCell<Option<(PollRoot, EndRoot)>>>,
+        posts: Arc<AtomicUsize>,
+        ends: Arc<AtomicUsize>,
+        stops: Rc<Cell<usize>>,
+    }
+
+    impl Queue {
+        fn admit(&self, poll: PollRoot, end: EndRoot, independent: bool) -> Result<Rights, Failure> {
+            assert!(!independent);
+            assert!(self.frame.replace(Some((poll, end))).is_none());
+            let owner = self.clone();
+            let stop = Box::new(move |cancel| {
+                if cancel {
+                    owner.stops.set(owner.stops.get() + 1);
+                    owner.finish()?;
+                }
+                Ok(())
+            });
+            Ok(Rights::new(stop, (self.posts.clone(), self.ends.clone()),
+                |pair| { pair.0.fetch_add(1, SeqCst); },
+                |pair| { pair.1.fetch_add(1, SeqCst); Ok(()) }))
+        }
+
+        fn turn(&self) -> Result<bool, Failure> {
+            let (poll, end) = self.frame.take().expect("scheduled turn");
+            match poll() {
+                Ok(Some(true)) => { end()?; Ok(true) }
+                Ok(_) => { self.frame.replace(Some((poll, end))); Ok(false) }
+                Err(error) => { end()?; Err(error) }
+            }
+        }
+
+        fn finish(&self) -> Result<(), Failure> {
+            if let Some((_, end)) = self.frame.take() { end()?; }
+            Ok(())
+        }
+    }
+
+    fn release(counter: Rc<Cell<usize>>) -> Result<(), Failure> {
+        counter.set(counter.get() + 1);
+        Ok(())
+    }
+
+    #[test]
+    fn ready_has_no_ticket_until_detached_and_ends_on_the_queued_turn() {
+        let count = Rc::new(Cell::new(0));
+        let queue = Queue::default();
+        let value = count.clone();
+        let task = started(async move { Delivered(value) }, release).unwrap();
+        let task = task.retain(false, |_, _, _| panic!("ready")).unwrap();
+        task.detach(|p, e, i| queue.admit(p, e, i)).unwrap();
+        assert_eq!(count.get(), 0);
+        assert!(queue.turn().unwrap());
+        assert_eq!(count.get(), 1);
+        assert_eq!(queue.ends.load(SeqCst), 1);
+    }
+
+    #[test]
+    fn pending_pin_moves_to_the_parent_after_the_old_wake_is_revoked() {
+        let queue = Queue::default();
+        let stale = Rc::new(RefCell::new(None));
+        let record = stale.clone();
+        let mut step = 0;
+        let future = poll_fn(move |cx| {
+            step += 1;
+            match step {
+                1 => Poll::Pending,
+                2 => {
+                    record.replace(Some(cx.waker().clone()));
+                    cx.waker().wake_by_ref();
+                    Poll::Pending
+                }
+                3 => Poll::Ready(Delivered(41)),
+                _ => panic!("polled after completion"),
+            }
+        });
+        let task = started(future, |_| Ok(())).unwrap();
+        let task = task.retain(false, |p, e, i| queue.admit(p, e, i)).unwrap();
+        let task = task.retain(false, |_, _, _| panic!("duplicate admission")).unwrap();
+        assert!(!queue.turn().unwrap());
+        let mut waiting = std::pin::pin!(task.wait());
+        assert!(matches!(waiting.as_mut().poll(&mut Context::from_waker(Waker::noop())), Poll::Ready(Delivered(41))));
+        stale.take().unwrap().wake();
+        assert_eq!(queue.posts.load(SeqCst), 1);
+        assert_eq!(queue.stops.get(), 1);
+        assert_eq!(queue.ends.load(SeqCst), 1);
+    }
+
+    #[test]
+    fn closing_a_retained_root_invalidates_delivery_before_cancel_and_preserves_failure() {
+        let queue = Queue::default();
+        let task = subscription(|deliver| Ok(Box::new(move |cancel| {
+            assert!(cancel);
+            deliver(None)?;
+            Err(Failure::new(crate::Text::literal("cancel"), "test"))
+        }))).unwrap();
+        let task = task.retain(false, |p, e, i| queue.admit(p, e, i)).unwrap();
+        assert!(!queue.turn().unwrap());
+        assert!(task.close().is_err());
+        assert_eq!(queue.stops.get(), 1);
+        assert_eq!(queue.ends.load(SeqCst), 1);
+        assert_eq!(queue.posts.load(SeqCst), 0);
+    }
+
+    #[test]
+    fn detached_subscription_reuses_its_root_and_offers_failure_once() {
+        let queue = Queue::default();
+        let notification = Rc::new(RefCell::new(None));
+        let count = Rc::new(Cell::new(0));
+        let ended = count.clone();
+        let task = subscription(|deliver| {
+            notification.replace(Some(deliver));
+            Ok(Box::new(move |cancel| {
+                assert!(!cancel);
+                ended.set(ended.get() + 1);
+                Ok(())
+            }))
+        }).unwrap();
+        let task = task.retain(false, |p, e, i| queue.admit(p, e, i)).unwrap();
+        task.detach(|_, _, _| panic!("duplicate background root")).unwrap();
+        assert!(!queue.turn().unwrap());
+        let complete = notification.take().unwrap();
+        complete(Some(Failure::new(crate::Text::literal("failed"), "test"))).unwrap();
+        complete(None).unwrap();
+        assert_eq!(queue.posts.load(SeqCst), 1);
+        assert!(queue.turn().is_err());
+        assert_eq!(queue.ends.load(SeqCst), 1);
+        assert_eq!(count.get(), 1);
+        assert!(queue.frame.borrow().is_none());
     }
 }

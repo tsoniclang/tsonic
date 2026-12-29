@@ -11,6 +11,17 @@ export function linkTurn(options, id) {
     api.linkNeeds(options, false, true, "");
 }
 
+export function linkDriver(program, options) {
+    const linked = new Set();
+    for (const site of api.externalClasses(program)) {
+        if (site.name === "Executor" && site.instance === "driver") {
+            api.linkClass(options, site.id, "native.loop", "Executor");
+            linked.add(site.id);
+        }
+    }
+    return linked;
+}
+
 export function emit(program, root, names) {
     const options = api.createOptions();
     for (const name of names) {
@@ -20,7 +31,7 @@ export function emit(program, root, names) {
     if (later) {
         linkTurn(options, later.id);
     }
-    const used = linkBoundary(program, options);
+    const used = linkBoundary(program, options, linkDriver(program, options));
     const { project, diagnostic } = api.emitMojo(program, options);
     return diagnostic === null
         ? { files: boundaryFiles(project.files, used), exports: project.manifest.exports }

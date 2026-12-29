@@ -1,3 +1,4 @@
+import { roleTaskBackground } from "../../../source/facts.js";
 import { cloneOf, MachineTarget } from "../../../core/operations/machine.js";
 import { Graph } from "../../../base/order/graph.js";
 import { Id } from "../../../base/identity/id.js";
@@ -165,6 +166,9 @@ export class Invocations {
             let walks: Uint32Vector | null = null;
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
                 const operation = rows.row(id).operation;
+                if (selected !== null && selected.retainsTask(body, id)) {
+                    this.executor.replace(body, 1);
+                }
                 if (is<Advance>(operation) && is<Produce>(operation.item)) {
                     if (operation.item.waits) {
                         this.executor.replace(body, 1);
@@ -474,7 +478,7 @@ export class Invocations {
                 this.executor.replace(node, 1);
             }
             const signature = external.signature;
-            if (contents.starts(signature.result)) {
+            if (roleTaskBackground.same(external.rules.effects.runtime) || contents.starts(signature.result)) {
                 this.starts.replace(node, 1);
             }
             for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {

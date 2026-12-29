@@ -5,6 +5,19 @@ export const shared = name => import(new URL("../test/cases/" + name, import.met
 const { compiler, build } = await shared("current.mjs");
 const { projectOf } = await shared("read.mjs");
 
+const { addFrame, addExecutor } = await import(
+    new URL("../test/program/entry/executor.mjs", import.meta.resolve("@tsonic/host/build"))
+);
+
+export const caseApi = {
+    ...api,
+    checkSource(project) {
+        addFrame(api, project);
+        addExecutor(api, project);
+        return api.checkSource(project);
+    },
+};
+
 export function sourceProject(application) {
     return build(api, projectOf({ modules: [], roots: [], library: !application, ambient: { project: ["lang:all"] } }));
 }
@@ -25,5 +38,5 @@ export function selected(program, options) {
 }
 
 export function engine() {
-    return compiler(api, emit);
+    return compiler(caseApi, emit);
 }

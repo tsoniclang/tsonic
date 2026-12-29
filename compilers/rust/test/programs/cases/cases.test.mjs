@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as api from "@tsonic/rust";
 import { runClient } from "../../support/build.mjs";
-import { engine, selected, shared, sourceProject } from "../../support/adapter.mjs";
+import { caseApi, engine, selected, shared, sourceProject } from "../../support/adapter.mjs";
 import { interpreterCases } from "../../support/miri.mjs";
 import { groups, runAll } from "../../support/join.mjs";
 
@@ -54,7 +54,7 @@ test("native storage survives and releases partial objects", async () => {
     for (const [name, source] of [
         ["ordinary", pair()],
         ["addressed", pair("this.read();", "read(): int32 { return this.value; }")],
-        ["hook", ['import { drop } from "lang:classes";', ...pair("", "@drop end(this: mut<this>): void {}")]],
+        ["hook", ['import { drop } from "lang:classes";', ...pair("", "@drop end(this: mut<Pair>): void {}")]],
         ["record", read("{ name: `ten${divisor}`, value: 10 / divisor }")],
     ]) {
         const calls = [
@@ -309,7 +309,7 @@ test("Cargo checks each additional entry exposed by shared inline cases", async 
     const rows = [],
         failures = [];
     for (const row of await readCases()) {
-        const { wrong } = await everyOutput(api, [row], additional(rows, row.name));
+        const { wrong } = await everyOutput(caseApi, [row], additional(rows, row.name));
         failures.push(...wrong);
     }
     assert.deepEqual(failures, []);

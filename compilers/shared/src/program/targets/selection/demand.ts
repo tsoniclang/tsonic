@@ -1,4 +1,5 @@
-import { roleTaskSuspend } from "../../../source/facts.js";
+import { roleTaskBackground, roleTaskSuspend } from "../../../source/facts.js";
+import { frameBody, ReadyTasks, retainedCalls } from "./ready.js";
 import { Jobs } from "./jobs.js";
 import {
     cloneOf,
@@ -52,7 +53,7 @@ import {
     type mut,
     type uint32,
 } from "../../../platform/core.js";
-import { appendRow, type List, rowAt, rowCount } from "../../../platform/list.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { ModuleId } from "../../../source/project.js";
 import { kindTask } from "../../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
@@ -188,12 +189,16 @@ export class Discovery {
     private subjects: PairIndex | null;
     private install: InstanceId | null;
     private frame: InstanceId | null;
+    private retained: List<UseSite>;
+    private ready: ReadyTasks | null;
 
     jobs: Jobs;
     requests: Requests;
 
     constructor(rows: mut<List<Demand>>, context: Context) {
         this.jobs = new Jobs();
+        this.retained = createList<UseSite>();
+        this.ready = null;
         this.install = null;
         this.frame = null;
         this.requests = new Requests();
@@ -433,6 +438,7 @@ export class Discovery {
         }
         this.index.select(number);
         const form = context.bodies.form(context.program, number);
+        const retained = retainedCalls(context.program, verified);
         const order = written(body, body.root);
         for (let i: uint32 = 0; i < order.count(); i += 1) {
             const id = order.at(i);
@@ -442,7 +448,19 @@ export class Discovery {
             const row = body.row(id);
             const use = new UseSite(row.origin, at.home, new Source(row.origin, i), number, id);
             this.subject(row.origin);
-            this.operation(context, body, row.operation, use, form.waits && form.yields);
+            const op = row.operation;
+            if (retained !== null && retained.at(id.position) !== 0 && is<Call>(op)) {
+                const callee = frameBody(context.program, context.bodies, op);
+                if (callee !== null && this.ready === null) {
+                    this.ready = new ReadyTasks(context.program, context.bodies);
+                }
+                const proof: borrow<ReadyTasks | null> = this.ready;
+                if (callee === null || proof === null || !proof.completes(callee)) {
+                    appendRow(this.retained, use);
+                    this.rootFrame(context, use);
+                }
+            }
+            this.operation(context, body, op, use, form.waits && form.yields);
         }
         for (let i: uint32 = 0; i < verified.actionCount(); i += 1) {
             const action = new Id<Action>(i);
@@ -516,7 +534,11 @@ export class Discovery {
             this.signature(context, external.signature, use);
             this.application(context, external.application, use);
             // An external can also be reached as a function value, without a direct call.
-            if (this.install === null && roleTaskSuspend.same(external.rules.effects.runtime)) {
+            const runtime = external.rules.effects.runtime;
+            if (roleTaskBackground.same(runtime)) {
+                this.rootFrame(context, use);
+            }
+            if (this.install === null && roleTaskSuspend.same(runtime)) {
                 const install = this.registration(context, use, context.program.driverRoots.install, "install");
                 this.install = install;
             }
@@ -552,7 +574,7 @@ export class Discovery {
             this.install,
             this.frame,
         );
-        let index = new DemandIndex(context.program, context.bodies, entries, this.rows, driver);
+        let index = new DemandIndex(context.program, context.bodies, entries, this.rows, driver, this.retained);
         this.jobs.install(index);
         return move(index);
     }

@@ -63,7 +63,7 @@ export function main(): void {
     const lease = output.acquire();
     if (lease.descriptor() !== 1) { throw new Error("wrong descriptor"); }
     close(output);
-    const socket = new Socket(AddressFamily.InterNetwork(), SocketType.Dgram(), ProtocolType.Udp());
+    const socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
     const ownedSocket = adopt(socket);
     hold(ownedSocket);
     const h = File.OpenHandle("src/main.ts", FileMode.Open, FileAccess.Read, FileShare.Read, FileOptions.None);
@@ -290,7 +290,7 @@ test("CLR object inputs, enum values, native integers and explicit cursors keep 
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `import { Environment, Object } from "System";
+        `import { Convert, Environment, Object, Type, TypeCode } from "System";
 import { SafeFileHandle } from "Microsoft.Win32.SafeHandles";
 import { IPAddress, IPEndPoint } from "System.Net";
 import { AddressFamily } from "System.Net.Sockets";
@@ -302,7 +302,7 @@ export function main(): void {
     if (ip.Equals(new Object())) throw new Error("object input");
     const point = new IPEndPoint(ip, 0);
     const family = point.AddressFamily();
-    if (family !== AddressFamily.InterNetwork() || family.ToString() !== "InterNetwork") throw new Error("enum");
+    if (family !== AddressFamily.InterNetwork || family.ToString() !== "InterNetwork") throw new Error("enum");
     const address = point.Serialize();
     address.set(3, 17);
     if (address.get(3) !== 17) throw new Error("indexer");
@@ -312,7 +312,10 @@ export function main(): void {
     const entries = variables.GetEnumerator();
     let count: int32 = 0;
     while (entries.MoveNext()) {
-        if (entries.Key().asString() === null) throw new Error("key");
+        const key = entries.Key();
+        if (key === null || Type.GetTypeCode(key.GetType()) !== TypeCode.String || Convert.ToString(key) === null) {
+            throw new Error("key");
+        }
         count += 1;
     }
     if (count !== variables.Count()) throw new Error("inherited property");
