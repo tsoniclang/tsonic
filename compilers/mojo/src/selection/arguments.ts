@@ -19,7 +19,7 @@ import {
 } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
-import { destroysArguments } from "../layout/release.js";
+import { categoryOwner } from "@source/facts";
 import { nativeCount, typeName } from "../layout/shape.js";
 import { scalar, scalarUnion } from "../layout/union.js";
 import { concat } from "../platform/format.js";
@@ -105,10 +105,12 @@ function satisfies(program: Program, layout: Layout, type: TypeId, trait: string
 
 function missing(program: Program, layout: Layout, row: ClassLayout, id: string, links: SuppliedLinks): string | null {
     const count = program.types.argumentCount(row.type);
-    const automatic = destroysArguments(row) && links.stores(id);
+    const category = row.form.category;
+    const automatic = category !== null && category.same(categoryOwner);
     for (let i: uint32 = 0; automatic && i < count; i += 1) {
+        const storage = program.types.hiddenArgument(row.type, i);
         const type = program.types.argument(row.type, i);
-        if (layout.releasing.requiresPlan(type)) {
+        if (storage !== null && storage.stored() && layout.releasing.requiresPlan(type)) {
             return concat(
                 concat(row.name, " cannot hold "),
                 concat(shown(program, type), " with a planned release. Keep the owner in Tsonic"),

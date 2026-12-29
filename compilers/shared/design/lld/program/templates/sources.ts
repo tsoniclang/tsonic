@@ -3,6 +3,10 @@
  */
 
 import { design } from "../../design.js";
+import type { PairIndex } from "../../base/identity/pair-index.js";
+import type { InstanceKey } from "../../core/storage/key.js";
+import type { GroupCode } from "../../instances/template.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
 import { Arena } from "../../base/identity/arena.js";
 import { IdList } from "../../base/identity/list.js";
 import type { Body } from "../../core/bodies/body.js";
@@ -16,7 +20,27 @@ import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Demand } from "../applications/demand.js";
 import { type Source } from "../applications/translation.js";
 
+// Keep the selections made during the actual publication of a body and its arrows.
+export class ObservedBody {
+    readonly instance: uint32;
+    readonly key: InstanceKey;
+    readonly signature: TypeId;
+    readonly relocation: PairIndex | null;
+    readonly calls: PairIndex;
+
+    constructor(
+        instance: uint32,
+        key: InstanceKey,
+        signature: TypeId,
+        relocation: owned<PairIndex | null>,
+        code: GroupCode,
+    ) {
+        design();
+    }
+}
+
 export class Sources {
+    applications: Arena<ObservedBody> | null;
     // Only final translations outside the working cache. Never a new source for compilation.
     retired: Arena<Source> | null;
     retainedCount(): uint32 {

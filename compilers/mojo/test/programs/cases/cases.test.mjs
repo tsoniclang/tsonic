@@ -205,6 +205,18 @@ test("choices of constants survive another call and a wait", async context => {
     context.diagnostic(JSON.stringify(await compareConstants(compiler(), { runAll })));
 });
 
+test("first and subsequent reads of an empty boundary leave no case allocations", async () => {
+    const source = ['import { notes } from "./boundary";', "export function run(): int32[] { return notes(); }"];
+    const calls = [{ call: "run", gives: [] }];
+    const rows = ["first", "second"].map(name => ({
+        name,
+        content: { source, calls, boundary: true, library: true, accepted: true },
+    }));
+    const { ran, wrong } = await runCalls(compiler(), rows, { runAll });
+    assert.deepEqual(wrong, []);
+    assert.equal(ran, rows.length);
+});
+
 test("two early returns sharing a producer end execute its visible tail once", async () => {
     const source = [
         'import { record, notes } from "./boundary";',

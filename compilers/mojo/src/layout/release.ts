@@ -5,7 +5,7 @@ import { type borrow, move, type origins, type uint32 } from "@platform/core";
 import type { Selection } from "@program/targets/selection/selection";
 import type { Program } from "@program/rows/program";
 import { Releasing as Owners } from "@program/targets/releasing";
-import { categoryHandle, categoryOwner } from "@source/facts";
+import { categoryOwner } from "@source/facts";
 import { kindCallable, kindInterface, produces } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Environments } from "./environment.js";
@@ -14,12 +14,6 @@ import type { Environments } from "./environment.js";
 export function foreignClassName(program: Program, type: TypeId): string | null {
     const layout: borrow<ClassLayout | null> = program.classLayout(type);
     return layout !== null && layout.form.external !== null ? layout.name : null;
-}
-
-// Only a provider that owns its stored arguments must be able to end them itself.
-export function destroysArguments(row: ClassLayout): boolean {
-    const category = row.form.category;
-    return category === null || !category.same(categoryHandle);
 }
 
 // A provider ends each of its owners as one opaque value. A containing
