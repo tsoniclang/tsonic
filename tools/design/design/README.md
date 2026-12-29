@@ -170,6 +170,12 @@ cell grants no other folder. The longest matching row owns each file.
 Imports within a folder are free. Check private files and re-exports too.
 In shared, `@folder/file` refers to a shared module. In a writer it crosses
 the component boundary.
+The build supplies the writer's formatting module at `src/platform/format.ts`
+(`platform/format.ts` relative to a standalone source root). Resolve the
+relative request from its importer. Only this exact missing writer module
+is external to the folder table. A local file at that path follows the
+usual grant checks and takes precedence in design compilation. A supplied
+formatter cannot justify a grant to the whole source root.
 With a row granting `verify` access to `flow`, an import from `flow` passes.
 An import from `lowering`, a row naming a nonexistent folder or a grant
 that no import uses fails.

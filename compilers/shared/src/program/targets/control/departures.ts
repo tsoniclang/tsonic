@@ -133,6 +133,7 @@ import {
     Landings,
     proofOnly,
     resumption,
+    roundEntry,
     resumesWaiting,
     SignalOwners,
     Starts,
@@ -361,7 +362,7 @@ function loopArrival(view: Observations, outline: Destinations, loop: LoopId, le
     const row = rowAt(view.code.body.structure().statements, node.position);
     if (is<Loop<Child>>(row.kind)) {
         if (body) {
-            return view.point(new Point(row.kind.body, 0));
+            return view.point(roundEntry(row.kind));
         }
         return view.point(leave ? row.kind.onBreak : row.kind.onContinue);
     }
