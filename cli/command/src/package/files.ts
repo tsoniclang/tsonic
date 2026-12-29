@@ -16,6 +16,8 @@ export class Package {
     // Whether only modules of Tsonic use it, so that nothing in it starts.
     readonly library: boolean;
     readonly settings: Settings;
+    // Collection registers this package’s profile at its first module.
+    profileOpened: boolean;
 
     constructor(instance: string, folder: string, installed: boolean, library: boolean, settings: owned<Settings>) {
         this.instance = instance;
@@ -23,6 +25,7 @@ export class Package {
         this.installed = installed;
         this.library = library;
         this.settings = move(settings);
+        this.profileOpened = false;
     }
 
     sources(): string {

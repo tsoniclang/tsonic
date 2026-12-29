@@ -414,9 +414,16 @@ export function entryReachability(api) {
         assert.equal(operand.events[input.observe.phase].reachable, completes, value);
         assert.equal(store.events[replace.phase].reachable, completes, value);
         assert.equal(store.events[install.phase].reachable, completes, value);
-        if (!completes) {
-            const completion = api.eventAt(store.events[replace.phase], 0).completed;
-            assert.equal(api.variantOutcome(completion), "Impossible");
+        // The replacement owns the cleanup entry. Only the install
+        // publishes a completion, and neither runs after a terminal input.
+        const replacing = api.eventAt(store.events[replace.phase], 0);
+        const installed = api.eventAt(store.events[install.phase], 0);
+        assert.equal(replacing.completed, null, value);
+        assert.equal(replacing.replacement !== null, completes, value);
+        if (completes) {
+            assert.equal(api.variantOutcome(installed.completed), "Path", value);
+        } else {
+            assert.equal(installed.completed, null, value);
         }
         if (api.variantExpression(operand.kind) === "Call") {
             const invoke = operand.events[operand.kind.value.invoke.phase];
