@@ -138,7 +138,7 @@ The message of Rust with the place is printed in all three. The guard works with
 
 ## 4. Tasks
 
-The following task measurements isolate Rust future and wake costs. The selected caller and close rules are in [part 5](lld/05-tasks-and-threads.md).
+The following task measurements isolate Rust future and wake costs. The selected caller and close rules are in [part 5](hld/05-tasks-and-threads.md).
 
 ### R7. Closing
 
@@ -228,7 +228,7 @@ A body with `yield` is an async block that puts an item into a cell and stops. N
 
 ### R26. Digits of a float
 
-299,948 numbers: 200,000 between 2^45 and 2^53 with random bits, where numbers equally far from two short texts are frequent, and about 100,000 random patterns of 64 bits. The digits of `{:e}` were compared with those that Node gives, which follow the rule of the specification: the shortest digits, of these the nearest, and of two equally near ones the even one. 11,774 numbers differ, all of them because two are equally near. With the correction of [part 2](lld/02-values.md#7-text-and-joins) none does.
+299,948 numbers: 200,000 between 2^45 and 2^53 with random bits, where numbers equally far from two short texts are frequent, and about 100,000 random patterns of 64 bits. The digits of `{:e}` were compared with those that Node gives, which follow the rule of the specification: the shortest digits, of these the nearest, and of two equally near ones the even one. 11,774 numbers differ, all of them because two are equally near. With the correction of [part 2](hld/02-values.md#7-text-and-joins) none does.
 
 `str::parse::<f64>` accepts `inf`, `nan`, `infinity`, `.5` and `5.`, which the language does not.
 
@@ -264,7 +264,7 @@ Appending a piece of two bytes takes 2.7 ns with `String` and 3.4 ns with `Cow`.
 
 ### Library measurements
 
-Compare the selected library bodies for ownership, locks and ordered collection operations with handwritten clients under [part 8](lld/08-tests.md#6-cost). Separate selected instructions from library policy. Measure gated end paths and native handoff independently. Count calls to the fill hook and end operations as well as elapsed time for resize. No prototype timing establishes a current gate.
+Compare the selected library bodies for ownership, locks and ordered collection operations with handwritten clients under [part 8](hld/08-tests.md#6-cost). Separate selected instructions from library policy. Measure gated end paths and native handoff independently. Count calls to the fill hook and end operations as well as elapsed time for resize. No prototype timing establishes a current gate.
 
 ## 6. Building
 

@@ -33,19 +33,19 @@ refer to the following files.
 
 | Part | Rust design |
 | --- | --- |
-| 1 | [Output](lld/01-output.md) |
-| 2 | [Values](lld/02-values.md) |
-| 3 | [Loans and releases](lld/03-loans-and-releases.md) |
-| 4 | [Functions](lld/04-functions.md) |
-| 5 | [Tasks, sequences and threads](lld/05-tasks-and-threads.md) |
-| 6 | [Libraries](lld/06-libraries.md) |
-| 7 | [Command](lld/07-command.md) |
-| 8 | [Tests](lld/08-tests.md) |
-| 9 | [GPU support](lld/09-kernels.md) |
-| 6A | [Foreign calls](lld/06a-foreign-calls.md) |
-| 6B | [Native bindings](lld/06b-runtime-roles.md) |
-| 6C | [Crate declarations](lld/06c-rustdoc.md) |
-| 10 | [Machine operations and driver](lld/10-machine.md) |
+| 1 | [Output](hld/01-output.md) |
+| 2 | [Values](hld/02-values.md) |
+| 3 | [Loans and releases](hld/03-loans-and-releases.md) |
+| 4 | [Functions](hld/04-functions.md) |
+| 5 | [Tasks, sequences and threads](hld/05-tasks-and-threads.md) |
+| 6 | [Libraries](hld/06-libraries.md) |
+| 7 | [Command](hld/07-command.md) |
+| 8 | [Tests](hld/08-tests.md) |
+| 9 | [GPU support](hld/09-kernels.md) |
+| 6A | [Foreign calls](hld/06a-foreign-calls.md) |
+| 6B | [Native bindings](hld/06b-runtime-roles.md) |
+| 6C | [Crate declarations](hld/06c-rustdoc.md) |
+| 10 | [Machine operations and driver](hld/10-machine.md) |
 
 | Shared subject | What the shared compiler settles | Rust owner and required outcome |
 | --- | --- | --- |
@@ -74,7 +74,7 @@ refer to the following files.
 | AST | Compile-time reflection, quotation identity, references and use restrictions. | 4 §3. AST values and quotation parameters never cross the runtime boundary. Emit resulting constants and remaining arguments in order. |
 | Code | Parse, scope, check, type references, identity, generated function and source location. | 1 §6 and 4 §3. Use that ordinary instance. No Rust parser for Tsonic, runtime compiler or interpretation. |
 | Native targets | Reach, storage, crossing, effects, demand and supply. | 1 §§3,8 and 10 §2. Use one selection including its driver, clone calls and element ends. |
-| Kernels | GPU support | [9](lld/09-kernels.md). Rust refuses the GPU package at compile time. |
+| Kernels | GPU support | [9](hld/09-kernels.md). Rust refuses the GPU package at compile time. |
 | [Public contracts](../../shared/test/cases/public-contracts.test.mjs) | Carriers, static orders, copied views, projected methods and iteration. | 2 §§8–10, 4 §3 and 10 §§1,4–5. Inspect generated methods, typed actions and negative raw boundaries. |
 | [Attributes](../../../docs/handbook/compile-time/attributes.md) | Checked attributes belong to source declarations and imported item identities. | 2 Target access. Bind in the reader, select by origin and emit Rust attributes. RUST_ATTRIBUTE names the unsupported request at the marker. |
 | [Access](../../../docs/handbook/collections/unchecked.md) | The typed access carries the test policy of the single acknowledged projection. | 2 Target access. Preserve the address and the checked failure path for test output. |
