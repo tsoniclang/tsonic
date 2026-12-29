@@ -32,8 +32,11 @@ import type { Verified } from "../../core/bodies/verified.js";
  * including count, skipped elements and the optional tail in source order.
  * At a pattern check require a strict bound before the next pattern step.
  * At a conditional store match the observed value to the decision. Require
- * the right child and installation on the writing arm alone, using the
- * same destination. The retaining arm performs no replacement.
+ * the right child and installation on the writing arm alone, including
+ * inside its nested scopes, using the same destination. The retaining
+ * arm performs no replacement. A presence test of the absent alternatives
+ * requires the exact negation of its result before the branch. The absence
+ * of an install requires proof that the writing arm cannot complete.
  * PointUses checks each handoff and its input transfers. Require the
  * closed invocation at its invoke point. A machine operation installing a
  * list part belongs to precisely that part’s Install point. An indexed

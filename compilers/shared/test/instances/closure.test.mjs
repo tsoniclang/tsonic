@@ -19,6 +19,9 @@ test("an empty branch survives exactly on the chosen edge, after any evaluation"
         }
     }
 });
+test("a false branch without an else retains its condition scope at the original evaluation", () => {
+    assert.equal(client.foldedBoundary(), true);
+});
 test("bare declarations depend on live uses, captures and later writes before numbering", () => {
     assert.equal(client.declared(0), true, "no unused statement, binding or slot");
     assert.equal(client.declared(1), true, "the initializer still runs");

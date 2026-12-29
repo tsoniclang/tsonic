@@ -34,7 +34,8 @@ export class Uses {
      * [lld] Count kept proof uses first. Each retained slot retains its unique local and proof scope.
      * Add the surviving typed uses, their slots and enclosing scopes,
      * including generated receivers and handler bindings. Mark literals and function values even without a proof
-     * operation. A reference in a skipped subtree must never reserve a closure, a constant or storage.
+     * operation. Include switch label constants for just the retained equality keys, separately
+     * from an optional guard. A reference in a skipped subtree must never reserve a closure, a constant or storage.
      */
     constructor(body: Body, kept: Kept) {
         design();
