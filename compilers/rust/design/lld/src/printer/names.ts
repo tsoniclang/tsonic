@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../design.js";
-import { type mut } from "@platform/core";
+import { type mut, type uint32 } from "@platform/core";
 import { type Expression, type Global, VariantPath } from "../tree/expression.js";
 import type { Writer } from "./writer.js";
 import type { Id } from "@base/identity/id";
@@ -50,5 +50,10 @@ export function functionSpelling(out: mut<Writer>, name: string): void {
 }
 
 export function routinePath(out: mut<Writer>, item: RoutineName): void {
+    design();
+}
+
+/** [lld] Print the same constructor path at the break, resumption and displacement. Leave a homogeneous value unwrapped. */
+export function payloadVariant(tree: Tree, label: uint32, id: Id<Binding>): string | null {
     design();
 }

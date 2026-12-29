@@ -111,3 +111,8 @@ export function completes(frame: Frame, page: Source, id: StatementRef): boolean
 export function excludesMiss(frame: Frame, page: Source, at: Point | null): boolean {
     design();
 }
+
+/** [lld] Group the carries of this finalizer by selected binding type and pending mode. Assign local variants only for distinct alternatives. */
+export function payloadCount(frame: mut<Frame>, page: Source, finalizer: StatementRef, first: uint32): uint32 {
+    design();
+}

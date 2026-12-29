@@ -39,6 +39,8 @@ export class Tree {
     usage: Usage;
     activeArm: Id<Expression> | null;
     joint: PairIndex;
+    /** [lld] Only for heterogeneous pending returns. Map the finalizer label and native binding to its tuple variant. */
+    pendingVariants: PairIndex;
     publicNames: Rows<PublicName>;
     /** [lld] Anonymous static identities and initialization modes for this module. */
     constants: PairIndex;

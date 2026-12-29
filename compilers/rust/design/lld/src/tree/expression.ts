@@ -35,11 +35,11 @@ export class Instruction implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] Select the saved route by number or take the displaced return owner from this finalizer’s pending tuple. */
+/** [lld] A null payload selects the route number. The native binding identifies the displaced return value to extract otherwise. */
 export class PendingPart implements ImplicitlyCopyable {
     readonly label: uint32;
-    readonly payload: boolean;
-    constructor(label: uint32, payload: boolean) {
+    readonly payload: Id<Binding> | null;
+    constructor(label: uint32, payload: Id<Binding> | null) {
         design();
     }
 }

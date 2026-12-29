@@ -314,6 +314,8 @@ Each route retains the supplied FinalizeAt and the native continuation. During a
 
 Write one lexical finalizer. Its active entries are the FinalizeAt destinations registered by this protected region. At each event Cleanup.nativeGroups identifies the local work that can be written once. One group requires no selection. For distinct work use the pending route's checked entry at this event, keeping the original continuation and payload. A native selector uses the existing route number and cannot consume the saved result. Do not construct a second table of native destinations.
 
+A finalizer may displace every return. Its pending value can then have a different type on each entrance, even when the function returns unit. Use the selected return binding type and passing mode on each registered FinalizeAt route for this label. The route number still selects the continuation. With no carried return use unit, with one payload type use the inferred value directly. Only for distinct payload types declare a local Rust enum with one inferred type parameter and tuple variant per distinct representation. Record the variant by finalizer label and native payload binding. Construct it at Pause, match it in Resume and unwrap that same variant when ending a displaced value in the finalizer. Type parameters permit local borrowed payloads without naming a new lifetime. No boxing, cloning or conversion to the routine result is needed. A failure, a receiver in place and an empty return keep their existing representations.
+
 Use the same splitSignal in statements/exits at a projected replacement, a waiting failure or a close with distinct groups. This replaces the store-specific splitReplacement. Only the chosen arm executes. The node supplying the failed or closed result stays outside the choice. Use the exact outstanding binding of the selected suspension case at a close. Ordinary local continuation is still native. No selector is needed at a single-group site.
 
 At the lexical fallthrough of a finalizer, local end work may leave resumesWaiting false. In that case use the completed departure of each native group, including its actual arrival, inside the scope of the local bindings. Use splitSignal when there are several groups and the ordinary completed edge otherwise. A true resumesWaiting keeps only the residual cleanup and uses the saved continuation. Neither form may run both the representative end and another group's end.
@@ -349,6 +351,30 @@ The executor parameter of a selected Task is owned by the native future. Use tha
 | AsyncSequence               | Keep the producer gate and resumable request future under the selected executor.                     |
 
 Use the driver, signature and Invocation.requiresExecutor for admission. Storage.suspended describes placement of a home, never a frame decision. For a selected immediate child use its exact producer and requiresInlineResume. Keep a child in the parent when the approved containment permits this. A recursive future requires finite indirection. Only the selected retained or background task needs an independent root. Keep the same executor for every later poll and close.
+
+### Ending a loan at task creation
+
+A Rust `async fn` captures its borrowed arguments even if its first instruction is their last use. A task outstanding after its call must let the caller change a borrowed argument as soon as the synchronous part ends. This applies to a borrowed receiver and a closure environment too.
+
+Use shared answer 141 on the selected Task. For a borrowed input whose loan ends in the synchronous part, emit an ordinary function with a native future as its result. The last straight boundary supplied by shared separates two blocks of the **same** routine. Close the outer block at that boundary during ordinary emission and start the block of the future. Keep names, executor ownership, cleanup and outcome accounting in the same Frame. No other activation or task handle is introduced. The ordinary caller still starts or immediately awaits the result exactly once.
+
+```rust
+fn read(p: &Pair, executor: Executor) -> impl Future<Output = Delivery<i32>> + 'static + use<> {
+    let saved = p.x.wrapping_add(p.y);
+    let first = later(executor);
+    async move {
+        receive!(first, error => { return Delivery::Failed(error); },
+                        closed => { return Delivery::Closed(closed); });
+        Delivery::Delivered(saved)
+    }
+}
+```
+
+Here `later` supplies an independent native future. The cut follows evaluation order, including operands already evaluated within the current expression. For `a.x + await f(a.y)`, keep the left value and the selected argument of f before crossing the boundary. Give a previously inline value one native name if its consumer follows the boundary. Construct an independent child where its call is selected. When the child must borrow a future-local home or needs its address pinned there, construct that child in place at its call on the eager first poll. Keep the earlier evaluations outside. Never move a self-borrowing child across the boundary. If the boundary precedes a choice, keep the entire choice in the continuation, including its conditional operand evaluations. A branch, loop or handler containing the first wait does not by itself rule out a straight cut before it.
+
+When the prefix has an early exit, the labelled prefix block yields `ControlFlow::Break(delivery)` on that exit and `ControlFlow::Continue(async move { … })` on continuation. One returned async block matches that value, yielding the ready delivery or awaiting the continuation. End work on the early path precedes its break. A failed index check while reading `xs[0]` therefore produces the original failed task, with no child invocation on that path. No error is propagated to the caller of the task producer. Without early exits return the continuation directly. With no continuation execute the synchronous work once and return the ready delivery as a future.
+
+A by-value input needed after suspension belongs to the task from entry. Use the selected input convention to establish that independent value before the caller can mutate its source. Moving an owner or copying an ordinary Rust Copy value needs no clone. An independent text value uses its selected value-copy operation exactly once. An outer loan may never supply the captured storage of a retained task. Keep the ordinary async form for inputs already safe to capture. Never search the body for a first wait, infer a lifetime from statement order, or invent a cut from Storage.suspended.
 
 For Producer traversal the source observation and the current continuation have one live owner. Transfer the observed value into a mutable Option slot once before the first request. From then on the binding named by source.save designates this slot. Each request takes its occupant. Only Advance::Item puts the returned rest back, before delivering the item. Exhaustion, failure and an outstanding request leave it empty. A selected end in the body or on an exit consumes the slot through the existing Option release protocol. Do not issue an extra close or refer to the moved initial value. Cursor.advance has its own request and never uses this producer slot.
 

@@ -552,9 +552,9 @@ export class Finalized implements ImplicitlyCopyable {
     readonly label: uint32;
     readonly body: Block;
     readonly finalizer: Block;
-    /** [lld] Infer the Rust payload type from value-carrying transfers, otherwise use unit. */
-    readonly carries: boolean;
-    constructor(label: uint32, body: Block, finalizer: Block, carries: boolean) {
+    /** [lld] Count distinct return payload representations. Only multiple types need a local enum. */
+    readonly payloads: uint32;
+    constructor(label: uint32, body: Block, finalizer: Block, payloads: uint32) {
         design();
     }
 }
