@@ -1,0 +1,12 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { compileClient } from "./build.mjs";
+
+test("growth keeps proof authority and refuses damaged spread, store and duplicate links", async () => {
+    const api = await compileClient("test/program/growth.tsonic.ts");
+    assert.equal(api.growthLink(0), true);
+    assert.throws(() => api.growthLink(1), /leading spread/);
+    assert.throws(() => api.growthLink(2), /destination installation/);
+    assert.equal(api.growthLink(3), true);
+    assert.throws(() => api.growthLink(4), /Duplicate list prefix step/);
+});

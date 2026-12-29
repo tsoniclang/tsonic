@@ -158,7 +158,7 @@ export class TicketTree {
     protect(this: mut<TicketTree>, origin: Origin, body: StatementRef, last: StatementRef): StatementRef {
         const id = new StatementRef(this.owner, rowCount(this.statements));
         let phases = createList<Phase>();
-        appendRow<Phase>(phases, new ProofOnly());
+        appendRow<Phase>(phases, new Enter());
         appendRow<Phase>(phases, new Complete());
         const kind = new Protected(body, null, last, new Point(id, 1));
         appendRow(this.statements, new StatementRow(new Site(origin, move(phases)), kind));
