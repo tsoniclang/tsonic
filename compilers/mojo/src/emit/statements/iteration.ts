@@ -1,3 +1,4 @@
+import { decide, handled, disposition } from "../frame/signals.js";
 import {
     signalLeft,
     signalExhausted,
@@ -16,7 +17,6 @@ import {
     type Suspension,
     type Use,
 } from "@program/targets/control/events";
-import { handled, disposition } from "../frame/signals.js";
 import type { Point, BindingRef } from "@core/bodies/structure";
 import { Producer, Scalars, type Protocol, Cursor, Elements, type Traversal } from "@core/bodies/statements";
 import { Error, type borrow, is, type mut } from "@platform/core";
@@ -156,6 +156,9 @@ export function request(
             const result = frame.temporary(next, false);
             const none = frame.link.tree.addExpression(absent);
             const finished = binary(frame.link.tree, operatorIs, result, none);
+            if (is<Cursor<Use>>(protocol)) {
+                decide(reading, frame, protocol.advance.decision);
+            }
             stop(reading, frame, loop, finished);
             const value = method0(frame.link.tree, result, "take");
             deliver(reading, frame, loop, value);
@@ -238,6 +241,10 @@ function stop(
 ): void {
     frame.begin();
     exhaust(reading, frame, loop);
+    const protocol: borrow<Protocol<Use>> = loop.protocol;
+    if (is<Cursor<Use>>(protocol) && protocol.advance.decision !== null) {
+        complete(reading, frame, protocol.advance.decision);
+    }
     frame.statement(jumpBreak);
     const leave = frame.end();
     frame.statement(new If(test, leave, null));

@@ -153,3 +153,40 @@ export function main(): void {
 `,
     );
 });
+
+test("an empty break still takes the selected left edge", () => {
+    check(
+        "empty-break",
+        `
+function count(stop: int32): int32 {
+    let n: int32 = 0;
+    while (n < 5) {
+        if (n === stop) break;
+        n += 1;
+    }
+    return n;
+}
+export function main(): void {
+    if (count(2) !== 2 || count(6) !== 5) throw new Error("break");
+}`,
+    );
+});
+
+test("nested choices install only the value of the selected arm", () => {
+    check(
+        "nested-installs",
+        mark +
+            `
+function make(left: boolean, take: boolean, first: owned<Mark | null>): void {
+    const result = left && take ? move(first) ?? new Mark(2) : new Mark(3);
+    note(result.n + 3);
+}
+export function main(): void {
+    make(true, true, new Mark(1));
+    make(true, true, null);
+    make(false, true, null);
+    const log = notes();
+    if (log.len() !== 6 || log[0] !== 4 || log[1] !== 1 || log[2] !== 5 || log[3] !== 2 || log[4] !== 6 || log[5] !== 3) throw new Error("nested");
+}`,
+    );
+});

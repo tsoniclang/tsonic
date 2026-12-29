@@ -38,7 +38,7 @@ export function initializeFlags(reading: Reading, frame: mut<Frame>, suspended: 
                 const self = frame.link.tree.addExpression(receiver);
                 const flag = member(frame.link.tree, self, flagField(key.scope.position, key.position));
                 frame.flags.insert(key.scope.position, key.position, flag.position);
-            } else if (region.enter !== null) {
+            } else if (region.enter !== null || !initial.initialRead) {
                 const name = frame.link.tree.bindings.add(new Binding(null));
                 const type = frame.link.plain(intrinsicBool);
                 frame.statement(new Variable(name, type, null));
@@ -97,11 +97,16 @@ export function enterScope(frame: mut<Frame>, region: Region | null, point: Poin
     if (region === null || region.enter === null || !samePoint(region.enter, point)) {
         return false;
     }
+    let written = false;
     for (let i: uint32 = 0; i < rowCount(region.initial); i += 1) {
         const initial = rowAt(region.initial, i);
+        if (!initial.initialRead) {
+            continue;
+        }
+        written = true;
         const value = truth(frame.link.tree, initial.value);
         const flag = guard(frame, initial.guard);
         frame.statement(new Assign(flag, value));
     }
-    return rowCount(region.initial) !== 0;
+    return written;
 }

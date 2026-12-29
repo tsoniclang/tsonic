@@ -58,13 +58,14 @@ export class Callables {
         this.owners = zeros(program.deliveries());
         this.readArms = zeros(program.types.count());
         const bodies: borrow<BodyList> = order.selection.facts.bodies;
-        for (let i: uint32 = 0; i < program.closures(); i += 1) {
-            const id = new Id<ClosureKey>(i);
-            if (!order.selection.facts.index.body(bodies.closure(id))) {
+        for (let i: uint32 = 0; i < order.bodies.count(); i += 1) {
+            const body = order.bodies.at(i);
+            if (body < bodies.instances) {
                 continue;
             }
+            const id = new Id<ClosureKey>(body - bodies.instances);
             this.add(program.closure(id).type, id);
-            this.closures.replace(i, rowCount(this.rows));
+            this.closures.replace(id.position, rowCount(this.rows));
         }
         for (let i: uint32 = 0; i < program.deliveries(); i += 1) {
             const id = new Id<DeliveryKey>(i);

@@ -80,6 +80,9 @@ export class FrameNames {
         this.positions = zeros(count);
         for (let i: uint32 = 0; i < order.bodies.count(); i += 1) {
             const number = order.bodies.at(i);
+            if (!order.selection.facts.index.body(number)) {
+                continue;
+            }
             const body = order.selection.body(number, new Host());
             if (!needsFrame(body) && !is<Task>(body.form)) {
                 continue;

@@ -162,10 +162,12 @@ export function emitModule(
         }
     }
     for (let position: uint32 = 0; position < module.closures.count(); position += 1) {
-        const index = layout.bodies.closure(module.closures.at(position));
-        const body = layout.selected.body(index, new Host());
-        const routine = writeBody(link, program, layout.selected, index, new Host());
-        writeClosure(link, body, routine);
+        const id = module.closures.at(position);
+        const index = layout.bodies.closure(id);
+        const routine = layout.selected.facts.index.body(index)
+            ? writeBody(link, program, layout.selected, index, new Host())
+            : null;
+        writeClosure(link, id, routine);
     }
     writeSubmissions(link, program, layout);
     descriptors.collect(link);

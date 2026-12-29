@@ -11,7 +11,7 @@ import {
     loopJump,
 } from "./exits.js";
 import { sameNode, samePoint, type Point, type StatementRef } from "@core/bodies/structure";
-import { inlinePhases, handled, disposition } from "../frame/signals.js";
+import { decide, handled, disposition } from "../frame/signals.js";
 import {
     signalLeft,
     signalCompleted,
@@ -132,7 +132,6 @@ export function writeStatement(reading: Reading, frame: mut<Frame>, id: Statemen
         return;
     }
     writeStatementForm(reading, frame, id);
-    inlinePhases(reading, frame, reading.body.statement(id).events);
 }
 function writeStatementForm(reading: Reading, frame: mut<Frame>, id: StatementRef): void {
     const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(id).kind;
@@ -194,6 +193,7 @@ function writeStatementForm(reading: Reading, frame: mut<Frame>, id: StatementRe
 }
 
 function writeSequence(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Sequence): void {
+    frame.enter(node.scope);
     const region = rowAt(reading.cleanup.regions, node.scope.position);
     const root = id.position === reading.body.root.position;
     const intervals: uint32 = root ? lexicalEnds(reading, frame, node) : 0;
@@ -288,9 +288,6 @@ function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementRef, nod
             }
         }
     } else {
-        if (frame.body.canSuspend && rowCount(reading.body.binding(node.binding).storage.support) !== 0) {
-            reserveHome(frame, node.binding);
-        }
         const value = writeUse(reading, frame, initial);
         if (value === null) {
             return;
@@ -299,7 +296,9 @@ function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementRef, nod
         const target = reading.body.binding(node.binding);
         const given = unionInput(frame, input, target.type, target.mode.owned(), value);
         save(reading, frame, node.binding, given);
-        complete(reading, frame, initial.handoff);
+        if (!samePoint(initial.handoff, node.complete)) {
+            complete(reading, frame, initial.handoff);
+        }
     }
     complete(reading, frame, node.complete);
 }
@@ -399,7 +398,7 @@ function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
     if (!condition.when) {
         test = unary(frame.link.tree, operatorNot, test);
     }
-    complete(reading, frame, condition.decision);
+    decide(reading, frame, condition.decision);
     frame.begin();
     const value = writeUse(reading, frame, node.value);
     if (value !== null) {
@@ -409,6 +408,7 @@ function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
     }
     const body = frame.end();
     frame.statement(new If(test, body, null));
+    complete(reading, frame, condition.decision);
 }
 
 function writeUpdate(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Update<Use>): void {
@@ -473,6 +473,7 @@ function writeBranch(reading: Reading, frame: mut<Frame>, id: StatementRef, node
     if (decision === null || !samePoint(decision, node.test.handoff)) {
         complete(reading, frame, node.test.handoff);
     }
+    decide(reading, frame, decision);
     if (other === null && decision !== null) {
         const event = eventAt(reading.body, decision);
         const branch: borrow<Outcome | null> = outcomesAt(event, frame.contextAt(event)).no;
@@ -485,11 +486,14 @@ function writeBranch(reading: Reading, frame: mut<Frame>, id: StatementRef, node
         } else if (other !== null) {
             writeStatement(reading, frame, other);
         }
-        return;
+    } else {
+        const yes = inside(reading, frame, node.yes);
+        const no = other === null ? null : inside(reading, frame, other);
+        frame.statement(new If(test, yes, no));
     }
-    const yes = inside(reading, frame, node.yes);
-    const no = other === null ? null : inside(reading, frame, other);
-    frame.statement(new If(test, yes, no));
+    if (decision !== null) {
+        complete(reading, frame, decision);
+    }
 }
 
 function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Choose<Use>): void {
@@ -531,6 +535,7 @@ function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node
             frame.begin();
             const key = required(reading, frame, input);
             frame.statement(new Assign(found, key));
+            decide(reading, frame, input.decision);
             const compare = frame.end();
             frame.statement(new If(checking, compare, null));
         }
@@ -539,6 +544,7 @@ function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node
             frame.begin();
             const answer = required(reading, frame, check);
             frame.statement(new Assign(found, answer));
+            decide(reading, frame, check.decision);
             const guard = frame.end();
             frame.statement(new If(found, guard, null));
         }
@@ -620,6 +626,9 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
     finishLoop(frame);
     const code = frame.end();
     childBlock(frame, before, code);
+    if (test !== null && test.decision !== null) {
+        complete(reading, frame, test.decision);
+    }
     complete(reading, frame, node.onBreak);
 }
 
@@ -810,6 +819,7 @@ function testLoop(reading: Reading, frame: mut<Frame>, test: Use, exhausted: Poi
     if (exhausted === null) {
         throw new Error("Missing exit for a tested loop");
     }
+    decide(reading, frame, test.decision);
     const stop = unary(frame.link.tree, operatorNot, value);
     const event = eventAt(reading.body, exhausted);
     frame.begin();

@@ -1,7 +1,7 @@
 import { type Point, BindingRef, type ExpressionRef } from "@core/bodies/structure";
 import { loanBacking, savedOperand, reserveBackings, readCarrier, observe, save, projectField } from "./places.js";
 import { checkedOperation, complete, checkAt } from "../statements/exits.js";
-import { inlinePhases } from "../frame/signals.js";
+import { decide } from "../frame/signals.js";
 import { kindUnion, kindString, floating, kindArray, kindList, kindVoid } from "@types/domains/domains";
 import { tagged, absence, onlyArm } from "../../layout/union.js";
 import { operatorNotEqual, operatorNot, operatorIsNot } from "../../tree/operator.js";
@@ -103,13 +103,17 @@ import { view } from "../values/view.js";
 import { installField, appendRange, installGroup } from "./construction.js";
 
 export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId | null {
+    return receiveUse(reading, frame, use, false);
+}
+
+function receiveUse(reading: Reading, frame: mut<Frame>, use: Use, inspect: boolean): ExpressionId | null {
     const node = reading.body.expression(use.expression);
     const value = writeExpression(reading, frame, use.expression, use);
     if (value === null) {
         return null;
     }
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = node.kind;
-    const consumes = use.mode.owned() && !is<SelectOnly>(use.access) && !is<Lend>(use.access);
+    const consumes = !inspect && use.mode.owned() && !is<SelectOnly>(use.access) && !is<Lend>(use.access);
     if (is<Construct<Use>>(kind) && use.save !== null && use.save.position === kind.receiver.position) {
         const form = reading.program.types.kind(node.type);
         if (form.same(kindList) || form.same(kindArray)) {
@@ -159,9 +163,7 @@ export function writeExpression(
     if (!reading.body.expression(id).reachable) {
         return null;
     }
-    const value = writeExpressionForm(reading, frame, id, use);
-    inlinePhases(reading, frame, reading.body.expression(id).events);
-    return value;
+    return writeExpressionForm(reading, frame, id, use);
 }
 function writeExpressionForm(
     reading: Reading,
@@ -467,6 +469,7 @@ function writeConditional(
     use: Use | null,
 ): ExpressionId | null {
     const condition = required(reading, frame, node.test);
+    decide(reading, frame, node.test.decision);
     const yesLive = reading.body.expression(node.yes.expression).reachable;
     const noLive = reading.body.expression(node.no.expression).reachable;
     if (!yesLive || !noLive) {
@@ -476,15 +479,28 @@ function writeConditional(
         }
         const selected: borrow<Use> = yesLive ? node.yes : node.no;
         const value = writeUse(reading, frame, selected);
-        complete(reading, frame, selected.handoff);
+        const installation = yesLive ? node.installs.yes : node.installs.no;
+        if (value !== null) {
+            complete(reading, frame, selected.handoff);
+            if (installation !== null) {
+                complete(reading, frame, installation);
+            }
+        }
+        if (node.test.decision !== null) {
+            complete(reading, frame, node.test.decision);
+        }
         return value;
     }
     reserveBackings(reading, frame, use);
     const result = joinPlace(reading, frame, id, node.yes);
     const mode = heldAs(frame.link, reading.body.expression(id).type, node.yes.mode);
-    const yes = branchValue(reading, frame, result, node.yes, id);
-    const no = branchValue(reading, frame, result, node.no, id);
+    const join = new Join(result, id);
+    const yes = branchValue(reading, frame, join, node.yes, node.installs.yes);
+    const no = branchValue(reading, frame, join, node.no, node.installs.no);
     frame.statement(new If(condition, yes, no));
+    if (node.test.decision !== null) {
+        complete(reading, frame, node.test.decision);
+    }
     return result === null ? null : exposed(frame.link, result, mode);
 }
 
@@ -495,13 +511,32 @@ function writeShortCircuit(
     node: ShortCircuit<Use>,
 ): ExpressionId | null {
     const left = required(reading, frame, node.left);
+    const point = node.left.decision;
+    decide(reading, frame, point);
+    const direct = node.decisive ? node.installs.yes : node.installs.no;
+    const taken = node.decisive ? node.installs.no : node.installs.yes;
     if (!reading.body.expression(node.right.expression).reachable) {
+        if (direct !== null) {
+            complete(reading, frame, direct);
+        }
+        if (point !== null) {
+            complete(reading, frame, point);
+        }
         return left;
     }
     const result = frame.temporary(left, false);
     const condition = node.decisive ? unary(frame.link.tree, operatorNot, result) : result;
-    const other = branchValue(reading, frame, result, node.right, id);
-    frame.statement(new If(condition, other, null));
+    const join = new Join(result, id);
+    const other = branchValue(reading, frame, join, node.right, taken);
+    frame.begin();
+    if (direct !== null) {
+        complete(reading, frame, direct);
+    }
+    const keep = frame.end();
+    frame.statement(new If(condition, other, keep.count === 0 ? null : keep));
+    if (point !== null) {
+        complete(reading, frame, point);
+    }
     return result;
 }
 
@@ -512,15 +547,19 @@ function writeCoalesce(
     node: Coalesce<Use>,
     use: Use | null,
 ): ExpressionId | null {
-    const first = required(reading, frame, node.left);
+    const source = node.left.save;
+    const kept = source !== null && frame.kept(source);
+    const first = receiveUse(reading, frame, node.left, kept);
+    if (first === null) {
+        return null;
+    }
+    const decision = node.left.decision;
+    decide(reading, frame, decision);
     const type = reading.body.expression(node.left.expression).type;
     const target = reading.body.expression(id).type;
     const payload = onlyArm(reading.program, type);
     const hasFallback = reading.body.expression(node.fallback.expression).reachable;
     const ownedLeft = node.left.mode.owned();
-    const source = node.left.save;
-    const kept =
-        source !== null && frame.kept(source) && (is<Lend>(node.left.access) || is<SelectOnly>(node.left.access));
     const value = !hasFallback || kept || followed(frame.link.tree, first) ? first : frame.temporary(first, !ownedLeft);
     const needsPayload = payload !== null && !target.same(type);
     const transfer = ownedLeft && (!hasFallback || node.fallback.mode.owned());
@@ -539,6 +578,12 @@ function writeCoalesce(
     if (!hasFallback) {
         if (node.acquire !== null) {
             complete(reading, frame, node.acquire);
+        }
+        if (node.installs.yes !== null) {
+            complete(reading, frame, node.installs.yes);
+        }
+        if (decision !== null) {
+            complete(reading, frame, decision);
         }
         return inner;
     }
@@ -560,9 +605,16 @@ function writeCoalesce(
         const selected = holding(frame.link, inner, mode);
         frame.statement(new Assign(result, selected));
     }
+    if (node.installs.yes !== null) {
+        complete(reading, frame, node.installs.yes);
+    }
     const yes = frame.end();
-    const no = branchValue(reading, frame, result, node.fallback, id);
+    const join = new Join(result, id);
+    const no = branchValue(reading, frame, join, node.fallback, node.installs.no);
     frame.statement(new If(present, yes, no));
+    if (decision !== null) {
+        complete(reading, frame, decision);
+    }
     return result === null ? null : exposed(frame.link, result, mode);
 }
 
@@ -841,26 +893,33 @@ function joinPlace(reading: Reading, frame: mut<Frame>, id: ExpressionRef, arm: 
     frame.statement(new Variable(name, form, null));
     return reference(frame.link.tree, name);
 }
-function branchValue(
-    reading: Reading,
-    frame: mut<Frame>,
-    target: ExpressionId | null,
-    use: Use,
-    id: ExpressionRef,
-): Block {
+class Join {
+    readonly target: ExpressionId | null;
+    readonly expression: ExpressionRef;
+    constructor(target: ExpressionId | null, expression: ExpressionRef) {
+        this.target = target;
+        this.expression = expression;
+    }
+}
+
+function branchValue(reading: Reading, frame: mut<Frame>, join: Join, use: Use, installation: Point | null): Block {
     frame.begin();
     const value = writeUse(reading, frame, use);
+    const target = join.target;
     if (value !== null) {
         if (target === null) {
             frame.statement(new Evaluate(value, false));
         } else {
-            const result = reading.body.expression(id).type;
+            const result = reading.body.expression(join.expression).type;
             const mode = heldAs(frame.link, result, use.mode);
             const selected = holding(frame.link, value, mode);
             frame.statement(new Assign(target, selected));
         }
+        complete(reading, frame, use.handoff);
+        if (installation !== null) {
+            complete(reading, frame, installation);
+        }
     }
-    complete(reading, frame, use.handoff);
     return frame.end();
 }
 

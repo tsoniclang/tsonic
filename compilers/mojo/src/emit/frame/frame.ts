@@ -1,3 +1,6 @@
+import { appendRow, editRow, popRow, createList, type List, rowAt, rowCount } from "@platform/list";
+import { operatorAnd, operatorOr, operatorEqual } from "../../tree/operator.js";
+import type { Cleanup } from "@program/targets/control/cleanup";
 import type { Emission, SelectedBody } from "@program/targets/control/bodies";
 import { samePoint, type ScopeRef, StatementRef, type BindingRef, type Point } from "@core/bodies/structure";
 import { intrinsicRebind } from "../../tree/intrinsic.js";
@@ -6,7 +9,6 @@ import { wildcard } from "../types/typing.js";
 import { type Expression, Invoke, receiver } from "../../tree/expression.js";
 import { eventAt } from "./events.js";
 import type { Event, Guard } from "@program/targets/control/events";
-import { createList, type List, rowAt, rowCount } from "@platform/list";
 import {
     Error,
     type ImplicitlyCopyable,
@@ -18,7 +20,6 @@ import {
     type owned,
 } from "@platform/core";
 import { If, type Statement, Variable, Inferred } from "../../tree/statement.js";
-import { operatorOr, operatorEqual } from "../../tree/operator.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
@@ -88,6 +89,8 @@ export class Frame {
     private aliases: Uint32Vector;
     private statements: IdList<Statement>;
     private prefix: IdList<Statement>;
+    private scopes: Uint32Vector;
+    private declarations: List<IdList<Statement>>;
     private starts: Uint32Vector;
     private destinations: PairIndex;
     private nodes: PairIndex;
@@ -173,12 +176,12 @@ export class Frame {
         this.constants.insert(id.position, 0, result.position);
         return result;
     }
-    constructor(link: mut<Link>, body: SelectedBody, storage: owned<List<Home>>) {
+    constructor(link: mut<Link>, body: SelectedBody, storage: owned<List<Home>>, cleanup: Cleanup) {
         this.link = link;
         this.position = null;
         this.terminal = null;
         this.body = body;
-        this.emission = body.emission();
+        this.emission = body.emission(cleanup);
         this.storage = move(storage);
 
         this.context = null;
@@ -191,6 +194,8 @@ export class Frame {
         this.outer = zeros(rowCount(body.bindings));
         this.statements = new IdList<Statement>();
         this.prefix = new IdList<Statement>();
+        this.scopes = zeros(body.canSuspend ? rowCount(cleanup.regions) : 0);
+        this.declarations = createList<IdList<Statement>>();
         this.starts = new Uint32Vector(0xffff_ffff);
         this.destinations = new PairIndex();
         this.nodes = new PairIndex();
@@ -206,8 +211,22 @@ export class Frame {
         this.fields = zeros(rowCount(body.bindings));
         this.outstanding = null;
     }
-    prepend(this: mut<Frame>, value: owned<Statement>): void {
-        this.prefix.append(this.link.tree.addStatement(move(value)));
+    enter(this: mut<Frame>, scope: ScopeRef): void {
+        if (this.body.canSuspend) {
+            this.scopes.replace(scope.position, this.starts.count());
+        }
+    }
+    prepend(this: mut<Frame>, id: BindingRef, value: owned<Statement>): void {
+        const statement = this.link.tree.addStatement(move(value));
+        const binding = this.body.binding(id);
+        if (this.body.canSuspend && binding.declaration !== null) {
+            const depth = this.scopes.at(binding.scope.position);
+            if (depth !== 0) {
+                editRow(this.declarations, depth - 1).append(statement);
+                return;
+            }
+        }
+        this.prefix.append(statement);
     }
     statement(this: mut<Frame>, value: owned<Statement>): void {
         this.statements.append(this.link.tree.addStatement(move(value)));
@@ -255,7 +274,6 @@ export class Frame {
                 items.append(this.statements.at(i));
             }
             this.statements.truncate(start);
-            const block = this.link.tree.block(items);
             const zero = integer(this.link.tree, 0);
             let test = binary(this.link.tree, operatorEqual, state, zero);
             if (prior !== 0) {
@@ -263,12 +281,22 @@ export class Frame {
                 const delivery = binary(this.link.tree, operatorEqual, state, label);
                 test = binary(this.link.tree, operatorOr, test, delivery);
             }
-            this.statement(new If(test, block, null));
+            const first = this.link.tree.statementAt(items.at(0));
+            if (items.count() === 1 && is<If>(first) && first.no === null) {
+                const combined = binary(this.link.tree, operatorAnd, test, first.test);
+                this.statement(new If(combined, first.yes, null));
+            } else {
+                const block = this.link.tree.block(items);
+                this.statement(new If(test, block, null));
+            }
         }
         this.segments.append(this.statements.count());
         this.resumes.append(next);
     }
     begin(this: mut<Frame>): void {
+        if (this.body.canSuspend) {
+            appendRow(this.declarations, new IdList<Statement>());
+        }
         this.segments.append(this.statements.count());
         this.resumes.append(0);
         this.starts.append(this.statements.count());
@@ -283,6 +311,12 @@ export class Frame {
                 items.append(this.prefix.at(i));
             }
             this.prefix.truncate(0);
+        }
+        if (this.body.canSuspend) {
+            const declarations = popRow(this.declarations);
+            for (let i: uint32 = 0; i < declarations.count(); i += 1) {
+                items.append(declarations.at(i));
+            }
         }
         for (let i = start; i < this.statements.count(); i += 1) {
             items.append(this.statements.at(i));

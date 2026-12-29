@@ -1,8 +1,8 @@
+import type { Input } from "@core/storage/signature";
 import { heldAs, holding, type Frame } from "../frame/frame.js";
 import { runtimeNewobject, runtimeFailure, runtimeTakeobject } from "../../runtime/catalog.js";
-import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
+import type { mut, uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import { Host, type Binding as SelectedBinding, type SelectedBody } from "@program/targets/control/bodies";
 import { type Expression, receiver } from "../../tree/expression.js";
 import { runtimeCall, applied } from "../adapters/apply.js";
 import {
@@ -19,7 +19,7 @@ import {
 } from "../frame/expression.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { ClosureId, ClosureKey } from "@core/storage/key";
+import type { ClosureId } from "@core/storage/key";
 import { releaseName } from "../../layout/view.js";
 import { concat, decimal } from "../../platform/format.js";
 import { Binding } from "../../tree/binding.js";
@@ -39,12 +39,11 @@ export function captureName(position: uint32): string {
     return concat("capture_", decimal(position));
 }
 
-export function captureSlot(link: Link, id: ClosureId, position: uint32): borrow<SelectedBinding, link> {
-    const body = link.layout.selected.body(link.layout.bodies.closure(id), new Host());
-    return body.binding(rowAt(body.signature.captures, position));
+export function captureSlot(link: Link, id: ClosureId, position: uint32): Input {
+    return rowAt(link.layout.selected.environment(id), position);
 }
 export function captureCount(link: Link, id: ClosureId): uint32 {
-    return rowCount(link.layout.selected.body(link.layout.bodies.closure(id), new Host()).signature.captures);
+    return rowCount(link.layout.selected.environment(id));
 }
 
 // Whether the struct has a parameter for loans for reading, or for change.
@@ -110,7 +109,7 @@ function releasing(link: mut<Link>, id: ClosureId, proved: boolean): Method {
     for (let position = captureCount(link, id); position > 0; position -= 1) {
         const slot = captureSlot(link, id, position - 1);
         const fieldType = slot.type;
-        if (!slot.mode.owned() || !link.layout.releasing.has(slot.type)) {
+        if (!slot.content.owned() || !link.layout.releasing.has(slot.type)) {
             continue;
         }
         const name = captureName(position - 1);
@@ -142,17 +141,13 @@ function releasing(link: mut<Link>, id: ClosureId, proved: boolean): Method {
 }
 
 // The struct with a field for each capture.
-export function writeEnvironment(link: mut<Link>, body: SelectedBody): void {
-    const id = body.id;
-    if (!is<Id<ClosureKey>>(id)) {
-        throw new Error("Expected closure environment");
-    }
+export function writeEnvironment(link: mut<Link>, id: ClosureId): void {
     let rows = new IdList<StructField>();
     link.inside = true;
     for (let position: uint32 = 0; position < captureCount(link, id); position += 1) {
         const slot = captureSlot(link, id, position);
         const fieldType = slot.type;
-        const mode = slot.mode;
+        const mode = slot.content;
         const type = contentType(link, fieldType, mode);
         const tracked = mode.owned() && link.layout.environments.needsEnd(id);
         const form = tracked ? storeType(link, type, true) : type;
@@ -200,7 +195,7 @@ export function settleCaptures(frame: mut<Frame>, id: ClosureId, values: IdList<
     for (let i: uint32 = 0; i < values.count(); i += 1) {
         const row = captureSlot(frame.link, id, i);
         const fieldType = row.type;
-        const mode = row.mode;
+        const mode = row.content;
         const held = heldAs(frame.link, fieldType, mode);
         let value = holding(frame.link, values.at(i), held);
         if (mode.owned() && frame.link.layout.environments.needsEnd(id)) {

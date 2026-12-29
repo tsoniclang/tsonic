@@ -1,9 +1,9 @@
-import { Host } from "@program/targets/control/bodies";
-import { rowAt, rowCount } from "@platform/list";
+import type { Input } from "@core/storage/signature";
+import type { borrow, mut, uint32 } from "@platform/core";
+import { type List, rowAt, rowCount } from "@platform/list";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ClosureKey } from "@core/storage/key";
-import type { mut, uint32 } from "@platform/core";
 import type { Selection } from "@program/targets/control/select";
 import type { DemandIndex } from "@program/rows/demand";
 import type { Program } from "@program/rows/program";
@@ -98,19 +98,20 @@ function around(program: Program, releasing: Releasing, selection: Selection, ma
 function beside(program: Program, releasing: Releasing, selection: Selection, marks: mut<Uint32Vector>): boolean {
     let found = false;
     for (let position: uint32 = 0; position < program.closures(); position += 1) {
-        const index = selection.facts.bodies.closure(new Id<ClosureKey>(position));
+        const key = new Id<ClosureKey>(position);
+        const index = selection.facts.bodies.closure(key);
         if (!selection.facts.index.body(index)) {
             continue;
         }
-        const body = selection.body(index, new Host());
+        const fields: borrow<List<Input>> = selection.environment(key);
         let some = false;
-        for (let place: uint32 = 0; place < rowCount(body.signature.captures); place += 1) {
-            const slot = body.binding(rowAt(body.signature.captures, place));
-            some = some || (slot.mode.owned() && marks.at(slot.type.position) !== 0);
+        for (let place: uint32 = 0; place < rowCount(fields); place += 1) {
+            const slot = rowAt(fields, place);
+            some = some || (slot.content.owned() && marks.at(slot.type.position) !== 0);
         }
-        for (let place: uint32 = 0; some && place < rowCount(body.signature.captures); place += 1) {
-            const slot = body.binding(rowAt(body.signature.captures, place));
-            if (!slot.mode.owned() || !releasing.has(slot.type) || marks.at(slot.type.position) !== 0) {
+        for (let place: uint32 = 0; some && place < rowCount(fields); place += 1) {
+            const slot = rowAt(fields, place);
+            if (!slot.content.owned() || !releasing.has(slot.type) || marks.at(slot.type.position) !== 0) {
                 continue;
             }
             marks.replace(slot.type.position, 1);

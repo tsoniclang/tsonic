@@ -194,7 +194,7 @@ function wrapper(reading: Reading, frame: mut<Frame>, inputs: Run<Parameter>, lo
         for (let j: uint32 = 0; j < rowCount(region.initial); j += 1) {
             const initial = rowAt(region.initial, j);
             const flag = flagField(initial.guard.scope.position, initial.guard.position);
-            const input = truth(frame.link.tree, initial.value);
+            const input = truth(frame.link.tree, initial.initialRead && initial.value);
             args.append(named(frame.link.tree, flag, input));
         }
     }

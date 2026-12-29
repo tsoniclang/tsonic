@@ -127,10 +127,14 @@ export function save(reading: Reading, frame: mut<Frame>, id: BindingRef, value:
         given = invoke1(frame.link.tree, make, given);
     }
     const field = form.field;
+    if (
+        field === null &&
+        frame.outer.at(id.position) === 0 &&
+        (frame.kept(id) || (frame.body.canSuspend && binding.declaration !== null))
+    ) {
+        reserveHome(frame, id);
+    }
     if (frame.kept(id)) {
-        if (field === null && frame.outer.at(id.position) === 0) {
-            reserveHome(frame, id);
-        }
         const place = frame.home(id);
         const fill = method1(frame.link.tree, place, "fill", given);
         frame.statement(new Evaluate(fill, true));
@@ -233,7 +237,7 @@ export function reserveHome(frame: mut<Frame>, root: BindingRef): void {
     const make = typeValue(frame.link.tree, container);
     const empty = invoke0(frame.link.tree, make);
     if (frame.body.canSuspend || guarded) {
-        frame.prepend(new Variable(name, container, empty));
+        frame.prepend(root, new Variable(name, container, empty));
     } else {
         frame.statement(new Variable(name, container, empty));
     }

@@ -1,4 +1,3 @@
-import { Host } from "@program/targets/control/bodies";
 import type { NativeCalls } from "./raising.js";
 import { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
@@ -86,7 +85,7 @@ export class Layout {
 
     readonly native: NativeCalls;
 
-    constructor(program: Program, selection: Selection, externals: owned<NativeCalls>) {
+    constructor(program: Program, selection: Selection, externals: owned<NativeCalls>, order: Uint32Vector) {
         this.selected = selection;
         const bodies: borrow<BodyList> = selection.facts.bodies;
         let environments = new Environments(selection);
@@ -99,9 +98,11 @@ export class Layout {
         const bits = new Bits(program, selection, places, boxes);
         this.boxes = move(boxes);
         const releasing = new Releasing(program, selection, environments);
-        for (let i: uint32 = 0; i < bodies.count; i += 1) {
-            if (selection.facts.index.body(i)) {
-                environments.capture(selection.body(i, new Host()), parameters.reads, parameters.changes, releasing);
+        for (let i: uint32 = 0; i < order.count(); i += 1) {
+            const number = order.at(i);
+            if (number >= bodies.instances) {
+                const key = new Id<ClosureKey>(number - bodies.instances);
+                environments.capture(key, parameters.reads, parameters.changes, releasing);
             }
         }
         this.parameters = move(parameters);

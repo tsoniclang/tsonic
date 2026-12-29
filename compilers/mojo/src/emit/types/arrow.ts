@@ -1,21 +1,16 @@
-import type { Id } from "@base/identity/id";
-import type { ClosureKey } from "@core/storage/key";
-import { is, Error, type mut } from "@platform/core";
-import { rowCount } from "@platform/list";
+import type { ClosureId } from "@core/storage/key";
+import { captureCount, writeEnvironment } from "./environment.js";
+import type { mut } from "@platform/core";
 import { FunctionItem } from "../../tree/item.js";
-import { writeEnvironment } from "./environment.js";
-import type { SelectedBody } from "@program/targets/control/bodies";
 import type { Routine } from "../../tree/routine.js";
 import type { Link } from "../frame/link.js";
 
-export function writeClosure(link: mut<Link>, body: SelectedBody, routine: Routine): void {
-    const id = body.id;
-    if (!is<Id<ClosureKey>>(id)) {
-        throw new Error("Expected closure declaration");
+export function writeClosure(link: mut<Link>, id: ClosureId, routine: Routine | null): void {
+    if (captureCount(link, id) !== 0) {
+        writeEnvironment(link, id);
     }
-    if (rowCount(body.signature.captures) !== 0) {
-        writeEnvironment(link, body);
+    if (routine !== null) {
+        const name = link.closure(id);
+        link.item(new FunctionItem(name, routine));
     }
-    const name = link.closure(id);
-    link.item(new FunctionItem(name, routine));
 }

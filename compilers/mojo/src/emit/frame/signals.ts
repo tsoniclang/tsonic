@@ -1,27 +1,19 @@
-import { type List, rowAt, rowCount } from "@platform/list";
+import { eventAt, outcomesAt } from "./events.js";
+import { rowAt, rowCount } from "@platform/list";
 import { is, type uint32, type borrow, type mut } from "@platform/core";
 import type { Frame } from "./frame.js";
 import type { Reading } from "./source.js";
 import {
     type Signal,
     type Disposition,
-    signalCompleted,
     signalYes,
     signalNo,
     nativeSignal,
     writtenSignal,
     impossibleSignal,
 } from "@program/targets/control/bodies";
-import {
-    type Event,
-    type Outcome,
-    Outcomes,
-    ContinueHere,
-    Path,
-    Impossible,
-    EntryKey,
-} from "@program/targets/control/events";
-import { Point, Test } from "@core/bodies/structure";
+import { type Event, type Outcome, Outcomes, Path, Impossible } from "@program/targets/control/events";
+import { Point } from "@core/bodies/structure";
 
 export function handled(reading: Reading, frame: mut<Frame>, event: Event, signal: Signal, how: Disposition): void {
     const row = frame.contextAt(event);
@@ -47,45 +39,21 @@ export function disposition(edge: Outcome): Disposition {
     return is<Path>(edge) ? writtenSignal : nativeSignal;
 }
 
-// Native syntax performs local sequencing and branching. The projected
-// entry must be empty. Everything else belongs to its explicit operation.
-export function inlinePhases(reading: Reading, frame: mut<Frame>, events: List<Event>): void {
-    for (let i: uint32 = 0; i < rowCount(events); i += 1) {
-        const event = rowAt(events, i);
-        const rows: borrow<Outcomes | List<Outcomes>> = event.outcomes;
-        const count: uint32 = is<Outcomes>(rows) ? 1 : rowCount(rows);
-        for (let j: uint32 = 0; j < count; j += 1) {
-            const row = event.at(j);
-            const done: borrow<Outcome | null> = row.completed;
-            if (done !== null && local(reading, done)) {
-                frame.emission.handle(
-                    event,
-                    j,
-                    signalCompleted,
-                    is<Impossible>(done) ? impossibleSignal : nativeSignal,
-                );
-            }
-            if (!is<Test>(event.phase)) {
-                continue;
-            }
-            const yes: borrow<Outcome | null> = row.yes;
-            const no: borrow<Outcome | null> = row.no;
-            if (yes !== null && local(reading, yes)) {
-                frame.emission.handle(event, j, signalYes, is<Impossible>(yes) ? impossibleSignal : nativeSignal);
-            }
-            if (no !== null && local(reading, no)) {
-                frame.emission.handle(event, j, signalNo, is<Impossible>(no) ? impossibleSignal : nativeSignal);
-            }
-        }
+export function decide(reading: Reading, frame: mut<Frame>, point: Point | null): void {
+    if (point === null) {
+        return;
     }
-}
-
-function local(reading: Reading, edge: Outcome): boolean {
-    if (is<ContinueHere>(edge) || is<Impossible>(edge)) {
-        return true;
+    const event = eventAt(reading.body, point);
+    if (!event.reachable) {
+        return;
     }
-    if (!is<Path>(edge) || !is<Point>(edge.transfer.arrival)) {
-        return false;
+    const row = outcomesAt(event, frame.contextAt(event));
+    const yes: borrow<Outcome | null> = row.yes;
+    const no: borrow<Outcome | null> = row.no;
+    if (yes !== null) {
+        handled(reading, frame, event, signalYes, is<Impossible>(yes) ? impossibleSignal : nativeSignal);
     }
-    return !is<EntryKey>(reading.cleanup.first(edge.transfer.entry));
+    if (no !== null) {
+        handled(reading, frame, event, signalNo, is<Impossible>(no) ? impossibleSignal : nativeSignal);
+    }
 }

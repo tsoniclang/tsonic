@@ -1,14 +1,12 @@
-import { Error, type ImplicitlyCopyable, is, type borrow, type mut, type uint32 } from "@platform/core";
+import type { Input } from "@core/storage/signature";
+import { Error, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "@platform/core";
 import { createList, appendRow, type List, rowAt, rowCount } from "@platform/list";
 import type { Releasing } from "./release.js";
-import type { BindingRef } from "@core/bodies/structure";
-import type { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
-import type { ClosureKey, ClosureId } from "@core/storage/key";
+import type { ClosureId } from "@core/storage/key";
 import type { Outside } from "@program/types/outside";
 import type { Selection } from "@program/targets/control/select";
-import type { SelectedBody } from "@program/targets/control/bodies";
 import type { TypeId } from "@types/rows/type-rows";
 
 export class CaptureConvention implements ImplicitlyCopyable {
@@ -39,32 +37,28 @@ export class Environments {
     }
     capture(
         this: mut<Environments>,
-        body: SelectedBody,
+        key: ClosureId,
         reads: Uint32Vector,
         changes: Uint32Vector,
         releasing: Releasing,
     ): void {
-        const key = body.id;
-        if (!is<Id<ClosureKey>>(key)) {
-            return;
-        }
-        const captures: borrow<List<BindingRef>> = body.signature.captures;
+        const captures: borrow<List<Input>> = this.facts.environment(key);
         let read = false;
         let change = false;
         let planned = false;
         let looped = false;
         let throwing = false;
         for (let i: uint32 = 0; i < rowCount(captures); i += 1) {
-            const slot = body.binding(rowAt(captures, i));
+            const slot = rowAt(captures, i);
             const type = slot.type;
-            const own = slot.mode.owned();
+            const own = slot.content.owned();
             if (own && this.facts.facts.index.release(type)) {
                 this.ends.replace(key.position, 1);
             }
-            if ((!own && !slot.mode.mutable()) || reads.at(type.position) !== 0) {
+            if ((!own && !slot.content.mutable()) || reads.at(type.position) !== 0) {
                 read = true;
             }
-            if ((!own && slot.mode.mutable()) || changes.at(type.position) !== 0) {
+            if ((!own && slot.content.mutable()) || changes.at(type.position) !== 0) {
                 change = true;
             }
             if (own && releasing.has(type)) {
