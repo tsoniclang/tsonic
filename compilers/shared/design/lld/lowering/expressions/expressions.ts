@@ -13,9 +13,14 @@
  * the base and the index in order without a fictitious bounds check.
  * Preserve the exact constant of a switch equality when lowering the
  * comparison of its retained subject. Retain the predicate as well.
- * For a coalescing choice with a projected result, save the left operand,
- * test its presence and project the chosen arm as a Conditional. A bare
- * coalescing choice uses Coalesce with one left operand and a fallback.
+ * A bare coalescing choice uses Coalesce with one left operand and a
+ * fallback. Its implicit present arm delivers the verified payload without
+ * adding another child. When a projection follows or the positive arm
+ * computes a conversion such as an interface view, use Conditional. Save
+ * and test the original subject once. Lower the positive operand as an
+ * explicit read of the saved place, with its checked payload projection
+ * before any conversion. Keep each conversion in its own arm. A normal
+ * conditional continues to have two independent arm expressions.
  * When a present arm is possible and the place continues, the presence
  * test takes its subject at Acquire. Save that exact operand once, with
  * its existing access, and observe the saved place. The positive arm
