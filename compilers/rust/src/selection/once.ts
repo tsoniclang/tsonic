@@ -128,7 +128,7 @@ function inspect(
         if (!is<Call>(op)) {
             continue;
         }
-        const target = op.target;
+        const target = layout.selection.index.target(body, id, op);
         if (!is<Id<ExternalKey>>(target)) {
             continue;
         }

@@ -371,7 +371,7 @@ export class Writer {
             }
         }
         if (is<Call>(op) && is<Evaluate>(action) && starts(code, id, wayCompleted).count() === 0) {
-            const target = op.target;
+            const target = this.frame.layout.selection.index.target(this.frame.uses.body, id, op);
             if (
                 is<Id<ExternalKey>>(target) &&
                 program.types.kind(program.external(target).signature.result).same(kindNever)
@@ -389,7 +389,7 @@ export class Writer {
     }
 
     private fixed(tree: Tree, program: Program, code: Verified, id: OperationId): boolean {
-        const root = this.frame.uses.fixed(program, code, id);
+        const root = this.frame.uses.fixed(program, code, id, this.frame.layout);
         if (root === null || this.frame.building(root)) {
             return false;
         }

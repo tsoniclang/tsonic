@@ -59,7 +59,11 @@ function scalarValue(program: Program, slot: Slot): boolean {
 function scalarCall(program: Program, code: Verified, layout: Layout, call: Call): boolean {
     const target = call.target;
     const result = call.result;
-    if (!is<Id<InstanceKey>>(target) || result === null || layout.selection.failures.body(target.position)) {
+    if (
+        !is<Id<InstanceKey>>(target) ||
+        result === null ||
+        layout.selection.failures.body(layout.selection.bodies.instance(target))
+    ) {
         return false;
     }
     const form = program.instance(target).form;
@@ -264,12 +268,11 @@ function inputs(
     }
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const operation = code.body.row(id).operation;
-        if (
-            is<Call>(operation) &&
-            is<Id<InstanceKey>>(operation.target) &&
-            layout.selection.bodies.instance(operation.target) === slots.body
-        ) {
-            slots.callsSelf = true;
+        if (is<Call>(operation)) {
+            const target = layout.selection.index.target(slots.body, id, operation);
+            if (is<Id<InstanceKey>>(target) && layout.selection.bodies.instance(target) === slots.body) {
+                slots.callsSelf = true;
+            }
         }
         if (is<Advance>(operation) && is<Produce>(operation.item)) {
             slots.producers.replace(operation.source.position, 1);
@@ -309,7 +312,8 @@ function inputs(
                 plain = is<Choose | Leave>(operation);
             }
             if (is<Call>(made)) {
-                plain = !is<Leave>(operation) && scalarCall(program, code, layout, made);
+                const call = layout.selection.index.call(slots.body, producer, made);
+                plain = !is<Leave>(operation) && scalarCall(program, code, layout, call);
             }
             if (is<Copy>(made)) {
                 const slot = code.body.slot(made.result);
@@ -368,7 +372,7 @@ function framesAt(program: Program, layout: Layout, body: uint32, code: Verified
         if (!is<Call>(op)) {
             continue;
         }
-        const target = op.target;
+        const target = layout.selection.index.target(body, id, op);
         const result = op.result;
         if (is<Id<ExternalKey>>(target) && result !== null && layout.rounds.source(body, id) !== 0) {
             const holders = stays.holders(result);
@@ -435,19 +439,9 @@ function directElement(code: Verified, fillers: Fillers, input: Id<Slot>): Id<Sl
     return root;
 }
 
-function jointOperands(
-    program: Program,
-    code: Verified,
-    fillers: Fillers,
-    id: OperationId,
-    pairs: mut<PairIndex>,
-): void {
-    const call = code.body.row(id).operation;
-    if (!is<Call>(call) || call.inputs.count !== 2) {
-        return;
-    }
+function jointOperands(program: Program, code: Verified, fillers: Fillers, call: Call, pairs: mut<PairIndex>): void {
     const target = call.target;
-    if (!is<Id<InstanceKey>>(target) || !jointActivation(code, fillers, id, 0, 1)) {
+    if (!is<Id<InstanceKey>>(target)) {
         return;
     }
     const form = program.instance(target).form;
@@ -492,8 +486,8 @@ export class Uses {
         let joint = new PairIndex();
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const op = code.body.row(id).operation;
-            if (is<Call>(op)) {
-                jointOperands(program, code, fillers, id, joint);
+            if (is<Call>(op) && op.inputs.count === 2 && jointActivation(code, fillers, id, 0, 1)) {
+                jointOperands(program, code, fillers, layout.selection.index.call(body, id, op), joint);
             }
             if (!is<Begin>(op) || (receiver !== null && receiver.same(op.result))) {
                 continue;
@@ -615,7 +609,7 @@ export class Uses {
 
     // A fixed place is either the complete local or a field path from
     // that local or a stable input. A stored address is a different use.
-    fixed(program: Program, code: Verified, id: OperationId): Id<Slot> | null {
+    fixed(program: Program, code: Verified, id: OperationId, layout: Layout): Id<Slot> | null {
         const row = code.body.row(id).operation;
         if (is<Borrow>(row)) {
             const owner = this.joint.lookup(row.result.position, 0);
@@ -634,11 +628,16 @@ export class Uses {
             if (index === 0) {
                 return null;
             }
-            const call = code.body.row(new Id<OperationRow>(index - 1)).operation;
-            if (!is<Call>(call) || !is<Id<InstanceKey>>(call.target)) {
+            const consumer = new Id<OperationRow>(index - 1);
+            const call = code.body.row(consumer).operation;
+            if (!is<Call>(call)) {
                 return null;
             }
-            const form = program.instance(call.target).form;
+            const target = layout.selection.index.target(this.body, consumer, call);
+            if (!is<Id<InstanceKey>>(target)) {
+                return null;
+            }
+            const form = program.instance(target).form;
             if (form.waits || form.yields) {
                 return null;
             }

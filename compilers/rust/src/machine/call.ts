@@ -102,16 +102,13 @@ export function machineValue(
 export function machineCall(
     tree: mut<Tree>,
     ending: Ending,
-    program: Program,
+    target: MachineTarget,
     id: OperationId,
     inputs: IdList<Expression>,
 ): Statement | null {
+    const program: borrow<Program> = ending.program;
     const row = ending.code.body.row(id).operation;
     if (!is<Call>(row)) {
-        return null;
-    }
-    const target = ending.frame.layout.selection.index.target(ending.frame.uses.body, id, row);
-    if (!is<MachineTarget>(target)) {
         return null;
     }
     const value = lower(program, ending, target, id, tree.expressions.run(inputs));

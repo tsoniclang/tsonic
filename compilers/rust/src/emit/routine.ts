@@ -85,7 +85,7 @@ export function routine(tree: mut<Tree>, program: Program, id: BodyId, layout: L
             symbol !== null &&
             (row.form.waits ||
                 row.form.yields ||
-                layout.selection.failures.body(id.position) ||
+                layout.selection.failures.body(layout.selection.bodies.instance(id)) ||
                 !compatible(program, row.signature))
         ) {
             return new Refusal(

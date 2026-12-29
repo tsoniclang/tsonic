@@ -7,12 +7,12 @@ import { nameOf, parameter } from "./signatures";
 export function freshToken(doc: Document, type: uint32): uint32 {
     const j: borrow<Json> = doc.json;
     const bounds = j.children(j.get(type, "impl_trait"));
-    if (bounds.count !== 1) {
+    if (bounds.len() !== 1) {
         return 0;
     }
     const bound = j.get(bounds[0], "trait_bound");
     const parameters = j.children(j.get(bound, "generic_params"));
-    if (j.field(bound, "modifier") !== "none" || parameters.count !== 1) {
+    if (j.field(bound, "modifier") !== "none" || parameters.len() !== 1) {
         return 0;
     }
     const parameter = parameters[0];
@@ -26,7 +26,7 @@ export function freshToken(doc: Document, type: uint32): uint32 {
     }
     const signature = j.get(j.get(trait, "args"), "parenthesized");
     const inputs = j.children(j.get(signature, "inputs"));
-    if (inputs.count !== 1) {
+    if (inputs.len() !== 1) {
         return 0;
     }
     const reference = j.get(inputs[0], "borrowed_ref");
@@ -39,7 +39,7 @@ export function freshToken(doc: Document, type: uint32): uint32 {
     }
     const argumentsList = j.get(j.get(token, "args"), "angle_bracketed");
     const args = j.children(j.get(argumentsList, "args"));
-    if (args.count !== 2 || j.field(args[0], "lifetime") !== j.field(parameter, "name")) {
+    if (args.len() !== 2 || j.field(args[0], "lifetime") !== j.field(parameter, "name")) {
         return 0;
     }
     if (j.field(args[1], "lifetime") === "'static") {
@@ -50,7 +50,7 @@ export function freshToken(doc: Document, type: uint32): uint32 {
         return 0;
     }
     const result = j.children(j.get(j.get(j.get(output, "args"), "angle_bracketed"), "args"));
-    if (result.count !== 2) {
+    if (result.len() !== 2) {
         return 0;
     }
     const unit = j.get(j.get(result[0], "type"), "tuple");
@@ -103,24 +103,24 @@ export class Loans {
             if (lifetime === "'static") {
                 this.error = "a static input loan can escape";
             }
-            if (!lifetime.isEmpty && lifetime !== "'_") {
-                if (this.sources.has(lifetime)) {
+            if (!lifetime.isEmpty() && lifetime !== "'_") {
+                if (this.sources.containsKey(lifetime)) {
                     this.error = "an input lifetime also occurs in another input";
                 }
                 this.sources.set(lifetime, name);
             }
-            this.only = this.only.isEmpty ? name : "?";
+            this.only = this.only.isEmpty() ? name : "?";
             if (name === "this") {
                 this.receiver = name;
             }
         }
-        if (!this.receiver.isEmpty) {
+        if (!this.receiver.isEmpty()) {
             for (const param of j.children(j.get(j.get(parent, "generics"), "params"))) {
                 if (j.get(j.get(param, "kind"), "lifetime") === 0) {
                     continue;
                 }
                 const name = j.field(param, "name");
-                if (!this.sources.has(name)) {
+                if (!this.sources.containsKey(name)) {
                     this.sources.set(name, this.receiver);
                 }
             }
@@ -128,17 +128,17 @@ export class Loans {
     }
 
     hasInputs(): boolean {
-        return !this.only.isEmpty;
+        return !this.only.isEmpty();
     }
 
     origin(lifetime: string): string {
         if (lifetime === "'static") {
             return "";
         }
-        if (!lifetime.isEmpty && lifetime !== "'_") {
+        if (!lifetime.isEmpty() && lifetime !== "'_") {
             return this.sources.get(lifetime) ?? (this.only === "this" ? this.receiver : "");
         }
-        if (!this.receiver.isEmpty) {
+        if (!this.receiver.isEmpty()) {
             return this.receiver;
         }
         return this.only === "?" ? "" : this.only;

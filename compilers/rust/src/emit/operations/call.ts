@@ -33,8 +33,7 @@ import type { Ending } from "../releases/ending.js";
 
 import { taken } from "../slots/operand.js";
 
-// Use the established physical representation before registering any
-// reads. The start of a byte walk has no operand in the generated code.
+// Select the same callee for passing modes, effects and invocation.
 export function call(
     tree: mut<Tree>,
     ending: Ending,
@@ -50,12 +49,12 @@ export function call(
     }
     const row = frame.layout.selection.index.call(frame.uses.body, id, original);
     const target = row.target;
-    let args = argumentsOf(tree, ending, program, code, id);
+    let args = argumentsOf(tree, ending, program, row, id);
     if (args === null) {
         return null;
     }
     if (is<MachineTarget>(target)) {
-        return machineCall(tree, ending, program, id, args);
+        return machineCall(tree, ending, target, id, args);
     }
     const fails = plainTable(program, frame.layout, code, row)
         ? null
@@ -157,15 +156,11 @@ function argumentsOf(
     tree: mut<Tree>,
     ending: Ending,
     program: Program,
-    code: Verified,
+    row: Call,
     id: OperationId,
 ): IdList<Expression> | null {
-    const original = code.body.row(id).operation;
-    if (!is<Call>(original)) {
-        return null;
-    }
+    const code: borrow<Verified> = ending.code;
     const frame = ending.frame;
-    const row = frame.layout.selection.index.call(frame.uses.body, id, original);
     const target = row.target;
     const waits =
         is<Id<InstanceKey>>(target) && (program.instance(target).form.waits || program.instance(target).form.yields);

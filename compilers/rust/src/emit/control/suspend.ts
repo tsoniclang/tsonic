@@ -47,10 +47,14 @@ export function launch(
 ): Statement {
     const row = ending.code.body.row(id);
     const op = row.operation;
-    if (!is<Call>(op) || !is<Id<InstanceKey>>(op.target)) {
+    if (!is<Call>(op)) {
         return statement;
     }
-    const instance = program.instance(op.target);
+    const target = ending.frame.layout.selection.index.target(ending.frame.uses.body, id, op);
+    if (!is<Id<InstanceKey>>(target)) {
+        return statement;
+    }
+    const instance = program.instance(target);
     if (!instance.form.waits && !instance.form.yields) {
         return statement;
     }
