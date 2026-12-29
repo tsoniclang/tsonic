@@ -14,3 +14,11 @@ def lendmut[T: AnyType, //, O: MutOrigin](ref[O] place: T) -> Pointer[T, O]:
 def _lendstate[T: Movable & Deinitable](ref place: Atomic[T]) -> Pointer[Atomic[T], Change]:
     """Only the atomic operations and the OS lock over an atomic word can mutate this cell."""
     ...
+
+def lendmaybe[T: Movable, //, O: ImmOrigin](ref[O] place: Optional[T]) -> Optional[Pointer[T, O]]:
+    """Preserve the origin of a present payload. None has no pointer."""
+    ...
+
+def copymaybe[T: Copyable, //, O: ImmOrigin](loan: Optional[Pointer[T, O]]) -> Optional[T]:
+    """Copy from the same origin without requiring conversion to a wildcard loan."""
+    ...

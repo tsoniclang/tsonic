@@ -6,3 +6,9 @@
 def _revoke[E: AnyType](at: Address, loop: E, cancel: Bool) raises Failure:
     """Clear the wake first. Take any registration, invalidate its root, then retire its rights once."""
     ...
+
+# Suspended.drop knows its result type. Head.answered means a response
+# is available, including a failed start for which the task has already
+# closed. It does not prove occupancy. The generated drop checks
+# Base.value.there(). The hand-written Call fixture must also distinguish
+# an empty failure from a present value and reject a missing success.
