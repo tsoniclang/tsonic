@@ -2,7 +2,7 @@ import type { Program } from "@program/rows/program";
 import { Id } from "@base/identity/id";
 import { OutputOrder, selectExports } from "../../../src/selection/exports.js";
 import { FunctionLinks } from "../../../src/selection/links.js";
-import { MojoOptions } from "../../../src/selection/options.js";
+import { MojoOptions } from "../../../src/project/options.js";
 import { Refusal } from "@program/targets/refusal";
 import { late, nesting, Site } from "@program/reads/nesting";
 import { project, type Retained } from "@program/targets/control/releases";

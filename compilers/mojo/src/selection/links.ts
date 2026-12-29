@@ -1,6 +1,18 @@
+import {
+    type RuntimeRole,
+    roleFailureClaim,
+    roleFailureHost,
+    rolePointer,
+    rolePointerAddress,
+    rolePointerCast,
+    rolePointerCopyPrefix,
+    rolePointerOffset,
+    rolePointerRead,
+    rolePointerWrite,
+    roleTargetLinux,
+} from "@source/facts";
 import { NativeCalls } from "../layout/raising.js";
 import { Id } from "@base/identity/id";
-import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
 import { TextIndex } from "@base/text/text-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -21,9 +33,9 @@ import type { Program } from "@program/rows/program";
 import { boundFresh, boundReceiver } from "@source/external";
 import { kindCallable } from "@types/domains/domains";
 import type { External } from "@program/rows/boundary";
-import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import type { TypeId } from "@types/rows/type-rows";
 import { bindingType } from "@program/types/type-contents";
-import { concat, decimal } from "../platform/format.js";
+import { concat } from "../platform/format.js";
 
 // What a value becomes for a library. The types of both sides differ only for these.
 export const convertNothing: uint32 = 0;
@@ -86,10 +98,10 @@ export class FunctionLink implements ImplicitlyCopyable {
 
 // A checked operation has no companion file, native parameter list or conversions.
 export class RuntimeLink implements ImplicitlyCopyable {
-    readonly role: string;
+    readonly role: RuntimeRole;
     readonly needs: Needs;
 
-    constructor(role: string, needs: Needs) {
+    constructor(role: RuntimeRole, needs: Needs) {
         this.role = role;
         this.needs = needs;
     }
@@ -104,32 +116,19 @@ export class ArchiveLink implements ImplicitlyCopyable {
     }
 }
 
-function operation(role: string): RuntimeLink | null {
-    if (role === "failure.host") {
+function operation(role: RuntimeRole): RuntimeLink | null {
+    if (roleFailureHost.same(role)) {
         return new RuntimeLink(role, new Needs(true, false, null));
-    }
-    if (role === "task.suspend" || role === "task.background" || role === "task.spawn") {
-        return new RuntimeLink(role, new Needs(true, true, null));
-    }
-    if (role === "pointer.heapAllocate" || role === "thread.spawn" || role === "thread.join") {
-        return new RuntimeLink(role, new Needs(true, false, null));
-    }
-    if (role === "loop.idle") {
-        return new RuntimeLink(role, new Needs(true, true, null));
-    }
-    if (role === "diagnostics.stack" || role === "pointer.freeBlock" || role === "pointer.copyPrefix") {
-        return new RuntimeLink(role, nothing);
-    }
-    if (role === "failure.damaged" || role === "failure.detail" || role === "failure.claim") {
-        return new RuntimeLink(role, nothing);
     }
     if (
-        role === "target.linux" ||
-        role === "pointer.address" ||
-        role === "pointer.cast" ||
-        role === "pointer.read" ||
-        role === "pointer.write" ||
-        role === "pointer.offset"
+        rolePointerCopyPrefix.same(role) ||
+        roleFailureClaim.same(role) ||
+        roleTargetLinux.same(role) ||
+        rolePointerAddress.same(role) ||
+        rolePointerCast.same(role) ||
+        rolePointerRead.same(role) ||
+        rolePointerWrite.same(role) ||
+        rolePointerOffset.same(role)
     ) {
         return new RuntimeLink(role, nothing);
     }
@@ -374,11 +373,6 @@ export class NativeParameter implements ImplicitlyCopyable {
 
 // The link of each external function that the output uses.
 export class FunctionLinks {
-    mixed: boolean;
-    background: TypeId | null;
-    subscription: TypeId | null;
-    workers: IdList<TypeRow>;
-    host: ExternalId | null;
     private rows: List<FunctionLink | RuntimeLink | ArchiveLink>;
     // By external function: the position of its row plus one.
     private positions: Uint32Vector;
@@ -394,11 +388,6 @@ export class FunctionLinks {
     private arguments: List<NativeParameter>;
 
     constructor(program: Program, supplied: SuppliedLinks) {
-        this.host = null;
-        this.mixed = false;
-        this.workers = new IdList<TypeRow>();
-        this.background = null;
-        this.subscription = null;
         this.rows = createList<FunctionLink | RuntimeLink | ArchiveLink>();
         this.positions = zeros(program.externals());
         this.conversions = new Uint32Vector(0xffff_ffff);
@@ -534,34 +523,9 @@ export class FunctionLinks {
         if (role === null) {
             throw new Error("Expected a runtime role or archive symbol");
         }
-        if (role === "process.slot") {
-            return "this target has no safe value for the whole process";
-        }
         const selected = operation(role);
         if (selected === null) {
-            return concat("No Mojo runtime operation for ", role);
-        }
-        if (role === "failure.host") {
-            this.host = id;
-        }
-        if (role === "task.suspend" || role === "task.background" || role === "task.spawn") {
-            this.mixed = true;
-            this.states.intern("@suspend.serial");
-            this.states.intern("@suspend.answers");
-            this.states.intern("@suspend.consumers");
-            this.states.intern("@suspend.background");
-            if (role === "task.suspend") {
-                this.subscription = program.external(id).signature.result;
-            }
-            if (role === "task.background") {
-                this.background = program.external(id).signature.result;
-            }
-            if (role === "task.spawn") {
-                const result = program.external(id).signature.result;
-                this.workers.append(result);
-                this.states.intern(concat("@worker.", decimal(result.position)));
-                this.states.intern("@suspend.locations");
-            }
+            return concat("No Mojo runtime operation for ", role.key);
         }
         this.add(id, selected);
         return null;
@@ -576,12 +540,12 @@ export class FunctionLinks {
         const role = layout.form.runtime;
         if (role !== null) {
             if (link !== null) {
-                return concat("Two links for ", role);
+                return concat("Two links for ", role.key);
             }
-            if (role === "pointer.Pointer" || role === "thread.handle") {
+            if (rolePointer.same(role)) {
                 return null;
             }
-            return concat("No Mojo runtime type for ", role);
+            return concat("No Mojo runtime type for ", role.key);
         }
         if (link === null) {
             return concat("No link for ", layout.form.external);
@@ -651,16 +615,6 @@ export class FunctionLinks {
         return position;
     }
 
-    // The owner moves a single concrete entry frame in and out at resume and close.
-    reserveEntry(this: mut<FunctionLinks>): void {
-        this.states.intern("@entry.frame");
-    }
-
-    reserveTask(this: mut<FunctionLinks>, body: uint32, result: TypeId): void {
-        this.states.intern(concat("@coroutine.", decimal(body)));
-        this.states.intern(concat("@answer.", decimal(result.position)));
-    }
-
     // The callback table follows all states of native libraries.
     afterStates(): uint32 {
         return this.states.count();
@@ -675,9 +629,6 @@ export class FunctionLinks {
                 continue;
             }
             const needs = this.needs(new Id<ExternalKey>(position));
-            if (needs.looped || needs.state !== null) {
-                result.looped.replace(position, 1);
-            }
             if (!needs.raises) {
                 result.nonraising.replace(position, 1);
             }

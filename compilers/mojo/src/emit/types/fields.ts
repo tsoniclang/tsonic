@@ -43,7 +43,7 @@ import type { Link } from "../frame/link.js";
 import { choiceArm, choiceType, makeChoice, readChoice, recordChoice, testChoice } from "../values/choice.js";
 import { boxedType, fieldValue, itemName, makeFields, readField, scheduledBox, takeName } from "../values/fields.js";
 import { ending, structForm } from "../releases/ending.js";
-import { loanType, loopParameter, typeOf1, typeOf2, valueType } from "./typing.js";
+import { loanType, loopParameter, valueType } from "./typing.js";
 
 function method(link: mut<Link>, name: string, consume: boolean, result: Id<Type>, body: IdList<Statement>): Method {
     const parameters = link.tree.parameters.run(new IdList<Parameter>());
@@ -209,7 +209,7 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
         let content = !read && boxed ? boxedType(link, type, arm) : valueType(link, arm);
         if (read && pointer) {
             const from = link.plain(readOrigin(count));
-            content = typeOf2(link, intrinsicPointer, content, from);
+            content = link.typeOf2(intrinsicPointer, content, from);
         } else if (read) {
             content = loanType(link, arm, false);
         }
@@ -220,7 +220,7 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
             }
             count += 1;
         }
-        const optional = typeOf1(link, intrinsicOptional, content);
+        const optional = link.typeOf1(intrinsicOptional, content);
         link.inside = false;
         fields.append(link.tree.fields.add(new StructField(itemName(arm), optional)));
     }

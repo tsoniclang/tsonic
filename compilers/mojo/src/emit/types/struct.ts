@@ -25,7 +25,6 @@ import {
     Outcome,
     Type,
 } from "../../tree/type.js";
-import { reportConstructor } from "../adapters/fault.js";
 import { applied } from "../adapters/apply.js";
 import { endField, Endings, hooked, structForm } from "../releases/ending.js";
 import { type ExpressionId, invoke, member, reference, typeValue } from "../frame/expression.js";
@@ -215,11 +214,6 @@ export function writeStruct(link: mut<Link>, program: Program, layout: Layout, t
         const access = program.input(program.at(inputs, 0)).content;
         const body = instanceBody(link, program, layout, id, new IdList<Parameter>());
         const method = new Method(name, access.mutable() ? conventionChange : conventionRead, null, body);
-        methods.append(link.tree.methods.add(method));
-    }
-    const factory = link.names.report;
-    if (factory !== null && program.instance(factory).signature.result.same(type)) {
-        const method = reportConstructor(link, factory);
         methods.append(link.tree.methods.add(method));
     }
     const whole = link.names.constructors.whole(type);

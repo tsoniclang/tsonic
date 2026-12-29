@@ -49,7 +49,7 @@ export function forwarded(program: Program, selection: Selection, blocks: mut<Ui
             if (!is<Call>(call)) {
                 continue;
             }
-            const native = externalOfTarget(call.target);
+            const native = externalOfTarget(selection.index.target(body, id, call));
             if (native === null) {
                 continue;
             }

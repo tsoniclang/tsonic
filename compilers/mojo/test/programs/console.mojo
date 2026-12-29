@@ -1,2 +1,2 @@
 def line(text: String):
-    print(text)
+    print(text, flush=True)

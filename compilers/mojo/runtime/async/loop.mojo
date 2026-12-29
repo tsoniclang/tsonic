@@ -143,7 +143,6 @@ struct Loop(Movable, not Deinitable else "end the loop on its own thread"):
     var outside: Optional[Outside]
     var pool: Optional[PoolShare]
     # What it keeps, in the order in which it was made, and by number where each value is.
-    var constants: List[Block]
     var states: List[Block]
     var made: List[Optional[Address]]
 
@@ -166,13 +165,12 @@ struct Loop(Movable, not Deinitable else "end the loop on its own thread"):
         self.order = 0
         self.outside = None
         self.pool = None
-        self.constants = {}
         self.states = {}
         self.made = {}
 
     def end(deinit self) raises Failure:
         var error = self.endhandlers()
-        # First nothing new can arrive. A state can still use a constant, so the constants go last.
+        # Close the sources of work before ending the library states.
         if self.pool:
             self.pool.value().close()
         if self.outside:
@@ -181,19 +179,8 @@ struct Loop(Movable, not Deinitable else "end the loop on its own thread"):
         self.places.clear()
         while len(self.states) > 0:
             _ = self.states.pop()
-        while len(self.constants) > 0:
-            _ = self.constants.pop()
         if error:
             raise error.take()
-
-    # What the loop keeps: constants, and the states of libraries. The backend gives each a number.
-
-    @always_inline
-    def keep[T: Deinitable & Movable](mut self, number: Int, make: def() thin -> T) -> Pointer[T, MutUnsafeAnyOrigin]:
-        """A constant."""
-        if not self.has(number):
-            self.fill(number, make)
-        return self.at[T](number)
 
     # State numbers are nonnegative and the length test guards the slot.
     @always_inline
@@ -204,12 +191,6 @@ struct Loop(Movable, not Deinitable else "end the loop on its own thread"):
     def at[T: AnyType](self, number: Int) -> Pointer[T, MutUnsafeAnyOrigin]:
         # Registration fixes T and fills this slot before lookup.
         return self.made[number].value().unsafe_bitcast[T]().unsafe_origin_cast[MutUnsafeAnyOrigin]()
-
-    @no_inline
-    def fill[T: Deinitable & Movable](mut self, number: Int, make: def() thin -> T):
-        var block = Block(make())
-        self.enter(number, block.at)
-        self.constants.append(block^)
 
     @no_inline
     def first[T: Defaultable & Deinitable & Movable](mut self, number: Int):

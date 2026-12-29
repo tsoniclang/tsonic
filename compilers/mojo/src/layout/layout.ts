@@ -9,7 +9,6 @@ import type { Outside } from "@program/types/outside";
 import type { Selection } from "@program/targets/selection/selection";
 import type { DemandIndex } from "@program/rows/demand";
 import type { BodyList } from "@program/rows/body-list";
-import { ExecutorDemand } from "./executor.js";
 import type { Program } from "@program/rows/program";
 import { DeliveryPart, type TypeContents } from "@program/types/type-contents";
 import { kindCallable, kindSequence } from "@types/domains/domains";
@@ -84,7 +83,6 @@ export class Layout {
     readonly loans: Loans;
     readonly bits: Bits;
     readonly views: Views;
-    readonly executor: origins<ExecutorDemand, selection>;
 
     readonly native: NativeCalls;
 
@@ -107,12 +105,10 @@ export class Layout {
         this.loans = new Loans(program, selection, places);
         this.places = move(places);
         this.views = new Views(program, selection);
-        const executor = new ExecutorDemand(program, selection, bits.kept(), externals.looped);
         this.native = move(externals);
         this.bits = move(bits);
-        this.steps = new Steps(program, releasing, selection.index, executor);
+        this.steps = new Steps(program, releasing, selection);
         this.releasing = move(releasing);
-        this.executor = move(executor);
         this.environments = move(environments);
         this.bodies = selection.bodies;
     }
@@ -138,13 +134,13 @@ export class Layout {
     }
 
     looped(body: uint32): boolean {
-        return this.executor.body(body);
+        return this.selected.needsExecutor(body);
     }
     valueLooped(type: TypeId): boolean {
-        return this.executor.value(type);
+        return this.selected.needsExecutorValue(type);
     }
     requirementLooped(program: Program, type: TypeId, position: uint32): boolean {
-        return this.executor.requirement(program, type, position);
+        return this.selected.needsExecutorRequirement(program.requirementAt(type, position));
     }
 
     standaloneEnd(program: Program, type: TypeId): boolean {
@@ -156,6 +152,6 @@ export class Layout {
     }
 
     releaseLooped(type: TypeId): boolean {
-        return this.executor.release(type);
+        return this.selected.needsExecutorRelease(type);
     }
 }

@@ -8,6 +8,10 @@ Each async body or generator has a frame. An outstanding task can be closed even
 
 For `const t=start(); return` close the pending owner at its checked end. For `start()` as a background transfer, hand off the owner at Background. The two have distinct actions.
 
+Apply the [root frame contract](../../../shared/design/hld/writers.md#pending-frames) once per independently driven task or sequence. A root passed through Background keeps its single registration. Keep a nested await in the parent’s typed child storage. Pass the root wake to the active leaf. Publish the waiting state before enabling it. Invalidate a retired leaf before the next one can signal.
+
+Use the selected frame body and its checked result fields. Poll on the owner and return true at completion, false on an owner wait and null on a foreign wait. Recheck on every poll. Only the Send wake crosses a thread. The package owns liveness, polling order and retirement. End closes pending children or releases the unread answer exactly once, on the owner.
+
 ## 1. Files
 
 The shared verifier supplies `reached` separately from `completes`. Only reached suspensions are numbered. An unreached operation adds no frame storage, loop registration or background work. A reached call without a return still runs.
@@ -32,7 +36,7 @@ Enumerate selected executable work with nextReached. Keep structural walks separ
 | `runtime/async/frame` | `Base`, `Keep`, one step and the close of a frame, `Task`, `AsyncSequence` | |
 | `runtime/async/callback` | the end of a callback and the owning block of a typed call | the meaning of a call |
 | `emit/adapters/driver`, `entry` | selected start, caller and receiver executor arguments | discovering execution services |
-| `emit/adapters/subscription`, `mixed`, `background` | registration, typed answers and transfer | package operations |
+| `emit/adapters/runtime`, `emit/control/suspend` | registration, typed answers and transfer | package operations |
 | `runtime/async/task` | typed result and revocation state | worker policy |
 | `project/start` | the start of the program | |
 
@@ -234,7 +238,7 @@ Thread and process slots are package-owned. Preserve the selected native ownersh
 
 Use the selected synchronous zero-argument start exactly once if present. It is the ordinary checked launch of main. A synchronous application without launch demand calls main directly. A library exports only its selected signatures with caller executor loans where required. No second launch, search through main, private driver construction or branch on the source name.
 
-The launch body owns draining and final reporting. Preserve execution of main, outstanding background owners, a rejected failure, cancellation of remaining work, handlers and cleanup in the order of the selected bodies. On an unhandled task failure transfer the original error to the selected uncaught entry. Do not offer it again after a claim. Preserve shutdown replacements and final status. No target listener table.
+The selected launch body owns draining. If a failure escapes direct main or start after shutdown, the process entry reports the final error once on stderr with first line `Error: <text>` and exits 1. Preserve execution of main, outstanding background owners, a rejected failure, cancellation of remaining work, handlers and cleanup in the order of the selected bodies. On a detached task failure transfer the original error to the selected uncaught entry. Do not offer it again after a claim. Preserve shutdown replacements and final status. No target listener table.
 
 ## 12. Tests
 

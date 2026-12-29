@@ -1,10 +1,10 @@
 // LLD 10. Order parameters belong to the instruction, never the operand list.
 import { IdList } from "@base/identity/list";
 import type { Call } from "@core/operations/call";
-import { type Atomic, CompareExchange, Exchange, Init, Load, Store, validWord } from "@core/operations/machine";
+import { type Atomic, CompareExchange, Exchange, Init, Load, Store, successOrder } from "@core/operations/machine";
 import { Error, is, type mut, type uint32 } from "@platform/core";
+import { MemoryOrder } from "@types/builtins/orders";
 import { kindBoolean } from "@types/domains/domains";
-import type { Carrier } from "@types/rows/carrier";
 import {
     type RuntimeName,
     runtimeAtomicAdd,
@@ -48,32 +48,33 @@ export function wordName(op: Atomic): RuntimeName {
 
 function ordered(link: mut<Link>, op: Atomic): ExpressionId {
     const binding = link.runtime(wordName(op));
-    const success = op.order;
-    if (success === null) {
+    const action = op.action;
+    if (is<Init>(action)) {
+        throw new Error("Initialization takes no order");
+    }
+    const success = successOrder(action);
+    if (!is<MemoryOrder>(success)) {
         throw new Error("An atomic access needs an order");
     }
     let params = new IdList<Type>();
     params.append(link.plain(new CountName(success.code)));
-    const failure = op.failure;
-    if (failure !== null) {
+    if (is<CompareExchange>(action)) {
+        const failure = action.failure;
+        if (!is<MemoryOrder>(failure)) {
+            throw new Error("Compare-exchange needs a failure order");
+        }
         params.append(link.plain(new CountName(failure.code)));
     }
     const types = link.tree.types.run(params);
     return link.tree.expressions.add(new Specialize(binding, types));
 }
 
-export function wordCall(
-    frame: mut<Frame>,
-    source: Source,
-    call: Call,
-    op: Atomic,
-    carrier: Carrier,
-    owner: TypeId,
-): ExpressionId {
-    const kind = source.program.types.kind(carrier.element);
-    if (!validWord(op, kind, false)) {
-        throw new Error("Invalid element for the selected atomic operation");
+export function wordCall(frame: mut<Frame>, source: Source, call: Call, op: Atomic, owner: TypeId): ExpressionId {
+    const carrier = source.program.types.carrier(owner);
+    if (carrier === null) {
+        throw new Error("Missing closed atomic carrier");
     }
+    const kind = source.program.types.kind(carrier.element);
     const init = is<Init>(op.action);
     const byte = kind.same(kindBoolean);
     let values = new IdList<Expression>();

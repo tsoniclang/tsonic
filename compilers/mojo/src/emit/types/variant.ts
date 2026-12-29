@@ -68,7 +68,7 @@ import {
 import { heldAs, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { lentSpot, Spot } from "../values/place.js";
-import { armType, loanType, loopParameter, typeOf1, typeOf2, valueType } from "./typing.js";
+import { armType, loanType, loopParameter, valueType } from "./typing.js";
 
 function own(link: mut<Link>, name: string): ExpressionId {
     const self = link.tree.expressions.add(receiver);
@@ -106,7 +106,7 @@ function making(link: mut<Link>, count: Id<Type>): Method {
     const parts = link.tree.bindings.add(new Binding("parts"));
     const any = link.plain(intrinsicAny);
     const name = link.runtime(runtimeUnionParts);
-    const form = typeOf1(link, name, any);
+    const form = link.typeOf1(name, any);
     let inputs = new IdList<Parameter>();
     inputs.append(link.tree.parameters.add(new Parameter(conventionRead, parts, form)));
     let statements = new IdList<Statement>();
@@ -129,7 +129,7 @@ function opening(link: mut<Link>, count: Id<Type>): Method {
     let statements = new IdList<Statement>();
     add(link, statements, new Return(value));
     const name = link.runtime(runtimeUnionParts);
-    const result = typeOf1(link, name, count);
+    const result = link.typeOf1(name, count);
     const written = routine(link, new IdList<Parameter>(), new Outcome(result, null), statements);
     return new Method("open", conventionEnd, null, written);
 }
@@ -189,7 +189,7 @@ function lending(link: mut<Link>, type: TypeId): Method {
     }
     const from = link.plain(intrinsicRead);
     const name = link.runtime(wide ? runtimeWideLoan : runtimeUnionLoan);
-    const result = typeOf1(link, name, from);
+    const result = link.typeOf1(name, from);
     // Absence.
     const callee = typeValue(link.tree, result);
     const zero = integer(link.tree, 0);
@@ -242,7 +242,7 @@ function copyingLoan(link: mut<Link>, type: TypeId): Method {
     const loan = reference(link.tree, given);
     const from = link.plain(intrinsicRead);
     const name = link.runtime(wide ? runtimeWideLoan : runtimeUnionLoan);
-    const form = typeOf1(link, name, from);
+    const form = link.typeOf1(name, from);
     const count = wordCount(link, type, false);
     const none = noArm(link);
     const empty = applied(link, runtimeWordsin, count, none);
@@ -357,7 +357,7 @@ function variant(link: mut<Link>, type: TypeId, binding: Id<Binding>, device: bo
     const count = wordCount(link, type, device);
     const word = link.plain(intrinsicUInt64);
     let fields = new IdList<StructField>();
-    const words = typeOf2(link, intrinsicArray, word, count);
+    const words = link.typeOf2(intrinsicArray, word, count);
     fields.append(link.tree.fields.add(new StructField("words", words)));
     const tag = link.plain(intrinsicUInt32);
     fields.append(link.tree.fields.add(new StructField("tag", tag)));

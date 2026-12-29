@@ -6,14 +6,7 @@ import { boundReceiver } from "@source/external";
 import { kindSequence, numeric } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { runtimeAnswers, runtimeFromnative } from "../../runtime/catalog.js";
-import {
-    ArchiveLink,
-    convertInt,
-    convertNothing,
-    convertUInt,
-    type FunctionLink,
-    RuntimeLink,
-} from "../../selection/links.js";
+import { ArchiveLink, convertInt, convertNothing, convertUInt, RuntimeLink } from "../../selection/links.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, Invoke, Member, Specialize } from "../../tree/expression.js";
 import { intrinsicInt, intrinsicStringSpan, intrinsicUInt } from "../../tree/intrinsic.js";
@@ -38,7 +31,6 @@ import { valueType } from "../types/typing.js";
 import { callerExecutor, externalExecutor } from "./driver.js";
 import { receiverEntry } from "./entry.js";
 import { boundedWorker } from "./worker.js";
-import { executorState } from "./executor.js";
 import { archiveCall } from "./archive.js";
 import { runtimeExpression } from "./runtime.js";
 
@@ -63,15 +55,6 @@ function ofType(link: mut<Link>, type: Id<Type>, value: ExpressionId): Expressio
     return invoke1(link.tree, callee, value);
 }
 
-// state[Counts](loop, 12)[]
-function stateOf(link: mut<Link>, loop: ExpressionId, row: FunctionLink, name: string): ExpressionId {
-    const position = link.names.functions.state(row.module, name);
-    const struct = link.library(row.module, name);
-    const type = link.plain(struct);
-    return executorState(link, loop, position, type);
-}
-
-// What is called: a function, a struct that is made, a method of an object, or a function of a struct.
 export function nativeCallee(link: mut<Link>, id: ExternalId, object: ExpressionId | null): ExpressionId {
     const row = link.names.functions.at(id);
     if (row.name === "__init__" && row.owner !== null) {
@@ -111,21 +94,11 @@ export function nativeCallee(link: mut<Link>, id: ExternalId, object: Expression
 }
 
 // sin(Float64(x)): the call with its conversions, the loop and the state.
-function calling(
-    link: mut<Link>,
-    loop: ExpressionId | null,
-    id: ExternalId,
-    given: IdList<Expression>,
-    selected: boolean | null,
-): ExpressionId {
+function calling(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, given: IdList<Expression>): ExpressionId {
     const row = link.names.functions.at(id);
     let inputs = new IdList<Expression>();
-    if ((selected ?? row.needs.looped) && loop !== null) {
+    if (loop !== null) {
         inputs.append(loop);
-    }
-    const state = row.needs.state;
-    if (selected === null && state !== null && loop !== null) {
-        inputs.append(stateOf(link, loop, row, state));
     }
     let object: ExpressionId | null = null;
     for (let position: uint32 = 0; position < given.count(); position += 1) {
@@ -182,16 +155,15 @@ export function foreignCall(
     given: IdList<Expression>,
     place: ExpressionId,
 ): ExpressionId {
-    const selected = externalExecutor(link, id);
-    const loop = selected === null ? caller : callerExecutor(selected, caller);
+    const loop = callerExecutor(externalExecutor(link, id), caller);
     const binding = link.names.functions.binding(id);
     if (is<ArchiveLink>(binding)) {
         return archiveCall(link, id, binding.symbol, given);
     }
     if (is<RuntimeLink>(binding)) {
-        return runtimeExpression(link, loop, id, binding.role, given, place);
+        return runtimeExpression(link, id, binding.role, given);
     }
-    const value = calling(link, loop, id, given, selected);
+    const value = calling(link, loop, id, given);
     const number = link.names.frames.answer(id);
     if (number !== null && loop !== null) {
         // answers(7, sleep(loop, ms), loop, "src/main.ts:3:5")

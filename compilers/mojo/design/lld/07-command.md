@@ -219,7 +219,13 @@ shared question chooses active names before the reader sees them.
 Keep the ordinary target query in generated code. Do not repeat the
 branch analysis in the writer.
 
-Supply `plan.driver(wrapper, slot, specifier, exported)` only for installed registrations. Preserve their identity through the shared resolver. An executor registration requires launch. Shared owns private module admission and makes the closed selection. Emit from that one selection, including the actual entry, executor type and failure links. Never discover roots by inspecting source or package names.
+Register the seven slots, including `frame` from `common:tasks/frame`, in [the shared table](../../../shared/design/hld/writers.md#installed-driver-inputs) from the installed `@tsonic/mojo` wrapper. Resolve `common:pointers.Pointer` through the wrapper's source type request. When a native module uses it, give the resolved identity to `referSource`. Preserve their identity through the shared resolver. An executor registration requires launch. Shared owns private module admission and makes the closed selection. Emit from that one selection, including the actual entry, executor type and failure links. Never discover roots by inspecting source or package names.
+
+Stop before linking on a selection issue. Only an export issue indexes the
+requested entries. A driver issue can instead name a body. Use the same
+selection for native links, the manifest and the generated start file.
+The runtime supplies the native error type. No application report factory
+or replacement runtime file is required.
 
 Use shared part 21 for editor paths. Give the command the target name and source suffix. Preserve compatible direct installation order, declarations before source. Check application and library creation without a platform installation. Neither @types/node nor undici-types is a target dependency.
 
