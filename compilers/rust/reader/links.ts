@@ -223,6 +223,9 @@ export class Item {
         if (this.nativeFile) {
             return;
         }
+        if (!this.link.unsafe) {
+            this.whole("requires", "nothing");
+        }
         for (const fact of this.facts) {
             if (fact.name === "guard" || fact.name === "region") {
                 return;
@@ -230,9 +233,6 @@ export class Item {
         }
         this.whole("reenters", this.closedFileOperation() ? "no" : "yes");
         this.whole("thread", "any");
-        if (!this.link.unsafe) {
-            this.whole("requires", "nothing");
-        }
     }
 }
 
