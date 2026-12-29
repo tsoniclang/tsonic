@@ -5,23 +5,23 @@
       "cases": [
         {
           "name": "finish-method-cannot-let-external-1",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "reset", "name": "reset", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "writes": ["replace", "none"] }] } }] }],
-          "refused": [{ "code": "FINISH03", "at": "this", "start": 186, "end": 190, "related": [{ "at": "@finish end(this: owned<Tx>): void { res…", "start": 143, "end": 194 }] }]
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+          "refused": [{ "code": "FINISH03", "at": "this", "start": 382, "end": 386, "related": [{ "at": "@finish end(this: owned<Tx>): void { res…", "start": 339, "end": 390 }] }]
         },
         {
           "name": "finish-method-cannot-let-external-2",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "reset", "name": "reset", "facts": { "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "writes": ["replace", "none"] }] } }] }],
-          "refused": [{ "code": "FINISH03", "at": "this", "start": 186, "end": 190, "related": [{ "at": "@finish end(this: owned<Tx>): void { res…", "start": 143, "end": 194 }] }]
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+          "refused": [{ "code": "FINISH03", "at": "this", "start": 381, "end": 385, "related": [{ "at": "@finish end(this: owned<Tx>): void { res…", "start": 338, "end": 389 }] }]
         },
         {
           "name": "finish-method-cannot-let-external-3",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "reset", "name": "reset", "facts": { "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "writes": ["none", "replace"] }] } }] }],
-          "refused": [{ "code": "FINISH03", "at": "this", "start": 186, "end": 190, "related": [{ "at": "@finish end(this: owned<Tx>): void { res…", "start": 143, "end": 194 }] }]
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+          "refused": [{ "code": "FINISH03", "at": "this", "start": 381, "end": 385, "related": [{ "at": "@finish end(this: owned<Tx>): void { res…", "start": 338, "end": 389 }] }]
         },
         {
           "name": "finish-method-cannot-let-external-4",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "reset", "name": "reset", "facts": { "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "writes": ["contents", "replace"] }] } }] }],
-          "refused": [{ "code": "FINISH03", "at": "this", "start": 186, "end": 190, "related": [{ "at": "@finish end(this: owned<Tx>): void { res…", "start": 143, "end": 194 }] }]
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+          "refused": [{ "code": "FINISH03", "at": "this", "start": 385, "end": 389, "related": [{ "at": "@finish end(this: owned<Tx>): void { res…", "start": 342, "end": 393 }] }]
         }
       ]
     },
@@ -30,17 +30,17 @@
       "cases": [
         {
           "name": "external-operation-can-change-contents-1",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "reset", "name": "reset", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "writes": ["contents", "none"] }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "accepted": true
         },
         {
           "name": "external-operation-can-change-contents-2",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "reset", "name": "reset", "facts": { "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "writes": ["none", "contents"] }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "accepted": true
         },
         {
           "name": "external-operation-can-change-contents-3",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "reset", "name": "reset", "facts": { "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "writes": ["contents", "contents"] }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "accepted": true
         },
         {

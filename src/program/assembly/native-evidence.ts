@@ -12,7 +12,7 @@ import { AllowedNumber, AllowedText, AllowedTruth, ByteCount, calledNever, callT
 import type { Item } from "../../source/items.js";
 import { ArrayLiteral, Call, FieldValue, Member, RecordLiteral } from "../../syntax/nodes/expression.js";
 import { Identifier, TextLiteral } from "../../syntax/nodes/production.js";
-import { falseLiteral, integerLiteral, Literal, trueLiteral } from "../../syntax/tokens/leaves.js";
+import { falseLiteral, integerLiteral, Literal, nullLiteral, trueLiteral } from "../../syntax/tokens/leaves.js";
 import type { ParsedFile } from "../../syntax/events/file.js";
 
 class Part implements ImplicitlyCopyable {
@@ -125,6 +125,8 @@ export class Evidence {
             const entry = this.file.rows.child(site, entries.first + i);
             if (key === "types" || key === "result") {
                 if (!part.subject.same(subjectWhole)) return this.refuse(site);
+                const token = this.file.rows.production(entry);
+                if (key === "result" && is<Literal>(token) && token.same(nullLiteral)) continue;
                 if (!this.fields(new Part(key === "types" ? subjectType : subjectResult, i), entry)) return false;
             } else {
                 const fact = element(this.file, key, entry);

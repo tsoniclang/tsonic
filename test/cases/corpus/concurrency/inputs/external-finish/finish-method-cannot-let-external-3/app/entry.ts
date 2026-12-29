@@ -1,5 +1,7 @@
+import { attr, native } from "lang:attributes";
 
-    export declare function reset(t: mut<Tx>): void;
+    attr(native({ fails: true, reenters: false, thread: "any", requires: "nothing" }), { t: native({ escapes: "no", writes: ["none", "replace"] }) });
+export declare function reset(t: mut<Tx>): void;
     class Tx {
         id: int32;
         constructor(n: int32) { this.id = n; }

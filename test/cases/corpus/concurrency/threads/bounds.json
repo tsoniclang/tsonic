@@ -157,23 +157,23 @@
       "cases": [
         {
           "name": "first-reason-in-the-source",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "tied", "name": "tied", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] } }] }],
-          "refused": [{ "code": "SEND01", "at": "x", "start": 224, "end": 225, "related": [{ "at": "tied()", "start": 108, "end": 114 }] }]
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+          "refused": [{ "code": "SEND01", "at": "x", "start": 361, "end": 362, "related": [{ "at": "tied()", "start": 245, "end": 251 }] }]
         },
         {
           "name": "a-caller-that-has-nothing-to-do-with-it",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "tied", "name": "tied", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] } }] }],
-          "refused": [{ "code": "SEND01", "at": "x", "start": 224, "end": 225, "related": [{ "at": "tied()", "start": 108, "end": 114 }] }]
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+          "refused": [{ "code": "SEND01", "at": "x", "start": 361, "end": 362, "related": [{ "at": "tied()", "start": 245, "end": 251 }] }]
         },
         {
           "name": "nearest-of-two-required-methods",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "tied", "name": "tied", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] } }] }],
-          "refused": [{ "code": "SEND01", "at": "x", "start": 246, "end": 247, "related": [{ "at": "tied()", "start": 196, "end": 202 }] }]
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+          "refused": [{ "code": "SEND01", "at": "x", "start": 383, "end": 384, "related": [{ "at": "tied()", "start": 333, "end": 339 }] }]
         },
         {
           "name": "earliest-of-two-required-methods",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "tied", "name": "tied", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] } }] }],
-          "refused": [{ "code": "SEND01", "at": "x", "start": 243, "end": 244, "related": [{ "at": "tied()", "start": 108, "end": 114 }] }]
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+          "refused": [{ "code": "SEND01", "at": "x", "start": 380, "end": 381, "related": [{ "at": "tied()", "start": 245, "end": 251 }] }]
         },
         {
           "name": "release-of-an-input-that-is-declared-before-a-call", "library": true,

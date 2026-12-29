@@ -102,9 +102,9 @@ $ check
 import { mode } from "./native";
 export function main(): void { mode("\u0022\u005c\u002f\u0008\u000c\u000a\u000d\u0009"); }
 -- src/native.ts
+import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "any", requires: "nothing" }), { name: native({ values: ["\"\\/\b\f\n\r\t"] }) });
 export declare function mode(name: string): void;
--- src/native.rules.json
-{ "mode": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "values": ["\"\\\/\b\f\n\r\t"] }] } }
 -- src/native.native
 code
 $ check
@@ -115,7 +115,7 @@ import { mode } from "./native";
 export function main(): void { mode("x"); }
 $ check
 ! src/main.ts:2:37 EXTERNAL03 This input needs a value from its list that is known without running a function.
-!   related src/native.ts:1:30
+!   related src/native.ts:3:30
 = 1
 
 == an unknown escape and a non-hexadecimal digit in the name

@@ -243,35 +243,27 @@
       "cases": [
         {
           "name": "slice-contents-on-success",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts",
-            "named": [{ "id": "inspect", "name": "inspect", "facts": { "fails": true, "thread": "any", "requires": "nothing",
-              "inputs": [{ "escapes": "no", "writes": ["contents", "none"] }] } }]
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"
           }],
           "accepted": true
         },
         {
           "name": "slice-replace-on-success",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts",
-            "named": [{ "id": "inspect", "name": "inspect", "facts": { "fails": true, "thread": "any", "requires": "nothing",
-              "inputs": [{ "escapes": "no", "writes": ["replace", "none"] }] } }]
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"
           }],
-          "refused": [{ "code": "EXTERNAL02", "at": "s: mut<Slice<uint8>>", "start": 32, "end": 52, "related": [{ "at": "export declare function inspect(s: mut<S…", "start": 0, "end": 60 }] }]
+          "refused": [{ "code": "EXTERNAL02", "at": "s: mut<Slice<uint8>>", "start": 210, "end": 230, "related": [{ "at": "export declare function inspect(s: mut<S…", "start": 178, "end": 238 }] }]
         },
         {
           "name": "slice-contents-on-failure",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts",
-            "named": [{ "id": "inspect", "name": "inspect", "facts": { "fails": true, "thread": "any", "requires": "nothing",
-              "inputs": [{ "escapes": "no", "writes": ["none", "contents"] }] } }]
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"
           }],
           "accepted": true
         },
         {
           "name": "slice-replace-on-failure",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts",
-            "named": [{ "id": "inspect", "name": "inspect", "facts": { "fails": true, "thread": "any", "requires": "nothing",
-              "inputs": [{ "escapes": "no", "writes": ["none", "replace"] }] } }]
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"
           }],
-          "refused": [{ "code": "EXTERNAL02", "at": "s: mut<Slice<uint8>>", "start": 32, "end": 52, "related": [{ "at": "export declare function inspect(s: mut<S…", "start": 0, "end": 60 }] }]
+          "refused": [{ "code": "EXTERNAL02", "at": "s: mut<Slice<uint8>>", "start": 210, "end": 230, "related": [{ "at": "export declare function inspect(s: mut<S…", "start": 178, "end": 238 }] }]
         }
       ]
     }

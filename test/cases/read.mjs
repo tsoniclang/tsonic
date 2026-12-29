@@ -20,11 +20,10 @@ const details = new Set(["code", "module", "at", "start", "end", "text", "relate
 
 function complain(name, text) { throw new Error(name + ": " + text); }
 
-function moduleOf({ instance, module, logical = module, path = logical, text, bytes, named, said, form = false }, read) {
+function moduleOf({ instance, module, logical = module, path = logical, text, bytes, form = false }, read) {
     const source = text === undefined ? null : textOf(text, read);
     return {
         instance, module, logical, path, form, text: source, bytes: source === null ? Buffer.from(bytes, "base64") : Buffer.from(source),
-        ...named !== undefined && { named, said: said === undefined ? source : textOf(said, read) },
     };
 }
 
@@ -57,8 +56,9 @@ export function projectOf(content, read) {
     if (content.boundary) modules.push(moduleOf(boundary));
     if (content.turn) modules.push(moduleOf({
         instance: "app", module: "turn", logical: "turn.ts", path: "src/turn.ts",
-        text: "export declare function later(): Task<void>;",
-        named: [{ name: "later", id: "turn#later", facts: { fails: false, reenters: false, thread: "program", requires: "nothing", inputs: [] } }],
+        text: `import { attr, native } from "lang:attributes";
+attr(native({ fails: false, reenters: false, thread: "program", requires: "nothing" }));
+export declare function later(): Task<void>;`,
     }));
     const maps = content.maps?.slice() ?? [];
     if (content.graph !== undefined) {

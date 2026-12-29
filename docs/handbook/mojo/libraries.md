@@ -22,7 +22,7 @@ For a direct import of a Mojo module, use the module's dotted name. The reader u
 
 ## Supply the implementation
 
-For the [label example](../modules/external.md), put `label.mojo` next to `label.ts` and `label.rules.json`. Include `__init__.mojo` in the package directory and its subdirectories that contain native files. Use either `label.mojo` or `label/__init__.mojo` for a module. Use the latter if it has native submodules.
+For the [label example](../modules/external.md), put `label.mojo` next to `label.ts`. Include `__init__.mojo` in the package directory and its subdirectories that contain native files. Use either `label.mojo` or `label/__init__.mojo` for a module. Use the latter if it has native submodules.
 
 The function must match by name, number of arguments, types and conventions. A `mut<T>` input gives the function a `mut` parameter. An implementation marked `raises` needs a declaration that allows failure. The compiler must be able to pick exactly one matching overload. Check bounds on generic arguments at the call as well.
 

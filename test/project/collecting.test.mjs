@@ -352,15 +352,11 @@ test("descriptions require resolved source paths and may themselves be mapped la
     assert.ok(api.checkSource(target).program);
 });
 
-function withSystem(body, declaration = "export declare function linux(): boolean;") {
+function withSystem(body, declaration = "export declare function linux(): boolean;", fails = false) {
     const project = start('import { linux as os } from "./system";\n' + body);
-    add(project, "system.ts", declaration);
-    api.nameItems(project, "app", "system.ts", declaration);
-    api.nameItem(project, "linux", "os-id");
-    for (const [key, value] of [["runtime", "target.linux"], ["fails", "no"], ["reenters", "no"]])
-        api.stateFact(project, "os-id", "whole", 0, key, value);
-    api.stateThread(project, "os-id", "any", 0);
-    api.stateRequires(project, "os-id", "whole", 0, "nothing", null);
+    add(project, "system.ts", `import { attr, native } from "lang:attributes";
+        attr(native({ runtime: "target.linux", fails: ${fails}, reenters: false, thread: "any", requires: "nothing" }));
+        ${declaration}`);
     return project;
 }
 
@@ -553,9 +549,8 @@ export function read(): void { if (onLinux()) unix(); else darwin(); }`);
     assert.deepEqual(api.activeModules(project, true).rows.map(x => x.names), [["darwin", "unix"]]);
 });
 
-test("a reader cannot prune a branch by supplying a conflicting system contract", () => {
-    const project = withSystem('import { call } from "x:c"; export function f(): void { if (!os()) call(); }');
-    api.stateFact(project, "os-id", "whole", 0, "fails", "yes");
+test("a conflicting source contract cannot prune a branch", () => {
+    const project = withSystem('import { call } from "x:c"; export function f(): void { if (!os()) call(); }', undefined, true);
     open(project);
     assert.deepEqual(api.activeModules(project, true).rows.map(x => x.names), [["call"]]);
 });

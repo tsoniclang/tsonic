@@ -56,7 +56,7 @@ test("a project with its declarations and modules in another order has the same 
     for (const { name, content } of cases.filter((_, at) => at % step === first)) {
         const project = projectOf(content), expected = summary(current.check(project));
         for (const [title, order] of Object.entries(orders)) {
-            const texts = project.modules.map(row => row.text === null || row.named ? null : moved(row.text, order));
+            const texts = project.modules.map(row => row.text === null ? null : moved(row.text, order));
             if (texts.every(text => text === null) && project.modules.length < 2) continue;
             const modules = project.modules.map((row, at) => texts[at] === null ? row : { ...row, text: texts[at], bytes: Buffer.from(texts[at]) });
             const found = summary(current.check({ ...project, modules: order(modules), roots: order(project.roots) }));

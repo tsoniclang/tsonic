@@ -18,6 +18,16 @@ export class Use {
     }
 }
 
+export class Library {
+    readonly folder: string;
+    readonly instance: string;
+
+    constructor(folder: string, instance: string) {
+        this.folder = folder;
+        this.instance = instance;
+    }
+}
+
 export class Question {
     // The package of the command. A library has neither main nor platform entries.
     readonly folder: string;
@@ -26,9 +36,9 @@ export class Question {
     // Every name that stands behind a point in the sources.
     readonly members: string[];
     // Installed Tsonic packages that supplied a module, in discovery order.
-    readonly libraries: string[];
+    readonly libraries: Library[];
 
-    constructor(folder: string, library: boolean, uses: owned<Use[]>, members: owned<string[]>, libraries: owned<string[]>) {
+    constructor(folder: string, library: boolean, uses: owned<Use[]>, members: owned<string[]>, libraries: owned<Library[]>) {
         this.folder = folder;
         this.library = library;
         this.uses = move(uses);

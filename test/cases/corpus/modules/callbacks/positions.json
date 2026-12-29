@@ -154,46 +154,46 @@
           "name": "used-twice", "library": true,
           "modules": [
             { "instance": "app", "module": "entry.ts" },
-            { "instance": "app", "module": "native.ts", "named": [{ "id": "get", "name": "get", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{ "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }], "inputs": [] } }] }
+            { "instance": "app", "module": "native.ts" }
           ],
           "roots": [["app", "entry.ts"]], "accepted": true
         },
         {
           "name": "used-twice-with-one-statement", "library": true,
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "get", "name": "get", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{ "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }], "inputs": [] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]],
           "refused": [{ "code": "LINK10", "at": "get()", "start": 63, "end": 68, "spelling": "get", "reason": "nothing says how a function that its result gets is called" }]
         },
         {
           "name": "with-a-type-argument", "library": true,
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "get", "name": "get", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{}, { "calls": ["during", "repeated"], "accepts": "native" }], "inputs": [] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "accepted": true
         },
         {
           "name": "with-a-type-argument-and-no-statement", "library": true,
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "get", "name": "get", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [], "inputs": [] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]],
           "refused": [{ "code": "LINK10", "at": "get()", "start": 63, "end": 68, "spelling": "get", "reason": "nothing says how a function that its result gets is called" }]
         },
         {
           "name": "a-function-as-a-type-argument", "library": true,
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "get", "name": "get", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{ "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }], "inputs": [] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "accepted": true
         },
         {
           "name": "a-function-as-a-type-argument-without-a-statement", "library": true,
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "get", "name": "get", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [], "inputs": [] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]],
           "refused": [{ "code": "LINK10", "at": "get()", "start": 63, "end": 68, "spelling": "get", "reason": "nothing says how a function that its result gets is called" }]
         },
         {
           "name": "an-alias-that-doubles", "library": true,
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "get", "name": "get", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [], "inputs": [] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "limits": { "work": 1000000 }, "limited": { "dimension": "work" }
         },
         {
           "name": "an-alias-in-an-alias", "library": true,
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "get", "name": "get", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{}, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }], "inputs": [] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "accepted": true
         },
         {
@@ -201,12 +201,7 @@
           "modules": [
             { "instance": "app", "module": "entry.ts" },
             {
-              "instance": "app", "module": "native.ts",
-              "named": [
-                { "id": "boundary#forward", "name": "get", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "result": [{ "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }] } },
-                { "id": "boundary#record", "name": "record", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } },
-                { "id": "boundary#drain", "name": "drain", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }
-              ]
+              "instance": "app", "module": "native.ts"
             }
           ],
           "roots": [["app", "entry.ts"]], "accepted": ["run"], "calls": [{ "call": "run", "gives": 4, "evaluation": "CONST03" }]

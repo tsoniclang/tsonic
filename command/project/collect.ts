@@ -7,7 +7,7 @@ import type { WantedRow } from "@public/wanted";
 import { realpathSync } from "node:fs";
 import { join, relative } from "node:path";
 import { Findings } from "../output/finding";
-import { Located, Package, locate, withoutEnding } from "../package/files";
+import { Located, Package, locate } from "../package/files";
 import { Libraries, Meaning, NoMeaning } from "../package/libraries";
 import { installedAt } from "../package/npm";
 import { Sources, isFile, mostBytes, shown } from "../package/sources";
@@ -17,8 +17,7 @@ import { Span } from "../settings/value";
 import type { Target } from "../target";
 import { Answer, Reply } from "./answer";
 import type { DriverInput } from "./plan";
-import { Question, Use } from "./question";
-import { Ruled, RulesFile, stateRules } from "./rules";
+import { Library, Question, Use } from "./question";
 
 const mostModules: uint32 = 4096;
 
@@ -26,7 +25,6 @@ export class Collecting {
     project: SourceProject;
     libraries: Libraries;
     findings: Findings;
-    rulesFiles: RulesFile[];
     private sources: Sources;
     // The modules that the project has, and the packages with their ambient modules.
     private added: Set<string>;
@@ -36,7 +34,6 @@ export class Collecting {
         this.project = createProject(application);
         this.libraries = move(libraries);
         this.findings = new Findings();
-        this.rulesFiles = [];
         this.sources = new Sources();
         this.added = new Set<string>();
         this.opened = new Set<uint32>();
@@ -82,7 +79,7 @@ export class Collecting {
         this.findings.at(this.libraries.packages[0].settings.file, "SET03", at, sentence);
     }
 
-    // The files that were read: sources, rules, and the settings of each package.
+    // The files that were read: sources and the settings of each package.
     files(): string[] {
         let files: string[] = [];
         for (const path of this.sources.files) files.add(path);
@@ -190,10 +187,8 @@ export class Collecting {
         this.open(owner, instance);
         const content = this.sources.bytes(file.path, this.findings);
         if (content === null) return;
-        const text = string.fromBytes(content);
         addModule(this.project, instance, module, target.input(move(content)));
         nameModule(this.project, module, this.libraries.packages[owner].physical(file.path), shown(file.path));
-        if (text !== null) this.rules(new Ruled(instance, module, text), file.path, owner);
         const source: borrow<Package> = this.libraries.packages[owner];
         const shared = source.library && source.settings.targets.names.count > 1 && !source.settings.uses.keeps(module);
         const form = file.form;
@@ -220,15 +215,6 @@ export class Collecting {
         for (const row of settings.uses.autoImport) useAmbient(this.project, instance, row.text, settings.file.path, row.at.start, row.at.end);
     }
 
-    private rules(this: mut<Collecting>, ruled: owned<Ruled>, path: string, owner: uint32): void {
-        const beside = `${withoutEnding(path)}.rules.json`;
-        if (!isFile(beside)) return;
-        const file = this.sources.text(beside, this.findings);
-        if (file === null) return;
-        stateRules(this.project, ruled, file, this.findings, this.libraries.packages[owner].settings.uses);
-        this.rulesFiles.add(new RulesFile(move(ruled), move(file)));
-    }
-
     // Asks the target for all names that are left. It is asked once also if there are none, because it can have to read something for `emit`.
     private describe<T extends Target>(this: mut<Collecting>, rows: List<WantedRow>, target: mut<T>): void {
         let uses: Use[] = [];
@@ -241,9 +227,11 @@ export class Collecting {
             uses.add(new Use(row.instance, this.libraries.packages[owner].folder, row.specifier, path, listOf(row.names)));
         }
         const members = listOf(spelledMembers(this.project));
-        let libraries: string[] = [];
+        let libraries: Library[] = [];
         for (let i: uint32 = 1; i < this.libraries.packages.count; i += 1) {
-            if (this.opened.has(i)) libraries.add(this.libraries.packages[i].folder);
+            if (!this.opened.has(i)) continue;
+            const source: borrow<Package> = this.libraries.packages[i];
+            libraries.add(new Library(source.folder, source.instance));
         }
         const root: borrow<Package> = this.libraries.packages[0];
         const question = new Question(root.folder, root.library, move(uses), move(members), move(libraries));

@@ -6,7 +6,7 @@
         "name": "class", "library": true,
         "modules": [
           { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" },
-          { "instance": "app", "module": "native", "logical": "native.ts", "path": "src/native.ts", "named": [{ "id": "S", "name": "S", "facts": { "category": "handle" } }, { "id": "S.get", "name": "S.get", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": { "escapes": "result" } } }] }
+          { "instance": "app", "module": "native", "logical": "native.ts", "path": "src/native.ts" }
         ],
         "accepted": true
       },
@@ -14,7 +14,7 @@
         "name": "view", "library": true,
         "modules": [
           { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" },
-          { "instance": "app", "module": "native", "logical": "native.ts", "path": "src/native.ts", "named": [{ "id": "S", "name": "S", "facts": { "category": "handle" } }, { "id": "S.get", "name": "S.get", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": { "escapes": "result" } } }] }
+          { "instance": "app", "module": "native", "logical": "native.ts", "path": "src/native.ts" }
         ],
         "refused": [{ "code": "LINK10", "at": "s.get<V>()", "start": 186, "end": 196 }]
       },
@@ -23,12 +23,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "boundary#Cell", "name": "Cell", "facts": { "category": "handle" } },
-              { "id": "boundary#Cell.constructor", "name": "Cell.constructor", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } },
-              { "id": "boundary#Cell.echo", "name": "Cell.get", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": false, "escapes": "result" }], "receiver": { "escapes": "no" } } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "accepted": ["run"], "calls": [{ "call": "run", "gives": 18, "evaluation": "CONST03" }]

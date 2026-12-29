@@ -111,6 +111,10 @@ function methodText(m) {
         return signature + " { " + query + " }";
     }
     // These stage probes require a bound project. A rejected graph returns its syntax for the public diagnostics.
+    if (!m.owner && m.name === "admitAttributes") {
+        return free(m).replace("return " + call(m) + ";", "const requests = requestsOf(bindings, reports);"
+            + " return requests !== null && admitNative(bindings, requests.early, reports);");
+    }
     if (!m.owner && m.name === "bindProject") {
         return free(m).replace("return " + call(m) + ";", "const bound = " + call(m) + ";"
             + ' if (is<Syntax>(bound)) throw new Error("Graph binding failed"); return move(bound);');
@@ -167,7 +171,9 @@ function methodText(m) {
 export async function probes() {
     const methods = [], fields = {};
     const lines = ['import { is, move, type int32, type uint32, type float64, type owned, type mut, type borrow, type origins } from "tsonic/core";'];
-    lines.push('import { Error, invalidRange } from "@platform/core";',
+    lines.push('import { requestsOf } from "@program/assembly/requests";',
+        'import { admitNative } from "@program/assembly/native";',
+        'import { Error, invalidRange } from "@platform/core";',
         'import type { Literal as SyntaxLiteral } from "@syntax/tokens/leaves";',
         ...nodeKinds.map(({ name, file }) => `import type { ${name} as Node${name} } from "@${file}";`));
     const values = new Set([

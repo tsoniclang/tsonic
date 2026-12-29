@@ -1,46 +1,38 @@
-// The same declarations and facts for every target. Native code lives with the adapters.
-const text = `export class Tx {
+// Shared declarations for every target. Native code lives with the adapters.
+export const boundary = {
+    instance: "app", module: "boundary", logical: "boundary.ts", path: "src/boundary.ts",
+    text: `import { attr, native } from "lang:attributes";
+export class Tx {
     id: int32;
     constructor(n: int32) { this.id = n; }
-    @finish end(this: owned<Tx>): void { reset(this); record(this.id); }
+    @drop end(this: mut<Tx>): void { reset(this); record(this.id); }
 }
+attr(native({ fails: false, reenters: false, thread: "any", requires: "nothing" }), { tx: native({ escapes: "no", writes: ["contents", "none"] }) });
 export declare function reset(tx: mut<Tx>): void;
+attr(native({ fails: false, reenters: false, thread: "any", requires: "nothing" }), { n: native({ escapes: "no" }) });
 export declare function record(n: int32): void;
+attr(native({ fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function drain(): int32;
+attr(native({ fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function notes(): int32[];
+attr(native({ fails: true, reenters: false, thread: "any", requires: "nothing" }));
 export declare function failClose(): void;
+attr(native({ fails: false, reenters: false, thread: "any", requires: "nothing" }), { n: native({ escapes: "no", requires: "minimum" }) });
 export declare function abs(n: int32): int32;
+attr(native({ fails: false, reenters: false, thread: "any", requires: "nothing" }), { flag: native({ escapes: "no" }) });
 export declare function abs(flag: boolean): boolean;
+attr(native({ fails: true, reenters: true, thread: "any", requires: "nothing" }), { f: native({ escapes: "no", calls: ["during"], accepts: "passes" }) });
 export declare function apply(f: () => int32): int32;
+attr(native({ fails: false, reenters: false, thread: "any", requires: "nothing" }), { f: native({ escapes: "no", keeps: true, calls: ["later"], accepts: "native" }) });
 export declare function keep(f: owned<() => int32>): void;
+attr(native({ fails: true, reenters: true, thread: "any", requires: "nothing" }));
 export declare function callKept(): int32;
-export declare class B implements ImplicitlyCopyable {
+attr(native({ category: "handle", identity: true }), { constructor: [native({ fails: false, reenters: false, thread: "any", requires: "nothing" }), { n: native({ escapes: "no", requires: "minimum" }) }], value: native({ fails: false, reenters: false, thread: "any", requires: "nothing", receiver: { escapes: "no" } }) });
+export declare class B implements Copy {
     constructor(n: int32);
     value(): int32;
 }
+attr(native({ fails: false, reenters: false, thread: "program", requires: "nothing" }), { items: native({ escapes: "no" }) });
 export declare function started(items: owned<Sequence<int32>>): Sequence<int32>;
-`;
-
-const input = { escapes: "no" }, nonminimum = { ...input, requires: "minimum" };
-const item = (name, facts) => ({ name, id: "boundary#" + name, facts });
-const operation = (name, inputs, other = {}) => item(name, { fails: false, reenters: false, thread: "any", requires: "nothing", inputs, ...other });
-
-export const boundary = {
-    instance: "app", module: "boundary", logical: "boundary.ts", path: "src/boundary.ts", text,
-    named: [
-        operation("reset", [{ ...input, writes: ["contents", "none"] }]),
-        operation("record", [input]),
-        operation("drain", []),
-        operation("notes", []),
-        operation("failClose", [], { fails: true }),
-        operation("abs(int32)", [nonminimum]),
-        operation("abs(boolean)", [input]),
-        operation("apply", [{ ...input, calls: ["during"], accepts: "passes" }], { fails: true, reenters: true }),
-        operation("keep", [{ ...input, keeps: true, calls: ["later"], accepts: "native" }]),
-        operation("callKept", [], { fails: true, reenters: true }),
-        item("B", { category: "handle", identity: true }),
-        operation("B.constructor", [nonminimum]),
-        operation("B.value", [], { receiver: input }),
-        operation("started", [input], { thread: "program" }),
-    ],
+`,
 };

@@ -11,8 +11,8 @@ Suppose your library fills a buffer from a device. Start with the signature you 
 | Where the operation comes from | What you supply |
 | --- | --- |
 | A platform library the target can read | [Import the operation](packages.md). The reader supplies the signature and the facts it can establish. |
-| Code you write in a platform language | A [declaration and a rules file](external.md), with a [native file](native-files.md) beside them. |
-| A function with a C calling convention in a static archive | A declaration and rules file with a `foreign` entry. Put the archive paths in the package that declares the function. |
+| Code you write in a platform language | A [declaration with a native attribute](external.md), with a [native file](native-files.md) beside it. |
+| A function with a C calling convention in a static archive | A declaration with a `foreign` entry in its native attribute. Put the archive paths in the package that declares the function. |
 
 For a [source library](writing-libraries.md) with several targets, keep the public types of the common module usable on each target. A private field can hold a platform handle. An exported alias, a public constructor parameter or a returned object with a public field of that type exposes the handle. The compiler reports LINK08 even when both versions of a module expose the same platform type.
 
@@ -23,40 +23,21 @@ Here the device library exports `fill_bytes`. It accepts a writable byte address
 Put the declaration in `src/buffer.ts`.
 
 ```ts sketch
+import { attr, native } from "lang:attributes";
+attr(native({ foreign: { archive: "buffer", symbol: "fill_bytes" },
+    thread: "any", fails: false, reenters: false,
+    requires: { text: "Keep exclusive access to the full range." } }), {
+    data: native({ escapes: "no", writes: ["contents", "none"], byteCount: 1 })
+});
 export declare function fill(
     data: mut<Slice<uint8>>,
     capacity: uint64
 ): void;
 ```
 
-In the same folder write `buffer.rules.json`. Use the Tsonic name as the key. Give the exact exported symbol in `foreign`.
+Give the exact exported symbol in `foreign`.
 
-```json
-{
-    "fill": {
-        "foreign": {
-            "archive": "buffer",
-            "symbol": "fill_bytes"
-        },
-        "thread": "any",
-        "fails": false,
-        "reenters": false,
-        "requires": {
-            "text": "Keep exclusive access to the full range."
-        },
-        "inputs": [
-            {
-                "escapes": "no",
-                "writes": ["contents", "none"],
-                "byteCount": 1
-            },
-            {}
-        ]
-    }
-}
-```
-
-The first entry of `inputs` describes `data`. The two write outcomes are success and failure, in that order. The `byteCount` value is the position of `capacity`, counting from zero. A value of 1 means the second input supplies the size. The count must equal the available bytes. To fill a smaller range, pass a slice of that size. Start with initialized bytes even when the function overwrites every one.
+The second argument to `attr` names the input `data`. The two write outcomes are success and failure, in that order. The `byteCount` value is the position of `capacity`, counting from zero. A value of 1 means the second input supplies the size. The count must equal the available bytes. To fill a smaller range, pass a slice of that size. Start with initialized bytes even when the function overwrites every one.
 
 Use `"thread": "any"` only with evidence that the operation may run on any thread. A requirement on the caller cannot supply missing thread, callback or lifetime facts. State a caller requirement in `requires` and acknowledge it at the [individual call](unsafe.md).
 
@@ -107,22 +88,9 @@ A runtime key asks the target for an operation whose contract the compiler knows
 For example, put this signature in `src/system.ts`.
 
 ```ts sketch
+import { attr, native } from "lang:attributes";
+attr(native({ runtime: "target.linux", thread: "any", requires: "nothing", fails: false, reenters: false }));
 export declare function linux(): boolean;
-```
-
-Here is `src/system.rules.json`.
-
-```json
-{
-    "linux": {
-        "runtime": "target.linux",
-        "thread": "any",
-        "requires": "nothing",
-        "fails": false,
-        "reenters": false,
-        "inputs": []
-    }
-}
 ```
 
 Import `linux` directly from the module. Use `if (linux())` around the Linux call and put the macOS call in the other arm. The answer is for the system the program will run on. A build for a single system can skip a platform operation used only in the other arm. Both source files still need valid syntax. A portable build needs an implementation on each applicable system. An ordinary Boolean function with the same name leaves both arms subject to the usual checks.
@@ -145,4 +113,4 @@ Check size in bytes, alignment, initialization, the representation of the stored
 
 Check the status as soon as a native call returns. If the platform reports a separate last error, capture it on the failure branch before any other call or cleanup can change it. For example, the Rust operation is `std::io::Error::last_os_error()`.
 
-When the reader recognizes the native error type, throw the captured value with `throw move(error);` for an owned local. The normal [failure and cleanup rules](../errors/throwing.md) apply. The report preserves the message, kind and native code. Only the platform reader can establish the native error identity. A class with the same name or a `nativeError` entry in a rules file cannot grant it.
+When the reader recognizes the native error type, throw the captured value with `throw move(error);` for an owned local. The normal [failure and cleanup rules](../errors/throwing.md) apply. The report preserves the message, kind and native code. Only the platform reader can establish the native error identity. A class with the same name or a `nativeError` field in a source attribute cannot grant it.

@@ -302,9 +302,9 @@ export function main(): void { one(); }
 -- packages/words/tsonic.json
 { "name": "acme", "targets": ["x", "y"] }
 -- packages/words/src/index.ts
+import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "any", requires: "nothing" }));
 export declare function one(): int32;
--- packages/words/src/index.rules.json
-{ "one": { "fails": false, "thread": "any", "requires": "nothing" } }
 $ check
 > Checked 2 modules
 = 0
@@ -313,9 +313,9 @@ $ check
 -- tsonic.json
 { "name": "acme", "targets": ["x", "y"] }
 -- src/index.ts
+import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "any", requires: "nothing" }));
 export declare function one(): int32;
--- src/index.rules.json
-{ "one": { "fails": false, "thread": "any", "requires": "nothing" } }
 $ check
 > Checked 1 modules
 = 0
@@ -449,9 +449,9 @@ import { linux } from "./system";
 import { task } from "darwin";
 export function main(): void { if (linux()) return; task(); }
 -- src/system.ts
+import { attr, native } from "lang:attributes";
+attr(native({ runtime: "target.linux", fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function linux(): boolean;
--- src/system.rules.json
-{ "linux": {"runtime":"target.linux", "fails":false, "reenters":false, "thread":"any", "requires":"nothing", "inputs":[]} }
 $ build
 > Wrote out/x
 > Start it with x.

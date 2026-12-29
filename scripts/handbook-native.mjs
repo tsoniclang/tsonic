@@ -53,7 +53,7 @@ function body(name, waits, lines) {
 // A helper outside each project can see only its exported functions.
 function generated(files, stem) {
     let name = stem;
-    for (let i = 1; [".ts", ".cs", ".rs", ".mojo", ".rules.json"].some(ext => files.has("src/" + name + ext)); i++) {
+    for (let i = 1; [".ts", ".cs", ".rs", ".mojo"].some(ext => files.has("src/" + name + ext)); i++) {
         name = stem + "_" + i;
     }
     return name + ".ts";

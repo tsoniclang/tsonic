@@ -12,14 +12,10 @@ import { Package, locate, original, withoutEnding } from "../package/files";
 import { Libraries } from "../package/libraries";
 import { isFile, shown } from "../package/sources";
 import { Collecting } from "../project/collect";
-import { RulesFile } from "../project/rules";
 import { joined } from "../settings/paths";
 import { Finding } from "./finding";
 import { sentenceOf } from "./messages";
 import { Place, placeIn } from "./place";
-
-const nameless = "The module has no declaration without a body for this name. "
-    + "If it has several, the types of the inputs belong to the name, as in size(string).";
 
 function placed(path: string, place: Place | null): string {
     return place === null ? path : `${path}:${place.line + 1}:${place.column + 1}`;
@@ -34,7 +30,7 @@ export function findingLines(lines: mut<string[]>, finding: Finding): void {
 export function checkLines(lines: mut<string[]>, check: Check, collecting: Collecting, target: string): void {
     const libraries: borrow<Libraries> = collecting.libraries;
     const issue: borrow<IssueRow | null> = check.issue;
-    if (issue !== null) issueLines(lines, issue, collecting.rulesFiles);
+    if (issue !== null) issueLines(lines, issue);
     const limit: borrow<LimitRow | null> = check.limit;
     if (limit !== null) limitLines(lines, limit, libraries, target);
     for (let position: uint32 = 0; position < rowCount(check.diagnostics); position += 1) {
@@ -42,17 +38,8 @@ export function checkLines(lines: mut<string[]>, check: Check, collecting: Colle
     }
 }
 
-function issueLines(lines: mut<string[]>, issue: IssueRow, files: RulesFile[]): void {
+function issueLines(lines: mut<string[]>, issue: IssueRow): void {
     const item = issue.item;
-    if (item !== null) {
-        for (const row of files) {
-            const place = row.place(item);
-            if (place === null) continue;
-            const sentence = issue.field === "name" ? nameless : `${issue.field} ${sentenceOf(issue.code)}`;
-            findingLines(lines, new Finding(row.file.path, placeIn(row.file.text, place.start), issue.code, sentence, null));
-            return;
-        }
-    }
     let parts = [issue.path ?? issue.module ?? "The project", issue.code, issue.field];
     let words: string[] = [];
     for (const part of parts) words.add(part);
