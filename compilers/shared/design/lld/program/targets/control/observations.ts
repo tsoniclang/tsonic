@@ -75,7 +75,8 @@ export class Observations {
     /** [lld] Before publication require a supplier for every binding used by an end or an installation,
      * including the replacement operand, destination and saved selectors. A slot number alone proves
      * no supply. Recognize entry inputs and captures, declared homes, explicit structural and protocol
-     * deliveries, and saves at the producing operand. An installation of a whole binding supplies
+     * deliveries, and saves at the producing operand. A spread supplies every destination of
+     * its Unpack before later fields replace any members. An installation of a whole binding supplies
      * its destination. A projected write needs the existing base. Pending return and constructor
      * results have their dedicated result home. Report the first unresolved binding.
      */
