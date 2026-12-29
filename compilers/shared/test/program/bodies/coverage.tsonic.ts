@@ -14,6 +14,8 @@ import {
     StatementRef,
 } from "../../../src/core/bodies/structure.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
+import { Begin } from "../../../src/core/operations/build.js";
+import type { Operation } from "../../../src/core/operations/operation.js";
 import type { Constant } from "../../../src/core/storage/constant.js";
 import type { Operand, Taken } from "../../../src/core/storage/place.js";
 import type { InstanceKey } from "../../../src/core/storage/key.js";
@@ -246,4 +248,8 @@ export function readDelivery(assembly: mut<Assembly>): Delivery {
 // local happen to have the same numeric index in their respective tables.
 export function proofConstant(value: Operand | Taken): boolean {
     return is<Id<Constant>>(value);
+}
+
+export function proofBegin(value: Operation): boolean {
+    return is<Begin>(value);
 }

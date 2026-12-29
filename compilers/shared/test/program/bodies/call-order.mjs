@@ -1,48 +1,38 @@
 import assert from "node:assert/strict";
 import { build } from "../../cases/current.mjs";
 import { projectOf } from "../../cases/read.mjs";
-import { fileExecution } from "./scope-order.mjs";
+import { execution } from "./execution.mjs";
 import { nested } from "./damage.mjs";
 import { runVerified } from "./verified-order.mjs";
 import { runSelected } from "./selected-order.mjs";
 
-// The callees are the boundary of the experiment. Each walker gets a fresh
-// environment. Neither walker can ask which order the fixture expects.
+// Observe acquisition and release independently of either walker's result.
 class Calls {
-    constructor(files) {
-        this.files = files;
+    constructor(runtime) {
+        this.runtime = runtime;
     }
 
     events = [];
     held = new Set();
 
-    invoke(name, args) {
+    invoke(target, args) {
+        const name = this.runtime.names[target.position];
         this.events.push("call " + name);
-        const [first, second] = args;
-        switch (name) {
-            case "load": {
-                if (first === 0) {
-                    return { raised: "load" };
-                }
-                const file = { n: first };
-                this.held.add(file);
-                return { returned: file };
-            }
-            case "parse":
-                return first === 0 ? { raised: "parse" } : { returned: first };
-            case "save": {
-                const result = second === 1 ? { raised: "save" } : { returned: first.n };
-                return this.end(first, "callee") ?? result;
-            }
-            default:
-                assert.fail("unexpected call " + name);
+        const result = this.runtime.call(target, args, file => this.release(file, "callee"));
+        if (result.returned?.fields) {
+            this.held.add(result.returned);
         }
+        return result;
     }
 
-    end(file, owner, hook) {
+    release(file, owner) {
         assert.ok(this.held.delete(file), "ending an unknown or previously ended file");
         this.events.push("end " + owner);
-        return this.files.end(file.n, hook);
+    }
+
+    end(file, type, hook) {
+        this.release(file, "caller");
+        return this.runtime.endFile(file, type, hook);
     }
 }
 
@@ -68,22 +58,19 @@ export function compareCalls(api) {
     const { assembly, diagnostics } = api.checkSource(build(api, project));
     assert.deepEqual(diagnostics, []);
     const verified = api.entryCode(assembly);
-    const names = assembly.program.rows.instances.facts.map(row => row.name);
     const selected = api.textSelection(assembly, "run");
     const body = api.textBody(selected, "run", null);
-    const targets = new Map();
-    for (const name of ["load", "parse", "save"]) {
-        const target = api.textBody(selected, name, null);
-        assert.equal(api.variantBody(target.id), "Instance");
-        targets.set(target.id.value.position, name);
-    }
-    const proofFiles = fileExecution(api, assembly, null);
-    const selectedFiles = fileExecution(api, assembly, selected);
-    for (const [inputs, events, result] of cases) {
-        const expected = { events, result };
-        const proof = observe(proofFiles, calls => runVerified(verified, names, inputs, calls));
-        const tree = observe(selectedFiles, calls => runSelected(api, body, targets, inputs, calls));
-        assert.deepEqual(proof, expected, "verified " + inputs);
-        assert.deepEqual(tree, expected, "selected " + inputs);
-    }
+    const proofFiles = execution(api, assembly, null);
+    const selectedFiles = execution(api, assembly, selected);
+    const expected = cases.map(([inputs, events, result]) => ({ inputs, events, result }));
+    const proof = cases.map(([inputs]) => ({
+        inputs,
+        ...observe(proofFiles, calls => runVerified(verified, inputs, calls)),
+    }));
+    assert.deepEqual(proof, expected, "verified nested calls");
+    const tree = cases.map(([inputs]) => ({
+        inputs,
+        ...observe(selectedFiles, calls => runSelected(api, body, inputs, calls)),
+    }));
+    assert.deepEqual(tree, expected, "selected nested calls");
 }

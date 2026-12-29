@@ -503,7 +503,10 @@ export class Alternatives {
  * handoff is at its invoke event, separate from any failed argument.
  */
 export class Outcomes {
-    /** [lld] Exact enclosing transfers, empty in an ordinary body. */
+    /** [lld]
+     * Exact enclosing transfers still live at this phase. The single Leave
+     * of a return or throw escaping a finalizer excludes displaced waits.
+     */
     readonly context: Context;
     /** [lld] Local success, including delivery of a request or value. */
     readonly completed: Outcome | null;
