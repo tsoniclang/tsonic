@@ -1,7 +1,7 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ClosureBuild } from "@core/operations/build";
-import { type Call, ValueTarget } from "@core/operations/call";
+import { type Call, type ValueTarget } from "@core/operations/call";
 import { CallableConstant, type Constant, type ConstantId } from "@core/storage/constant";
 import type { BodyId, ClosureId, ClosureKey, InstanceKey } from "@core/storage/key";
 import type { Slot } from "@core/storage/slot";
@@ -258,11 +258,8 @@ export function valueCall(
     variables: Variables,
     id: OperationId,
     operation: Call,
+    target: ValueTarget,
 ): void {
-    const target = operation.target;
-    if (!is<ValueTarget>(target)) {
-        throw new Error("Expected a call of a function value");
-    }
     const callee = target.callee;
     const type = is<Id<Constant>>(callee) ? callableType(source.program, callee) : source.slot(callee).type;
     let inputs = new IdList<Expression>();

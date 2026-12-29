@@ -173,7 +173,8 @@ export class Writer {
         return block.count === 0 || this.ends(block, block.count - 1);
     }
     private take(this: mut<Writer>, operation: Operation): void {
-        const native = is<Call>(operation) && nativeHandler(this.frame.link, operation);
+        const native =
+            is<Call>(operation) && nativeHandler(this.frame.link, this.source, this.frame.current, operation);
         takeInputs(this.frame, this.source, native);
     }
     private operation(this: mut<Writer>, id: OperationId): void {

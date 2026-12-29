@@ -161,10 +161,10 @@ export class Variables {
             return;
         }
         const call = source.code.body.row(next).operation;
-        if (!is<Call>(call) || !is<ValueTarget>(call.target)) {
+        const target = is<Call>(call) ? source.layout.demand.target(source.body, next, call) : null;
+        if (!is<ValueTarget>(target)) {
             return;
         }
-        const target = call.target;
         if (!is<Id<Slot>>(target.callee) || !target.callee.same(slot)) {
             return;
         }
@@ -222,7 +222,7 @@ export class Variables {
             const inputs = source.code.uses(id);
             this.behind = false;
             const object = part && is<Write>(operation) ? source.place(operation.place).root : null;
-            const target = is<Call>(operation) ? operation.target : null;
+            const target = is<Call>(operation) ? source.layout.demand.target(source.body, id, operation) : null;
             const direct = is<ValueTarget>(target) && nameOnly(source, target);
             for (let input: uint32 = direct ? 1 : 0; input < inputs.count; input += 1) {
                 const slot = readSlot(source.code, source.code.use(source.code.at(inputs, input)));

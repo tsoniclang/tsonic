@@ -143,13 +143,13 @@ export function call(frame: mut<Frame>, source: Source, variables: Variables, id
         return finish(frame, source, variables, id, value);
     }
     if (frame.link.gpu.device !== null) {
-        return deviceCall(frame, source, variables, id, operation);
+        return deviceCall(frame, source, variables, id, operation, target);
     }
     if (is<SlotTarget>(target)) {
-        return viewCall(frame, source, variables, id, operation);
+        return viewCall(frame, source, variables, id, operation, target);
     }
     if (is<ValueTarget>(target)) {
-        return valueCall(frame, source, variables, id, operation);
+        return valueCall(frame, source, variables, id, operation, target);
     }
     if (is<Id<InstanceKey>>(target)) {
         const value = direct(frame, source, operation, target);
@@ -175,5 +175,5 @@ export function call(frame: mut<Frame>, source: Source, variables: Variables, id
     if (!is<Id<ExternalKey>>(target)) {
         throw new Error("Expected a closed call target");
     }
-    libraryCall(frame, source, variables, id, operation);
+    libraryCall(frame, source, variables, id, operation, target);
 }

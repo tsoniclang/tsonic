@@ -17,21 +17,24 @@ import { InputSlot, isTemporary, type Slot, type SlotId } from "@core/storage/sl
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
+import type { Selection } from "@program/targets/selection/selection";
 import { kindUInt32 } from "@types/domains/domains";
 
 class Selected implements ImplicitlyCopyable {
     readonly grant: OperationId;
     readonly forward: SlotId | null;
+    readonly callee: InstanceId | null;
     readonly rights: Run<Support>;
 
-    constructor(grant: OperationId, forward: SlotId | null, rights: Run<Support>) {
+    constructor(grant: OperationId, forward: SlotId | null, callee: InstanceId | null, rights: Run<Support>) {
         this.grant = grant;
         this.forward = forward;
+        this.callee = callee;
         this.rights = rights;
     }
 }
 
-export function returnedPosition(code: Verified, id: OperationId): Selected | null {
+export function returnedPosition(selection: Selection, body: uint32, code: Verified, id: OperationId): Selected | null {
     const op = code.body.row(id).operation;
     if (!is<Leave>(op) || !is<ReturnExit>(op.exit) || op.exit.value === null) {
         return null;
@@ -62,13 +65,11 @@ export function returnedPosition(code: Verified, id: OperationId): Selected | nu
         }
     }
     const from = code.body.row(grant).operation;
-    if (
-        is<Call>(from) &&
-        is<Id<InstanceKey>>(from.target) &&
-        from.result !== null &&
-        isTemporary(code.body.slot(from.result))
-    ) {
-        return new Selected(grant, from.result, rights);
+    if (is<Call>(from) && from.result !== null && isTemporary(code.body.slot(from.result))) {
+        const callee = selection.index.target(body, grant, from);
+        if (is<Id<InstanceKey>>(callee)) {
+            return new Selected(grant, from.result, callee, rights);
+        }
     }
     if (!is<Borrow>(from) || rights.count !== 1) {
         return null;
@@ -77,7 +78,7 @@ export function returnedPosition(code: Verified, id: OperationId): Selected | nu
     if (place.steps.count === 0 || !is<TargetStep>(code.body.step(code.body.at(place.steps, 0)))) {
         return null;
     }
-    return new Selected(grant, null, rights);
+    return new Selected(grant, null, null, rights);
 }
 
 export function initialized(code: Verified, fillers: Fillers, slot: SlotId, call: OperationId): boolean {
@@ -231,7 +232,7 @@ export class Returns {
         this.mapped.append(tag);
     }
 
-    collect(this: mut<Returns>, program: Program, target: InstanceId): Paths | null {
+    collect(this: mut<Returns>, program: Program, selection: Selection, target: InstanceId): Paths | null {
         const prior = this.seen.at(target.position);
         if (prior !== 0) {
             return prior === 1 ? null : this.paths(target.position);
@@ -253,7 +254,7 @@ export class Returns {
             if (!is<Leave>(op) || !is<ReturnExit>(op.exit) || op.exit.value === null) {
                 continue;
             }
-            const selected = returnedPosition(code, id);
+            const selected = returnedPosition(selection, selection.bodies.instance(target), code, id);
             if (selected === null) {
                 return null;
             }
@@ -290,7 +291,8 @@ export class Returns {
                 this.include(program, routes, new Route(input.position, target, from.place));
                 continue;
             }
-            if (!is<Call>(from) || !is<Id<InstanceKey>>(from.target)) {
+            const callee = selected.callee;
+            if (!is<Call>(from) || callee === null) {
                 return null;
             }
             if (fillers === null) {
@@ -299,7 +301,7 @@ export class Returns {
             if (!initialized(code, fillers, op.exit.value, selected.grant)) {
                 return null;
             }
-            const nested = this.collect(program, from.target);
+            const nested = this.collect(program, selection, callee);
             if (nested === null) {
                 return null;
             }

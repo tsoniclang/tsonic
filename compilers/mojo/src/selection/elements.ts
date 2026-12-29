@@ -21,6 +21,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "@platform/lis
 import { attrCname } from "@program/rows/attributes";
 import { jointActivation } from "@program/targets/control/storage";
 import type { Program } from "@program/rows/program";
+import type { Selection } from "@program/targets/selection/selection";
 import { kindArray, kindBoolean, kindList, kindVoid } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { concat } from "../platform/format.js";
@@ -187,7 +188,7 @@ function directPair(program: Program, rows: Body, fillers: Fillers, call: Call, 
 
 // An ordinary checked subscript first reads the list length. That temporary is
 // consumed by Len before the bound and never lends any element.
-function lengthRead(code: Verified, id: OperationId, op: Borrow): boolean {
+function lengthRead(selection: Selection, body: uint32, code: Verified, id: OperationId, op: Borrow): boolean {
     if (!op.access.read() || !isTemporary(code.body.slot(op.result))) {
         return false;
     }
@@ -196,10 +197,14 @@ function lengthRead(code: Verified, id: OperationId, op: Borrow): boolean {
         return false;
     }
     const call = code.body.row(next).operation;
-    if (!is<Call>(call) || !is<MachineTarget>(call.target)) {
+    if (!is<Call>(call)) {
         return false;
     }
-    const action = call.target.operation;
+    const target = selection.index.target(body, next, call);
+    if (!is<MachineTarget>(target)) {
+        return false;
+    }
+    const action = target.operation;
     if (!is<ListAction>(action) || !is<Len>(action.action)) {
         return false;
     }
@@ -209,7 +214,7 @@ function lengthRead(code: Verified, id: OperationId, op: Borrow): boolean {
 
 // §14.1. Swapping with the last position can affect a third element. Count even a
 // read loan, and pins of elements. A pin of the list itself protects its identity.
-function claims(code: Verified): Uint32Vector {
+function claims(selection: Selection, body: uint32, code: Verified): Uint32Vector {
     const rows: borrow<Body> = code.body;
     let counts = zeros(rows.slotCount());
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
@@ -225,7 +230,7 @@ function claims(code: Verified): Uint32Vector {
         }
         const whole =
             place.steps.count === 0 || (place.steps.count === 1 && is<TargetStep>(rows.step(rows.at(place.steps, 0))));
-        if (whole && (is<Pin>(op) || (is<Borrow>(op) && lengthRead(code, id, op)))) {
+        if (whole && (is<Pin>(op) || (is<Borrow>(op) && lengthRead(selection, body, code, id, op)))) {
             continue;
         }
         const count = counts.at(root.position);
@@ -309,14 +314,15 @@ export class ElementCalls {
                 continue;
             }
             const code: borrow<Verified> = order.selection.bodies.code(program, body);
-            this.positions.collect(program, body, code);
+            this.positions.collect(program, order.selection, body, code);
             for (let op = code.nextReached(0); op !== null; op = code.nextReached(op.position + 1)) {
                 if (this.positions.holder(body, op) === null) {
                     continue;
                 }
                 const call = code.body.row(op).operation;
-                if (is<Call>(call) && is<Id<InstanceKey>>(call.target)) {
-                    this.positionForm(program, call.target, names);
+                const target = is<Call>(call) ? order.selection.index.target(body, op, call) : null;
+                if (is<Id<InstanceKey>>(target)) {
+                    this.positionForm(program, order.selection, target, names);
                 }
             }
         }
@@ -354,7 +360,7 @@ export class ElementCalls {
             if (!is<Call>(call)) {
                 continue;
             }
-            const target = call.target;
+            const target = order.selection.index.target(body, op, call);
             if (is<ValueTarget>(target) && target.known === null && !ordinary && call.inputs.count === 2) {
                 if (fillers === null) {
                     fillers = new Fillers(rows);
@@ -364,7 +370,7 @@ export class ElementCalls {
                     continue;
                 }
                 if (counts === null) {
-                    counts = claims(code);
+                    counts = claims(order.selection, body, code);
                 }
                 if (!temporaryPair(program, rows, target, change, counts)) {
                     continue;
@@ -390,7 +396,7 @@ export class ElementCalls {
                 continue;
             }
             if (this.positions.holder(body, op) !== null) {
-                const index = this.positionForm(program, target, names);
+                const index = this.positionForm(program, order.selection, target, names);
                 this.calls.insert(body, op.position, index);
                 // The call installs the saved position directly, outside the nested expression stack.
                 if (call.result !== null) {
@@ -442,6 +448,7 @@ export class ElementCalls {
     private positionForm(
         this: mut<ElementCalls>,
         program: Program,
+        selection: Selection,
         target: InstanceId,
         names: mut<TakenNames>,
     ): uint32 {
@@ -456,16 +463,16 @@ export class ElementCalls {
         this.variants.insert(target.position, 0, index);
         const code: borrow<Verified> = item.code;
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-            const path = returnedPosition(code, id);
+            const path = returnedPosition(selection, selection.bodies.instance(target), code, id);
             if (path === null || path.forward === null) {
                 continue;
             }
             if (this.forwarded.lookup(target.position, path.grant.position) === null) {
                 this.forwarded.insert(target.position, path.grant.position, 1);
             }
-            const call = code.body.row(path.grant).operation;
-            if (is<Call>(call) && is<Id<InstanceKey>>(call.target)) {
-                this.positionForm(program, call.target, names);
+            const callee = path.callee;
+            if (callee !== null) {
+                this.positionForm(program, selection, callee, names);
             }
         }
         return index;

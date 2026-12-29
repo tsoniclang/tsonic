@@ -13,6 +13,7 @@ import type { Slot, SlotId } from "@core/storage/slot";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
+import type { Selection } from "@program/targets/selection/selection";
 import { initialized, type Paths, Returns, supports } from "./paths.js";
 
 export class Landing implements ImplicitlyCopyable {
@@ -58,7 +59,7 @@ export class Positions {
         this.owners = new Uint32Vector(0xffff_ffff);
     }
 
-    collect(this: mut<Positions>, program: Program, body: uint32, code: Verified): void {
+    collect(this: mut<Positions>, program: Program, selection: Selection, body: uint32, code: Verified): void {
         let fillers: Fillers | null = null;
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const live = code.live(id);
@@ -73,7 +74,11 @@ export class Positions {
                     continue;
                 }
                 const call = code.body.row(grant).operation;
-                if (!is<Call>(call) || !is<Id<InstanceKey>>(call.target)) {
+                if (!is<Call>(call)) {
+                    continue;
+                }
+                const target = selection.index.target(body, grant, call);
+                if (!is<Id<InstanceKey>>(target)) {
                     continue;
                 }
                 const holder = wholeSlot(code.body, right.at);
@@ -89,7 +94,7 @@ export class Positions {
                 if (!singleGrant(code, rights, holder, grant)) {
                     continue;
                 }
-                const paths = this.returns.collect(program, call.target);
+                const paths = this.returns.collect(program, selection, target);
                 if (paths === null) {
                     continue;
                 }

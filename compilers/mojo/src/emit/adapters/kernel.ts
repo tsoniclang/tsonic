@@ -57,7 +57,9 @@ function provider(link: Link, launch: KernelLaunch): string {
     const host = rowAt(link.program.kernels.hosts, launch.host);
     const code = link.layout.bodies.code(link.program, host.body);
     const operation = code.body.row(launch.operation).operation;
-    const target = is<Call>(operation) ? externalOfTarget(operation.target) : null;
+    const target = is<Call>(operation)
+        ? externalOfTarget(link.layout.demand.target(host.body, launch.operation, operation))
+        : null;
     if (target === null) {
         throw new Error("A launch without a native provider");
     }

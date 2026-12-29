@@ -7,10 +7,8 @@ import type { OperationId } from "@core/operations/operation";
 import type { Slot, SlotId } from "@core/storage/slot";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, editRow, type List, popRow, rowCount } from "@platform/list";
-import { Call } from "@core/operations/call";
 import { Borrow } from "@core/operations/transfer";
 import { ElementStep } from "@core/storage/place";
-import type { InstanceKey } from "@core/storage/key";
 import { encodePosition, forwardPosition } from "../values/position.js";
 import { returnedPosition } from "../../selection/paths.js";
 import { slotValue } from "../values/place.js";
@@ -522,7 +520,7 @@ export function leaveBody(
     result: SlotId | null,
 ): void {
     if (source.returnsPosition && result !== null) {
-        const path = returnedPosition(source.code, id);
+        const path = returnedPosition(source.layout.selected, source.body, source.code, id);
         if (path === null) {
             throw new Error("A position return without its granting borrow");
         }
@@ -530,9 +528,10 @@ export function leaveBody(
             frame.pop();
         }
         const from = source.code.body.row(path.grant).operation;
-        if (path.forward !== null && is<Call>(from) && is<Id<InstanceKey>>(from.target)) {
+        const callee = path.callee;
+        if (path.forward !== null && callee !== null) {
             const value = slotValue(frame, source, path.forward);
-            const forwarded = forwardPosition(frame.link, source.body, id, from.target.position, value);
+            const forwarded = forwardPosition(frame.link, source.body, id, callee.position, value);
             return complete(frame, source, id, forwarded, result);
         }
         if (!is<Borrow>(from)) {

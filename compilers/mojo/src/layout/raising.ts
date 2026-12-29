@@ -2,6 +2,7 @@ import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { neverFails, type Verified } from "@core/bodies/verified";
 import { Edge, wayFailed } from "@core/bodies/edge";
+import type { DemandIndex } from "@program/rows/demand";
 import { Call } from "@core/operations/call";
 import type { ExternalKey } from "@core/storage/key";
 import { FailedEnd, Finalizer, Handler, Possible, type RouteId, type Start, type Waiting } from "@core/bodies/release";
@@ -23,12 +24,12 @@ export class NativeCalls {
         this.nonraising = zeros(count);
     }
 
-    infallible(code: Verified, id: OperationId): boolean {
+    infallible(demand: DemandIndex, body: uint32, code: Verified, id: OperationId): boolean {
         const operation = code.body.row(id).operation;
         if (!is<Call>(operation)) {
             return false;
         }
-        const target = operation.target;
+        const target = demand.target(body, id, operation);
         return is<Id<ExternalKey>>(target) && this.nonraising.at(target.position) !== 0;
     }
 }
@@ -39,7 +40,7 @@ export class Handlers {
     private marks: Uint32Vector;
     private failedCloses: Uint32Vector;
 
-    constructor(code: Verified, calls: NativeCalls) {
+    constructor(code: Verified, calls: NativeCalls, demand: DemandIndex, body: uint32) {
         this.marks = zeros(code.body.operationCount());
         this.failedCloses = zeros(0);
         for (let i: uint32 = 0; i < code.startCount(); i += 1) {
@@ -49,7 +50,7 @@ export class Handlers {
                 continue;
             }
             const site = code.start(id).site;
-            if (is<Edge>(site) && site.way.same(wayFailed) && calls.infallible(code, site.operation)) {
+            if (is<Edge>(site) && site.way.same(wayFailed) && calls.infallible(demand, body, code, site.operation)) {
                 continue;
             }
             this.destination(code, answer.route);
