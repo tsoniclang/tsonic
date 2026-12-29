@@ -14,6 +14,7 @@ import { build, outcomeOf } from "../../cases/current.mjs";
 import { projectOf, readCases } from "../../cases/read.mjs";
 import {
     accountReadings,
+    traversalStorage,
     awaitedAccess,
     callablePairs,
     presentConversions,
@@ -32,8 +33,6 @@ import {
     syntheticActivation,
     entryHomes,
     entryReachability,
-    receiverCompletion,
-    receiverReplacement,
     acquiredReads,
     indexedReading,
     inputReplacement,
@@ -41,6 +40,7 @@ import {
 } from "./readings.mjs";
 import { include, measure, summary, totals } from "./counts.mjs";
 import { damageCases, missingAccess, rejectDamaged } from "./damage.mjs";
+import { receiverCompletion, receiverReplacement, mixedReceivers } from "./receivers.mjs";
 import { checkTraversal, traversals } from "./traversal.mjs";
 
 async function* corpus() {
@@ -117,6 +117,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
     }
     await context.test("reject a noncopyable load without acquisition", () => missingAccess(api));
     await context.test("publish entry before operands and exclude unselected arms", () => entryReachability(api));
+    await context.test("preserve both entries of a conditional receiver completion", () => mixedReceivers(api));
     await context.test("constructor completion follows each checked install", () => receiverCompletion(api));
     await context.test("a moved read clears its guard before observation and handoff", () => acquiredReads(api));
     await context.test("a failed old end reaches the same receiver installation", () => receiverReplacement(api));
@@ -135,6 +136,9 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("track open and closed callback inputs through widening", () => indirectAddresses(api));
     await context.test("require mutable argument addresses only for replacement", () => mutableAddresses(api));
     await context.test("separate lexical capture from a retained address", () => capturedAddress(api));
+    await context.test("resume a traversal with its source and position and end the right producer", () =>
+        traversalStorage(api),
+    );
     await context.test("initialize owned input homes once before suspension", () => entryHomes(api));
     await context.test("await takes fresh tasks with both owned and scalar results", () => awaitedAccess(api));
     await context.test("call order and replacement failures", () => compareCalls(api));

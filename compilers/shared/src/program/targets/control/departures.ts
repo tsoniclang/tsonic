@@ -779,7 +779,7 @@ export class Departures {
             }
             const to = next < count ? new ContinueHere(this.view.point(new Point(point.node, next))) : null;
             return new Outcomes(
-                new Completion(to, null, null, false),
+                new Completion(to, null, null, false, false),
                 new Alternatives(null, null, null, null),
                 context(this.view, this.outline, wait, closing),
                 null,
@@ -794,6 +794,7 @@ export class Departures {
             this.outcome(row.failed, origin, shared),
             this.outcome(row.left, null, shared),
             row.completesReceiver,
+            row.conditionalReceiver,
         );
         const choices = new Alternatives(
             this.outcome(row.yes, null, shared),
@@ -824,7 +825,11 @@ export class Departures {
         const type = this.delivered(at, first);
         for (let i: uint32 = 1; i < rowCount(groups); i += 1) {
             const row = rowAt(groups, i);
-            if (row.completesReceiver !== first.completesReceiver || !sameTypeId(type, this.delivered(at, row))) {
+            if (
+                row.completesReceiver !== first.completesReceiver ||
+                row.conditionalReceiver !== first.conditionalReceiver ||
+                !sameTypeId(type, this.delivered(at, row))
+            ) {
                 return false;
             }
         }

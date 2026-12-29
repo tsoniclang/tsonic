@@ -30,7 +30,7 @@ import type { Reports } from "../../diagnostics/reports.js";
 import { Facts as FlowFacts } from "../../flow/facts.js";
 import { mergedHolding } from "../obligations/holdings.js";
 import type { Subject } from "../state/subjects.js";
-import { joined, type State, unsure } from "../state/state.js";
+import { joined, present, type State, unsure, whole } from "../state/state.js";
 import { Standing } from "./standing.js";
 import { admitted, Request } from "./release.js";
 
@@ -127,10 +127,18 @@ export class WorkAt {
         for (let i: uint32 = 0; i < records.journal.count(); i += 1) {
             const row = records.journal.at(i);
             if (is<ReceiverInstall>(row)) {
-                // Any incomplete exit prevents a common whole receiver. Otherwise one
-                // previously missing field suffices, even with already whole callers.
-                const state: uint32 = !row.whole ? 0 : row.missing ? 1 : 2;
-                this.installations.insert(records.journal.pointAt(i), state, 1);
+                const point = records.journal.pointAt(i);
+                // A single settled visit may already be the join of both entries.
+                if (!row.whole) {
+                    this.installations.insert(point, 0, 1);
+                } else {
+                    if (!whole(row.before)) {
+                        this.installations.insert(point, 1, 1);
+                    }
+                    if (present(row.before)) {
+                        this.installations.insert(point, 2, 1);
+                    }
+                }
                 continue;
             }
             if (!is<Departure>(row) && !is<Replacement>(row)) {
@@ -221,6 +229,10 @@ export class WorkAt {
             throw new Error("Missing checked receiver installation");
         }
         return false;
+    }
+
+    conditionalReceiver(point: uint32): boolean {
+        return this.completesReceiver(point) && this.installations.lookup(point, 2) !== null;
     }
 
     replacement(points: Points, point: uint32): Replacement {

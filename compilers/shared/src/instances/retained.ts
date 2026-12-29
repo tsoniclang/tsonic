@@ -25,6 +25,7 @@ import {
     Destructure,
     PatternCheck,
     Elements,
+    Scalars,
     Loop,
     Protected,
     Sequence,
@@ -521,6 +522,8 @@ export class Retained {
         } else if (is<Traversal<Child, Pause, Point>>(op)) {
             const protocol: borrow<Protocol<Child>> = op.protocol;
             if (is<Elements>(protocol)) {
+                this.local(protocol.index);
+            } else if (is<Scalars>(protocol)) {
                 this.local(protocol.index);
             }
             this.local(op.item);

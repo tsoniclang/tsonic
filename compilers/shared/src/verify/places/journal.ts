@@ -136,11 +136,11 @@ export class Pause implements ImplicitlyCopyable {
 }
 
 export class ReceiverInstall implements ImplicitlyCopyable {
-    readonly missing: boolean;
+    readonly before: StateId;
     readonly whole: boolean;
 
-    constructor(missing: boolean, whole: boolean) {
-        this.missing = missing;
+    constructor(before: StateId, whole: boolean) {
+        this.before = before;
         this.whole = whole;
     }
 }
