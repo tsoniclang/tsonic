@@ -110,6 +110,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
             metadata.ts         JSON data from a package manager or platform
             npm.ts              direct dependencies in node_modules
         project/
+            availability.ts     targets of a library source and reasons for a lost target
             collect.ts          the rounds
             question.ts         the kind of package and the names for the target
             answer.ts           an answer of the target
