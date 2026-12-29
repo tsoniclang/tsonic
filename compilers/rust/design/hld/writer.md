@@ -55,6 +55,14 @@ A constructor reserves separate typed homes for its receiver fields. Use the sup
 
 For a captured binding, homes receives the environment binding before allocating the contiguous body homes. Use a Member of that environment as the home itself. A shared invocation receives a shared environment, an exclusive invocation reborrows it mutably and a consuming invocation receives the value. Record indirect invocations at the call using the selected callable type and ArrowForm. Enum storage alone creates no explicit end. The selected visible work plus physical resources propagated by Releasing determine which local ends to project.
 
+### Direct and converted callables
+
+The declaration selects native storage once. A local with Storage.directCallOnly, initialized directly by a capturing FunctionValue, can bind its capture record itself when neither the binding nor its initializer requires a saved slot, a conditional home, a frame field or an explicit end. Record both the producing expression and its destination binding in the current Frame. Keep all capture evaluations, observation and handoff in their published order. A call through that binding uses the declared closure item with the record as the first argument. Use the same receiver mode as the item's declaration. The invocation still owns executor passing and failure handling. A value forwarded to another function, returned or put into a collection keeps its selected callable representation.
+
+Register a stored capture variant at construction. Finish arrow declarations after the module writers have registered their constructors. Do not emit a case just because a capturing body exists. Keep global constant registration before any body can read a lazy constant.
+
+Dispatch.callableCount, supplierType and seenType give the complete list of direct callable conversions. The seen type needs a Rust enum if it must carry a distinct supplier. One case wraps that supplier's representation. Widen constructs the corresponding case, the call forwards the supplier's prefix of the arguments and the end releases the same value. Only native layout properties such as a contained reference lifetime and a mutable receiver travel through these fields. Do not add transitive cases, infer suppliers from signatures or discover conversions from emitted expressions.
+
 ## 3. Children and effects
 
 For a nonmanual declaration with an initializer emit one Rust let. Defer the binding only for an uninitialized declaration or a home whose occupied state must be represented. For a terminal return through an uninterrupted chain of NoWork entries with no changes or samples ending in Arrive, the Rust return consumes its operand directly. Materialize the pending payload before a cleanup action or a transfer through a finalizer.
@@ -141,6 +149,8 @@ Hold each closed source function to the [shared charge](../../../shared/design/h
 ### Native test client
 
 The boundary client owns its provider declarations. Use the actual selected callable types of the external signatures, including nested and returned functions. The fixture can refer to those types by name in the client module. Invoke the generated safe call method and consume owned arguments with TryRelease. Do not keep an erased code pointer table or a second representation for callbacks. A provider is present only when its declaration is linked. The Rust compilation check uses the complete emitted crate and its declared client modules, without changing any generated function.
+
+Compile each of the fourteen original reading outputs with the native test client and the required provider and executor modules. Exercise returned values, failed acquisitions, failed end actions, replacement, mutation and resumption in native assertions. Keep the size comparison over the untouched writer output.
 
 ## 7. Ownership of native operations
 

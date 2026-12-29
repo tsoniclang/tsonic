@@ -13,7 +13,8 @@ import { PairIndex } from "@base/identity/pair-index";
 import { Binding } from "../../tree/binding.js";
 import type { Type } from "../../tree/type.js";
 import type { Guard } from "@program/targets/control/events";
-import type { BindingRef, Point } from "@core/bodies/structure";
+import type { ClosureId } from "@core/storage/key";
+import type { BindingRef, ExpressionRef, Point } from "@core/bodies/structure";
 import type { mut, owned, uint32 } from "@platform/core";
 import type { List } from "@platform/list";
 import type { SelectedBody } from "@program/targets/control/bodies";
@@ -64,6 +65,18 @@ export class Frame {
     environment: Id<Binding> | null;
     /** [lld] Contiguous native names and unsealed output, partitioned by lexical block. */
     readonly first: uint32;
+    /** [lld] Bind a direct closure to its initializer and native local at declaration. */
+    bindDirect(this: mut<Frame>, home: BindingRef, value: ExpressionRef, target: ClosureId): void {
+        design();
+    }
+    /** [lld] Use the capture record as the native initializer for this direct binding. */
+    directRecord(value: ExpressionRef): boolean {
+        design();
+    }
+    /** [lld] Name the closure item bound to this local, if it has a direct representation. */
+    directTarget(home: BindingRef): ClosureId | null {
+        design();
+    }
     /** [lld] Native local identifier for a stamped binding. */
     name(id: BindingRef): Id<Binding> {
         design();

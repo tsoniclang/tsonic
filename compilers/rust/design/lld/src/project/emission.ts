@@ -10,7 +10,7 @@ import type { Assembly, Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
 import { type Selected } from "../selection/exports.js";
 import type { RustOptions } from "../selection/options.js";
-import { RustFile } from "./files.js";
+import { RustFile } from "../printer/files.js";
 import { RustManifest } from "./manifest.js";
 
 export class RustProject {

@@ -15,3 +15,8 @@ import { Tree } from "../../tree/tree.js";
 export function emitTypes(program: Program, forms: mut<Layout>, structs: OutputStructs): Tree | Refusal {
     design();
 }
+
+/** [lld] Emit callable declarations after the modules have registered their stored capture variants. */
+export function emitArrows(tree: mut<Tree>, program: Program, forms: Layout, structs: OutputStructs): Refusal | null {
+    design();
+}

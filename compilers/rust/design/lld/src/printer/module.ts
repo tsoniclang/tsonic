@@ -3,7 +3,7 @@
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
-import type { RustFile } from "../project/files.js";
+import type { RustFile } from "./files.js";
 import { design } from "../../design.js";
 import type { Tree } from "../tree/tree.js";
 

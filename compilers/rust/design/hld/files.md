@@ -19,9 +19,9 @@ Baseline at `9befefcc98` is 128 TypeScript files and 23,949 physical lines under
 | `emit/types` | `packing` | `arrow`, `environment`, `interface`, `struct`, `typing`, `variant` | — | — |
 | `emit/values` | — | `arm`, `array`, `constant`, `number`, `text`, `union`, `view` | — | `build`, `place`, `stable` |
 | `layout` | `attributes`, `carrier`, `class`, `origins`, `packed`, `shape`, `view` | `box`, `deliveries`, `driver`, `environment`, `layout`, `loan`, `union` | — | `rounds`, `whole` |
-| `printer` | `access`, `attributes`, `driver`, `enum`, `machine`, `names`, `numbers`, `parts`, `runtime`, `struct`, `words`, `writer` | `code`, `foreign`, `frame`, `loop`, `module`, `statement`, `types` | — | `walk` |
+| `printer` | `access`, `attributes`, `driver`, `enum`, `machine`, `names`, `numbers`, `parts`, `runtime`, `struct`, `words`, `writer` | `code`, `foreign`, `frame`, `loop`, `module`, `statement`, `types` | `files` from project | `walk` |
 | `printer/release` | `header`, `step`, `work` | — | — | — |
-| `project` | `files`, `manifest` | `emission`, `exposure`, `start` | — | — |
+| `project` | `manifest` | `emission`, `exposure`, `start` | — | `files` moves to printer |
 | `selection` | `diagnostic`, `identifiers`, `native` | `arguments`, `constructors`, `exports`, `links`, `members`, `modules`, `names`, `once`, `options`, `structs` | — | — |
 | `tree` | `attribute`, `binding`, `block`, `driver`, `instruction`, `literal`, `operator`, `rows`, `run`, `type`, `usage`, `work` | `expression`, `item`, `routine`, `statement`, `tree` | — | — |
 

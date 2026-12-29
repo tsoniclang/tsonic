@@ -91,6 +91,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         code.ts                 Expressions and functions.
         driver.ts               Entry and driver calls with explicit executor arguments.
         enum.ts                 Enums, their loans and the functions for their arms.
+        files.ts                Printed files with native variant and static names.
         foreign.ts              Native calls, type arguments and native iterator steps.
         frame.ts                Caller storage and direct frame creation.
         loop.ts                 Native loop syntax and labelled break or continue.
@@ -112,7 +113,6 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       project/
         emission.ts             One output using a single selection and its published program.
         exposure.ts             Public type aliases for selected entry signatures.
-        files.ts                A generated file.
         manifest.ts             The data of manifest.json.
         start.ts                StartModule for main.rs or lib.rs.
       selection/
@@ -341,6 +341,22 @@ A file is split by subject.
 ## 2. Imports
 
 The layers are tree, printer, layout, selection, emit and project. Import within a layer or from earlier ones. Machine units join the layer that owns their result. The instruction data belongs to tree, write to printer, driver to layout and call to emit. Keep import edges acyclic. The runtime is a separate crate.
+
+| Folder | May use |
+| --- | --- |
+| src/tree | |
+| src/printer | src/tree |
+| src/layout | src/tree |
+| src/selection | src/layout, src/tree |
+| src/emit | src/layout, src/selection, src/tree |
+| src/project | src/emit, src/layout, src/printer, src/selection, src/tree |
+| src | src/layout, src/project, src/selection |
+| reader | |
+| host/backend | |
+| host | |
+| command | reader, src, src/layout, src/project, src/selection |
+
+The printer owns the printed file record. Project collects these records and the command writes them through the project result.
 
 | Folder | Reads of the shared compiler |
 | --- | --- |

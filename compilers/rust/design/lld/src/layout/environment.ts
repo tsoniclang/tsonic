@@ -76,10 +76,6 @@ export class Environments {
         design();
     }
 
-    /** [lld] Use a stored variant for an environment without a native adapter. */
-    stored(body: uint32): boolean {
-        design();
-    }
     /** [lld] Read the mutable capture requirement of this arrow. */
     changes(type: TypeId): boolean {
         design();
