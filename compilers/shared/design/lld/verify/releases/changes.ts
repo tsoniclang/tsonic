@@ -69,6 +69,18 @@ export class Changes {
      * cannot reach a skipped normal clear. Installation on either
      * outcome supplies the next occupant. A change
      * reached by no such path is unobserved.
+     *
+     * Use only surviving writes to prove assignment. For each read
+     * combine incoming paths at the same written site and phase across
+     * pending continuations. A native finalizer cannot rely on the
+     * saved outcome to imply an earlier assignment. A conditional write
+     * cannot establish definite assignment. Do not revive dead writes.
+     * Separately, from each surviving write seek an earlier write to
+     * that guard on a single checked path in the same activation.
+     * Include back edges, action changes and failed ends. Do not count
+     * the entry value or combine exclusive exits. A new owner scope
+     * stops both searches. Missing evidence permits neither omission
+     * of the initial write nor a single-assignment assumption.
      */
     publish(this: mut<Changes>, facts: mut<Facts>, graph: Routes, cuts: List<Cut>): void {
         design();
