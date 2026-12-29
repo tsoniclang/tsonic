@@ -750,6 +750,38 @@ test("one root entry for exposed work, none for a child's private wait or ordina
     assert.equal(selectedFrame(ordinary, frameSource, true), "unused");
 });
 
+test("a kept task owns a root while the following direct await stays on the current chain", () => {
+    function marks(source) {
+        const result = frameProgram(source);
+        assert.ok(result.program, JSON.stringify([result.issue, result.limit, result.diagnostics]));
+        return api.retainedCalls(result.program, 0);
+    }
+    const callbacks = "first: () => Task<void>, second: () => Task<void>";
+    assert.equal(
+        marks(`export async function run(${callbacks}): Task<void> {
+        const saved = first(); await second(); await move(saved);
+    }`),
+        "R-",
+    );
+    assert.equal(marks(`export function run(${callbacks}): Task<void> { return first(); }`), "-");
+    assert.equal(marks(`export function run(${callbacks}): void { first(); }`), "-");
+    assert.equal(marks(`export function run(${callbacks}): { job: Task<void> } { return { job: first() }; }`), "R");
+    assert.equal(
+        marks(`async function immediate(): Task<void> {}
+        export function run(): void { const saved = immediate(); }`),
+        "-",
+    );
+});
+
+test("a synchronous owner selects a frame at a possibly pending call even without an outside task result", () => {
+    const source = "export function run(first: () => Task<void>): void { const saved = first(); }";
+    assert.equal(selectedFrame(source, null), "Missing driver frame");
+    assert.equal(selectedFrame(source, frameSource), "accept");
+    const unused = `function hidden(first: () => Task<void>): void { const t = first(); }
+        export function run(): void {}`;
+    assert.equal(selectedFrame(unused, null), "unused");
+});
+
 test("the distributed frame body checks against the owner loop surface and returns two closed rights", () => {
     assert.equal(selectedFrame("export async function run(): Task<void> {}", "package"), "frame");
 });

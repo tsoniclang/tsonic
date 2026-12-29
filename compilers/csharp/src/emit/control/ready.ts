@@ -5,7 +5,7 @@ import type { OperationRow } from "@core/operations/operation";
 import type { Shapes } from "../../layout/size.js";
 import { frameSlots } from "./suspend.js";
 import type { BodyList } from "@program/rows/body-list";
-import { ready, type ReadyTasks } from "@program/targets/control/ready";
+import { ready, type ReadyTasks } from "@program/targets/selection/ready";
 import { Invoke, type Reference } from "../../tree/expression.js";
 import { Assign, Park, RequestItem, Storage, Wait, type Statement } from "../../tree/statement.js";
 import type { Routine } from "../../tree/routine.js";

@@ -11,7 +11,7 @@ import { nameCrossings } from "./projection.js";
 import { Fillers } from "@core/bodies/fillers";
 import { Call } from "@core/operations/call";
 import { Stays } from "@program/targets/control/stays";
-import { frameBody, makerOf } from "@program/targets/control/frames";
+import { frameBody, makerOf } from "@program/targets/selection/ready";
 import { Advance, Await, Choose, Element, Loop, Protect } from "@core/operations/control";
 import { taskForm, type BodyForm } from "@core/bodies/function";
 import { resultOf, returnedTo } from "@core/bodies/inputs";

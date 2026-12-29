@@ -290,8 +290,8 @@ allow("program/targets/selection/storage", "storage StorageUses StorageNeeds");
 allow("program/rows/demand", "DemandIndex");
 allow("program/targets/callers", "startsTask uses Reached Callers");
 allow("program/types/outside", "Outside");
-allow("program/targets/control/frames", "Frames makerOf frameBody");
-allow("program/targets/control/ready", "ready ReadyTasks Immediate");
+allow("program/targets/control/frames", "Frames");
+allow("program/targets/selection/ready", "ready ReadyTasks Immediate makerOf frameBody");
 allow("program/targets/control/stays", "Stays");
 allow("program/targets/control/storage", "wholeBacking stableArm jointActivation");
 allow("program/targets/control/regions", "Region");
@@ -338,7 +338,7 @@ const fields = new Map([
     ],
     ["CallbackExecutor", words("fresh")],
     ["SourceType", words("instance module exported")],
-    ["DemandIndex", words("body entry external constant delivery release target call")],
+    ["DemandIndex", words("body entry external constant delivery release target call retainsTask")],
     ["ThreadPromise", words("count parameter capability")],
     [
         "Program",

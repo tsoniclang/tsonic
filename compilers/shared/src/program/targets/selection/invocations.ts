@@ -165,6 +165,9 @@ export class Invocations {
             let walks: Uint32Vector | null = null;
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
                 const operation = rows.row(id).operation;
+                if (selected !== null && selected.retainsTask(body, id)) {
+                    this.executor.replace(body, 1);
+                }
                 if (is<Advance>(operation) && is<Produce>(operation.item)) {
                     if (operation.item.waits) {
                         this.executor.replace(body, 1);
