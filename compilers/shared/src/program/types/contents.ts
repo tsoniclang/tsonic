@@ -19,9 +19,18 @@ import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import { type Duty, dutyFinish, dutyRelease } from "../../verify/state/evidence.js";
 import type { Layouts } from "./layouts.js";
 
-// What a value of the type holds directly.
-// Include hidden arguments for containment and obligations. A host call exposes only visible parts.
+// Include hidden and exposed arguments for transfer. A host call exposes only visible parts.
 export function inside(headers: Headers, layouts: Layouts, type: TypeId, hidden: boolean): IdList<TypeRow> {
+    return components(headers, layouts, type, hidden, false);
+}
+
+function components(
+    headers: Headers,
+    layouts: Layouts,
+    type: TypeId,
+    hidden: boolean,
+    heldOnly: boolean,
+): IdList<TypeRow> {
     const types: borrow<Types> = headers.types();
     const kind = types.kind(type);
     let found = new IdList<TypeRow>();
@@ -35,7 +44,7 @@ export function inside(headers: Headers, layouts: Layouts, type: TypeId, hidden:
         }
         for (let slot: uint32 = 0; hidden && slot < types.argumentCount(type); slot += 1) {
             const storage = types.hiddenArgument(type, slot);
-            if (storage === null || !storage.present()) {
+            if (storage === null || !storage.present() || (heldOnly && !storage.holds())) {
                 continue;
             }
             const part = types.argument(type, slot);
@@ -78,7 +87,7 @@ export class Contents {
             if (only !== null && only.same(dutyRelease) && headers.types().kind(holder).same(kindBlock)) {
                 continue;
             }
-            const found = inside(headers, layouts, holder, true);
+            const found = components(headers, layouts, holder, true, true);
             for (let position: uint32 = 0; position < found.count(); position += 1) {
                 const part = found.at(position);
                 if (

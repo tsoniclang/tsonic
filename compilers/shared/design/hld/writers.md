@@ -22,6 +22,14 @@ An export can have both a shape and a typed description. A reader supplies the d
 * For an authored `native({ binds: X })`, use the shape if present. Check the kind, member and parameter count before publishing its id. The authored signature and effects are the contract. If only a typed description is present, compare the two contracts in full.
 * For an ordinary type or value import, require the typed description. A shape alone never makes an ordinary name available.
 
+A native type argument with `storage: "exposed"` is visible through the
+contract but contributes no held value, loan, pending result or cleanup
+edge. Preserve type exposure and the declared transfer requirements.
+Both Reservation and ProcessReservation expose H and T. A reservation
+holds the slot identity and can roll back a vacant entry. It never owns
+the allocation's header or payload. A pending result still owns its
+undelivered value.
+
 A copy of a native handle does not own the payload. Keep hidden stored arguments in the escape, finish, suspension and thread checks. Ending a copy runs no release, loan read or cleanup hook on its payload. A call that takes a stored owner out transfers its ordinary cleanup duty to the result.
 
 For each explicit Send or Sync bound of a published native application,
