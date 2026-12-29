@@ -34,9 +34,14 @@ export function replace(
     const at = is<WrittenStore<Use>>(node) ? node.replace : node.replace;
     const installation = is<WrittenStore<Use>>(node) ? node.install : node.install;
     const event = eventAt(page.body, at);
+    const selected: borrow<Location | null> = is<WrittenStore<Use>>(node) ? node.place.place : node.place.place;
+    const root = selected === null ? null : selected.root;
+    const written = is<BindingRef>(root) ? root : null;
     const entry = outcomesAt(event, frame.context).replacement;
     if (entry === null) {
-        frame.statement(new Store(place, value));
+        let store = new Store(place, value);
+        store.authored = written === null ? null : frame.name(written);
+        frame.statement(store);
         proceed(frame, page, installation);
         return;
     }
@@ -53,15 +58,13 @@ export function replace(
         frame.statement(new Hold(saved, value));
         staged = frame.tree.read(saved);
     }
-    const selected: borrow<Location | null> = is<WrittenStore<Use>>(node) ? node.place.place : node.place.place;
     let slot: BindingRef | null = null;
     if (selected !== null && rowCount(selected.path) === 1 && is<Deref>(rowAt(selected.path, 0))) {
-        const root = selected.root;
-        if (is<BindingRef>(root) && rowAt(frame.storage, root.position).vacant) {
-            slot = root;
+        if (written !== null && rowAt(frame.storage, written.position).vacant) {
+            slot = written;
         }
     }
-    entryBlock(frame, page, entry, new Prepared(place, staged, slot));
+    entryBlock(frame, page, entry, new Prepared(place, staged, slot, written));
 }
 
 export function install(frame: mut<Frame>, page: Source, work: InstallValue, prepared: Prepared | null): void {
@@ -80,7 +83,10 @@ export function install(frame: mut<Frame>, page: Source, work: InstallValue, pre
     }
     const slot = prepared === null ? null : prepared.slot;
     if (slot === null) {
-        frame.statement(new Store(destination, value));
+        let store = new Store(destination, value);
+        const written = prepared === null ? null : prepared.written;
+        store.authored = written === null ? null : frame.name(written);
+        frame.statement(store);
     } else {
         const owner = frame.local(slot);
         const target = frame.expression(new Load(owner, true));

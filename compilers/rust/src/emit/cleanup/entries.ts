@@ -30,7 +30,9 @@ export class Prepared implements ImplicitlyCopyable {
     readonly place: ExpressionId;
     readonly slot: BindingRef | null;
     readonly value: ExpressionId;
-    constructor(place: ExpressionId, value: ExpressionId, slot: BindingRef | null) {
+    readonly written: BindingRef | null;
+    constructor(place: ExpressionId, value: ExpressionId, slot: BindingRef | null, written: BindingRef | null) {
+        this.written = written;
         this.place = place;
         this.slot = slot;
         this.value = value;

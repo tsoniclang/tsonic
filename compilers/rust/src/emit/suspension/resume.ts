@@ -39,7 +39,7 @@ export function awaitValue(
         }
         const target = frame.fresh();
         const closed = suspend(frame, page, wait, active);
-        const answer = outcomesAt(eventAt(page.body, wait.resume), active.context);
+        const answer = outcomesAt(eventAt(page.body, wait.point), active.context);
         const failure: borrow<Outcome | null> = answer.failed;
         frame.begin();
         if (is<Path>(failure)) {
@@ -78,8 +78,8 @@ export function resume(
     active: Resumption,
     delivery: Delivery,
 ): void {
-    const event = eventAt(page.body, wait.resume);
-    const answers = outcomesAt(event, active.context);
+    const at = is<ErrorDelivery | ExhaustedDelivery>(delivery) ? wait.point : wait.resume;
+    const answers = outcomesAt(eventAt(page.body, at), active.context);
     const outcome: borrow<Outcome | null> = is<ErrorDelivery>(delivery)
         ? answers.failed
         : is<ExhaustedDelivery>(delivery)
@@ -118,7 +118,7 @@ function sameResumeEnd(frame: Frame, page: Source, node: Sequence, wait: Suspens
     if (is<Path>(completed) && (!is<Point>(completed.transfer.arrival) || !unchanged(page, completed.transfer))) {
         return false;
     }
-    const failed: borrow<Outcome | null> = answers.failed;
+    const failed: borrow<Outcome | null> = outcomesAt(eventAt(page.body, wait.point), active.context).failed;
     return (
         !is<Path>(failed) ||
         (is<Raise>(failed.transfer.pending.reason) &&

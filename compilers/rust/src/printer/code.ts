@@ -102,7 +102,7 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
         if (yes === null) {
             out.text("match ");
             expression(out, tree, row.test);
-            out.text(" { Some(value) => value, None => ");
+            out.text(row.keepOption ? " { value @ Some(_) => value, None => " : " { Some(value) => value, None => ");
         } else {
             out.text("if ");
             expression(out, tree, row.test);

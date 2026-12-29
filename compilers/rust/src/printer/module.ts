@@ -1,4 +1,4 @@
-import { RustFile, RustVariant } from "./files.js";
+import { Authored, RustFile, RustVariant } from "./files.js";
 import { move } from "@platform/core";
 import { published } from "./types.js";
 import { queues } from "./release/work.js";
@@ -321,7 +321,11 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
     if (publicTypes !== null) {
         scope(out, tree, "");
     }
-    return new RustFile(path, out.finish(), move(variants), move(statics));
+    const text = out.finish();
+    const empty = createList<Authored>();
+    const authored = move(out.authored);
+    out.authored = move(empty);
+    return new RustFile(path, text, move(variants), move(statics), move(authored));
 }
 
 // Only the crate root has native adapters. Keep those private, while

@@ -1,7 +1,7 @@
 import type { Attempt } from "../tree/statement.js";
 import { endCall, endTail } from "./release/header.js";
 import type { Id } from "@base/identity/id";
-import { Load, Matches, Method, Variable, type Expression } from "../tree/expression.js";
+import { Load, Matches, Method, type Expression } from "../tree/expression.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 import type { Binding } from "../tree/binding.js";
@@ -10,7 +10,7 @@ import type { Tree } from "../tree/tree.js";
 import { Storage, Destroy, Initialize, type Installed, type Hold } from "../tree/statement.js";
 import { printType } from "./types.js";
 import { expression, plain } from "./code.js";
-import { binding, bindingAttributes, pattern as variantPattern } from "./names.js";
+import { binding, bindingAttributes, origin, pattern as variantPattern } from "./names.js";
 import type { Writer } from "./writer.js";
 
 function assign(out: mut<Writer>, tree: Tree, target: Id<Binding>, rhs: string | Id<Expression>): void {
@@ -108,6 +108,7 @@ function pattern(out: mut<Writer>, tree: Tree, row: Decompose, form: BindingPatt
         if (form.declare && tree.mutable(part.target)) {
             out.text("mut ");
         }
+        origin(out, tree, part.target, true, false);
         out.text(binding(tree, part.target));
     }
     const rest = row.rest;
@@ -166,15 +167,17 @@ export function decompose(out: mut<Writer>, tree: Tree, row: Decompose): void {
 
 // The projected write is required even when this branch leaves immediately.
 export function setFlag(out: mut<Writer>, tree: Tree, row: Assign): void {
-    out.text("#[allow(unused_assignments)] { ");
     out.text(binding(tree, row.target));
     out.text(" = ");
     expression(out, tree, row.value);
-    out.text("; }");
+    out.text(";");
 }
 
 export function hold(out: mut<Writer>, tree: Tree, row: Hold): void {
     bindingAttributes(out, tree, row.target);
+    if (row.authored) {
+        origin(out, tree, row.target, true, true);
+    }
     out.text(tree.mutable(row.target) ? "let mut " : "let ");
     out.text(binding(tree, row.target));
     out.text(" = ");
@@ -241,26 +244,14 @@ export function install(out: mut<Writer>, tree: Tree, row: Installed): void {
     out.text(" = Some(ts0_field); } }");
 }
 
-export function unreadStore(out: mut<Writer>, tree: Tree, name: Id<Binding>, place: Id<Expression> | null): boolean {
-    if (tree.localName(name) === null) {
-        return false;
-    }
-    if (tree.observedName(name) && (place === null || !tree.overwritten(place))) {
-        return false;
-    }
-    out.text("#[allow(unused_assignments)] { ");
-    return true;
-}
-
 export function store(out: mut<Writer>, tree: Tree, row: Store): void {
-    const place = tree.expressions.at(row.place);
-    const unused = is<Variable>(place) && unreadStore(out, tree, place.name, row.place);
+    const written = row.authored;
+    if (written !== null) {
+        origin(out, tree, written, false, true);
+    }
     plain(out, tree, row.place, true);
     out.text(" = ");
     expression(out, tree, row.value);
-    if (unused) {
-        out.text("; }");
-    }
 }
 
 export function grow(out: mut<Writer>, tree: Tree, row: Grow): void {

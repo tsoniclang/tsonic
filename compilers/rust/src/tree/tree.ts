@@ -137,38 +137,6 @@ export class Tree {
 
     private placeWrites: Uint32Vector;
     private observed: PairIndex;
-    private initialStores: Uint32Vector;
-    private overwrittenStores: PairIndex;
-
-    overwritten(place: Id<Expression>): boolean {
-        return this.overwrittenStores.lookup(place.position, 0) !== null;
-    }
-
-    private storeName(row: Statement): Id<Binding> | null {
-        if (!is<Store>(row)) {
-            return null;
-        }
-        const place = this.expressions.at(row.place);
-        if (!is<Variable>(place) || this.bindings.at(place.name).local === null) {
-            return null;
-        }
-        return place.name;
-    }
-
-    // Retain the initializer and its effects even when a later store precedes
-    // the first use of that binding. The attribute belongs to that store.
-    private remember(this: mut<Tree>, row: Store): void {
-        const name = this.storeName(row);
-        if (name === null || this.observedName(name)) {
-            return;
-        }
-        this.initialStores.extend(name.position + 1);
-        const previous = this.initialStores.at(name.position);
-        if (previous !== 0) {
-            this.overwrittenStores.insert(previous - 1, 0, 1);
-        }
-        this.initialStores.replace(name.position, row.place.position + 1);
-    }
 
     observedName(id: Id<Binding>): boolean {
         return this.observed.lookup(id.position, 0) !== null;
@@ -204,7 +172,6 @@ export class Tree {
                     this.writeBinding(name, loop);
                 }
             }
-            this.remember(row);
         } else if (is<Handled>(row)) {
             this.assigned(row.error, loop);
         } else if (is<Hold>(row)) {
@@ -239,12 +206,11 @@ export class Tree {
     // grants that case, use a role only for a single recorded initialization.
     localName(id: Id<Binding>): LocalName | null {
         const name = this.bindings.at(id).local;
-        if (name === null || name.authored) {
+        if (name === null || name.authored || name.input) {
             return name;
         }
         const writes: uint32 = id.position < this.placeWrites.count() ? this.placeWrites.at(id.position) : 0;
-        const first: uint32 = name.input ? 0 : 1;
-        return this.observedName(id) && writes === first ? name : null;
+        return this.observedName(id) && writes === 1 ? name : null;
     }
 
     mutable(id: Id<Binding>): boolean {
@@ -339,8 +305,6 @@ export class Tree {
         this.nested = new Uint32Vector(0xffff_ffff);
         this.placeWrites = new Uint32Vector(0xffff_ffff);
         this.observed = new PairIndex();
-        this.initialStores = new Uint32Vector(0xffff_ffff);
-        this.overwrittenStores = new PairIndex();
         this.references = new Uint32Vector(0xffff_ffff);
         this.receivers = new Uint32Vector(0xffff_ffff);
         this.elements = new Uint32Vector(0xffff_ffff);

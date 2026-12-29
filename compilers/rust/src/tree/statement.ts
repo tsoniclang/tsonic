@@ -8,19 +8,23 @@ import type { Parameter } from "./type.js";
 import type { Id } from "@base/identity/id";
 
 export class Declare implements ImplicitlyCopyable {
+    authored: boolean;
     readonly variable: Parameter;
 
     constructor(variable: Parameter) {
+        this.authored = false;
         this.variable = variable;
     }
 }
 
 export class Hold implements ImplicitlyCopyable {
+    authored: boolean;
     variant: VariantPath | null;
     readonly target: Id<Binding>;
     readonly value: Id<Expression>;
 
     constructor(target: Id<Binding>, value: Id<Expression>) {
+        this.authored = false;
         this.variant = null;
         this.target = target;
         this.value = value;
@@ -28,10 +32,12 @@ export class Hold implements ImplicitlyCopyable {
 }
 
 export class Assign implements ImplicitlyCopyable {
+    authored: boolean;
     readonly target: Id<Binding>;
     readonly value: Id<Expression>;
 
     constructor(target: Id<Binding>, value: Id<Expression>) {
+        this.authored = false;
         this.target = target;
         this.value = value;
     }
@@ -187,10 +193,12 @@ export function nextIteration(label: uint32): Jump {
 }
 
 export class Store implements ImplicitlyCopyable {
+    authored: Id<Binding> | null;
     readonly place: Id<Expression>;
     readonly value: Id<Expression>;
 
     constructor(place: Id<Expression>, value: Id<Expression>) {
+        this.authored = null;
         this.place = place;
         this.value = value;
     }

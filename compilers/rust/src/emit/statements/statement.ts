@@ -12,7 +12,7 @@ import { rawCall } from "../expressions/calls.js";
 import { CaughtValue, Return as NativeReturn } from "../../tree/statement.js";
 import { Raise, CatchAt, FinalizeAt, Finish, ReturnResult } from "@program/targets/control/events";
 import { Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
-import { Call, FunctionValue, Read, Literal } from "@core/bodies/expressions";
+import { Call, FunctionValue, Read, Literal, Wait } from "@core/bodies/expressions";
 import { Id } from "@base/identity/id";
 import type { Source } from "../frame/source.js";
 import type { borrow } from "@platform/core";
@@ -28,7 +28,7 @@ import { Path, ContinueHere, Impossible, BoundCheck, Proven, TestOnly } from "@p
 import { ConstructorBody } from "@program/targets/control/bodies";
 import { Producer } from "@core/bodies/statements";
 import { Point } from "@core/bodies/structure";
-import { kindArray, kindList, kindNever } from "@types/domains/domains";
+import { kindArray, kindList, kindNever, kindVoid } from "@types/domains/domains";
 import {
     Declare as Local,
     Storage,
@@ -190,6 +190,10 @@ function writeSequence(frame: mut<Frame>, page: Source, id: StatementRef, node: 
 
 function writeEvaluate(frame: mut<Frame>, page: Source, id: StatementRef, node: Evaluate<Use>): void {
     const result = writeUse(frame, page, node.value);
+    const child = page.body.expression(node.value.expression);
+    if (is<Wait<Use, Suspension>>(child.kind) && page.program.types.kind(child.type).same(kindVoid)) {
+        return;
+    }
     if (result !== null) {
         frame.statement(new EvaluateValue(result));
     }
@@ -220,7 +224,9 @@ function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: D
         const parameter = new Parameter(name, frame.type(page, node.binding));
         frame.statement(new Storage(parameter, false));
         if (value !== null) {
-            frame.statement(new Assign(name, value));
+            let assignment = new Assign(name, value);
+            assignment.authored = true;
+            frame.statement(assignment);
         }
     } else if (value !== null) {
         const source = frame.tree.expressions.at(value);
@@ -228,14 +234,22 @@ function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: D
         const pointer = is<NativeFunction>(source) && source.form.pointer;
         if (empty || is<Filled>(source) || pointer) {
             const parameter = new Parameter(name, frame.type(page, node.binding));
-            frame.statement(new Local(parameter));
-            frame.statement(new Assign(name, value));
+            let declaration = new Local(parameter);
+            declaration.authored = true;
+            frame.statement(declaration);
+            let assignment = new Assign(name, value);
+            assignment.authored = true;
+            frame.statement(assignment);
         } else {
-            frame.statement(new Hold(name, value));
+            let assignment = new Hold(name, value);
+            assignment.authored = true;
+            frame.statement(assignment);
         }
     } else {
         const parameter = new Parameter(name, frame.type(page, node.binding));
-        frame.statement(new Local(parameter));
+        let declaration = new Local(parameter);
+        declaration.authored = true;
+        frame.statement(declaration);
     }
     point(frame, page, node.complete);
 }
@@ -899,7 +913,9 @@ function protectedBody(frame: mut<Frame>, page: Source, node: Protected): void {
     const error = handler.error;
     const name = frame.handler(handler.body.position, error);
     const type = error === null ? new Type("tsonic_runtime::Failure", null, null, null) : frame.type(page, error);
-    frame.statement(new Local(new Parameter(name, type)));
+    let declaration = new Local(new Parameter(name, type));
+    declaration.authored = error !== null;
+    frame.statement(declaration);
     const body = block(frame, page, node.body);
     const caught = block(frame, page, handler.body);
     const fallsThrough = completes(frame, page, node.body);

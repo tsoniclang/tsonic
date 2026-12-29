@@ -1,4 +1,4 @@
-import { binding } from "./names.js";
+import { binding, origin } from "./names.js";
 import type { mut } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Jump, Repeat } from "../tree/statement.js";
@@ -47,6 +47,9 @@ export function opening(out: mut<Writer>, tree: Tree, row: Repeat): void {
                 out.line();
             }
             out.text("let ");
+            if (item !== "_") {
+                origin(out, tree, scan.item, true, false);
+            }
             out.text(item);
             out.text(scan.copy ? " = (" : " = &(");
             expression(out, tree, scan.iterator);
@@ -63,8 +66,11 @@ export function opening(out: mut<Writer>, tree: Tree, row: Repeat): void {
             if (index !== null) {
                 out.text("(ts0_at, ");
             }
-            if (scan.copy) {
-                out.text("&");
+            if (item !== "_") {
+                origin(out, tree, scan.item, true, false);
+                if (scan.copy) {
+                    out.text("&");
+                }
             }
             out.text(item);
             if (index !== null) {

@@ -137,6 +137,14 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
     const expression = page.body.expression(use.expression);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
     let selectedPlace = value;
+    const backing: borrow<Location | null> = use.wholeBacking;
+    if (place === null && use.mode.mutable() && is<Read>(kind) && backing !== null) {
+        const root = backing.root;
+        if (is<BindingRef>(root)) {
+            const owner = frame.name(root);
+            frame.tree.markWrite(owner);
+        }
+    }
     if (place !== null && (is<SelectOnly>(use.access) || use.mode.mutable())) {
         const root = place.root;
         if (is<BindingRef>(root)) {

@@ -1,3 +1,4 @@
+import { kindSlice } from "@types/domains/domains";
 import type { ConstantId } from "@core/storage/constant";
 import type { Fault } from "@types/domains/operators";
 import { Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
@@ -90,7 +91,8 @@ export function sliceBase(frame: mut<Frame>, source: Use, value: ExpressionId): 
 }
 export function split(frame: mut<Frame>, page: Source, row: Split<Use>, source: ExpressionId, at: ExpressionId): Pair {
     let args = new IdList<Expression>();
-    args.append(sliceBase(frame, row.source, source));
+    const type = page.body.expression(row.source.expression).type;
+    args.append(page.program.types.kind(type).same(kindSlice) ? source : sliceBase(frame, row.source, source));
     args.append(at);
     const event = eventAt(page.body, row.begin);
     args.append(frame.expression(new TextValue(placeText(page.program, event.site), false)));

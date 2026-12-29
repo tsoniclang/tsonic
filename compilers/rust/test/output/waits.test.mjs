@@ -51,7 +51,7 @@ fn main() {
     library::later().release().unwrap();
     library::case_driver::finish(async {
         assert!(matches!(library::work()?.wait().await, Delivered(4)));
-        let task = unsafe { library::later().transfer() };
+        let task = library::later().transfer();
         assert!(matches!(task.wait().await, Delivered(4)));
         Ok(())
     }).unwrap();
@@ -105,7 +105,7 @@ fn main() {
                 if fail { Failed(tsonic_runtime::fault::bounds("child")) } else { Delivered(5) }
             }, |_| Ok(()))?;
             let parent = library::run(Owned::new(child, TryRelease::try_release), &library::case_driver::Executor)${arrow ? "" : "?"};
-            let task = ${arrow ? "unsafe { parent.transfer() }" : "parent"};
+            let task = ${arrow ? "parent.transfer()" : "parent"};
             let answer = task.wait().await;
             assert!(matches!(answer, Delivered(n) if n == (if fail { 3 } else { 7 })));
         }
@@ -124,14 +124,14 @@ export function run(): Task<int32> {
 }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /call: \|_env\| tsonic_runtime::task::started\(closure_\d+\(\), /);
+    assert.match(text, /::Plain\(\|\| tsonic_runtime::task::started\(closure_\d+\(\), /);
     runClient(
         project,
         `
 fn main() {
     library::run().release().unwrap();
     library::case_driver::finish(async {
-        let task = unsafe { library::run().transfer() };
+        let task = library::run().transfer();
         let failure = task.wait().await;
         assert!(matches!(failure, tsonic_runtime::task::Delivery::Failed(e) if e.message().as_str() == "inside"));
         Ok(())

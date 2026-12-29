@@ -380,8 +380,8 @@ function writeConditional(
     node: Conditional<Use>,
 ): ExpressionId | null {
     const test = operand(frame, page, node.test);
-    const yes = arm(frame, page, id, node.yes);
-    const no = arm(frame, page, id, node.no);
+    const yes = arm(frame, page, node.yes);
+    const no = arm(frame, page, node.no);
     return frame.expression(new IfValue(test, yes, no));
 }
 
@@ -393,14 +393,16 @@ function writeShortCircuit(
 ): ExpressionId | null {
     const test = operand(frame, page, node.left);
     const decisive = frame.expression(new Truth(node.decisive));
-    const right = arm(frame, page, id, node.right);
+    const right = arm(frame, page, node.right);
     return frame.expression(new IfValue(test, node.decisive ? decisive : right, node.decisive ? right : decisive));
 }
 
 function writeCoalesce(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Coalesce<Use>): ExpressionId | null {
     const test = operand(frame, page, node.left);
-    const fallback = arm(frame, page, id, node.fallback);
-    return frame.expression(new IfValue(test, null, fallback));
+    const fallback = arm(frame, page, node.fallback);
+    let choice = new IfValue(test, null, fallback);
+    choice.keepOption = page.body.expression(node.left.expression).type.same(page.body.expression(id).type);
+    return frame.expression(choice);
 }
 
 function writeConstruct(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Construct<Use>): ExpressionId | null {
@@ -558,21 +560,16 @@ function writeWait(
     node: Wait<Use, Suspension>,
 ): ExpressionId | null {
     const future = directFuture(frame, page, node.task);
-    if (future !== null) {
-        return awaitValue(frame, page, node.waiting, future, true);
-    }
-    const task = operand(frame, page, node.task);
-    return awaitValue(frame, page, node.waiting, task, false);
+    const task = future === null ? operand(frame, page, node.task) : future;
+    const value = awaitValue(frame, page, node.waiting, task, future !== null);
+    return page.program.types.kind(page.body.expression(id).type).same(kindNever)
+        ? frame.expression(new Absurd(value))
+        : value;
 }
 
-function arm(frame: mut<Frame>, page: Source, parent: ExpressionRef, use: Use): ExpressionId {
+function arm(frame: mut<Frame>, page: Source, use: Use): ExpressionId {
     frame.begin();
-    const child = operand(frame, page, use);
-    const source = page.body.expression(use.expression);
-    const value =
-        !source.reachable || page.program.types.kind(source.type).same(kindNever)
-            ? child
-            : deliverUnion(frame, page, use, child, page.body.expression(parent).type);
+    const value = operand(frame, page, use);
     const block = frame.end();
     if (block.count === 0) {
         return value;

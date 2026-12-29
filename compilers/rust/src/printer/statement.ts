@@ -21,7 +21,6 @@ import type { Block } from "../tree/block.js";
 import {
     collecting,
     evaluate,
-    unreadStore,
     testedPattern,
     setFlag,
     grow,
@@ -78,7 +77,7 @@ import {
 import type { Tree } from "../tree/tree.js";
 import { parameter } from "./types.js";
 import { expression, printExpression } from "./code.js";
-import { binding, bindingAttributes, keyPattern } from "./names.js";
+import { binding, bindingAttributes, origin, keyPattern } from "./names.js";
 import type { Writer } from "./writer.js";
 export function block(out: mut<Writer>, tree: Tree, body: Block): void {
     out.text("{");
@@ -259,6 +258,9 @@ function continuation(out: mut<Writer>, tree: Tree, row: Statement): void {
             return;
         }
         bindingAttributes(out, tree, row.variable.name);
+        if (row.authored) {
+            origin(out, tree, row.variable.name, true, false);
+        }
         out.text("let ");
         parameter(out, tree, row.variable);
     } else if (is<Store>(row)) {
@@ -273,6 +275,9 @@ function continuation(out: mut<Writer>, tree: Tree, row: Statement): void {
             return setFlag(out, tree, row);
         }
         const manual = tree.bindings.at(row.target).manual;
+        if (row.authored) {
+            origin(out, tree, row.target, false, true);
+        }
         out.text(binding(tree, row.target));
         out.text(manual ? " = Some(" : " = ");
         expression(out, tree, row.value);
@@ -390,7 +395,6 @@ function handled(out: mut<Writer>, tree: Tree, row: Handled): void {
     out.text("{");
     out.depth += 1;
     out.line();
-    const unused = unreadStore(out, tree, row.error, null);
     out.text(binding(tree, row.error));
     out.text(" = 'catch");
     out.text(label);
@@ -405,7 +409,7 @@ function handled(out: mut<Writer>, tree: Tree, row: Handled): void {
     }
     out.depth -= 1;
     out.line();
-    out.text(unused ? "}; }" : "};");
+    out.text("};");
     out.line();
     sequence(out, tree, row.handler);
     out.depth -= 1;
@@ -683,6 +687,8 @@ function delivery(out: mut<Writer>, tree: Tree, row: Delivery): void {
 }
 
 function pair(out: mut<Writer>, tree: Tree, row: Pair): void {
+    origin(out, tree, row.first, true, false);
+    origin(out, tree, row.second, true, false);
     out.text("let (");
     out.text(binding(tree, row.first));
     out.text(", ");
@@ -793,8 +799,7 @@ function caughtValue(out: mut<Writer>, tree: Tree, row: CaughtValue): void {
     out.line();
     const error = row.error;
     if (error !== null) {
-        out.text("#[allow(unused_variables)]");
-        out.line();
+        origin(out, tree, error, true, false);
     }
     out.text("Err(");
     out.text(error === null ? "_" : binding(tree, error));

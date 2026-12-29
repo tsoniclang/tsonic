@@ -1,6 +1,6 @@
 import { queueName } from "./release/header.js";
 import { endCall, endTail, releaseHeader, header } from "./release/header.js";
-import { binding, bindingAttributes, typeSpelling } from "./names.js";
+import { binding, bindingAttributes, origin, typeSpelling } from "./names.js";
 import { concat, decimal } from "../platform/format.js";
 import { type Captured, type ClosureCase, type FunctionValue, TaskStart } from "../tree/expression.js";
 import type { ArrowForm, Parameter, Type } from "../tree/type.js";
@@ -15,6 +15,7 @@ export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
     const source = tree.localName(row.name);
     if (source !== null && source.input) {
         bindingAttributes(out, tree, row.name);
+        origin(out, tree, row.name, true, false);
     }
     if (tree.mutable(row.name)) {
         out.text("mut ");
