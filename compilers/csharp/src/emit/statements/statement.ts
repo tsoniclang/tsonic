@@ -17,9 +17,9 @@ import type { Fault } from "@types/domains/operators";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { Ordered } from "@program/targets/control/cleanup";
 import { deliverValue, writeUnionLoan } from "../values/union.js";
-import { type Invocation, Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
+import { signalFailed, type Invocation, Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
 import { Cursor, Elements, Scalars, Producer, type Protocol, type StatementKind } from "@core/bodies/statements";
-import { eventAt, nativeEdges } from "../frame/events.js";
+import { eventAt, decisionAt, nativeAt } from "../frame/events.js";
 import { mark } from "../frame/frame.js";
 import { writeExpression, writeUse, writeInto, writeStoredLoan, finishNever } from "../expressions/expression.js";
 import { storePlace, replace as replaceValue } from "./stores.js";
@@ -122,7 +122,6 @@ export function writeStatement(frame: mut<Frame>, source: Source, id: StatementR
     } else {
         throw new Error("Unknown selected statement");
     }
-    nativeEdges(frame, source, entry.events);
     frame.line = previous;
     frame.site = site;
 }
@@ -232,7 +231,6 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
             }
         }
         completeAt(frame, source, initial.observe);
-        nativeEdges(frame, source, expression.events);
     } else {
         const type = frame.routine.variables[home].type;
         const binding = source.body.binding(node.binding);
@@ -380,6 +378,7 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
     const block = frame.routine.child();
     if (condition !== null) {
         completeAt(frame, source, condition.old);
+        decisionAt(frame, source, condition.decision);
         if (!source.body.expression(node.value.expression).reachable) {
             return;
         }
@@ -401,6 +400,7 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
     }
     if (condition !== null) {
         frame.routine.leave();
+        completeAt(frame, source, condition.decision);
     }
 }
 
@@ -425,6 +425,11 @@ export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef,
             left = frame.keep(target);
         }
         frame.routine.appendPrefix(prefix);
+    }
+    if (!eventAt(source.body, node.right.observe).reachable) {
+        finishNever(frame, right);
+        frame.type = previous;
+        return;
     }
     const value = operation(frame, node.operation, left, right);
     completeAt(frame, source, node.compute);
@@ -455,26 +460,24 @@ export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, 
 
 export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef, node: Branch<Use>): void {
     const other = node.no;
+    const condition = writeTest(frame, source, node.test);
     if (!source.body.statement(node.yes).reachable) {
-        const value = writeUse(frame, source, node.test);
-        const test = finishValue(frame, source, node.test.handoff, value, "");
-        discard(frame, test);
+        discard(frame, condition);
         if (other !== null) {
             writeStatement(frame, source, other);
         }
-        return;
-    }
-    if (other !== null && !source.body.statement(other).reachable) {
-        const value = writeUse(frame, source, node.test);
-        const test = finishValue(frame, source, node.test.handoff, value, "");
-        discard(frame, test);
+    } else if (other !== null && !source.body.statement(other).reachable) {
+        discard(frame, condition);
         writeStatement(frame, source, node.yes);
-        return;
+    } else {
+        const yes = child(frame, source, node.yes);
+        const no = other === null ? null : child(frame, source, other);
+        frame.emit(new If(condition, yes, no));
     }
-    const condition = writeTest(frame, source, node.test);
-    const yes = child(frame, source, node.yes);
-    const no = other === null ? null : child(frame, source, other);
-    frame.emit(new If(condition, yes, no));
+    const join = node.test.decision;
+    if (join !== null) {
+        completeAt(frame, source, join);
+    }
 }
 
 export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef, node: Choose<Use>): void {
@@ -652,7 +655,10 @@ export function writeTraversal(
     } else {
         writeProducer(frame, source, node, collection, body);
     }
+    decisionAt(frame, source, node.request);
     if (each || is<Elements | Scalars>(protocol)) {
+        nativeAt(frame, source, eventAt(source.body, node.request), signalFailed);
+        completeAt(frame, source, node.request);
         exhaust(frame, source, node);
         completeAt(frame, source, node.onBreak);
     }

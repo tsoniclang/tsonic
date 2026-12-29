@@ -34,7 +34,7 @@ import { location, measured } from "./places.js";
 import { CopyValue, BoundCheck, MeasuredLength, Proven, TestOnly } from "@program/targets/control/events";
 import { Field, FieldGroup, Initializer, AppendRange, SharedField, Element, ArmValue } from "@core/bodies/expressions";
 import { mark } from "../frame/frame.js";
-import { eventAt, nativeEdges } from "../frame/events.js";
+import { eventAt, decisionAt } from "../frame/events.js";
 import { constantOperand, zeroArray } from "../values/constant.js";
 import { binaryNumber, unaryNumber, conversion } from "../values/number.js";
 import { unionRead, test, widenValue, deliverValue, coalesce } from "../values/union.js";
@@ -64,7 +64,7 @@ import { environment } from "../types/environment.js";
 import { suspend } from "../suspension/resume.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { ExpressionRef } from "@core/bodies/structure";
+import type { ExpressionRef, Point } from "@core/bodies/structure";
 import {
     Literal,
     Read,
@@ -152,7 +152,11 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
             completeAt(frame, source, acquire);
         }
     }
-    nativeEdges(frame, source, entry.events);
+    if (is<Conditional<Use>>(node)) {
+        value = finishValue(frame, source, node.test.decision, value, writable ? "ref " : "");
+    } else if (is<ShortCircuit<Use> | Coalesce<Use>>(node)) {
+        value = finishValue(frame, source, node.left.decision, value, writable ? "ref " : "");
+    }
     frame.line = previous;
     frame.site = site;
     frame.type = outer;
@@ -175,6 +179,7 @@ function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: bo
     const value = writeExpression(frame, source, use.expression, writable);
     frame.resultHome = previous;
     frame.storedResult = prior;
+    decisionAt(frame, source, use.decision);
     if (!eventAt(source.body, use.observe).reachable) {
         return value;
     }
@@ -378,15 +383,15 @@ export function writeConditional(
 ): uint32 {
     const condition = writeUse(frame, source, node.test);
     const stored = frame.storedResult && !node.yes.mode.owned() && !node.no.mode.owned();
-    const target = source.body.expression(id).type;
+    const target = stored ? null : source.body.expression(id).type;
     const statement = frame.type.keyword === "void";
     if (!source.body.expression(node.no.expression).reachable) {
         discard(frame, condition);
-        return stored ? writeStoredLoan(frame, source, node.yes) : writeInto(frame, source, node.yes, target);
+        return armResult(frame, source, node.yes, node.installs.yes, target);
     }
     if (!source.body.expression(node.yes.expression).reachable) {
         discard(frame, condition);
-        return stored ? writeStoredLoan(frame, source, node.no) : writeInto(frame, source, node.no, target);
+        return armResult(frame, source, node.no, node.installs.no, target);
     }
     const yesNever = source.program.types.kind(source.body.expression(node.yes.expression).type).same(kindNever);
     const noNever = source.program.types.kind(source.body.expression(node.no.expression).type).same(kindNever);
@@ -399,23 +404,19 @@ export function writeConditional(
         frame.routine.leave();
         frame.emit(new If(test, stopped, null));
         return yesNever
-            ? stored
-                ? writeStoredLoan(frame, source, node.no)
-                : writeInto(frame, source, node.no, target)
-            : stored
-              ? writeStoredLoan(frame, source, node.yes)
-              : writeInto(frame, source, node.yes, target);
+            ? armResult(frame, source, node.no, node.installs.no, target)
+            : armResult(frame, source, node.yes, node.installs.yes, target);
     }
     const yes = frame.routine.child();
     frame.routine.enter(yes);
-    const first = stored ? writeStoredLoan(frame, source, node.yes) : writeInto(frame, source, node.yes, target);
+    const first = armResult(frame, source, node.yes, node.installs.yes, target);
     if (statement) {
         discard(frame, first);
     }
     frame.routine.leave();
     const no = frame.routine.child();
     frame.routine.enter(no);
-    const second = stored ? writeStoredLoan(frame, source, node.no) : writeInto(frame, source, node.no, target);
+    const second = armResult(frame, source, node.no, node.installs.no, target);
     if (statement) {
         discard(frame, second);
     }
@@ -462,9 +463,10 @@ export function writeShortCircuit(
 ): uint32 {
     const left = writeUse(frame, source, node.left);
     if (!source.body.expression(node.right.expression).reachable) {
-        return left;
+        const point = node.decisive ? node.installs.yes : node.installs.no;
+        return finishValue(frame, source, point, left, "");
     }
-    return lazy(frame, source, left, node.right, node.decisive ? "||" : "&&");
+    return lazy(frame, source, left, node);
 }
 
 export function writeCoalesce(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Coalesce<Use>): uint32 {
@@ -556,6 +558,13 @@ export function writeInterpolate(frame: mut<Frame>, source: Source, id: Expressi
             }
             frame.routine.appendPrefix(prefix);
         }
+        if (!eventAt(source.body, rowAt(node.parts, i).observe).reachable) {
+            while (held < i) {
+                discard(frame, values[held]);
+                held += 1;
+            }
+            return piece;
+        }
         values.push(piece);
     }
     return joinText(frame, source, node, values);
@@ -640,27 +649,47 @@ export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     return suspend(frame, source, node.waiting, task, true);
 }
 
-function lazy(frame: mut<Frame>, source: Source, left: uint32, use: Use, operator: string): uint32 {
+function lazy(frame: mut<Frame>, source: Source, left: uint32, node: ShortCircuit<Use>): uint32 {
+    const use: borrow<Use> = node.right;
+    const operator = node.decisive ? "||" : "&&";
     const block = frame.routine.child();
     frame.routine.enter(block);
     const right = writeUse(frame, source, use);
-    const terminal = source.program.types.kind(source.body.expression(use.expression).type).same(kindNever);
+    const terminal = !eventAt(source.body, use.observe).reachable;
+    let value = right;
     if (terminal) {
         finishNever(frame, right);
+    } else {
+        const point = node.decisive ? node.installs.no : node.installs.yes;
+        value = finishValue(frame, source, point, right, "");
     }
     frame.routine.leave();
-    if (frame.routine.blocks[block].nodes.len() === 0) {
-        return frame.add(new Binary(new Child(left), operator, new Child(right), null));
+    const skip = frame.routine.child();
+    frame.routine.enter(skip);
+    const decisive = node.decisive ? node.installs.yes : node.installs.no;
+    if (decisive !== null) {
+        completeAt(frame, source, decisive);
+    }
+    frame.routine.leave();
+    const simple = frame.routine.blocks[skip].nodes.len() === 0;
+    if (simple && frame.routine.blocks[block].nodes.len() === 0) {
+        return frame.add(new Binary(new Child(left), operator, new Child(value), null));
     }
     const result = frame.keep(left);
-    const condition = operator === "&&" ? result : frame.add(new Syntax(["!", ""], [result]));
+    const condition = node.decisive ? frame.add(new Syntax(["!", ""], [result])) : result;
     if (!terminal) {
         frame.routine.enter(block);
-        frame.emit(new Assign(result, right, "="));
+        frame.emit(new Assign(result, value, "="));
         frame.routine.leave();
     }
-    frame.emit(new If(condition, block, null));
+    frame.emit(new If(condition, block, simple ? null : skip));
     return result;
+}
+
+function armResult(frame: mut<Frame>, source: Source, use: Use, point: Point | null, target: TypeId | null): uint32 {
+    const value = target === null ? writeStoredLoan(frame, source, use) : writeInto(frame, source, use, target);
+    const reference = target !== null && use.mode.mutable() && !frame.type.view ? "ref " : "";
+    return finishValue(frame, source, point, value, reference);
 }
 
 export function writeInto(frame: mut<Frame>, source: Source, use: Use, target: TypeId): uint32 {

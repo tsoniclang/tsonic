@@ -21,6 +21,9 @@ export function replace(
     value: uint32,
 ): void {
     const at = eventAt(source.body, node.replace);
+    if (!at.reachable) {
+        return;
+    }
     const groups = source.cleanup.nativeGroups(at);
     const count = rowCount(groups);
     const prepared = count > 1 ? frame.keep(value) : value;

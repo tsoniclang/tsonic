@@ -217,6 +217,9 @@ export class Symbols {
         this.policies.clear();
         this.nullable.clear();
         let taken = new Set<string>();
+        for (const name of row.taken) {
+            taken.insert(name);
+        }
         for (let i: uint32 = 0; i < row.variables.len(); i += 1) {
             const slot = row.variables[i];
             taken.insert(slot.name);

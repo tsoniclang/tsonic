@@ -1,4 +1,3 @@
-import { nativeEdges } from "../frame/events.js";
 import { Projection, type ExpressionKind } from "@core/bodies/expressions";
 import type { Invocation } from "@program/targets/control/bodies";
 import type { Suspension } from "@program/targets/control/events";
@@ -113,10 +112,8 @@ export function installGroup(
             const entry = source.body.expression(use.expression);
             const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = entry.kind;
             if (is<Projection<Use>>(node)) {
-                nativeEdges(frame, source, source.body.expression(node.base.expression).events);
                 completeAt(frame, source, node.base.handoff);
             }
-            nativeEdges(frame, source, entry.events);
             expression = observe(frame, source, use, part);
             completeAt(frame, source, use.observe);
             frame.type = outer;

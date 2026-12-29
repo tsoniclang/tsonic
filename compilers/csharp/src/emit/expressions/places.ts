@@ -1,3 +1,5 @@
+import { nativeAt } from "../frame/events.js";
+import { signalFailed } from "@program/targets/control/bodies";
 import { stableHome } from "./expression.js";
 import { retainLocal } from "../statements/iteration.js";
 import { failAt, completeAt, completedAt } from "../cleanup/entries.js";
@@ -9,7 +11,7 @@ import { CallSignature } from "@core/storage/signature";
 import { Read, Call, Projection, Conditional, type ExpressionKind } from "@core/bodies/expressions";
 import { Path, type Suspension, type Event } from "@program/targets/control/events";
 import { BoundFailure } from "../../tree/expression.js";
-import { mark } from "../frame/frame.js";
+import { mark, discard } from "../frame/frame.js";
 import type { MeasuredLength } from "@program/targets/control/events";
 import { extentOf } from "../values/array.js";
 import { BindingRef, type Point } from "@core/bodies/structure";
@@ -119,13 +121,22 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
     declaration.materialized = !address && frame.routine.variables[index].mode === "in ";
     if (
         address &&
-        (destination.storage.suspended || destination.storage.captured) &&
+        (destination.storage.suspended || destination.storage.captured || destination.storage.storedLoan) &&
         !frame.routine.variables[index].mode.isEmpty()
     ) {
         frame.type = target;
         frame.type.address = true;
         let home = "";
-        const place: borrow<Location | null> = use.place;
+        const whole: borrow<Location | null> = use.wholeBacking;
+        const place: borrow<Location | null> = whole !== null ? whole : use.place;
+        if (
+            whole !== null &&
+            is<Call<Use, Invocation>>(source.body.expression(use.expression).kind) &&
+            (!is<BindingRef>(whole.root) || whole.root.position !== saved.position)
+        ) {
+            discard(frame, initial);
+            initial = location(frame, source, whole);
+        }
         if (place !== null && is<BindingRef>(place.root)) {
             const root = frame.homes.local(place.root);
             stableHome(frame, root);
@@ -148,6 +159,7 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
 }
 
 export function checkBound(frame: mut<Frame>, source: Source, event: Event, index: uint32, length: uint32): void {
+    nativeAt(frame, source, event, signalFailed);
     const check: borrow<Fault | BoundCheck | null> = event.check;
     if (!event.reachable) {
         return;
@@ -218,7 +230,16 @@ export function addressable(source: Source, use: Use): boolean {
     return is<Read | Projection<Use> | Conditional<Use>>(node);
 }
 
-export function finishValue(frame: mut<Frame>, source: Source, at: Point, value: uint32, reference: string): uint32 {
+export function finishValue(
+    frame: mut<Frame>,
+    source: Source,
+    at: Point | null,
+    value: uint32,
+    reference: string,
+): uint32 {
+    if (at === null) {
+        return value;
+    }
     const completes = completedAt(source, at);
     if (!completes) {
         return value;

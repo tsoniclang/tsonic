@@ -3,7 +3,7 @@ import { Type } from "../../tree/type.js";
 import { If } from "../../tree/statement.js";
 import { Reference, Syntax } from "../../tree/expression.js";
 import { Arrive, type NativeGroup } from "@program/targets/control/cleanup";
-import { rowAt, rowCount, type List } from "@platform/list";
+import { rowAt, rowCount } from "@platform/list";
 import { StatementRef, type Point } from "@core/bodies/structure";
 import type { Source } from "./source.js";
 import {
@@ -12,8 +12,6 @@ import {
     impossibleSignal,
     nativeSignal,
     writtenSignal,
-    signalCompleted,
-    signalFailed,
     signalYes,
     signalNo,
 } from "@program/targets/control/bodies";
@@ -73,35 +71,29 @@ export function handled(
     }
 }
 
-export function nativeEdges(frame: mut<Frame>, source: Source, events: List<Event>): void {
-    for (let i: uint32 = 0; i < rowCount(events); i += 1) {
-        const event = rowAt(events, i);
-        if (!event.reachable) {
-            continue;
-        }
-        const groups = source.cleanup.nativeGroups(event);
-        for (let j: uint32 = 0; j < rowCount(groups); j += 1) {
-            const group = rowAt(groups, j);
-            nativeEdge(frame, source, event, group, signalCompleted);
-            nativeEdge(frame, source, event, group, signalFailed);
-            nativeEdge(frame, source, event, group, signalYes);
-            nativeEdge(frame, source, event, group, signalNo);
-        }
+export function decisionAt(frame: mut<Frame>, source: Source, point: Point | null): void {
+    if (point !== null) {
+        const event = eventAt(source.body, point);
+        nativeAt(frame, source, event, signalYes);
+        nativeAt(frame, source, event, signalNo);
     }
 }
 
-function nativeEdge(frame: mut<Frame>, source: Source, event: Event, group: NativeGroup, signal: Signal): void {
-    const row = event.at(group.representative);
-    const answer = signal.outcome(row);
-    if (answer === null) {
+export function nativeAt(frame: mut<Frame>, source: Source, event: Event, signal: Signal): void {
+    if (!event.reachable) {
         return;
     }
-    if (is<Impossible>(answer)) {
-        frame.emission.handle(event, group, signal, impossibleSignal);
-    } else if (
-        is<ContinueHere>(answer) ||
-        (is<Path>(answer) && is<Arrive>(source.cleanup.first(answer.transfer.entry)))
-    ) {
-        frame.emission.handle(event, group, signal, nativeSignal);
+    const groups = source.cleanup.nativeGroups(event);
+    for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
+        const group = rowAt(groups, i);
+        const answer = signal.outcome(event.at(group.representative));
+        if (is<Impossible>(answer)) {
+            frame.emission.handle(event, group, signal, impossibleSignal);
+        } else if (
+            is<ContinueHere>(answer) ||
+            (is<Path>(answer) && is<Arrive>(source.cleanup.first(answer.transfer.entry)))
+        ) {
+            frame.emission.handle(event, group, signal, nativeSignal);
+        }
     }
 }

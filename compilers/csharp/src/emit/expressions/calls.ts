@@ -1,5 +1,5 @@
 import { closePaused } from "../suspension/close.js";
-import { signalReplacement, writtenSignal, nativeSignal } from "@program/targets/control/bodies";
+import { signalFailed, signalReplacement, writtenSignal, nativeSignal } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/control/select";
 import { finishValue } from "./places.js";
 import { CallSignature } from "@core/storage/signature";
@@ -18,7 +18,7 @@ import type { InstanceKey, ExternalKey, ClosureKey } from "@core/storage/key";
 import { MachineTarget } from "@core/operations/machine";
 import { DispatchSlot } from "@program/targets/control/bodies";
 import { rowAt, rowCount } from "@platform/list";
-import { eventAt } from "../frame/events.js";
+import { eventAt, nativeAt } from "../frame/events.js";
 import { mode } from "../frame/bindings.js";
 import { Invoke, Child } from "../../tree/expression.js";
 import { emitMachine } from "./machine.js";
@@ -142,6 +142,7 @@ export function protectedValue(
     if (!event.reachable) {
         return call;
     }
+    nativeAt(frame, source, event, signalFailed);
     const groups = source.cleanup.nativeGroups(event);
     let replacement = false;
     let fails = false;

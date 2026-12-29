@@ -1,3 +1,4 @@
+import { finishValue } from "../expressions/places.js";
 import { completeAt } from "../cleanup/entries.js";
 import { Type } from "../../tree/type.js";
 import { armOf } from "./place.js";
@@ -105,15 +106,16 @@ export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>,
     const original = source.body.expression(left.expression).type;
     if (absence(source.program, original)) {
         discard(frame, first);
-        return writeInto(frame, source, fallback, result);
+        const right = writeInto(frame, source, fallback, result);
+        return finishValue(frame, source, node.installs.no, right, "");
     }
     if (!tagged(source.program, original)) {
         if (acquire !== null) {
             const resultValue = left.save === null ? frame.keep(first) : first;
             completeAt(frame, source, acquire);
-            return resultValue;
+            return finishValue(frame, source, node.installs.yes, resultValue, "");
         }
-        return first;
+        return finishValue(frame, source, node.installs.yes, first, "");
     }
     const outputType = frame.type;
     frame.type = frame.routine.expressionTypes[first];
@@ -124,21 +126,24 @@ export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>,
     const present = frame.routine.child();
     frame.routine.enter(empty);
     const stopped = source.program.types.kind(source.body.expression(fallback.expression).type).same(kindNever);
-    const right = stopped ? writeUse(frame, source, fallback) : writeInto(frame, source, fallback, result);
+    let right = stopped ? writeUse(frame, source, fallback) : writeInto(frame, source, fallback, result);
     if (stopped) {
         finishNever(frame, right);
+    } else {
+        right = finishValue(frame, source, node.installs.no, right, "");
     }
     frame.routine.leave();
     frame.routine.enter(present);
     if (acquire !== null) {
         completeAt(frame, source, acquire);
     }
-    const live =
+    const extracted =
         original.position === result.position
             ? held
             : tagged(source.program, result)
               ? deliverArms(frame, source, original, result, held)
               : armOf(frame, source, held, result);
+    const live = finishValue(frame, source, node.installs.yes, extracted, "");
     frame.routine.leave();
     const liveType = frame.routine.expressionTypes[live];
     const descriptors =
@@ -241,28 +246,31 @@ function coalescePlace(frame: mut<Frame>, source: Source, node: Coalesce<Use>, r
     const original = source.body.expression(left.expression).type;
     if (absence(source.program, original)) {
         discard(frame, first);
-        return writeUse(frame, source, fallback);
+        const right = writeUse(frame, source, fallback);
+        return finishValue(frame, source, node.installs.no, right, "ref ");
     }
     if (!tagged(source.program, original)) {
         if (acquire !== null) {
             const resultPlace = left.save === null ? frame.hold(first, "ref ") : first;
             completeAt(frame, source, acquire);
-            return resultPlace;
+            return finishValue(frame, source, node.installs.yes, resultPlace, "ref ");
         }
-        return first;
+        return finishValue(frame, source, node.installs.yes, first, "ref ");
     }
     const row: borrow<Expression> = frame.routine.expressions[first];
     const held = is<Reference>(row) ? first : frame.hold(first, "ref ");
     const condition = frame.add(new Syntax(["", ".Tag == 0U"], [held]));
     const outer = frame.type;
-    const payload = armOf(frame, source, held, result);
+    const extracted = armOf(frame, source, held, result);
     frame.type = outer;
     const block = frame.routine.child();
     frame.routine.enter(block);
-    const right = writeUse(frame, source, fallback);
+    let right = writeUse(frame, source, fallback);
     const stopped = source.program.types.kind(source.body.expression(fallback.expression).type).same(kindNever);
     if (stopped) {
         finishNever(frame, right);
+    } else {
+        right = finishValue(frame, source, node.installs.no, right, "ref ");
     }
     frame.routine.leave();
     const present = frame.routine.child();
@@ -270,6 +278,7 @@ function coalescePlace(frame: mut<Frame>, source: Source, node: Coalesce<Use>, r
     if (acquire !== null) {
         completeAt(frame, source, acquire);
     }
+    const payload = finishValue(frame, source, node.installs.yes, extracted, "ref ");
     frame.routine.leave();
     if (stopped) {
         frame.emit(new If(condition, block, null));
