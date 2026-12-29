@@ -1,0 +1,362 @@
+import { move } from "../../platform/core.js";
+import type { ImplicitlyCopyable, origins, owned, uint32 } from "../../platform/core.js";
+import type { List } from "../../platform/list.js";
+import type { NumericOperation } from "../../types/domains/operators.js";
+import type { PassingMode } from "../../types/rows/type-rows.js";
+import type { BindingRef, Point, ScopeRef, StatementRef } from "./structure.js";
+
+export class Sequence {
+    readonly scope: ScopeRef;
+    readonly children: List<StatementRef>;
+    readonly enter: Point;
+    readonly fallthrough: Point;
+
+    constructor(scope: ScopeRef, children: owned<List<StatementRef>>, enter: Point, fallthrough: Point) {
+        this.scope = scope;
+        this.children = move(children);
+        this.enter = enter;
+        this.fallthrough = fallthrough;
+    }
+}
+
+export class Evaluate<U> {
+    readonly value: origins<U, value>;
+
+    constructor(value: owned<U>) {
+        this.value = move(value);
+    }
+}
+
+export class Declare<U> {
+    readonly binding: BindingRef;
+    readonly initial: origins<U | null, initial>;
+    readonly complete: Point;
+
+    constructor(binding: BindingRef, initial: owned<U | null>, complete: Point) {
+        this.binding = binding;
+        this.initial = move(initial);
+        this.complete = complete;
+    }
+}
+
+export class Part<U> {
+    readonly field: uint32 | null;
+    readonly selector: origins<U | null, selector>;
+    readonly binding: BindingRef | null;
+    readonly rest: boolean;
+    readonly acquire: Point;
+
+    constructor(
+        field: uint32 | null,
+        selector: owned<U | null>,
+        binding: BindingRef | null,
+        rest: boolean,
+        acquire: Point,
+    ) {
+        this.field = field;
+        this.selector = move(selector);
+        this.binding = binding;
+        this.rest = rest;
+        this.acquire = acquire;
+    }
+}
+
+export class Destructure<U> {
+    readonly source: origins<U, source>;
+    readonly parts: List<Part<U>>;
+    readonly complete: Point;
+
+    constructor(source: owned<U>, parts: owned<List<Part<U>>>, complete: Point) {
+        this.source = move(source);
+        this.parts = move(parts);
+        this.complete = complete;
+    }
+}
+
+export class Store<U> {
+    readonly place: origins<U, place>;
+    readonly value: origins<U, value>;
+    readonly replace: Point;
+    readonly install: Point;
+
+    constructor(place: owned<U>, value: owned<U>, replace: Point, install: Point) {
+        this.place = move(place);
+        this.value = move(value);
+        this.replace = replace;
+        this.install = install;
+    }
+}
+
+export class Update<U> {
+    readonly place: origins<U, place>;
+    readonly old: Point;
+    readonly right: origins<U, right>;
+    readonly operation: NumericOperation;
+    readonly compute: Point;
+    readonly replace: Point;
+    readonly install: Point;
+
+    constructor(
+        place: owned<U>,
+        old: Point,
+        right: owned<U>,
+        operation: NumericOperation,
+        compute: Point,
+        replace: Point,
+        install: Point,
+    ) {
+        this.place = move(place);
+        this.old = old;
+        this.right = move(right);
+        this.operation = operation;
+        this.compute = compute;
+        this.replace = replace;
+        this.install = install;
+    }
+}
+
+export class Split<U> {
+    readonly source: origins<U, source>;
+    readonly at: origins<U, at>;
+    readonly left: BindingRef;
+    readonly right: BindingRef;
+    readonly mode: PassingMode;
+    readonly begin: Point;
+    readonly end: Point;
+
+    constructor(
+        source: owned<U>,
+        at: owned<U>,
+        left: BindingRef,
+        right: BindingRef,
+        mode: PassingMode,
+        begin: Point,
+        end: Point,
+    ) {
+        this.source = move(source);
+        this.at = move(at);
+        this.left = left;
+        this.right = right;
+        this.mode = mode;
+        this.begin = begin;
+        this.end = end;
+    }
+}
+
+export class Branch<U> {
+    readonly test: origins<U, test>;
+    readonly yes: StatementRef;
+    readonly no: StatementRef | null;
+
+    constructor(test: owned<U>, yes: StatementRef, no: StatementRef | null) {
+        this.test = move(test);
+        this.yes = yes;
+        this.no = no;
+    }
+}
+
+export class Arm<U> {
+    readonly keys: List<U>;
+    readonly guard: origins<U | null, guard>;
+    readonly body: StatementRef;
+
+    constructor(keys: owned<List<U>>, guard: owned<U | null>, body: StatementRef) {
+        this.keys = move(keys);
+        this.guard = move(guard);
+        this.body = body;
+    }
+}
+
+export class Choose<U> {
+    readonly subject: origins<U, subject>;
+    readonly arms: List<Arm<U>>;
+    readonly miss: StatementRef | null;
+
+    constructor(subject: owned<U>, arms: owned<List<Arm<U>>>, miss: StatementRef | null) {
+        this.subject = move(subject);
+        this.arms = move(arms);
+        this.miss = miss;
+    }
+}
+
+export class Loop<U> {
+    readonly initial: StatementRef | null;
+    readonly test: origins<U | null, test>;
+    readonly testAfterBody: boolean;
+    readonly body: StatementRef;
+    readonly step: StatementRef | null;
+    readonly onContinue: Point;
+    readonly onBreak: Point;
+
+    constructor(
+        initial: StatementRef | null,
+        test: owned<U | null>,
+        testAfterBody: boolean,
+        body: StatementRef,
+        step: StatementRef | null,
+        onContinue: Point,
+        onBreak: Point,
+    ) {
+        this.initial = initial;
+        this.test = move(test);
+        this.testAfterBody = testAfterBody;
+        this.body = body;
+        this.step = step;
+        this.onContinue = onContinue;
+        this.onBreak = onBreak;
+    }
+}
+
+export class Elements implements ImplicitlyCopyable {
+    readonly index: BindingRef | null;
+
+    constructor(index: BindingRef | null) {
+        this.index = index;
+    }
+}
+
+export class Scalars implements ImplicitlyCopyable {}
+
+export class Cursor<U> {
+    readonly advance: origins<U, advance>;
+
+    constructor(advance: owned<U>) {
+        this.advance = move(advance);
+    }
+}
+
+export class Producer implements ImplicitlyCopyable {}
+
+export type Protocol<U> = Elements | Scalars | Cursor<U> | Producer;
+
+export class Traversal<U, W> {
+    readonly source: origins<U, source>;
+    readonly protocol: origins<Protocol<U>, protocol>;
+    readonly request: Point;
+    readonly waiting: origins<W | null, waiting>;
+    readonly item: BindingRef;
+    readonly deliver: Point;
+    readonly body: StatementRef;
+    readonly onContinue: Point;
+    readonly onBreak: Point;
+    readonly exhausted: Point;
+    readonly close: origins<U | null, close>;
+
+    constructor(
+        source: owned<U>,
+        protocol: owned<Protocol<U>>,
+        request: Point,
+        waiting: owned<W | null>,
+        item: BindingRef,
+        deliver: Point,
+        body: StatementRef,
+        onContinue: Point,
+        onBreak: Point,
+        exhausted: Point,
+        close: owned<U | null>,
+    ) {
+        this.source = move(source);
+        this.protocol = move(protocol);
+        this.request = request;
+        this.waiting = move(waiting);
+        this.item = item;
+        this.deliver = deliver;
+        this.body = body;
+        this.onContinue = onContinue;
+        this.onBreak = onBreak;
+        this.exhausted = exhausted;
+        this.close = move(close);
+    }
+}
+
+export class Handler implements ImplicitlyCopyable {
+    readonly error: BindingRef | null;
+    readonly body: StatementRef;
+
+    constructor(error: BindingRef | null, body: StatementRef) {
+        this.error = error;
+        this.body = body;
+    }
+}
+
+export class Protected implements ImplicitlyCopyable {
+    readonly body: StatementRef;
+    readonly handler: Handler | null;
+    readonly finalizer: StatementRef | null;
+    readonly after: Point;
+
+    constructor(body: StatementRef, handler: Handler | null, finalizer: StatementRef | null, after: Point) {
+        this.body = body;
+        this.handler = handler;
+        this.finalizer = finalizer;
+        this.after = after;
+    }
+}
+
+export class ReturnValue<U> {
+    readonly value: origins<U | null, value>;
+
+    constructor(value: owned<U | null>) {
+        this.value = move(value);
+    }
+}
+
+export class ThrowValue<U> {
+    readonly error: origins<U, error>;
+
+    constructor(error: owned<U>) {
+        this.error = move(error);
+    }
+}
+
+export class BreakLoop implements ImplicitlyCopyable {
+    readonly loop: StatementRef;
+
+    constructor(loop: StatementRef) {
+        this.loop = loop;
+    }
+}
+
+export class ContinueLoop implements ImplicitlyCopyable {
+    readonly loop: StatementRef;
+
+    constructor(loop: StatementRef) {
+        this.loop = loop;
+    }
+}
+
+export class CloseBody implements ImplicitlyCopyable {}
+
+export class Offer<U, W> {
+    readonly value: origins<U, value>;
+    readonly delegated: boolean;
+    readonly transfer: Point;
+    readonly waiting: origins<W, waiting>;
+
+    constructor(value: owned<U>, delegated: boolean, transfer: Point, waiting: owned<W>) {
+        this.value = move(value);
+        this.delegated = delegated;
+        this.transfer = transfer;
+        this.waiting = move(waiting);
+    }
+}
+
+export type StatementKind<U, W> =
+    | Sequence
+    | Evaluate<U>
+    | Declare<U>
+    | Destructure<U>
+    | Store<U>
+    | Update<U>
+    | Split<U>
+    | Branch<U>
+    | Choose<U>
+    | Loop<U>
+    | Traversal<U, W>
+    | Protected
+    | ReturnValue<U>
+    | ThrowValue<U>
+    | BreakLoop
+    | ContinueLoop
+    | CloseBody
+    | Offer<U, W>;
