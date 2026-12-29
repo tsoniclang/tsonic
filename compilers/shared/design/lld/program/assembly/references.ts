@@ -26,8 +26,10 @@ export function matchesCallable(program: Program, type: TypeId, signature: CallS
  * callable and delivery against the owning program after structural coverage.
  * Match a fixed pattern position to the unsigned constant of its bound
  * and the remaining capacity of an appended range to its reserve operand.
- * Where a literal decides coalescence, require a boolean test equal to its
- * active arm's presence. For an immediate answer check the boolean type
+ * Require each literal decision to test its own coalescence for
+ * the presence of the active arm. Share one index of storage producers
+ * across those decisions in the verified body. Construct it only for
+ * bodies with literal decisions. For an immediate answer check the boolean type
  * and value. For a materialized input follow the decision to the enclosing
  * coalescence's test and the exact write of that literal in its own child.
  * The selected arms, after any recorded negation, must give the same answer.
