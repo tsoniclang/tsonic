@@ -1,3 +1,4 @@
+import { comparison } from "./choices.js";
 import { decision, knownDecision, protectedOperation } from "../expressions/result.js";
 import { runtimeDropBytes, runtimeGaps, runtimeLeaveOut, runtimeMakeBytes } from "../../runtime/catalog.js";
 import { intrinsicArray } from "../../tree/intrinsic.js";
@@ -58,7 +59,7 @@ import type { ConstantId } from "@core/storage/constant";
 import { constantValue } from "../values/constant.js";
 import { ArrayShape, ListShape, type Shape, SliceShape } from "../../layout/model/shape.js";
 import { cell } from "../../layout/loans/forms.js";
-import { Binding, Label } from "../../tree/binding.js";
+import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Assign, Choice, Element, type Expression, YieldValue } from "../../tree/expression.js";
 import { TruthLiteral } from "../../tree/literal.js";
@@ -66,7 +67,6 @@ import { operatorLess, operatorNot, operatorAdd } from "../../tree/operator.js";
 import {
     DoWhile,
     ArrayPattern,
-    Break,
     Case,
     Caught,
     Constant,
@@ -108,6 +108,7 @@ import { jump, usedLabel } from "./exits.js";
 import { replace } from "./stores.js";
 import {
     type Walk,
+    loopTest,
     nativeElements,
     nativeRequest,
     controlledRequest,
@@ -128,7 +129,6 @@ export function writeStatement(frame: mut<Frame>, source: Source, id: StatementR
     frame.link.from(source.program, row.site);
     if (frame.depth <= 384) {
         selected(frame, source, id);
-        fallthrough(frame, source, row.events);
     }
     frame.leaveLevel();
 }
@@ -139,6 +139,8 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     const active = frame.active;
     if (active === null || active.position !== id.position) {
         complete(frame, source, node.enter);
+    } else if (quiet(frame, source, node.enter)) {
+        nativeStep(frame, source, eventAt(source.body, node.enter), completed);
     }
     for (let i: uint32 = 0; i < rowCount(node.children); i += 1) {
         const child = rowAt(node.children, i);
@@ -310,6 +312,7 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
             const value = replacementValue(frame, source, node);
             replace(frame, source, node, destination, value);
         }
+        complete(frame, source, condition.decision);
         return;
     }
     const test = condition.presence ? present(frame.link.tree, saved.value) : saved.value;
@@ -320,6 +323,7 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
     const items = frame.leaveArm();
     const yes = frame.link.tree.block(items);
     frame.statement(new If(branch, yes, null));
+    complete(frame, source, condition.decision);
 }
 
 export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef, node: Update<Use>): void {
@@ -389,12 +393,16 @@ export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef,
             const chosen = block(frame, source, selected);
             frame.statement(new Group(null, chosen));
         }
-        return;
+    } else {
+        const yes = block(frame, source, node.yes);
+        const other = node.no;
+        const no = other === null ? null : block(frame, source, other);
+        frame.statement(new If(test.value, yes, no));
     }
-    const yes = block(frame, source, node.yes);
-    const other = node.no;
-    const no = other === null ? null : block(frame, source, other);
-    frame.statement(new If(test.value, yes, no));
+    const finish = node.test.decision;
+    if (finish !== null) {
+        complete(frame, source, finish);
+    }
 }
 
 function terminalMiss(node: Choose<Use>, position: uint32): boolean {
@@ -778,37 +786,6 @@ function selectedAddress(frame: mut<Frame>, source: Source, use: Use): Address {
     return selectPlace(frame, source, use, selected);
 }
 
-function loopTest(frame: mut<Frame>, source: Source, loop: Loop<Use>): ExpressionId | null {
-    const test: borrow<Use | null> = loop.test;
-    if (test === null) {
-        return null;
-    }
-    frame.enter();
-    const raw = writeUse(frame, source, test);
-    const value = decision(frame, source, test, raw, false);
-    const prefix = frame.leave();
-    const exit = loop.exhausted;
-    if (exit === null) {
-        throw new Error("Missing false exit for a loop test");
-    }
-    const leave = eventAt(source.body, exit);
-    if (prefix.count() === 0 && !explicitWork(frame, source, leave, left)) {
-        nativeStep(frame, source, leave, left);
-        return value.value;
-    }
-    for (let i: uint32 = 0; i < prefix.count(); i += 1) {
-        frame.include(prefix.at(i));
-    }
-    const done = unary(frame.link.tree, operatorNot, value.value);
-    frame.enter();
-    writeSignal(frame, source, leave, left, null);
-    frame.statement(new Break(null));
-    const items = frame.leave();
-    const body = frame.link.tree.block(items);
-    frame.statement(new If(done, body, null));
-    return null;
-}
-
 export function loopBody(frame: mut<Frame>, source: Source, id: StatementRef, body: StatementRef): void {
     frame.enter();
     writeStatement(frame, source, body);
@@ -835,58 +812,18 @@ function simple(node: Choose<Use>): boolean {
 }
 
 function guarded(frame: mut<Frame>, source: Source, node: Choose<Use>): void {
-    const done = frame.link.tree.labels.add(new Label());
-    frame.enter();
-    for (let i: uint32 = 0; i < rowCount(node.arms); i += 1) {
-        const arm = rowAt(node.arms, i);
-        if (rowCount(arm.keys) === 0) {
-            continue;
-        }
-        const matched = frame.link.tree.bindings.add(new Binding("matched"));
-        const no = frame.link.tree.addExpression(new TruthLiteral(false));
-        frame.statement(new Variable(matched, no));
-        const flag = reference(frame.link.tree, matched);
-        for (let j: uint32 = 0; j < rowCount(arm.keys); j += 1) {
-            frame.enter();
-            const use = rowAt(arm.keys, j);
-            const raw = writeUse(frame, source, use);
-            const key = decision(frame, source, use, raw, false);
-            const set = frame.link.tree.addExpression(new Assign(flag, key.value));
-            frame.effect(set);
-            const items = frame.leave();
-            const assign = frame.link.tree.block(items);
-            const test = unary(frame.link.tree, operatorNot, flag);
-            frame.statement(new If(test, assign, null));
-        }
-        frame.enter();
-        const guard: borrow<Use | null> = arm.guard;
-        const raw = guard === null ? null : writeUse(frame, source, guard);
-        const test = guard === null || raw === null ? null : decision(frame, source, guard, raw, false);
-        if (terminalMiss(node, i)) {
-            if (test !== null) {
-                frame.effect(test.value);
-            }
-        } else {
-            frame.enter();
-            writeStatement(frame, source, arm.body);
-            frame.statement(new Break(done));
-            const body = frame.leave();
-            const selected = frame.link.tree.block(body);
-            frame.statement(test === null ? new Group(null, selected) : new If(test.value, selected, null));
-        }
-        const branch = frame.leave();
-        if (branch.count() !== 0) {
-            const take = frame.link.tree.block(branch);
-            frame.statement(new If(flag, take, null));
-        }
-    }
     const miss = node.miss;
-    if (miss !== null) {
-        writeStatement(frame, source, miss);
+    let rest: Block | null = miss === null ? null : block(frame, source, miss);
+    for (let i = rowCount(node.arms); i > 0; i -= 1) {
+        const arm = rowAt(node.arms, i - 1);
+        if (rowCount(arm.keys) !== 0) {
+            const body = terminalMiss(node, i - 1) ? null : block(frame, source, arm.body);
+            rest = comparison(frame, source, arm, body, rest);
+        }
     }
-    const items = frame.leave();
-    const result = frame.link.tree.block(items);
-    frame.statement(new Group(done, result));
+    if (rest !== null) {
+        frame.statement(new Group(null, rest));
+    }
 }
 
 function restValue(frame: mut<Frame>, shape: Shape, value: ExpressionId, first: uint32): ExpressionId {

@@ -4,7 +4,7 @@ import { before, test } from "node:test";
 import { compileClient } from "@tsonic/host/build";
 
 const control = new URL("../test/program/control/", import.meta.resolve("@tsonic/host/build"));
-const { emissionCoverage } = await import(new URL("emission.mjs", control));
+const { emissionCoverage, sequentialCoverage } = await import(new URL("emission.mjs", control));
 
 let api;
 before(async () => {
@@ -29,3 +29,5 @@ test("Ticket has a selected predicate, wait, delivery and finalizer for both end
 });
 
 test("omitting the replacement on clear fails even after every signal has been read", () => emissionCoverage(api));
+
+test("a sequential completion is native but omitting an empty break or test fails", () => sequentialCoverage(api));

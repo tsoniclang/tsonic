@@ -99,6 +99,8 @@ export function delivery(frame: mut<Frame>, source: Source, event: Event, value:
     if (explicitWork(frame, source, event, completed)) {
         result = held(frame, result);
         writeSignal(frame, source, event, completed, null);
+    } else {
+        nativeStep(frame, source, event, completed);
     }
     return result;
 }
@@ -112,7 +114,11 @@ export function load(frame: mut<Frame>, value: Stored): ExpressionId {
 }
 
 export function completedValue(frame: mut<Frame>, source: Source, point: Point | null, value: Stored): Stored {
-    if (point === null || quiet(frame, source, point)) {
+    if (point === null) {
+        return value;
+    }
+    if (quiet(frame, source, point)) {
+        nativeStep(frame, source, eventAt(source.body, point), completed);
         return value;
     }
     const saved = held(frame, value);
@@ -173,24 +179,19 @@ export function decision(
     if (!yes && !no) {
         nativeStep(frame, source, event, onYes);
         nativeStep(frame, source, event, onNo);
-    }
-    if (!yes && !no && !explicitWork(frame, source, event, completed)) {
         return input;
     }
     const saved = held(frame, input);
-    writeSignal(frame, source, event, completed, null);
-    if (yes || no) {
-        const current = load(frame, saved);
-        const branch = presence ? present(frame.link.tree, current) : current;
-        frame.enter();
-        writeSignal(frame, source, event, onYes, null);
-        const first = frame.leave();
-        frame.enter();
-        writeSignal(frame, source, event, onNo, null);
-        const second = frame.leave();
-        const take = frame.link.tree.block(first);
-        const skip = no ? frame.link.tree.block(second) : null;
-        frame.statement(new If(branch, take, skip));
-    }
+    const current = load(frame, saved);
+    const branch = presence ? present(frame.link.tree, current) : current;
+    frame.enter();
+    writeSignal(frame, source, event, onYes, null);
+    const first = frame.leave();
+    frame.enter();
+    writeSignal(frame, source, event, onNo, null);
+    const second = frame.leave();
+    const take = frame.link.tree.block(first);
+    const skip = no ? frame.link.tree.block(second) : null;
+    frame.statement(new If(branch, take, skip));
     return saved;
 }

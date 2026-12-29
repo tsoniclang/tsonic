@@ -143,7 +143,7 @@ export function writeBody(link: mut<Link>, source: Source): Anonymous {
     const body: borrow<SelectedBody> = source.body;
     link.from(source.program, body.definition.site);
     const homes = new Homes(link, source);
-    let frame = new Frame(link, move(homes), nativeLimits(source), body.emission());
+    let frame = new Frame(link, move(homes), nativeLimits(source), body.emission(source.cleanup));
     const creation = frame.link.creation();
     const pending: Id<Binding> | null = creation === null ? null : creation.pending;
     if (pending !== null) {

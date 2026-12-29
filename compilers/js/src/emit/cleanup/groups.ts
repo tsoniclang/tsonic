@@ -1,11 +1,5 @@
-import {
-    type Signal,
-    type Disposition,
-    nativeSignal,
-    impossibleSignal,
-    signalCompleted,
-} from "@program/targets/control/bodies";
-import { type List, rowAt, rowCount } from "@platform/list";
+import { type Signal, type Disposition, nativeSignal, impossibleSignal } from "@program/targets/control/bodies";
+import { rowAt, rowCount } from "@platform/list";
 import { Path, Impossible, type Event, type Outcome } from "@program/targets/control/events";
 import { checkDelivery } from "../../selection/async.js";
 import { operatorEqual, operatorOr } from "../../tree/operator.js";
@@ -54,17 +48,6 @@ export function nativeStep(frame: mut<Frame>, source: Source, event: Event, kind
     const groups = source.cleanup.nativeGroups(event);
     for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
         account(frame, event, rowAt(groups, i), kind, nativeSignal);
-    }
-}
-
-// Only a local fallthrough, including a native finally, belongs to the node syntax.
-// Failure, branch choice, transfer, closing and replacement have their own writers.
-export function fallthrough(frame: mut<Frame>, source: Source, events: List<Event>): void {
-    for (let i: uint32 = 0; i < rowCount(events); i += 1) {
-        const event = rowAt(events, i);
-        if (!explicitWork(frame, source, event, signalCompleted)) {
-            nativeStep(frame, source, event, signalCompleted);
-        }
     }
 }
 

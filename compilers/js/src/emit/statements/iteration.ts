@@ -4,22 +4,24 @@ import { nativeStep, explicitWork } from "../cleanup/groups.js";
 import {
     signalExhausted as exhausted,
     signalClosed as closed,
+    signalYes,
+    signalNo,
     signalLeft,
     signalCompleted,
     signalFailed,
 } from "@program/targets/control/bodies";
 
-import { writeSignal, complete } from "../cleanup/entries.js";
+import { quiet, writeSignal, complete } from "../cleanup/entries.js";
 import { IdList } from "@base/identity/list";
-import { Cursor, Elements, Producer, type Protocol, type Traversal } from "@core/bodies/statements";
-import { type borrow, is, type mut } from "@platform/core";
+import { type Loop, Cursor, Elements, Producer, type Protocol, type Traversal } from "@core/bodies/statements";
+import { type uint32, Error, type borrow, is, type mut } from "@platform/core";
 import { CopyValue, type ItemDelivery, type Suspension, type Use } from "@program/targets/control/events";
 import { type Expression } from "../../tree/expression.js";
-import { operatorEqual, operatorAwait } from "../../tree/operator.js";
+import { operatorNot, operatorEqual, operatorAwait } from "../../tree/operator.js";
 import { Break, If } from "../../tree/statement.js";
 import { copied, same } from "../values/copy.js";
 import { suspend, resume } from "../suspension/resume.js";
-import { protectedOperation } from "../expressions/result.js";
+import { decision, protectedOperation } from "../expressions/result.js";
 import { writeUse } from "../expressions/expression.js";
 import { eventAt } from "../frame/events.js";
 import { binary, nothing, unary, type ExpressionId, invokeMember, member } from "../frame/expression.js";
@@ -117,12 +119,20 @@ export function advanceCursor(frame: mut<Frame>, source: Source, loop: Walk, cur
     nativeRequest(frame, source, loop);
     const empty = nothing(frame.link.tree);
     const done = binary(frame.link.tree, operatorEqual, item, empty);
+    const branch = cursor.advance.decision;
     frame.enter();
+    if (branch !== null) {
+        writeSignal(frame, source, eventAt(source.body, branch), signalYes, null);
+    }
     exhaust(frame, source, loop);
     frame.statement(new Break(null));
     const items = frame.leave();
     const end = frame.link.tree.block(items);
     frame.statement(new If(done, end, null));
+    if (branch !== null) {
+        writeSignal(frame, source, eventAt(source.body, branch), signalNo, null);
+        complete(frame, source, branch);
+    }
     deliver(frame, source, loop, saved);
 }
 
@@ -160,4 +170,43 @@ export function advance(frame: mut<Frame>, source: Source, loop: Walk, sequence:
     complete(frame, source, loop.request);
     const item = member(frame.link.tree, result, "value");
     deliver(frame, source, loop, new Stored(item, null));
+}
+
+export function loopTest(frame: mut<Frame>, source: Source, loop: Loop<Use>): ExpressionId | null {
+    const test: borrow<Use | null> = loop.test;
+    if (test === null) {
+        return null;
+    }
+    frame.enter();
+    const raw = writeUse(frame, source, test);
+    const value = decision(frame, source, test, raw, false);
+    const prefix = frame.leave();
+    const exit = loop.exhausted;
+    if (exit === null) {
+        throw new Error("Missing false exit for a loop test");
+    }
+    const leave = eventAt(source.body, exit);
+    const finish = test.decision;
+    const simpleJoin = finish === null || quiet(frame, source, finish);
+    if (prefix.count() === 0 && simpleJoin && !explicitWork(frame, source, leave, signalLeft)) {
+        nativeStep(frame, source, leave, signalLeft);
+        if (finish !== null) {
+            nativeStep(frame, source, eventAt(source.body, finish), signalCompleted);
+        }
+        return value.value;
+    }
+    for (let i: uint32 = 0; i < prefix.count(); i += 1) {
+        frame.include(prefix.at(i));
+    }
+    const done = unary(frame.link.tree, operatorNot, value.value);
+    frame.enter();
+    writeSignal(frame, source, leave, signalLeft, null);
+    frame.statement(new Break(null));
+    const items = frame.leave();
+    const body = frame.link.tree.block(items);
+    frame.statement(new If(done, body, null));
+    if (finish !== null) {
+        complete(frame, source, finish);
+    }
+    return null;
 }

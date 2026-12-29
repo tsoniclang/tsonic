@@ -1,5 +1,5 @@
 import type { Selection } from "@program/targets/control/select";
-import { fallthrough, nativeStep } from "../cleanup/groups.js";
+import { nativeStep } from "../cleanup/groups.js";
 import {
     completedValue,
     decision,
@@ -123,9 +123,19 @@ export function writeExpression(frame: mut<Frame>, source: Source, use: Use, pas
     const raw = selected(frame, source, use, passLocation);
     const row = source.body.expression(id);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
-    const acquire = is<Read>(kind) ? kind.acquire : is<Projection<Use>>(kind) ? kind.acquire : null;
-    const result = completedValue(frame, source, acquire, raw);
-    fallthrough(frame, source, row.events);
+    let finish: Point | null = null;
+    if (is<Read>(kind)) {
+        finish = kind.acquire;
+    } else if (is<Projection<Use>>(kind)) {
+        finish = kind.acquire;
+    } else if (is<Conditional<Use>>(kind)) {
+        finish = kind.test.decision;
+    } else if (is<ShortCircuit<Use>>(kind)) {
+        finish = kind.left.decision;
+    } else if (is<Coalesce<Use>>(kind)) {
+        finish = kind.left.decision;
+    }
+    const result = completedValue(frame, source, finish, raw);
     frame.link.tree.from(mark);
     return result;
 }
@@ -188,6 +198,7 @@ function observedUse(frame: mut<Frame>, source: Source, use: Use, value: Stored,
         saved = delivery(frame, source, eventAt(source.body, kind.invoke), saved);
     }
     if (quiet(frame, source, use.observe)) {
+        nativeStep(frame, source, eventAt(source.body, use.observe), completed);
         return saved;
     }
     const ready = is<SelectOnly>(use.access) ? saved : held(frame, saved);
@@ -372,7 +383,6 @@ export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef
         if (rowCount(parents) === 0) {
             return left;
         }
-        fallthrough(frame, source, row.events);
         current = popRow(parents);
         const parent: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(current).kind;
         if (!is<Scalar<Use>>(parent)) {
@@ -419,16 +429,17 @@ export function writeConditional(
     const known = knownDecision(frame, source, node.test.decision);
     if (known !== null) {
         frame.effect(test.value);
-        if (known) {
-            return operand(frame, source, node.yes, passLocation);
-        }
-        return operand(frame, source, node.no, passLocation);
+        const arm: borrow<Use> = known ? node.yes : node.no;
+        const value = operand(frame, source, arm, passLocation);
+        return completedValue(frame, source, known ? node.installs.yes : node.installs.no, value);
     }
     frame.enterArm();
-    const yes = operand(frame, source, node.yes, passLocation);
+    const aValue = operand(frame, source, node.yes, passLocation);
+    const yes = completedValue(frame, source, node.installs.yes, aValue);
     let first = frame.leaveArm();
     frame.enterArm();
-    const no = operand(frame, source, node.no, passLocation);
+    const bValue = operand(frame, source, node.no, passLocation);
+    const no = completedValue(frame, source, node.installs.no, bValue);
     let second = frame.leaveArm();
     if (first.count() === 0 && second.count() === 0 && yes.key === null && no.key === null) {
         return new Stored(frame.link.tree.addExpression(new Choice(test.value, yes.value, no.value)), null);
@@ -826,27 +837,27 @@ function shortcut(
     const given = operand(frame, source, left, passLocation);
     const initial = decision(frame, source, left, given, decisive === null);
     const acquire = is<Coalesce<Use>>(node) ? node.acquire : null;
-    const work = acquire !== null && !quiet(frame, source, acquire);
+    const installs = is<ShortCircuit<Use>>(node) ? node.installs : node.installs;
+    const takeLeft = decisive === null ? true : decisive;
+    const keep = takeLeft ? installs.yes : installs.no;
+    const replace = takeLeft ? installs.no : installs.yes;
     const known = knownDecision(frame, source, left.decision);
-    if (
-        !source.body.expression(right.expression).reachable ||
-        (known !== null && known === (decisive === null ? true : decisive))
-    ) {
-        if (acquire === null || !work) {
-            return initial;
-        }
-        const saved = held(frame, initial);
-        complete(frame, source, acquire);
-        return saved;
+    if (!source.body.expression(right.expression).reachable || (known !== null && known === takeLeft)) {
+        const acquired = completedValue(frame, source, acquire, initial);
+        return completedValue(frame, source, keep, acquired);
     }
     if (known !== null) {
         frame.effect(initial.value);
-        return operand(frame, source, right, passLocation);
+        const fallback = operand(frame, source, right, passLocation);
+        return completedValue(frame, source, replace, fallback);
     }
     frame.enterArm();
-    const alternative = operand(frame, source, right, passLocation);
+    const value = operand(frame, source, right, passLocation);
+    const alternative = completedValue(frame, source, replace, value);
     let items = frame.leaveArm();
-    if (!work && items.count() === 0 && initial.key === null && alternative.key === null) {
+    const acquireWork = acquire !== null && !quiet(frame, source, acquire);
+    const installWork = keep !== null && !quiet(frame, source, keep);
+    if (!acquireWork && !installWork && items.count() === 0 && initial.key === null && alternative.key === null) {
         const op = decisive === null ? operatorCoalesce : decisive ? operatorOr : operatorAnd;
         return new Stored(binary(frame.link.tree, op, initial.value, alternative.value), null);
     }
@@ -860,10 +871,13 @@ function shortcut(
     const body = frame.link.tree.block(items);
     const current = load(frame, result);
     const test = decisive === null ? present(frame.link.tree, current) : current;
-    const enter = decisive !== null && !decisive ? test : unary(frame.link.tree, operatorNot, test);
+    const enter = takeLeft ? unary(frame.link.tree, operatorNot, test) : test;
     frame.enter();
-    if (acquire !== null && work) {
+    if (acquire !== null && acquireWork) {
         complete(frame, source, acquire);
+    }
+    if (keep !== null && installWork) {
+        complete(frame, source, keep);
     }
     const presentWork = frame.leave();
     const other = presentWork.count() === 0 ? null : frame.link.tree.block(presentWork);

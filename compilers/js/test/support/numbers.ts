@@ -65,7 +65,7 @@ export function numericFrame(request: JavaScriptRequest, link: mut<Link>): origi
     const layout = new Layout(request.program, request.selection, false, false);
     const source = routineSource(request.program, layout, request.bodies.at(0));
     const homes = new Homes(link, source);
-    return new Frame(link, move(homes), nativeLimits(source), source.body.emission());
+    return new Frame(link, move(homes), nativeLimits(source), source.body.emission(source.cleanup));
 }
 
 function domain(name: string): NumericDomain {
