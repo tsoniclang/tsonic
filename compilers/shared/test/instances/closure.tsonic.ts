@@ -208,7 +208,7 @@ export function foldedBoundary(): boolean {
     kept.open(boundary, 1);
     kept.choose(new Id<OperationRow>(1), 0, false);
     const uses = new Uses(body, kept);
-    const result = tidy(body, kept, uses, stamps);
+    const result = tidy(body, kept, uses, stamps, null);
     const tree = result.structure();
     const owner = tree.link(boundary).point.node;
     return (
@@ -228,7 +228,7 @@ export function fold(yes: boolean, effect: boolean): boolean {
     }
     kept.choose(new Id<OperationRow>(effect ? 1 : 0), 0, yes);
     const uses = new Uses(body, kept);
-    const result = tidy(body, kept, uses, stamps);
+    const result = tidy(body, kept, uses, stamps, null);
     const tree = result.structure();
     const root: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, 0).kind;
     const count: uint32 = effect ? 2 : 1;
@@ -346,7 +346,7 @@ export function declared(mode: uint32): boolean {
     const body = move(builder).finish(ops, null);
     const kept = allOf(body);
     const uses = new Uses(body, kept);
-    const result = tidy(body, kept, uses, stamps);
+    const result = tidy(body, kept, uses, stamps, null);
     const tree = result.structure();
     const sequence: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, 0).kind;
     if (!is<Sequence>(sequence)) {
@@ -427,7 +427,7 @@ export function compact(split: boolean): boolean {
         kept.convert(new Id<OperationRow>(2));
     }
     const uses = new Uses(body, kept);
-    const result = tidy(body, kept, uses, stamps);
+    const result = tidy(body, kept, uses, stamps, null);
     const tree = result.structure();
     const take: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, 1).kind;
     const first = tree.link(new Id<OperationRow>(0));
@@ -572,7 +572,7 @@ export function generated(): boolean {
     const applied = substitute(fields, code, map, selected, stamps);
     const kept = allOf(applied);
     const uses = new Uses(applied, kept);
-    const closed = tidy(applied, kept, uses, stamps);
+    const closed = tidy(applied, kept, uses, stamps, null);
     const id = new Id<OperationRow>(failed);
     return (
         !reached &&
@@ -618,7 +618,7 @@ export function forms(): boolean {
     const applied = substitute(fields, code, map, ways, stamps);
     const kept = allOf(applied);
     const uses = new Uses(applied, kept);
-    const closed = tidy(applied, kept, uses, stamps);
+    const closed = tidy(applied, kept, uses, stamps, null);
     const tree = closed.structure();
     const first: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = rowAt(
         tree.expressions,

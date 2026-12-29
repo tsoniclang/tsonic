@@ -1,6 +1,5 @@
 import type { StorageUses } from "../selection/storage.js";
 import { Id } from "../../../base/identity/id.js";
-import { Outline } from "../../rows/outline.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import {
     Call as Invoke,
@@ -167,16 +166,20 @@ function insertion(target: Target): boolean {
     return is<MachineTarget>(target) && is<ListAction>(target.operation) && listInsert.same(target.operation.action);
 }
 
+function directOperand(homes: Homes, slot: SlotId, use: Use): boolean {
+    return (
+        homes.state(slot).direct() &&
+        homes.consumers.at(slot.position) === 1 &&
+        !homes.required(slot.position) &&
+        use.until.count === 0 &&
+        use.support.count === 0
+    );
+}
+
 // A computation can read its operands before the handoff phase.
 // Those reads have no take there. Index them by the producing child,
 // using the actual read as the end of the observation interval.
-function readObservations(
-    code: Verified,
-    points: PointUses,
-    makers: Fillers,
-    outline: Outline,
-    homes: Homes,
-): Uint32Vector {
+function readObservations(code: Verified, points: PointUses, makers: Fillers, homes: Homes): Uint32Vector {
     const tree = code.body.structure();
     let saves = zeros(rowCount(tree.expressions));
     if (!points.valid) {
@@ -199,11 +202,12 @@ function readObservations(
         }
         const at = tree.link(maker).point;
         const node = at.node;
+        const direct = directOperand(homes, slot, use);
         if (
             is<ExpressionRef>(node) &&
             at.phase <= points.observed(node).phase &&
             sameNode(points.parent(node), tree.link(site).point.node) &&
-            requiresSave(code, outline, maker, site, homes.state(slot).suspended)
+            (homes.state(slot).suspended || requiresSave(code, homes.outline, maker, site, direct ? points : null))
         ) {
             saves.replace(node.position, slot.position + 1);
         }
@@ -226,7 +230,6 @@ export class Observations {
     private readonly subjects: Uint32Vector;
     private readonly modes: List<Access>;
     private readonly makers: origins<Fillers, program>;
-    private readonly outline: Outline;
 
     constructor(program: Program, selected: Facts, selectedNumber: uint32, domain: Domain, owner: BodyStamp) {
         const host = selected.kernels.hostInstance(selectedNumber);
@@ -265,8 +268,7 @@ export class Observations {
         this.subjects = directSubjects(code, points, this.homes.consumers);
         this.points = move(points);
         this.makers = move(makers);
-        this.outline = new Outline(code.body);
-        this.readSaves = readObservations(code, this.points, this.makers, this.outline, this.homes);
+        this.readSaves = readObservations(code, this.points, this.makers, this.homes);
     }
 
     point(at: Point): Point {
@@ -538,13 +540,13 @@ export class Observations {
         if (!is<Id<OperationRow>>(site) || use.until.count !== 0) {
             return false;
         }
-        let block = this.outline.spot(site).block;
+        let block = this.homes.outline.spot(site).block;
         while (block !== 0) {
-            const parent = new Id<OperationRow>(this.outline.owner(block) - 1);
+            const parent = new Id<OperationRow>(this.homes.outline.owner(block) - 1);
             if (is<Loop>(this.code.body.row(parent).operation)) {
                 return false;
             }
-            block = this.outline.spot(parent).block;
+            block = this.homes.outline.spot(parent).block;
         }
         const support = this.points.supporting(key);
         for (let i: uint32 = 0; i < support.count(); i += 1) {
@@ -748,18 +750,20 @@ export class Observations {
         if (use.access.read() && is<Call>(this.code.body.row(site).operation)) {
             const source = borrowedCopy(this.code, this.makers, this.homes.consumers, maker);
             if (source !== null) {
-                if (use.until.count === 0 && stableRead(this.code, this.outline, source, site)) {
+                if (use.until.count === 0 && stableRead(this.code, this.homes.outline, source, site)) {
                     return null;
                 }
                 return home ?? this.binding(slot);
             }
         }
-        return (
-            home ??
-            (requiresSave(this.code, this.outline, maker, site, this.homes.state(slot).suspended)
-                ? this.binding(slot)
-                : null)
-        );
+        if (home !== null) {
+            return home;
+        }
+        const direct = isTemporary(this.code.body.slot(slot)) && directOperand(this.homes, slot, use);
+        return this.homes.state(slot).suspended ||
+            requiresSave(this.code, this.homes.outline, maker, site, direct ? this.points : null)
+            ? this.binding(slot)
+            : null;
     }
 
     updateSave(old: Point, compute: Point, saved: BindingRef | null): BindingRef | null {
@@ -772,7 +776,7 @@ export class Observations {
         }
         const from = this.points.operation(old, 0);
         const to = this.points.operation(compute, 0);
-        return requiresSave(this.code, this.outline, from, to, this.homes.state(slot).suspended)
+        return this.homes.state(slot).suspended || requiresSave(this.code, this.homes.outline, from, to, null)
             ? this.binding(slot)
             : null;
     }

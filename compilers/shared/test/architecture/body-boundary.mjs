@@ -7,6 +7,7 @@ import { loadReaders, moduleName, namesOf, owners, sharedPath, specifierOf } fro
 const hidden = new Set([
     "core/bodies/body",
     "core/bodies/builder",
+    "core/bodies/consumers",
     "core/bodies/edge",
     "core/bodies/element-uses",
     "core/bodies/fillers",

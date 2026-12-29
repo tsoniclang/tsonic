@@ -154,7 +154,7 @@ export function verifyAgain(assembly: mut<Assembly>): uint32 {
     for (let number: uint32 = 0; number < bodies.count; number += 1) {
         const body: borrow<Body> = bodies.code(program, number).body;
         const all = allOf(body);
-        checked(tidy(body, all, new Uses(body, all), assembly.stamps), program.rows, program.types);
+        checked(tidy(body, all, new Uses(body, all), assembly.stamps, null), program.rows, program.types);
     }
     return bodies.count;
 }

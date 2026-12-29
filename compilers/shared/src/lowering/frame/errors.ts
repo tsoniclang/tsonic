@@ -1,3 +1,4 @@
+import { Call } from "../../core/operations/call.js";
 import { invocation, type Invoked } from "./invocation.js";
 import { errorError, ErrorAction, MachineTarget, errorNativeError } from "../../core/operations/machine.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
@@ -10,10 +11,10 @@ export function createError(frame: mut<Frame>, row: TypedExpression, source: Tak
     const target = new MachineTarget(new ErrorAction(native ? errorNativeError : errorError), row.type);
     const origin = new Origin(row.node, roleWritten);
     if (source === null) {
-        return invocation(frame, origin, target, null, null, null);
+        return invocation(frame, origin, target, null);
     }
     const input = frame.builder.rows.taken.add(source);
     const run = frame.builder.rows.pool.single(input);
     const result = frame.temporary(row.type);
-    return invocation(frame, origin, target, result, run, null);
+    return invocation(frame, origin, new Call(result, target, run), null);
 }
