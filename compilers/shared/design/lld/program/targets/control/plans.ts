@@ -6,6 +6,8 @@ import type { Departures } from "./departures.js";
 import type { CleanupPlan } from "./projection.js";
 
 /** [lld]
+ * Emit a plain initialization's guard writes once, on completion. Verify
+ * its installation against the write. Reserve no separate replacement key.
  * Reserve an entry per departure and crossed scope. Cut each route at
  * ScopeExit.first and after. Chain the last successful entry through
  * any invisible continuation to retain all checked scope crossings.
@@ -18,6 +20,13 @@ import type { CleanupPlan } from "./projection.js";
  * lexical exit and the destination owner's exit. The entry owns a single
  * installation. Both the successful and failed old end lead to it before
  * any handler can observe the destination.
+ * A plain initialization cannot displace an owner. Apply the changes
+ * of its verified installation on the normal completion of the named
+ * install, before any subsequent change group or temporary end. Use
+ * Path with an entry even when no scopes are crossed if changes survive.
+ * Keep groups separate when a later sample can observe an earlier
+ * write. Preserve each group's pre-write samples. Never publish a second
+ * installation or leave the activation on an unvisited replacement.
  *
  * Bind InstallValue.source to the selected saved value or constant.
  * Use null only for a result computed within this same operation and
@@ -28,6 +37,7 @@ import type { CleanupPlan } from "./projection.js";
  *
  * Resolve each lexical scope to its unique Sequence.enter in the selected
  * body. Use the checked scope identity, including for an empty sequence.
+ * An empty specialized arm borrowing the root scope does not own it.
  * Reject conflicting owners. Only a scope without a Sequence has null
  * Region.enter. Keep this separate from acquisition of individual ends.
  *
@@ -36,14 +46,15 @@ import type { CleanupPlan } from "./projection.js";
  * context installs that store on success and on any failed end. A move of
  * the owner or a part, or uncertain occupancy, breaks the proof.
  *
- * Bind each checked start's guard writes once to its unique first entry,
+ * Use the same guard groups as transfer comparison. Bind each checked
+ * start's guard writes once to its unique first entry,
  * including starts without scope crossings, replacements and failed ends.
  * Share equivalent tails without moving the writes into a common suffix.
  * A continued start reaches its own first entry only after preceding
  * work, including the end of a traversal cursor before its source and the
  * resumption of an outer transfer after finalizer cleanup.
  * Sample entry guards before changes. Test each unless against its group's
- * pre-change state. Keep changes specific to an action in Action.before
+ * pre-change state. Keep changes specific to a retained action in Action.before
  * or OrderedEnd.before. Clear the consumed duty before calling an end.
  * Skipping an end skips its own changes. End live parts in the checked order, a
  * shortened interval descending after publishing the new length, and an

@@ -320,8 +320,16 @@ export class CatchAt implements ImplicitlyCopyable {
 export class FinalizeAt implements ImplicitlyCopyable {
     /** [lld] Finalizer statement to execute. */
     readonly body: StatementRef;
+    /** [lld]
+     * Destination context at this body's Sequence.enter. Save this
+     * index on arrival, after successful or failed cleanup. Read that
+     * row with Event.at to obtain the active waiting and closing chains
+     * for the finalizer. Neither the departing context nor the address
+     * of the finalizer identifies the transfer it must resume.
+     */
+    readonly context: uint32;
 
-    constructor(body: StatementRef) {
+    constructor(body: StatementRef, context: uint32) {
         design();
     }
 }
@@ -427,7 +435,7 @@ export class Departure {
      * projection knows which guard writes survive the native storage choice.
      */
     readonly entry: EntryKey;
-    /** [lld] Waiting and closing state at transfer. */
+    /** [lld] State at departure. A FinalizeAt names its own destination state. */
     readonly context: Context;
     /** [lld] Transfer retained through intervening work. */
     readonly pending: Pending;
@@ -542,7 +550,12 @@ export class Outcomes {
     readonly exhausted: Outcome | null;
     /** [lld] Close from this precise suspended or unopened state. */
     readonly closed: Outcome | null;
-    /** [lld] At a store or update's replace point, enter this work before completing the store. */
+    /** [lld]
+     * At a Store or Update replace point, enter this work before
+     * completing the store. A plain initialization has no replacement.
+     * Its successful completion carries the initialization's changes
+     * before subsequent work, including the cleanup of temporaries.
+     */
     readonly replacement: EntryKey | null;
     /** [lld]
      * The constructor receiver becomes definitely whole at this point in
@@ -685,7 +698,7 @@ export class Event {
      * several rows require exactly one match of both ordered chains.
      * Compare each protecting point, pending reason including any loop,
      * payload and passing mode, resume destinations including catch
-     * bindings, and saved closing points. Compare stamped references by
+     * bindings and finalizer entry indices, and saved closing points. Compare stamped references by
      * owner, kind and position, points also by phase. Reject a missing
      * or ambiguous match. Only an explicit index can distinguish entries
      * with equal visible contexts. Writers never reconstruct equality.
@@ -697,7 +710,8 @@ export class Event {
     /** [lld]
      * Read the checked answer at this event's index in constant time.
      * Use a supplied index directly, including Resumption.context at its
-     * suspension event. Otherwise use this event's index(active). Reject
+     * suspension event and FinalizeAt.context at the named sequence's
+     * enter event. Otherwise use this event's index(active). Reject
      * an out-of-range index, including nonzero for a single answer.
      */
     at(index: uint32): borrow<Outcomes, this> {
