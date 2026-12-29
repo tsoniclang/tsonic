@@ -1,6 +1,6 @@
 # High-level design
 
-[Part 0](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/program/checked-program.md) defines program meaning. [Part 24](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/24-native-targets.md) defines the writer's queries. Parts 1–9 below are local.
+[Part 0](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/program/checked-program.md) defines program meaning. [Part 24](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/24-native-targets.md) defines the writer's queries. Parts 1–9 below are local.
 
 ## 1. Task
 
@@ -8,7 +8,7 @@ Rust output uses the shared program and selection. Parts 1–9 specify the propo
 
 Cargo builds the generated Rust modules. The writer uses closed types, verified bodies and the program interface directly. No source tree, checker pass or later grant of access is needed.
 
-Rust checks ordinary moves, patterns, references and `Result`. [Lowering the checked program](lowering.md) selects ordinary Rust forms. Forbid unsafe code in generated and runtime trees. Only an individually approved native boundary may live outside them. A foreign binding or platform feature we cannot support gets a diagnostic at its use.
+Rust checks ordinary moves, patterns, references and `Result`. [Part 1](lld/01-output.md#selection-rules) selects ordinary Rust forms. Forbid unsafe code in generated and runtime trees. Only an individually approved native boundary may live outside them. A foreign binding or platform feature we cannot support gets a diagnostic at its use.
 
 The following native forms keep these checks in the generated crate.
 
@@ -47,6 +47,7 @@ The command, library API and manifest share that single native index.
 | --- | --- | --- | --- |
 | native files, spellings and ABI for selected demand | `src/selection` | Rust index | [1](lld/01-output.md) |
 | how each type and each loan is represented | `src/layout` | types of Rust | [2](lld/02-values.md), [3](lld/03-loans-and-releases.md) |
+| checked machine calls and executor arguments | `src/machine` | typed instructions | [10](lld/10-machine.md) |
 | operations to statements, in a form that keeps the rules for loans | `src/emit` | a tree for each module | [3](lld/03-loans-and-releases.md), [4](lld/04-functions.md), [5](lld/05-tasks-and-threads.md) |
 | Rust as data | `src/tree` | | [1](lld/01-output.md#4-tree) |
 | text | `src/printer` | the text of each module | [1](lld/01-output.md#5-printer) |
@@ -98,12 +99,9 @@ Emit the supplied control routes, including failed ends. Local labels may share 
 | Failure | bare boxed native error | Preserve the originating site and exact text. The route carries closing separately. |
 | Text | String alone | Borrowed or owned UTF-8, with shared storage only for retained data. Extend at an authorized Replace. |
 | `Function` | `Box<dyn FnMut>` | A read borrows the handle while access to captures follows their own rights. Rust Drop cannot report an end failure. |
-| Block | inline recursive payload | Box breaks a size cycle. Retain the selected projection with its owner. |
-| Map, Set | HashMap alone | Advance needs stable insertion order across holes. |
-| Shared, Weak | Rc, Arc | Use std owners by shared crossing and an explicit consuming end. The last strong end can fail. |
-| `Mutex` | `std::sync::Mutex` | A second lock by its owner is an error of the language. The lock inside is that of `std` (R15). |
+| Recursive owner | inline recursive payload | Box breaks a size cycle. Retain the selected projection with its owner. |
+| `lang:storage`, `lang:cell`, `lang:atomic` | layout inferred from library names | Use the closed carrier and exact element from [part 10](lld/10-machine.md). |
 | thread loop and tasks | tokio task | Run finalizers and report failure directly to the closer. |
-| engine for patterns | the crate `regex` | It has no backreferences and no looking ahead or behind. |
 
 **When a form of our own can go.** At each new version of Rust look at: `gen` blocks, trait methods and asynchronous destruction. A switch needs the same results in the tests and the row of the measurement again.
 
@@ -118,7 +116,7 @@ These differences are not reported by Rust. Each has one owner here and tests of
 | Partial assignment depends on prior occupancy. | Use field bindings or an explicit conditional end before installation. | `emit/operations/transfer` |
 | Payload layout and niches are private to Rust. | Match the actual arm before projection. Never assume a tag offset. | `emit/values/arm` |
 | **`as` from a float to an integer saturates** (R11). | our check stands before it | `emit/values/number` |
-| Native integer overflow depends on Rust build flags. | Implement each arithmetic policy independently of those flags. | `emit/values/number` |
+| Rust build settings can trap on integer overflow. | Use width-specific wrapping instructions and the specified checks for division and shifts. | `emit/values/number` |
 | A native subscript can panic. | Preserve Bound and its failure destination. Use safe indexing after the specified check or proof. | `emit/values/place` |
 | Recursive future size | Pin in place under frame containment, otherwise use a stable handle. | `emit/control/suspend` |
 | Destruction cannot deliver a close error. | Drive the active close route on the pinned state before destruction. | `emit/control/suspend`, `runtime` |
@@ -183,7 +181,7 @@ and a synchronous infallible signature of C-compatible scalars. Reserve `main` a
 
 ### Fast native Rust forms
 
-The [selection rules](lowering.md#selection-rules) apply in generated code. A native package can also use safe Rust internally behind the declared contract. “Missing” means there is no equivalent selection or operation in ordinary Tsonic. A possible implementation inside a provider does not fill that gap.
+The [selection rules](lld/01-output.md#selection-rules) apply in generated code. A native package can also use safe Rust internally behind the declared contract. “Missing” means there is no equivalent selection or operation in ordinary Tsonic. A possible implementation inside a provider does not fill that gap.
 
 | Rust idiom | Access | Example |
 |---|---|---|
@@ -192,12 +190,10 @@ The [selection rules](lowering.md#selection-rules) apply in generated code. A na
 | Slice | Compiler for an interval with the matching right | `&mut xs[i..j]` |
 | Iterator | Compiler for a traversal with matching exits and ends | `for item in xs.iter()` |
 | Exact chunks | Compiler for fixed lane blocks, missing as a general source iterator | `xs.chunks_exact(4)` with the remainder processed separately |
-| Entry | Compiler for a single granted lookup and update, missing as a general user-held entry | `counts.entry(k).or_insert(0)` |
 | Copy on write | Missing as a source type | `Cow<'a, str>` |
 | Owned fixed slice | Missing as a source type | `xs.into_boxed_slice()` |
-| Capacity | User requests total room by reserve, compiler can allocate that room at construction when the request can move | `Vec::with_capacity(n)` |
-| Unordered table | Compiler only with an order exclusion, missing as an explicit source choice | `HashMap::new()` |
-| Atomic ordering | Compiler uses the required order, missing user choice of weaker orders | `count.load(Ordering::SeqCst)` |
+| Capacity | `reserve(n)` requests room for n additional elements. | `v.reserve(n)` |
+| Atomic ordering | Each order is a closed `MemoryOrder` argument of the instruction. | `count.load(Ordering::Acquire)` |
 | Scoped threads | Missing user scope with borrowed workers | `std::thread::scope(work)` |
 | Layout | User requests alignment, native provider controls its own ABI | `#[repr(align(16))]` |
 | Inline | User requests a hint | `#[inline]` |

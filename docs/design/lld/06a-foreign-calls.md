@@ -85,18 +85,12 @@ statics, missing release, a callback outliving its context, unchecked
 variadic calls, an interior zero and a caller without acknowledgement.
 Check that cleanup changing errno cannot replace the captured error.
 
-
 ## 4. Throwing a native error
 
 `libraries/standard.ts` checks the defining core identity of the
 standard I/O error and `libraries/shapes.ts` marks that class head with
 nativeError. Neither a renamed import nor a lookalike changes that fact.
-The shared checker consumes the owned value at the throw. Register
-builtNativeError as a failure factory demand in `src/selection/report.ts`.
-In `src/emit/operations/call.ts` pass the native field of the consumed
-owner and the written site directly to the same ts0_io adapter as a
-fallible native call. Finish conversion exactly once before cleanup.
-Use the existing throw exit. Check renamed errors, unmarked lookalikes,
+The checked throw consumes the owned native error. In `machine/call` select ErrorAction.NativeError. Pass the original native value and site to the same host conversion as for a fallible call. Finish conversion once before cleanup. Use the checked throw exit. Check renamed errors, unmarked lookalikes,
 missing acknowledgement, a real clock read and a failed system call.
 
 ## 5. Promoted integer arguments and character buffers

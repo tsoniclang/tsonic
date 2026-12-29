@@ -19,9 +19,9 @@ for each mode. A passing default run alone cannot establish full coverage.
 
 ### Safety checks
 
-Apply [the safety boundary](../lowering.md#safety-boundary) to each generated project and the runtime. Compile each safe tree with the Rust lint enabled. Include a negative case in a descendant trying to lower the lint and perform an unsafe operation. The compiler must reject it for that reason. Check the two authorized boundaries separately, including an ordinary access beside the acknowledged one and a test build of the same source.
+Apply [the safety boundary](#safety-boundary) to each generated project and the runtime. Compile each safe tree with the Rust lint enabled. Include a negative case in a descendant trying to lower the lint and perform an unsafe operation. The compiler must reject it for that reason. Check the separate boundaries separately, including an ordinary access beside the acknowledged one and a test build of the same source.
 
-Compare the [approved cases](../lowering.md#approved-cases) with the shared register when available. Use the same table in a standalone checkout. Each approved site must name its exact row and case, have a proof at the isolated boundary and have a test of its limit. An empty set of isolated sites grants nothing. A source acknowledgement, helper or package name cannot stand in for a site.
+Compare the [approved cases](#approved-cases) with the shared register when available. Use the same table in a standalone checkout. Each approved site must name its exact row and case, have a proof at the isolated boundary and have a test of its limit. An empty set of isolated sites grants nothing. A source acknowledgement, helper or package name cannot stand in for a site.
 
 Inspect the writer, emitted Rust examples, runtime, packages, platform and helpers, including embedded client Rust. Identify each unsafe declaration, block, attribute and raw pointer form by file, enclosing item and exact source line, counting repeated lines. Include the current line number in a mismatch. Reject an unexpected site, a missing listed site, a substitution at constant count or a site on both lists. For a linked unsafe function reject a missing premise, a missing acknowledgement or one for a neighbouring call. Inspect the wrapper and require that conversion, argument evaluation, result mapping and cleanup stay outside the unsafe invocation. During conversion only, keep the outstanding sites in a second register. Each change may remove rows only. Compare with the preceding revision where history is available. Delete the register at zero and keep the absence check. Require a forbidden tree root for each converted runtime module. Source checks cannot prove the safety of expanded code. The compiler check remains required.
 
@@ -40,7 +40,7 @@ Exercise the cursor with a match at an empty boundary and a native iterator. Che
 | `<subject>/<group>.test.mjs` | the group in section 2 in its subject folder in part 1, with its programs, expected results and packages | |
 | `architecture/rules.ts` | the order of the folders and the reading of the list in [part 1](01-output.md#1-directory-structure) | the disk |
 | `architecture/safety.test.mjs` | exact site comparison, emitted examples, lint coverage and negative controls | contract approval |
-| `architecture/approved.tsv` | isolated sites grouped by the exact row in [approved cases](../lowering.md#approved-cases) | new decisions |
+| `architecture/approved.tsv` | isolated sites tied to the approvals in this part and part 10 | blanket authorizations |
 | `architecture/remaining.tsv` | outstanding source sites during conversion | approved cases |
 | `output/places.test.mjs` | ordered integer, boolean, text and tag patterns, duplicate keys, changed places, effectful suffix and long switches, atomic scalar widths, strong comparison on success, failure and argument error, ordered record construction and failure, guarded and post-tested loops, continue through a step, failure at a repeated condition, integer widths, exact arguments and direct updates from [part 3](03-loans-and-releases.md#3-which-form-a-loan-gets) | |
 | `architecture/access.mjs` | inspect tree constructors, reference marks and raw pointer spellings with the shared test parser | loan proofs |
@@ -103,11 +103,11 @@ Run the same generator with a throwing inner finalizer and an enclosing catch tw
 - Match Mojo seeds for closures, nested releases, chains, generics and combinations. Aim below 25 minutes. Use `TSONIC_FULL=1` for all seeds.
 - Check late provider messages, power and ready order under that section. Test Parse, Join, AsNumber, literal `$1`, split with captures and empty hits against Results.
 
-**Cases added with the new contracts.** Compare both widths of small
+Compare both widths of small
 floats at a halfway point on either side of zero, the largest finite
 value, conversions from exact integers, and ties in shortest text.
 Cover negative fractional to unsigned conversion, minimum remainder by
-−1 under `checked`, reserve on a nonempty list and zero-length arrays
+−1 with a wrapping quotient, reserve on a nonempty list and zero-length arrays
 with non-plain elements. Exercise static functions forwarded through
 two calls and field renaming. GPU package imports fail at shared resolution.
 
@@ -118,9 +118,9 @@ exit. Assert the last error and inspect the replacement from a catch
 reachable only through cleanup. Cover waiting generators closed before
 their first step and while a loan is used only by a finalizer in the
 Rust programs group. Also cover a worker whose last background task
-starts another. Call a Rust export without an installed loop.
+starts another. Call a Rust export without a selected executor.
 
-**Evidence for the backend.** Apply [part 12, Evidence for a rule, a form and a target](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/12-cases.md#evidence-for-a-rule-a-form-and-a-target). Observe the actual result, effect or located refusal against the independent expectation. Use the same rule for any exception.
+**Evidence for the backend.** Apply [part 12, Evidence for a rule, a form and a target](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/12-cases.md#evidence-for-a-rule-a-form-and-a-target). Observe the actual result, effect or located refusal against the independent expectation. Use the same rule for any exception.
 
 ## 4. Native runs
 
@@ -217,20 +217,18 @@ ignored or failed results and any timeout fail the run.
 Measure release costs with link-time optimization off. Small runtime checks,
 accessors and numeric operators carry `#[inline]` so callers in another crate
 can optimize the success path. Failure constructors stay cold and out of line.
-Inline the strong and weak handle clones and the short path through
-`release`, `try_release` and `finish` of Shared across the crate boundary.
-The final claim still calls the stored release function exactly once.
+Measure the selected library bodies for strong and weak ownership. Check one end for the final claim.
 Execute each Bound per part 0, including test builds.
 
 Compare release output with handwritten Rust using the same algorithm, input, checks and observable result. For `counted` and `removals` use the two-buffer ordered map on both sides. An unordered table omits the required insertion order. For `nested` start and wait for a public task on both sides. Measure frame sizes before that adapter.
 
-Apply [shared part 12, Cost on each target](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/12-cases.md#cost-on-each-target). Keep its 1.1 default, including for full, early, delegated and recursive iteration. Rust timing exceptions follow.
+Apply [shared part 12, Cost on each target](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/12-cases.md#cost-on-each-target). Keep its 1.1 default, including for full, early, delegated and recursive iteration. Rust timing exceptions follow.
 
 - `words` at 1.25. The loop compares row and name. Shared permits a direct read of name. The current row still needs its checked text claim and release. Handwritten Rust compares a borrowed string.
 - `joined` at 1.5. Each element claims and releases a Text. The Rust client stores borrowed slices.
 - `countedWords` at 1.5. Each put transfers an owned text key. A hit releases the spare claim. The handwritten map borrows keys from the input list. With 100,003 inputs the median ratio in five CPU measurements was 1.320.
 - `records` at 1.5. Both pushes store the two words directly. Rust output checks that the length still fits uint32. For the sum, keep the source loop and its conditional addition. The handwritten Rust uses `filter`, `map` and `sum`. On Linux x64 rustc 1.98.1 reduced eight records at a time there and one per turn in the checked loop. Do not recognize a sum or change the order of additions in the writer.
-- `cuts` at 3.0. Each Position keeps its source. Slice must check both sources and their order at the call site. The Rust client gets two local offsets and counts bytes in a borrowed range.
+- `cuts` at 3.0. The library cursor keeps its source. Slice must check both sources and their order at the call site. The Rust client gets two local offsets and counts bytes in a borrowed range.
 - `passed` and `stored` at 2.50. A parameter or field hides the producer. Its erased round costs one indirect call per item. A loop over a known local maker needs none. On Rust `51a260716` the two pairs took 84,341 and 84,831 ns for 100,000 inputs against 35,301 and 35,480 ns by hand. A program-wide enum would duplicate the round for every producer and consumer pair.
 
 Use the five shared inputs, clock declaration and clock rules of part 12,
@@ -335,7 +333,7 @@ Compile callable and public cases in actual Cargo projects. Verify declarations,
 | `yield 1` under throwing finally | caller returns 2 on break and 1 on exhaustion. Check a locally caught error, nested close, empty cleanup, pre-request close and a break escaping cleanup. |
 | `use(new P(1),await step())` | compare ready, delayed, error and close paths. Record child and owner ends. |
 | `f(xs[i],xs[j])` | two proved distinct orders, equal index rejection under a conflicting right, no unsafe for the simple split, Miri for erasure |
-| Shared and Weak | check both count forms and the last strong end. Reject proven reentry through a copy. Dynamic failure leaves the first guard intact. |
+| library owners and locks | compile the ordinary class and its methods, release the last claim once and keep the guard through its scope |
 | `read<int32>()` and `read<string>()` | one provider, two closed substitutions, duplicate and omitted provider controls, missing trait, borrowed nested conversion and temporary loan controls |
 | alias and earlier unrelated export | rebuild the unchanged Rust client. Compare names and manifest for re-exports, two aliases, anonymous types, closed applications and module collisions. Refuse a repeated selection at its position. |
 
@@ -366,12 +364,9 @@ Compile callable and public cases in actual Cargo projects. Verify declarations,
 
 These are acceptance requirements. Record observed traces and tool versions separately. A missing run remains open.
 
-
 For part 4 §8 check a granted condition in the header, the body before a post-test, and a failure on the second test after one update. Check both the printed transfers and the result. Retain the destination mutation in programs by replacing a local continue with a break. In output and lending expect exact-width integers also in a repeated array and at a call. Include a function whose only result comes from inside an unconditional loop. Require the same field as receiver and destination for a single expression update and a saved read for an effectful right side. Cover the signed minimum and unsigned maximum from part 2 §11.
 
-
 For part 2 §3 inspect the generated two-text record in the safety inventory and compile a caller. Require one literal, no raw stores or reads, and direct field loans. Check reversed field order with two observable calls and a failing second argument. Check the empty constructor and the value of a unit struct, and retain an identity byte for an empty reference class. Preserve the failed second acquisition and exact first cleanup in the separate constructor cases.
-
 
 In `output/places.test.mjs` check part 4 §10 with two fixed values and a record. Require a pattern without an iterator or individual projections. Include a dynamic list with a missing position and a fixed pattern with a gap. Check all observed values and the count of the remaining elements.
 
@@ -404,7 +399,46 @@ In test/libraries/libraries.test.mjs distinguish the io conversion on aliases, e
 Use one installed wrapper in test/command/cli.mjs for the host graph
 and the thread premise check in test/command/manifest.test.mjs. Supply
 the matching common and platform sources from TSONIC_LIBS or the sibling
-libs checkout. Use the same ten executor identities, broker and failure
-factory in both. A missing installation is a setup failure. Require the
+libs checkout. Use the same driver installation for both. A missing installation is a setup failure. Require the
 positive SEND check for the imported function and SEND01 for the same
 operation under a written program-thread restriction.
+
+## Safety boundary
+
+Each safe generated or runtime tree begins with `#![forbid(unsafe_code)]`. The crate root of a wholly safe program is such a tree. No descendant can lower the lint. Compile the real crate, including macro expansions. Check dependencies, build scripts and linked implementations independently. Use standard Rust and native Rust libraries.
+
+The storage operations of [part 10](10-machine.md#5-storage-safety) have their own closed list. Only a written decision of Jeswin, Claude and Ada can authorize a specific unsafe operation. An approved boundary is a separate sibling module tree or crate. It is never a child of a forbidden tree. Keep the smallest checked interface in front of it. Document the exact instruction, external requirement, preconditions, proof owner, failure consequence and negative test. A native contract or source acknowledgement alone gives no internal permission. If a safe representation cannot preserve a required capability, stop that implementation and refer the concrete case to core. Never make the source program illegal or change its result to satisfy Rust.
+
+Each case is independent.
+
+* A deliberate device or address operation or a declared C call may use the required native instruction after checking its contract. A fixed C name permits only the required `#[unsafe(export_name = ...)]` on the verified ABI export. Neither grants an unsafe implementation of an ordinary library operation. Keep the implementation of the exported function in the safe tree.
+* Only the exact indexed operation selected by an acknowledged source Bound, as in `unsafe(() => xs[i])`, may use unchecked access in an ordinary build. Keep that access in its own boundary. Prove the connection to that single selection and keep the caller's obligation explicit. In a test build use the checked access. Every other index stays checked, including other indices in the same expression. Preserve evaluation, rights, width and the failure site wherever a check remains.
+
+### Approved cases
+
+These are the Rust decisions in the common register `12-lowering/unsafe-exceptions.md`. Keep their wording identical for comparison in [part 8](08-tests.md#safety-checks). The fixed name additionally requires a unique symbol. An unsafe provider declaration alone grants no case.
+
+| Language | Where | Limit |
+|---|---|---|
+| Rust | row 24: device, given address, declared C call | asked for by the program or an exact required boundary, small part of its own, proof beside it |
+| Rust | row 24: fixed C name, attr(cname("score")) | one attribute on an isolated entry, only scalars, cannot fail |
+| Rust | row 24: unsafe(() => host()) for a native unsafe fn | the user writes unsafe around exactly this call, the linked declaration carries its safety premise, only the invocation stands inside; Ada A-2221, Claude, Jeswin by the standing yes for deliberate unsafe |
+| Rust | row 25: unsafe(() => xs[i]) | exactly this index, ordinary build only |
+| Rust, tests only | test/support/heap.rs, allocator that finds memory errors | one file, never in a product or package, layout proof and negative tests; Ada A-2227, Claude, Jeswin by the standing yes for what Rust itself requires |
+| Rust | §5 line 131, generated tsonic_host_v2_ entry | Isolated export-name attribute for exactly the checked signature. No unwind across the call. |
+| Rust | §5 lines 131 and 133, one range adapter | Only from_raw_parts on a proven nonempty input or from_raw_parts_mut on a proven nonempty exclusive output. |
+
+Use [part 6B §2](06b-runtime-roles.md#2-explicit-addresses) for the exact operations on explicit addresses under row 24. Check each emitted site against its local proof. The shared service uses [part 7 §8](07-command.md#8-checked-input-for-the-shared-rust-service) and the two version 2 decisions above.
+
+`test/architecture/safety.test.mjs` reads the Approved cases table here, and the exact storage sites in part 10. Match the approved site list to those two sets and keep negative examples for every limit.
+
+## Cases that require a separate proof
+
+| Program | Safe form and required evidence |
+|---|---|
+| `const r = head(p); move(p); use(r)` | No independent reference into a moved ordinary owner. Preserve the source rejection for a live conflicting move. For a checked mobile bundle carry the selection with its backing and reborrow on access. Never substitute a copy. |
+| `edit(xs[0],xs[1])` | Use the joint activation grant for disjoint elements of one backing. Keep both checks in source order. |
+| `end(node)` with unlike recursive children | Use one typed work enum per closed recursive group. Pop the owner, run its hook, move the child jobs onto a Vec in reverse execution order. Use an iterative cursor for a chain. Keep the last failure. |
+| `let g = gate.lock(); await f()` | A live MustNotSuspend duty excludes the pause in shared verification. In an admitted scope preserve the ordinary end before a later wait. |
+| `for await (const x of stream) break;` | Close the pinned active child first. Resume the retained offer, cleanup and finalizer routes and deliver the last close failure. Dropping the future alone loses that outcome. |
+| `attr(cname("score"))` | Check signature, uniqueness and linkage in part 2. Isolate the fixed name on the export only. |

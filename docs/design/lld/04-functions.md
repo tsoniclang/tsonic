@@ -24,89 +24,66 @@ How a verified body becomes a function of Rust: `src/emit` without the parts of 
 | `emit/releases/ending`, `emit/control/finalizer` | Rust blocks for the checked destinations and bound waiting entries | deriving handler eligibility |
 | `emit/operations/parts` | `Unpack`, `UnpackList` | |
 | `emit/operations/list` | `Split`, `Bound` | |
-| `emit/values/pattern`, `runtime/text/pattern` | patterns | the grammar of a pattern |
+| `machine/call`, `machine/write` | [closed instructions](10-machine.md) | recognizing a source method |
 | `emit/module`, `emit/frame/link` | what a module contains and uses | names, which the printer chooses |
 
-`build`, `array`, `constant`, `union`, `variant`, `list`, `map`, `text`, `shared`, `unknown` and `struct` are in [part 2](02-values.md#1-files), `transfer`, `place`, `release` and `flags` in [part 3](03-loans-and-releases.md#1-files), `suspend` in [part 5](05-tasks-and-threads.md#1-files), `foreign` and `callback` in [part 6](06-libraries.md#1-files).
+See [values](02-values.md), [loans](03-loans-and-releases.md), [suspensions](05-tasks-and-threads.md) and [external calls](06-libraries.md).
 
 ## 2. Operations
 
 Dispatch part 0, Steps of an operation, on each reached row. Match exhaustively.
 
-| Operation | Output | File | Section |
-| --- | --- | --- | --- |
-| Move | Rust move or take. Match by value to empty an enclosing union on an arm move. | transfer | 3 |
-| `Copy` | `x` if the bits are enough, else `::core::clone::Clone::clone(&x)` | transfer | [2.10](02-values.md#10-copies) |
-| `Borrow` | direct place, reference, saved projection, read scalar or narrow erased address under part 3 | transfer | 3 |
-| `Write` | evaluate once, Replace work and a single Install | transfer | 3 |
-| `Pin`, `Unpin` | keep the stated dependency until its checked end. No extra instruction when storage already does so | body | 8 |
-| `Arithmetic`, `Unary` | a method of the number, an operator, or a function of the runtime | number | 12 |
-| Compare | select the exact subject and relation in section 12 | compute | 12 |
-| `Not` | `!x` | compute | |
-| `Convert` | `x as T`, with a check in place if it can fail | number | 12 |
-| Bound | Below uses `<` and Through uses `<=`, with the check policy of part 2. | list | 11 |
-| `Find` | one search in the map; with `fails` the failure, with `misses` a loan that can be missing | map | [2.8](02-values.md#8-maps-and-sets), [3.4](03-loans-and-releases.md#4-loans-that-can-be-missing) |
-| `Test` | `is_some()`, `is_null()`, or `matches!` | union | [2.4](02-values.md#4-absence-and-unions) |
-| `Begin`, `Complete` | one struct expression for the shared run, otherwise separate bindings and stores | body, values/build | [2.3](02-values.md#3-classes-and-records) |
-| `ArrayBuild`, `ArrayFill` | `[a, b]`, `[0; N]` | array | [2.5](02-values.md#5-fixed-arrays) |
-| `Unpack`, `UnpackList` | the parts into their slots | parts | 10 |
-| `Split` | two disjoint slices | list | 10 |
-| `ClosureBuild` | an environment and a function value | closure | 6 |
-| `InterfaceBuild` | construct the named delivery with the selected loan or owned representation | view | 7 |
-| `Widen` | use the checked conversion even when no union survives | union | [2.4](02-values.md#4-absence-and-unions) |
-| `Join` | `join` of the runtime | text | [2.7](02-values.md#7-text-and-positions) |
-| `Call` of a function of the program | `f(a, b)`, `Circle::area(&circle)` | call | 5 |
-| `Call` of a function value | `unsafe { (f.call())(f.environment(), a) }?` or the known function | closure | 6 |
-| `Call` through an interface | `(&*x).draw(a)?` | view | 7 |
-| `Call` of an external function | the link with its conversions | foreign | [6.7](06-libraries.md#7-links-and-calls) |
-| `Call` of an operation of the language | the rows of part 2 for its type; patterns in 13 | list, map, text, shared, unknown, pattern | |
-| Start, Await, Yield, Background | producer gate, wait, item handoff, background transfer | suspend | 5 |
-| Advance | native traversal or producer request | control | 9 |
-| Scope | Rust block, scope initialization and exits | control | 8 |
-| `Choose` | `if`, `else if`, `else`, or a choice | control | 8 |
-| Loop | `request(loop)` selects traversal or ordinary loop | control | 9 |
-| `Protect` | Rust blocks, labels and a shared finalizer for the supplied waiting continuations | body, ending | 11 |
-| `Leave` | the checked destination after its actions, including a jump without work | body, ending | 8 |
-
-### BuiltInTarget
-
-Match by tag and closed type. Each branch uses part 0, Steps of built-in calls and Results, through the ordinary call machinery. Use Shorten for detached work.
-
-| Tags | Rust branch |
-| --- | --- |
-| builtShared, builtAtomic, builtMutex | strong block, native atomic, tracked mutex |
-| builtError, builtErrorText | Failure from supplied text, immutable text claim |
-| builtWeaken, builtUpgrade | weak claim, upgrade per count type |
-| builtLoad, builtStore, builtAtomicExchange, builtCompareExchange, builtFetchAdd | ordered atomic methods, part 2 §14 |
-| builtLock | guarded lock |
-| builtCount, builtAdd, builtInsert | live length, Vec push, insert |
-| builtAppend, builtAppendOwned | copy elements or move them, transferring a sole owned Vec per part 2 |
-| builtPop, builtRemove, builtExchange | pop, checked remove, checked swap |
-| builtClear, builtReserve, builtResize | detach all, reserve total room, fill or detach suffix |
-| builtPart, builtPartToChange | interval projection as shared or exclusive slice |
-| builtMap, builtSet | ordered map or key-only storage |
-| builtGet, builtPut, builtReplace, builtTake | copied hit, install after old end, exchange, remove |
-| builtInclude, builtExclude, builtFound | insert key, remove key, test position |
-| builtJoin, builtIsEmpty, builtByteCount, builtCharacterCount | separated join, emptiness, UTF-8 length, scalar count |
-| builtCompare, builtContains, builtStartsWith, builtEndsWith | scalar order, search, prefix, suffix |
-| builtSplit, builtReplaceAll, builtTrim, builtUpper, builtLower | str split, literal replacement, Unicode trim and full upper or lower mapping |
-| builtToBytes, builtFromBytes, builtFromCode | copy bytes, UTF-8 decode, scalar decode |
-| builtStart, builtEnd, builtFind, builtFindLast, builtSlice | initial and final positions, forward and reverse search, checked slice |
-| builtOffset16, builtAt16, builtAfter, builtNext, builtPrevious, builtCode | UTF-16 conversions, prefix advance, next and prior boundary, scalar |
-| builtParse | optional number via part 2 |
-| builtRegExp, builtTest, builtMatch, builtMatches | reader, test, one match, owning match producer |
-| builtSwap, builtSwapAll, builtRewrite, builtRewriteAll, builtDivide | first or all replacements, first or all callbacks, pattern split |
-| builtMatchText, builtMatchStart, builtMatchEnd | full match bytes, initial and final position |
-| builtGroup, builtGroupStart, builtGroupEnd | numbered group text or one boundary |
-| builtNamed, builtNamedStart, builtNamedEnd | named group text or one boundary |
-| builtUnknown, builtAsText, builtAsTruth, builtAsNumber, builtIsAbsent | tagged owner, text, truth, requested number, absence test |
-| builtReplaceValue | `mem::replace` with old rights returned |
+| Checked form | Source example | Shared fact | Rust or condition |
+|---|---|---|---|
+| `Move` | `move(x)` | Place, arm and transferred duty | `let y = x` |
+| `Copy` | `const y = n` | selected view and representation permission | [Part 2 §10](02-values.md#10-copies) |
+| `Borrow` | `see(x)` | Place, access, view and support | `&a.x` |
+| `Write` | `p.x = v` | Taken, view, prefix(write), Replace and replaced | `a.x = v` |
+| `Pin` | `a[i] += f()` | Saved path, owner and indices | `Save the index in let i = index() where needed. No content access.` |
+| `Unpin` | `a[i] += f()` | Matching hold and final use | `no expression for Unpin` |
+| `Arithmetic` | `x + y` | domain, operator, policy and failure edge | `x.wrapping_add(y)` |
+| `Unary` | `-n` | operator, domain, policy and operand, only next | `n.wrapping_neg()` |
+| `Compare` | `x === y` | Relation and subject including identity | `a == b` |
+| `Not` | `!ok` | Truth operand | `!b` |
+| `Convert` | `int32(n)` | Source and target domains, conversion rule and policy | `number::convert(x,site)?` |
+| `Bound` | `xs[i]` | Below or Through, fails and acknowledged | `i < n or i <= n, then the specified failure edge. Only an exact acknowledged index has the exception above.` |
+| `Test` | `is<A>(v)` | Place, closed arms and view | `x.is_some()` |
+| `Begin` | `const p = { x: f() }` | Incomplete owner, construction and arrival order | `let first = f()` |
+| `Complete` | `const p = { x: 1 }` | Matching completed owner | `Row { x:first, y }` |
+| `ArrayBuild` | `[a, b]` | Array or list and ordered takes | `vec![a,b]` |
+| `ArrayFill` | `new uint8[16]()` | Extent and zero rule | `[0i32; 4]` |
+| `Unpack` | `const { x, y } = move(p)` | Layout order and part slots | `let Row { x, y } = row and end omitted parts` |
+| `UnpackList` | `const [a, , ...tail] = move(xs)` | Width, named indices, original count and pattern intervals | `xs.into_iter()` |
+| `Split` | `const [a, b] = s.split(i)` | Source loan, at, both results and access | `xs.split_at_mut(i) after the checked cut` |
+| `ClosureBuild` | `const f = () => x` | Closure identity, ordered captures and inside | `\|x:i32\| x.wrapping_add(x)` |
+| `InterfaceBuild` | `const r: Reader = new FileReader()` | Delivery, value, access and inside | `Box::new(x) as Box<dyn Shape>` |
+| `Widen` | `const v: A \| B = a` | conversion(widen), possible arms, payload and access | `Some(x)` |
+| `Join` | `s + t` | Ordered parts and prefix at a later Write | `key.push_str(&suffix) on a granted unique prefix at Replace` |
+| `Call` | `f(x)` | Resolved target, receiver first, prepared inputs and result | `f(a,b)` |
+| `Start` | `function* items(): Sequence<int32> { yield 1 }` | Unopened producer inputs, first request and close | `items.start().await` |
+| `Background` | `saveReport()` | Task handed to current thread | `t.background(site)?` |
+| `Await` | `await read()` | Taken task, result, error, suspension and close | `child.await at the granted wait, handle.wait().await for retained work` |
+| `Yield` | `yield item` | Taken item, ready and handoff | `items.give(x,end).await` |
+| `Advance` | `for (const i of xs) use(i)` | Source, item and end block | `iter.next()` |
+| `Scope` | `{ const x = make() }` | Scope mark, flags, body and exits | `{ let x = f(); x }` |
+| `Choose` | `if (ok) f()` | Test, yes and no blocks | `if c { a } else { b }` |
+| `Loop` | `while (ok) step()` | Mark, body, step and request | `loop { if !ok() { break } }` |
+| `Protect` | `try { f() } finally { g() }` | Body, optional handler and pending finalizer | `match f() { Ok(x)=>x, Err(e)=>recover(e) }` |
+| `Leave` | `return x` | Exit tag, result, error or loop identity | `return x` |
+| `Instance target` | `read(x)` | Closed application, signature and form | `crate::main::score(x)` |
+| `SlotTarget` | `reader.read()` | Requirement position and possible deliveries | `receiver.method(x)` |
+| `ValueTarget` | `cb(x)` | Callee slot or constant, known instance, closure, external or unknown, exclusive | `f(x)` |
+| `External target` | `hostWrite(s)` | Selected link, ExternalRules, receiver and input rules | `provider::read(x)` |
+| `MachineTarget` | `xs.add(v)` | closed operation, type, optional old view and ordered inputs | [Part 10](10-machine.md) |
+| `Kernel launch` | `launch(kernel)` | Launch, fixed function, device entry, captures, access and feature plan | `No implementation for device launch. Report the declared target limitation.` |
 
 ## 3. Instances
 
 Use the closed signature and form from part 0, Components of the program tables. Ordinary enters the Rust function directly. Task enters the eager wrapper. Sequence and AsyncSequence package a synchronous or waiting producer. Constructor(receiver) uses part 2's result storage. Closures have only the first four forms. Do not recognize a form from the return type.
 
 Emit one function per closed instance. A missing slot name gets an id-based binding. Preserve every input position, including an ignored one with end work. Use this body's own ids even if another instance shares a native helper.
+
+Test `made()` before reading an instance declaration. A made copy has only its closed owner, no declaration, type arguments or quotes. Intern and name it by that type, using the supplied module and the first request site for messages. Do not attach it as a source method. Direct calls, function references and the clone edge of Resize use the same selected instance id. Its inputs, failure and release obligations follow the ordinary body convention.
 
 ## 4. Order of reading
 
@@ -137,14 +114,14 @@ Three places need care:
 | --- | --- | --- |
 | read | `x: &T` | `&place`, `&*p`, `x` if it is such an input itself |
 | read, a number | `x: i32` | the value |
-| read, a union with an arm that is no number | the loan of the union: `x: *const V`, `x: Union_1_Loan` ([part 3](03-loans-and-releases.md#4-loans-that-can-be-missing)) | the loan, made from the place or passed on |
+| read, a union with an arm that is no number | the loan of the union: `x: &V`, `x: Union_1_Loan` ([part 3](03-loans-and-releases.md#4-loans-that-can-be-missing)) | the loan, made from the place or passed on |
 | read, function or interface | `x: &Function_1`, `x: &dyn Shape` | borrow the owner, no end duty. For mixed deliveries see section 7 |
-| `mut<T>` | `x: &mut T` | `&mut place`, `&mut *p`, `&mut *at_mut(&raw mut list, i)` |
+| `mut<T>` | `x: &mut T` | `&mut place`, `&mut *p`, `&mut list[i]` after the ordered check |
 | `owned<T>` | `x: T` | `x`, or a new value |
 | `Slice<T>`, `mut<Slice<T>>` | `x: &[T]`, `x: &mut [T]` | a part, or the whole |
 | any of these, in an async function or a generator | [part 5](05-tasks-and-threads.md#4-await) | |
 
-- InstanceId calls the named function. SlotTarget uses the receiver trait slot. ExternalId enters part 6. BuiltInTarget uses section 2. ValueTarget borrows a repeatable callee through invocation and takes a consuming one by value under part 5 §16. A known instance, closure or external can call its adapter directly. Null uses the dynamic table. Preserve the callee owner and its scheduled end in all cases.
+- InstanceId calls the named function. SlotTarget uses the receiver trait slot. ExternalId enters part 6. MachineTarget uses part 10. Read the selected call target before dispatch. ValueTarget borrows a repeatable callee through invocation and takes a consuming one by value under part 5 §16. A known instance, closure or external can call its adapter directly. Null uses the dynamic table. Preserve the callee owner and its scheduled end in all cases.
 - The physical order of the inputs is that of `Call.inputs`. The receiver is the first one.
 - **Inputs that lend to the result** use native lifetimes where expressible. Preserve the actual receiver and contributing fields. Reborrow from the original backing for the approved interval. Only erase when necessary under part 3. The declared ABI and callers must agree.
 - **Result.** Use `T` or `Result<T,Failure>` according to the checked effect. For `borrow<X,x>` with a single external input use `fn get(x:&X)->&X`. Preserve independent origins on aggregates.
@@ -160,12 +137,7 @@ not infer a class from source locations. Skip native aliases and trait
 requirements. In `selection/members` resolve the home,
 private worker and callable path once per selected instance. `project/emission`
 passes the table to `layout/layout`. The rows are ordinary data in `tree/routine`.
-Locality includes crate ownership. Pass the selected report to the same
-decision. Under `selection/report` its report, detail and nominal kinds
-belong to the runtime crate. Match their checked identities, including
-the alternatives of the detail's kind. Leave their source routines in
-the generating module. Check every runtime re-export for a misplaced
-inherent implementation in `test/selection/report.test.mjs`.
+An inherent implementation needs a Rust-local owner. A method of an external type stays in the generating module with the receiver first. Keep generated identifiers distinct from authored members.
 Use `new` for a constructor, the source identifier for other members and the
 ordinary Rust escaping rules. A collision within a closed owner needs a
 disambiguator from the selected instance identity. Keep generated Clone calls
@@ -183,7 +155,7 @@ identity in `tree/expression` and `printer/frame`.
 Use explicit qualified calls with the receiver first. This preserves evaluation,
 passing modes and checked loans without Rust method lookup. Apply the same path
 to `emit/operations/call`, `emit/adapters/plain` and `entry`, `emit/types/interface`
-and `struct`, `printer/code` and the selected project entry and report. Preserve
+and `struct`, `printer/code` and the selected project entry. Preserve
 the existing error, cleanup, attribute and safety decisions. Check constructed,
 read, mutable and specialized calls, trait and drop dispatch, borrowed results,
 constructor failure and member spelling in the output tests.
@@ -192,49 +164,17 @@ constructor failure and member spelling in the output tests.
 
 ## 6. Function values
 
-A function value with an erased environment has two words: the address of its environment, and the address of a table with its code. `runtime/storage/function` has both types:
-
-    pub struct Function<F: 'static> { environment: *mut (), code: &'static Code<F> }
-    pub struct Code<F: 'static> { pub call: F, pub release: unsafe fn(*mut (), Option<&mut Steps>) -> Result<(), Failure> }
-
-Each function type of the output has a name in `tsonic_types.rs`:
-
-    pub type Function_1 = Function<unsafe fn(*mut (), i32) -> Result<i32, Failure>>;
-
-    let sum = 10;
-    const add = (n: int32): int32 => { sum += n; return sum; };
-    each(rows, add);
-
-    struct add_captures { sum: *mut i32 }
-    unsafe fn add_closure(environment: *mut (), n: i32) -> Result<i32, Failure> {
-        let captures = environment.cast::<add_captures>();
-        let sum = unsafe { (*captures).sum };
-        let next = unsafe { *sum }.wrapping_add(n);
-        unsafe { *sum = next; }
-        Ok(next)
-    }
+Use a Rust closure for an immediate call with a known environment. The signature and selected capture access determine `Fn`, `FnMut` or `FnOnce`. A read of a handle never implies mutable access to the whole handle. Carry actual typed references for lent captures. A stored or mixed callable uses the typed invocation and consuming end described below.
 
     let mut sum = 10_i32;
-    let mut storage = core::mem::MaybeUninit::<add_captures>::uninit();
-    let add: Function_1 = unsafe {
-        Function::local(storage.as_mut_ptr(), add_captures { sum: &raw mut sum },
-                        &Code { call: add_closure, release: nothing })
+    let mut add = |n: i32| {
+        sum = sum.wrapping_add(n);
+        sum
     };
-    each(rows, &add)?;
+    each(rows, &mut add)?;
 
-- Rust promotes each constant `&Code { … }` to static storage. Use the runtime's borrowed `call()` and `environment()` accessors for indirect calls.
-- Use the table convention below. On a fallible table use `fails(operation)` at the call. An end proof does not prove call success.
-- `dyn FnMut` would require exclusive access to the handle on every call. Borrow the handle and use the checked access to each capture.
-- **A declared function as a value** gets a small function with the environment as an input that it does not use. `emit/adapters/plain` writes the adapter in the promoted table. That of a function of a library has the conversions of a direct call.
-  A declared function or a captureless arrow uses `Function::plain`.
-  Its code table pairs the call with `nothing` and the environment is null.
-  The typed adapter is a noncapturing Rust closure coerced to the
-  signature of the table. A known infallible call unwraps the success
-  guaranteed by the verified operation. Capturing tables pair that adapter with `end::<Environment>` or
-  `free::<Environment>`. The unsafe constructors require both entries
-  to agree on the erased type and allocation. Rust cannot duplicate the
-  owning handle. An indirect call borrows it and passes the environment
-  pointer once. Recursive environments use `end_steps` or `free_steps` to queue children before reclaiming storage. Each release returns its own failure to the caller.
+This example needs exclusive access during each call. It has no escaping callback. Use a noncapturing adapter for a declared function requiring argument conversions. An infallible operation through a fallible table has the shared success proof. Never infer it from a source signature.
+
 - Read borrows `&Function_1`. Change borrows the slot for replacement. Only the owning handle has an end.
 - Build environment fields from Capture.value in order. Capture.source provides provenance only. For `let f=move(()=>n); n=9` transfer the prepared old n. Use the closure owner's module. Keep fields addressable while active, with part 3's storage for partial moves and replacements.
 - Use local capture storage only with part 24 `inside` and a stable Rust lifetime through every use. Otherwise allocate. In `for(const n of rows) last=()=>n` preserve both environments until Install. End captures last first and free storage, queuing recursive ends on the current stack.
@@ -245,7 +185,7 @@ For an ordinary private arrow use shared part 24 §2 `Selection.environmentFree(
 Write the function item or the zero-capture arrow's routine directly. Only an infallible entry in a fallible table needs an adapter
 that returns `Ok`. A static of this pointer type has a constant Rust initializer even for the zero-capture adapter. Use the same
 physical type when naming it and reading it. Neither lazy construction nor a fixed wrapper is needed for the pointer. Preserve the
-original callee and argument order at a call through the value. Invoke the pointer directly, including inside a pattern replacement.
+original callee and argument order at a call through the value. Invoke the pointer directly.
 Keep R2's separate answer for the call result.
 
 Request no storage end for this representation. Pass the same selection to the shared end projection for owned inputs, their
@@ -260,20 +200,16 @@ callback returns `Result<T, tsonic_runtime::Failure>`, including for void. Call 
 end consumes the value through `TryRelease`. Dropping an ordinary Rust closure ends its Rust captures. A language environment keeps
 its typed ordered end and returns that failure. No erased pointer is part of the constructor.
 
-Use a function pointer for a plain item. Only an owned stored closure or mixed case needs dynamic storage. When the selection
-includes private driver roots, the resume and end ids from the checked plan name ordinary arrow types with this same constructor.
-Never infer a driver from its spelling. Keep the declared native function contract for an external ABI, and the planned step protocol
+Use a function pointer for a plain item. Only a stored closure or mixed case needs dynamic storage. Derive the caller argument from [part 10](10-machine.md#2-selection-and-evidence). Keep the declared native ABI and the planned step protocol
 for a recursive environment. A separate representation must never meet the same type in one program. Use the selected `CapturePart`
 fields for the environment layout. Use `ClosureBuild.exclusive` at each selected construction, independently of ownership. Retain
 `ValueTarget.exclusive` at invocation. A read scalar passed by value and a moved owner without retained loans or explicit end can
 both live in the stored closure. With no exclusive construction, the body takes a shared Rust reference to the record. No local cell
-or language end is needed. Except for the executor case in §14, keep the checked environment for a loan with retained identity, an
+or language end is needed. Keep the checked environment for a loan with retained identity, an
 explicit end, an exclusive or suspended capture, or a result with loan origins. A plain noncapturing item stores its function pointer
 in the same type. Keep task and sequence adapters on their checked calling convention.
 
-Keep a single indirect dispatcher for ordinary calls and pattern replacement. The latter supplies the saved callback and the matched
-value to the same call convention. Adapt its result at that boundary. Keep typed construction and typed environment parameters
-independent of the existing external representation. A typed path must never enter the external representation's access scope.
+Use one indirect dispatcher with the checked invocation and end conventions. An external adapter converts at its own boundary only.
 
 Cover the stored constructor, execution, cleanup and mixed producers in `test/output/deliveries.test.mjs`.
 
@@ -294,9 +230,7 @@ later execution error an invocation error.
 The call table and the individual call can differ. Use
 `operation(program, number, id)` at the call. A plain table needs
 neither an `Ok` nor an unwrap. A known plain operation on a mixed table
-still receives its table's result. A runtime pattern replacement accepts
-a fallible callback. Adapt a plain table there without changing any
-other use of the same function. Preserve independent shortening and
+still receives its table's result. Preserve independent shortening and
 release failures, handlers, control transfers and delayed execution.
 The Rust writer must not scan suppliers to infer a failure contract.
 
@@ -336,7 +270,7 @@ accept references for borrowed receivers. An owned slot takes `self: Box<Self>` 
 - An owned interface uses `Box<dyn View_1>`. The consuming `end` method
   lets Rust free the correct allocation even when the object is zero
   sized. No code must recover the layout from an erased pointer.
-- A read loan uses a tied trait reference where expressible. An erased hold can use a private trait pointer under part 3.
+- A read loan uses a tied trait reference where expressible. Keep an erased hold lifetime-bound to its selected backing.
   A concrete read loan coerces without allocation. The static
   bound on the erased concrete type does not extend the loan. At a projected
   place, the final read TargetStep already names the object. Otherwise
@@ -348,7 +282,7 @@ accept references for borrowed receivers. An owned slot takes `self: Box<Self>` 
   current Steps walk. Concrete recursive objects transfer their box to
   that walk. The typed deallocation follows every action on the payload,
   including on failure. Nonrecursive implementations finish directly.
-- For an `Indexed<T>` with slice delivery use `Object(*const dyn …)` or `Slice(*const [T])` only for erased reads. Match at the call. Own retains the consuming box through handoff or fallible end. Change retains the box slot. Never reconstruct a box from the read.
+- For an `Indexed<T>` with slice delivery use `Object(&dyn Trait)` or `Slice(&[T])` only for erased reads. Match at the call. Own retains the consuming box through handoff or fallible end. Change retains the box slot. Never reconstruct a box from the read.
 - A public caller can supply a trait implementation even when no local class supplies one. Emit every requirement and dispatch through the receiver. Generate concrete implementations only for reachable deliveries.
 - An interface as a bound of a type parameter needs none of this: the instance is closed and calls the function directly.
 
@@ -392,11 +326,6 @@ Read `request(loop)` once. Null uses section 8 including numeric and user Indexe
         visit(at, element);
     }
 
-    // Entry. The physical position survives gaps.
-    for (at, key, value) in map::entries(&map) {
-        visit(at, key, value); // omit value for Set
-    }
-
     // Scalar
     for ch in text.as_str().chars() {
         let value = u32::from(ch);
@@ -422,7 +351,7 @@ Read `request(loop)` once. Null uses section 8 including numeric and user Indexe
 
 The wait adapter performs the first closed action under part 5. `close_request(c)` follows its outcome without ending the request again. For waits=false use part 5 §7 when the loop may consume without pausing. Otherwise match the request directly and omit Closed. A direct error return assumes bare propagation. A null item is present. Delegation uses the supplied Yield.
 
-For Element, Entry and Scalar use `let Some(pattern) = iter.next() else { … };` at Advance. The else block is the supplied end and leaves the round. Bind the item in the pattern and set the checked position or scalar only on success. For example, `let Some((at, item)) = iter.next() else { break 'outer0; }; index = at as u32;` keeps one binding for the reference and does not move it through a second place.
+For Element and Scalar use `let Some(pattern) = iter.next() else { … };` at Advance. The else block is the supplied end and leaves the round. Bind the item in the pattern and set the checked position or scalar only on success. For example, `let Some((at, item)) = iter.next() else { break 'outer0; }; index = at as u32;` keeps one binding for the reference and does not move it through a second place.
 
 The iterator holds progress. Keep the current position independently for every dependent access. For Element bind both the relative position and the reference returned by the iterator. The checked ElementStep with that private position uses the reference directly. Other indices still use part 2. Save the live bindings through suspension as in part 5. When an address cannot survive a pause, use a Rust loop with a saved cursor over the same backing. Nested loops have separate state. No second probe or advance occurs on resume.
 
@@ -503,48 +432,56 @@ No way number or unchecked unwrap is necessary here. If different pending transf
 
 ## 12. Numbers
 
-Use part 0, Scalar operations. Int8, Int16, Int32 and Int64 use i8 through i64. UInt8, UInt16, UInt32 and UInt64 use the matching unsigned types. Float16 and BFloat16 use part 2. Float32 and Float64 use f32 and f64.
+Use the exact numeric widths in part 2. Integer division and remainder check zero before the native operation. For a signed minimum and −1 the quotient wraps to the minimum and the remainder is zero. Validate a shift count before shifting. No integer narrowing or unary operation fails. Preserve floating unordered comparisons and one rounding at the destination. A runtime float-to-integer conversion checks the finite truncated value against the exact half-open bounds before casting.
 
-| Branch | Rust |
-| --- | --- |
-| Exact, Wrapping, Checked, IEEE | exact-width operator for a guaranteed result, wrapping method, checked result with fault, separately rounded floating operation |
-| Add, Subtract, Multiply, Negate | corresponding arithmetic or policy method |
-| Positive, Complement, BitAnd, BitOr, BitXor | identity, !, &, `\|`, ^ |
-| Divide, Remainder | guard zero for integers. Handle signed MIN and −1 explicitly before / or %. Remainder gives zero. Division gives MIN under Wrapping or the checked fault. Use floating / and % for IEEE. |
-| Power | integer pow by policy or platform floating powf |
-| ShiftLeft, ShiftRight, ShiftRightUnsigned | check count first. Shift left at width. For checked left shift, shifting the result back at the same width must recover the input. Use arithmetic right shift for signed values, logical for unsigned. Use native right shift or shift the unsigned bits then cast back. |
-| Preserve, IntegerModulo | identity, narrowing or sign change with as for Wrapping and try_from for Checked |
-| RoundInteger, RoundFloat | direct single rounding to destination, using the short-format helper when needed |
-| TruncateOrFault | check finite truncated value against exact half-open limits before cast |
-| Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual | `==`, `!=`, `<`, `<=`, `>`, `>=` on NumericDomain or validated Position offsets. Keep IEEE unordered results. Truth, Text and Identity use only equality or inequality per Compare. Use address equality on the same stable object or the provider's identity comparison for Identity and value for Text. |
+| Checked form | Source example | Shared fact | Rust or condition |
+|---|---|---|---|
+| `NumericOperator.Add` | `x+y` | Arithmetic or Unary, domain and policy | `x.wrapping_add(y)` |
+| `NumericOperator.Subtract` | `x-y` | Arithmetic or Unary, domain and policy | `x.wrapping_sub(y)` |
+| `NumericOperator.Multiply` | `x*y` | Arithmetic or Unary, domain and policy | `x.wrapping_mul(y)` |
+| `NumericOperator.Divide` | `x/y` | Arithmetic or Unary, domain and policy | `x.wrapping_div(y)` |
+| `NumericOperator.Remainder` | `x%y` | Arithmetic or Unary, domain and policy | `x.wrapping_rem(y)` |
+| `NumericOperator.Power` | `x**n` | Arithmetic or Unary, domain and policy | `x.wrapping_pow(n)` |
+| `NumericOperator.BitAnd` | `x&y` | Arithmetic or Unary, domain and policy | `x & y` |
+| `NumericOperator.BitOr` | `x\|y` | Arithmetic or Unary, domain and policy | `x \| y` |
+| `NumericOperator.BitXor` | `x^y` | Arithmetic or Unary, domain and policy | `x ^ y` |
+| `NumericOperator.ShiftLeft` | `x<<n` | Arithmetic or Unary, domain and policy | `x << n` |
+| `NumericOperator.ShiftRight` | `x>>n` | Arithmetic or Unary, domain and policy | `x >> n` |
+| `NumericOperator.ShiftRightUnsigned` | `x>>>n` | Arithmetic or Unary, domain and policy | `((x as u32) >> n) as i32` |
+| `NumericOperator.Positive` | `+x` | Arithmetic or Unary, domain and policy | `x` |
+| `NumericOperator.Negate` | `-x` | Arithmetic or Unary, domain and policy | `x.wrapping_neg()` |
+| `NumericOperator.Complement` | `~x` | Arithmetic or Unary, domain and policy | `!x` |
+| `ArithmeticPolicy.Exact` | `x+y` | Policy and selected width | `x + y` |
+| `ArithmeticPolicy.Wrapping` | `x+y` | Policy and selected width | `x.wrapping_add(y)` |
+| `ArithmeticPolicy.IEEE` | `x/y` | Policy and selected width | `x / y` |
+| `ConversionRule.Preserve` | `int32(i)` | Convert.from, to and policy | `i as i32` |
+| `ConversionRule.IntegerModulo` | `uint8(i)` | Convert.from, to and policy | `x as u8` |
+| `ConversionRule.RoundInteger` | `float32(i)` | Convert.from, to and policy | `x as f32` |
+| `ConversionRule.TruncateOrFault` | `int32(f)` | Convert.from, to and policy | `number::i32::from_float(n as f64,site)?` |
+| `ConversionRule.RoundFloat` | `float32(f)` | Convert.from, to and policy | `x as f32` |
+| `Relation.Equal` | `x===y` | Compare.relation | `a == b` |
+| `Relation.NotEqual` | `x!==y` | Compare.relation | `a != b` |
+| `Relation.Less` | `x<y` | Compare.relation | `a < b` |
+| `Relation.LessEqual` | `x<=y` | Compare.relation | `a <= b` |
+| `Relation.Greater` | `x>y` | Compare.relation | `a > b` |
+| `Relation.GreaterEqual` | `x>=y` | Compare.relation | `a >= b` |
+| `CompareSubject.NumericDomain` | `n<m` | Compare.subject | `x < y` |
+| `CompareSubject.Truth` | `ok===done` | Compare.subject | `b == c` |
+| `CompareSubject.Text` | `s===t` | Compare.subject | `a == b` |
+| `CompareSubject.ExternalValue` | `x === y` | selected native comparison | Use the supplied value contract. |
+| `CompareSubject.Identity` | `a===b` | Compare.subject | `core::ptr::eq(a,b)` |
+| `Comparison.Below` | `xs[i]` | Bound.comparison | `i < count` |
+| `Comparison.Through` | `xs.insert(i,v)` | Bound.comparison | `i <= count` |
+| `Fault.ZeroDivisor` | `x/y` | Language error and failed or left route | `if y == 0 { return Err(e) }` |
+| `Fault.ShiftRange` | `x<<n` | Language error and failed or left route | `if n >= 32 { return Err(e) }` |
+| `Fault.ConversionRange` | `int32(f)` | Language error and failed or left route | `return Err(e)` |
+| `Fault.Bounds` | `xs[i]` | Language error and failed or left route | `slice::check(i,n,site)?` |
+| `Fault.Order` | `s.slice(q,p)` | Language error and failed or left route | `if start > end { return Err(e) }` |
+| `Fault.Throw` | `throw e` | Language error and failed or left route | `return Err(e)` |
 
-## 13. Regular expressions
-Evaluate rewrite operands once in order. Call the saved callback with the current match through the same indirect call printer as an ordinary call. Wrap a plain result in Ok once. Keep the typed call and reference parameter paths separate from the remaining erased cases. In printer/runtime.ts share the table result and task startup adapters between functions, methods and frames.
+## 13. Library computations
 
-Compile the shared reader into the runtime. Follow part 0, Language faults and Results, for literals and dynamic inputs.
-
-| File | Owns | Excludes |
-| --- | --- | --- |
-| `runtime/text/pattern_steps` | from the text of a pattern and its flags to its table | whether the pattern is right |
-| `runtime/text/pattern_search` | one search from a place in a text | what is done with the match |
-| `runtime/text/pattern` | RegExp, Match and their calls | |
-| `runtime/text/pattern_matches` | the sequence of `findAll` | |
-| `runtime/text/unicode` | the characters of each property, and the simple case folding, of Unicode 17.0 | |
-| `emit/values/pattern` | the calls, and the constants of the literals | |
-
-- **The table** is a list of `i32`: four numbers at the front, the steps, the names of the groups. A step is a kind and its numbers. Every distance counts from its own place.
-- Try alternatives in order. Save forks and register history on an explicit stack. Skip to a byte only if every match must start with it under these flags. `/a/i` on `A` and `/a|b/` on `b` cannot skip to `a`.
-- **`RegExp`** is an `Arc` of the table. It can go to another thread and be copied.
-- One `static PATTERN_1: LazyLock<RegExp>` per literal text and flags. Only the cell has static storage. Initialize its Arc once at first use.
-- **`new RegExp(text, flags)`** asks the reader of the compiler first, `src/patterns`, which this backend has compiled into `pattern_reader.rs`, and gives its reason as the error.
-
-**`Match`** has the text that was searched, start and end in bytes, a list with the ranges of the groups, and the `RegExp` for the names. The text of a group is made when it is asked for.
-
-| Operation | Function of the runtime |
-| --- | --- |
-| `r.test(t)`, `r.find(t)`, `r.find(t, from)` | `test`, `search`, `search_from` with the check that the position belongs to the text |
-| `r.findAll(t)` | a `Sequence<Match>` of the runtime, which owns text, pattern and place |
-| replacement, rewrite, division and group access | dispatch section 2 using match ranges and part 0, Results |
+A slash expression enters as constant data. Write calls, choices and loops of the library using the same operations and closure convention as for user code. A borrowed iterator uses its selected advance call and a normal absence test. Keep the item loan under the checked result origin through the iteration, including cleanup.
 
 ## 14. Tests
 
@@ -555,7 +492,7 @@ Compile the shared reader into the runtime. Follow part 0, Language faults and R
 | a function of a library as a value, an environment with captures that end in steps beside others, an owner behind an interface that slices have too | programs: `foreign` |
 | all checks of numbers at the limits of each type, with and without overflow checks in the profile | runtime, cases |
 | calls, loops, function values and interface values against Rust written by hand | cost |
-| the engine against a list of patterns, texts, matches and groups, also random ones, which `test/support/patterns` writes with a version of Node that has Unicode 17.0 | runtime |
+| calls through a projected library value evaluate the receiver and lookup once | output |
 
 **Example.**
 
@@ -579,21 +516,59 @@ Compile the shared reader into the runtime. Follow part 0, Language faults and R
         return Ok(sum);
     }
 
-### Callback records supplied to the executor of part 5 §15
+### Stored registration and delivery callbacks
 
-In layout/environment.ts include the incoming register and deliver types with the two existing driver arrows when the
-application selects subscribe. These stored functions and the stop action share the ordinary typed form of §6. Select by
-access and lifetime, independently of the names of captured types. A synchronous body can read any owned field without a
-carried loan or recursive end. This includes an I/O lease beside a weak handle. Its release remains the record's duty. Use the
-selected ClosureBuild.exclusive bit to exclude an arrow that can change a capture. Keep retained loans and recursive ends on
-their checked representation. The borrow at invocation is of the record. Changing a payload through a lock or atomic operation
-does not change the captured handle.
+Keep the registration, delivery and stop functions of a suspension on their selected arrow ABIs. Use the capture rights of ClosureBuild for a shared or exclusive call and the selected end for every owned record. An unused record still owes its consuming end. Use a typed trait for mixed producers. Verify immediate delivery, revocation, late delivery and cleanup on rejection.
 
-When any selected producer of that arrow needs a language end, store the record and its call adapter together in one box. Its
-typed trait borrows the record on call and consumes the box on end. Use the ordinary reverse capture actions in
-emit/types/environment.ts. TryRelease returns their combined result even if never called. Release uses the same end only under
-the infallible contract. No separate copy of a handle survives the end. Keep plain items and supplied Rust closures on their
-existing constructors. Carry the choice through layout/layout.ts and tree/type.ts to printer/types.ts and printer/code.ts.
-Check both immediate delivery and detach over the shared and weak halves of a common Wake in test/command/host-graph.test.mjs.
-Check broker registration and detach with the installed node:console program, including all four stream writes in order within
-each stream.
+### Body, control and callable rows
+
+| Checked form | Source example | Shared fact | Rust or condition |
+|---|---|---|---|
+| `Ordinary` | `function f(): void {}` | Synchronous entry | `fn f() {}` |
+| `Terminal` | `@finish end(this: owned<X>): void {}` | Terminal receiver ends fields | `fn end(self) {}` |
+| `Constructor` | `constructor() {}` | Begin receiver held through finalizers | `Self { n }` |
+| `Task` | `async function f(): Task<void> {}` | Inner result and execution errors | `async fn work() -> Delivery<i32> { Delivered(1) }` |
+| `Sequence` | `function* f(): Sequence<int32> { yield 1 }` | Start before first request | `sequence::Sequence<T>` |
+| `AsyncSequence` | `async function* f(): AsyncSequence<int32> { yield 1 }` | Request and wait | `sequence::AsyncSequence<T>` |
+| `Declaration` | `const x = f()` | Slot and first store | `let x = f()` |
+| `Expression` | `f()` | Effects, discarded result and possible Background | `f()` |
+| `Assignment` | `x += n` | Pinned path, old read, computation and Write | `x = y` |
+| `Pattern` | `const [x] = move(xs)` | Unpack or pattern intervals | `let Row { x, y } = row` |
+| `Block` | `{ use(x) }` | Root or Scope | `{ f() }` |
+| `Statement.If` | `if (ok) a(); else b()` | Choose and reached arms | `if b { f() }` |
+| `Short circuit` | `ok && ready()` | Choose and selected arm | `p && q()` |
+| `Conditional value` | `ok ? x : y` | Choose, branch stores and nesting | `if c { x } else { y }` |
+| `While` | `while (ok) f()` | Leading guard in Loop.body | `loop { if !ready() { break } step() } until a shared header grant` |
+| `Do` | `do { f() } while (ok)` | Trailing guard in Loop.step | `loop { body(); if !cond() { break } }` |
+| `For` | `for (let i = 0; i < n; i += 1) f(i)` | Initializer, guard, Loop.step | `loop { if done() { break } body(); step() }` |
+| `Traversal` | `for (const v of xs) f(v)` | request(loop), walk, traversal or relay | `for v in &xs { f(v) }` |
+| `Await traversal` | `for await (const v of stream) f(v)` | Produce.waits and frame | `stream.next().await` |
+| `Element` | `for (const v of xs) f(v)` | Relative index, one source | `iter.next()` |
+| `Scalar` | `for (const c of s) f(c)` | Unicode scalar number | `s.as_str().chars().next()` |
+| `Produce` | `for (const n of items()) f(n)` | One request, item or exhaustion | `producer.next()` |
+| `Catch` | `try { f() } catch (e) { g(e) }` | Protect.handler, including cleanup errors | `Err(e) => recover(e)` |
+| `Finally` | `try { f() } finally { g() }` | Protect.finalizer, pending and continuations | `finish()` |
+| Local owner | `let g = gate.lock()` | ordinary local and scope end | `let g = gate.lock()?;` on a direct failure route |
+| `ReturnExit` | `return v` | Pending value or void | `return x` |
+| `ThrowExit` | `throw e` | Taken error | `return Err(e)` |
+| `BreakExit` | `break` | Selected loop | `break with a label only for a nonlocal target` |
+| `ContinueExit` | `continue` | Selected step | `continue for a step-free loop, break to the step otherwise` |
+| `KnownCallable.InstanceId` | `const f = twice` | ValueTarget.known if present | `twice(x)` |
+| `KnownCallable.ClosureId` | `const f = () => x` | ValueTarget.known if present | `f(x) with its bound environment` |
+| `KnownCallable.ExternalId` | `const f = host` | ValueTarget.known if present | `provider::read(x)` |
+| `BodyId.InstanceId` | `f()` | BodyList identity | `fn f() {}` |
+| `BodyId.ClosureId` | `() => x` | BodyList identity | `let f = \|\| x` |
+| `ResultMode.Value` | `return move(x)` | ResultBinding owns the result | `let x = f()` |
+| `ResultMode.Read` | `return p.x` | Borrowed result origin | `&a.x` |
+| `ResultMode.Mut` | `return p.x` | Exclusive result origin | `&mut a.x` |
+| `ValueTarget.unknown` | `cb(x)` | No known target, keep the signature | `f(x)` |
+| `FunctionEnd.absent` | `return f` | Use full type effect | `Use the full type end and its error route` |
+| `FunctionEnd.empty` | `const f = twice` | Environment free supplier | `no environment end` |
+| `FunctionEnd.closure` | `const f = () => x` | Proved nonthrowing supplier | `release(f)` |
+| `SlotUse` | `let i = 0` | Discriminator for the five roles localSlot, constantSlot, temporarySlot, loopSlot and resultSlot. InputSlot and CaptureSlot carry positions separately. | `let i = 0` |
+| `StaticConstant` | `new uint8[N]()` | Template operand with symbolic term. Resolve before publication. A reached StaticConstant is an internal error. A closed StaticValue extent is valid. | `[0u8; 4] after resolution only` |
+| `Transfer` | `move(x)` | Move, Copy, Borrow, Write, Pin and Unpin. Use the selected place, ordered uses and rights. | `let y = x` |
+| `Compute` | `n + 1` | Arithmetic, Unary, Compare, Not, Convert, Bound, Test and Find. Read the selected domain or test. | `n.wrapping_add(1)` |
+| `Build` | `[a,b]` | Begin, Complete, ArrayBuild, ArrayFill, ClosureBuild, InterfaceBuild, Widen and Join. Preserve construction order. | `[a,b]` |
+| `Parts` | `s.split(i)` | Unpack, UnpackList and Split. Keep each output and its support. | `s.split_at_mut(i)` |
+| `Control` | `await t` | Scope, Choose, Loop, Protect, Leave, Start, Background, Await, Yield and Advance. Follow each contextual start. | `t.wait().await` |

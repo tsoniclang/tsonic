@@ -1,8 +1,8 @@
 # Rust and the shared specification
 
-This table maps the [shared specification](https://github.com/tsoniclang/tsonic/tree/main/spec/current)
-to the [target design](HLD.md). The 0.3.0 npm release includes
-JavaScript, Mojo, C# and Rust. Each row describes a Rust requirement.
+This table maps the [shared specification](https://github.com/tsoniclang/tsonic/tree/31840d91e/spec/current)
+to the [target design](HLD.md).
+Each row describes a Rust requirement.
 Shared language checks apply to all targets. A native operation also
 needs a provider for the selected target. A design entry alone does
 not establish that an operation is available.
@@ -17,11 +17,11 @@ When a shared rule rejects a use, keep its finding. Do not turn it into a
 Rust diagnostic. A valid program outside the platform's capabilities
 needs a precise [refusal](HLD.md#5-limits-and-refusals).
 
-The shared chapters on [values](https://github.com/tsoniclang/tsonic/blob/main/spec/current/VALUES.md),
-[generics](https://github.com/tsoniclang/tsonic/blob/main/spec/current/GENERICS.md),
-[ownership](https://github.com/tsoniclang/tsonic/blob/main/spec/current/OWNERSHIP.md),
-[resources](https://github.com/tsoniclang/tsonic/blob/main/spec/current/RESOURCES.md)
-and [native boundaries](https://github.com/tsoniclang/tsonic/blob/main/spec/current/BOUNDARIES.md)
+The shared chapters on [values](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/VALUES.md),
+[generics](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/GENERICS.md),
+[ownership](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/OWNERSHIP.md),
+[resources](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/RESOURCES.md)
+and [native boundaries](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/BOUNDARIES.md)
 apply together. The testing obligations include both positive executions
 and deliberately rejected programs. Use the shared study for background.
 A measured prototype cannot override a rule.
@@ -42,6 +42,10 @@ refer to the following files.
 | 7 | [Command](lld/07-command.md) |
 | 8 | [Tests](lld/08-tests.md) |
 | 9 | [GPU support](lld/09-kernels.md) |
+| 6A | [Foreign calls](lld/06a-foreign-calls.md) |
+| 6B | [Native bindings](lld/06b-runtime-roles.md) |
+| 6C | [Crate declarations](lld/06c-rustdoc.md) |
+| 10 | [Machine operations and driver](lld/10-machine.md) |
 
 | Shared part | What the shared compiler settles | Rust owner and required outcome |
 | --- | --- | --- |
@@ -54,27 +58,28 @@ refer to the following files.
 | 06 Closures | Capture modes and acquisition order, mutations, escape and call effects. | 4 §§6–7 and 3 §§7–9. Use the selected environment, dispatch table or trait object. End owned captures in reverse acquisition order. |
 | 07 Evaluation | Constants, required static expressions, compile-time functions, valid values and limits. | 2 §11 and 4 §3. Use computed values. No native evaluation of a source expression at compile time. Ordinary function calls stay at runtime. |
 | 08 Failure | Throw, handlers, finalizers, faults, non-returning operations and cleanup-only failures. | 3 §§7–8 and 4 §11. Use `Result`, preserve the exit through finalizers and release an abandoned result. Finish cleanup even if another error replaces the first. |
-| 09 Concurrency | Task use, thread obligations, loans over suspension, closing edges, background statements, guards, sendability and sharing. | 2 §9 and 5 §§2–11. Pin frames, use the loop of the executing thread, close at the suspension and drain background work on normal exit. Native thread creation stays outside the language. |
+| 09 Concurrency | Task delivery, thread rights, excluded suspensions and cleanup. | 5 and 10 §2. Keep the caller executor, publish once and revoke before close. |
 | 10 Self build | Common generation and comparison rules, examples and coverage. | 7 §6 and 8 §§2,9. Build the command from the shared sources and compare successive output generations. Measure memory on the full build. |
 | 11 Interface | Program construction, reporting declarations, findings and a successful checked program. | 1 §§2–3, 6 §11 and 7 §4. Use the public command boundary, with the documented shared core rows inside the backend. Never change the checked input on a retry. |
 | 12 Cases | Corpus, generated sets, expected results, traces, refusal rules and whole packages. | 8 §§2–4,10. Emit every accepted entry, build and run calls and compare one common answer. Keep closing and native quirks in Rust tests. |
 | 13 Modules | Discovery, target selection, package ownership, internal access and automatic imports, paths, re-exports, module identity and form checks. | 1 §§6,8–9 and 7 §§2–4. Ask Cargo about direct installed dependencies. Key modules by package instance. Use the logical output path and actual source site. No provider fallback after resolution. |
 | 14 Descriptions | Declared effects, modes, callback paths through arguments and results, ownership, acknowledgement and native obligations. | 6 §§3–9. Consume named links, facts and native files. Preserve the condition on the selected interface method even if its implementation has none. An unsupported declaration retains its reason. LINK10 belongs to the shared use check. Missing, repeated or incompatible Rust links give RUST_LINK. |
 | 15 Iteration and async | Iterators, async functions and methods, generators, delegation, background tasks, entry rules and opaque values. | 4 §9, 5 §§3–11 and 6 §10. Advance and close the correct source, including delegated sequences. Preserve the distinction between absent `Unknown` and outer absence. |
-| 16 Libraries | Ambient names and common module contracts. | 6–7 and [libraries](../libraries.md). Resolve `js:`, `node:`, and JSON through installed packages. Library rounding belongs there. No reserved path for a backend shortcut. |
+| 16 Libraries | Package resolution and common declarations. | 6 and 7 §10. Bind actual installed sources by instance. |
 | 17 Arrays | Extents, index proofs, checked access, spread, parts, splitting, exchange and structural changes. | 2 §§5–6 and 3 §6. Preserve the base, index and associated `Bound` identity, check before address formation, keep disjoint slice ranges and honor total requested capacity. |
-| 18 Text and maps | Unicode, positions, number text, templates, key types, entry order, lookup and release. | 2 §§7–8. Use UTF-8, UTF-16 conversions at explicit boundaries and checked equal text for positions. Preserve insertion order, a single search per find and value-before-key cleanup. |
-| 19 Regular expressions | Pattern grammar, literals, flags, captures, matches and replacement. | 4 §13. Use the shared reader for runtime construction and the UTF-8 matcher for search. Verify zero-length progress, invalid groups and Unicode tables. |
+| 18 Text and collections | Text order, joins and checked library bodies. | 2 §§7–8 and 4 §9. Preserve scalar boundaries, carried origins, order and ordinary calls. |
+| 19 Slash expressions | Select the package factory and evaluate the expression. | 2 §11 and 4 §13. Emit its constant data and the selected calls. |
 | 20 Records and patterns | Record layout, destructuring, rest, ordering, transfers and partial values. | 2 §3, 3 §6 and 4 §10. Compute expressions in source order before placing values in layout order. Move each selected part once and release the remaining parts. |
 | 21 Command | Options, project creation, settings, source discovery, path checks, writes, diagnostics and exit codes. | 7 §§2–7. Same selection and inspection in check and build. Only the common writer installs output. Cargo builds the application separately. |
 | 22 AST | Compile-time reflection, quotation identity, references and use restrictions. | 4 §3. AST values and quotation parameters never cross the runtime boundary. Emit resulting constants and remaining arguments in order. |
 | 23 Code | Parse, scope, check, type references, identity, generated function and source location. | 1 §6 and 4 §3. Use that ordinary instance. No Rust parser for Tsonic, runtime compiler or interpretation. |
-| 24 Native targets | Reach, caller and escape proofs, task makers, live slots, shared owners, cleanup, Unicode, interface requirements, supply and refusal shape. | 1 §§3,7–8 and 3 §§5–9. Preserve facts in layouts and access paths. Use one link per external id and the first refusal at the responsible site. |
+| 24 Native targets | Reach, storage, crossing, effects, demand and supply. | 1 §§3,8 and 10 §2. Use one selection including its driver, clone calls and element ends. |
 | 25 Kernels | GPU support | [9](lld/09-kernels.md). Rust refuses the GPU package at compile time. |
-| [27 Attributes](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/27-attributes.md) | Checked attributes belong to source declarations and imported item identities. | 2 Target access. Bind in the reader, select by origin and emit Rust attributes. RUST_ATTRIBUTE names the unsupported request at the marker. |
-| [28 Access](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/28-access.md) | Bound.check(test) chooses the comparison at a single acknowledged projection. | 2 Target access. Preserve the address and the checked failure path for test output. |
-| [29 SIMD](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/29-simd.md) | Shared vector and mask package, contiguous lane order and scalar arithmetic semantics. | 2 Target access. Rust owns packed storage and primitive operations. |
-| [30 Memory](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/30-memory.md) | Plain unfilled storage, pointers and selected allocators via library contracts. | 2 Target access. Use the storage and pointer providers selected for Rust. |
+| [26 Public contracts](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/26-public-contracts.md) | Carriers, static orders, copied views, projected methods and iteration. | 2 §§8–10, 4 §3 and 10 §§1,4–5. Inspect generated methods, typed actions and negative raw boundaries. |
+| [27 Attributes](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/target-access/27-attributes.md) | Checked attributes belong to source declarations and imported item identities. | 2 Target access. Bind in the reader, select by origin and emit Rust attributes. RUST_ATTRIBUTE names the unsupported request at the marker. |
+| [28 Access](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/target-access/28-access.md) | Bound.check(test) chooses the comparison at a single acknowledged projection. | 2 Target access. Preserve the address and the checked failure path for test output. |
+| [29 SIMD](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/target-access/29-simd.md) | Shared vector and mask package, contiguous lane order and scalar arithmetic semantics. | 2 Target access. Rust owns packed storage and primitive operations. |
+| [30 Memory](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/target-access/30-memory.md) | Plain unfilled storage, pointers and selected allocators via library contracts. | 2 Target access. Use the storage and pointer providers selected for Rust. |
 
 ## Cross-cutting checks
 
@@ -87,6 +92,3 @@ refer to the following files.
   Do not invent an entry to force native emission. A wrong installed
   package, an unsupported declaration, a platform refusal and an internal
   defect have different owners. Retain the first responsible site.
-- The [work plan](../work.md) lists open checks and dependencies.
-  The [decision record](../decisions.md) distinguishes approval from
-  proposals. Resolve open contracts before accepting the affected slice.

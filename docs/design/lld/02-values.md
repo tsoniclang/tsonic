@@ -1,6 +1,6 @@
 # 2. Values
 
-[Lowering the checked program](../lowering.md) owns Rust form selection and the safety boundary.
+[Part 1](01-output.md#selection-rules) governs selection. [Part 8](08-tests.md#safety-boundary) defines the safety boundary.
 
 How each closed type is represented in Rust. `layout` decides it once for the whole program, and `emit` asks it. Loans in values are in [part 3](03-loans-and-releases.md), function values and interface values in [part 4](04-functions.md), tasks and sequences in [part 5](05-tasks-and-threads.md).
 
@@ -13,51 +13,56 @@ How each closed type is represented in Rust. `layout` decides it once for the wh
 | `layout/class` | class identity, native owners and field names | functions of the struct |
 | `layout/union` | native spelling of each part for the manifest, value and loan | deriving the optional payload |
 | `layout/box` | physical indirection on selected inline edges | ownership groups |
-| `selection/arguments`, `emit/types/typing` | Send and Sync bounds and the selected owner representation | granting source transfers |
+| `selection/arguments`, `emit/types/typing` | selected Send and Sync bounds on native types | choosing library ownership |
 | `layout/layout` | the answers of all files of the folder | |
 | `emit/types/struct`, `printer/struct` | fields in order, derives, private identity byte, getters and release | layouts |
 | `emit/types/variant` | enum and loan arms, conversions using part 3 projections | forming raw addresses |
 | `emit/body`, `emit/values/array`, `emit/values/constant` | making objects, arrays and constants | |
 | `emit/values/union` | tests of an arm, `Widen` | |
-| `emit/operations/list`, `emit/operations/map`, `emit/values/text`, `emit/values/unknown`, `emit/values/shared` | the operations of each type as calls | how they work |
+| `emit/operations/list`, `emit/values/text`, `machine/instruction` | indexed expressions, text joins and carrier layout | library method choice |
 | `runtime/collections`, `runtime/text`, `runtime/numbers`, `runtime/sharing`, `runtime/storage` | how they work | types of a program |
 
 ## 2. The form of each type
 
-| Tsonic | Rust | By hand |
-| --- | --- | --- |
-| `int8` … `uint64`, `float32`, `float64` | `i8` … `u64`, `f32`, `f64` | the same |
-| `float16`, `bfloat16` | distinct transparent `F16`, `BF16` over `u16`, including in arrays and constants | format types or hardware intrinsics |
-| `boolean` | `bool` | the same |
-| `Index<N>` | `u32`, also for a constant index | `usize` |
-| String | static UTF-8, borrowed str, owned String, Text for a retained claim | the same |
-| `Position` | a struct with a `Text` and an offset | `usize` |
-| class, also with `@reference`; record | a struct in place | the same |
-| Array `T[N]` | `[T; N]` in place for positive N, `tsonic_runtime::Empty<T>` for zero | the same |
-| List `T[]` | `Vec<T>` | the same |
-| `Slice<T>` | `&[T]` or `&mut [T]` with a known lifetime, use the original selected range | `&[T]`, `&mut [T]` |
-| `Map<K, V>`, `Set<K>` | `Map<K, V>`, `Set<K>` of the runtime | `HashMap`, or `IndexMap` of a crate |
-| `T \| null` | `Option<T>` | the same |
-| other unions | a generated `enum` | the same |
-| function | function item or typed closure as in part 4 | `Box<dyn FnMut>`, `&mut dyn FnMut` |
-| interface | `Box<dyn Shape>` with a generated trait | `Box<dyn Shape>`, `&dyn Shape` |
-| `null` alone | `Option<Infallible>`. Its sole value is `None`. This keeps absence distinct from void, including behind a loan. | the same |
-| `void` as a result | `()`, also when Rust omits the return type | the same |
-| `never` | `Infallible` in every type position, including a result. | `!` for a diverging expression |
-| immutable scalar loan | a Rust reference, or the loaded scalar at its last use | the same |
-| loan for reading of another union | the union of the loans of its arms ([part 3](03-loans-and-releases.md#4-loans-that-can-be-missing)) | a reference |
-| any other loan as an input | a reference | the same |
-| any other loan in a value or as a result | tied reference or stable projection | a reference with a lifetime |
-| `Shared<T>`, `Weak<T>` | std strong and weak handles by crossing | `Rc<T>`, `Arc<T>` |
-| `Atomic<T>` | `AtomicI32` and the others of `std` | the same |
-| Mutex, Guard | tracked native mutex, guard with owner token | std::sync::Mutex, MutexGuard |
-| Task, Sequence, AsyncSequence | handle to a pinned activation ([part 5](05-tasks-and-threads.md)) | Future or iterator |
-| `RegExp`, `Match` | structs of the runtime ([part 4](04-functions.md#13-regular-expressions)) | |
-| `Error` | `Failure`: text, place in the source | `Box<dyn Error>` |
-| `Unknown` | an enum of the runtime | `Box<dyn Any>` |
-| a type of a crate | that type with the lifetimes of its origins ([part 6](06-libraries.md#5-forms)) | the same |
+| Checked form | Source example | Shared fact | Rust or condition |
+|---|---|---|---|
+| `Primitive.Int8` | `n: int8` | Domain, signed width and scalar bits | `i8` |
+| `Primitive.Int16` | `n: int16` | Domain, signed width and scalar bits | `i16` |
+| `Primitive.Int32` | `n: int32` | Domain, signed width and scalar bits | `i32` |
+| `Primitive.Int64` | `n: int64` | Domain, signed width and scalar bits | `i64` |
+| `Primitive.UInt8` | `n: uint8` | Domain and unsigned width | `u8` |
+| `Primitive.UInt16` | `n: uint16` | Domain and unsigned width | `u16` |
+| `Primitive.UInt32` | `n: uint32` | Domain and unsigned width | `u32` |
+| `Primitive.UInt64` | `n: uint64` | Domain and unsigned width | `u64` |
+| `Primitive.Float16` | `n: float16` | Domain, rounding and bit pattern | `F16` |
+| `Primitive.BFloat16` | `n: bfloat16` | Domain, rounding and bit pattern | `BF16` |
+| `Primitive.Float32` | `n: float32` | Domain, rounding and bit pattern | `f32` |
+| `Primitive.Float64` | `n: float64` | Domain, rounding and bit pattern | `f64` |
+| `Primitive.Boolean` | `ok: boolean` | Kind and truth bits | `bool` |
+| `Primitive.String` | `s: string` | Kind and text value | `&str for a read, String for owned text. A retained range keeps its source.` |
+| `Primitive.Absence` | `return null` | Absence constant and type | `Option<Infallible>` |
+| `Primitive.Void` | `function log(): void {}` | Signature and absent result slot | `()` |
+| `Primitive.Never` | `function stop(): never { throw new Error("x") }` | Result kind and completes | `Infallible` |
+| `Primitive.Int128` | `i: int128` | four signed words interpreted once | `i128` |
+| `Primitive.UInt128` | `i: uint128` | four unsigned words | `u128` |
+| `StaticValue` | `a: int32[3]` | Domain and bits of extent or static argument | `[i32; 3]` |
+| `Class` | `new X()` | ClassLayout, reference, fixed, category Value/Owner/Handle, external and identity | `struct Total { n: i32 }` |
+| `InterfaceType` | `const r: Reader = new FileReader()` | InterfaceLayout.requirements and Delivery | `Box<dyn Shape>` |
+| `Record` | `const p = { x: 1 }` | RecordLayout field positions and modes | `struct Row { x:i32, y:i32 }` |
+| `Union` | `x: A \| B` | Alternatives and conversion, including absence | `Option<T>` |
+| `Function` | `f: (x: int32) => int32` | Signature inputs, result and ResultBinding | `Function item or closure. A named callable type can use fn(i32) -> i32.` |
+| `Library.Array` | `new uint8[32]()` | Element and static extent | `[u8; 32] for this extent` |
+| `Library.List` | `let xs: int32[] = []` | Element, growth and cleanup | `Vec<T>` |
+| `Library.Slice` | `xs.slice(1)` | Element, range, access and support | `&[T]` |
+| `Library.Task` | `t: Task<X>` | Inner type, maker, delivery and close | `impl Future with explicit start, result and close` |
+| `Library.Sequence` | `s: Sequence<X>` | Item, first request and close | `Iterator with explicit end when needed` |
+| `Library.AsyncSequence` | `s: AsyncSequence<X>` | Item, request wait and close | `Pinned producer with request and close` |
+| `Library.Error` | `new Error("x")` | Failure carrier and message | `Failure` |
+| `Carrier` | `Block<T>`, `UnsafeCell<T>`, `Word<T>` | Closed kind and element | [Part 10](10-machine.md#1-representation-and-operations) |
+| Loan | `x: mut<T>` | Support, rights and lifetime | [Part 3](03-loans-and-releases.md#2-the-forms-of-a-loan) |
+| External | Imported type | Closed identity, category and origins | [Part 6](06-libraries.md#5-forms) |
 
-Use part 0, Field vocabulary and Components of the program tables. Primitive Entry is a collection position with a missing sentinel. An Index is a u32. StaticValue supplies bits for specialization, never a runtime parameter. Class with no category uses section 3. Value, Owner and Handle use the native value, unique resource and identity binding of part 6. Keep requiresFinish and field visibility independent of Rust destructors. Boolean uses bool. Emit constants Scalar from typed bits (Bits), Text from a literal, Absence from its empty representation, Pattern through part 4, Aggregate and FilledArray per section 11, and Callable via the declared instance or external.
+Use static bits at specialization only. Apply section 3 to a class without a native category. Class fields, variants and ordinary methods implement library abstractions. A package can define a map, an owner with strong and weak references or a lock without acquiring a target tag. Preserve `requiresFinish` and field visibility independently of Rust destruction.
 
 **Divergence.** A native diverging expression coerces to `Infallible`. If the checked call has no normal successor, emit its failure and release edges and finish the impossible success path with `unreachable!()`. A broken native promise must never lead to unchecked execution.
 
@@ -117,7 +122,7 @@ For `f<K>(x:owned<T|K|null>)` substitution can leave just K and absence. Read co
 
 Use a pattern on the selected payload. Hold the matched borrow, split disjoint fields together and never borrow a parent through a live conflicting child.
 
-**Absence.** Use part 24's unique optional payload for `Option<T>`. A missing `Option<Unknown>` differs from a present Unknown holding absence. Rust chooses niches.
+**Absence.** Use the unique optional payload from part 24 for `Option<T>`. Preserve each level of absence. Rust selects any niche.
 
 **Other unions.** Use an enum with one case per closed non-null alternative. Wrap it once in Option if absence remains. Use one name allocation for the public type and all needed companion forms. The next loan enum illustrates private erasure. A public Rust borrower uses lifetimes and private fields as in part 3.
 
@@ -147,7 +152,7 @@ Use a pattern on the selected payload. Hold the matched borrow, split disjoint f
 
 **Closed shape tests.** With all or none of the arms selected, evaluate the place once by reference and use the known answer. A shared field in a nullable type with one value arm projects through the option payload. In a tagged union use the field position supplied for the selected arm. A shared step reaches an owned value. Only a field step may introduce another stored loan.
 
-**Copying after a test.** A `Copy` can name the whole union although `is` has excluded some arms. If all arms can be copied, the enum has `Clone`. Otherwise the copy is a `match` over the arms that are left.
+After a test, copy the selected view only. Match by reference where a different arm cannot be duplicated. Preserve the active discriminant and any carried loans as in section 10.
 
 ## 5. Fixed arrays
 
@@ -160,14 +165,14 @@ Select the collection once. Coerce a positive array or vector to its borrowed sl
 For positive N use `[T; N]` in place.
 
 - ArrayBuild gives `[a,b,c]` or `vec![a,b,c]`. ArrayFill uses Empty at zero extent without an element default. Otherwise apply part 0, Results, with independent array initializers.
-- Use ElementStep and its optional Bound as described below. An Index alone adds no operation.
+- Use ElementStep and its optional Bound as described below. A library index converts to its checked unsigned offset before the access.
 - `length` is a constant, and `exchange(i, j)` is that of [section 6](#6-lists-and-slices).
 
 ## 6. Lists and slices
 
-Choose the list representation once in layout. Use shared part 24 §3, `storage(program, selected)`. For a whole list obtain the node with `selected.loans.nodes.slot(body, slot)`, its group with `group(node)`, then its requirements with `needs(group)`. No answer, or null for Unknown, needs a general Vec. Never repeat the group analysis in Rust.
+Choose the list representation once in layout. Use shared part 24 §3, `storage(program, selected)`. For a whole list obtain the node with `selected.loans.nodes.slot(body, slot)`, its group with `group(node)`, then its requirements with `needs(group)`. An absent answer needs a general Vec. Never repeat the group analysis in Rust.
 
-Only a known group without lengthChange, capacity or removal can use a fixed representation. Require an exact extent uniform across all constructions for an array. For a borrowed input with a matching interval use a slice with the read or change right of that input. Respect both readProjection and changeProjection in every member. The group grants no access, reuse, or change in ABI. Whole transfers and direct calls use the same selected representation. Maps, sets and text retain the general representation in the absence of specific evidence.
+Only a known group without lengthChange, capacity or removal can use a fixed representation. Require an exact extent uniform across all constructions for an array. For a borrowed input with a matching interval use a slice with the read or change right of that input. Respect both readProjection and changeProjection in every member. The group grants no access, reuse, or change in ABI. Whole transfers and direct calls use the same selected representation.
 
 A slice uses the loan forms of part 3. No element borrow grants ownership of a Vec header. Preserve the checked backing, live range and permissions when the slice is stored. For `save(xs.slice(i,j))` a tied argument may use `save(&xs[i..j])` after the checks if xs survives every retained access. An adapter-local copy is invalid if the receiver can see later writes. A foreign length does not authorize access to spare capacity. A transfer ends the old claim once.
 
@@ -175,9 +180,9 @@ A slice uses the loan forms of part 3. No element borrow grants ownership of a V
 | --- | --- |
 | `count` | Use `list.len() as u32` under the count invariant. Where native lengths can enter unchecked, use `list::count(list.len())` to enforce the limit. |
 | `add` | `push` with a proved growth bound and sufficient room. Otherwise `list::add` checks for terminal exhaustion before push, including zero-sized elements. |
-| `reserve(n)` | For `n > capacity` call `reserve(n - len)` once. The request is total room and the count does not change. |
+| `reserve(n)` | Check room for n additional elements against the count limit. Call `v.reserve(n)` without changing length. |
 | `insert(i, x)` | `insert`. Preserve the earlier Core check `i <= count` and enforce the same growth limit as add. |
-| append of a `Slice<T>` | `spread_slice` of the runtime: `extend_from_slice` |
+| borrowed append | Reserve for the source length plus the supplied extra. Append the admitted copies in source order. |
 | owned append | `spread_list` moves the Vec into an empty, unallocated destination. `[...move(xs)]` keeps the allocation. Otherwise append elements. |
 | fresh allocation for a literal | For a single leading spread request exactly `extent + extra` slots per part 0, Capacity and cost. Keep spare capacity on reuse. |
 | `pop` | `pop()` |
@@ -185,8 +190,8 @@ A slice uses the loan forms of part 3. No element borrow grants ownership of a V
 | exchange(i,j) | both checks in order, then `xs.swap(i,j)` only for unequal indices |
 | `replace(place,value)` | `std::mem::replace` on the selected writable place, returning the displaced value |
 | clear, smaller resize | Use `clear()` when there is no end to observe. Otherwise detach all removed elements first. Retain capacity. End them backwards via part 3, even after error. |
-| larger `resize` | borrow the fill value once, copy it once per new element, leave the old prefix in place |
-| `part`, `partToChange` | check both bounds before ordering, then borrow the selected slice |
+| larger `resize` | The selected instance and growth failure route are in [part 10](10-machine.md#4-machine-call-ownership). |
+| `part`, `partToChange` | Compare two explicit endpoints first. Then check the upper endpoint, or the sole start, against the length. Lend the original slice. |
 | an array or a list as a slice | `as_slice` on the place |
 | `at[i]` | evaluate once, honor Bound and its error route, then use the checked element |
 
@@ -197,29 +202,18 @@ A slice uses the loan forms of part 3. No element borrow grants ownership of a V
 - For list replacement use section 7.
 - A `Vec` in Rust can have at most `isize::MAX` bytes. Counts of the language are `uint32`. Keep the count representable before a growth, including append, and at native entry. Never truncate it. Exceeding this range is exhausted storage. End the process without a catchable error.
 
-## 7. Text and positions
+## 7. Text and joins
 
 Use `&str` for a temporary observation, `String` for owned data and static text for literals. A retained range carries its original text and UTF-8 byte boundaries. Validate bytes once at ingress. Use a shared backing only for outstanding claims that need it. Use std storage and typed slices.
 
-Build a join, replacement, case change or template in a local `String`. Move the finished buffer once into its destination. An arbitrary Text claim can be copied, retained and sent to a different thread. When this general form is required, a dynamic value owns an `Arc<String>`. A literal uses `&'static str` and no allocation. A retained dynamic part shares the same allocation. Keep both bounds relative to the original owner, including on a slice of a slice. Use two u32 bounds when both fit and a shared descriptor with full native bounds otherwise. No truncation. Preserve the three-word optional text on the 64-bit target.
+Build a join or template in a local `String` and move the buffer once. Keep complete UTF-8 scalars, checked size arithmetic and the exact selected count width.
 
-Use a literal subslice for a part of a literal and the empty literal for an empty part. Retain a part for slice, tail, trim, split, a match or a group. Use the same checked range for slice and its immediate byte count. Do not keep a separate chain of parents. Read with native string slicing, without rescanning bytes. Compare and hash the selected contents. The same range of the same storage is a constant-time equality case. A position remains valid on an independently allocated equal text.
+A retained native range owns its backing and validated byte endpoints. An empty range can use the empty literal. Compare the contents of the selected ranges. Equal endpoints on the same storage permit a constant-time equality check.
 
 On extension use `Arc::get_mut` only for the whole dynamic string. A shared value, literal or part copies exactly its selected prefix into a fresh string before extension. Short-lived builders never test uniqueness per character. Use native formatting of prepared arguments and decimal integers.
 
 Use the prepared receiver of a native list or text method unchanged. Preserve the explicit reference to the selected place through the method call, including a method obtained by Rust dereference coercion. Removing the reference would ask Rust to infer a new loan.
 
-Use the ordinary methods `is_empty`, `contains`, `starts_with` and `ends_with` on a borrowed receiver. A single literal scalar is a char. Borrow any other needle as `&str`, including a combining sequence or the empty text. Use the generic Needle trait only for operations that must also keep positions, split or replace. Use `len()` for bytes and `chars().count()` for scalar count with the same checked width conversion as a list. Keep the language whitespace predicate for trim and preserve the owner when the full text survives.
-
-Ask part 24 §5 Nesting.presence at a two-input find or findLast.
-Only a granted position test can use a bool. Follow the existing
-Fillers links back from that test to give its whole holders, including
-read loans, the same physical bool. If the links cannot name all
-holders keep the position representation. At the original search
-emit contains with the same prepared arguments. Preserve each transfer
-and write. Test absence by negating the bit and presence by reading it.
-Any further negation stays at its own use. A start argument, another
-observer or an escaping position keeps the complete search and checks.
 This grant never licenses a byte offset for a walk.
 
 For Join use the prepared arguments once. `join` allocates for the measured UTF-8 length. Use the numeric formatter for templates. Preserve input rights through the last read.
@@ -242,149 +236,44 @@ For a fixed suffix of individual scalar additions in the same block, each additi
 
 ### Scalar text
 
-Read UTF-8 by scalar boundary. Use part 24, Tables of Unicode, for case and trim. Convert UTF-16 offsets by counting encoded units. Use strict decoding and `char::from_u32`. Apply part 0, Results, for all position and conversion cases.
+Read a scalar with `str::chars` and preserve the UTF-8 boundary through suspension. Join formats numeric values in the original domain with `number_text`. A string method, search cursor or slash constant follows its ordinary closed body or selected native call. No class changes representation because a later call tests its result.
 
-**`Position`** has the text and the offset in bytes. An offset is always at the beginning of a character. A position of an unequal text fails with the fault of the language. The comparison of two texts looks at the two addresses and counts first, and at the bytes only if these differ. `next`, `previous`, `after`, `code`, `find`, `findLast`, `offset16`, `at16`, `offset8` and `at8` are functions of `runtime/text/position`. Retain both source claims even for two local searches of the same receiver. Check the sources and bounds order at the original operations.
+## 8. Simultaneous access
 
-In src/emit/values/text.ts select the two byte operations by their
-checked builtins. Keep the site of offset8. In runtime/text/position.rs
-reuse checked to require equal text and list::count to convert the
-stored byte number. For at8 use str::is_char_boundary, which accepts
-zero and the end and rejects interior bytes and offsets past the end.
-Only construct a position after that check. Neither conversion scans
-for an offset, builds a table or copies the bytes. The two functions
-are the six lines approved for the private representation. Update the
-exact file digest in test/architecture/native.test.mjs. Check the
-boundaries of `a😀b` and a position of another text in
-test/output/offsets.test.mjs.
+Evaluate one call for each projected receiver. Save the returned loan and its support for the entire update. A user cursor advances by ordinary calls and a test for absence. Its item carries the origins of the returned view. Keep the cursor and source alive through exit cleanup.
 
-For R15 read shared part 24 §5 `textWalks(program, code)` once per
-body. A non-null `source(slot)` identifies an unchanged borrowed text
-throughout the walk. Represent that position locally by a byte offset
-of type `usize` and a nullable holder by `Option<usize>`. Keep absence
-distinct from the boundary just past the last scalar. Copies, projections
-and assignments use the same representation. Evaluate each input once
-in the original order. Start at zero and end at the UTF-8 byte length.
-Read the first scalar of the suffix for `code` and `next`. For `previous`
-read the last scalar of the prefix. Add or subtract that scalar's UTF-8
-width only on success. No scalar gives absence. A null proof leaves the
-complete position and all checks in place. Check both paths in
-`test/output/offsets.test.mjs`.
-
-Use `number_text` for Join and Parse under part 0, Results. Keep the original numeric format through formatting and round from digits directly to that format.
-
-### Selected Rust forms for positions, storage and values
-
-Use a single decision per checked place and operation. The following rules refine §§7–9 and the bindings in 1 §6 and 3 §§3–6.
-
-- For a Find whose sole observer is builtFound according to Nesting.presence, emit map::contains_key(&map, &key) at Find. Its result and the intervening single-source copies are bool. The observer reads this value. Other searches keep their position or fault. Read the key and value through references to the indexed live slot. A mutable entry cannot reborrow all entries while a distinct entry is lent. Retain the checked exclusive projection in that case. Preserve insertion order, holes, replacements and end order.
-- Use Rc or Arc with their Weak family selected by cross. The sealed family provides construction, downgrade, upgrade and into_inner. Each planned strong end consumes its handle once through into_inner. The native handle owns ordinary destruction without a separate presence flag or Drop wrapper. A planned last release invokes the stored end after upgrade has become impossible. An unwinding or plain native drop destroys only the payload. A recursive last release queues the owned payload in a box on the existing deep-end walk. The erased queue owns a box for each such step. Expose &T from Shared and Guard and &mut T from the exclusive Guard. Reentry and poison handling remain in the lock owner.
 - For fixed indices at a single simultaneous call use get_disjoint_mut on the original array. A stable scalar index can stay in a saved read, including a constant index, at the checked operation. Do not combine earlier grants. When constructor arms write fields only, each path can initialize the same separate field locals before a struct literal. Keep contiguous storage on a whole receiver use and the existing guard on conditional end obligations. A union argument obtained by widening a borrowed alternative has no complete enum to lend. Keep its tagged loan. Use if let for a direct alternative test and match for a supplied chain, retaining each uncombined projection.
 - Keep operands in their original order. Share the active checked access scope with nested arguments of a checked call and the initializer of a fixed constant. Never extend it to an adjacent statement. Keep the authored spelling and every evaluation of a source assignment. A store overwritten before the binding's first emitted observation can have unused_assignments on that store alone. Omit unused temporary names when an observer consumes no operand. Separate assignments in exclusive resume arms initialize once. A direct terminal return does not continue the loop or complete the protected body. Keep declaration attributes with the type they name. The executor helper for native completion and native aliases can be required by the provider surface but unused by the selected program. Limit dead_code to each such item.
 - Carry the saved reference through every single-source temporary that delivers the checked loan. The producer and the receiving local must have the same Rust type. Neither the position nor its check is recomputed.
 - In the final statement tree, two writes that initialize one constructor part in opposite arms count as one initialization. In a loop, a straight suffix ending in return may include a branch whose arms only compute values and finish normally or return. No such path repeats the preceding stores. A complete guard payload in an if let needs no outer parentheses. Retain the grouping on a projection that continues through a field.
 - For a direct external call with an uninhabited result and no normal edge, keep the explicit unreachable!() required by §2. Rust also sees that Infallible has no value, so it warns about the required assertion. Limit allow(unreachable_code) to the block containing that invocation and assertion. Keep normal arguments, failure handling and every subsequent statement under their existing lint rules.
-- Exercise the combined forms with membership and indexed access, two elements, a held update, a conditional constructor, optional and widened values, last-owner release, failed recursive locking, non-divisible lane counts and the installed library clients.
+- Exercise two distinct element changes, nested updates, a held loan through a branch and early exit while a user cursor is active.
 
-## 8. Maps and sets
+## 9. Carriers and library values
 
-Use std HashMap or HashSet when shared facts exclude observing order, including ends. Otherwise use the following ordered form.
-
-`Map<K, V>` is a list of entries in insertion order and a table of positions. A set has entries without a value. Preserve average constant lookup, insertion and removal. An update in place keeps its ordinal. For `m.remove(k); m.set(k,v)` remove the old slot, then append a new one. The Rust insertion path uses `entries.push(entry)` even if there was a gap before a surviving key. Rebuilds keep the relative order of all live entries.
-
-- Find performs one search. By its fails and misses fields use the entry for presence, fault on a required miss or give None on the optional loan miss. The successful projection reuses that position.
-- Emit each get and update in order. A successful get stores the index as a hint in a relaxed atomic. An exclusive update checks it after any compaction. Require range, occupancy and the actual key. Otherwise probe normally. A clone starts without a hint. No reference or authority survives a call.
-- A key that is removed leaves a gap. The gaps are closed when more than half of the entries are gaps, at the next change and never during iteration. When gaps alone would exhaust the 32-bit position space, compact before extending the storage. The sentinel is `u32::MAX`. The last index of a full collection is one less.
-- Determine membership before reserving space for an insertion. A replacement must never grow the table, even at the load limit. On a miss retain the free position unless the table is rebuilt. Reprobe a rebuilt table before storing.
-- On a hit builtPut and builtReplace keep the key and end the duplicate first. For builtPut follow part 3, EndRemaining. For returns and set membership use part 0, Steps of built-in calls. Reserve live room allowing for gaps and table load.
-- For Entry expose a borrowing `map::entries` iterator over occupied slots with their indices. Detach on clear and keep capacity for reuse.
-- The hash function starts with a random number of the process and multiplies and folds 8-byte words. Fold a 32-bit integer directly as the same four bytes and tail length. Linear probing stops at a free slot. Deletion shifts a following slot into the gap only if its probe sequence crosses that gap.
-
-`HashMap` has no order. The crate `indexmap` has the same form as ours, but removing an entry either puts the last one in its place or moves all later ones: 376,000 ns with 200,000 entries (R14).
-
-## 9. Shared, Weak, Atomic and Mutex
-
-Use `SharedOwners(program, selection).cross(payload)` once per closed payload. Confined Shared and Weak use `Rc` and its Weak. Crossing ones use `Arc` and its Weak. Require Rust Send and Sync independently. Each planned strong end consumes its handle through `into_inner`. Only the returned payload owes the final end. Every competing planned release participates. A plain drop cannot deliver an end error.
-
-Use the ordered operations and representations in §14.
-
-**`Mutex`.** Pair the native mutex with a thread owner token. Test reentry before acquisition unless excluded by a shared proof. A guard carries the token and `MutexGuard`. Follow part 0, Results, on release and reentry.
-Its planned release clears that number before the native guard unlocks.
-A failure on the reentrant path leaves the first guard untouched.
-
-**Bounded library operations.** The Rust provider in
-`platform-rust/src/threads.ts` declares the contracts of shared part 14
-§4. Select the same native module and export as for any checked external.
-A fresh callback receives a group valid only during this invocation.
-An owned job tied to the receiver must retain its borrowed referents
-through join. Rust needs the actual region on the token and the job.
-Only a proved worker environment crosses threads. Reserve before handoff,
-end a refused job, join in registration order on both exits and apply the
-first worker failure before ending the parent environment (shared part 9
-§6). An erased callable with an unbounded lifetime cannot stand for this
-interface.
-
-The runtime API in `runtime/sharing/mutex.rs` exposes the condition
-factory, wait and the two signals. No operation gives access to an
-unlocked guard. Each condition owns a separate std Condvar and the
-mutex's stable identity. Its invariant type parameter carries no payload.
-Use the declared spelling `signalAll` at the native method alone.
-A mutex starts with identity zero. At first binding reserve a nonzero
-64-bit number without wrap and install it by compare-exchange. Concurrent
-factories use the winner. Exhaustion with no installed identity fails.
-A move carries the number with the mutex. Identity comparisons need no
-publication of payload data. The lock publishes that data.
-
-Verify the identity with the guard still held. A mismatch leaves every
-field intact. Keep the original obligation in the guard. Take its
-MutexGuard from an Option and clear the owner marker. Condvar wait
-registers and releases the lock together. Recover a poisoned guard as on
-initial entry. Restore the guard and thread marker before returning.
-No callback runs in the gap. Final drop clears the marker only while
-holding the lock. Check independent wait sets on one mutex, mismatched
-guards, moves, notification during release and one eventual unlock
-after wake or failure.
+Apply [part 10](10-machine.md) only to a closed carrier row. The fields of a library class may contain carriers. Keep the class's representation and end, including the chosen final-owner path, ordinary. Bind `let g = gate.lock()` by the same local rules as any other value. Where its type precludes suspension, shared verification already excludes a live grant at the pause.
 
 ## 10. Copies
 
-Use `copies(type)` for explicit capability and the actual Copy for each verified occurrence. The forms below implement that row.
+An implicit `Copy` duplicates the selected representation without calling a hook. A retained text needs a second claim on its backing, with no user call. Keep a loan component's access and origins, including after reassignment of the source. Never infer copy permission from a Rust trait.
 
-| Value | Copy |
-| --- | --- |
-| bitwise Copy representation | Rust copy |
-| Text, Shared, Weak, pattern | clone the permitted handle |
-| eligible records, classes and unions | field Clone where equivalent, otherwise generated copy of the active contents |
-| list, map, set, array | no whole Copy under part 0 `copies`. Element copies belong to their individual operations. |
-
-A verified copy after narrowing may exclude a noncopyable arm. In that case match by reference and clone only the remaining payloads. When converting to a smaller union, name only arms of the destination. A missing arm is unreachable by the shared proof.
-
-Use the selected part edges to propagate native Clone needs. Counted fields, native aliases, recursive blocks and fields without a permitted copy preclude a bitwise copy. A derive gives no language permission.
-
-Derive `Clone` only for a copyable representation where field clones implement the prescribed copy. An explicit native owner declaration with `Clone` promises an independent
-copy through the Rust `Clone` trait. A handle can instead promise another
-handle to the same object. Check the native trait at the reached class and
-emit a qualified trait call so an inherent method cannot shadow it. A
-missing implementation is RUST_LINK. Discovering `Clone` alone in Rust
-never grants a Tsonic owner the copy contract. A raw move or a count increment cannot replace that call. Rust copies a value without a word only if its type is `Copy`, and then the copy is one of bits, which nobody can see. So Rust refuses an output that would use a value twice without an operation in core.
-
-A slot with a number is read as `x`, and a slot with an owner as `x`, which moves it. The tree says which one it is, and the printer writes both alike.
+An explicit `x.clone()` may be that same representation copy, an ordinary call to the selected hook or an ordinary call to a made instance. For the last two use [part 4](04-functions.md#3-instances). The checked body takes the live fields in construction order and its failure route ends the completed prefix in reverse. A native trait method is available only under its selected external contract. A selected method bound requires a Rust implementation, otherwise report RUST_LINK.
 
 ## 11. Constants
 
 Print an integer as decimal digits in the exact domain, e.g. `12i32` or `255u8`. A suffix fixes the receiver width even inside an expression with no expected type. Interpret the sign bit at the selected width, including the minimum value, and group negative receivers. Keep floating point bit patterns including signed zero and NaN payloads.
 
-For a reachable module place store one typed value. Rust must establish Sync, including each nested field. Use a function item for a constant callable. Use LazyLock for a list, compiled pattern or allocated block. No write to a constant place is legal.
+For a reachable module place store one typed value. Rust must establish Sync, including each nested field. Use a function item for a constant callable. Use LazyLock for a list or another dynamically initialized aggregate. No write to a constant place is legal.
 
 | Constant | Where it is | Loan of it |
 | --- | --- | --- |
 | number, truth value, `null` | written in place or `pub(crate) static VALUE_0: i32 = 10;` for a module place | the value |
 | text, array, class, record or union of numbers and texts | `pub(crate) static VALUE_1: [Text; 2] = [Text::literal("a"), Text::literal("b")];` | `&VALUE_1` |
-| one with a list inside. A map or a set cannot be a constant. | `pub(crate) static VALUE_2: LazyLock<Vec<Text>> = LazyLock::new(\|\| …);`, made at its first use, once for the process | `&*VALUE_2` |
+| one with a list inside | `pub(crate) static VALUE_2: LazyLock<Vec<Text>> = LazyLock::new(\|\| …);`, made at its first use, once for the process | `&*VALUE_2` |
 | function | a function value with the code and no environment | the value |
-| pattern | static `LazyLock<RegExp>` owning an Arc table on first use ([part 4](04-functions.md#13-regular-expressions)) | borrow the initialized value |
 
 - A static address outlives a local loan. It grants no transfer across threads.
-- If the constant is taken and not lent, a new value is made in place. A text costs nothing. Of a list a `clone()` is made.
+- For an owned occurrence materialize the checked constant afresh. A callable constant names the declared function or external. Preserve static backing for a borrowed occurrence.
 - A constant without a name in the source, such as `comptime(names())` as an input, gets a `static` with a name of its own in the module that lends it.
 - Native thread safety is required for the entire static type. Never assert Sync for a container to disguise a missing bound.
 - Static storage stays allocated. Follow all actions on claims taken from it.
@@ -413,10 +302,10 @@ there even when its value is None.
 | two loans for change inside of one arm, used in turns; the same in an `Option`, an array and a list | memory |
 | each row of section 11 lent, returned from a function and used after it, also on another thread | cases, programs |
 | `exchange` with equal and different positions for an array, a list and a slice | runtime |
-| text, positions and maps against part 0, Results and Traversal | cases |
+| scalar iteration, comparison and native text boundaries | cases |
 | instances of one class and of one function that differ only in a type; constructors and methods with one name | cases: `generics`, `classes` |
-| lists, maps and texts against programs by hand | cost |
-| owners, weak owners and locks, also on eight threads | runtime |
+| lists and text joins against handwritten Rust | cost |
+| ordinary library owners with ends and projected loans, also on workers | programs |
 
 ## Target access
 
@@ -475,10 +364,6 @@ An attribute macro needs a described argument contract. Macros called
 with an exclamation mark and helpers with untyped syntax stay in native
 files. The shared reader reports unknown imports and invalid marker sites.
 
-### Unknown values
-
-Keep the closed tag and exact payload, including signed zero and handle identity. Apply part 0, Results, for every projection including builtAsNumber across numeric tags.
-
 ## Thread promises on a local nominal type
 
 The generated struct represents one closed application. Its declaration
@@ -487,7 +372,7 @@ independently for Send and Sync. A null answer authorizes no
 implementation. Require the corresponding shared capability for this
 application. A failed condition leaves local use legal.
 
-For a granted promise, emit the unsafe implementation of Send or Sync
+For a granted promise requiring a native unsafe implementation of Send or Sync, apply the independent approval rule in [part 8](08-tests.md#safety-boundary). Emit an approved implementation
 on that local struct only. The author supplies the safety premise for
 the entire class. Keep each condition as a where predicate on the
 actual type at the published parameter position. Emit each condition as its own Rust
@@ -498,7 +383,6 @@ cannot establish an author's invariant over the fields and methods.
 The native boundary still requires shared crossing evidence and the
 Rust bounds on the concrete value.
 
-
 ## 14. Native representations for bounded calls, slots and scalars
 
 Read the native item from the checked link of the declared binding
@@ -507,51 +391,13 @@ or type. Retain the existing class identity and match members there.
 In command/links and emit/adapters, consume the checked external id
 and input bound. Source names cannot select an operation.
 
-For §9 the fresh bound introduces a scoped callback. The receiver
-bound consumes a job whose loans live through that invocation's join.
-Use std::thread::scope in runtime/sharing/scope.rs. Group borrows its
-scope and records scoped join handles in registration order. Reserve a
-place before handoff. A job owns the capture environment with separate
-invocation and end operations. A rejected launch runs its end without
-calling the body. A successful launch consumes it on the worker. The
-first failed worker in registration order replaces any body failure
-after all joins. A caught launch error leaves earlier jobs registered.
-An exclusive guard input borrows the same runtime guard mutably for
-the duration of wait. Part 9 of the shared design defines both exits.
-
-In emit/adapters/runtime and printer/runtime keep process, executor
-and thread keys separate even at the same closed type. For thread.slot
-use one typed thread-local weak reference per closed state type.
-Route every generated function for the same key to its first body.
-Keep the strong shares in one thread-local retirement list in
-runtime/sharing/shared.rs. Admit a call only while the list is open.
-Reject recursion on the active key. Run the factory outside a registry
-borrow. Failure leaves the slot empty. Publish after successful return,
-so nested installations retire after the outer one. End every supplied
-factory on its calling thread. Close admission before retiring strong
-shares in reverse publication order. Surviving shares keep their own
-claims. Shared selection excludes a state with a fallible or
-executor-dependent end.
-
 Map the signed and unsigned 128-bit domains to i128 and u128 in
 layout/shape and the reader. In tree/literal and printer/numbers
 preserve the four published words from high to low. Construct the exact
 pattern and interpret its sign once. Reuse the integer operations and
 their existing fault sites in numbers/number.rs. Extend decimal parsing
 in numbers/number_text.rs and preserve the full magnitude for the one
-ties-to-even rounding in numbers/small.rs. In storage/unknown.rs check
-the integer range before any saturating float cast. Recover a float
-only when the round trip preserves the exact integer.
-
-For Atomic use AtomicBool, the corresponding std integer or AtomicPtr.
-Pass the actual raw address to AtomicPtr and recover NonNull from the
-observed pointer. Never convert through an integer. Use the checked
-success and failure orders of BuiltInTarget directly. Emit load, store,
-swap, compare_exchange and fetch_add in emit/values/shared and the
-printer. Strong comparison returns the old value from either outcome.
-Keep evaluation of receiver and operands in the existing preparation
-order. Shared admission refuses 128-bit atomic payloads at compile
-time and suggests an explicit Mutex for a wide value.
+ties-to-even rounding in numbers/small.rs.
 
 In selection/once use one shared Suppliers table. carriesJob selects the carrier at each slot,
 including a forwarded argument or a capture. Resolve every supplier of a receiving call. For a
@@ -596,3 +442,55 @@ shared refusal on a record.
 In layout/whole ask Selection.indirectCaller before choosing a whole union parameter.
 Keep public entries and outside calls on their published representation. In selection/arguments
 ask Selection.endWork for retained source duties before Rust adds physical destruction.
+
+### Constant and layout rows
+
+| Checked form | Source example | Shared fact | Rust or condition |
+|---|---|---|---|
+| `ScalarConstant` | `const n: int32 = 1` | Domain and bits | `1i32` |
+| `TextConstant` | `const s = "é"` | Exact text | `"é" for borrowed text` |
+| `AbsentConstant` | `const x: A \| null = null` | Typed absence | `None` |
+| `AggregateConstant` | `const a = [1, 2]` | Ordered components | `[1,2]` |
+| `FilledConstant` | `const a = new uint8[16]()` | Extent, zeros and changed positions | `[0u8; 16]` |
+| `CallableConstant` | `const f = twice` | Selected instance or external | `twice` |
+
+### Class identities and markers
+
+| Checked form | Source example | Shared fact | Rust or condition |
+|---|---|---|---|
+| `Category.Value` | `hostPoint()` | External ClassForm | `let v = x` |
+| `Category.Owner` | `open()` | External ClassForm | `let owner = x` |
+| `Category.Handle` | `window()` | External ClassForm | `let handle = x.clone()` |
+| `Layout.ClassLayout` | `new X()` | Program layout by closed type | `struct Total { n:i32 }` |
+| `Layout.InterfaceLayout` | `r.read()` | Program layout by closed type | `Box<dyn Shape>` |
+| `Layout.RecordLayout` | `p.x` | Program layout by closed type | `Row { x,y }` |
+| `AttributePlace.Function` | `function f() {}` | Attribute subject and site | `fn f() {}` |
+| `AttributePlace.Class` | `class X {}` | Attribute subject and site | `struct X` |
+| `AttributePlace.Record` | `type P = { x: int32 }` | Attribute subject and site | `struct Row { x:i32 }` |
+| `AttributePlace.Method` | `f(): void {}` | Attribute subject and site | `fn f(&self) {}` |
+| `AttributePlace.Field` | `x: int32` | Attribute subject and site | `struct X { n:i32 }` |
+| `AttributePlace.Constructor` | `constructor() {}` | Attribute subject and site | `Self { n }` |
+| `AttributePlace.Parameter` | `x: int32` | Attribute subject and site | `fn f(x:i32) {}` |
+| `CoreMarker.inline` | `f()` | Resolved marker and arguments | `#[inline]` |
+| `CoreMarker.align` | `new X()` | Resolved marker and arguments | `#[repr(align(16))]` |
+| `CoreMarker.cname` | `export function f() {}` | Resolved marker and arguments | `Emit the exact C symbol at the isolated export boundary.` |
+| `CoreMarker.deprecated` | `old()` | Resolved marker and arguments | `#[deprecated]` |
+| `CoreMarker.packed` | `attr(packed(1))` | Physical field order and alignment | Use the checked packing cap. |
+| `CoreMarker.native` | `attr(native({ … }))` | Signature and effects | No runtime instruction. |
+
+### Origins of declarations and uses
+
+| Checked form | Source example | Shared fact | Rust or condition |
+|---|---|---|---|
+| `Origin.Acknowledged` | `unsafe(() => host())` | Only the exact linked call whose checked safety premise this acknowledgement covers | `unsafe { provider::read(x) }` |
+| `Origin.Written` | `f()` | Written site | `f(x)` |
+| `Origin.Transfer` | `move(x)` | Explicit transfer | `let y = x` |
+| `Origin.ImplicitCopy` | `const y = n` | Implicit copy proof | `let y = x;` |
+| `Origin.Temporary` | `f(g())` | Intermediate site | `let arg = f()` |
+| `Origin.Argument` | `f(x)` | Actual position | `f(x)` |
+| `Origin.Receiver` | `x.f()` | Receiver position | `x.method()` |
+| `Origin.Result` | `return v` | Result handoff | `return x` |
+| `Origin.Closing` | `{ f() }` | Closing brace | `drop(x)` |
+| `Origin.Condition` | `if (ok) f()` | Predicate | `if ok { f() }` |
+| `Origin.Omitted` | `const cb: (x: int32) => int32 = () => 1` | Missing arguments | `\|_\| 1` |
+| `Origin.Suspension` | `function* rows() { yield x; }` | Pause site | `items.give(x,end).await` |

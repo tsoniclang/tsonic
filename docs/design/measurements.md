@@ -122,7 +122,7 @@ Nothing in Rust reports a release that was forgotten. A test build can: a type w
 | `Result` with one word, a fixed text without a block | 5.18 | 5.4 |
 | panic and `catch_unwind` | 4.57 | 1,728 |
 
-`Result<(), Box<_>>` has 8 bytes and `Result<i32, Box<_>>` has 16. The [specification](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/14-descriptions.md) already says that a panic ends the program, so `panic = "abort"` is possible.
+`Result<(), Box<_>>` has 8 bytes and `Result<i32, Box<_>>` has 16. The [specification](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/14-descriptions.md) already says that a panic ends the program, so `panic = "abort"` is possible.
 
 ### R22. A panic of a crate when the profile unwinds
 
@@ -138,7 +138,7 @@ The message of Rust with the place is printed in all three. The guard works with
 
 ## 4. Tasks
 
-A loop of ours of about 60 lines runs `async fn` of Rust on one thread. A started task is one block: a head with its state, the result and the native future. The address of the head is the data of the `Waker`, so waking needs no count.
+The following task measurements isolate Rust future and wake costs. The selected caller and close rules are in [part 5](lld/05-tasks-and-threads.md).
 
 ### R7. Closing
 
@@ -212,10 +212,6 @@ A function that contains itself needs a block for the call that closes the circl
 
 A body with `yield` is an async block that puts an item into a cell and stops. No loop and no waker is needed. In a loop over 100,000,000 items the compiler removed the sequence completely, on the stack and in a `Box<dyn Future>` whose type it could see: 0.13 ns for each item, against 0.16 ns for an iterator by hand and for a plain loop. The `gen` blocks of Rust are not stable and are not needed.
 
-### R23. The loop as a variable of the thread
-
-One look at the variable with the test for a thread without a loop takes 1.20 to 1.32 ns together with the call around it, and the same function with the loop as an input 1.23 to 1.45. The difference is noise. On a second thread, and before the loop is made, the answer is the failure.
-
 ## 5. Values
 
 ### R11. Numbers and indices
@@ -226,13 +222,13 @@ One look at the variable with the test for a thread without a loop takes 1.20 to
 | iterator by hand | 0.034 |
 | our check with `Result` | 0.037 |
 | Rust's own check with a panic | 0.063 |
-| `checked` addition with `Result` | 0.22 |
+| explicit addition with a range test and a Result | 0.22 |
 
 `wrapping_add`, `wrapping_div`, `wrapping_rem`, shifts, `as` from integer to float and `%` of floats give the results that the specification fixes, each tried at its limits. `as` from float to integer saturates and gives 0 for NaN, so our check stands before it. Rust writes `0.0000001` and `1000000000000000000000` for `1e-7` and `1e21`, which is not the notation of the specification. `trim` and `to_lowercase` give the specified results for U+00A0 and for a sigma at the end of a word. The Unicode version is 17.
 
 ### R26. Digits of a float
 
-299,948 numbers: 200,000 between 2^45 and 2^53 with random bits, where numbers equally far from two short texts are frequent, and about 100,000 random patterns of 64 bits. The digits of `{:e}` were compared with those that Node gives, which follow the rule of the specification: the shortest digits, of these the nearest, and of two equally near ones the even one. 11,774 numbers differ, all of them because two are equally near. With the correction of [part 2](lld/02-values.md#7-text-and-positions) none does.
+299,948 numbers: 200,000 between 2^45 and 2^53 with random bits, where numbers equally far from two short texts are frequent, and about 100,000 random patterns of 64 bits. The digits of `{:e}` were compared with those that Node gives, which follow the rule of the specification: the shortest digits, of these the nearest, and of two equally near ones the even one. 11,774 numbers differ, all of them because two are equally near. With the correction of [part 2](lld/02-values.md#7-text-and-joins) none does.
 
 `str::parse::<f64>` accepts `inf`, `nan`, `infinity`, `.5` and `5.`, which the language does not.
 
@@ -266,30 +262,9 @@ Appending a piece of two bytes takes 2.7 ns with `String` and 3.4 ns with `Cow`.
 
 `Option<Box<T>>` has 8 bytes, `Option<String>` 24.
 
-### R14. Maps
+### Library measurements
 
-200,000 texts as keys, the same hash function in both. `IndexMap` is a list of entries in their order and a table of positions.
-
-| ns for each entry | `HashMap`, no order | `IndexMap` |
-| --- | ---: | ---: |
-| insert | 95 | 58 |
-| get | 36 | 33 |
-| walk | 0.97 | 0.48 |
-| remove | 107 | 66, but the last entry takes the place |
-| remove and keep the order | | 376,000 |
-
-So the form of `IndexMap` is right, but removing needs gaps that are closed later, as in the map of the Mojo backend.
-
-### R15. Shared values and locks
-
-| | ns |
-| --- | ---: |
-| copy and release `Rc`, `Arc` | 1.1, 4.0 |
-| `Mutex` of the library: lock, add, unlock | 3.6 |
-| the same with the owner compared first, so that a second lock by its owner is an error | 3.6 |
-| `AtomicU64`, addition with `SeqCst` | 1.6 |
-
-Four threads with 1,000,000 locks each gave 4,000,000.
+Compare the selected library bodies for ownership, locks and ordered collection operations with handwritten clients under [part 8](lld/08-tests.md#6-cost). Separate selected instructions from library policy. Measure gated end paths and native handoff independently. Count calls to the fill hook and end operations as well as elapsed time for resize. No prototype timing establishes a current gate.
 
 ## 6. Building
 
@@ -372,5 +347,4 @@ The library of the platform needs one reading for each version of Rust. No compo
 - a program of the real compiler, and the cost of its nested frames
 - ARM and macOS
 - tasks whose work runs on other threads
-- the way from raw pointers to types that may go to another thread, which needs `unsafe impl Send` for each such type
-- the engine for patterns. The crate `regex` has no backreferences and no lookaround, so it cannot give the results that the specification fixes.
+- native transfers requiring explicit thread promises

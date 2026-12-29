@@ -72,10 +72,7 @@ installation with a different identity keeps its own selection.
 
 The application supplies one tsonic_runtime crate. Resolve every import
 of that crate, including a dependency or forward from any library, through
-the application's checked Cargo edge. The package identity of a Mutex,
-Guard or Job must remain the same for both sides of a call. Rust checks
-the resulting types at the call. No platform package needs a separate
-runtime dependency. Check a library with no local runtime.
+the application's checked Cargo edge. Both sides of a call must see the same resolved type. Check that a package with no runtime dependency introduces none.
 
 In `libraries/describe.ts` distinguish a forwarded public spelling
 requested for export from a type needed by a local signature. A
@@ -380,43 +377,8 @@ class of the same name. No new native test source is required.
 
 Read the public Rust item with the same path resolution for a dependency,
 an installed file and a file of the application. In libraries/forms use
-the defining crate and module of the resolved type. The runtime Mutex
-and Guard have one value parameter. A reference to the first reads the
-mutex. A mutable reference to the second lends the live guard for that
-call. Keep the guard lifetime with its Rust owner. Do not introduce a
-second language type for either. A similarly named type of another crate
-receives the ordinary class rules.
+the defining crate and module of the resolved type. Bind the region, ownership and callable mode of each input through its closed contract, counting the receiver. Keep the lifetime of a borrowed value tied to its native owner. Preserve the scope of a job through registration and join. The worker and refusal path take the same environment on mutually exclusive routes.
 
-A runtime scope::Job carries one owned synchronous function from no
-parameters to void. The Rust lifetime bounds its storage. The worker
-and the refusal path take the same environment in mutually exclusive
-ways. Erase only the type of that environment at the native boundary.
-Build the job at the checked supplier, using real loans for the
-transfer. Retain the closure's record through borrowed calls and
-perform its checked end even after failure. Keep the lifetime on
-the receiving group and job identical. A fresh callback receives the
-borrowed group of that invocation. It ends before the join, while its
-environment remains in the caller until after the join.
+The reader describes the ABI. The shared supplier relation tracks callbacks across parameters, returns and captured fields. Use the actual checked position and invocation permission, including the receiver and fresh job conventions in [part 5](05-tasks-and-threads.md#16-consuming-calls-threads-and-pooled-jobs). A function at a second position keeps its own contract. Apply the same conversions to a direct method and an alias. A missing grant, native mismatch or loan without a source gives the corresponding finding at the use.
 
-The reader describes the ABI. The checked native contract supplies
-the region or guard right at the call position, including the receiver.
-Neither a Rust identifier nor a conversion grants a right. Match the
-bounded job conversion to the receiver bound before emission. Follow
-the shared Suppliers relation across parameters and captures. A
-forwarded supplier needs its checked invocation link. Section 14 of part 2 owns
-the carrier and the failure order. Cover the three public types through
-a native file outside the installed libraries.
-
-For an authored binding, publish the input fact region=fresh for
-the higher-ranked callback, region=receiver for the scoped job and
-guard=exclusive with escapes=no for the mutable guard. Each is the
-only non-receiver input and requires a synchronous void result.
-A job needs a shared receiver. The fresh call must transmit failure.
-Count the receiver separately from numbered parameters. Neither a
-job nor its fresh callback receives the ordinary retention facts.
-
-For application and installed native files the Rust ABI proves the
-failure channel through the result conversion. Preserve an explicit
-unsafe obligation. Omit unknown thread, reentry, retention and safety
-claims. The shared compiler compares the published evidence against
-the authored contract and still checks completeness at direct use.
+Check a retained region, multiple supplier paths, a refusal after preparation, an uncalled callback with an end duty, a recursive loan, and an unrelated method of the same spelling. Verify that the accepted worker retains its environment only through the join.

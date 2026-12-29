@@ -1,9 +1,8 @@
 # 10. Machine instructions and the native boundary
 
-This section implements the [shared writer contract](https://github.com/tsoniclang/tsonic/blob/e617eca3a/spec/current/lld/program/writers.md),
+This section implements the [shared writer contract](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/program/writers.md),
 part 26 and the platform inventory in library surface section 8.
-Read program.types.carrier(id) for both the closed type and the machine
-target. Use the returned kind and element for representation and operations.
+Read `program.types.carrier(id)` for carrier types and the Storage, Interior and Atomic families. Use the returned kind and element for representation and operations.
 The fixture interns its types in the same shared table and uses the same
 query. Neither a class name nor a method name
 selects an instruction. A Call owns its ordered arguments, result and
@@ -31,14 +30,13 @@ The vacated difference becomes holes. No user code runs within a move.
 Equal starts in one allocation and zero lengths need no access.
 
 UnsafeCell lies inline. Enclose, Open and Exclusive use new, into_inner
-and get_mut. Access and Inspect borrow the pointer from get for change
-and reading respectively. Only these raw calls rely on the caller's
+and get_mut. Access and Inspect borrow the content for change and reading respectively. Only these raw calls rely on the caller's
 exclusion proof. No dynamic borrow state is added.
 
 Word lies inline as the standard atomic matching the closed integer,
 boolean or address. Init constructs it. Load, Store, Exchange, strong
 CompareExchange and FetchAdd use load, store, swap, compare_exchange
-and fetch_add. Write each shared order as a static Ordering. Both
+and fetch_add. Write each closed MemoryOrder as a static Ordering. Both
 compare outcomes give the observed word. Addition wraps. The shared
 matrix excludes illegal widths, operations and order pairs.
 
@@ -60,7 +58,7 @@ Part and PartToChange lend a range of the original slice. Default start
 to zero and limit to length. Compare explicit endpoints before testing
 the upper bound. Keep the existing two-output split for Halves.
 Read the checked input type on CharCode, Code8, Code16 and FromCode,
-and the result type on ErrorAction. Use the ordinary MachineTarget call
+and Error on ErrorAction. Use the ordinary MachineTarget call
 path for source and fixture calls. CharCode widens a scalar. Code8 and
 Code16 require one encoded unit,
 bounded by 127 and 65535. FromCode rejects non-scalars. Use the checked
@@ -70,10 +68,12 @@ whole place, returns the old view and never ends either input.
 
 ## 2. Selection and evidence
 
+Only an installation with `launch` admits a private driver module. Without it a fresh callback receives the job itself. With it, shared selection chooses the reached plain transfer or fresh wrapper. Read the selected target at each operation. A rejected handoff ends its job once.
+
 Selection.driver supplies the only reached identities. Enter start
 directly when present. It is a synchronous void wrapper. Otherwise enter
 the synchronous main. A library exposes its exported signatures and
-takes the caller executor. Resolve uncaught, host and claim by
+takes the caller executor only on entries with that demand. Resolve uncaught, host and claim by
 their external ids to report an unobserved
 failure, keep the original cause and consume an offer once respectively.
 Supply the hidden executor according to selection.needsExecutor on the
@@ -112,7 +112,7 @@ and its work entries on the caller argument, defaulting to the empty
 tuple. Plain Step and release_steps keep their signatures and work entry
 layout. The second form Step<&E> receives Steps<&E> with the borrow
 passed to release_steps_with. The stack carries that argument once for
-the walk. Work entries keep only the existing address, cursor and typed
+the walk. Work entries keep only the existing owned value, cursor and typed
 operation. A step passes the borrowed executor to hooks and demanding
 children. Retain each allocation until the last queued child finishes.
 This preserves address validity, order and bounded call depth without
@@ -124,9 +124,7 @@ the end argument through the erased owner to the concrete captured
 environment. Forward it to demanding captures only. Apply the same
 rule at an interface end. A plain supplier of a demanding signature
 ignores the extra argument. No owner stores a caller borrow.
-Only the described receiver callback of Executor.enter substitutes its
-receiver, once, synchronously on this thread. A fresh job already
-contains its selected wrapper. Transfer it without capturing the caller.
+Only the described receiver callback substitutes its receiver, once, synchronously on this thread. A job already carries its selected convention. Transfer it without capturing the caller.
 
 Append the executor after source parameters on a selected library export,
 including in its manifest. Do not start another loop there. At a
@@ -135,8 +133,7 @@ enter the adapter. The selected supplier determines which arguments
 leave it. An adapter for a synchronous supplier can therefore ignore a
 final executor argument without changing the supplier signature.
 The source argument count stays exact. The same rule applies to a
-captured body and to forwarding between callable types. Until the
-shared cut, selections without a driver type keep the existing ABI.
+captured body and to forwarding between callable types. Omit the hidden input where the selection has no demand.
 
 The reader distinguishes unknown evidence, proof of no requirement,
 an unsafe signature requiring a condition, and a stated condition.
@@ -169,46 +166,42 @@ threads. The library owns driving, monotonic timers and idle work.
 Use native fences, wait, time, descriptors, host failure facts, opaque
 values, raw addresses, scalar text and hashing only where the section 8
 headers request them. Fault returns the native category number, code
-and name from the cause. Common code constructs HostFailure. Error.message stays intrinsic. Neither a
+and name from the cause. Common code constructs HostFailure. Message projects the owned text. Neither a
 message parser nor a registry owns native identity.
 
-## 4. Necessity and removal at the shared cut
+## 4. Machine call ownership
 
-| Present owner | Successor and reason |
+Use `selection.index.target(body, operation, call)` on the selected call. An instance, external, callable or interface goes to [part 4](04-functions.md#5-calls-and-results). For a `MachineTarget`, `machine/call` prepares the ordered `Taken` inputs once. `machine/instruction` attaches the closed type, the optional old view only on ReplaceValue, the site, and the independent element end and growth obligations. `machine/write` prints that operation. `machine/driver` supplies the selected caller input. Static types and orders contribute no operand or evaluation.
+
+Use the closed kinds of `lang:storage`, `lang:cell` and `lang:atomic`. Keep the block allocator, alignment and element type across transfers. A block cannot end an outstanding completion obligation. Registration for each committed slot belongs to the raw author. Open consumes a cell without ending T. A cell that remains full propagates the selected end of T. A read of the enclosing value does not grant immutability of the cell contents. A live Inspect excludes writers and a live Access excludes all other accesses including callbacks and unwinding. Neither gives a thread proof. Each raw operation needs its own approval under [part 8](08-tests.md#safety-boundary).
+
+### Closed ordering
+
+`MemoryOrder` supplies Relaxed, Acquire, Release, AcqRel or SeqCst. Init has no order. Loads and comparison failure take only Relaxed, Acquire or SeqCst. Stores take only Relaxed, Release or SeqCst. Updates accept all five. Preserve both independent orders for strong comparison. If a native pair requires strengthening, use a success order at least as strong as the two supplied orders, without changing the failure order. Use AtomicBool, signed and unsigned atomics at 8, 16, 32 and 64 bits or AtomicPtr at the native address width. Preserve pointer provenance. Only integers admit FetchAdd. Require native support at the exact width before emission. No split accesses, plain reads after publication or extra observations.
+
+### Examples of emitted operations
+
+| Checked call | Rust after evaluating the arguments |
 | --- | --- |
-| src/layout/layout.ts owners and src/emit/types/typing.ts shared resource cases | Explicit Rc and Arc library classes own the choice. |
-| src/emit/frame/choices.ts and source.ts presence and walk facts, src/emit/operations/call.ts observer | Library bodies own membership and position walks. Keep general use and loan facts. |
-| Built-in list, slice and whole replacement dispatch | Machine actions consume checked inputs. Keep Bound, Split and slice borrowing in list.ts and placement of checked prefix steps in prefix.ts. |
-| src/emit/operations/map.ts and src/emit/values/pattern.ts | Library collections and pattern bodies own these operations. |
-| src/emit/values/shared.ts and text.ts intrinsic cases | Allocation and text library methods own these decisions. Preserve general shared steps and scalar literals. |
-| src/emit/adapters/runtime.ts and src/selection/report.ts role cases | Ordinary described external calls plus reached driver ids. |
-| src/project/emission.ts driverOf, src/project/start.ts legacy launch modes and src/layout/layout.ts needsLoop propagation | Shared driver and executor selection own reachability. |
-| runtime/sharing/shared.rs, count.rs, mutex.rs, atomic.rs and scope.rs | Library owners, platform allocation and threads, and inline Word. |
-| runtime/collections/map.rs and list.rs legacy total reserve | Library collections and additional reserve in the machine action. |
-| runtime/async/start.rs, pool.rs and turns.rs driver policy | Common driver, executor and native job primitives. |
+| `put(b,i,move(x))` then `take(b,i)` | Write one empty slot and move its initialized value out exactly once in `runtime/storage/machine.rs`. |
+| `exclusive(cell)` | `cell.get_mut()` on the original cell. |
+| `compareExchange<uint32,3,1>(w,a,b)` | `match w.compare_exchange(a,b,Ordering::AcqRel,Ordering::Acquire) { Ok(v) => v, Err(v) => v }` |
+| `xs.resize(n,v)` | On growth invoke the selected instance on the saved fill reference for each new slot. A null id permits representation duplication. Commit each success before continuing. A failure leaves the grown prefix, ends the uncommitted temporary and follows the specified route. |
+| `e.message` | `ErrorAction.Message` takes one read of Error and yields an owned text from the stored message. It has no failure edge and does not claim the error. |
+| `replace(x, move(y))` | `std::mem::replace(x, y)` preserves the old view and the loans carried by both values. |
 
-Keep each existing route until shared produces its replacement. Remove
-only the superseded responsibilities in mixed files. The SA gate exercises
-the closed fixtures and their malformed neighbors. The 1.10 cost gate
-belongs to the later class move with real producers.
+## 5. Storage safety
 
-## S6. Library types and machine operations
+Only `runtime/storage/machine.rs` may contain these operations. Each block contains one primitive. Use the safest cost-equivalent standard operation and keep any additional diagnostic assertion out of release code. The author of each raw call in `unsafe(...)` proves the live ranges and rights on every path. The implementation proves allocation identity and checks the indicated ranges before using a pointer. No row permits another instruction elsewhere. Match each site in `test/architecture/approved.tsv` to its exact row here.
 
-Shared build S6 replaces the special forms in parts 2 through 6. A
-package class uses its checked fields, variants, calls, loops, loans
-and release plan. Apply this rule to aliases and exports too. The
-following table replaces the corresponding entries above.
+| Site | Only operation | Proof at the site |
+| --- | --- | --- |
+| Read | `assume_init_ref` | Check bounds and alignment. The raw author keeps the slot live and excludes mutation for the grant. |
+| Edit | `assume_init_mut` | Check bounds and alignment. The raw author provides a live slot and exclusive grant. |
+| Take | `assume_init` | Replace the live slot by uninit first with a safe move. Check bounds. The raw author proves the extracted value is live and aligned and no grant survives. Leave an empty slot without a second read or implicit drop. |
+| Transfer | `copy_nonoverlapping` | Check both ranges by subtraction. The raw author gives distinct allocations, a live aligned source and an empty aligned destination. |
+| Slide | `copy` | Check the two ranges of the same allocation. The raw author proves live source and empty destination outside the intersection. The source difference becomes empty. |
+| Access | one mutable dereference of `get()` | The raw author excludes every competing access for the entire grant tied to this cell. |
+| Inspect | one shared dereference of `get()` | The raw author excludes writers for the entire grant tied to this cell. Other readers may coexist. |
 
-| Library responsibility | Rust writer responsibility |
-| --- | --- |
-| Map, Set, Entry, Find, cursors and Index | Ordinary types, checked uint32 offsets, list and slice actions, Split and whole-place replacement |
-| Shared, Weak, Mutex, Guard and Atomic | Block, UnsafeCell, Word actions, static order, fence, ordinary drops and signed native calls |
-| Unknown | Normal variants and ordinary calls |
-| Position, string methods and properties | String storage and constants, comparisons, Join, character iteration, scalar codes, numeric formatting and Error |
-| RegExp, Match and groups | Ordinary calls to the factory selected by shared |
-
-Remove the corresponding representation, observation, call, loan,
-release, constant, export and runtime cases together. No writer test
-selects the old forms. Retain the independent task, worker, sequence,
-failure and native services and all runtime dependencies named by
-signed native files. List order remains a runtime check.
+For an empty range or a slide with equal starts do no access. After a move the source outside the destination consists of holes. Allocate with the checked slice constructor, use the stored capacity and `MaybeUninit::write` for Put. End uses Take then an ordinary end. Use `new`, `into_inner` and `get_mut` for Enclose, Open and Exclusive. The storage helper exposes no raw pointer to the caller.

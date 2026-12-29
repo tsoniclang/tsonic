@@ -174,7 +174,7 @@ in the JavaScript command is needed. Resolve paths from the physical
 output directory, including when staging through a symbolic link.
 
 Use the shared launcher's stageBackend for the Rust wrapper, including
-its executor and broker contract. Stage common, globals-native,
+its selected driver exports. Stage common, globals-native,
 node-native and platform-rust from the same library checkout. Check
 package names, versions and Rust targets before copying their declared
 files. Only platform_rust and tsonic_runtime are local Cargo dependencies
@@ -183,7 +183,7 @@ Check the staged paths, package licenses and Cargo sources in the
 dependency tests and script for notices. Run the shutdown clients on
 the same installation as the command.
 
-For the native command and the runtime pattern reader, nativeSources
+For the native command, nativeSources
 in scripts/command-package.mjs starts with a fresh commandSources map.
 It asks shared part 10 for selfBuildSources("utf8"). Stage each source at
 its supplied path with the path translation of scripts/command-package.mjs
@@ -203,11 +203,7 @@ before interpreting bytes as text.
 
 Use the same path translation for Rust platform inputs. Require a
 matching declaration path for each replacement. The unit operations
-and bitcast are additions. In scripts/pattern-reader.mjs add the entry
-adapter to this map and check only its transitive relative imports.
-Reject a reached module with a native binding or a program with external calls.
-Embed the generated reader directly without an extra native module.
-Check the staged runtime by building the reader and exercising patterns.
+and bitcast are additions. Use the package's normal text and slash dependencies. The native command consumes the same source graph as the selected build.
 
 In test/architecture/dependencies.test.mjs compare the five staged
 modules with the placed shared bodies. Check the bit conversions,
@@ -221,7 +217,7 @@ the installed reader with signed zero and nontrivial finite values.
 ### Distribution
 
 Install the shared launcher and the Rust backend in the project. The backend supplies
-the [native compiler build](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/10-self-build.md#native-commands) for that host.
+the [native compiler build](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/10-self-build.md#native-commands) for that host.
 
 After the setup in section 3 run
 
@@ -236,7 +232,7 @@ This example uses the empty application from `new`. Cargo supplies the
 toolchain dependencies and lock file. A missing crate or lock file needed for [inspection](06-libraries.md#3-reading)
 gives RUST_LINK with `cargo fetch` as the remedy.
 The Rust compiler and Cargo are installed separately. The launcher needs
-Node on a [supported host](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md#12-installation-with-npm).
+Node on a [supported host](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/21-command.md#12-installation-with-npm).
 The installed compiler executable and the generated application
 have no Node dependency.
 
@@ -315,7 +311,7 @@ the packed npm backend and native libraries into a clean client.
 
 ### Editor declarations
 
-Follow [part 21](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md#editor-declarations).
+Follow [part 21](https://github.com/tsoniclang/tsonic/blob/31840d91e/spec/current/lld/21-command.md#editor-declarations).
 The launcher supplies `types/index.d.ts`. Use only `tsonic` in
 `compilerOptions.types`, with no ambient platform libraries. Use no emit,
 bundler resolution and the Rust suffix first. Map `node:*`, `js:*`,
@@ -367,13 +363,8 @@ In each shape write the boolean `implicit` from Shape.implicit beside
 `open`. This is the checked implicit-copy permission. A foreign
 storage choice such as `nativeOwner` cannot supply that permission.
 Write `aliases` from checkedAliases with module, instance, name and
-type id. Write `failurePlan` from plan.failure as null or an object
-with the numeric instance id `factory`, the type ids `report` and
-`detail` (the nullable detail), and `kinds` containing each numeric
-`id` and `name` in checked ordinal order. Include the report, detail,
-all kinds and aliases as shape roots. Do not infer order from source,
-emitted names, type ids or record traversal. Use
-the shared JSON string encoder. No type reconstruction from text.
+type id. Include each selected alias and externally exposed failure type as an ordinary shape root. Preserve the checked native type and the platform error identity. Use the shared JSON encoder without reconstructing types from names.
+
 `test/command/host-graph.test.mjs` checks separate staging and projection
 including repeated shapes and failures. Check a real native import
 through the staged command and absence of the graph in ordinary builds.
@@ -387,8 +378,7 @@ emitted manifest and checked graph together. Pass those inputs to
 generateDetached with the package identity, version, instance, chosen
 prefix, requested systems and consumer targets. Resolve the manifest's
 library path before handing its entries to the generator. Put generated
-Rust entries in that crate and its emitted fault module in that private
-runtime. Never overwrite an installation. Build the static library
+Rust entries in that crate and use the same runtime as the selected native bindings. Never overwrite an installation. Build the static library
 offline with unwinding and verify the generated symbols for the requested
 system and architecture. No consumer installs a partial service.
 
@@ -407,61 +397,15 @@ Choose linux for Linux x64 and macos for Darwin arm64. Refuse unsupported
 or malformed triples before requesting native declarations. Never infer
 the output from the JavaScript machine. Exercise both explicit targets,
 the selected compiler host, an invalid override and a native import
-guarded by the checked role. Check the unchanged native inventory.
+guarded by the selected system. Check the unchanged native inventory.
 
-## 10. Private executor entries
+## 10. Driver inputs
 
-In `command/target.ts` request the executor from the installed
-`@tsonic/rust` wrapper through `plan.requestExecutor`. This request
-includes the broker and failure provider. The shared command validates
-the metadata and the signatures. Carry its optional ExecutorPlan from
-the plan to selection and emission. An in-memory emission without that
-provider has no driver roots.
+In `command/target.ts` read the installation's driver bindings. Register the wrapper, slot, specifier and export with `plan.driver` under shared part 21 §6. Resolve each through the installed package, without altering a user's import map. Use exactly the installed inputs. Reject an executor registration without launch. Only launch admits a private driver module. Shared selection supplies the closed identities, which may be absent on a synchronous path.
 
-In `src/selection/report.ts` register this plan on the same mutable
-Providers as the report before selectWithProviders. Even an entry with
-no explicit wait can use the loop. Keep enter, stop, port, post and run
-private. Use only the checked ids. In `src/project/emission.ts` call
-Environments.driver immediately after constructing Layout, before any
-type is emitted. The two incoming callback types use part 4 §6. The
-ordinary links and the public export set retain their own identities.
+`command/describe.ts` reads `Question.libraries` in discovery order. Each row gives the instance and folder of an installed package that supplied a module. Resolve its native manifest under that folder. Key paths and dependencies by that instance, preserving two installations with the same name. Use `Question.uses` for requested names and exact native paths, `members` for the member spellings and `library` for the output kind. An installation alone demands no emitted call.
 
-In `test/command/host-graph.test.mjs` exercise an installed wrapper
-with both provider modules. Check private reachability, unchanged
-public exports, and the implicit bit on both a scalar and an owner.
-
-### Demand for a driver
-
-Reserve the same executor for every installed output, including a
-library. Shared part 24 §2 selects the five private entries together
-on reached executor work. Test membership with
-`selection.index.body(selection.bodies.instance(plan.run))`. Only
-then register the incoming callbacks with Layout and emit the driver.
-Configuration and dormant work alone introduce no driver. Never
-infer use from the number of exports or the signature of main.
-
-Use the same complete wrapper, including the broker idle entry and
-the six additional loop identities current, subscribe, cancel,
-microtask, uncaught and worker, for a scalar library and an async main.
-Part 24 selects each additional entry under its own role. Use no
-name lookup in the writer. Keep all eleven out of the public operations.
-Include worker in the installed test manifest in test/command/cli.mjs.
-Only a reached task.spawn requires both current and worker for its poll.
-Check absence of the private
-driver in the first output and presence in the second. A library
-never emits main. In test/command/host-graph.test.mjs include a
-single foreign thread launch. With no task work reachable from it,
-check that the exported wrapper has no executor guard.
-
-### Broker observation
-
-Carry the checked broker idle id from the installed plan in
-`selection/options.ts`. Register an adapter request in
-`selection/report.ts` for each external with role `loop.idle`.
-Read the selected use by request number. Only a selected use gives
-`selection/exports.ts` and `project/emission.ts` a call to emit.
-This request is independent of a failure factory request at the
-same site. No name lookup, additional driver root or second counter.
+Check one synchronous application, a plain job without launch, a job whose end needs an executor, both suspend overloads, one application with a driving wrapper and a library that requires a caller. Inspect the manifest and source. Only a reached wrapper or helper is emitted. Check two installations with distinct native sources and a missing registered export.
 
 ## 11. Platform functions are ordinary imports
 
@@ -519,12 +463,12 @@ check there. An unsupported subject remains a diagnostic.
 | Shared input | Rust form and the limit that requires it |
 | --- | --- |
 | Fixed member | Publish fixed only for a total effect-free unit variant of the exact closed enum with no receiver or input. Keep the path without call brackets at the original evaluation. Payload constructors still take arguments. |
-| Character | Use Rust char at both sides of a call, in scalar constants, zero, comparisons, cases and text advance. Its code is the scalar as uint32. For code8 and code16 accept through 127 and 65535 respectively, then take the ordinary conversion failure and cleanup path. Position.code keeps its nullable numeric result. |
+| Character | Use Rust char at both sides of a call, in scalar constants, zero, comparisons, cases and text advance. Its code is the scalar as uint32. For code8 and code16 accept through 127 and 65535 respectively, then take the ordinary conversion failure and cleanup path. |
 | Native type argument or owned part | Rust owns ordinary destruction, including native Drop. The local guard that schedules disposal is insufficient reason to reject a transfer. Propagate only an ets end or a fallible end through the published owned edges for this restriction. Keep the independent bounds, transfer and lifetime checks of part 6 §7. |
 | wholeBacking | Use a reference to the original whole variant storage only where that storage is proved for every delivery of this representation. A bare alternative can be widened without a containing enum. Such deliveries retain the tagged loan. |
 | stableArm | Bind the arm once over the proved interval of direct projections. Reread fields at their actual operations. A replacement, different root, cleanup or unknown effect ends the interval. |
 | jointActivation | For the two checked disjoint index arguments of the same call use one simultaneous access at activation. Keep address formation and bounds in order. Separate loans retain their individual starts and ends. |
-| Selected generated items | Print report construction only for a selected conversion that builds the report. Print only used task, callable and payload forms. Distinguish an unused input required by a signature from an optional helper. Omit needless grouping and mutability. Keep authored names and required evaluations. No enclosing lint suppression. |
+| Selected items | Instantiate only reached native conversions, task types and callable and payload forms. Keep names and required evaluations. Suppress no lint on an enclosing module. |
 
 A call has one loan representation from storage to the formal parameter.
 When wholeBacking selects a whole reference and Nesting.original permits
@@ -536,12 +480,7 @@ before borrowing it as a whole. Do not reconstruct a missing owner from
 payload addresses. In a matches! scrutinee print a dereference without
 the grouping required when selecting a field from it.
 
-The command and the direct linking API record native I/O conversions
-in the same index in Links. The command supplies the declaration id.
-When closing a direct link, read that id from the pending input and
-borrow only the index for insertion. Reading the id does not consume
-it or permit a change to the pending link. Report selection consults
-this index before emitting any I/O adapter.
+Use the same native I/O conversion link for the command and direct API. Keep the checked declaration id and its site through binding, including conversions in delayed bodies.
 
 Exercise the input boundaries with explicit file and language imports,
 a unit member, scalar limits and cleanup, native Send and refused bounds,

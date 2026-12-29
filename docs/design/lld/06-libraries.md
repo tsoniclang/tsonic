@@ -1,7 +1,7 @@
 # 6. Libraries
 
 How Rust provider tooling obtains declarations before checking and how the native writer binds the published external rows.
-See [runtime bindings](06b-runtime-roles.md) for checked operations and type roles.
+See [native bindings](06b-runtime-roles.md) for address operations and evidence.
 See [native identities and omitted methods](06c-rustdoc.md) for publication of checked native members.
 
 ## 1. Files
@@ -137,7 +137,7 @@ A native bound discharged by conversion, the error side of a converted Result an
 | `char` as input or result | `char` | identity |
 | `&str` | `string` for read input or declared value result | `text.as_str()` or `Text::from(x)` |
 | `String` | `string` | a copy of the bytes, since a text has a count beside them |
-| `Text`, `Position`, `Failure`, `Unknown` of `tsonic_runtime` | `string`, `Position`, `Error`, `Unknown` | none |
+| `Text`, `Failure` of `tsonic_runtime` | `string`, `Error` | preserve the backing and failure identity |
 | `Vec<T>`, `[T; N]`, `Option<T>` | `T[]`, `T[N]`, `T \| null` | Move compatible storage. For an owned conversion rebuild the same shape element by element. Never reinterpret a borrowed container with converted elements. |
 | `&[T]`, `&mut [T]` | `Slice<T>`, `mut<Slice<T>>` | none. Left out if `T` has a conversion. |
 | `&T`, `&mut T`, `T` as an input | read, `mut<T>`, read for a proven Plain and Copy value as in part 6C §10, otherwise `owned<T>` | a reference for this call, one Rust copy for a plain by-value input |
@@ -229,7 +229,7 @@ Use part 24 Supply over selected external applications. At each used position re
 | condition, allowedValues | preserve AboveMinimum or Residual and the supplied Text, Number (decimal spelling) or Truth constraints. Do not filter the program a second time. |
 | calls and numbered places | Honor checked timing, overlap, positions, failure, thread and kernel role. Validate retained closures as below. |
 
-Give both `std::io::Result<T>` and `Result<T, std::io::Error>` the same io conversion. Distinguish entry failure from completion failure. On Err capture kind() and raw_os_error() before rendering the error once. Preserve the signed code including zero. Map ErrorKind to the common nominal kind, with Other for unrecognized kinds. Keep a missing code as null. Construct the selected report of part 3 §8 with the failure site. Use the original checked failure route. A successful result performs no error conversion.
+Give both `std::io::Result<T>` and `Result<T, std::io::Error>` the same io conversion. Distinguish entry failure from completion failure. On Err capture kind() and raw_os_error() before rendering the error once. Preserve the signed code including zero. Keep a missing code distinct from zero. Pass the cause, code and site through the host conversion of part 3 §8. The package maps the native category. Use the original checked failure route. A successful result performs no error conversion.
 
 For example, a file reader with a direct error exit can use this form.
 
@@ -252,11 +252,11 @@ For example, a file reader with a direct error exit can use this form.
 
 **Panic.** A provider panic outside its contract crossing into generated code ends the process. With unwinding use a native guard that aborts on unwind around each foreign entry, callback boundary, poll and native destruction, including worker execution. Cover message extraction when converting native errors. In abort mode the process already stops. A panic caught entirely inside the provider stays there. A worker panic crossing the boundary must not be mistaken for a successful join, a language error or an absent reply. Keep ordinary Err as the declared error. `read(path)` with a native Err uses `Err(from_native(e,site))` and the selected failure route.
 
-**Function values as inputs.** `callback` writes a closure of Rust around the two words of the value:
+**Function values as inputs.** `callback` writes a closure of Rust around the typed callable:
 
     each(rows, (n) => { sum += n; });       // F: FnMut(i32) -> Result<(), Failure>, each propagates Err
 
-    native(|| each(&*rows, |n| unsafe { (f.call())(f.environment(), n) }));
+    native(|| each(&*rows, |n| f.call(n)));
 
 - The inputs of the closure get the conversions of results, and its result that of an input. Resolve Fn, FnMut and FnOnce at the conversion leaf, including a function returned by a callback or held in a transferred container. A returned native Function must bind its environment, invocation and release contracts. Use its code table. A bare Rust closure needs equivalent evidence.
 - An adapter borrowing the caller’s handle may run only during the invocation. For later calls require an owned input, permitted retention, a Rust `'static` parameter and independent backing for the actual environment, including erased loans. Keep the explicit `'static` bound of each Rust callback input in its link, including `impl Fn`, named parameters and where clauses. Check it at the selected input even if the type texts match. Rustdoc need not check function bodies. A during-only, unretained input needs no such bound. Check the thread and any Send or Sync requirement. Report RUST_LINK at a use missing that evidence.
@@ -298,7 +298,7 @@ std::process::Command regardless of import order.
   | --- | --- |
   | read input `x: T` (scalar values can use `x: T` directly), `mut<T>`, `owned<T>` | `x: &T`, `x: &mut T`, `x: T`, with the forms of section 5 |
   | `x: string` | `x: &Text`, `x: &str` |
-  | `x: owned<string>`, `x: owned<Position>` | `x: Text`, `x: Position` by value, including nullable forms |
+  | `x: owned<string>` | `x: Text` by value, including the corresponding nullable form |
   | result `borrow<T, x>` | `&'a T` with the lifetime of `x` |
   | can fail | `Result<T, E>` with any `E`, best `Failure`. A function without `Result` is allowed too. |
   | `Task<T>` | async fn or future. Drop closes it unless the binding supplies more work. Result around a future covers entry failure. |
@@ -330,9 +330,9 @@ std::process::Command regardless of import order.
 | traversal of an opaque crate type | Use a declared producer or Indexed operations. An unsupported native request gets RUST_LINK at its use. |
 | nested Option without an unambiguous closed encoding | Refuse at the binding that requires it. Never collapse two distinguishable values. |
 
-## 10. Unknown
+## 10. Library classes
 
-Use part 2's tagged holder. The five Unknown operations are in part 4. Native handles use their declared adapter. Do not infer transferability, copying or destruction from the erased Rust representation.
+Read the exact selected package and nominal type. An opaque library value or position crosses only through its checked representation, the same way as another declared class or variant. A host type with a similar spelling confers no language identity.
 
 ## 11. Functions of the interface
 
@@ -530,7 +530,7 @@ result. An owner lifetime on a borrowed receiver can be shortened to
 that receiver. An unresolved lifetime remains a finding. A record cannot
 store a direct reference. In particular an optional
 tuple of references needs a different interface. For an optional
-exclusive loan read, change and insert again or use a Map entry.
+exclusive loan read, change and insert again or use an explicit borrowed result.
 
 For returned Cow<str> take into_owned and convert the resulting String
 to text. For a returned NonZero integer take get and convert the integer.
@@ -578,4 +578,4 @@ For a Rust `'static` argument check the concrete Rust representation, including 
 
 Keep a native handle in its typed owner after a successful acquisition. Check the status, extent, initialization and lifetime required by the binding before exposing a Rust value. A callback has its checked ownership interval from section 7. Isolate each foreign operation, erased call, pin projection and transfer of uninitialized storage with its local safety reason. Use safe operations on typed values between those boundaries. Do not introduce a copy, extra allocation, second observable check or different release order to hide a native obligation.
 
-See [machine actions and their native boundary](10-machine.md) for the shared cut.
+See [machine actions and their native boundary](10-machine.md).

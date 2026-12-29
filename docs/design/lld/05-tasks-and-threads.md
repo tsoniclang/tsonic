@@ -13,11 +13,11 @@ Pin Rust futures before polling. Resume each wait with a typed outcome including
 | `runtime/async/task` | the block of a task: head, start, `Waker`, result, close | |
 | `runtime/async/sequence` | individual requests, `AsyncSequence`, the cell for an item | |
 | `runtime/async/traversal` | `Sequence`, unopened inputs, running and forwarding a round | |
-| `runtime/async/turns` | the loop of a thread: ready tasks, background tasks, when it sleeps, its end | |
+| `runtime/async/turns` | deliver a ready task on the supplied executor | scheduling policy |
 | `runtime/async/inbox` | what arrives from other threads | |
 | `runtime/async/poller` | descriptors, the wait of the system, idle time | |
-| `runtime/async/times` | the heap of the times that are waited for | |
-| `runtime/async/pool` | the threads for blocking work | |
+| `runtime/async/times` | platform deadline conversion | timer queue |
+| `runtime/async/pool` | single job handoff and outcome | worker policy |
 | `runtime/async/wait` | what a native file can wait for | |
 | `runtime/async/events` | native registrations | checked transfers |
 | `runtime/async/start` | an entry from its call to the exit code | |
@@ -87,39 +87,13 @@ Use `match wait(task).await` with the exact delivery or close route. Immediate r
 
 Transfer owned arguments into the frame. Keep references tied to all required backing. Reborrow a saved projection when a native reference cannot span the wait.
 
-## 5. The loop of a thread
+## 5. The calling executor
 
-Pin the asynchronous program entry once in `run_task`. Pass only the pinned reference through startup and the event loop. Moving the whole future through every layer can exhaust the main stack in a debug build.
+The selected executor is an explicit argument. Use [part 10](10-machine.md#2-selection-and-evidence) for each call and end. Supply the same owner during the initial poll, a later poll and close. A receiver callback borrows the receiver for the invocation. A worker never inherits that borrow. Keep the demand for an executor separate from startup failure, task creation and thread affinity.
 
-Each thread that runs tasks has one `Loop`. Its address is in a variable of the thread.
+A task publishes its outcome once. Remove its wake registration before ending its frame. A queued wake carries an owner-local ticket and generation. Validate both before polling. A late signal cannot find a reused frame. Never call into program code under a queue lock or active mutable borrow of a registration. Closing the current task serializes with an active poll.
 
-    struct Loop:   ready:       tasks that can go on, in their order
-                   background:  the tasks that it owns
-                   times:       a heap of the times that are waited for
-                   poller:      descriptors, made at the first wait for one
-                   inbox:       task ids awaiting delivery under the inbox lock
-                   handlers:    timers and registrations with a function to call
-
-- **One turn** steps one ready task or handles one answer from outside.
-- **Sleeping.** If nothing is ready, the thread sleeps in `epoll_wait` until the earliest time. A descriptor is registered at its first wait. An `eventfd` lets another thread wake the loop, which writes to it after its entry is in the inbox. Without a wait for something outside the program opens nothing. On macOS use `kqueue`, a nonblocking wake pipe and the same ordering of registrations, generations and timeouts. Coalesce wake signals without losing an inbox entry.
-- A pending operation can stay pending. Lack of a wake source does not supply a checked error or permit early exit.
-- **Idle time.** `tsonic_runtime::wait::idle_time() -> std::time::Duration`
-  returns the cumulative elapsed time spent in blocking waits since the
-  current loop was installed. Count both descriptor waits and thread parks
-  for timers and worker notifications. Exclude readiness probes, delivery
-  and task execution. Outside a loop the result is zero. Read a baseline
-  and subtract it from a later reading to measure one interval.
-- The order in which two ready tasks go on is not specified, and a program must not rely on it.
-
-Read part 24 `startsTask` and `uses(constants, externals)` for loop dependencies, including releases and indirect calls. Mark links needing the loop, including synchronous registrations declared by a Rustdoc line `/// tsonic:loop`. Static cells need no context. Host wrappers install or reuse the thread-local loop before activation. A missing host context cannot introduce a program failure.
-
-In emit/adapters/entry.ts use this one answer from Layout.needsLoop
-for the startup check on an exported call. A waiting body is already
-a start in part 24. Use its waiting form only to choose the task
-representation. A body failure and a missing host loop are separate
-failure paths. Neither decides the other. Check a synchronous exported
-thread launch with no task start and an async export in the command
-tests. Preserve startup through a callback or release that can start work.
+The installed driver owns ready order, waiting, microtasks, deadlines, listeners and shutdown. Rust maps task delivery to the selected calls. Native readiness and time functions obey their declared arguments. A purely synchronous call with no selected executor uses its ordinary signature.
 
 ## 6. Closing
 
@@ -214,8 +188,6 @@ Exercise a moved parameter, destructured field, delegated and recursive producer
 
 The ordinary representation of a synchronous source with its own position is a cursor. Its step takes a mutable borrow and returns a result with an optional item. Close consumes the cursor and returns the close result. Store a heterogeneous cursor once as a boxed trait object in the sequence. Keep ownership through a move, advance once per request, and take the obligation before close. Exhaustion or failed completion consumes the cursor without closing a second time. A dropped live handle enters close once and reports an unhandled close failure.
 
-For `findAll` keep the compiled pattern, the retained source and the next byte position. Match on demand. After an empty match advance by one Unicode scalar or stop at the end. Neither source needs a future or an item slot.
-
 The writer emits the native iterator at the selected conversion (part 6C
 §6). With a traversal grant, use a Rust for loop. Otherwise give the
 stored cursor one iterator, one step and the declared close action. Both
@@ -264,84 +236,11 @@ Keep a native future at a stable position with `pin!` in the surrounding wait. B
 
 Use part 6's panic guard and provider loans. Close a native future or iterator by dropping it in place under the guard. This is infallible. Use the provider’s immediate close operation first where it has other work or an error to deliver. Include unopened producers. Capture a provider error's text only on delivery under part 0, Foreign results.
 
-| `tsonic_runtime::wait` | What it does |
-| --- | --- |
-| `readable(descriptor)?`, `writable(descriptor)?` | ends when `read` or `write` would not wait, and also when the other side has closed or there is an error, which the next call then reports |
-| `interrupt(descriptor)?` | Detaches both keys immediately and wakes the old registrations on the next turn. A waiter checks its state again. Old dispatch or cancellation cannot remove a replacement. |
-| `sleep(duration)?` | ends after this time |
-| `work(f)?` | runs `f` on a thread of the pool and gives its result. `f` and the result are `Send`, which Rust checks. |
-| `answer::<T>()?` | a `Sender<T>` for another thread and a future for its value. A sender that goes away gives the error `The operation ended without a result`. |
-| `Signal::new()?`, `signal.wait()`, `signal.wake()` | one local waiter, with a task number instead of an external wake token |
-| `timer(duration, handler)?`, `timer.refresh(duration)`, `timer.cancel()` | calls a handler on this thread, without a task. The handler gives the time until its next call, or `None`. |
-| `finish(future)?` | runs the loop until this future has ended, for programs that are written by hand |
+A selected external can return a native future or register a completion. Convert the result only at delivery. Keep the native owner, descriptor generation and cancellation token alive until completion or acknowledged retirement. A recycled descriptor must not receive an earlier registration's event. Expose a fallible deregistration through explicit close. Never invoke a user callback from Drop after its grants have ended.
 
-- Inside an activation every native registration uses the installed loop.
-- **The rest is written in Tsonic.** A socket needs a few native functions that do not wait, and `readable`.
-- Native-only `watch(fd: RawFd, writable: bool, handler)?` registers a local
-  `FnMut() -> Result<bool, Failure> + 'static`. True keeps the watch.
-  False or an error removes it. Dropping a handle leaves the watch
-  active. Before closing or replacing the fd, cancel the watch, drop
-  the readiness future or call `interrupt(fd)` for both directions.
-  This also applies to unpolled futures and implicit owner destruction.
-  Expose a fallible deregistration through the provider's explicit close
-  contract. A Drop path cannot report this failure. Raw numbers cannot prove ownership.
-  A wait borrows the descriptor. On Linux one epoll entry per descriptor
-  combines both directions. Use one-shot interests, rearm by modifying
-  the entry and add it when absent. A completed last waiter leaves the
-  entry disarmed until reuse or close. The loop wakeup stays persistent.
-  Modify the mask and generation when a second
-  direction joins or leaves. Queue a second ready generation if both fire.
-  On macOS use separate kqueue filters on the original descriptor.
-  Before closing, cancel the watches or call `interrupt(fd)` to detach both
-  directions and queue their handlers. The kernel and queue carry generation
-  numbers. Stale notifications cannot call or detach a replacement handler.
-  Readiness futures use this same table and cancel when dropped.
-  A descriptor does not extend a completed main without background work.
-- **A descriptor** has at most one wait for reading and one for writing. A second one is an error. The future takes its registration back when it is dropped.
-`wait::timer` takes a `std::time::Duration` and a thread-local
-`FnMut() -> Result<Option<Duration>, Failure> + 'static`. It returns
-`Result<wait::Timer, Failure>`. Both `refresh(&self, delay: Duration)`
-and `cancel(&self)` return unit. A handler error ends the registration
-and reaches the loop unchanged. The future returned by `sleep` has
-output `Result<(), Failure>`.
+The wait implementation may use the approved platform descriptor boundary for interest changes, interruption and deadline delivery. See [part 8](08-tests.md#safety-boundary). Queue policy belongs to the package. Its clock, worker APIs, timers and storage are ordinary declarations with checked effects and no special call dispatch.
 
-Generated native files can use `program_timer(duration, handler) -> Timer`
-under this entry guarantee. Handwritten hosts use the fallible form.
-For a one-shot host activity use `program_activity(handler) -> Timer`
-with `FnMut() -> Result<(), Failure> + 'static`. The next timer turn
-runs it once. Success keeps its captures without a deadline until
-cancellation or shutdown. Failure retires it. Refresh has no effect.
-Use `program_turn(handler) -> Timer` with the same signature for a dormant
-one-shot callback. The first refresh schedules it. Further refreshes do
-nothing. Remove it before invocation or immediately on cancellation.
-Timer equality compares the loop identity and registration number.
-Dropping the handle leaves the registration alive. Cancellation wins
-over refresh, and a refresh inside a call overrides its next delay.
-A zero delay schedules the next available timer turn. Immediates and
-microtasks use this same mechanism. Neither registrations nor ref/unref
-affect entry liveness. The checked background obligations determine it.
-Use section 11 for shutdown. Native registrations grant no right to retain a Tsonic callback.
-
-- A cloned `Signal` shares one pending notification. A wake before
-  the wait is retained, and multiple outstanding wakes coalesce.
-  Dropping a pending wait releases the slot. A concurrent second wait
-  or use on another loop follows the declared provider failure.
-- An owned handler releases once on its registration thread after its last call has returned. Permit a fallible end only with an explicit provider error path.
-- `work(f)?` checks the loop and reports failure to start a first worker
-  before returning a future. Its output is exactly the return type of
-  `f`, including an I/O result. A later thread creation failure leaves
-  the job with the existing workers. The pool never joins on loop exit.
-- `answer::<T>()?` returns a consuming `Sender::send(self, value: T)`
-  and a future with output `Result<T, Failure>`. Both paths use one
-  result slot. Waking a waiter and dropping a discarded result happen
-  after unlocking the slot.
-- The worker pool uses up to four threads. A detached job owns its late result only if disposal is permitted on that thread.
-- **State of a library** is a `thread_local!` or a `static` of its native file, as in every crate. If it has to be released before the loop ends, because it owns function values of the program, the file registers `wait::at_end(f)`. These functions run at the end of the loop, the last one first.
-- **Crates with a runtime of their own.** `tokio` and what is built on it want their own loop in the thread, and their futures panic without it. A native file can run such a crate on a thread of its own and send results with `answer`. Our libraries use crates that work without a loop, or the calls of the system ([libraries](https://github.com/tsoniclang/tsonic-rust/blob/f08d74041fb55b58f2c356b8330fe6b06093245b/docs/libraries.md)).
-
-The result cell has one owner at a time. Take a completed value on the loop or relinquish the registration on close. A racing sender cannot resume a consumed frame. Route late values to their owning thread for one end, or end a transferable value once on the worker. A late error has no awaiting caller. A binding unable to meet this contract is refused at its use.
-
-A sender never has a pointer to a frame.
+For worker delivery, publish the value before waking the receiver. A late result still has exactly one owner. Transfer it back or end it under the selected obligations. Release the lock before waking or ending. Keep any thread-affine state on its owning thread.
 
 ## 10. Threads
 
@@ -349,11 +248,11 @@ Use the checked transfer rights and part 24 payload crossing. Check Rust Send, S
 
 ## 11. An entry that waits
 
-Call main once on the first thread through `start::run` or `start::run_task`. Await any returned task. For library wrappers see part 1.
+Enter `selection.driver.start` once if present. The checked wrapper supplies the application to the selected launch overload. Otherwise call synchronous main directly. The runtime translates the final outcome to process status.
 
 Apply part 0, Where targets may differ and Results. Drain after success or an accepted failure. On the first unhandled main, task or end error close pending main and remaining tasks. No later acceptance cancels shutdown. End remaining handlers. Repeat that policy for new work from any end until both sets are empty. Retire one registration at a time. Service work started by its end before retiring the next. Keep the uncaught hook until other work ends. Keep services live throughout. Explicit exit bypasses this loop.
 
-For an owned entry or one whose loans end on the first poll, check the host loop before transferring inputs. Export the started Task as a native handle. The host can explicitly close it and receive its failure.
+At a library boundary take a caller executor exactly when required. After eager polling a started handle can escape only if the incoming loans have ended. Give the host an explicit fallible close.
 
 If the checked frame needs an input loan after suspension, export a Rust future tied to its backing. Run the body only in the client's poll. A child started inside that poll inherits the same restriction. Record one owner link per affected registration. A ready child queues its id with that owner and wakes the client. Run ready children only in the client's next poll. A checked background transfer detaches its subtree. Independent work then runs on the loop.
 
@@ -369,86 +268,22 @@ For example, a host may poll a read once and call `std::mem::forget(read)` befor
 | 1,000,000 awaits of ended tasks without a growing stack; 1,000 tasks inside each other; a function that awaits itself; a result from a library, an error from it, a sender that goes away | programs: `tasks` |
 | all deliveries and closes in sections 4–8, including both failures in `const a=start(); await failLater(); await move(a)`, moved unopened producer, unread and claimed item, pending return and inner break | programs, closing |
 | eager failure, pending, handler end starting work, failed entry, racing wake, uncaught task and result-end failure with and without listener | programs, entry |
-| a host entry installs the loop before callbacks | programs, loops |
+| each selected export receives its own required hidden input and calls its callbacks on that executor | programs |
 | a panic crossing the provider guard on the entry thread, a second thread, a pool worker and a native future poll. In each case check the panic site and process abort in dev and both release profiles | programs: `panic` |
 | waits for a pipe, a closed one, a number of a descriptor that is used again, 200 distinct worker results claimed in reverse order, work that is closed while it runs, handlers that fail, end themselves or are cancelled in a call | runtime: `turns`, `wait` |
 | `wake` from 4 threads racing a close and after it. No poll after the one close. Use the thread checker | runtime: `task` |
 | idle time | runtime: `poller` |
 | items of a sequence, 12 nested awaits, start and close, bytes for each waiting task | cost |
 
-## 13. Binding one Rust future to the common loop
+## 13. Binding one Rust future to the caller
 
-For a selected executor as defined in part 7 §10, emit a private
-`tsonic_driver` module in the root. The common loop owns all queue,
-ticket, liveness, wait and shutdown decisions of §5. During comparison
-keep the existing native loop intact. Never dispatch one frame to both.
-Use the five private paths in the selection and their shared body
-failure bits. Use the actual port and two callback types of that
-plan. No operation or type is identified by a source spelling.
+Pin the native future before polling. Keep a single owned active frame and register a wake ticket only if the result is pending. At an invocation release ticket storage before calling the program. A wake during a poll makes a subsequent turn ready. It never reenters the frame. On close revoke the ticket, close the outstanding child and run the waiting routes in section 6. Keep all backing until those routes finish.
 
-- Obtain the port on the owner. Pin one owned future once. Keep the
-  frame and its typed success consumer together in an owner-local
-  slot. Resume and end are the ordinary stored arrows of part 4 §6
-  for this plan. Register them with the main and independent flags.
-  Enter queues the frame and returns its ticket before its first turn.
-  Install the waker at that point. Retain the slot until registration
-  succeeds. On setup failure close a remaining frame once, with a
-  failing end taking precedence. Never poll a completed frame again.
-- A normal turn takes the frame out before polling. Pending restores
-  it and returns false. On delivery transfer the value to its typed
-  consumer and return true. A consumer with no use for a value calls
-  its checked end. Return execution or delivery failure to the common
-  loop. Keep no borrow of the slot across a call or release.
-- Stop uses the same ticket. The common loop serializes stop with
-  resume. End takes any remaining frame and uses §6 with its value
-  release operation once. After completion or failure the slot is
-  empty. A second end does no work. No frame or owner-local completion
-  state belongs to the wake right.
-- Use std::task::Wake with only the selected port and the ticket. Post
-  directly from either wake method. Rust must establish Send and Sync.
-  Part 9 makes loss of the only wake fatal. If the checked post call
-  returns an error terminate on that thread with an explanation.
-  For this path and the declared failure.damaged operation use one
-  printer for a best-effort diagnostic to standard error followed by
-  abort. No unwind, language handler or retry of the post.
-- Call the selected run() with no argument. The common loop owns
-  listener registration, the task bit, acceptance, the full report and
-  normal exit. It returns the program status or delivers an unaccepted
-  failure through the ordinary failure exit after shutdown.
+## 14. Application and worker entry
 
-Record names and call forms in tree/item.ts and tree/tree.ts. Select
-them in project/emission.ts. Print the module in printer/frame.ts
-through printer/module.ts. Use emit/adapters/runtime.ts and
-printer/runtime.ts for the damaged operation. Check selected private
-calls and unchanged exports in test/command/host-graph.test.mjs. Check
-a completed delivery, a pending wake, stop while waiting, a late post,
-an escaping failure and one failing end with an isolated owner before
-replacing the native loop.
+[Part 7](07-command.md#10-driver-inputs) supplies checked driver inputs. Use a direct call to the selected synchronous wrapper. The package drives main and background work. Preserve the checked native failure, mark an offer through the selected claim and route an unobserved failure once via uncaught. Close outstanding work on terminal failure. No generated scheduler or second shutdown pass.
 
-## 14. Program entry on the common loop
-
-In an installed executable with a selected driver of §13 use the generated
-owner for main. A library export has its caller's lifetime instead.
-Use the checked entry and its call form of §11. A main future is the
-frame itself. A function returning a task starts it once on the owner,
-then waits for its delivery. A synchronous body runs once on the first
-turn. Wrap its success and optional failure in the same delivery. For
-all three, enter one main frame with its unit result end and then run
-the selected loop. No call to the native event loop on this path.
-
-The common loop owns listeners, classification, acceptance and the
-decision to continue. Write the final unaccepted report once to
-standard error using Display. Return the status from the loop.
-A failure starting or running it or
-ending an executor slot goes to that sink and exits with status 1.
-Retire the slot scope even on a failed start. Never hold a borrow of
-that scope across a callback. See part 6B §8.
-
-Use printer/module.ts for selecting the start form, printer/frame.ts
-for the owner, printer/writer.ts for the root context. Check that an
-installed main enters and runs through the selected ids. Execute a
-synchronous and an asynchronous success and an unhandled failure,
-including the final status and one diagnostic, in isolated processes.
+The selected fresh input is already an owned job. Call it once after acceptance. The selected body determines whether it creates its own executor. A plain job is a direct transfer where there is no launch input. A library has no application start. Preserve declared ABI and hidden argument positions through every adapter.
 
 ## 15. Stored task and same-executor suspension
 
@@ -489,32 +324,11 @@ task running. A stop action holds no result or frame. It may end
 only its live registration, once. Use common's serialization with
 an active poll. Never reuse a ticket on another owner.
 
-Read task.suspend by checked runtime role. Require the selected
-current, subscribe and cancel entries in part 7 §10. Construct a typed
-Deliver closure over the result slot. On the owner, obtain current
-before registration. Use the port and current frame ticket for the
-initial wake right when present. Transfer the supplied register and
-detach closures to subscribe with None for a missing question or
-Some of the original predicate. A failed registration propagates its
-failure and publishes no task. A successful registration returns its
-subscription ticket to the task. An await can supply a later waker.
-The delivery moves the original optional error into the outcome.
-Only common owns registration order, the first signal, retirement,
-detach, the live question and the handling of a late signal. Pass
-the subscription ticket alone to cancel. Timer, microtask and uncaught
-are ordinary common operations in this installation.
+For each checked `task.suspend` external use its own id and caller effect. Move registration into the call once. Supply the optional predicate only where selected. The completion consumes its result into the owner slot. Store the stop action supplied by registration on the frame. Revoke on close before releasing the backing. A late signal has no right to deliver another result. If registration fails, run cleanup of transferred and pending inputs according to the checked route before propagating.
 
-Use tree/item.ts and project/emission.ts for the selected entries and
-arrow paths. In layout/environment.ts and layout/layout.ts select the
-application representation before emitting types. Use emit/module.ts,
-emit/types/struct.ts and emit/types/typing.ts for all modules, including
-task fields. In emit/adapters/runtime.ts and printer/runtime.ts use the
-two checked task roles. In printer/frame.ts print the owner-local
-task and completion with the selected driver in its safe module.
-In printer/code.ts start stored tasks on that same owner. Keep no
-second scheduler, clock, ready queue or background registry.
+Use `emit/control/suspend` for the checked wait and `printer/frame` for the typed pin and delivery. Invocation, release and failure use their own selection answers. `task.uncaught` uses the selected external. Preserve the same owner through the entire registration, including an immediate delivery.
 
-Check both overloads, the selected private entries and the generated
+Check both overloads, the reached driver entries and the generated
 delivery in test/command/host-graph.test.mjs. Run the six common
 suspension inputs of part 9 on the installed application. Compare
 order, detach count, status and predicate failure with their traces.
@@ -559,35 +373,6 @@ prepared end. A consuming literal takes its fields and leaves an empty case at t
 checked caller still ends the preparation slot. A worker does the equivalent at its boundary. A failing
 end displaces the result and runs its end before publishing the resulting failure.
 
-In emit/adapters/runtime and printer/runtime use the checked runtime roles. Both starts take the one
-nullary job at input zero. Preserve its failure bit and the result end operation, including for unit. A
-refused start takes back and ends the unstarted job once before raising the start error subject to
-cleanup. Convert the OS message to runtime Text at this boundary and retain the source site. Never retry.
-Keep invocation, release and wake outside locks.
+An external worker call consumes the prepared once-only job at its checked input. Preserve the original outcome and release requirement, including for void. A failure before acceptance consumes the unused job through its end exactly once and never calls it. After acceptance the worker owns the invocation. A join consumes the handle and transfers the result once. Handle release without a join follows the library's checked detach path.
 
-* thread.spawn uses std::thread::Builder and a shared locked optional
-  job so a refused spawn can recover it. The worker takes it once.
-  thread.handle owns the JoinHandle of a Result carrying the original
-  Failure or a runtime Owned result. Dropping the handle detaches.
-  Owned releases an unclaimed result on either side of completion.
-  thread.join consumes the handle without an executor. Only a successful
-  join can transfer the unique Owned result into the caller's checked
-  result slot. This is the sole transfer at this boundary. Native panic
-  stays a panic.
-* task.spawn uses §9 submit and the §13 join frame in printer/frame.
-  Keep the private current and worker paths and failure bits in
-  project/emission and tree/item. The worker takes the queued job under
-  the cell lock. Publish its complete answer before taking the wake
-  right. On a pending poll obtain the current ticket, install the wake
-  right and mark the running frame through worker after unlocking.
-  Never block the owner waiting for that thread. Closing or adapter
-  failure retires the cell and withdraws the right together. Release
-  an unstarted job or completed result on the owner. The running worker
-  ends a late value once. Discard unobserved errors. Stale posts cannot
-  resume a retired frame.
-
-Check transfers, preparation failure and the end of remaining captures.
-Exercise dedicated and pooled success, unit, failure and abandonment.
-In test/command/host-graph.test.mjs keep the worker and suspension
-sources separate. Check the two private entries in their poll order,
-including propagation according to the selected return types.
+Exercise rejection, completion before return from submission, late failure, cancellation and a job whose only demand for an executor comes from a captured end. The caller keeps no residual claim. Thread slots retire at thread exit and executor slots at executor shutdown, each in reverse publication order.
