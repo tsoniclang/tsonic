@@ -56,6 +56,8 @@ export class Occurrences {
      * even if its meaning changes. A compaction uses the exact decisions, widths and first ids in Renumbering.
      * Require a fresh owner, one old link per input operation and unique contiguous ordinals at each point.
      * Preserve the order of references within a phase even when operations for another phase intervene.
+     * Keep the handoff of a retained Start even when substitution removes its background transfer.
+     * The child still delivers the ordinary result there, without a proof operation.
      */
     constructor(source: Body, rows: BodyRows, change: Specialization | Renumbering) {
         design();

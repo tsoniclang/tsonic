@@ -36,7 +36,7 @@ import {
     type StartId,
 } from "../../../core/bodies/release.js";
 import type { Child, Pause } from "../../../core/bodies/links.js";
-import { Branch, Loop, Protected, Sequence, Traversal } from "../../../core/bodies/statements.js";
+import { Branch, Evaluate, Loop, Protected, Sequence, Traversal } from "../../../core/bodies/statements.js";
 import { ExpressionRef, Point, ProofOnly, StatementRef } from "../../../core/bodies/structure.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import { Call } from "../../../core/operations/call.js";
@@ -392,8 +392,13 @@ function entrance(code: Verified, op: OperationId): Point {
             if (is<Sequence>(row.kind)) {
                 return row.kind.enter;
             }
-            if (is<Scope>(operation) && operation.body.count === 0 && is<Branch<Child>>(row.kind)) {
-                return new Point(row.kind.test.expression, 0);
+            if (is<Scope>(operation) && operation.body.count === 0) {
+                if (is<Branch<Child>>(row.kind)) {
+                    return new Point(row.kind.test.expression, 0);
+                }
+                if (is<Evaluate<Child>>(row.kind)) {
+                    return new Point(row.kind.value.expression, 0);
+                }
             }
             if (is<Repeat>(operation) && is<Loop<Child>>(row.kind)) {
                 return roundEntry(row.kind);
