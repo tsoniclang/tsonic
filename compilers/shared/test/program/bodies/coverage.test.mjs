@@ -22,6 +22,7 @@ import {
     conditionalStorage,
     awaitedAccess,
     armInstalls,
+    repeatedTest,
     inputConversions,
     decidedTests,
     emptyArms,
@@ -164,6 +165,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("use one executor edge for a known callee and its caller", () => closureExecutors(api));
     await context.test("forward whole writes and stop at fields", () => inputReplacement(api));
     await context.test("publish only guard changes of the retained projection", () => projectedChanges(api));
+    await context.test("reuse a branch test slot without a replacement", () => repeatedTest(api));
     await context.test("initialize guards without a lexical sequence", () => syntheticActivation(api));
     await context.test("carry writes through a moved closure home", () => captureWrites(api));
     await context.test("distinguish whole moves from reusable capture homes", () => captureMoves(api));

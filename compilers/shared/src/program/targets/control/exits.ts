@@ -355,8 +355,8 @@ class Groups<T> {
     }
 }
 
-// A plain initialization commits at its own write. There is no displaced
-// owner and no separate replacement operation for a writer to perform.
+// A loop can revisit a staging slot without displacing any work.
+// Retain changes on reuse and every explicit replacement point.
 function initializations(code: Verified, completions: mut<Uint32Vector>): Uint32Vector {
     let direct = zeros(code.startCount());
     const tree = code.body.structure();
@@ -365,7 +365,7 @@ function initializations(code: Verified, completions: mut<Uint32Vector>): Uint32
         const start = code.start(id);
         const at = start.site;
         const answer = code.answer(id);
-        if (!is<Replace>(at) || !is<Possible>(answer) || !is<FirstStore>(code.replaced(id))) {
+        if (!is<Replace>(at) || !is<Possible>(answer)) {
             continue;
         }
         if (replacementAt(code, tree.link(at.write).point) !== null) {
@@ -378,6 +378,9 @@ function initializations(code: Verified, completions: mut<Uint32Vector>): Uint32
         const action = code.action(first);
         const work = action.work;
         if (!is<Install>(work) || !work.write.same(at.write) || action.then !== null || is<Possible>(action.failure)) {
+            continue;
+        }
+        if (!is<FirstStore>(code.replaced(id)) && action.changes.count !== 0) {
             continue;
         }
         const owner = completed(code, at.write, new Context(start.waiting, start.closing));

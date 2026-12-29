@@ -36,6 +36,32 @@ export function selection(api, content, entry) {
     return api.textSelection(checked(api, content), entry);
 }
 
+export function repeatedTest(api) {
+    const source = `
+        export function prime(n: uint32): boolean {
+            for (let i: uint32 = 2; i < n; i += 1) {
+                if (n % i === 0) return false;
+            }
+            return true;
+        }
+    `;
+    const body = api.textBody(selection(api, { library: true, source }, "prime"), "prime", null);
+    const statement = tag => body.rows.statements.find(row => api.variantStatement(row.kind) === tag);
+    const branch = statement("Branch");
+    const { handoff, save } = branch.kind.value.test;
+    const event = branch.events[handoff.phase];
+    assert.equal(api.phaseName(event.phase), "Install");
+    const outcomes = api.eventAt(event, 0);
+    assert.ok(outcomes.completed);
+    assert.equal(outcomes.replacement, null);
+    assert.equal(save, null);
+
+    // The loop's increment has its own replace point even for an integer.
+    const update = statement("Update");
+    const replace = update.events[update.kind.value.replace.phase];
+    assert.ok(api.eventAt(replace, 0).replacement);
+}
+
 export function armInstalls(api) {
     const source = `
         function stop(): never { throw new Error("stop"); }
