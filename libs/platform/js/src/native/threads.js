@@ -19,8 +19,8 @@ export class Grant {
 export class WaitSet {
     #lock = null;
 
-    wait(grant) {
-        const lock = grant.lock;
+    wait(base, key) {
+        const lock = base[key].lock;
         if (this.#lock === null) this.#lock = lock;
         if (this.#lock !== lock) return false;
         // No other thread can notify us. Fail with the caller's grant intact.
