@@ -22,6 +22,16 @@ export class Homes {
         design();
     }
 
+    /** [lld] Binding allocated for the declaration of this formal or local. A captured coordinate has no local declaration. */
+    name(id: BindingRef): Id<Native> {
+        design();
+    }
+
+    /** [lld] Separately allocated key binding of an incoming or saved address. */
+    keyName(id: BindingRef): Id<Native> {
+        design();
+    }
+
     /** [lld] Return the local, cell content, receiver or environment member for a previously chosen home. */
     value(id: BindingRef): ExpressionId {
         design();
@@ -40,10 +50,5 @@ export class Homes {
 
 /** [lld] Return the empty list for GC storage. Never discard an observable hook, unlock, release of a loan or guard change. */
 export function retained(): List<BindingRef> {
-    design();
-}
-
-/** [lld] Read the reserved binding of a named reference and reject an expression without a native name. */
-export function named(link: Link, value: ExpressionId): Id<Native> {
     design();
 }

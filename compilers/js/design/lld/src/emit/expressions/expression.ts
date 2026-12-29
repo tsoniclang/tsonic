@@ -158,7 +158,7 @@ function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored
 }
 
 /** [lld] Finish the same child use in recursive expressions and in the iterative left spine of a scalar. */
-function observedUse(frame: mut<Frame>, source: Source, use: Use, value: Stored, location: boolean): Stored {
+function observedUse(frame: mut<Frame>, source: Source, use: Use, value: Stored, passLocation: boolean): Stored {
     design();
 }
 

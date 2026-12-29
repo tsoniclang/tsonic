@@ -74,14 +74,6 @@ export class Link {
         design();
     }
 
-    settled(binding: Id<Binding>): boolean {
-        design();
-    }
-
-    settle(this: mut<Link>, binding: Id<Binding>): void {
-        design();
-    }
-
     begin(this: mut<Link>, program: Program, item: ItemId): void {
         design();
     }

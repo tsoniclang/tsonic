@@ -15,11 +15,6 @@ export class Rows<Row extends ImplicitlyCopyable> {
     add(this: mut<Rows<Row>>, row: Row): Id<Row> {
         design();
     }
-    /** [lld] Return whether the reserved position still awaits completion without reading its value. */
-    reserved(id: Id<Row>): boolean {
-        design();
-    }
-
     /** [lld] Allocate a unique position before writing its nested function. */
     reserve(this: mut<Rows<Row>>): Id<Row> {
         design();

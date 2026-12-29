@@ -26,6 +26,31 @@ export class Tree {
         design();
     }
 
+    /** [lld] Mark a binding fixed before constructing any repeatable reads of it. */
+    settle(this: mut<Tree>, binding: Id<Binding>): void {
+        design();
+    }
+
+    /** [lld] Record the native value and its reference, repetition and effect properties at construction. */
+    addExpression(this: mut<Tree>, expression: Expression): Id<Expression> {
+        design();
+    }
+
+    /** [lld] Whether this is a name, independent of its later mutability. */
+    isName(value: Id<Expression>): boolean {
+        design();
+    }
+
+    /** [lld] Repeating a literal or a fixed name cannot change its value. */
+    repeatable(value: Id<Expression>): boolean {
+        design();
+    }
+
+    /** [lld] A standalone literal, name or reserved function identity has no native effect. Keep all other prepared evaluations. */
+    inert(value: Id<Expression>): boolean {
+        design();
+    }
+
     deprecate(this: mut<Tree>, binding: Id<Binding>, message: string): void {
         design();
     }

@@ -31,11 +31,6 @@ export function receipt(link: mut<Link>, body: Block): Protect {
 }
 
 export class Frame {
-    /** [lld] Whether repeating the native expression later preserves its value and has no effects. Reserved function expressions create a new identity and their unfilled rows may not be read. */
-    stable(value: ExpressionId): boolean {
-        design();
-    }
-
     link: mut<Link>;
     /** [lld] Stable native locations for this body only. */
     readonly homes: Homes;

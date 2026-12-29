@@ -69,6 +69,12 @@ For construction keep a single receiver. Use literals when acquisitions, marks, 
 
 For open patterns keep every PatternCheck in sequence. Check the selected index against its one evaluated limit. A check after a default stays after that default. Use a native array pattern only for dense direct bindings with identical iteration, rest, absence and end behavior. Otherwise use the saved subject and explicit selected extractions. A hole cannot manufacture an acquisition.
 
+### Native identities
+
+Homes retains the original JS binding of every declared local or parameter and the key binding of each two-input location. Declaration writers request these identities by BindingRef. Captures and receiver expressions require no new declaration.
+
+Tree records name, repeatability and native effect information while allocating each expression. A fixed binding is settled before creating references to it. A mutable name is inert as a standalone read but cannot be repeated across other work. Literals are repeatable. A reserved function identity is inert but never repeatable. Other expressions stay observable. In particular a discarded comparison still evaluates its call operands exactly once. Numeric checks follow the shared check site. Neither arithmetic, slice operations nor call preparation reads back native expression rows. The printer reads them only when emission is complete.
+
 ### Native storage and control
 
 Use a local cell only for sharedCell or a required address. A retained backing alone lives in the native activation. A stable dense traversal with no requested index or replaceable item uses for-of. Allocate the loop label at a jump and print it only if referenced. Read fixed array positions as indices. A pattern binding can be declared in the enclosing JS block because the native names are unique and selected scopes still own cleanup.
