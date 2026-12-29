@@ -252,8 +252,9 @@ function unionsOf(files, position) {
     const owners = /^struct (Union_(?:[a-f0-9]{8}){1,2})\b[^]*?(?=^struct |^def |(?![^]))/gm;
     return [...text.matchAll(owners)].map(([body, name]) => {
         const payload = /^    var payload: Variant\[(.+)\]$/m.exec(body)?.[1];
-        const arms = [...body.matchAll(/\b(?:if|elif) self\.tag == (\d+):\n\s+return armloan.*unionarm\[(\w+)\]/g)]
-            .map(([, tag, type]) => ({ tag, type }));
+        const arms = [...body.matchAll(/\b(?:if|elif) self\.tag == (\d+):\n\s+return armloan.*unionarm\[(\w+)\]/g)].map(
+            ([, tag, type]) => ({ tag, type }),
+        );
         return { name, alias: name + "_of_" + position, arms, payload };
     });
 }
@@ -261,11 +262,16 @@ function unionsOf(files, position) {
 // A reader borrows from an owner kept alive until this single call returns.
 function variantInput(union, type, value, name) {
     const arms = union.payload.split(", ");
-    const own = value === null ? "NoneType" : typeOf(value) ?? arms.find(arm => /^(?:U?Int|Float)\d+$/.test(arm));
+    const own = value === null ? "NoneType" : (typeOf(value) ?? arms.find(arm => /^(?:U?Int|Float)\d+$/.test(arm)));
     if (!arms.includes(own)) {
         throw new Error("No matching arm of " + union.name + " for " + JSON.stringify(value));
     }
-    const item = own === "NoneType" ? "NoneType()" : own === "String" ? "String(" + literal(value, own) + ")" : literal(value, own);
+    const item =
+        own === "NoneType"
+            ? "NoneType()"
+            : own === "String"
+              ? "String(" + literal(value, own) + ")"
+              : literal(value, own);
     const make = union.alias + "(Variant[" + union.payload + "](" + item + "))";
     return type === union.name
         ? { before: "", input: make, union }
@@ -502,7 +508,9 @@ const start =
 
 // A call of the same program can read the state left by an earlier one.
 function together(rows) {
-    let result = "";
+    // notes creates the shared boundary counter on first use. Its lifetime is the executable's.
+    const notes = rows.find(row => row.release)?.release;
+    let result = notes ? "    _ = " + notes + "()\n" : "";
     for (let at = 0; at < rows.length;) {
         const row = rows[at++];
         result += "    if first <= " + row.position + ":\n        open = blocks()\n";

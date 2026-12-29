@@ -14,7 +14,12 @@ export function runOutput(files, label, program, roots = []) {
     if (program !== undefined) {
         writeFileSync(main, program);
     }
-    const result = runMojo(main, [...new Set(["dist/mojo", "../../libs/platform/mojo/src", ...roots].map(root => resolve(root)))].flatMap(root => ["-I", root]));
+    const result = runMojo(
+        main,
+        [...new Set(["dist/mojo", "../../libs/platform/mojo/src", ...roots].map(root => resolve(root)))].flatMap(
+            root => ["-I", root],
+        ),
+    );
     assert.equal(result.code, 0, result.errors);
     return result.out;
 }

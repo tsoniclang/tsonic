@@ -13,7 +13,8 @@ export function linkTurn(options, id) {
 
 const frameFunctions = new Set(["registerFrame", "wakeFrame", "stopFrame"]);
 export const driverSite = site =>
-    site.instance === "driver" && (site.name === "Executor" || site.declaringClass === "Executor" || frameFunctions.has(site.name));
+    site.instance === "driver" &&
+    (site.name === "Executor" || site.declaringClass === "Executor" || frameFunctions.has(site.name));
 
 export function linkDriver(program, options) {
     const linked = new Set();
