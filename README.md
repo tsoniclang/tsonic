@@ -86,10 +86,12 @@ The frontend reads a program, checks it and gives the result to a target. It is 
 The following bootstrap procedure uses Linux x64 and Node 26.13.1. It downloads a published compiler from npm and checks its digest.
 
 ```sh
-cd compilers/shared
-npm ci --ignore-scripts
+npm ci
+npm ci --prefix compilers/shared --ignore-scripts
 npm test
 ```
+
+The root install activates the pre-push check. Run `npm run format` at the root to add braces and format source files. `npm run format:check` checks the same files without writing. The [formatting rules](docs/architecture/structure.md#source-formatting) describe which files keep their original text.
 
 [Rebuilding](docs/guide/rebuild.md) explains the build without a network and the comparison of the generations.
 

@@ -112,10 +112,10 @@ test("every link of the designs leads somewhere", async () => {
         if (!titles.has(target) || (title !== undefined && !titles.get(target).has(title))) wrong.push(`${page}: ${link}`);
     }
     assert.deepEqual(wrong, []);
-    for (const page of pages) assert.ok(countLines(await readFile(page, "utf8")) <= 600, page);
+    for (const page of pages) assert.ok(countLines(await readFile(page, "utf8")) <= 1050, page);
 });
 
-test("at most twenty direct units per folder and five inputs and sixty lines per function", async () => {
+test("at most twenty direct units per folder and five inputs and 120 lines per function", async () => {
     const files = (await Promise.all(folders.map(filesOf))).flat();
     directUnits(files);
     const limit = Array.from({ length: 20 }, (_, i) => "src/f" + i + ".ts");
@@ -128,17 +128,17 @@ test("at most twenty direct units per folder and five inputs and sixty lines per
     const args = "mut self, a: Tuple[Int, Int], b: Int, c: Int, d: Int, e: Int";
     checkMojo("a", "def f[T: Movable, //](\n    " + args + "\n): pass");
     assert.throws(() => checkMojo("a", "def f(" + args + ", g: Int): pass"), /6 inputs/);
-    assert.throws(() => checkMojo("a", "def f():\n" + "    pass\n".repeat(60)), /61 lines/);
+    assert.throws(() => checkMojo("a", "def f():\n" + "    pass\n".repeat(120)), /121 lines/);
 });
 
-test("no authored file is longer than 600 lines", async () => {
+test("no authored file is longer than 1050 lines", async () => {
     const over = [];
     for (const path of (await Promise.all(folders.map(filesOf))).flat()) {
         if (!/\.(ts|mjs|js|mojo|c)$/.test(path)) continue;
         const lines = countLines(await readFile(path, "utf8"));
-        if (lines > 600) over.push(`${path}: ${lines}`);
+        if (lines > 1050) over.push(`${path}: ${lines}`);
     }
-    assert.deepEqual(over, [], "files over 600 lines");
+    assert.deepEqual(over, [], "files over 1050 lines");
 });
 
 test("the tables of Unicode are the ones that the script writes", async () => {

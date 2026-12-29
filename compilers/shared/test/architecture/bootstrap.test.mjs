@@ -42,8 +42,19 @@ test("the shared compiler, launcher and build tools account for every npm depend
     const repository = join(import.meta.dirname, "../../../..");
     assert.deepEqual(manifests(repository), [
         "cli/launcher/package.json", "compilers/shared/package-lock.json", "compilers/shared/package.json",
-        "tools/bridge/examples/outside/package.json", "tools/bridge/package.json",
+        "package-lock.json", "package.json", "tools/bridge/examples/outside/package.json", "tools/bridge/package.json",
     ]);
+    const format = { "@typescript-eslint/parser": "8.77.0", eslint: "10.17.0", prettier: "3.10.3", typescript: "6.0.3" };
+    const rootLock = json("../../package-lock.json");
+    assert.equal(rootLock.lockfileVersion, 3);
+    checkDependencies(json("../../package.json"), { devDependencies: format }, "root");
+    checkDependencies(rootLock.packages[""], { devDependencies: format }, "root lock");
+    for (const [name, version] of Object.entries(format)) {
+        assert.equal(rootLock.packages["node_modules/" + name].version, version, name);
+    }
+    for (const [path, entry] of Object.entries(rootLock.packages)) {
+        if (path !== "") assert.equal(entry.dev, true, path);
+    }
     checkDependencies(json("../../cli/launcher/package.json"), {}, "launcher");
     checkDependencies(json("../../tools/bridge/package.json"), { devDependencies: { "@tsonic/host": "file:../../compilers/shared" } }, "bridge");
     checkDependencies(json("../../tools/bridge/examples/outside/package.json"), { dependencies: { "@tsonic/rust": "0.3.0" } }, "bridge example");

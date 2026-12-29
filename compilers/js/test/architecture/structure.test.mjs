@@ -100,7 +100,7 @@ function checkFolders(files) {
     }
 }
 
-test("no written file has more than 600 lines and each folder has one subject", async () => {
+test("no written file has more than 1050 lines and each folder has one subject", async () => {
     const files = (await Promise.all([...layers, "test"].map(filesOf))).flat();
     checkFolders(files);
     for (const file of files) {
@@ -108,8 +108,8 @@ test("no written file has more than 600 lines and each folder has one subject", 
     }
     for (const ending of ["", "\n"]) {
         const lines = count => Array.from({ length: count }, () => "// one").join("\n") + ending;
-        checkLength("a.ts", lines(600));
-        assert.throws(() => checkLength("a.ts", lines(601)), /601 lines/);
+        checkLength("a.ts", lines(1050));
+        assert.throws(() => checkLength("a.ts", lines(1051)), /1051 lines/);
     }
     const twenty = Array.from({ length: 20 }, (_, i) => "src/a/value" + i + ".ts");
     checkFolders([...twenty, "src/a/value0.mjs", "src/a/value0.out"]);

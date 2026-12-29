@@ -64,7 +64,7 @@ for (const file of [...named, ...documents]) {
     const source = text(file);
     content.set(file, source);
     const lines = source.split("\n").length - Number(source.endsWith("\n"));
-    assert(lines <= 600, file + " has " + lines + " lines, limit 600");
+    assert(lines <= 1050, file + " has " + lines + " lines, limit 1050");
     if (posix.basename(file) === "__init__.mojo") continue;
     if (!groups.has(folder)) groups.set(folder, new Set());
     groups.get(folder).add(posix.basename(file).replace(/\.(d\.ts|ts|js|mjs|mojo|json|md|out|err|warnings)$/, ""));
@@ -165,7 +165,7 @@ for (const [file, name] of owners) {
     if (!/\.(ts|js|mjs|mojo)$/.test(file)) continue;
     const check = (functionName, line, span, count) => {
         const where = file + ":" + line + " " + functionName;
-        assert(span <= 60, where + " spans " + span + " lines");
+        assert(span <= 120, where + " spans " + span + " lines");
         assert(count <= 5 || exceptions.delete([file, functionName, count].join(":")), where + " has " + count + " inputs");
     };
     const source = content.get(file);

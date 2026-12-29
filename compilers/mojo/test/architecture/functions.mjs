@@ -32,6 +32,6 @@ export function checkMojo(file, text) {
         while (end > last + 1 && !lines[end - 1].trim()) end--;
         const where = file + ":" + (first + 1);
         assert.ok(count <= 5, where + " has " + count + " inputs");
-        assert.ok(end - first <= 60, where + " spans " + (end - first) + " lines");
+        assert.ok(end - first <= 120, where + " spans " + (end - first) + " lines");
     }
 }

@@ -150,13 +150,14 @@ test("the design names every file of the build, the launcher and the comparisons
         /^(bootstrap|scripts|tools\/release|tests\/handbook)\//.test(name)).map(local);
     const [cases, projects] = part("12-cases.md").split("### Files");
     const launch = named(part("13-modules.md"), "").filter(name => /^(cli\/launcher|tools\/release|tests\/release)\//.test(name));
-    const list = [...build, ...launch, ...named(cases, "").filter(name =>
+    const list = [...build, ...launch, ...named(cases, "").filter(name => /^(tools\/build|\.githooks)\//.test(name)), ...named(cases, "").filter(name =>
         /^(test\/cases|tests\/cost|cli\/command\/test)\//.test(name)).map(local), ...named(projects.split("###")[0], "tests/programs/comparisons/")];
     const files = ["compilers/shared/bootstrap", "compilers/shared/scripts", "compilers/shared/test/cases",
-        "cli/command/test", "tests/programs/comparisons", "tests/cost", "tools/release/src", "tests/release"].flatMap(folder =>
+        "cli/command/test", "tests/programs/comparisons", "tests/cost", "tools/release/src", "tools/build/src", "tests/release"].flatMap(folder =>
         readdirSync(join(root, folder), { recursive: true }).map(file => folder + "/" + file.replaceAll("\\", "/")))
         .filter(file => /\.(mjs|mts|ts|md)$|^(?:compilers\/shared\/bootstrap\/.*|tests\/cost\/.*|tests\/programs\/comparisons\/closure-results)\.json$/.test(file)
             && !file.startsWith("compilers/shared/test/cases/corpus/"));
+    for (const name of readdirSync(join(root, ".githooks"))) files.push(".githooks/" + name);
     for (const entry of readdirSync(join(root, "cli/launcher"), { recursive: true, withFileTypes: true })) {
         if (entry.isFile()) files.push(relative(root, join(entry.parentPath, entry.name)).replaceAll("\\", "/"));
     }

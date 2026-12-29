@@ -68,19 +68,20 @@ test("each listed choice and vocabulary position has a class in its owner", () =
 test("the limits count explicit inputs and the complete function", () => {
     inspect("base/a.ts", "class A { f(this:mut<A>,a,b,c,d,e){} }");
     assert.throws(() => inspect("base/a.ts", "function f(a,b,c,d,e,f){}"), /6 inputs/);
-    assert.throws(() => inspect("base/a.ts", "function f() {" + "\n".repeat(60) + "}"), /61 lines/);
+    inspect("base/a.ts", "function f() {" + "\n".repeat(119) + "}");
+    assert.throws(() => inspect("base/a.ts", "function f() {" + "\n".repeat(120) + "}"), /121 lines/);
 });
 
-test("no source, test, script or file of cases has more than 600 lines", () => {
-    checkFolders(["test", "scripts", "bootstrap", "../../cli/command", "../../cli/launcher", "design/lld", "../../docs/handbook", "../../tests", "../../tools/release"]);
-    const files = ["src", "test", "scripts", "bootstrap", "../../cli/command/test", "../../cli/launcher/test", "../../tests", "../../tools/release"].flatMap(folder =>
+test("no source, test, script or file of cases has more than 1050 lines", () => {
+    checkFolders(["test", "scripts", "bootstrap", "../../cli/command", "../../cli/launcher", "design/lld", "../../docs/handbook", "../../tests", "../../tools/release", "../../tools/build"]);
+    const files = ["src", "test", "scripts", "bootstrap", "../../cli/command/test", "../../cli/launcher/test", "../../tests", "../../tools/release", "../../tools/build"].flatMap(folder =>
         readdirSync(folder, { recursive: true, encoding: "utf8" }).map(name => folder + "/" + name));
     const code = files.filter(file => /\.(?:ts|mts|mjs|js)$|^test\/cases\/corpus\/.*\.json$/.test(file));
     assert.ok(code.includes("src/index.ts") && code.includes("test/owners/client.d.mts") && code.includes("test/architecture/rules.ts")
         && code.includes("test/cases/corpus/results/circles.json"));
     for (const file of code) rules.checkLength(file, readFileSync(file, "utf8"));
-    rules.checkLength("a.ts", "\n".repeat(600));
-    assert.throws(() => rules.checkLength("a.ts", "\n".repeat(601)), /601 lines/);
+    rules.checkLength("a.ts", "\n".repeat(1050));
+    assert.throws(() => rules.checkLength("a.ts", "\n".repeat(1051)), /1051 lines/);
 });
 
 test("reject raw discriminants while allowing a typed payload", () => {

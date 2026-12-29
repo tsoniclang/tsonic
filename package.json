@@ -1,0 +1,20 @@
+{
+  "name": "tsonic-workspace",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26.13.1"
+  },
+  "scripts": {
+    "prepare": "if test -e .git; then git config --worktree core.hooksPath .githooks; fi",
+    "format": "node tools/build/src/format.mjs --write",
+    "format:check": "node tools/build/src/format.mjs --check",
+    "test": "npm run format:check && npm --prefix compilers/shared test"
+  },
+  "devDependencies": {
+    "@typescript-eslint/parser": "8.77.0",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3"
+  }
+}

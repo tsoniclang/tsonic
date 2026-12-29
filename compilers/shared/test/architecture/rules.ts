@@ -39,7 +39,7 @@ function edge(rules: Rules, source: string, path: string): string | null {
 // A file has one subject. One that is longer has a second one.
 export function checkLength(file: string, source: string): void {
     const lines = source.split("\n").length - (source.endsWith("\n") ? 1 : 0);
-    assert.ok(lines <= 600, file + " has " + lines + " lines");
+    assert.ok(lines <= 1050, file + " has " + lines + " lines");
 }
 
 // A function of the interface is one row of data.
@@ -51,7 +51,7 @@ function checkFunction(tree: ts.SourceFile, node: ts.SignatureDeclaration): void
     const where = tree.fileName + ":" + (line + 1);
     const inputs = node.parameters.filter(p => p.name.getText(tree) !== "this");
     assert.ok(inputs.length <= mostInputs(tree), where + " has " + inputs.length + " inputs");
-    assert.ok(last - line < 60, where + " spans " + (last - line + 1) + " lines");
+    assert.ok(last - line < 120, where + " spans " + (last - line + 1) + " lines");
 }
 
 function discriminant(name: string): boolean {

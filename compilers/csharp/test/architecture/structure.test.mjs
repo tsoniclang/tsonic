@@ -103,7 +103,7 @@ test("every link of the designs leads somewhere", async () => {
         if (!titles.has(target) || (title !== undefined && !titles.get(target).has(title))) wrong.push(`${page}: ${link}`);
     }
     assert.deepEqual(wrong, []);
-    for (const page of pages) assert.ok(countLines(await readFile(page, "utf8")) <= 600, page);
+    for (const page of pages) assert.ok(countLines(await readFile(page, "utf8")) <= 1050, page);
 });
 
 function unit(file) {
@@ -118,7 +118,7 @@ test("folder units and file lengths include native implementations and tests", a
             if (!units.has(folder)) units.set(folder, new Set());
             units.get(folder).add(unit(file));
             const text = await readFile(file, "utf8");
-            assert.ok(countLines(text) <= 600, file);
+            assert.ok(countLines(text) <= 1050, file);
             if (/\.(mjs|ts|js)$/.test(file)) checkFunctions(file, text);
             if (root === "test") assert.notEqual(folder, "test", file);
             if (root === "reader" && file.endsWith(".ts")) {

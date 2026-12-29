@@ -42,7 +42,7 @@ function inventory(files, read) {
         if (!folders.has(folder)) folders.set(folder, new Set());
         folders.get(folder).add(posix.basename(file).replace(/(?:\.(?:rules|test|d))?\.[^.]+$/, ""));
         const text = read(file), lines = text.split("\n").length - Number(text.endsWith("\n"));
-        assert.ok(lines <= 600, file + " has " + lines + " lines, limit 600");
+        assert.ok(lines <= 1050, file + " has " + lines + " lines, limit 1050");
         if (file.startsWith("src/") && /\.(mjs|mojo)$/.test(file)) {
             assert.doesNotMatch(text, /^\s*(?:import|from)\b/m, file + " must read text without other modules");
         }

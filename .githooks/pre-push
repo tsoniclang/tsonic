@@ -1,0 +1,2 @@
+#!/bin/sh
+exec node tools/build/src/format.mjs --pre-push

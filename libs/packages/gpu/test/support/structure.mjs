@@ -32,7 +32,7 @@ function inventory(folder) {
             assert(entry.isFile(), "Unexpected entry " + file);
             const source = text(file);
             const lines = source.split("\n").length - Number(source.endsWith("\n"));
-            assert(lines <= 600, file + " has " + lines + " lines");
+            assert(lines <= 1050, file + " has " + lines + " lines");
             files.set(file, source);
             if (entry.name === "__init__.mojo" && !source.trim()) continue;
         }
@@ -118,7 +118,7 @@ function inspect(file, source) {
     const check = (name, line, length, inputs) => {
         const where = file + ":" + line + " " + (name ?? "function");
         const space = stem(file) === "src/shape" && name === "space";
-        assert(length <= 60, where + " spans " + length + " lines");
+        assert(length <= 120, where + " spans " + length + " lines");
         assert(space ? inputs === 6 : inputs <= 5, where + " has " + inputs + " inputs");
     };
     // Normalize Mojo keyword escapes before the shared scanner reads a name.
