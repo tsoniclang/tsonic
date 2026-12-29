@@ -5,6 +5,7 @@ import {
     Handoff as HandoffPhase,
     type Point,
     Acquire,
+    ProofOnly,
     Complete,
     Convert,
     Observe,
@@ -274,7 +275,7 @@ class Expressions {
                 return true;
             }
             const place = frame.builder.rows.places.add(new Place(key, new Run<Step, BodyPool>(0, 0), row.type));
-            this.put(read(frame, row.node, place, visit.mode ?? readPassing));
+            this.put(read(frame, row.node, place, visit.mode ?? readPassing, new Acquire()));
             const acquire = frame.builder.acquisition(null);
             end(frame, visit, new BindingRead(key, acquire));
             return true;
@@ -942,7 +943,7 @@ class Expressions {
         if (target !== null) {
             const source = rows.expressions.at(task.child);
             const wide = widenArm(frame, source, target, value);
-            value = deliver(frame, source.node, wide, task.visit.mode, new Acquire());
+            value = deliver(frame, source.node, wide, task.visit.mode, new ProofOnly());
         }
         this.put(value);
         const take = frame.builder.point(new Complete());
@@ -965,7 +966,7 @@ class Expressions {
             const wide = implicit(rows, child, row.type)
                 ? widen(frame, source, source.type, row.type, value)
                 : widenArm(frame, source, row.type, value);
-            value = deliver(frame, source.node, wide, task.fork.mode, new Acquire());
+            value = deliver(frame, source.node, wide, task.fork.mode, new ProofOnly());
         }
         const block = task.fork.arm(frame, row, value);
         if (yes === null) {
@@ -1170,7 +1171,7 @@ class Expressions {
                 const source = rows.expressions.at(task.input);
                 const input = popRow(this.values);
                 const value = widen(frame, source, source.type, task.to, input);
-                this.put(deliver(frame, source.node, value, task.mode, new Acquire()));
+                this.put(deliver(frame, source.node, value, task.mode, new ProofOnly()));
             } else if (is<CopiedInput>(task)) {
                 const input = popRow(this.values);
                 this.put(task.finish(frame, rows, input));

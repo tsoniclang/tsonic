@@ -709,7 +709,7 @@ function previousOperand(code: Verified, points: PointUses, store: Store<Child>)
     }
     // The operator may take its implicit copy through a read loan.
     const at = new Point(old.node, old.phase + 1);
-    if (!is<Copy>(observed) || !is<Acquire>(phase(tree, at)) || points.count(at) !== 1) {
+    if (!is<Copy>(observed) || !is<ProofOnly>(phase(tree, at)) || points.count(at) !== 1) {
         return false;
     }
     const loan = code.body.row(points.operation(at, 0)).operation;
@@ -1175,7 +1175,7 @@ function insertion(
     const invoke = new Point(handoff.node, handoff.phase - 2);
     const check = new Point(handoff.node, handoff.phase - 1);
     if (
-        !is<Acquire>(phase(tree, acquire)) ||
+        !is<ProofOnly>(phase(tree, acquire)) ||
         !is<Invoke>(phase(tree, invoke)) ||
         !is<Check>(phase(tree, check)) ||
         points.count(acquire) !== 1 ||

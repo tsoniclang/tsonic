@@ -1,4 +1,9 @@
-import { type Point, Acquire as AcquirePhase, Observe as ObservePhase } from "../../core/bodies/structure.js";
+import {
+    type Point,
+    Acquire as AcquirePhase,
+    Observe as ObservePhase,
+    ProofOnly,
+} from "../../core/bodies/structure.js";
 
 import { Id } from "../../base/identity/id.js";
 import { Origin, roleArgument, roleImplicitCopy, roleReceiver, roleTransfer } from "../../core/storage/origin.js";
@@ -11,9 +16,16 @@ import { type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import type { Frame } from "../frame/frame.js";
 import { through } from "./places.js";
 
-export function read(frame: mut<Frame>, node: NodeId, place: PlaceId, mode: PassingMode): SlotId {
+export function read(
+    frame: mut<Frame>,
+    node: NodeId,
+    place: PlaceId,
+    mode: PassingMode,
+    loan: AcquirePhase | ProofOnly,
+): SlotId {
     const type: TypeId = frame.builder.rows.places.at(place).type;
-    return viewed(frame, node, place, mode, type);
+    const at = frame.builder.point(mode.owned() ? new ObservePhase() : loan);
+    return viewedAt(frame, node, place, mode, type, at);
 }
 
 // `view` is what the checker knows of the type here. A loan for change can give the place another arm.
@@ -65,7 +77,7 @@ export function deliver(
     node: NodeId,
     value: Taken | null,
     mode: PassingMode | null,
-    loan: ObservePhase | AcquirePhase,
+    loan: ObservePhase | ProofOnly,
 ): Taken | null {
     if (mode === null || !is<Id<Slot>>(value)) {
         return value;
@@ -78,7 +90,7 @@ export function deliverSlot(
     node: NodeId,
     value: SlotId,
     mode: PassingMode,
-    loan: ObservePhase | AcquirePhase,
+    loan: ObservePhase | ProofOnly,
 ): SlotId {
     const content: PassingMode = frame.builder.rows.slots.at(value).content;
     if (content.same(mode)) {

@@ -113,7 +113,7 @@ export function takeFields(
             const whole = through(frame, held);
             const step = frame.builder.rows.steps.add(new FieldStep(at, field.type));
             const place = extended(frame, whole, step, field.type);
-            value = read(frame, row.node, place, ownedPassing);
+            value = read(frame, row.node, place, ownedPassing, new AcquirePhase());
         } else if (held !== null) {
             value = slots.at(at);
         }
