@@ -111,6 +111,19 @@ export class Frame {
     /** [lld] During the paused close, Resumption.outstanding denotes the child already consumed by the runtime close chain. */
     outstanding: BindingRef | null;
 
+    /** [lld] Native Keep locals reserved before alternatives for the selected result's backing roots. Only describes emitted storage. */
+    outer: Uint32Vector;
+
+    /** [lld] Reserve native storage for an as yet unnamed local. Inputs, aliases, activation fields and previously allocated locals already have homes. */
+    reserve(this: mut<Frame>, id: BindingRef): boolean {
+        design();
+    }
+
+    /** [lld] One check for Keep access, whether selected as guarded storage or already declared in the enclosing block for a branch result. */
+    kept(id: BindingRef): boolean {
+        design();
+    }
+
     /** [lld] Allocate a unique output name once per binding. */
     name(this: mut<Frame>, id: BindingRef): Id<Binding> {
         design();

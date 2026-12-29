@@ -17,12 +17,12 @@ export function selectPlace(reading: Reading, frame: mut<Frame>, place: Location
     design();
 }
 
-/** [lld] At observe choose a copy, move, loan or pure selection. Keep backing and reborrow permission even when the native expression is short. A CopyValue from a read parameter of sum type copies the payload through copiedArm. Copying a pointer-bearing read carrier would retain the wrong representation. */
+/** [lld] At observe choose a copy, move, loan or pure selection. Keep backing and reborrow permission even when the native expression is short. A CopyValue from a read parameter of sum type copies the payload through copiedArm. Copying a pointer-bearing read carrier would retain the wrong representation. Take a guarded occupant through Frame.kept including an enclosing Keep. */
 export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
     design();
 }
 
-/** [lld] Install the observed result once in its preselected home before any following child that can invalidate it. Store with heldAs and holding using the destination mode. Return the exposed native place, including when a guarded slot supplies the pointer. A whole loan is never wrapped in lend or subscripted. */
+/** [lld] Install the observed result once in its preselected home before any following child that can invalidate it. Store with heldAs and holding using the destination mode. Return the exposed native place, including when a guarded slot supplies the pointer. A whole loan is never wrapped in lend or subscripted. Fill an enclosing Keep in place without another declaration. */
 export function save(reading: Reading, frame: mut<Frame>, id: BindingRef, value: ExpressionId): ExpressionId {
     design();
 }
@@ -39,5 +39,10 @@ export function projectField(frame: mut<Frame>, type: TypeId, position: uint32, 
 
 /** [lld] Direct native read carrier at a selected binding. Use the declaration mode of that binding, since observing an owned place in read mode does not change its native representation. */
 export function readCarrier(reading: Reading, use: Use): boolean {
+    design();
+}
+
+/** [lld] Declare an empty Keep for each owned local in Use.support whose backing has no earlier native home. The chosen branch fills that exact local and the loan remains valid through its shared handoff. Never compute support by scanning either branch. */
+export function reserveBackings(reading: Reading, frame: mut<Frame>, use: Use | null): void {
     design();
 }

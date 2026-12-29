@@ -17,7 +17,7 @@ export function test(reading: Reading, frame: mut<Frame>, node: TypeTest<Use>, v
     design();
 }
 
-/** [lld] Repackage a selected alternative with the originating loan or transferred ownership. */
+/** [lld] Repackage a selected alternative with the originating loan or transferred ownership. A read conversion of a placed arm lends directly from that place. Never initialize an owned temporary with a loan. */
 export function widen(
     reading: Reading,
     frame: mut<Frame>,

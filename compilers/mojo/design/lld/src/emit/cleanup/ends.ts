@@ -15,7 +15,7 @@ import type { SourceSite } from "@program/rows/program";
 import type { ConstantId } from "@core/storage/constant";
 import type { ExpressionId } from "../frame/expression.js";
 
-/** [lld] End a value at its supplied location, a removed interval from high to low after shortening, an unclaimed offer or explicit physical storage. Keep the original site. An owned native struct release includes its selected hook and its fields. Use the prepared reference during replacement. Report a vacant indirect destination only when this end emits an actual destructive take through the prepared loan or an untracked projection. A direct move is tracked by Mojo. Take a guarded occupant once. The active outstanding child lives in Head.inner. At its end the runtime close chain has already consumed it. Head.end_child consumes and raises the saved error there to select the remaining failure cleanup. */
+/** [lld] End a value at its supplied location, a removed interval from high to low after shortening, an unclaimed offer or explicit physical storage. Keep the original site. An owned native struct release includes its selected hook and its fields. Use the prepared reference during replacement. Report a vacant indirect destination only when this end emits an actual destructive take through the prepared loan or an untracked projection. A direct move is tracked by Mojo. Take a guarded occupant once. The active outstanding child lives in Head.inner. At its end the runtime close chain has already consumed it. Head.end_child consumes and raises the saved error there to select the remaining failure cleanup. Use the same Frame.kept choice as observations for physical storage and whole occupants. */
 export function writeEnd(
     reading: Reading,
     frame: mut<Frame>,

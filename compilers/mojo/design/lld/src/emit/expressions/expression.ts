@@ -76,7 +76,7 @@ function writeProjection(
     design();
 }
 
-/** [lld] Read the operand once and test the selected closed alternatives against its native tag. */
+/** [lld] Read the operand once and test the selected closed alternatives against its native tag. Test a saved operand through its home. The test cannot transfer the saved owner before the selected branch reads it. */
 function writeTypeTest(
     reading: Reading,
     frame: mut<Frame>,
@@ -111,12 +111,13 @@ function writePrefix(reading: Reading, frame: mut<Frame>, id: ExpressionRef, nod
     design();
 }
 
-/** [lld] Emit only the selected child on each edge and join the native value once. For an address result, join the representation of the loan selected by the arm mode. Store the address in each live arm and expose the selected place again at the join. This also applies to a nullable choice and a conditional selection of a slice. When a child has no reachable entry, preserve the evaluated test before the single remaining arm and its handoff. Do not open a two-way join. Each branch includes its own selected Cast when conversion is needed. Store the already converted value with the join holding and leave a statically selected value in that form. */
+/** [lld] Emit only the selected child on each edge and join the native value once. For an address result, join the representation of the loan selected by the arm mode. Store the address in each live arm and expose the selected place again at the join. This also applies to a nullable choice and a conditional selection of a slice. When a child has no reachable entry, preserve the evaluated test before the single remaining arm and its handoff. Do not open a two-way join. Each branch includes its own selected Cast when conversion is needed. Store the already converted value with the join holding and leave a statically selected value in that form. Reserve the supplied result loan backings outside the alternatives after evaluating the first operand. A single live arm needs no extra scope. */
 function writeConditional(
     reading: Reading,
     frame: mut<Frame>,
     id: ExpressionRef,
     node: Conditional<Use>,
+    use: Use | null,
 ): ExpressionId | null {
     design();
 }
@@ -131,12 +132,13 @@ function writeShortCircuit(
     design();
 }
 
-/** [lld] Use Coalesce only for an unchanged present set. Observe the left once, reuse its saved place, test native absence, and retain the original union when the destination type is unchanged. Otherwise project its present payload with the selected ownership mode. Run fallback only on absence. Widened arms arrive as explicit Conditional children with Cast. */
+/** [lld] Use Coalesce only for an unchanged present set. Observe the left once, reuse its saved place, test native absence, and retain the original union when the destination type is unchanged. Otherwise project its present payload with the selected ownership mode. Run fallback only on absence. Widened arms arrive as explicit Conditional children with Cast. Reserve the supplied result loan backings outside the alternatives after evaluating the first operand. A single live arm needs no extra scope. */
 function writeCoalesce(
     reading: Reading,
     frame: mut<Frame>,
     id: ExpressionRef,
     node: Coalesce<Use>,
+    use: Use | null,
 ): ExpressionId | null {
     design();
 }
