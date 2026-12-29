@@ -11,7 +11,8 @@ import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { Duty } from "../../verify/state/evidence.js";
 import type { Layouts } from "./layouts.js";
 
-export function inside(headers: Headers, layouts: Layouts, type: TypeId): IdList<TypeRow> {
+// Include hidden arguments for containment and obligations. A host call exposes only visible parts.
+export function inside(headers: Headers, layouts: Layouts, type: TypeId, hidden: boolean): IdList<TypeRow> {
     design();
 }
 

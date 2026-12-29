@@ -411,6 +411,10 @@ export class Reader {
                 const known = this.standardIds.get(item.path);
                 this.standardIds.set(item.path, known === null || known === item.id ? item.id : "");
             }
+            const binding = item.binding;
+            if (binding !== null) {
+                this.ids.set(binding.id, this.links.len());
+            }
             this.ids.set(item.id, this.links.len());
             this.links.push(this.linked(item));
         }

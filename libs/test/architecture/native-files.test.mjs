@@ -19,9 +19,9 @@ const approved = [
     ],
     [
         "platform/csharp/src/native/Diagnostics.cs",
-        107,
-        "0743adab40b955d4ae443227972fa1668edbdc02e0565a23c1a7c0d1b9847bce",
-        "Claude and Ada, 29 December 2026, 335, 34bb17e and coordination/signatures/csharp-native.txt.",
+        113,
+        "7813a55a9e3855f6ba7644376e7cbcfe0da928edf4c3c3bbfd042e821dd88f0d",
+        "Claude and Ada, 29 December 2026, host failure interface",
     ],
     [
         "platform/csharp/src/native/Hash.cs",

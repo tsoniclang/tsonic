@@ -61,6 +61,5 @@ libc="0.2"
     const rust = readFileSync(join(dir, "out/rust/tsonic_types.rs"), "utf8");
     assert.match(rust, /std::net::Ipv4Addr/);
     assert.match(rust, /std::net::Ipv6Addr/);
-    cpSync(join(dir, "out/rust/fault.rs"), join(packages, "@tsonic/rust/runtime/fault.rs"));
     assert.equal(run("cargo", "run", "--locked", "--quiet", "--offline"), "");
 });

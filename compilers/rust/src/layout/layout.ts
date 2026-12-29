@@ -262,7 +262,7 @@ export class Layout {
             const callable = kind.same(kindCallable) && functionStorage(program, selection, type);
             if (
                 resource ||
-                contents.group(type) !== null ||
+                (contents.group(type) !== null && !selection.environmentFree(type)) ||
                 kind.same(kindTask) ||
                 steps(kind) ||
                 kind.same(kindInterface) ||

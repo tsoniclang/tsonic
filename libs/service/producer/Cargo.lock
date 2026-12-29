@@ -13,6 +13,7 @@ name = "platform_rust"
 version = "0.3.0"
 dependencies = [
  "libc",
+ "tsonic_runtime",
 ]
 
 [[package]]
