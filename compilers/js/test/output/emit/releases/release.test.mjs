@@ -917,3 +917,30 @@ test("a lazy arm releases its saved argument only on the taken path", async () =
         [1, 2],
     );
 });
+
+test("a failed range end releases the partly initialized receiver and remaining input", async () => {
+    const { api, seen, job } = await host(`
+        class Pair {
+            first: File;
+            second: File;
+            constructor(a: owned<File>, b: owned<File>, items: mut<Job[]>) {
+                this.first = move(a);
+                items.clear();
+                this.second = move(b);
+            }
+        }
+        export function clear(a: owned<Job>, b: owned<Job>): void {
+            let items: Job[] = [move(a), move(b)];
+            const pair = new Pair(new File(6), new File(7), items);
+            record(8);
+        }
+    `);
+    assert.deepEqual(
+        seen(() => api.clear(job(1, true), job(2, true))),
+        [2, 1, 6, 7, "closing 1"],
+    );
+    assert.deepEqual(
+        seen(() => api.clear(job(1), job(2))),
+        [2, 1, 8, 7, 6],
+    );
+});

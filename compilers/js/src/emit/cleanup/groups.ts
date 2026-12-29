@@ -1,5 +1,5 @@
 import { rowAt, rowCount } from "@platform/list";
-import { Path } from "@program/targets/control/events";
+import { EntryKey, Path } from "@program/targets/control/events";
 import { checkDelivery } from "../../selection/async.js";
 import { operatorEqual, operatorOr } from "../../tree/operator.js";
 import { If } from "../../tree/statement.js";
@@ -108,7 +108,7 @@ function perform(frame: mut<Frame>, source: Source, row: Outcomes, kind: uint32,
         return;
     }
     const key = row.replacement;
-    if (key !== null) {
+    if (key !== null && is<EntryKey>(source.cleanup.first(key))) {
         enterCleanup(frame, source, key, installation);
     } else if (installation !== null) {
         for (let i: uint32 = 0; i < installation.count; i += 1) {

@@ -411,8 +411,8 @@ test("a native callback transfers a rejected promise before the callback waits o
 
 test("task returns and offered items carry the union arm through forwarding", async () => {
     const { api } = await run(`
-        class First { code: int32 = 1; }
-        class Second { code: int32 = 2; }
+        class First { code: int32; constructor() { this.code = 1; } }
+        class Second { code: int32; constructor() { this.code = 2; } }
         async function make(): Task<First | Second> { return new First(); }
         async function forward(): Task<First | Second> { return await make(); }
         function* items(): Sequence<First | Second> { yield new Second(); }

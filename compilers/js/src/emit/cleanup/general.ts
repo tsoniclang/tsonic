@@ -2,7 +2,7 @@ import { bypassesCatch, dispatch, silentChain, soleInstall } from "../frame/even
 import { type Departure, EntryKey } from "@program/targets/control/events";
 import { type uint32, type borrow, Error, is, type mut } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import { Action, type Work, type Entry, Guarded, Install, StepRef } from "@program/targets/control/cleanup";
+import { Action, EndRange, type Work, type Entry, Guarded, Install, StepRef } from "@program/targets/control/cleanup";
 import type { Block } from "../../tree/block.js";
 import { If, Finalized, Protect } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
@@ -43,12 +43,17 @@ export function writeGeneral(
         applyChanges(frame, step.before);
         const work: borrow<Work> = step.work;
         const failure: borrow<Departure | null> = step.failure;
-        if (is<Install>(work)) {
+        if (is<Install | EndRange>(work)) {
             if (installation === null) {
                 throw new Error("Missing prepared replacement");
             }
-            if (work.entry.owner.serial !== entry.key.owner.serial) {
-                throw new Error("Missing prepared replacement");
+            if (is<Install>(work) && work.entry.owner.serial !== entry.key.owner.serial) {
+                throw new Error("Foreign installation");
+            }
+            if (is<EndRange>(work) && failure !== null) {
+                protectedWork(frame, source, installation, failure, null);
+                next = step.success;
+                continue;
             }
             for (let i: uint32 = 0; i < installation.count; i += 1) {
                 const item = frame.link.tree.identity(installation, i);

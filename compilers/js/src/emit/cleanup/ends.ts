@@ -1,27 +1,24 @@
 import { BindingRef, samePoint } from "@core/bodies/structure";
 import type { Sequence } from "@core/bodies/statements";
-import type { Fault } from "@types/domains/operators";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import { editRow, type List, rowAt, rowCount } from "@platform/list";
 import type { SourceSite } from "@program/rows/program";
 import { type End, EndOffer, EndRange, EndValue } from "@program/targets/control/cleanup";
-import { BoundCheck, type Change, type Guard } from "@program/targets/control/events";
+import { type Change, type Guard } from "@program/targets/control/events";
 import { Binding } from "../../tree/binding.js";
 import { Assign, type Expression } from "../../tree/expression.js";
 import { TruthLiteral } from "../../tree/literal.js";
 import { operatorNot } from "../../tree/operator.js";
 import { Constant, If, Variable } from "../../tree/statement.js";
-import { runtimeCutList } from "../../runtime/catalog.js";
 
 import { Closed } from "../frame/closed.js";
-import { eventAt } from "../frame/events.js";
 import { type ExpressionId, reference, unary } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { coordinate, content, placeAddress } from "../values/place.js";
-import { endAction, released } from "./release.js";
+import { content, placeAddress } from "../values/place.js";
+import { released } from "./release.js";
 
 export function initialize(frame: mut<Frame>, source: Source): void {
     for (let position: uint32 = 0; position < rowCount(source.cleanup.regions); position += 1) {
@@ -134,15 +131,7 @@ export function writeEnd(frame: mut<Frame>, source: Source, work: End, site: Sou
         const value = content(frame.link.tree, address);
         result = released(frame.link, types, work.type, value);
     } else if (is<EndRange>(work)) {
-        const bounds: borrow<Fault | BoundCheck | null> = eventAt(source.body, work.bounds).check;
-        if (!is<BoundCheck>(bounds)) {
-            throw new Error("Shortening without selected interval");
-        }
-        let inputs = new IdList<Expression>();
-        inputs.append(frame.homes.value(work.source));
-        inputs.append(coordinate(frame, source, bounds.index));
-        inputs.append(endAction(frame.link, types, work.element));
-        result = frame.link.invoke(runtimeCutList, inputs);
+        throw new Error("Range end outside its invocation");
     } else if (is<EndOffer>(work)) {
         const type = source.body.binding(work.value).type;
         result = released(frame.link, types, type, frame.homes.value(work.value));

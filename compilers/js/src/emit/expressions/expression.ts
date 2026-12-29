@@ -2,6 +2,7 @@ import {
     checkResults,
     completed,
     explicitWork,
+    replacement,
     failed,
     no as onNo,
     yes as onYes,
@@ -593,7 +594,7 @@ export function writeCall(
         is<Submissions>(kernel) ||
         (callee !== null && is<Forward>(kernel));
     if (!barrier && event.reachable) {
-        barrier = explicitWork(frame, source, event, failed);
+        barrier = explicitWork(frame, source, event, replacement) || explicitWork(frame, source, event, failed);
     }
     if (barrier) {
         holdInputs(frame, args, first);
@@ -881,7 +882,8 @@ function protectedOperation(frame: mut<Frame>, source: Source, event: Event, val
         return value;
     }
     let result = value;
-    if (explicitWork(frame, source, event, failed)) {
+    const replacing = explicitWork(frame, source, event, replacement);
+    if (replacing || explicitWork(frame, source, event, failed)) {
         if (effect) {
             items.append(frame.link.tree.addStatement(new Evaluate(value.value)));
             result = new Stored(frame.link.tree.addExpression(keywordEmpty), null);
@@ -890,7 +892,11 @@ function protectedOperation(frame: mut<Frame>, source: Source, event: Event, val
             assign(frame, items, result, value);
         }
         const block = frame.link.tree.block(items);
-        protectedWork(frame, source, block, event, null);
+        if (replacing) {
+            writeSignal(frame, source, event, replacement, block);
+        } else {
+            protectedWork(frame, source, block, event, null);
+        }
     } else {
         for (let i: uint32 = 0; i < items.count(); i += 1) {
             frame.include(items.at(i));
