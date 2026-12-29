@@ -1,0 +1,252 @@
+import { Id } from "../../../src/base/identity/id.js";
+import { expressionInputs, statementInputs } from "../../../src/core/bodies/children.js";
+import { Call, Projection, Read, Start } from "../../../src/core/bodies/expressions.js";
+import { Fillers } from "../../../src/core/bodies/fillers.js";
+import type { Child } from "../../../src/core/bodies/links.js";
+import {
+    Acquire,
+    ExpressionRef,
+    Handoff,
+    type Occurrence,
+    Point,
+    SelectPlace,
+    StatementRef,
+} from "../../../src/core/bodies/structure.js";
+import { PointUses } from "../../../src/core/bodies/uses.js";
+import { useChange, useLend, usePut, useRead, useTake, type Verified } from "../../../src/core/bodies/verified.js";
+import type { Target } from "../../../src/core/operations/call.js";
+import { Background } from "../../../src/core/operations/control.js";
+import type { OperationRow } from "../../../src/core/operations/operation.js";
+import { Borrow, Copy, Move } from "../../../src/core/operations/transfer.js";
+import type { Slot } from "../../../src/core/storage/slot.js";
+import { Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../../src/platform/list.js";
+import type { Program } from "../../../src/program/rows/program.js";
+import { Device, type SelectedBody } from "../../../src/program/targets/control/bodies.js";
+import type { Facts } from "../../../src/program/targets/selection/facts.js";
+
+// The expected answer has no dependency on selection, writer decisions or
+// the access recorded on a published Use. A take of a copy's result transfers
+// the temporary, leaving the original place intact.
+class Load {
+    readonly expression: uint32;
+    readonly statement: boolean;
+    readonly parent: uint32;
+    readonly access: string;
+
+    constructor(child: Child, parent: Occurrence, access: string) {
+        this.expression = child.expression.position;
+        if (is<StatementRef>(parent)) {
+            this.statement = true;
+            this.parent = parent.position;
+        } else {
+            this.statement = false;
+            this.parent = parent.position;
+        }
+        this.access = access;
+    }
+}
+
+class Launch {
+    readonly expression: uint32;
+    readonly task: uint32;
+    readonly background: boolean;
+
+    constructor(expression: uint32, task: uint32, background: boolean) {
+        this.expression = expression;
+        this.task = task;
+        this.background = background;
+    }
+}
+
+function sourceAccess(program: Program, code: Verified, points: PointUses, makers: Fillers, child: Child): string {
+    const ref = child.expression;
+    const row = rowAt(code.body.structure().expressions, ref.position);
+    const at = points.observed(ref);
+    // Only operations on the read itself can witness a load. Look through
+    // empty observation phases to the preceding acquisition of the value.
+    let loaded: string | null = null;
+    for (let i: uint32 = 0; i <= at.phase; i += 1) {
+        if (i !== at.phase && !is<Acquire>(rowAt(row.site.phases, i))) {
+            continue;
+        }
+        const point = new Point(ref, i);
+        for (let j: uint32 = 0; j < points.count(point); j += 1) {
+            const op = code.body.row(points.operation(point, j)).operation;
+            if (is<Copy>(op)) {
+                loaded = "CopyValue";
+            } else if (is<Move>(op)) {
+                loaded = "MoveValue";
+            } else if (is<Borrow>(op)) {
+                loaded = "Lend";
+            }
+        }
+    }
+    if (loaded !== null) {
+        return loaded;
+    }
+    const uses = points.takes(ref);
+    if (uses.count() === 0) {
+        if (!child.mode.owned()) {
+            return "Lend";
+        }
+        if (program.implicit(row.type)) {
+            return "CopyValue";
+        }
+        throw new Error("No proof of an owned read");
+    }
+    const use = code.use(uses.at(0));
+    const source = use.subject;
+    if (is<Id<Slot>>(source) && is<Copy>(makers.only(source))) {
+        return "CopyValue";
+    }
+    if (use.action.same(usePut) || use.action.same(useChange)) {
+        return "SelectOnly";
+    }
+    if (use.action.same(useLend) || (is<Id<Slot>>(source) && !code.body.slot(source).content.owned())) {
+        return "Lend";
+    }
+    if (use.action.same(useRead)) {
+        return program.implicit(row.type) ? "CopyValue" : "Lend";
+    }
+    if (use.action.same(useTake)) {
+        return use.access.owned() ? "MoveValue" : "Lend";
+    }
+    throw new Error("Unexpected operand of a verified read");
+}
+
+function inputs(
+    program: Program,
+    code: Verified,
+    points: PointUses,
+    makers: Fillers,
+    children: List<Child>,
+    loads: mut<List<Load>>,
+): void {
+    const tree = code.body.structure();
+    for (let i: uint32 = 0; i < rowCount(children); i += 1) {
+        const child = rowAt(children, i);
+        const input = rowAt(tree.expressions, child.expression.position);
+        if (is<Read>(input.kind) || is<Projection<Child>>(input.kind)) {
+            // The phase of a take can belong to a nested expression even
+            // when the operand appears directly in a statement.
+            const node = child.take.node;
+            const select = is<StatementRef>(node)
+                ? is<SelectPlace>(rowAt(rowAt(tree.statements, node.position).site.phases, child.take.phase))
+                : is<SelectPlace>(rowAt(rowAt(tree.expressions, node.position).site.phases, child.take.phase));
+            const access = select ? "SelectOnly" : sourceAccess(program, code, points, makers, child);
+            appendRow(loads, new Load(child, points.parent(child.expression), access));
+        }
+    }
+}
+
+class DeviceText {
+    readonly expression: uint32;
+    readonly constant: uint32;
+
+    constructor(expression: uint32, constant: uint32) {
+        this.expression = expression;
+        this.constant = constant;
+    }
+}
+
+// A device instruction can require literal text even when its last
+// argument names a module constant. Identify the permitted substitution
+// from the verified instruction. Its published use still needs checking.
+function texts(program: Program, code: Verified, facts: Facts, body: SelectedBody): List<DeviceText> {
+    let result = createList<DeviceText>();
+    if (is<Device>(body.domain)) {
+        const device = rowAt(program.kernels.devices, facts.kernels.devices.at(body.number).position);
+        const tree = code.body.structure();
+        for (let i: uint32 = 0; i < code.body.operationCount(); i += 1) {
+            const id = new Id<OperationRow>(i);
+            const literal = device.checks.literal(id);
+            if (literal === null) {
+                continue;
+            }
+            const ref = tree.link(id).point.node;
+            if (!is<ExpressionRef>(ref)) {
+                throw new Error("Device text without a call");
+            }
+            const row = rowAt(tree.expressions, ref.position);
+            if (!is<Call<Child, Target>>(row.kind) || rowCount(row.kind.inputs) === 0) {
+                throw new Error("Device text without a final argument");
+            }
+            const last = rowAt(row.kind.inputs, rowCount(row.kind.inputs) - 1);
+            appendRow(result, new DeviceText(last.expression.position, literal.position));
+        }
+    }
+    return move(result);
+}
+
+export class AccessProof {
+    readonly statements: List<StatementRef>;
+    readonly expressions: List<ExpressionRef>;
+    readonly loads: List<Load>;
+    readonly starts: List<Launch>;
+    readonly literals: List<DeviceText>;
+
+    constructor(program: Program, code: Verified, facts: Facts, body: SelectedBody) {
+        const owner = body.owner;
+        const tree = code.body.structure();
+        const points = new PointUses(code);
+        if (!points.valid) {
+            throw new Error("Invalid proof operand index");
+        }
+        const makers = new Fillers(code.body);
+        let statements = createList<StatementRef>();
+        let expressions = createList<ExpressionRef>();
+        let loads = createList<Load>();
+        let starts = createList<Launch>();
+        for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
+            const row = rowAt(tree.statements, i);
+            appendRow(statements, new StatementRef(owner, i));
+            inputs(program, code, points, makers, statementInputs(row), loads);
+        }
+        let matched: uint32 = 0;
+        for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+            const row = rowAt(tree.expressions, i);
+            appendRow(expressions, new ExpressionRef(owner, i));
+            inputs(program, code, points, makers, expressionInputs(row), loads);
+            if (is<Start<Child>>(row.kind)) {
+                const at = row.kind.task.take;
+                if (
+                    !is<ExpressionRef>(at.node) ||
+                    at.node.position !== i ||
+                    !is<Handoff>(rowAt(row.site.phases, at.phase))
+                ) {
+                    throw new Error("Start outside its own handoff");
+                }
+                let background = false;
+                for (let j: uint32 = 0; j < points.count(at); j += 1) {
+                    if (is<Background>(code.body.row(points.operation(at, j)).operation)) {
+                        background = true;
+                    }
+                }
+                if (background) {
+                    matched += 1;
+                }
+                if (row.kind.background !== background) {
+                    throw new Error("Start disagrees with verified background transfer");
+                }
+                appendRow(starts, new Launch(i, row.kind.task.expression.position, background));
+            }
+        }
+        // Count in the other direction too. Dropping the whole Start wrapper
+        // must fail even when the task itself still appears in the tree.
+        let total: uint32 = 0;
+        for (let i: uint32 = 0; i < code.body.operationCount(); i += 1) {
+            if (is<Background>(code.body.row(new Id<OperationRow>(i)).operation)) {
+                total += 1;
+            }
+        }
+        if (total !== matched) {
+            throw new Error("Unmatched verified background transfer");
+        }
+        this.statements = move(statements);
+        this.expressions = move(expressions);
+        this.loads = move(loads);
+        this.starts = move(starts);
+        this.literals = texts(program, code, facts, body);
+    }
+}

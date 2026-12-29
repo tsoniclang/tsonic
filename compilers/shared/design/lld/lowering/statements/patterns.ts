@@ -55,6 +55,10 @@ export class PatternBindings {
 /** [lld]
  * Visit one source, ordered selectors, field positions, holes and rest.
  * UnpackingList transfers the parts atomically. Leave holes unbound.
+ * Use the same storage for Part.binding and the named element in
+ * UnpackList. A staged element occupies that binding until the check
+ * succeeds. The authored local remains declared by this pattern in
+ * the enclosing scope and is filled at PatternDelivery.acquire.
  * Name the count and skipped storage from that same acquisition when present.
  * A rest part names the tail binding. Records have neither count nor skipped storage.
  * Keep later checks, defaults and declarations in source order. Failure

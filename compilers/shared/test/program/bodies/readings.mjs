@@ -333,6 +333,74 @@ export function mutableAddresses(api) {
     );
 }
 
+export function retainedAddresses(api) {
+    for (const replace of [false, true]) {
+        const source = `
+            class Log { n: int32; constructor() { this.n = 0; } }
+            class Mark {
+                log: mut<Log, log>;
+                constructor(log: mut<Log>) { this.log = log; }
+                @drop end(this: mut<Mark>): void {
+                    ${replace ? "this.log = new Log();" : "this.log.n = this.log.n * 10 + 1;"}
+                }
+            }
+            function work(log: mut<Log>, q: boolean): void {
+                const a = new Mark(log);
+                if (q) { throw new Error("x"); }
+            }
+            export function f(q: boolean): int32 {
+                let log = new Log();
+                try { work(log, q); log.n = log.n * 10 + 2; }
+                catch { log.n = log.n * 10 + 3; }
+                finally { log.n = log.n * 10 + 4; }
+                return log.n;
+            }
+        `;
+        const selected = selection(api, { library: true, source }, "f");
+        const work = api.textBody(selected, "work", null);
+        const first = api.textStatement(work, work.root).kind.value.children[0];
+        const initial = api.textStatement(work, first).kind.value.initial;
+        const call = api.textExpression(work, initial.expression).kind.value;
+        const constructor = api.textInstance(selected, call.target.target.value);
+        assert.equal(constructor.definition.name, "constructor");
+        for (const body of [api.textBody(selected, "f", null), work, constructor]) {
+            const binding = body.bindings.find(item => item.name === "log");
+            assert.equal(binding.storage.addressRequired, replace, body.definition.name);
+            assert.equal(binding.storage.replacesInput, body.definition.name !== "f" && replace, body.definition.name);
+        }
+        const drop = api.textMethod(selected, "end", null);
+        const receiver = api.textBinding(drop, drop.signature.receiver.position).storage;
+        assert.equal(receiver.addressRequired, false);
+        assert.equal(receiver.replacesInput, false);
+    }
+}
+
+export function returnedAddresses(api) {
+    for (const replace of [false, true]) {
+        const source = `
+            class Log { n: int32; constructor() { this.n = 0; } }
+            function lend(log: mut<Log>): mut<Log, log> { return log; }
+            export function run(): int32 {
+                let local = new Log();
+                let saved: mut<Log> = lend(local);
+                ${replace ? "saved = new Log();" : "saved.n += 1;"}
+                return saved.n;
+            }
+        `;
+        const selected = selection(api, { library: true, source }, "run");
+        const lend = api.textBody(selected, "lend", null);
+        const input = api.textBinding(lend, lend.signature.parameters[0].position).storage;
+        assert.equal(input.escapes, true);
+        assert.equal(input.addressRequired, replace);
+        assert.equal(input.replacesInput, replace);
+        const body = api.textBody(selected, "run", null);
+        for (const name of ["local", "saved"]) {
+            const binding = body.bindings.find(item => item.name === name);
+            assert.equal(binding.storage.addressRequired, replace, name);
+        }
+    }
+}
+
 export function capturedAddress(api) {
     for (const passed of [false, true]) {
         const source = `
