@@ -1,7 +1,7 @@
 import type { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
-import { type borrow, is, move, type uint32 } from "../../platform/core.js";
+import { type borrow, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { type List, rowAt, rowCount } from "../../platform/list.js";
 import { Widen } from "../operations/build.js";
 import { Not, Test as Presence } from "../operations/compute.js";
@@ -38,6 +38,8 @@ import {
     Install,
     Observe,
     type Occurrence,
+    type Phase,
+    type Point,
     StatementRef,
 } from "./structure.js";
 import { type Use, useRead, useTake, type Verified } from "./verified.js";
@@ -107,6 +109,75 @@ function matchesRead(code: Verified, read: Read, id: PlaceId): boolean {
         );
     }
     return !is<Id<Slot>>(actual) && root.same(actual);
+}
+
+export class AccessProof {
+    private readonly named: Point | null;
+    private matched: boolean;
+    private result: SlotId | null;
+
+    constructor(named: Point | null) {
+        this.named = named;
+        this.matched = false;
+        this.result = null;
+    }
+
+    accept(
+        this: mut<AccessProof>,
+        code: Verified,
+        point: Point,
+        operations: IdList<OperationRow>,
+        phase: Phase,
+    ): boolean {
+        if (!is<Acquire | Observe>(phase)) {
+            return true;
+        }
+        const acquire = is<Acquire>(phase);
+        if (acquire && operations.count() !== 1) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < operations.count(); i += 1) {
+            const op = code.body.row(operations.at(i)).operation;
+            if (is<Copy>(op) && !acquire) {
+                this.result = op.result;
+                continue;
+            }
+            if (!acquire) {
+                continue;
+            }
+            const prior = this.result;
+            if (prior !== null) {
+                if (!is<Borrow>(op)) {
+                    return false;
+                }
+                const slot = wholeSlot(code.body, op.place);
+                if (slot === null || !slot.same(prior) || !isTemporary(code.body.slot(slot))) {
+                    return false;
+                }
+                this.result = op.result;
+                continue;
+            }
+            const at = this.named;
+            if (this.matched || at === null || !sameNode(at.node, point.node) || at.phase !== point.phase) {
+                return false;
+            }
+            if (is<Move>(op)) {
+                this.result = op.result;
+            } else if (is<Borrow>(op)) {
+                this.result = op.result;
+            } else if (is<Copy>(op)) {
+                this.result = op.result;
+            } else {
+                return false;
+            }
+            this.matched = true;
+        }
+        return true;
+    }
+
+    complete(): boolean {
+        return this.matched === (this.named !== null);
+    }
 }
 
 // Fillers identifies a unique operation. At a join the supplier is instead

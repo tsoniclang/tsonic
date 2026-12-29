@@ -757,3 +757,61 @@ export function receiverReplacement(api) {
         });
     assert.equal(writes.length, 2);
 }
+
+export async function acquiredReads(api) {
+    const source = await readFile(
+        "test/cases/corpus/ownership/finish/when-leaving/fallthrough-return-loop-releases.ts",
+        "utf8",
+    );
+    const selected = selection(api, { library: true, boundary: true, source }, "overwrite");
+    const body = api.textBody(selected, "overwrite", null);
+    const statement = id => api.textStatement(body, id).kind.value;
+    const branch = statement(statement(body.root).children[2]);
+    const arm = statement(branch.yes);
+    const call = api.textExpression(body, arm.value.expression).kind.value;
+    const input = call.inputs[0];
+    const read = api.textExpression(body, input.expression);
+    const point = read.kind.value.acquire;
+    assert.equal(api.variantAccess(input.access), "MoveValue");
+    assert.deepEqual(point.node.value, input.expression);
+    assert.ok(point.phase < input.observe.phase);
+    assert.deepEqual(input.handoff, call.handoff);
+    const event = read.events.find(event => event.point.phase === point.phase);
+    assert.equal(api.phaseName(event.phase), "Acquire");
+    const key = event.outcomes.value.completed.value.transfer.entry;
+    const changes = api.textFullCleanup(body).entries[key.position].changes;
+    assert.deepEqual(
+        changes.map(change => change.value),
+        [false],
+    );
+
+    const field = `
+        class Box { item: int32[]; constructor() { this.item = [9]; } }
+        export function run(): int32[] {
+            let box = new Box();
+            const a = move(box.item);
+            box.item = [3];
+            return move(a);
+        }
+    `;
+    const other = api.textBody(selection(api, { library: true, source: field }, "run"), "run", null);
+    const children = api.textStatement(other, other.root).kind.value.children;
+    const argument = api.textStatement(other, children[1]).kind.value.initial;
+    const projection = api.textExpression(other, argument.expression);
+    const member = projection.kind.value;
+    assert.deepEqual(member.acquire.node.value, argument.expression);
+    assert.ok(member.acquire.phase < argument.observe.phase);
+    assert.equal(api.phaseName(projection.events[member.acquire.phase].phase), "Acquire");
+    assert.equal(api.textExpression(other, member.base.expression).kind.value.acquire, null);
+
+    for (const index of ["0", "n"]) {
+        const source = `export function run(n: uint32): int32 { const a = [1, 2, 3]; return a[${index}]; }`;
+        const array = api.textBody(selection(api, { library: true, source }, "run"), "run", null);
+        const last = api.textStatement(array, array.root).kind.value.children.at(-1);
+        const result = api.textStatement(array, last).kind.value.value;
+        const element = api.textExpression(array, result.expression).kind.value;
+        assert.equal(api.variantAccess(result.access), "CopyValue");
+        assert.equal(element.acquire, null);
+        assert.ok(element.part.value.bounds.phase < result.observe.phase);
+    }
+}

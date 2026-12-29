@@ -263,6 +263,8 @@ export class Snapshot implements ImplicitlyCopyable {
                 new Bound(left, right, below, true, rows.acknowledged(this.id)),
                 bounds,
             ).position;
+        } else {
+            frame.occurrences.bounds(frame.builder);
         }
         const step = frame.builder.rows.steps.add(new ElementStep(index, row.type, check));
         frame.remember(this.id, step);

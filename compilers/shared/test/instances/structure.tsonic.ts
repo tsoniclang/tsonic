@@ -66,7 +66,7 @@ function read(builder: mut<Builder>, slot: SlotId, index: uint32): Child {
     const e = builder.expression(at(index), new Id<TypeRow>(1));
     const observed = builder.point(new Observe());
     const binding = builder.binding(slot);
-    builder.endExpression(e, new Read(binding));
+    builder.endExpression(e, new Read(binding, null));
     return new Child(e, ownedPassing, observed, null);
 }
 
@@ -388,7 +388,7 @@ function ternary(stamps: mut<BodyStamps>, effect: boolean): Body {
         builder.append(block, at(2), new Copy(slot, place), take);
     }
     const decision = builder.decision();
-    builder.endExpression(test, new Read(binding));
+    builder.endExpression(test, new Read(binding, null));
     const yes = read(builder, input, 3);
     const no = read(builder, input, 4);
     const none = new Block(0, 0);

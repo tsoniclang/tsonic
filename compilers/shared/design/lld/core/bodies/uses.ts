@@ -59,7 +59,8 @@ export class PointUses {
      * Require Read.acquire and Projection.acquire to match the unique
      * acquisition of that occurrence, with its owner, family and phase.
      * Only an acquisition of the access itself counts. For an element
-     * exclude the length probe before the bound check. Reject a missing,
+     * exclude the length probe before the bound check. Exclude loans
+     * of the already acquired temporary on delivery. Reject a missing,
      * foreign, duplicate or unbacked acquisition before selecting any use.
      * When a statement saves a predicate across its evaluation scope,
      * require its take to name the exact installation that supplies the
