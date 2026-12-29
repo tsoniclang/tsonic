@@ -1,5 +1,6 @@
 import { addExecutor, addFrame } from "./executor.mjs";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { before, test } from "node:test";
 import { compileClient, inlineDeclarations } from "../build.mjs";
 import { traversalTests } from "./traversals.mjs";
@@ -8,7 +9,9 @@ import { failureTests } from "./failures.mjs";
 
 let api;
 before(async () => {
-    api = await compileClient("test/program/entry/queries.tsonic.ts", { roots: ["src/index.ts"] });
+    api = await compileClient("test/program/entry/queries.tsonic.ts", {
+        roots: ["src/index.ts", "test/program/bodies/read.tsonic.ts"],
+    });
 });
 
 function compile(
@@ -78,6 +81,27 @@ const types = program =>
             .filter(i => !api.typeOpen(program, i))
             .map(i => [api.typeText(program, i), i]),
     );
+
+test("a mutable location follows the selected entry and its actual without inventing a write", async () => {
+    const source = await readFile("test/cases/corpus/unions/type-tests/entry-mutable-location.ts", "utf8");
+    const assembly = compile({ "entry.ts": source });
+    const entries = [...api.programEntries(assembly.program)].map(row => row.name);
+    const caller = entries.indexOf("f");
+    const callee = entries.indexOf("change");
+    for (const ids of [[caller], [caller, callee], [callee, caller]]) {
+        const selected = ids.length === 1 ? api.reachOf(assembly, caller) : api.reachBoth(assembly, ...ids);
+        for (const [name, local] of [
+            ["change", "value"],
+            ["f", "state"],
+        ]) {
+            const body = api.textBody(selected, name, null);
+            const { storage } = body.bindings.find(binding => binding.name === local);
+            assert.equal(storage.addressRequired, ids.includes(callee), local);
+            assert.equal(storage.replacesInput, false, local);
+            assert.equal(storage.storedLoan, false, local);
+        }
+    }
+});
 
 test("an instance has its class and its arguments in its name", () => {
     const assembly = compile({

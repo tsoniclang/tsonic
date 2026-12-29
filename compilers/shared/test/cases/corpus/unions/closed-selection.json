@@ -5,5 +5,11 @@
       "name": "generic-caller-supplies-distinct-literal", "library": true, "accepted": ["main", "readFirst", "readSecond"],
       "calls": [{ "call": "readFirst", "gives": 3 }, { "call": "readSecond", "gives": 8 }]
     }]
+  }, {
+    "rule": "a projected type parameter closed to a union keeps the acquisition of the narrowed input",
+    "cases": [{
+      "name": "narrow-to-union-input", "library": true, "accepted": ["run", "exercise"],
+      "calls": [{ "call": "exercise", "gives": 122 }]
+    }]
   }]
 }

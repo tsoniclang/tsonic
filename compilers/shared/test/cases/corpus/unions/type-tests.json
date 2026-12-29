@@ -65,6 +65,13 @@
       ]
     },
     {
+      "rule": "a mutable argument of a selected entry retains its location inside a type test",
+      "cases": [{
+        "name": "entry-mutable-location", "library": true, "accepted": ["change", "f"],
+        "calls": [{ "call": "f", "gives": true }]
+      }]
+    },
+    {
       "rule": "type lists are not evaluated as actuals in the exclusive access pass",
       "cases": [
         { "name": "type-lists-not-evaluated-as-1", "accepted": true },

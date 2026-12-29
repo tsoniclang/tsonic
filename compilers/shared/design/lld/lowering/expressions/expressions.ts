@@ -38,20 +38,10 @@
  * absent subject has no positive place. Lower it as Prefix with the
  * subject as its single effect and the fallback as its result. Allocate
  * no decision, branch or join slot for this single path.
- * Keep a quotation as OpenQuotation at its parameter position, without a
- * read of the proof temporary. Lower default array initialization to Fill
- * without child inputs. The same completion point owns its ArrayFill proof.
- * Written array elements are individual inputs of Construct.
- * When a call used as a statement yields an owned task, finish the
- * call once, then wrap it in a void Start with background set. Its
- * Handoff consumes the exact result and owns the Background operation.
- * Keep a possible transfer for an open result until specialization.
- * A failed call cannot reach this point. Reading, moving or retaining
- * an existing task on its own introduces no background execution.
- * A clone with a selected routine evaluates its operand once as a read
- * of the checked view and invokes that routine with the read argument.
- * Preserve the ordinary call handoff and invoke even for a symbolic
- * clone. A clone without a routine is a plain copy of the place.
+ * Schedule a selected clone after reading the checked view of its operand.
+ * A clone without a routine remains a plain place copy. Let Results finish
+ * each reached expression once. Keep deferred initializers, choices and
+ * interrupted task removal on this stack.
  */
 
 import { design } from "../../design.js";

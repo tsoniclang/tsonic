@@ -6,6 +6,7 @@ import { Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
 import type { Body, BodyRows } from "../core/bodies/body.js";
 import { Child, Link, Pause, Site, type Structure } from "../core/bodies/links.js";
 import {
+    Acquire,
     BindingRef,
     type BodyStamp,
     Complete,
@@ -301,7 +302,10 @@ class Plan {
             ordinal += 1;
             if (size === 2) {
                 planned.append(new Convert(), new Id<OperationRow>(first.position + 1));
-                this.numbered.replace(slot, position + 1);
+                // A take of the base names the access, before the converted result.
+                if (!is<Acquire>(phase)) {
+                    this.numbered.replace(slot, position + 1);
+                }
                 ordinal = 0;
             }
         }

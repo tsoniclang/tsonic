@@ -132,7 +132,7 @@ function origin(view: Observations, id: ActionId): SourceSite {
 
 function ending(view: Observations, value: BindingRef, type: TypeId): EndValue {
     const end = view.program.cleanup(type);
-    return new EndValue(new Location(value, createList<Component>()), type, is<Duty>(end) ? end.hook : null);
+    return new EndValue(new Location(value, createList<Component>()), type, is<Duty>(end) ? end.hook : null, false);
 }
 
 function install(view: Observations, row: Write): InstallValue {
@@ -285,27 +285,33 @@ function duty(exits: Departures, installs: Installations, id: ActionId): Work {
     if (is<Write>(work)) {
         return new Install(installs.entry(view, id));
     }
-    const slot = is<RunEnd>(work)
-        ? slotOf(code, view.points.destination(code.release(work.step).place))
-        : endedSlot(code, id);
+    const semantic = exits.actions.semantic(id);
+    if (is<RunEnd>(work)) {
+        const release = code.release(work.step);
+        const place = view.location(view.points.destination(release.place));
+        const root = place.root;
+        if (!is<BindingRef>(root)) {
+            throw new Error("Cleanup action has no local owner");
+        }
+        if (!semantic) {
+            if (rowCount(place.path) === 0) {
+                return new ReleaseStorage(root);
+            }
+            return new EndValue(move(place), release.type, null, true);
+        }
+        if (is<IfReady>(release.when)) {
+            return new EndOffer(root);
+        }
+        const end = view.program.cleanup(release.type);
+        return new EndValue(move(place), release.type, is<Duty>(end) ? end.hook : null, false);
+    }
+    const slot = endedSlot(code, id);
     if (slot === null) {
         throw new Error("Cleanup action has no local owner");
     }
     const local = view.binding(slot);
-    if (!exits.actions.semantic(id)) {
+    if (!semantic) {
         return new ReleaseStorage(local);
-    }
-    if (is<RunEnd>(work)) {
-        const release = code.release(work.step);
-        if (is<IfReady>(release.when)) {
-            return new EndOffer(local);
-        }
-        const end = view.program.cleanup(release.type);
-        return new EndValue(
-            view.location(view.points.destination(release.place)),
-            release.type,
-            is<Duty>(end) ? end.hook : null,
-        );
     }
     const type = code.body.slot(slot).type;
     if (is<EndRemaining>(work)) {
