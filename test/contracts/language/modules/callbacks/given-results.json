@@ -1,0 +1,42 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a part that the text does not open has no place",
+      "cases": [
+        {
+          "name": "a-lock",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts"
+            },
+            {
+              "instance": "app",
+              "module": "native.ts"
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "entry.ts"
+            ]
+          ],
+          "refused": [
+            {
+              "code": "LINK10",
+              "at": "get()",
+              "start": 63,
+              "end": 68,
+              "spelling": "get",
+              "reason": "its result can take a function through a type parameter, a class or an interface, and no place says how it is called"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -43,24 +43,6 @@
           ]
         },
         {
-          "name": "operands-members-library-types-6",
-          "refused": [
-            {
-              "at": "a",
-              "start": 92,
-              "end": 93,
-              "related": [
-                {
-                  "at": "a",
-                  "start": 78,
-                  "end": 79
-                }
-              ],
-              "formerCode": "LOCK01"
-            }
-          ]
-        },
-        {
           "name": "operands-members-library-types-7",
           "refused": [
             {
@@ -69,24 +51,6 @@
               "start": 94,
               "end": 97,
               "related": []
-            }
-          ]
-        },
-        {
-          "name": "operands-members-library-types-8",
-          "refused": [
-            {
-              "at": "a",
-              "start": 116,
-              "end": 117,
-              "related": [
-                {
-                  "at": "a",
-                  "start": 78,
-                  "end": 79
-                }
-              ],
-              "formerCode": "LOCK01"
             }
           ]
         },
@@ -100,8 +64,8 @@
             {
               "code": "BIND04",
               "at": "missing",
-              "start": 84,
-              "end": 91,
+              "start": 82,
+              "end": 89,
               "related": []
             }
           ]
@@ -376,60 +340,6 @@
               "start": 278,
               "end": 283,
               "related": []
-            }
-          ]
-        },
-        {
-          "name": "operands-members-library-types-39",
-          "refused": [
-            {
-              "at": "g",
-              "start": 175,
-              "end": 176,
-              "related": [
-                {
-                  "at": "g",
-                  "start": 138,
-                  "end": 139
-                }
-              ],
-              "formerCode": "LOCK01"
-            }
-          ]
-        },
-        {
-          "name": "operands-members-library-types-45",
-          "refused": [
-            {
-              "at": "g",
-              "start": 107,
-              "end": 108,
-              "related": [
-                {
-                  "at": "g",
-                  "start": 78,
-                  "end": 79
-                }
-              ],
-              "formerCode": "LOCK01"
-            }
-          ]
-        },
-        {
-          "name": "operands-members-library-types-46",
-          "refused": [
-            {
-              "at": "g",
-              "start": 92,
-              "end": 93,
-              "related": [
-                {
-                  "at": "g",
-                  "start": 78,
-                  "end": 79
-                }
-              ],
-              "formerCode": "LOCK01"
             }
           ]
         },

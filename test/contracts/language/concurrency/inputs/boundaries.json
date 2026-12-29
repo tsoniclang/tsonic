@@ -1,0 +1,46 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "retained access cannot come from a synchronous grant",
+      "cases": [
+        {
+          "name": "call-after-the-creator-returns",
+          "library": true,
+          "boundary": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                17
+              ],
+              "gives": 17,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                -1
+              ],
+              "gives": -2,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                23
+              ],
+              "gives": 23,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

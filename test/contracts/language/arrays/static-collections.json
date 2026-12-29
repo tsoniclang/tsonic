@@ -98,14 +98,14 @@
           "refused": [
             {
               "code": "CONST03",
-              "at": "comptime(is<Index<4>>(Index.from<4>(valu…",
-              "start": 80,
-              "end": 124,
+              "at": "comptime(is<Index<4>>(tryIndex<4>(value)…",
+              "start": 218,
+              "end": 260,
               "related": [
                 {
                   "at": "value",
-                  "start": 116,
-                  "end": 121
+                  "start": 252,
+                  "end": 257
                 }
               ]
             }

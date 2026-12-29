@@ -119,25 +119,6 @@
       "rule": "The name of an entry stands only in front of its key or its value",
       "cases": [
         {
-          "name": "alone",
-          "library": true,
-          "refused": [
-            {
-              "at": "entry",
-              "start": 138,
-              "end": 143,
-              "related": [
-                {
-                  "at": "entry",
-                  "start": 107,
-                  "end": 112
-                }
-              ],
-              "formerCode": "MAP02"
-            }
-          ]
-        },
-        {
           "name": "as-an-argument",
           "library": true,
           "refused": [

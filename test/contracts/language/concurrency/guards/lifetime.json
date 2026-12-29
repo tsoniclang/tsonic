@@ -7,24 +7,6 @@
       "rule": "a guard belongs to its using",
       "cases": [
         {
-          "name": "guard-belongs-using-1",
-          "refused": [
-            {
-              "at": "a",
-              "start": 102,
-              "end": 103,
-              "related": [
-                {
-                  "at": "a",
-                  "start": 78,
-                  "end": 79
-                }
-              ],
-              "formerCode": "LOCK01"
-            }
-          ]
-        },
-        {
           "name": "guard-belongs-using-2",
           "accepted": true
         },
@@ -67,84 +49,6 @@
         {
           "name": "guard-belongs-using-5",
           "accepted": true
-        },
-        {
-          "name": "guard-belongs-using-6",
-          "refused": [
-            {
-              "at": "let c = m.a.lock();",
-              "start": 227,
-              "end": 246,
-              "related": [
-                {
-                  "at": "let a = m.a.lock();",
-                  "start": 187,
-                  "end": 206
-                }
-              ],
-              "formerCode": "LOCK02"
-            }
-          ]
-        },
-        {
-          "name": "guard-belongs-using-7",
-          "refused": [
-            {
-              "at": "m",
-              "start": 84,
-              "end": 85,
-              "related": [
-                {
-                  "at": "using a = m;",
-                  "start": 74,
-                  "end": 86
-                }
-              ],
-              "formerCode": "LOCK01"
-            }
-          ]
-        },
-        {
-          "name": "guard-belongs-using-8",
-          "refused": [
-            {
-              "at": "1",
-              "start": 84,
-              "end": 85,
-              "related": [
-                {
-                  "at": "using a = 1;",
-                  "start": 74,
-                  "end": 86
-                }
-              ],
-              "formerCode": "LOCK01"
-            }
-          ]
-        },
-        {
-          "name": "guard-belongs-using-9",
-          "refused": [
-            {
-              "at": "m.lock()",
-              "start": 74,
-              "end": 82,
-              "related": [],
-              "formerCode": "LOCK01"
-            }
-          ]
-        },
-        {
-          "name": "guard-belongs-using-10",
-          "refused": [
-            {
-              "at": "m.lock()",
-              "start": 142,
-              "end": 150,
-              "related": [],
-              "formerCode": "LOCK01"
-            }
-          ]
         },
         {
           "name": "guard-belongs-using-11",

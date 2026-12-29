@@ -1,0 +1,63 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "the fields of a class say what it holds, and not its type arguments",
+      "cases": [
+        {
+          "name": "a-class-that-contains-itself",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts"
+            },
+            {
+              "instance": "app",
+              "module": "native.ts"
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "entry.ts"
+            ]
+          ],
+          "accepted": true
+        },
+        {
+          "name": "a-class-that-contains-itself-with-a-function",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts"
+            },
+            {
+              "instance": "app",
+              "module": "native.ts"
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "entry.ts"
+            ]
+          ],
+          "refused": [
+            {
+              "code": "LINK10",
+              "at": "take<() => void>(new Link<() => void>(()…",
+              "start": 70,
+              "end": 119,
+              "spelling": "take",
+              "reason": "nothing says when and where it calls a function that it gets: calls is missing"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
