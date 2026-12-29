@@ -1803,7 +1803,9 @@ spelling and a privileged version of a public operation play no role.
   an instruction. mutex.ts exposes Mutex, MutexGuard and Condvar.
   sync/lock.ts keeps the native Lock and UnsafeCell inline. The guard
   borrows that pair and holds the Grant returned by Lock.enter for this
-  lock. Reentry fails with "The lock is already held" before a second
+  lock. Grant declares a private read loan of Lock. The result of enter
+  ties that loan to its receiver and the guard ties both loans to the state.
+  Reentry fails with "The lock is already held" before a second
   grant exists. Only the guard lends the grant exclusively to WaitSet.wait
   and ends it once on the acquiring thread. A Lock has a zero identity word.
   Its first wait installs a nonzero identity by compare and exchange
