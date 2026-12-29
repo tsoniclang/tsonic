@@ -150,7 +150,7 @@ function leave(frame: mut<Frame>, source: Source, id: StatementRef): BindingRef 
     design();
 }
 
-/** [lld] Evaluate a return or error once before explicit exit work. Bind the selected pending home for cleanup, including loss of a displaced result. A silent exit uses the native expression. */
+/** [lld] Evaluate a return or error once before explicit exit work. Write the selected pending home for cleanup with Frame.setPending, including loss of a displaced result. Preserve the base and optional key separately. A silent exit uses the native expression. */
 function exitingValue(frame: mut<Frame>, source: Source, id: StatementRef, result: Stored): ExpressionId {
     design();
 }

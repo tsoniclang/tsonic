@@ -101,6 +101,12 @@ export class Frame {
         design();
     }
 
+    /** [lld] Reserve this payload slot once for the activation. Emit its assignment here before cleanup, even when a different exit also uses the slot. */
+    setPending(this: mut<Frame>, binding: Id<Binding>, value: ExpressionId): void {
+        design();
+    }
+
+    /** [lld] Place the pending declarations and optional returned-key array before the native body. */
     finish(this: mut<Frame>): Block {
         design();
     }
