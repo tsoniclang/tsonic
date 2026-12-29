@@ -46,7 +46,7 @@ export class Frame {
     route: FinalRoute | null;
     /** [lld] Lexical selector for distinct native fallthrough cleanup groups. The native suite retains its own transfer. */
     nativeRoutes: List<FinalRoute>;
-    /** [lld] The detachment expression prepared for the current call's EndRange. Never persists across calls. */
+    /** [lld] The native release expression prepared for the current call's EndRange. Never persists across calls. */
     removed: RemovedRange | null;
     /** [lld] Use Event.index against the named entry row for a different phase. Keep exact indices local to the published event. */
     contextAt(event: Event): uint32 {
@@ -265,12 +265,12 @@ export function concreteField(link: mut<Link>, type: Id<Type>, place: Expression
     design();
 }
 
-/** [lld] Keep the already evaluated list and requested length in one native detachment expression. Its exact invocation point is EndRange.bounds. */
+/** [lld] Prepare the native release of the removed list suffix or the selected slot using already evaluated operands. Its exact invocation point is EndRange.bounds. */
 export class RemovedRange implements ImplicitlyCopyable {
     readonly at: Point;
-    readonly tail: ExpressionId;
-    constructor(at: Point, tail: ExpressionId) {
+    readonly action: ExpressionId;
+    constructor(at: Point, action: ExpressionId) {
         this.at = at;
-        this.tail = tail;
+        this.action = action;
     }
 }

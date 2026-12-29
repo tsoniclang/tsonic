@@ -31,7 +31,7 @@ export function writeEnvironment(link: mut<Link>, body: SelectedBody): void {
     design();
 }
 
-/** [lld] Use heldAs and holding to construct exactly the contentType declared for each capture. A borrowed scalar or whole view carries its native value. An address-bearing loan carries the origin-qualified pointer. Preserve the Keep of a tracked owner. For a selected local closure use native frame storage and its exact origins. Reserve erased storage for a callable that requires it. Move only the prepared captures into the chosen environment and preserve supports through the entire callable lifetime. */
+/** [lld] Use heldAs and holding to construct exactly the contentType declared for each capture. A borrowed scalar or whole view carries its native value. An address-bearing loan carries the origin-qualified pointer. Preserve the Keep of a tracked owner. A materialized host callable with captures owns its typed record through newobject. Never lend a stack record to the returned callable. Bind each loan to the original place supplied by the creator and its supports, even when the loan survives the creator. No allocation for an empty record or a direct function. Move only the prepared captures into the chosen environment and preserve supports through the entire callable lifetime. */
 export function settleCaptures(frame: mut<Frame>, id: ClosureId, values: IdList<Expression>): ExpressionId {
     design();
 }

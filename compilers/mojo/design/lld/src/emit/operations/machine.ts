@@ -26,7 +26,7 @@ export function interiorName(row: Interior): RuntimeName {
     design();
 }
 
-/** [lld] Dispatch the exact carrier, atomic, list, slice, scalar, error or replacement action. Preserve order and width after handoff. */
+/** [lld] Dispatch the exact carrier, atomic, list, slice, scalar, error or replacement action. Preserve order and width after handoff. For storageEnd with a replacement, bind the native slot take and release to the same invocation. EndRange consumes one slot of carrier.element there. Do not release it in the call as well. */
 export function machineCall(
     frame: mut<Frame>,
     node: Call<Use, Invocation>,

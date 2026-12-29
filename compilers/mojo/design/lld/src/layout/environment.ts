@@ -34,7 +34,7 @@ export class Environments {
     constructor(selection: Selection) {
         design();
     }
-    /** [lld] Walk signature.captures in order once after computing origin requirements and release layouts. Decide storage, required ends, both origin modes including nested types, native release, executor and failure together. A worker reads the selected suppliers on its own call. */
+    /** [lld] Walk signature.captures in order once after computing origin requirements and release layouts. Use the capture count for native record presence. Decide required ends, both origin modes including nested types, native release, executor and failure together. The escape of a nested capture binding concerns uses in the nested body. It cannot prove that the constructing call outlives the environment. A worker reads the selected suppliers on its own call. */
     capture(
         this: mut<Environments>,
         body: SelectedBody,
@@ -50,10 +50,6 @@ export class Environments {
     }
     /** [lld] Whether the selected callable needs a native end method. */
     needsEnd(id: ClosureId): boolean {
-        design();
-    }
-    /** [lld] Whether this capture set needs stable independent storage. */
-    block(closure: ClosureId): boolean {
         design();
     }
     /** [lld] Choose the concrete adapter for a selected boundary. */

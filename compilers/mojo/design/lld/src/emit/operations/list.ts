@@ -41,7 +41,7 @@ export function plainCall(
     design();
 }
 
-/** [lld] Bind the already evaluated detachment operation to a supplied replacement. With no planned ends an ordinary native detached range may be disposed directly. */
+/** [lld] Bind the already evaluated detachment operation to a supplied replacement. With no planned ends an ordinary native detached range may be disposed directly. Bind the release of the detached list as a single expression. A plain detached list needs only native disposal. */
 function removeContents(frame: mut<Frame>, call: Call<Use, Invocation>, rest: ExpressionId): ExpressionId | null {
     design();
 }
