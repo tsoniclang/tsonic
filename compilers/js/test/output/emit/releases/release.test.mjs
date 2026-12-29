@@ -900,3 +900,20 @@ test("a saved return and its pending payload share one home across await", async
     await assert.rejects(async () => api.read(0), /zero/);
     assert.deepEqual(trace, [1, 1]);
 });
+
+test("a lazy arm releases its saved argument only on the taken path", async () => {
+    const { api, seen } = await host(`
+        function present(file: File): boolean { record(1); return file.number > 0; }
+        export function chosen(flag: boolean): boolean {
+            return flag && present(new File(2));
+        }
+    `);
+    assert.deepEqual(
+        seen(() => api.chosen(false)),
+        [],
+    );
+    assert.deepEqual(
+        seen(() => api.chosen(true)),
+        [1, 2],
+    );
+});

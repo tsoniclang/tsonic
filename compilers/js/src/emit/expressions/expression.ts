@@ -389,12 +389,12 @@ export function writeConditional(
         }
         return operand(frame, source, node.no, passLocation);
     }
-    frame.enter();
+    frame.enterArm();
     const yes = operand(frame, source, node.yes, passLocation);
-    let first = frame.leave();
-    frame.enter();
+    let first = frame.leaveArm();
+    frame.enterArm();
     const no = operand(frame, source, node.no, passLocation);
-    let second = frame.leave();
+    let second = frame.leaveArm();
     if (first.count() === 0 && second.count() === 0 && yes.key === null && no.key === null) {
         return new Stored(frame.link.tree.addExpression(new Choice(test.value, yes.value, no.value)), null);
     }
@@ -828,9 +828,9 @@ function shortcut(
         frame.effect(initial.value);
         return operand(frame, source, right, passLocation);
     }
-    frame.enter();
+    frame.enterArm();
     const alternative = operand(frame, source, right, passLocation);
-    let items = frame.leave();
+    let items = frame.leaveArm();
     if (items.count() === 0 && initial.key === null && alternative.key === null) {
         const op = decisive === null ? operatorCoalesce : decisive ? operatorOr : operatorAnd;
         return new Stored(binary(frame.link.tree, op, initial.value, alternative.value), null);

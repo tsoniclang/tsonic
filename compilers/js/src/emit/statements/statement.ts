@@ -79,7 +79,7 @@ import {
     writeValue,
 } from "../expressions/expression.js";
 import { selectPlace } from "../expressions/places.js";
-import { binding, declare, storePending } from "../frame/bindings.js";
+import { binding, declare, storeSlot } from "../frame/bindings.js";
 import { contexts, eventAt, finalizerEntry, outcomesAt } from "../frame/events.js";
 import {
     binary,
@@ -134,12 +134,13 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
         }
     }
     const end = eventAt(source.body, node.fallthrough);
-    if (end.reachable && end.resumesWaiting) {
-        resumeWaiting(frame, source);
-    } else if (end.reachable) {
+    if (end.reachable) {
         const exits = outcomesAt(end, frame, source);
         onExit(frame, source, exits.completed);
         onExit(frame, source, exits.left);
+        if (end.resumesWaiting) {
+            resumeWaiting(frame, source);
+        }
     }
     closeEnds(frame, source, node.scope);
 }
@@ -291,10 +292,10 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
     }
     const test = condition.presence ? present(frame.link.tree, saved.value) : saved.value;
     const branch = condition.when ? test : unary(frame.link.tree, operatorNot, test);
-    frame.enter();
+    frame.enterArm();
     const value = replacementValue(frame, source, node);
     replace(frame, source, node, destination, value);
-    const items = frame.leave();
+    const items = frame.leaveArm();
     const yes = frame.link.tree.block(items);
     frame.statement(new If(branch, yes, null));
 }
@@ -700,7 +701,7 @@ function exitingValue(
         returned = frame.keep(result.value, "result");
     } else {
         if (saved === null || saved.position !== payload.position) {
-            storePending(frame, source, payload, result);
+            storeSlot(frame, source, payload, result, true);
         }
         returned = result.key === null ? frame.homes.value(payload) : frame.homes.base(payload);
     }

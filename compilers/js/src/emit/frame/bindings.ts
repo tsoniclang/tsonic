@@ -198,7 +198,13 @@ export function declare(frame: mut<Frame>, source: Source, id: BindingRef, input
     }
 }
 
-export function storePending(frame: mut<Frame>, source: Source, id: BindingRef, input: Stored): void {
+export function storeSlot(
+    frame: mut<Frame>,
+    source: Source,
+    id: BindingRef,
+    input: Stored,
+    throughExit: boolean,
+): void {
     let value = input.value;
     if (cell(source.program.types, source.body.binding(id))) {
         let items = new IdList<Expression>();
@@ -206,10 +212,10 @@ export function storePending(frame: mut<Frame>, source: Source, id: BindingRef, 
         value = list(frame.link.tree, items);
     }
     const binding = frame.homes.name(id);
-    frame.setPending(binding, value);
+    frame.setSlot(binding, value, throughExit);
     const key = input.key;
     if (key !== null) {
         const companion = frame.homes.keyName(id);
-        frame.setPending(companion, key);
+        frame.setSlot(companion, key, throughExit);
     }
 }

@@ -9,7 +9,7 @@ import type { Expression } from "../../tree/expression.js";
 import { integer, list } from "../frame/expression.js";
 import { cell } from "../../layout/loans/forms.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
-import { declare, storePending } from "../frame/bindings.js";
+import { declare, storeSlot } from "../frame/bindings.js";
 import { type borrow, Error, is, type mut } from "@platform/core";
 import {
     Path,
@@ -157,11 +157,14 @@ function pendingOperand(frame: Frame, source: Source, use: Use, id: BindingRef):
 
 export function establish(frame: mut<Frame>, source: Source, use: Use, id: BindingRef, value: Stored): void {
     const saved = use.save;
-    if (saved !== null && saved.position === id.position && pendingOperand(frame, source, use, id)) {
-        if (value.key !== null || value.value.position !== frame.homes.value(id).position) {
-            storePending(frame, source, id, value);
+    if (saved !== null && saved.position === id.position) {
+        const pending = pendingOperand(frame, source, use, id);
+        if (pending || frame.armDepth !== 0) {
+            if (value.key !== null || value.value.position !== frame.homes.value(id).position) {
+                storeSlot(frame, source, id, value, pending);
+            }
+            return;
         }
-        return;
     }
     declare(frame, source, id, value);
 }

@@ -36,7 +36,7 @@ export function beginClose(frame: mut<Frame>): void {
         frame.closing = flag;
     }
     const yes = frame.link.tree.addExpression(new TruthLiteral(true));
-    frame.setPending(flag, yes);
+    frame.setSlot(flag, yes, true);
 }
 
 export function bypassClosed(frame: mut<Frame>, caught: Id<Binding>): void {

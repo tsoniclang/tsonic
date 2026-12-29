@@ -56,6 +56,8 @@ export class Frame {
     private statements: IdList<Statement>;
     private starts: Uint32Vector;
     private pending: IdList<Binding>;
+    armDepth: uint32;
+    private armSlots: IdList<Binding>;
     private keyArray: Id<Binding> | null;
     executor: Id<Binding> | null;
     outputKey: Id<Binding> | null;
@@ -80,6 +82,8 @@ export class Frame {
         this.statements = new IdList<Statement>();
         this.starts = new Uint32Vector(0xffff_ffff);
         this.pending = new IdList<Binding>();
+        this.armDepth = 0;
+        this.armSlots = new IdList<Binding>();
         this.keyArray = null;
         this.executor = null;
         this.outputKey = null;
@@ -187,11 +191,33 @@ export class Frame {
         return this.link.tree.addExpression(new Element(keys, zero));
     }
 
-    // A nested exit and an outer exit can fill the same pending home.
-    setPending(this: mut<Frame>, binding: Id<Binding>, value: ExpressionId): void {
+    enterArm(this: mut<Frame>): void {
+        this.armDepth += 1;
+        this.enter();
+    }
+
+    leaveArm(this: mut<Frame>): IdList<Statement> {
+        const inside = this.leave();
+        this.armDepth -= 1;
+        if (this.armDepth === 0) {
+            for (let i: uint32 = 0; i < this.armSlots.count(); i += 1) {
+                const name = this.armSlots.at(i);
+                this.statement(new Variable(name, null));
+            }
+            this.armSlots.clear();
+        }
+        return move(inside);
+    }
+
+    setSlot(this: mut<Frame>, binding: Id<Binding>, value: ExpressionId, throughExit: boolean): void {
         const target = reference(this.link.tree, binding);
         const write = this.link.tree.addExpression(new Assign(target, value));
         this.effect(write);
+        if (!throughExit) {
+            this.armSlots.append(binding);
+            return;
+        }
+        // A nested exit and an outer exit can fill the same pending home.
         for (let i: uint32 = 0; i < this.pending.count(); i += 1) {
             if (this.pending.at(i).same(binding)) {
                 return;
@@ -202,7 +228,12 @@ export class Frame {
 
     // The statements of a body that is complete.
     finish(this: mut<Frame>): Block {
-        if (this.starts.count() !== 0 || this.marks.count() !== 0) {
+        if (
+            this.starts.count() !== 0 ||
+            this.marks.count() !== 0 ||
+            this.armDepth !== 0 ||
+            this.armSlots.count() !== 0
+        ) {
             throw new Error("The body is not complete");
         }
         const keys = this.keyArray;

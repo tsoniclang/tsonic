@@ -119,7 +119,7 @@ function selectArrival(frame: mut<Frame>, source: Source, arrival: Arrival): voi
     if (to !== null) {
         const selector = frame.selector(to.body);
         const context = integer(frame.link.tree, to.context);
-        frame.setPending(selector, context);
+        frame.setSlot(selector, context, true);
     }
 }
 
