@@ -7,7 +7,8 @@ import type { CleanupPlan } from "./projection.js";
 
 /** [lld]
  * Reserve an entry per departure and crossed scope. Cut each route at
- * ScopeExit.first and after. Include replacement, shortening and close work
+ * ScopeExit.first and after. Chain the last successful entry through
+ * any invisible continuation to retain all checked scope crossings. Include replacement, shortening and close work
  * before the first crossing even when there is no crossing. A replacement
  * gets a separate general plan and entry, independent of the enclosing
  * lexical exit and the destination owner's exit. The entry owns a single
