@@ -1,14 +1,18 @@
 import { Arc } from "common:arc";
 import { Atomic } from "common:atomic";
 import { scope } from "common:threads";
+import { Send } from "lang:capabilities";
+import { once } from "lang:ownership";
 
-function make(done: owned<Arc<Atomic<uint32>>>): () => void {
+type Job = once<() => void> & Send;
+
+function make(done: owned<Arc<Atomic<uint32>>>): Job {
     return move(() => {
         done.value.fetchAdd(1);
     });
 }
 
-function forward(job: owned<() => void>): () => void {
+function forward(job: owned<Job>): Job {
     return move(job);
 }
 
