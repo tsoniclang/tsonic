@@ -28,12 +28,12 @@ A path identifies one module and the files directly in its folder. A layer is th
 | `src/layout/model` | shapes and places of closed values | — | `input.ts`, `place.ts`, `shape.ts`, `union.ts`, `view.ts` | 2 | `test/output/layout/model` |
 | `src/layout/loans` | JavaScript addresses and keys for loans of the checked program | `src/layout/model` | `addresses.ts`, `forms.ts`, `place.ts` | 3 | `test/output/layout/loans` |
 | `src/layout` | closed storage, sharing of unchanged objects and the combined layout | `src/layout/loans`, `src/layout/model` | `fixed.ts`, `layout.ts` | 2, 3 | `test/output/layout` |
-| `src/selection` | native entry checks, published roots, module names and native links | — | `async.ts`, `conversion.ts`, `diagnostic.ts`, `entries.ts`, `exports.ts`, `library.ts`, `links.ts`, `modules.ts`, `native.ts`, `options.ts`, `owners.ts`, `request.ts` | 1 | `test/selection` |
+| `src/selection` | native entry checks, published roots, module names and native links | — | `async.ts`, `conversion.ts`, `diagnostic.ts`, `entries.ts`, `exports.ts`, `failure.ts`, `library.ts`, `links.ts`, `modules.ts`, `native.ts`, `options.ts`, `owners.ts`, `request.ts` | 1 | `test/selection` |
 | `src/emit/frame` | tree construction state and bindings of referenced modules | — | `closed.ts`, `expression.ts`, `frame.ts`, `link.ts`, `next.ts`, `source.ts` | 4 | `test/output/emit/frame` |
 | `src/emit/values` | the expression for each concrete operand and access to its representation | `src/emit/frame` | `array.ts`, `constant.ts`, `number.ts`, `place.ts`, `slice.ts`, `text.ts`, `union.ts`, `view.ts`, `word.ts` | 2 | `test/output/emit/values` |
 | `src/emit/releases` | checked actions, flags, handlers and recursive unwinding | `src/emit/frame`, `src/emit/values` | `flags.ts`, `handler.ts`, `release.ts`, `routes.ts`, `tails.ts`, `unwind.ts` | 3 | `test/output/emit/releases` |
 | `src/emit/adapters` | generation of reusable functions for the boundary of a type | `src/emit/frame`, `src/emit/releases`, `src/emit/values` | `helper.ts` | 2, 4 | `test/output/emit/adapters` |
-| `src/emit/slots` | slot storage, declaration blocks and assignment destinations | `src/emit/adapters`, `src/emit/frame`, `src/emit/values` | `homes.ts`, `plan.ts`, `result.ts`, `variable.ts` | 3, 4 | `test/output/emit/slots` |
+| `src/emit/slots` | slot storage, declaration blocks, assignment destinations and induction variables | `src/emit/adapters`, `src/emit/frame`, `src/emit/values` | `homes.ts`, `induction.ts`, `plan.ts`, `result.ts`, `variable.ts` | 3, 4 | `test/output/emit/slots` |
 | `src/emit/operations` | the statement sequence implementing a checked operation on values | `src/emit/adapters`, `src/emit/frame`, `src/emit/releases`, `src/emit/slots`, `src/emit/values` | `build.ts`, `call.ts`, `closure.ts`, `compute.ts`, `growth.ts`, `parts.ts`, `transfer.ts` | 2, 4 | `test/output/emit/operations` |
 | `src/emit/control` | branching, completion and suspension of scopes | `src/emit/frame`, `src/emit/releases`, `src/emit/slots`, `src/emit/values` | `closing.ts`, `control.ts`, `depth.ts`, `part.ts`, `scope.ts`, `step.ts`, `suspend.ts` | 4, 5 | `test/output/emit/control` |
 | `src/emit` | ordering operations within a body and assembling one output module | `src/emit/adapters`, `src/emit/control`, `src/emit/frame`, `src/emit/operations`, `src/emit/slots`, `src/emit/values` | `module.ts` | 4 | `test/output/emit` |
@@ -57,11 +57,11 @@ Each file has at most 1,050 lines, preferably 500. Each folder has at most 20 di
 
 ### Files by module
 
-This is the complete inventory of source, command, build and example files, including private ones. [Part 8](08-tests.md#1-files) lists the tests. The compiler supplies `src/platform/format.ts` in memory through `@tsonic/host/build`.
+[The low-level design](../lld/) lists the TypeScript files and their signatures under `src` and `command`, including private declarations. Compare them with `tools/design` as one component. This table lists the remaining files, including every reader input. A TypeScript file added to `reader` requires including that folder in the comparison. Check dependencies and public files against the entire tree. [Part 8](08-tests.md#1-files) lists tests.
 
 | Module folder | Files in this folder |
 | --- | --- |
-| `command` | `command/describe.ts`, `command/links.ts`, `command/main.ts`, `command/manifest.ts`, `command/maps.ts`, `command/reader-process.mjs`, `command/reader.mjs`, `command/reader.mojo`, `command/reader.mojo.ts`, `command/reader.ts`, `command/settings.ts`, `command/steps.mjs`, `command/support.mjs`, `command/target.ts` |
+| `command` | `command/reader-process.mjs`, `command/reader.mjs`, `command/reader.mojo`, `command/steps.mjs`, `command/support.mjs` |
 | `examples/application` | `examples/application/main.ts`, `examples/application/tick.ts` |
 | `examples/audio` | `examples/audio/audio.ts`, `examples/audio/levels.ts`, `examples/audio/mix.ts`, `examples/audio/ramp.ts`, `examples/audio/selector.ts` |
 | `examples/geometry` | `examples/geometry/geometry.ts`, `examples/geometry/points.ts`, `examples/geometry/transform.ts` |
@@ -72,28 +72,11 @@ This is the complete inventory of source, command, build and example files, incl
 | `build` | `build/build.mjs`, `build/check-dist.mjs`, `build/command-package.mjs`, `build/first-command.mjs`, `build/join.mjs`, `build/load-compiler.mjs`, `build/project.mjs`, `build/target.mjs`, `build/target.d.ts` |
 | `build/compiler` | `build/compiler/build-frontend.mjs`, `build/compiler/check-frontend.mjs`, `build/compiler/compiler-project.mjs`, `build/compiler/generate.mjs` |
 | `build/platform` | `build/platform/files.mjs`, `build/platform/inputs.mjs`, `build/platform/verify.mjs` |
-| `src` | `src/index.ts` |
-| `src/emit` | `src/emit/attributes.ts`, `src/emit/body.ts`, `src/emit/module.ts` |
-| `src/emit/adapters` | `src/emit/adapters/convert.ts`, `src/emit/adapters/helper.ts`, `src/emit/adapters/library.ts`, `src/emit/adapters/table.ts` |
-| `src/emit/control` | `src/emit/control/closing.ts`, `src/emit/control/control.ts`, `src/emit/control/depth.ts`, `src/emit/control/part.ts`, `src/emit/control/scope.ts`, `src/emit/control/step.ts`, `src/emit/control/suspend.ts` |
-| `src/emit/frame` | `src/emit/frame/closed.ts`, `src/emit/frame/expression.ts`, `src/emit/frame/frame.ts`, `src/emit/frame/link.ts`, `src/emit/frame/next.ts`, `src/emit/frame/source.ts`, `src/emit/frame/storage.ts` |
-| `src/emit/operations` | `src/emit/operations/build.ts`, `src/emit/operations/call.ts`, `src/emit/operations/closure.ts`, `src/emit/operations/compute.ts`, `src/emit/operations/growth.ts`, `src/emit/operations/list.ts`, `src/emit/operations/machine-call.ts`, `src/emit/operations/machine.ts`, `src/emit/operations/parts.ts`, `src/emit/operations/transfer.ts` |
-| `src/emit/releases` | `src/emit/releases/chain.ts`, `src/emit/releases/flags.ts`, `src/emit/releases/handler.ts`, `src/emit/releases/release.ts`, `src/emit/releases/routes.ts`, `src/emit/releases/tails.ts`, `src/emit/releases/unwind.ts` |
-| `src/emit/slots` | `src/emit/slots/actions.ts`, `src/emit/slots/arrays.ts`, `src/emit/slots/homes.ts`, `src/emit/slots/levels.ts`, `src/emit/slots/literal.ts`, `src/emit/slots/plan.ts`, `src/emit/slots/result.ts`, `src/emit/slots/variable.ts` |
-| `src/emit/values` | `src/emit/values/array.ts`, `src/emit/values/constant.ts`, `src/emit/values/number.ts`, `src/emit/values/place.ts`, `src/emit/values/slice.ts`, `src/emit/values/text.ts`, `src/emit/values/union.ts`, `src/emit/values/view.ts`, `src/emit/values/word.ts` |
-| `src/layout` | `src/layout/classes.ts`, `src/layout/fixed.ts`, `src/layout/layout.ts` |
-| `src/layout/loans` | `src/layout/loans/addresses.ts`, `src/layout/loans/forms.ts`, `src/layout/loans/place.ts` |
-| `src/layout/model` | `src/layout/model/input.ts`, `src/layout/model/place.ts`, `src/layout/model/shape.ts`, `src/layout/model/union.ts`, `src/layout/model/view.ts` |
-| `src/printer` | `src/printer/code.ts`, `src/printer/mapping.ts`, `src/printer/module.ts`, `src/printer/names.ts`, `src/printer/numbers.ts`, `src/printer/repeats.ts`, `src/printer/strength.ts`, `src/printer/words.ts`, `src/printer/writer.ts` |
-| `src/project` | `src/project/declarations.ts`, `src/project/emission.ts`, `src/project/files.ts`, `src/project/manifest.ts`, `src/project/start.ts`, `src/project/types.ts` |
-| `src/runtime` | `src/runtime/catalog.ts`, `src/runtime/files.ts` |
 | `runtime/async` | `runtime/async/iterable.mjs`, `runtime/async/library.mjs`, `runtime/async/suspension.mjs` |
 | `runtime/collections` | `runtime/collections/array.mjs`, `runtime/collections/block.mjs`, `runtime/collections/bytes.mjs`, `runtime/collections/slice.mjs` |
 | `runtime/numbers` | `runtime/numbers/power.mjs`, `runtime/numbers/round.mjs`, `runtime/numbers/wide.mjs` |
 | `runtime/sharing` | `runtime/sharing/atomic.mjs`, `runtime/sharing/place.mjs` |
 | `runtime/text` | `runtime/text/text.mjs` |
-| `src/selection` | `src/selection/async.ts`, `src/selection/conversion.ts`, `src/selection/diagnostic.ts`, `src/selection/entries.ts`, `src/selection/exports.ts`, `src/selection/failure.ts`, `src/selection/library.ts`, `src/selection/links.ts`, `src/selection/modules.ts`, `src/selection/native.ts`, `src/selection/options.ts`, `src/selection/owners.ts`, `src/selection/request.ts` |
-| `src/tree` | `src/tree/binding.ts`, `src/tree/block.ts`, `src/tree/expression.ts`, `src/tree/intrinsic.ts`, `src/tree/literal.ts`, `src/tree/mark.ts`, `src/tree/module.ts`, `src/tree/operator.ts`, `src/tree/precedence.ts`, `src/tree/routine.ts`, `src/tree/rows.ts`, `src/tree/run.ts`, `src/tree/statement.ts`, `src/tree/tree.ts` |
 
 ## 2. Imports
 

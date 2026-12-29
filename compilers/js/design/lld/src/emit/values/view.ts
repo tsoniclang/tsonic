@@ -1,0 +1,26 @@
+import { design } from "../../../design.js";
+import type { InterfaceBuild } from "@core/operations/build";
+import type { DeliveryId } from "@core/storage/key";
+import type { Program } from "@program/rows/program";
+import { type mut } from "@platform/core";
+import type { Tree } from "../../tree/tree.js";
+import { type ExpressionId } from "../frame/expression.js";
+import type { Frame } from "../frame/frame.js";
+import { Stored } from "./place.js";
+import type { Source } from "../frame/source.js";
+
+export function viewed(tree: mut<Tree>, view: ExpressionId): ExpressionId {
+    design();
+}
+
+export function receiver(tree: mut<Tree>, view: ExpressionId, location: boolean): Stored {
+    design();
+}
+
+export function viewName(program: Program, id: DeliveryId): string {
+    design();
+}
+
+export function buildView(frame: mut<Frame>, source: Source, operation: InterfaceBuild): ExpressionId {
+    design();
+}

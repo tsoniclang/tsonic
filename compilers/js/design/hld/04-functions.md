@@ -19,7 +19,7 @@ the operation rules and “Results” supply operand order, checks, effects and 
 | emit/frame/expression | short functions that add one expression to the tree, and the block that only gives one | |
 | emit/frame/frame | the state of one body: the binding of each slot, open expressions, the statements written so far | |
 | emit/slots/result | gives the value of an operation to its slot: an open expression, a declaration, an assignment or a statement | |
-| emit/operations/compute | the operations that compute a value: their operands, the check, the result | how a number is computed |
+| emit/operations/compute | operands, fault sites, and the decision to defer a wide wrapping reduction to its enclosing sum | how a number is computed |
 | emit/values/number | arithmetic, comparison, conversion and their checks, and the smallest and the largest number of an integer type | places |
 | emit/control/part | a complete block with the values that it ends with, and two of them as one test | |
 | emit/operations/call | calls, inputs, results, the operations of a resource | the operations of lists and texts |
@@ -29,7 +29,7 @@ the operation rules and “Results” supply operand order, checks, effects and 
 | emit/operations/parts | `Unpack` and `UnpackList`: the parts of a value in the variables of their slots | the scope of a pattern, defaults and releases: lowering writes them as operations |
 | emit/operations/machine, emit/operations/machine-call | close the instruction form and deliver ordered operands and results per [part 10](10-machine.md) | register package operations |
 | emit/control/control | `Choose`, `Loop`, `Protect`, `Leave` | |
-| emit/body | one body: operations in order, and the operations with blocks | |
+| emit/body | one body in operation order, including loop construction and the scalar cursor write before a possible continue | |
 
 The files for values are in [part 2](02-values.md#1-files), those for loans and releases in [part 3](03-loans-and-releases.md#1-files).
 

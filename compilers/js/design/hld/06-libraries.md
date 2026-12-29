@@ -127,7 +127,9 @@ instances separate even when the versions match.
 
 Read string, number and boolean as string, float64 and boolean. Read void
 and never in result position. Read T[] as a list, Promise<T> as a task,
-and typed arrays as lists of their numeric element type. At the boundary
+and typed arrays as lists of their numeric element type. Selection owns one literal conversion form for each typed array.
+Each form carries its numeric element type for validation. Emission reads
+the selected form without interpreting the label again. At the boundary
 copy exactly the visible range. Give JavaScript its declared array kind
 and give Tsonic its own list storage. Treat a union with only null or
 undefined beside one value type as nullable. Preserve the required empty
