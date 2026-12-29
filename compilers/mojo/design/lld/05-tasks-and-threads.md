@@ -124,8 +124,10 @@ detached chain is an internal fault and aborts before cleanup.
 At a successful Call use the shared retention decision. Both direct
 and indirect calls and external results pass through the same admission
 rule. The two checked callbacks share one owner cell. Publish the frame
-only after the selected driver returns both rights. Clear the cell and
-the wake before invoking or ending stop. The selected owner enters poll
+only after the selected driver returns both rights. Transfer wake and
+stop once, then consume the empty record as for a source unpack. This
+also applies when Mojo passes both functions in registers. Clear the
+cell and the wake before invoking or ending stop. The selected owner enters poll
 and end with their checked executor demand. Never park an executor loan.
 
 On refused retention close the chain inside out, keeping only the root
