@@ -29,7 +29,7 @@ import type { Body } from "../../core/bodies/body.js";
 import { behind, Fillers, wholeSlot } from "../../core/bodies/fillers.js";
 import { observedPresence } from "../../core/bodies/uses.js";
 import type { Verified } from "../../core/bodies/verified.js";
-import type { PlaceId } from "../../core/storage/place.js";
+import type { Operand, PlaceId } from "../../core/storage/place.js";
 import { isTemporary } from "../../core/storage/slot.js";
 import { Write } from "../../core/operations/transfer.js";
 import { Choose } from "../../core/operations/control.js";
@@ -49,7 +49,7 @@ import type { ClosureKey, InstanceId, InstanceKey, ModuleConstantKey } from "../
 import type { ClassLayout, Field, InterfaceLayout } from "../../core/storage/layout.js";
 import type { CallSignature } from "../../core/storage/signature.js";
 import type { Types } from "../../types/formation/formation.js";
-import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, is, type mut, type origins, type uint32 } from "../../platform/core.js";
 import {
     kindChar,
     kindUInt32,
@@ -265,62 +265,88 @@ function presence(program: Program, present: boolean, test: ConstantId): boolean
     return (value.value.bits.word3 === 1) === present;
 }
 
-// A computed union can be delivered in storage. Its decision then reads
-// the result of the arm test, not an independently supplied boolean.
-function storedPresence(
-    program: Program,
-    code: Verified,
-    makers: Fillers,
-    parent: ExpressionRef,
-    left: Child,
-    literal: ConstantId,
-    active: TypeId,
-    test: PlaceId,
-): boolean {
-    const body: borrow<Body> = code.body;
-    const result = wholeSlot(body, test);
-    if (result === null) {
-        return false;
+// A literal decision belongs to one coalescence. Both a direct boolean
+// and the test of a stored literal must agree with its active arm.
+class LiteralDecisions {
+    private readonly program: borrow<Program, program>;
+    private readonly code: borrow<Verified, code>;
+    private readonly makers: origins<Fillers, code>;
+
+    constructor(program: Program, code: Verified) {
+        this.program = program;
+        this.code = code;
+        this.makers = new Fillers(code.body);
     }
-    const question = observedPresence(code, makers, parent, result);
-    if (question === null || question.shape !== null) {
-        return false;
-    }
-    const direct = wholeSlot(body, question.place);
-    const slot = direct ?? behind(body, question.place);
-    if (
-        slot === null ||
-        !isTemporary(body.slot(slot)) ||
-        (direct === null && body.place(question.place).steps.count !== 1)
-    ) {
-        return false;
-    }
-    const source = makers.source(slot);
-    if (source === null || !code.reached(source)) {
-        return false;
-    }
-    const tree = body.structure();
-    const at = tree.link(source).point;
-    const input = rowAt(tree.expressions, left.expression.position);
-    if (
-        !sameNode(at.node, left.expression) ||
-        at.phase >= left.take.phase ||
-        !is<Install | Observe>(rowAt(input.site.phases, at.phase))
-    ) {
-        return false;
-    }
-    const write = body.row(source).operation;
-    if (!is<Write>(write) || !is<Id<Constant>>(write.value) || !write.value.same(literal)) {
-        return false;
-    }
-    let matched = false;
-    for (let i: uint32 = 0; i < question.arms.count; i += 1) {
-        if (body.at(question.arms, i).same(active)) {
-            matched = true;
+
+    matches(parent: ExpressionRef, owner: ExpressionRef, phase: uint32, test: Operand): boolean {
+        const tree = this.code.body.structure();
+        const row = rowAt(tree.expressions, parent.position);
+        const left = rowAt(tree.expressions, owner.position);
+        if (
+            !is<Coalesce<Child>>(row.kind) ||
+            !is<Literal>(left.kind) ||
+            row.kind.left.take.phase !== phase ||
+            !closedType(this.program, left.type) ||
+            !constantType(this.program, left.kind.constant, left.type)
+        ) {
+            return false;
         }
+        const active = activeType(this.program, left.type, left.kind.constant);
+        if (active === null) {
+            return false;
+        }
+        if (is<Id<Constant>>(test)) {
+            return presence(this.program, !this.program.types.kind(active).same(kindAbsence), test);
+        }
+        return this.stored(parent, row.kind.left, left.kind.constant, active, test);
     }
-    const answer = question.result.same(result) ? matched : !matched;
-    return answer === !program.types.kind(active).same(kindAbsence);
+
+    private stored(parent: ExpressionRef, left: Child, literal: ConstantId, active: TypeId, test: PlaceId): boolean {
+        const body: borrow<Body> = this.code.body;
+        const result = wholeSlot(body, test);
+        if (result === null) {
+            return false;
+        }
+        const question = observedPresence(this.code, this.makers, parent, result);
+        if (question === null || question.shape !== null) {
+            return false;
+        }
+        const direct = wholeSlot(body, question.place);
+        const slot = direct ?? behind(body, question.place);
+        if (
+            slot === null ||
+            !isTemporary(body.slot(slot)) ||
+            (direct === null && body.place(question.place).steps.count !== 1)
+        ) {
+            return false;
+        }
+        const source = this.makers.source(slot);
+        if (source === null || !this.code.reached(source)) {
+            return false;
+        }
+        const tree = body.structure();
+        const at = tree.link(source).point;
+        const input = rowAt(tree.expressions, left.expression.position);
+        if (
+            !sameNode(at.node, left.expression) ||
+            at.phase >= left.take.phase ||
+            !is<Install | Observe>(rowAt(input.site.phases, at.phase))
+        ) {
+            return false;
+        }
+        const write = body.row(source).operation;
+        if (!is<Write>(write) || !is<Id<Constant>>(write.value) || !write.value.same(literal)) {
+            return false;
+        }
+        let matched = false;
+        for (let i: uint32 = 0; i < question.arms.count; i += 1) {
+            if (body.at(question.arms, i).same(active)) {
+                matched = true;
+            }
+        }
+        const answer = question.result.same(result) ? matched : !matched;
+        return answer === !this.program.types.kind(active).same(kindAbsence);
+    }
 }
 
 // Union members are canonical. Absence affects the fallback, not the payload.
@@ -374,7 +400,7 @@ function fixedOperands(program: Program, code: Verified, widened: mut<Uint32Vect
             }
         }
     }
-    const makers = fixed ? new Fillers(body) : null;
+    const decisions = fixed ? new LiteralDecisions(program, code) : null;
     for (let i: uint32 = 0; i < body.operationCount(); i += 1) {
         const id = new Id<OperationRow>(i);
         const op = body.row(id).operation;
@@ -382,30 +408,7 @@ function fixedOperands(program: Program, code: Verified, widened: mut<Uint32Vect
         const owner = at.node;
         if (is<Choose>(op) && is<ExpressionRef>(owner) && tests.at(owner.position) !== 0) {
             const parent = new ExpressionRef(tree.owner, tests.at(owner.position) - 1);
-            const row = rowAt(tree.expressions, parent.position);
-            const left = rowAt(tree.expressions, owner.position);
-            if (
-                !is<Coalesce<Child>>(row.kind) ||
-                !is<Literal>(left.kind) ||
-                row.kind.left.take.phase !== at.phase ||
-                !closedType(program, left.type) ||
-                !constantType(program, left.kind.constant, left.type)
-            ) {
-                return false;
-            }
-            const active = activeType(program, left.type, left.kind.constant);
-            if (active === null) {
-                return false;
-            }
-            const test = op.test;
-            if (is<Id<Constant>>(test)) {
-                if (!presence(program, !program.types.kind(active).same(kindAbsence), test)) {
-                    return false;
-                }
-            } else if (
-                makers === null ||
-                !storedPresence(program, code, makers, parent, row.kind.left, left.kind.constant, active, test)
-            ) {
+            if (decisions === null || !decisions.matches(parent, owner, at.phase, op.test)) {
                 return false;
             }
         } else if (is<Widen>(op) && is<ExpressionRef>(owner)) {

@@ -12,19 +12,17 @@ import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { DemandIndex } from "../../rows/demand.js";
 import type { Program } from "../../rows/program.js";
 import type { Outside } from "../../types/outside.js";
-import type { TypeContents } from "../../types/type-contents.js";
+import type { Context } from "./cycles.js";
 import { type Dispatch } from "./dispatch.js";
 import type { SelectedEnds } from "./ends.js";
 
 export class Failures {
-    constructor(
-        program: Program,
-        index: DemandIndex,
-        dispatch: Dispatch,
-        outside: Outside,
-        contents: TypeContents,
-        ends: SelectedEnds,
-    ) {
+    /** [lld]
+     * Use the same program, body numbering and contents as discovery.
+     * Combine the final demand, dispatch, outside calls and selected ends
+     * in one implication graph for calls and releases.
+     */
+    constructor(context: Context, index: DemandIndex, dispatch: Dispatch, outside: Outside, ends: SelectedEnds) {
         design();
     }
 
