@@ -32,6 +32,7 @@ import {
     Split,
     type StatementKind,
     Store,
+    StorePoints,
     StoreCondition,
     StoreOperand,
     ThrowValue,
@@ -146,6 +147,30 @@ function pattern(ids: Occurrences, value: Destructure<Child>): Destructure<Child
     );
 }
 
+function store(ids: Occurrences, value: Store<Child>): Evaluate<Child> | Store<Child> {
+    const place = ids.child(value.place);
+    const test = value.condition;
+    let condition: StoreCondition | null = null;
+    if (test !== null) {
+        const change: borrow<Specialization | Renumbering> = ids.change;
+        if (is<Renumbering>(change) && change.retained().choice(test.decision) !== null) {
+            if (!survives(ids, value.value)) {
+                return new Evaluate<Child>(place);
+            }
+        } else {
+            condition = new StoreCondition(ids.point(test.old), test.presence, ids.point(test.decision), test.when);
+        }
+    }
+    const previous = value.previous;
+    return new Store<Child>(
+        place,
+        ids.child(value.value),
+        new StorePoints(ids.point(value.replace), ids.point(value.install)),
+        condition,
+        previous === null ? null : new StoreOperand(ids.point(previous.old), ids.binding(previous.saved)),
+    );
+}
+
 function statement(ids: Occurrences, id: StatementRef, extra: mut<Additions>): StatementKind<Child, Pause, Point> {
     const value: borrow<StatementKind<Child, Pause, Point>> = rowAt(ids.source.statements, id.position).kind;
     if (is<Sequence>(value)) {
@@ -178,28 +203,7 @@ function statement(ids: Occurrences, id: StatementRef, extra: mut<Additions>): S
         return new PatternCheck<Child>(ids.child(value.limit), value.index, ids.point(value.check), selected);
     }
     if (is<Store<Child>>(value)) {
-        const place = ids.child(value.place);
-        const test = value.condition;
-        let condition: StoreCondition | null = null;
-        if (test !== null) {
-            const change: borrow<Specialization | Renumbering> = ids.change;
-            if (is<Renumbering>(change) && change.retained().choice(test.decision) !== null) {
-                if (!survives(ids, value.value)) {
-                    return new Evaluate<Child>(place);
-                }
-            } else {
-                condition = new StoreCondition(ids.point(test.old), test.presence, ids.point(test.decision), test.when);
-            }
-        }
-        const previous = value.previous;
-        return new Store<Child>(
-            place,
-            ids.child(value.value),
-            ids.point(value.replace),
-            ids.point(value.install),
-            condition,
-            previous === null ? null : new StoreOperand(ids.point(previous.old), ids.binding(previous.saved)),
-        );
+        return store(ids, value);
     }
     if (is<Update<Child>>(value)) {
         return new Update<Child>(

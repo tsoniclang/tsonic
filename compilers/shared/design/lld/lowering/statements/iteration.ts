@@ -7,7 +7,6 @@ import type { Child, Pause } from "../../core/bodies/links.js";
 import type { Protocol } from "../../core/bodies/statements.js";
 import type { BindingRef, Point } from "../../core/bodies/structure.js";
 import { design } from "../../design.js";
-import type { ScopeId } from "../../core/storage/marks.js";
 import { Origin } from "../../core/storage/origin.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import { type ImplicitlyCopyable, type mut, type owned } from "../../platform/core.js";
@@ -42,14 +41,7 @@ export class Walk implements ImplicitlyCopyable {
     /** [lld] Departure for a request that cannot deliver another item. */
     readonly exhausted: Point;
 
-    private constructor(
-        origin: Origin,
-        frame: mut<Frame>,
-        scope: ScopeId,
-        source: SlotId,
-        cursor: SlotId | null,
-        acquired: Child,
-    ) {
+    private constructor(origin: Origin, frame: mut<Frame>, source: SlotId, cursor: SlotId | null, acquired: Child) {
         design();
     }
 
@@ -86,6 +78,8 @@ export class Walk implements ImplicitlyCopyable {
      * Attach the single body, the two jump destinations and the supplied
      * delivery to the acquired source. Use this same completion for the
      * ordinary traversal and the synthesized offer body of yield*.
+     * End any cursor expression before closing the outer source scope.
+     * The frame then names that scope until its block is removed.
      * Keep normal exhaustion separate from failure, break and producer close.
      */
     close(frame: mut<Frame>, protocol: owned<Protocol<Child>>, item: BindingRef, deliver: Point): void {

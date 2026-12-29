@@ -63,13 +63,12 @@ import { granted } from "../expressions/expressions.js";
 import type { Frame } from "../frame/frame.js";
 import { extended, through } from "../places/places.js";
 import { widen } from "../places/unions.js";
-import { explicit, read } from "../places/transfers.js";
+import { copied, explicit, read } from "../places/transfers.js";
 import { install } from "../values/values.js";
 
 // One loop over the values of a source. Between `open` and `close` the current block is that of one round.
 export class Walk implements ImplicitlyCopyable {
     private readonly origin: Origin;
-    private readonly scope: ScopeId;
     private readonly round: ScopeId;
     private readonly loop: LoopId;
     private readonly source: SlotId;
@@ -79,16 +78,8 @@ export class Walk implements ImplicitlyCopyable {
     readonly waiting: Pause | null;
     readonly exhausted: Point;
 
-    private constructor(
-        origin: Origin,
-        frame: mut<Frame>,
-        scope: ScopeId,
-        source: SlotId,
-        cursor: SlotId | null,
-        acquired: Child,
-    ) {
+    private constructor(origin: Origin, frame: mut<Frame>, source: SlotId, cursor: SlotId | null, acquired: Child) {
         this.origin = origin;
-        this.scope = scope;
         this.source = source;
         this.cursor = cursor;
         this.loop = frame.newLoop();
@@ -167,7 +158,7 @@ export class Walk implements ImplicitlyCopyable {
             throw new Error("Missing traversal acquisition");
         }
         const acquired = frame.occurrences.child(take);
-        const walk = new Walk(new Origin(node, roleWritten), frame, scope, kept, cursor, acquired);
+        const walk = new Walk(new Origin(node, roleWritten), frame, kept, cursor, acquired);
         const enclosing = frame.scope();
         frame.begin(enclosing, walk.loop);
         frame.begin(walk.round, walk.loop);
@@ -269,8 +260,9 @@ export class Walk implements ImplicitlyCopyable {
         if (this.cursor !== null) {
             frame.endExpression(this.origin);
         }
+        const scope = frame.scope();
         const block = frame.end();
-        frame.emit(this.origin, new Scope(this.scope, block), new ProofOnlyPhase());
+        frame.emit(this.origin, new Scope(scope, block), new ProofOnlyPhase());
         const onBreak = frame.builder.point(new Close());
         const traversal = new Traversal<Child, Pause, Point>(
             this.acquired,
@@ -350,9 +342,7 @@ export function relay(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: 
     frame.beginExpression();
     frame.occurrences.expression(frame.builder, origin, action.element);
     const place = frame.builder.place(item);
-    const value = action.copy
-        ? read(frame, node, place, ownedPassing, new Acquire())
-        : explicit(frame, node, place, true);
+    const value = action.copy ? copied(frame, node, place).slot : explicit(frame, node, place, true);
     const use = new Read(binding, frame.builder.acquisition(null));
     frame.occurrences.endExpression(frame.builder, use, ownedPassing, null);
     const transfer = frame.builder.point(new Acquire());

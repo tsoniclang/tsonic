@@ -136,6 +136,16 @@ export class StoreOperand implements ImplicitlyCopyable {
     }
 }
 
+export class StorePoints implements ImplicitlyCopyable {
+    readonly replace: Point;
+    readonly install: Point;
+
+    constructor(replace: Point, install: Point) {
+        this.replace = replace;
+        this.install = install;
+    }
+}
+
 export class Store<U> {
     readonly place: origins<U, place>;
     readonly value: origins<U, value>;
@@ -148,8 +158,7 @@ export class Store<U> {
     constructor(
         place: owned<U>,
         value: owned<U>,
-        replace: Point,
-        install: Point,
+        points: StorePoints,
         condition: StoreCondition | null,
         previous: StoreOperand | null,
     ) {
@@ -157,8 +166,8 @@ export class Store<U> {
         this.previous = previous;
         this.place = move(place);
         this.value = move(value);
-        this.replace = replace;
-        this.install = install;
+        this.replace = points.replace;
+        this.install = points.install;
     }
 }
 
