@@ -6,13 +6,14 @@
 import { design } from "../../../design.js";
 import type { Pause } from "../../../core/bodies/links.js";
 import type { ActionId, StartId } from "../../../core/bodies/release.js";
-import type { Occurrence, Point } from "../../../core/bodies/structure.js";
+import type { Occurrence, Point, StatementRef } from "../../../core/bodies/structure.js";
 import type { borrow, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { ReadyTasks } from "../selection/ready.js";
 import type { Departure, EntryKey, Event, Suspension } from "./events.js";
 import type { Actions } from "./exits.js";
 import type { Flags } from "./flags.js";
+import type { SignalOwners } from "./signals.js";
 import type { Observations } from "./observations.js";
 
 /** [lld]
@@ -35,7 +36,9 @@ import type { Observations } from "./observations.js";
  * to a finalizer. No public continuation can refer to ProofOnly.
  * Bind every FinalizeAt to the destination Sequence.enter row for the
  * verifier's actual wait, including its saved payload, resume and outer
- * chains. Apply this to direct arrivals, saved continuations and failed
+ * chains. Starts indexes the verified continuation run once. Enter has
+ * one local completion per wait, even in an otherwise empty sequence.
+ * Apply this to direct arrivals, saved continuations and failed
  * ends. Keep this entry distinct across different waits, even if its
  * local work is identical. Interior events select against that saved
  * Context using Event.index. Never forward a local index to another event.
@@ -65,6 +68,8 @@ import type { Observations } from "./observations.js";
  * named point per path and context. Never overwrite a start carrying work.
  */
 export class Departures {
+    /** [lld] Reuse the same lexical scope owners for signals and cleanup regions. */
+    readonly owners: SignalOwners;
     /** [lld] All references use this one binding and point map. */
     readonly view: borrow<Observations, view>;
     /** [lld] Account for every candidate storage release and the selected effects of each duty. */
@@ -88,6 +93,20 @@ export class Departures {
 
     /** [lld] Use Reachability for entry. An excluded occurrence has no reachable event, even at an empty phase. */
     entered(node: Occurrence): boolean {
+        design();
+    }
+
+    /** [lld]
+     * While binding reachable starts, mark each active finalizer crossed
+     * by a possible nonfailure leave originating in its body. A return
+     * crosses every enclosing finalizer already running. Break and
+     * continue cross only those whose extent excludes the resolved loop.
+     * Account for intervening cleanup and nested finalizers before
+     * sharing contexts. Do not count a pending exit entering or resuming
+     * through this finalizer, a failure, a suspension or an excluded arm.
+     * Read the mark by the original finalizer sequence. Null gives false.
+     */
+    leavesFinalizer(finalizer: StatementRef | null): boolean {
         design();
     }
 

@@ -44,3 +44,14 @@ test("failure can enter an equal copy of the remaining ends only with the same l
     assert.equal(client.duplicateTail(false), true);
     assert.equal(client.duplicateTail(true), true);
 });
+
+test("cleanup lookup, successors and incoming faults skip an empty prefix and stop at a standalone install", () => {
+    for (const key of [0, 1, 2]) {
+        assert.equal(client.chain(8, key, false), true);
+    }
+});
+test("cleanup resolution rejects a foreign body, missing entry or empty cycle", () => {
+    assert.throws(() => client.chain(9, 0, false), /Cleanup entry/);
+    assert.throws(() => client.chain(8, 3, false), /Cleanup entry/);
+    assert.throws(() => client.chain(8, 0, true), /Cycle of empty/);
+});

@@ -497,6 +497,7 @@ test("a whole input owes cleanup even on early failure, a moved input has no pro
         for (const keep of [false, true]) {
             const cleanup = api.cleanupOf(body.sample, keep);
             const region = cleanup.regions[scope.position];
+            assert.deepEqual(region.enter, body.named("sequence")[0].value.enter);
             assert.equal(api.variantRegion(region.form), "Ordered");
             const ends = region.form.value.ends;
             assert.equal(ends.length, name === "early" ? 2 : 1);
@@ -551,7 +552,16 @@ test("a saved predicate ends its temporary at handoff before either branch", () 
             const finish = accept.outcomes.value.completed.value.transfer;
             assert.deepEqual(finish.arrival.value, test.decision);
             const ended = [];
-            followCleanup(api, api.cleanupOf(body.sample, false), finish.entry, null, work => {
+            const plan = api.cleanupOf(body.sample, false);
+            const temporary = plan.regions.filter(
+                region =>
+                    region !== null &&
+                    api.variantRegion(region.form) === "Ordered" &&
+                    region.form.value.ends.some(end => end.work.value.value?.root.value.position === stamp.position),
+            );
+            assert.equal(temporary.length, 1);
+            assert.equal(temporary[0].enter, null);
+            followCleanup(api, plan, finish.entry, null, work => {
                 ended.push(work.value.root.value);
             });
             assert.deepEqual(ended, [stamp]);
