@@ -1,5 +1,5 @@
-import type { ImplicitlyCopyable } from "@platform/core";
 import { design } from "../../design.js";
+import type { ImplicitlyCopyable } from "@platform/core";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import { type TypeId } from "@types/rows/type-rows";

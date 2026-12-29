@@ -15,6 +15,7 @@ export function qualified(doc: Document, table: uint32, row: uint32): string {
 
 export class TypeNames {
     unmanaged: Map<string, string>;
+
     constructor() {
         design();
     }
@@ -35,11 +36,11 @@ export class TypeNames {
         design();
     }
 
-    local(space: string, path: string): string {
+    name(space: string, path: string): string {
         design();
     }
 
-    name(space: string, path: string): string {
+    local(space: string, path: string): string {
         design();
     }
 }
