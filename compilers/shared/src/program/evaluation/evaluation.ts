@@ -8,7 +8,7 @@ import type { Delivery } from "../../core/storage/delivery.js";
 import type { Closure, Instance } from "../../core/bodies/function.js";
 import type { ClosureId, DeliveryId, InstanceId, ModuleConstantId } from "../../core/storage/key.js";
 import type { Cleanup, CleanupPart, Field } from "../../core/storage/layout.js";
-import type { Run } from "../../core/storage/run.js";
+import type { Run, ProgramPool } from "../../core/storage/run.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import type { Source } from "../../evaluate/state/source.js";
 import { type borrow, Error, type uint32 } from "../../platform/core.js";
@@ -59,7 +59,7 @@ export class Evaluation implements Source {
     value(id: ConstantId): Constant {
         return this.rows.constants.at(id);
     }
-    fieldsOf(type: TypeId): Run<Field> | null {
+    fieldsOf(type: TypeId): Run<Field, ProgramPool> | null {
         return this.rows.fieldsOf(type);
     }
     cleanup(type: TypeId): Cleanup | null {
@@ -69,19 +69,19 @@ export class Evaluation implements Source {
         return this.rows.deliveries.at(id);
     }
 
-    field(run: Run<Field>, position: uint32): Field {
+    field(run: Run<Field, ProgramPool>, position: uint32): Field {
         return this.rows.fields.at(this.rows.pool.at(run, position));
     }
 
-    part(run: Run<CleanupPart>, position: uint32): CleanupPart {
+    part(run: Run<CleanupPart, ProgramPool>, position: uint32): CleanupPart {
         return this.rows.parts.at(this.rows.pool.at(run, position));
     }
 
-    component(run: Run<Constant>, position: uint32): ConstantId {
+    component(run: Run<Constant, ProgramPool>, position: uint32): ConstantId {
         return this.rows.pool.at(run, position);
     }
 
-    change(run: Run<ChangedElement>, position: uint32): ChangedElement {
+    change(run: Run<ChangedElement, ProgramPool>, position: uint32): ChangedElement {
         return this.rows.changes.at(this.rows.pool.at(run, position));
     }
 

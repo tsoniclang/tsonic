@@ -14,10 +14,10 @@ import {
 import { type TypeId, type PassingMode } from "../../types/rows/type-rows.js";
 import type { InstanceId } from "./key.js";
 import type { DeviceClass } from "../../source/external.js";
-import type { Category } from "../../source/facts.js";
+import type { Category, RuntimeRole } from "../../source/facts.js";
 import type { Origin } from "./origin.js";
 import type { CallSignature } from "./signature.js";
-import type { Run } from "./run.js";
+import type { Run, ProgramPool } from "./run.js";
 import { type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
 
 // Only a value of such a type knows what it contains.
@@ -79,9 +79,9 @@ export class Field implements ImplicitlyCopyable {
 export class PlatformClass implements ImplicitlyCopyable {
     readonly category: Category;
     readonly device: DeviceClass | null;
-    readonly runtime: string | null;
+    readonly runtime: RuntimeRole | null;
 
-    constructor(category: Category, device: DeviceClass | null, runtime: string | null) {
+    constructor(category: Category, device: DeviceClass | null, runtime: RuntimeRole | null) {
         this.category = category;
         this.device = device;
         this.runtime = runtime;
@@ -101,7 +101,7 @@ export class ClassForm implements ImplicitlyCopyable {
     readonly device: boolean;
     readonly encoded: boolean;
     readonly deviceFeature: string | null;
-    readonly runtime: string | null;
+    readonly runtime: RuntimeRole | null;
 
     constructor(reference: boolean, platform: PlatformClass | null, compares: boolean, external: string | null) {
         const device = platform === null ? null : platform.device;
@@ -123,9 +123,9 @@ export class ClassLayout implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly name: string;
     readonly form: ClassForm;
-    readonly fields: Run<Field>;
+    readonly fields: Run<Field, ProgramPool>;
 
-    constructor(origin: Origin, type: TypeId, name: string, form: ClassForm, fields: Run<Field>) {
+    constructor(origin: Origin, type: TypeId, name: string, form: ClassForm, fields: Run<Field, ProgramPool>) {
         this.requiresFinish = false;
         this.origin = origin;
         this.type = type;
@@ -138,9 +138,9 @@ export class ClassLayout implements ImplicitlyCopyable {
 // A closed record type. The fields stand in the order of the type. All of them hold a value, and none is `readonly`.
 export class RecordLayout implements ImplicitlyCopyable {
     readonly type: TypeId;
-    readonly fields: Run<Field>;
+    readonly fields: Run<Field, ProgramPool>;
 
-    constructor(type: TypeId, fields: Run<Field>) {
+    constructor(type: TypeId, fields: Run<Field, ProgramPool>) {
         this.type = type;
         this.fields = fields;
     }
@@ -153,9 +153,15 @@ export class InterfaceLayout implements ImplicitlyCopyable {
     readonly name: string;
     readonly external: string | null;
     // One for each position of a `Delivery`.
-    readonly requirements: Run<Requirement>;
+    readonly requirements: Run<Requirement, ProgramPool>;
 
-    constructor(origin: Origin, type: TypeId, name: string, external: string | null, requirements: Run<Requirement>) {
+    constructor(
+        origin: Origin,
+        type: TypeId,
+        name: string,
+        external: string | null,
+        requirements: Run<Requirement, ProgramPool>,
+    ) {
         this.origin = origin;
         this.type = type;
         this.name = name;
@@ -240,9 +246,9 @@ export type EndKind = NoEnd | Storage | Cleanup;
 export class Cleanup implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly hook: InstanceId | null;
-    readonly parts: Run<CleanupPart>;
+    readonly parts: Run<CleanupPart, ProgramPool>;
 
-    constructor(type: TypeId, hook: InstanceId | null, parts: Run<CleanupPart>) {
+    constructor(type: TypeId, hook: InstanceId | null, parts: Run<CleanupPart, ProgramPool>) {
         this.type = type;
         this.hook = hook;
         this.parts = parts;

@@ -12,7 +12,7 @@ import {
     TextConstant,
 } from "../../core/storage/constant.js";
 import type { Field } from "../../core/storage/layout.js";
-import type { Run } from "../../core/storage/run.js";
+import type { Run, ProgramPool } from "../../core/storage/run.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../../platform/list.js";
 import { kindAbsence, kindArray, kindList } from "../../types/domains/domains.js";
@@ -151,7 +151,7 @@ class Storing {
         memory: Memory,
         object: ObjectId,
         type: TypeId,
-        fields: Run<Field>,
+        fields: Run<Field, ProgramPool>,
     ): void {
         const count = fields.count;
         appendRow<Visit | Join | Change>(this.work, new Join(type, count));

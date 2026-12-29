@@ -4,22 +4,22 @@ import { Shorten } from "../../core/bodies/release.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import type { Call } from "../../core/operations/call.js";
 import {
-    Allocate,
-    Capacity,
-    End,
-    Free,
-    Put,
-    Slide,
-    type StorageKind,
-    Take,
-    Transfer,
+    storageAllocate,
+    storageCapacity,
+    storageEnd,
+    storageFree,
+    storagePut,
+    storageSlide,
+    type StorageMethod,
+    storageTake,
+    storageTransfer,
 } from "../../core/operations/machine.js";
 import { domainUInt32 } from "../../names/declarations/standard.js";
 import { NumericBits } from "../../platform/bits.js";
 import { Error, is, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { faultThrow } from "../../types/domains/operators.js";
 import { Scalar } from "../../types/domains/value.js";
-import { Block } from "../../types/rows/carrier.js";
+import { carrierBlock } from "../../types/rows/carrier.js";
 import type { Account } from "../state/account.js";
 import { Shrinking } from "../state/activity.js";
 import { give, type Instruction, inputOf, resultOf, take, takeFlat, takeLoan } from "../state/location.js";
@@ -50,7 +50,7 @@ function index(machine: mut<Machine>, source: Source, code: Verified, call: Call
 
 function live(memory: Memory, object: ObjectId): boolean {
     const allocation = memory.allocation(object);
-    return allocation !== null && !allocation.retired && is<Block>(allocation.kind);
+    return allocation !== null && !allocation.retired && carrierBlock.same(allocation.kind);
 }
 
 export function freeBlock(memory: mut<Memory>, account: mut<Account>, object: ObjectId): string | null {
@@ -141,34 +141,34 @@ export function storage(
     source: Source,
     account: mut<Account>,
     site: Instruction,
-    action: StorageKind,
+    action: StorageMethod,
 ): Escaped | null {
     const code: borrow<Verified> = site.code;
     const call = site.call;
-    if (is<Allocate>(action)) {
+    if (storageAllocate.same(action)) {
         const count = index(machine, source, code, call, 0);
         if (!account.takeSteps(count) || !account.takeObject(count)) {
             return null;
         }
-        const block = machine.memory.allocate(count, new Allocation(site.type, new Block(), false));
+        const block = machine.memory.allocate(count, new Allocation(site.type, carrierBlock, false));
         give(machine, resultOf(call), plainCell(block));
         machine.advance(source);
         return null;
     }
     const block = carrierInput(machine, code, call, 0);
     let reason: string | null = null;
-    if (is<Free>(action)) {
+    if (storageFree.same(action)) {
         reason = freeBlock(machine.memory, account, block);
     } else if (!live(machine.memory, block)) {
         reason = "The operation uses a retired block";
-    } else if (is<Capacity>(action)) {
+    } else if (storageCapacity.same(action)) {
         const bits = new NumericBits(0, 0, 0, machine.memory.count(block));
         give(machine, resultOf(call), plainCell(Scalar.number(domainUInt32, bits)));
     } else {
         const at = index(machine, source, code, call, 1);
         const slot = new CellPlace(block, at);
-        if (is<Slide>(action) || is<Transfer>(action)) {
-            const slide = is<Slide>(action);
+        if (storageSlide.same(action) || storageTransfer.same(action)) {
+            const slide = storageSlide.same(action);
             const from = slide ? block : carrierInput(machine, code, call, 2);
             if (!slide && block.same(from)) {
                 return violation(machine, source, "Transfer requires two distinct blocks");
@@ -181,7 +181,7 @@ export function storage(
                 return violation(machine, source, "The slot is outside the block");
             }
             const cell = machine.memory.read(block, at);
-            if (is<Put>(action)) {
+            if (storagePut.same(action)) {
                 if (cell.value !== null) {
                     return violation(machine, source, "Put would overwrite a live slot");
                 }
@@ -190,17 +190,17 @@ export function storage(
                     machine.memory.write(block, at, input);
                 }
             } else if (cell.value === null) {
-                if (is<Take>(action)) {
+                if (storageTake.same(action)) {
                     reason = "Cannot take an empty slot";
-                } else if (is<End>(action)) {
+                } else if (storageEnd.same(action)) {
                     reason = "Cannot end an empty slot";
                 } else {
                     reason = "Cannot lend an empty slot";
                 }
-            } else if (is<Take>(action)) {
+            } else if (storageTake.same(action)) {
                 machine.memory.write(block, at, emptyCell);
                 give(machine, resultOf(call), cell);
-            } else if (is<End>(action)) {
+            } else if (storageEnd.same(action)) {
                 end(machine, source, site, slot);
                 return null;
             } else {

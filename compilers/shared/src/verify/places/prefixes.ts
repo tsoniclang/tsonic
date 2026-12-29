@@ -39,20 +39,20 @@ import {
     TargetStep,
     type Taken,
 } from "../../core/storage/place.js";
-import { Run } from "../../core/storage/run.js";
+import { Run, type BodyPool, type VerifiedPool } from "../../core/storage/run.js";
 import { isTemporary, type Slot, type SlotId } from "../../core/storage/slot.js";
 import { is, type mut, type uint32 } from "../../platform/core.js";
 import {
-    Append,
-    AppendOwned,
+    listAppend,
+    listAppendOwned,
     ListAction,
     MachineTarget,
-    Part,
-    Push,
+    slicePart,
+    listPush,
     SliceAction,
 } from "../../core/operations/machine.js";
 
-function input(body: Body, items: Run<Taken>, at: uint32): SlotId | null {
+function input(body: Body, items: Run<Taken, BodyPool>, at: uint32): SlotId | null {
     if (at >= items.count) {
         return null;
     }
@@ -203,7 +203,7 @@ function touches(body: Body, source: PlaceId, changed: Subject): boolean {
     return false;
 }
 
-function changes(body: Body, facts: Facts, source: PlaceId, uses: Run<Use>): boolean {
+function changes(body: Body, facts: Facts, source: PlaceId, uses: Run<Use, VerifiedPool>): boolean {
     for (let i: uint32 = 0; i < uses.count; i += 1) {
         const use = facts.uses.at(facts.pool.at(uses, i));
         if (use.action.same(useRead) || use.action.same(useLend)) {
@@ -332,11 +332,11 @@ class Passage {
 // Construction dependencies point backwards. A choice has one supplying store
 // per delivering arm. An append points at the preceding state of its own list.
 function readPart(target: Target): boolean {
-    return is<MachineTarget>(target) && is<SliceAction>(target.operation) && is<Part>(target.operation.action);
+    return is<MachineTarget>(target) && is<SliceAction>(target.operation) && slicePart.same(target.operation.action);
 }
 
 function borrowedSpread(target: Target): boolean {
-    return is<MachineTarget>(target) && is<ListAction>(target.operation) && is<Append>(target.operation.action);
+    return is<MachineTarget>(target) && is<ListAction>(target.operation) && listAppend.same(target.operation.action);
 }
 
 class Links {
@@ -417,7 +417,11 @@ class Links {
         if (!is<MachineTarget>(target) || !is<ListAction>(target.operation)) {
             return;
         }
-        if (!is<Append | AppendOwned | Push>(target.operation.action)) {
+        if (!(
+            listAppend.same(target.operation.action) ||
+            listAppendOwned.same(target.operation.action) ||
+            listPush.same(target.operation.action)
+        )) {
             return;
         }
         const loan = this.source(input(body, call.inputs, 0));
@@ -465,7 +469,7 @@ class Links {
         ids.append(facts.sources.add(new Arm(choice, yes, id)));
     }
 
-    private expand(this: mut<Links>, body: Body, facts: mut<Facts>, id: OperationId): Run<PrefixSource> {
+    private expand(this: mut<Links>, body: Body, facts: mut<Facts>, id: OperationId): Run<PrefixSource, VerifiedPool> {
         const op = body.row(id).operation;
         let ids = new IdList<PrefixSource>();
         if (is<Choose>(op)) {
@@ -646,13 +650,13 @@ class Links {
         return this.unchanged(body, facts, place, id, write);
     }
 
-    link(this: mut<Links>, body: Body, facts: mut<Facts>, write: OperationId, value: Taken): Run<Prefix> {
+    link(this: mut<Links>, body: Body, facts: mut<Facts>, write: OperationId, value: Taken): Run<Prefix, VerifiedPool> {
         if (!is<Id<Slot>>(value) || !isTemporary(body.slot(value))) {
-            return new Run<Prefix>(0, 0);
+            return new Run<Prefix, VerifiedPool>(0, 0);
         }
         const source = this.source(value);
         if (source === null) {
-            return new Run<Prefix>(0, 0);
+            return new Run<Prefix, VerifiedPool>(0, 0);
         }
         this.todo.clear();
         this.todo.append(source);
@@ -691,7 +695,7 @@ class Links {
             ids.pop();
             facts.prefixes.pop();
         }
-        return new Run<Prefix>(0, 0);
+        return new Run<Prefix, VerifiedPool>(0, 0);
     }
 }
 
@@ -700,7 +704,7 @@ export function fillPrefixes(body: Body, facts: mut<Facts>): void {
     for (let i: uint32 = 0; i < body.rows.operations.count(); i += 1) {
         const id = new Id<OperationRow>(i);
         const op = body.row(id).operation;
-        const run = is<Write>(op) ? links.link(body, facts, id, op.value) : new Run<Prefix>(0, 0);
+        const run = is<Write>(op) ? links.link(body, facts, id, op.value) : new Run<Prefix, VerifiedPool>(0, 0);
         facts.prefix.append(run);
     }
 }

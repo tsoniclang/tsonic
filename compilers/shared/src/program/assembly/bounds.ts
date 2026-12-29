@@ -1,4 +1,4 @@
-import { Len, ListAction, MachineTarget } from "../../core/operations/machine.js";
+import { listLen, ListAction, MachineTarget } from "../../core/operations/machine.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { fits } from "../../base/order/range.js";
@@ -110,7 +110,7 @@ class ProjectionChecks implements InputSink {
             return false;
         }
         const target = op.target;
-        if (!is<MachineTarget>(target) || !is<ListAction>(target.operation) || !is<Len>(target.operation.action)) {
+        if (!is<MachineTarget>(target) || !is<ListAction>(target.operation) || !listLen.same(target.operation.action)) {
             return false;
         }
         const receiver = this.body.taken(this.body.at(op.inputs, 0));

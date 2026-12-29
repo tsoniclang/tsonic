@@ -1,4 +1,11 @@
-import { Len, ListAction, MachineTarget, ReplaceValue, SliceAction, Swap } from "../../core/operations/machine.js";
+import {
+    listLen,
+    ListAction,
+    MachineTarget,
+    ReplaceValue,
+    SliceAction,
+    listSwap,
+} from "../../core/operations/machine.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { BodyRows } from "../../core/bodies/body.js";
@@ -113,7 +120,10 @@ function permitted(program: Program, operation: Operation): boolean {
     if (!kind.same(kindArray) && !kind.same(kindSlice)) {
         return false;
     }
-    return is<SliceAction>(action) || (is<ListAction>(action) && is<Len | Swap>(action.action));
+    return (
+        is<SliceAction>(action) ||
+        (is<ListAction>(action) && (listLen.same(action.action) || listSwap.same(action.action)))
+    );
 }
 
 // The calls in a body use that body's static bindings. The storage path and feature guard also depend on its caller.

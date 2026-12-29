@@ -22,7 +22,7 @@ test("portable platform text is the complete input, including target formatting"
 });
 
 // The sources with the names of the language as a project. `edit` changes the text of a file.
-async function own(edit = (path, text) => text) {
+async function own(edit = (path, text) => text, probe = null) {
     const { files, spec } = await portable();
     assert.equal(
         files.some(({ bytes }) => /from "tsonic\//.test(bytes.toString())),
@@ -32,9 +32,13 @@ async function own(edit = (path, text) => text) {
         file.bytes = Buffer.from(edit(file.path, file.bytes.toString()));
     }
     const modules = files.map(({ path, bytes }) => ({ instance, module: path, logical: path, path, bytes }));
+    if (probe !== null) {
+        const path = "reader.ts";
+        modules.push({ instance, module: path, logical: path, path, bytes: Buffer.from(probe) });
+    }
     const project = {
         modules,
-        roots: spec.roots.map(path => [instance, path]),
+        roots: modules.map(row => [instance, row.module]),
         library: true,
         maps: [],
         limits,
@@ -78,5 +82,54 @@ test("one changed expression in its sources is refused at its place, and nothing
     assert.deepEqual(
         outcomeOf(host, result).refused.map(row => [row.code, row.module, row.start, row.end]),
         [["BODY02", [instance, "base/order/range.ts"], start, start + "width".length]],
+    );
+});
+
+// Tsonic distinguishes the phantom arguments of a Run. A structural TypeScript check alone cannot test this.
+test("only the owning pool reads call inputs and only the owning action carries data", async () => {
+    const prelude = `
+import type { Program } from "./program/rows/program.js";
+import type { Verified } from "./core/bodies/verified.js";
+import type { Call } from "./core/operations/call.js";
+import { Load, Init, Exchange, CompareExchange, ListAction, listPush, MachineTarget } from "./core/operations/machine.js";
+import { relaxed } from "./types/builtins/orders.js";
+import type { TypeId } from "./types/rows/type-rows.js";
+import type { InstanceId } from "./core/storage/key.js";
+
+export function correct(code: Verified, call: Call): void {
+    const input = code.body.taken(code.body.at(call.inputs, 0));
+}
+`;
+    const cases = [
+        ["program: Program, call: Call", "program.at(call.inputs, 0)"],
+        ["code: Verified, call: Call", "code.at(call.inputs, 0)"],
+        ["", "new Init(relaxed)"],
+        ["", "new Load(relaxed, relaxed)"],
+        ["", "new Load()"],
+        ["", "new Exchange(relaxed, relaxed)"],
+        ["", "new CompareExchange(relaxed)"],
+        ["clone: InstanceId", "new ListAction(listPush, clone)"],
+        ["type: TypeId", "new MachineTarget(new ListAction(listPush), type, type)"],
+    ];
+    const probe =
+        prelude +
+        cases
+            .map(
+                ([inputs, expression], i) =>
+                    `export function bad${i}(${inputs}): void { const result = ${expression}; }\n`,
+            )
+            .join("");
+    const { result } = await own(undefined, probe);
+    const errors = outcomeOf(host, result).refused;
+    assert.ok(errors, "the invalid reader was accepted");
+    const lines = errors.map(row => {
+        assert.deepEqual(row.module, [instance, "reader.ts"]);
+        return [probe.slice(0, row.start).split("\n").length, row.code];
+    });
+    const first = prelude.split("\n").length;
+    assert.deepEqual(
+        lines,
+        cases.map((_, i) => [first + i, i < 2 ? "CALL03" : "CALL02"]),
+        JSON.stringify(errors),
     );
 });

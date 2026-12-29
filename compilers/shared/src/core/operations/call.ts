@@ -1,21 +1,21 @@
 import {
-    End,
-    Transfer,
-    Put,
-    Slide,
+    storageEnd,
+    storageTransfer,
+    storagePut,
+    storageSlide,
     Storage,
-    Take,
-    Append,
-    AppendOwned,
-    Clear,
-    Insert,
+    storageTake,
+    listAppend,
+    listAppendOwned,
+    listClear,
+    listInsert,
     ListAction,
     MachineTarget,
-    Pop,
-    Push,
-    Remove,
+    listPop,
+    listPush,
+    listRemove,
     Resize,
-    Swap,
+    listSwap,
 } from "./machine.js";
 import {
     addElements,
@@ -33,7 +33,7 @@ import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { BodyId, ExternalId, ExternalKey, InstanceId, InstanceKey } from "../storage/key.js";
 import type { Taken } from "../storage/place.js";
-import type { Run } from "../storage/run.js";
+import type { Run, BodyPool } from "../storage/run.js";
 import type { SlotId } from "../storage/slot.js";
 
 // The function at this position of the interface of the first input.
@@ -143,9 +143,9 @@ export function externalOfTarget(target: Target): ExternalId | null {
 export class Call implements ImplicitlyCopyable {
     readonly result: SlotId | null;
     readonly target: Target;
-    readonly inputs: Run<Taken>;
+    readonly inputs: Run<Taken, BodyPool>;
 
-    constructor(result: SlotId | null, target: Target, inputs: Run<Taken>) {
+    constructor(result: SlotId | null, target: Target, inputs: Run<Taken, BodyPool>) {
         this.result = result;
         this.target = target;
         this.inputs = inputs;
@@ -174,19 +174,19 @@ export function elementUse(target: Target): ElementAccess | null {
     const op = target.operation;
     if (is<Storage>(op)) {
         const action = op.action;
-        if (is<Put>(action)) {
+        if (storagePut.same(action)) {
             return new ElementAccess(target.type, addElements, false, false);
         }
-        if (is<Transfer>(action)) {
+        if (storageTransfer.same(action)) {
             return new ElementAccess(target.type, addElements, false, true);
         }
-        if (is<Take>(action)) {
+        if (storageTake.same(action)) {
             return new ElementAccess(target.type, removeElement, false, false);
         }
-        if (is<End>(action)) {
+        if (storageEnd.same(action)) {
             return new ElementAccess(target.type, clearElements, false, false);
         }
-        if (is<Slide>(action)) {
+        if (storageSlide.same(action)) {
             return new ElementAccess(target.type, swapElements, false, false);
         }
         return null;
@@ -196,22 +196,22 @@ export function elementUse(target: Target): ElementAccess | null {
     }
     const action = op.action;
     const type = target.type;
-    if (is<Push | Insert>(action)) {
+    if (listPush.same(action) || listInsert.same(action)) {
         return new ElementAccess(type, addElements, false, false);
     }
-    if (is<Append | AppendOwned>(action)) {
+    if (listAppend.same(action) || listAppendOwned.same(action)) {
         return new ElementAccess(type, addElements, false, true);
     }
-    if (is<Pop>(action)) {
+    if (listPop.same(action)) {
         return new ElementAccess(type, popElement, false, false);
     }
-    if (is<Remove>(action)) {
+    if (listRemove.same(action)) {
         return new ElementAccess(type, removeElement, false, false);
     }
-    if (is<Swap>(action)) {
+    if (listSwap.same(action)) {
         return new ElementAccess(type, swapElements, false, false);
     }
-    if (is<Clear>(action)) {
+    if (listClear.same(action)) {
         return new ElementAccess(type, clearElements, true, false);
     }
     if (is<Resize>(action)) {

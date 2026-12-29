@@ -23,7 +23,7 @@ import { Write } from "../../../src/core/operations/transfer.js";
 import { type Field, RecordLayout } from "../../../src/core/storage/layout.js";
 import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
 import { FieldStep, Place, type Step } from "../../../src/core/storage/place.js";
-import { Run } from "../../../src/core/storage/run.js";
+import { Run, type BodyPool, type ProgramPool, type VerifiedPool } from "../../../src/core/storage/run.js";
 import type { Slot } from "../../../src/core/storage/slot.js";
 import { move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { createList } from "../../../src/platform/list.js";
@@ -40,7 +40,7 @@ function layout(change: string): Program {
     let rows = new ProgramRows();
     if (change !== "unknown") {
         const count: uint32 = change === "empty" ? 0 : change === "short" ? 3 : 2;
-        rows.addRecord(new RecordLayout(new Id<TypeRow>(0), new Run<Field>(0, count)));
+        rows.addRecord(new RecordLayout(new Id<TypeRow>(0), new Run<Field, ProgramPool>(0, count)));
     }
     return new Program(
         new Types(),
@@ -92,9 +92,9 @@ function record(f: mut<Facts>, id: OperationId, change: string, store: boolean):
         new OperationFacts(
             new Outcome(reached, false, reached),
             f.pool.run(starts),
-            new Run<LivePlace>(0, 0),
-            new Run<Waiting>(0, 0),
-            new Run<Use>(0, 0),
+            new Run<LivePlace, VerifiedPool>(0, 0),
+            new Run<Waiting, VerifiedPool>(0, 0),
+            new Run<Use, VerifiedPool>(0, 0),
         ),
     );
 }
@@ -128,7 +128,7 @@ function example(change: string): Verified {
         order.append(finish);
     }
     const block = rows.block(order);
-    const empty = new Run<Slot>(0, 0);
+    const empty = new Run<Slot, BodyPool>(0, 0);
     return new Verified(new Body(move(rows), empty, empty, null, block), move(f));
 }
 

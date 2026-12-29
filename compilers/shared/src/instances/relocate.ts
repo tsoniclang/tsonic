@@ -1,5 +1,18 @@
 import { MemoryOrder, type OrderArgument } from "../types/builtins/orders.js";
-import { Atomic, ListAction, MachineTarget, Resize } from "../core/operations/machine.js";
+import {
+    Atomic,
+    ListAction,
+    MachineTarget,
+    Resize,
+    ReplaceValue,
+    Init,
+    Load,
+    Store,
+    Exchange,
+    FetchAdd,
+    CompareExchange,
+    successOrder,
+} from "../core/operations/machine.js";
 import { Id } from "../base/identity/id.js";
 import { PairIndex } from "../base/identity/pair-index.js";
 import { EvaluationTarget, RequirementTarget, type Target, ValueTarget } from "../core/operations/call.js";
@@ -271,19 +284,41 @@ export class Relocation {
         }
         if (is<MachineTarget>(target)) {
             const op = target.operation;
-            const view = target.view;
-            const closed = view === null ? null : this.type(view);
-            if (is<Atomic>(op)) {
-                const order = op.order === null ? null : this.projectOrder(types, op.order);
-                const failure = op.failure === null ? null : this.projectOrder(types, op.failure);
-                return new MachineTarget(new Atomic(op.action, order, failure), this.type(target.type), closed);
-            }
             const type = this.type(target.type);
-            if (is<ListAction>(op) && is<Resize>(op.action)) {
-                const clone = op.clone === null ? this.copy(types.argument(type, 0)) : this.instance(op.clone);
-                return new MachineTarget(new ListAction(op.action, clone), type, closed);
+            if (is<ReplaceValue>(op)) {
+                const view = op.view;
+                return new MachineTarget(new ReplaceValue(view === null ? null : this.type(view)), type);
             }
-            return new MachineTarget(op, type, closed);
+            if (is<Atomic>(op)) {
+                const action = op.action;
+                if (is<Init>(action)) {
+                    return new MachineTarget(op, type);
+                }
+                const order = this.projectOrder(types, successOrder(action));
+                if (is<CompareExchange>(action)) {
+                    const failure = this.projectOrder(types, action.failure);
+                    return new MachineTarget(new Atomic(new CompareExchange(order, failure)), type);
+                }
+                if (is<Load>(action)) {
+                    return new MachineTarget(new Atomic(new Load(order)), type);
+                }
+                if (is<Store>(action)) {
+                    return new MachineTarget(new Atomic(new Store(order)), type);
+                }
+                if (is<Exchange>(action)) {
+                    return new MachineTarget(new Atomic(new Exchange(order)), type);
+                }
+                return new MachineTarget(new Atomic(new FetchAdd(order)), type);
+            }
+            if (is<ListAction>(op)) {
+                const action = op.action;
+                if (is<Resize>(action)) {
+                    const clone =
+                        action.clone === null ? this.copy(types.argument(type, 0)) : this.instance(action.clone);
+                    return new MachineTarget(new ListAction(new Resize(clone)), type);
+                }
+            }
+            return new MachineTarget(op, type);
         }
         if (is<ValueTarget>(target)) {
             const known = target.known;

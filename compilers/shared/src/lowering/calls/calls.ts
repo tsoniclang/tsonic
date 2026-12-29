@@ -4,7 +4,7 @@ import { Origin, roleAcknowledged, roleWritten } from "../../core/storage/origin
 import { CallableConstant } from "../../core/storage/constant.js";
 import type { BodyId, ExternalId } from "../../core/storage/key.js";
 import type { Taken } from "../../core/storage/place.js";
-import { Run } from "../../core/storage/run.js";
+import { Run, type BodyPool } from "../../core/storage/run.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import { is, type mut, type uint32 } from "../../platform/core.js";
 import { type List, popRow, rowAt, rowCount } from "../../platform/list.js";
@@ -20,7 +20,11 @@ import { ownedPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { Frame } from "../frame/frame.js";
 import { resultOfExpression } from "../values/values.js";
 
-export function argumentsOf(frame: mut<Frame>, count: uint32, values: mut<List<Taken | null>>): Run<Taken> | null {
+export function argumentsOf(
+    frame: mut<Frame>,
+    count: uint32,
+    values: mut<List<Taken | null>>,
+): Run<Taken, BodyPool> | null {
     const first = rowCount(values) - count;
     let inputs = new IdList<Taken>();
     for (let i: uint32 = 0; i < count; i += 1) {
@@ -43,7 +47,7 @@ export function required(frame: mut<Frame>, row: TypedExpression, target: Evalua
     const result = resultOfExpression(frame, row.type, ownedPassing);
     // A pending read must still wait for its answer when there is no result to pass on.
     const read = result ?? frame.temporary(row.type);
-    frame.emit(new Origin(row.node, roleWritten), new Call(read, target, new Run<Taken>(0, 0)));
+    frame.emit(new Origin(row.node, roleWritten), new Call(read, target, new Run<Taken, BodyPool>(0, 0)));
     return result;
 }
 
@@ -59,7 +63,12 @@ export function invoke(
     return run === null ? null : directed(frame, row, call, run);
 }
 
-export function directed(frame: mut<Frame>, row: TypedExpression, call: DirectCall, run: Run<Taken>): SlotId | null {
+export function directed(
+    frame: mut<Frame>,
+    row: TypedExpression,
+    call: DirectCall,
+    run: Run<Taken, BodyPool>,
+): SlotId | null {
     const selected = call.target;
     const quotes = call.quotes;
     const mode = frame.targets.resultAccess(selected);

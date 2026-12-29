@@ -7,7 +7,7 @@ import { OpenCompute, Test } from "../core/operations/compute.js";
 import { type Constant, TypeKeyConstant, StaticConstant } from "../core/storage/constant.js";
 import { ClosureKey, type ExternalId, type InstanceId } from "../core/storage/key.js";
 import type { OperationRow } from "../core/operations/operation.js";
-import type { Run } from "../core/storage/run.js";
+import type { Run, DirectRows } from "../core/storage/run.js";
 import type { Verified } from "../core/bodies/verified.js";
 import type { Ways } from "../core/bodies/ways.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -65,10 +65,10 @@ export class Conversion implements ImplicitlyCopyable {
 // The closures and the constants of a group in the graph of the templates.
 export class Range implements ImplicitlyCopyable {
     readonly closures: uint32;
-    readonly constants: Run<Constant>;
-    readonly conversions: Run<Conversion>;
+    readonly constants: Run<Constant, DirectRows>;
+    readonly conversions: Run<Conversion, DirectRows>;
 
-    constructor(closures: uint32, constants: Run<Constant>, conversions: Run<Conversion>) {
+    constructor(closures: uint32, constants: Run<Constant, DirectRows>, conversions: Run<Conversion, DirectRows>) {
         this.closures = closures;
         this.constants = constants;
         this.conversions = conversions;

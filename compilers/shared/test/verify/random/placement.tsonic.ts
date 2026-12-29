@@ -1,6 +1,13 @@
 import { wholeSlot } from "../../../src/core/bodies/fillers.js";
 import { ArrayBuild, Begin, Join, Widen } from "../../../src/core/operations/build.js";
-import { Append, ListAction, MachineTarget, Part, Push, SliceAction } from "../../../src/core/operations/machine.js";
+import {
+    listAppend,
+    ListAction,
+    MachineTarget,
+    slicePart,
+    listPush,
+    SliceAction,
+} from "../../../src/core/operations/machine.js";
 import { Call } from "../../../src/core/operations/call.js";
 import { Choose, Leave, ReturnExit, Scope } from "../../../src/core/operations/control.js";
 import { Borrow, Copy, Move, Write } from "../../../src/core/operations/transfer.js";
@@ -84,13 +91,13 @@ function part(code: Verified, id: Id<OperationRow>): string {
         return "other";
     }
     const action = target.operation;
-    if (is<SliceAction>(action) && is<Part>(action.action)) {
+    if (is<SliceAction>(action) && slicePart.same(action.action)) {
         return "part";
     }
     if (!is<ListAction>(action)) {
         return "other";
     }
-    return is<Push>(action.action) ? "push" : is<Append>(action.action) ? "append" : "other";
+    return listPush.same(action.action) ? "push" : listAppend.same(action.action) ? "append" : "other";
 }
 
 export function constructionTrace(program: Program): string {
@@ -193,7 +200,7 @@ import { IdList } from "../../../src/base/identity/list.js";
 import { Body, BodyRows, Result } from "../../../src/core/bodies/body.js";
 import { rootScope, ScopeMark } from "../../../src/core/storage/marks.js";
 import { Place, type PlaceId, type Step } from "../../../src/core/storage/place.js";
-import { Run } from "../../../src/core/storage/run.js";
+import { Run, type BodyPool, type VerifiedPool } from "../../../src/core/storage/run.js";
 import { mutablePassing, ownedPassing } from "../../../src/types/rows/type-rows.js";
 import { askRight, Course } from "../../../src/verify/effects/course.js";
 import { Effects } from "../../../src/verify/effects/effects.js";
@@ -224,7 +231,7 @@ function copiedInputs(size: uint32): Body {
     for (let i: uint32 = 0; i < 2; i += 1) {
         const slot = rows.slots.add(new Slot(new InputSlot(i), typeAt(0), ownedPassing, null, rootScope()));
         slots.append(slot);
-        rows.places.add(new Place(slot, new Run<Step>(0, 0), typeAt(0)));
+        rows.places.add(new Place(slot, new Run<Step, BodyPool>(0, 0), typeAt(0)));
     }
     for (let i: uint32 = 0; i < size; i += 1) {
         const result = rows.slots.add(new Slot(temporarySlot, typeAt(0), ownedPassing, null, rootScope()));
@@ -232,7 +239,7 @@ function copiedInputs(size: uint32): Body {
     }
     const block = rows.block(ids);
     const inputs = rows.pool.run(slots);
-    return new Body(move(rows), inputs, new Run<Slot>(0, 0), null, block);
+    return new Body(move(rows), inputs, new Run<Slot, BodyPool>(0, 0), null, block);
 }
 
 // At the last point each even copy came from input zero, each odd copy
@@ -390,18 +397,23 @@ import { Origin, roleImplicitCopy } from "../../../src/core/storage/origin.js";
 // backing. Its own place is disjoint from the supplying read.
 function suffix(facts: mut<Facts>, owner: PlaceId, backing: PlaceId): ActionId {
     const scope = rootScope();
-    const flags = new Run<FlagChange>(0, 0);
+    const flags = new Run<FlagChange, VerifiedPool>(0, 0);
     const flag = facts.flags.add(new Flag(scope, true, flags));
     const none = new Impossible(facts.proofs.add(new ResolvedEffect()));
     const finish = facts.releases.add(new Release(owner, typeAt(0), always, false));
     const end = facts.actions.add(new Action(scope, new RunEnd(finish), null, none, flags));
     const choice = facts.actions.add(new Action(scope, new Select(flag, null, null), end, none, flags));
-    const details = new SupportDetails(null, new Run<Step>(0, 0), false);
+    const details = new SupportDetails(null, new Run<Step, VerifiedPool>(0, 0), false);
     const support = facts.supports.add(new Support(owner, backing, mutablePassing, details, null));
-    const access = new UseDetails(new None(), ownedPassing, facts.pool.single(support), new Run<Start>(0, 0));
+    const access = new UseDetails(
+        new None(),
+        ownedPassing,
+        facts.pool.single(support),
+        new Run<Start, VerifiedPool>(0, 0),
+    );
     const use = facts.uses.add(new Use(end, 0, useEnd, owner, access));
     facts.actionUses.append(facts.pool.single(use));
-    facts.actionUses.append(new Run<Use>(0, 0));
+    facts.actionUses.append(new Run<Use, VerifiedPool>(0, 0));
     return choice;
 }
 
@@ -414,8 +426,8 @@ export function prefixAfterSelect(same: boolean): boolean {
     const other = rows.slots.add(new Slot(new InputSlot(1), typeAt(0), ownedPassing, null, scope));
     const copy = rows.slots.add(new Slot(temporarySlot, typeAt(0), ownedPassing, null, scope));
     const result = rows.slots.add(new Slot(temporarySlot, typeAt(0), ownedPassing, null, scope));
-    const place = rows.places.add(new Place(value, new Run<Step>(0, 0), typeAt(0)));
-    const sibling = rows.places.add(new Place(other, new Run<Step>(0, 0), typeAt(0)));
+    const place = rows.places.add(new Place(value, new Run<Step, BodyPool>(0, 0), typeAt(0)));
+    const sibling = rows.places.add(new Place(other, new Run<Step, BodyPool>(0, 0), typeAt(0)));
     const changed = same ? place : sibling;
     const read = rows.operations.add(new OperationRow(new Origin(at(0).node, roleImplicitCopy), new Copy(copy, place)));
     const item = rows.taken.add(copy);
@@ -427,7 +439,7 @@ export function prefixAfterSelect(same: boolean): boolean {
     ids.append(join);
     ids.append(write);
     const block = rows.block(ids);
-    const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, block);
+    const body = new Body(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, block);
     let facts = new Facts(neverFails);
     const choice = suffix(facts, sibling, changed);
     const first = facts.starts.add(new Start(new Edge(read, wayCompleted), null, null));
@@ -438,11 +450,11 @@ export function prefixAfterSelect(same: boolean): boolean {
     facts.replaced.append(null);
     facts.replaced.append(facts.replacements.add(new Occupied(occupied)));
     const reached = new Outcome(true, false, true);
-    const live = new Run<LivePlace>(0, 0);
-    const waits = new Run<Waiting>(0, 0);
-    const empty = new Run<Use>(0, 0);
+    const live = new Run<LivePlace, VerifiedPool>(0, 0);
+    const waits = new Run<Waiting, VerifiedPool>(0, 0);
+    const empty = new Run<Use, VerifiedPool>(0, 0);
     facts.operations.append(new OperationFacts(reached, facts.pool.single(first), live, waits, empty));
-    facts.operations.append(new OperationFacts(reached, new Run<Start>(0, 0), live, waits, empty));
+    facts.operations.append(new OperationFacts(reached, new Run<Start, VerifiedPool>(0, 0), live, waits, empty));
     facts.operations.append(new OperationFacts(reached, facts.pool.single(last), live, waits, empty));
     fillPrefixes(body, facts);
     return facts.prefixes.at(facts.pool.at(facts.prefix.at(write), 1)).canGive;
@@ -510,7 +522,7 @@ export function chargeEnd(budget: uint32, loss: boolean, part: boolean, changes:
     const end = rows.operations.add(new OperationRow(at(3), new Scope(scope, inner)));
     ids.append(end);
     const block = rows.block(ids);
-    const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, block);
+    const body = new Body(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, block);
     let types = new Types();
     addType(types, "nothing", false, "");
     addField(types, 1, "owned");
@@ -571,7 +583,13 @@ export function receiverOnFailure(fails: boolean): boolean {
     ids.append(leave);
     const block = rows.block(ids);
     const inputs = rows.pool.single(input);
-    const body = new Body(move(rows), inputs, new Run<Slot>(0, 0), new Result(typeAt(1), ownedPassing), block);
+    const body = new Body(
+        move(rows),
+        inputs,
+        new Run<Slot, BodyPool>(0, 0),
+        new Result(typeAt(1), ownedPassing),
+        block,
+    );
     let types = new Types();
     addType(types, "release", false, fails ? "unreliable" : "");
     addType(types, "release", false, "");

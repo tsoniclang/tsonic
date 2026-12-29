@@ -115,7 +115,7 @@ import {
     type Step,
     type Taken,
 } from "../../../src/core/storage/place.js";
-import { Run } from "../../../src/core/storage/run.js";
+import { Run, type BodyPool, type ProgramPool, type VerifiedPool } from "../../../src/core/storage/run.js";
 import { Slot, localSlot, temporarySlot } from "../../../src/core/storage/slot.js";
 import { is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
@@ -193,9 +193,9 @@ export function constantGraph(change: string): boolean {
     const first = new Id<Constant>(0);
     const second = new Id<Constant>(1);
     if (change === "component run") {
-        rows.constants.add(new AggregateConstant(type, new Run<Constant>(0xffff_ffff, 2)));
+        rows.constants.add(new AggregateConstant(type, new Run<Constant, ProgramPool>(0xffff_ffff, 2)));
     } else if (change === "change run") {
-        rows.constants.add(new FilledConstant(type, new Run<ChangedElement>(0xffff_ffff, 2)));
+        rows.constants.add(new FilledConstant(type, new Run<ChangedElement, ProgramPool>(0xffff_ffff, 2)));
     } else if (change === "self" || change === "cycle" || change === "forward") {
         const edge = rows.pool.single(change === "self" ? first : second);
         rows.constants.add(new AggregateConstant(type, edge));
@@ -247,7 +247,7 @@ export function method(change: string): boolean {
             ),
         );
     }
-    const run = change === "input run" ? new Run<Input>(0xffff_ffff, 2) : rows.pool.run(actual);
+    const run = change === "input run" ? new Run<Input, ProgramPool>(0xffff_ffff, 2) : rows.pool.run(actual);
     const implementation = new CallSignature(
         run,
         change !== "receiver",
@@ -292,7 +292,7 @@ function addJoin(rows: mut<BodyRows>, change: string): void {
         other = new Id<Constant>(1);
     }
     parts.append(change === "unknown taken" ? new Id<Taken>(2) : rows.taken.add(other));
-    const run = change === "bad run" ? new Run<Taken>(0xffff_ffff, 2) : rows.pool.run(parts);
+    const run = change === "bad run" ? new Run<Taken, BodyPool>(0xffff_ffff, 2) : rows.pool.run(parts);
     add(rows, new Join(new Id<Slot>(change === "missing result" ? 4 : 2), run));
 }
 
@@ -338,7 +338,7 @@ function boundary(facts: mut<Facts>, site: Site, answer: Answer, change: string)
         facts.answers.append(answer);
     }
     if (change !== "missing spans") {
-        facts.spans.append(new Run<ScopeExit>(0, 0));
+        facts.spans.append(new Run<ScopeExit, VerifiedPool>(0, 0));
     }
     if (change !== "missing replaced") {
         facts.replaced.append(null);
@@ -352,7 +352,7 @@ export function emptyBody(change: string): boolean {
     let rows = new BodyRows();
     rows.scopes.add(new ScopeMark());
     const root = new Block(0, 0);
-    const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, root);
+    const body = new Body(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, root);
     let facts = new Facts(neverFails);
     const block = facts.blocks.add(root);
     const enter = facts.routes.add(new Route(new Normal(), null, new First(block)));
@@ -400,7 +400,7 @@ export function emptyBody(change: string): boolean {
     }
     const list = facts.pool.run(ids);
     if (change === "other scope") {
-        facts.boundaries.append(new Run<Start>(0, 0));
+        facts.boundaries.append(new Run<Start, VerifiedPool>(0, 0));
     }
     facts.boundaries.append(list);
     const checked = new Verified(move(body), move(facts));
@@ -420,14 +420,14 @@ export function replacePlan(change: string): boolean {
     const path = rows.pool.single(a);
     const target = rows.pool.single(b);
     const part = change === "different field" || change === "same field" || change === "wrong type";
-    const place = rows.places.add(new Place(old, part ? path : new Run<Step>(0, 0), type));
+    const place = rows.places.add(new Place(old, part ? path : new Run<Step, BodyPool>(0, 0), type));
     const ended = part ? rows.places.add(new Place(old, target, type)) : place;
     const write = add(rows, new Write(place, value, null));
     const root = one(rows, write);
-    const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, root);
+    const body = new Body(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, root);
     let facts = new Facts(releaseFailureOnly);
     const no = new Impossible(facts.proofs.add(new NoSuchOutcome()));
-    const changes = new Run<FlagChange>(0, 0);
+    const changes = new Run<FlagChange, VerifiedPool>(0, 0);
     const work = new Install(
         change === "wrong write" ? new Id<OperationRow>(1) : write,
         change === "wrong slot" ? old : value,
@@ -502,7 +502,7 @@ export function occurrences(kind: string): boolean {
         const branch = add(rows, new Choose(new Id<Constant>(0), left, right));
         root = one(rows, branch);
     }
-    const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, root);
+    const body = new Body(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, root);
     if (!validTree(body.rows, body.root)) {
         return false;
     }
@@ -543,7 +543,7 @@ function twistFrame(facts: mut<Facts>, change: string): void {
     const close = change === "lost close" ? facts.deliveries.at(first).start : frame.close;
     let deliveries = frame.deliveries;
     if (change === "no deliveries") {
-        deliveries = new Run<FrameDelivery>(0, 0);
+        deliveries = new Run<FrameDelivery, VerifiedPool>(0, 0);
     }
     if (change === "duplicate delivery") {
         let twice = new IdList<FrameDelivery>();
@@ -558,7 +558,8 @@ function twistFrame(facts: mut<Facts>, change: string): void {
 function twistUse(facts: mut<Facts>, change: string): void {
     const at = new Id<OperationRow>(11);
     const row = facts.operations.at(at);
-    const uses = change === "wrong use" ? facts.operations.at(new Id<OperationRow>(10)).uses : new Run<Use>(0, 0);
+    const uses =
+        change === "wrong use" ? facts.operations.at(new Id<OperationRow>(10)).uses : new Run<Use, VerifiedPool>(0, 0);
     const revised = new OperationFacts(row.outcome, row.starts, row.live, row.continuations, uses);
     facts.operations.exchange(at, revised);
 }
@@ -567,7 +568,7 @@ function twistLive(facts: mut<Facts>, change: string): void {
     const owner = facts.live.pop();
     const at = new Id<Place>(0);
     const backing = new Id<Place>(3);
-    const path = new SupportDetails(null, new Run<Step>(0, 0), false);
+    const path = new SupportDetails(null, new Run<Step, VerifiedPool>(0, 0), false);
     const support = facts.supports.add(new Support(at, backing, readPassing, path, null));
     const supports = change === "lost backing" ? facts.pool.single(support) : owner.supports;
     const indices = change === "lost index" ? facts.pool.single(new Id<Slot>(3)) : owner.indices;
@@ -653,7 +654,7 @@ export function ticketMutation(change: string): boolean {
     }
     twistIntervals(facts, change);
     if (change === "missing action use") {
-        facts.actionUses.exchange(new Id<Action>(1), new Run<Use>(0, 0));
+        facts.actionUses.exchange(new Id<Action>(1), new Run<Use, VerifiedPool>(0, 0));
     }
     if (change === "lost backing" || change === "lost index") {
         twistLive(facts, change);
@@ -745,7 +746,7 @@ export function nestedTransfer(change: string): boolean {
     const phase = one(rows, loop);
     const outer = add(rows, new Protect(within ? empty : phase, null, new Finally(error, within ? phase : empty)));
     const root = one(rows, outer);
-    const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, root);
+    const body = new Body(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, root);
     let f = new Facts(neverFails);
     f.blocks = blockOccurrences(body);
     const closing = within || leaves ? f.closings.add(new Closing(source, null)) : null;
@@ -795,11 +796,26 @@ export function indexedUses(change: string): boolean {
     const place = rows.places.add(new Place(old, path, type));
     const write = add(rows, new Write(place, value, null));
     const root = one(rows, write);
-    const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, root);
+    const body = new Body(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, root);
     let f = new Facts(neverFails);
-    const read = new UseDetails(new None(), readPassing, new Run<Support>(0, 0), new Run<Start>(0, 0));
-    const take = new UseDetails(place, ownedPassing, new Run<Support>(0, 0), new Run<Start>(0, 0));
-    const put = new UseDetails(new None(), ownedPassing, new Run<Support>(0, 0), new Run<Start>(0, 0));
+    const read = new UseDetails(
+        new None(),
+        readPassing,
+        new Run<Support, VerifiedPool>(0, 0),
+        new Run<Start, VerifiedPool>(0, 0),
+    );
+    const take = new UseDetails(
+        place,
+        ownedPassing,
+        new Run<Support, VerifiedPool>(0, 0),
+        new Run<Start, VerifiedPool>(0, 0),
+    );
+    const put = new UseDetails(
+        new None(),
+        ownedPassing,
+        new Run<Support, VerifiedPool>(0, 0),
+        new Run<Start, VerifiedPool>(0, 0),
+    );
     let uses = new IdList<Use>();
     if (change !== "missing read") {
         uses.append(f.uses.add(new Use(write, 0, useRead, change === "root" ? old : index, read)));
@@ -812,15 +828,17 @@ export function indexedUses(change: string): boolean {
     f.operations.append(
         new OperationFacts(
             new Outcome(true, false, true),
-            new Run<Start>(0, 0),
-            new Run<LivePlace>(0, 0),
-            new Run<Waiting>(0, 0),
+            new Run<Start, VerifiedPool>(0, 0),
+            new Run<LivePlace, VerifiedPool>(0, 0),
+            new Run<Waiting, VerifiedPool>(0, 0),
             run,
         ),
     );
     const release = f.releases.add(new Release(place, type, always, false));
     const no = new Impossible(f.proofs.add(new NoSuchOutcome()));
-    const end = f.actions.add(new Action(scope, new RunEnd(release), null, no, new Run<FlagChange>(0, 0)));
+    const end = f.actions.add(
+        new Action(scope, new RunEnd(release), null, no, new Run<FlagChange, VerifiedPool>(0, 0)),
+    );
     let ends = new IdList<Use>();
     if (change !== "missing end read") {
         ends.append(f.uses.add(new Use(end, 0, useRead, index, read)));

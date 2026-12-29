@@ -2,45 +2,45 @@ import type { InstanceId } from "../../core/storage/key.js";
 import {
     Storage,
     Interior,
-    Allocate,
-    Capacity,
-    Put,
-    Read,
-    Edit,
-    Take,
-    End,
-    Transfer,
-    Slide,
-    Free,
-    Enclose,
-    Open,
-    Exclusive,
-    Access,
-    Inspect,
-    CharCode,
-    Clear,
-    Code8,
-    Code16,
-    FromCode,
-    Insert,
-    Len,
+    storageAllocate,
+    storageCapacity,
+    storagePut,
+    storageRead,
+    storageEdit,
+    storageTake,
+    storageEnd,
+    storageTransfer,
+    storageSlide,
+    storageFree,
+    interiorEnclose,
+    interiorOpen,
+    interiorExclusive,
+    interiorAccess,
+    interiorInspect,
+    scalarCharCode,
+    listClear,
+    scalarCode8,
+    scalarCode16,
+    scalarFromCode,
+    listInsert,
+    listLen,
     ListAction,
     type ListActionKind,
     MachineTarget,
     ErrorAction,
-    Message,
+    errorMessage,
     wordTarget,
-    Part,
-    PartToChange,
-    Pop,
-    Push,
-    Remove,
+    slicePart,
+    slicePartToChange,
+    listPop,
+    listPush,
+    listRemove,
     ReplaceValue,
-    Reserve,
+    listReserve,
     Resize,
     ScalarUnit,
     SliceAction,
-    Swap,
+    listSwap,
 } from "../../core/operations/machine.js";
 import { Id } from "../../base/identity/id.js";
 import { Call } from "../../core/operations/call.js";
@@ -109,82 +109,82 @@ function admit(frame: mut<Frame>, row: TypedExpression, call: ResourceCall, valu
     frame.emit(site, new Bound(index, limit, inclusive, true, false));
 }
 
-function listAction(op: BuiltIn): ListActionKind {
+function listAction(op: BuiltIn, clone: InstanceId | null): ListActionKind {
     if (op.same(builtCount)) {
-        return new Len();
+        return listLen;
     }
     if (op.same(builtExchange)) {
-        return new Swap();
+        return listSwap;
     }
     if (op.same(builtAdd)) {
-        return new Push();
+        return listPush;
     }
     if (op.same(builtInsert)) {
-        return new Insert();
+        return listInsert;
     }
     if (op.same(builtPop)) {
-        return new Pop();
+        return listPop;
     }
     if (op.same(builtRemove)) {
-        return new Remove();
+        return listRemove;
     }
     if (op.same(builtClear)) {
-        return new Clear();
+        return listClear;
     }
     if (op.same(builtResize)) {
-        return new Resize();
+        return new Resize(clone);
     }
     if (op.same(builtReserve)) {
-        return new Reserve();
+        return listReserve;
     }
     throw new Error("Unknown operation of a list");
 }
 
 function carrierTarget(op: BuiltIn, type: TypeId): MachineTarget | null {
     if (op.same(builtBlockAllocate)) {
-        return new MachineTarget(new Storage(new Allocate()), type, null);
+        return new MachineTarget(new Storage(storageAllocate), type);
     }
     if (op.same(builtBlockCapacity)) {
-        return new MachineTarget(new Storage(new Capacity()), type, null);
+        return new MachineTarget(new Storage(storageCapacity), type);
     }
     if (op.same(builtBlockPut)) {
-        return new MachineTarget(new Storage(new Put()), type, null);
+        return new MachineTarget(new Storage(storagePut), type);
     }
     if (op.same(builtBlockRead)) {
-        return new MachineTarget(new Storage(new Read()), type, null);
+        return new MachineTarget(new Storage(storageRead), type);
     }
     if (op.same(builtBlockEdit)) {
-        return new MachineTarget(new Storage(new Edit()), type, null);
+        return new MachineTarget(new Storage(storageEdit), type);
     }
     if (op.same(builtBlockTake)) {
-        return new MachineTarget(new Storage(new Take()), type, null);
+        return new MachineTarget(new Storage(storageTake), type);
     }
     if (op.same(builtBlockEnd)) {
-        return new MachineTarget(new Storage(new End()), type, null);
+        return new MachineTarget(new Storage(storageEnd), type);
     }
     if (op.same(builtBlockTransfer)) {
-        return new MachineTarget(new Storage(new Transfer()), type, null);
+        return new MachineTarget(new Storage(storageTransfer), type);
     }
     if (op.same(builtBlockSlide)) {
-        return new MachineTarget(new Storage(new Slide()), type, null);
+        return new MachineTarget(new Storage(storageSlide), type);
     }
     if (op.same(builtBlockFree)) {
-        return new MachineTarget(new Storage(new Free()), type, null);
+        return new MachineTarget(new Storage(storageFree), type);
     }
     if (op.same(builtCellEnclose)) {
-        return new MachineTarget(new Interior(new Enclose()), type, null);
+        return new MachineTarget(new Interior(interiorEnclose), type);
     }
     if (op.same(builtCellOpen)) {
-        return new MachineTarget(new Interior(new Open()), type, null);
+        return new MachineTarget(new Interior(interiorOpen), type);
     }
     if (op.same(builtCellExclusive)) {
-        return new MachineTarget(new Interior(new Exclusive()), type, null);
+        return new MachineTarget(new Interior(interiorExclusive), type);
     }
     if (op.same(builtCellAccess)) {
-        return new MachineTarget(new Interior(new Access()), type, null);
+        return new MachineTarget(new Interior(interiorAccess), type);
     }
     if (op.same(builtCellInspect)) {
-        return new MachineTarget(new Interior(new Inspect()), type, null);
+        return new MachineTarget(new Interior(interiorInspect), type);
     }
     return null;
 }
@@ -196,33 +196,33 @@ export function resourceTarget(call: ResourceCall, clone: InstanceId | null): Ma
         return direct;
     }
     if (op.same(builtCharacter)) {
-        return new MachineTarget(new ScalarUnit(new FromCode()), call.type, null);
+        return new MachineTarget(new ScalarUnit(scalarFromCode), call.type);
     }
     if (op.same(builtCharCode)) {
-        return new MachineTarget(new ScalarUnit(new CharCode()), call.type, null);
+        return new MachineTarget(new ScalarUnit(scalarCharCode), call.type);
     }
     if (op.same(builtCode8)) {
-        return new MachineTarget(new ScalarUnit(new Code8()), call.type, null);
+        return new MachineTarget(new ScalarUnit(scalarCode8), call.type);
     }
     if (op.same(builtCode16)) {
-        return new MachineTarget(new ScalarUnit(new Code16()), call.type, null);
+        return new MachineTarget(new ScalarUnit(scalarCode16), call.type);
     }
     const last = call.input;
     const view = last === null ? null : last.view;
     if (op.replaces()) {
-        return new MachineTarget(new ReplaceValue(), call.type, view);
+        return new MachineTarget(new ReplaceValue(view), call.type);
     }
     if (op.same(builtErrorText)) {
-        return new MachineTarget(new ErrorAction(new Message()), call.type, null);
+        return new MachineTarget(new ErrorAction(errorMessage), call.type);
     }
     if (op.same(builtPart)) {
-        return new MachineTarget(new SliceAction(new Part()), call.type, null);
+        return new MachineTarget(new SliceAction(slicePart), call.type);
     }
     if (op.same(builtPartToChange)) {
-        return new MachineTarget(new SliceAction(new PartToChange()), call.type, null);
+        return new MachineTarget(new SliceAction(slicePartToChange), call.type);
     }
     if (op.family.same(familyList)) {
-        return new MachineTarget(new ListAction(listAction(op), clone), call.type, null);
+        return new MachineTarget(new ListAction(listAction(op, clone)), call.type);
     }
     return wordTarget(op, call.type, call.orders);
 }

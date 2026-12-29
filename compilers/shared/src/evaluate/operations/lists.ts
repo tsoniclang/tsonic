@@ -1,20 +1,20 @@
 import { Id } from "../../base/identity/id.js";
 import type { Call } from "../../core/operations/call.js";
 import {
-    Append,
-    AppendOwned,
-    Clear,
-    Insert,
-    Len,
+    listAppend,
+    listAppendOwned,
+    listClear,
+    listInsert,
+    listLen,
     type ListAction,
     type ListActionKind,
-    Pop,
-    Push,
-    Remove,
-    Reserve,
+    listPop,
+    listPush,
+    listRemove,
+    listReserve,
     Resize,
     SliceAction,
-    Swap,
+    listSwap,
 } from "../../core/operations/machine.js";
 import type { InstanceId } from "../../core/storage/key.js";
 import { AggregateConstant, FilledConstant } from "../../core/storage/constant.js";
@@ -103,7 +103,6 @@ export class ListCall {
     private readonly code: borrow<Verified, site>;
     private readonly call: Call;
     private readonly operation: ListActionKind | SliceAction;
-    private readonly clone: InstanceId | null;
     private readonly element: TypeId;
 
     constructor(source: Source, site: Instruction, target: ListAction | SliceAction) {
@@ -111,7 +110,6 @@ export class ListCall {
         this.code = site.code;
         this.call = site.call;
         this.operation = is<ListAction>(target) ? target.action : target;
-        this.clone = is<ListAction>(target) ? target.clone : null;
         this.element = source.types().argument(site.type, 0);
     }
 
@@ -149,7 +147,7 @@ export class ListCall {
         if (given === null) {
             return;
         }
-        const taken = is<AppendOwned>(this.operation) ? given.value : null;
+        const taken = !is<SliceAction>(this.operation) && listAppendOwned.same(this.operation) ? given.value : null;
         const place = taken === null ? location(given) : null;
         let count: uint32 = 0;
         if (place !== null) {
@@ -273,7 +271,13 @@ export class ListCall {
     }
 
     // Return the next clone call for growth or false for a suspended release.
-    private resize(machine: mut<Machine>, source: Source, account: mut<Account>, list: ObjectId): boolean | Growth {
+    private resize(
+        machine: mut<Machine>,
+        source: Source,
+        account: mut<Account>,
+        list: ObjectId,
+        clone: InstanceId | null,
+    ): boolean | Growth {
         const count = this.number(machine, source, 1);
         const loan = takeLoan(machine, this.code, inputOf(this.code, this.call, 2));
         if (count < machine.memory.count(list)) {
@@ -283,8 +287,8 @@ export class ListCall {
         if (count === machine.memory.count(list)) {
             return true;
         }
-        if (this.clone !== null) {
-            return new Growth(list, count, loan, this.clone);
+        if (clone !== null) {
+            return new Growth(list, count, loan, clone);
         }
         const spot = new Spot(location(loan), loan.arm);
         while (machine.memory.count(list) < count) {
@@ -310,14 +314,14 @@ export class ListCall {
             }
             return fault;
         }
-        if (is<Swap>(operation)) {
+        if (listSwap.same(operation)) {
             const fault = this.exchange(machine, source, account, place);
             if (fault === null) {
                 machine.advance(source);
             }
             return fault;
         }
-        if (is<Len>(operation)) {
+        if (listLen.same(operation)) {
             const count = countAt(machine, source, place);
             this.result(machine, plainCell(Scalar.number(domainUInt32, new NumericBits(0, 0, 0, count))));
             machine.advance(source);
@@ -325,21 +329,21 @@ export class ListCall {
         }
         const list = objectAt(machine, place);
         let fault: Fault | null = null;
-        if (is<Push>(operation)) {
+        if (listPush.same(operation)) {
             this.add(machine, source, account, list);
-        } else if (is<Append>(operation) || is<AppendOwned>(operation)) {
+        } else if (listAppend.same(operation) || listAppendOwned.same(operation)) {
             this.append(machine, source, account, list);
-        } else if (is<Insert>(operation)) {
+        } else if (listInsert.same(operation)) {
             this.insert(machine, source, account, list);
-        } else if (is<Pop>(operation)) {
+        } else if (listPop.same(operation)) {
             this.pop(machine, source, list);
-        } else if (is<Remove>(operation)) {
+        } else if (listRemove.same(operation)) {
             fault = this.remove(machine, source, account, list);
-        } else if (is<Clear>(operation)) {
+        } else if (listClear.same(operation)) {
             this.shrink(machine, list, 0);
             return null;
         } else if (is<Resize>(operation)) {
-            const resized = this.resize(machine, source, account, list);
+            const resized = this.resize(machine, source, account, list, operation.clone);
             if (is<Growth>(resized)) {
                 return resized;
             }
@@ -348,7 +352,7 @@ export class ListCall {
             }
         } else {
             // Reserve evaluates its count, but the interpreter charges only for live elements.
-            if (!is<Reserve>(operation)) {
+            if (!listReserve.same(operation)) {
                 throw new Error("Unknown operation of a list");
             }
             this.number(machine, source, 1);
