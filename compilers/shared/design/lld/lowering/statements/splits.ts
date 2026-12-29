@@ -14,6 +14,8 @@ import type { Frame } from "../frame/frame.js";
  * source, record the same access on its occurrence and on the loan
  * acquired after evaluating the position. Record both rights,
  * the two binding identities and the exact begin and end of their interval.
+ * If the source or position never returns, end evaluation at that child.
+ * Preserve earlier operands and open no interval.
  */
 export function split(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Splitting): void {
     design();
