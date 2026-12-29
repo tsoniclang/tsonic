@@ -389,6 +389,15 @@ installedResults(compile, () => api);
 
 stagedBindings(compile, () => api);
 
+function directRead(body, use, next, handoff) {
+    assert.equal(api.variantAccess(use.access), "CopyValue");
+    assert.equal(use.save, null);
+    assert.deepEqual(use.observe.node.value, use.expression);
+    assert.ok(body.event(use.observe).reachable);
+    assert.ok(body.expression(use).row.site.end <= body.expression(next).row.site.start);
+    assert.deepEqual(use.handoff, handoff);
+}
+
 test("a changed source stays observed before the handoff to a later call", () => {
     const body = compile(`
 function change(n: mut<int32>): int32 { n += 1; return n; }
@@ -403,7 +412,7 @@ export function run(input: int32): int32 {
     assert.notDeepEqual(first.observe, second.observe);
     assert.equal(body.expression(first).name, "read");
     assert.equal(first.last, false);
-    assert.ok(first.save);
+    directRead(body, first, second, call.value.handoff);
     assert.notDeepEqual(first.observe, first.handoff);
 });
 
@@ -417,11 +426,9 @@ export function field(x: mut<Box>): int32 { return x.n + change(x.n); }`);
     for (const name of ["run", "field"]) {
         const body = select(name);
         const row = name === "run" ? body.named("store")[0] : body.named("return")[0];
-        const { left, right } = body.expression(row.value.value).value;
-        assert.equal(api.variantAccess(left.access), "CopyValue");
-        assert.ok(left.save);
-        assert.notDeepEqual(left.save, left.place.root.value);
-        assert.equal(api.bindingAt(body.sample, left.save).name, null);
+        const { left, right, compute } = body.expression(row.value.value).value;
+        directRead(body, left, right, compute);
+        assert.deepEqual(right.handoff, compute);
         assert.equal(body.expression(right).name, "call");
         assert.equal(right.save, null);
     }
@@ -438,9 +445,11 @@ function three(a: owned<int32>, b: owned<int32>, c: owned<int32>): int32 { retur
 export function run(x: mut<int32>): int32 { return three(x, x, change(x)); }`)();
     const call = body.expression(body.named("return")[0].value.value);
     const [a, b, c] = call.value.inputs;
-    assert.ok(a.save);
-    assert.ok(b.save);
-    assert.notDeepEqual(a.save, b.save);
+    assert.deepEqual(calls(body, call), ["change(x)", "three(x, x, change(x))"]);
+    directRead(body, a, b, call.value.handoff);
+    directRead(body, b, c, call.value.handoff);
+    assert.deepEqual(a.place.root, b.place.root);
+    assert.notDeepEqual(a.observe, b.observe);
     assert.equal(c.save, null);
 });
 
