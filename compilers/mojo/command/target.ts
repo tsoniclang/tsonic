@@ -4,7 +4,7 @@ import type { ModuleKey } from "@source/project";
 import type { NativeSlots } from "@index";
 import type { InputBytes } from "@platform/input";
 import { rowAt, rowCount } from "@platform/list";
-import type { Program } from "@program/rows/program";
+import type { Assembly, Program } from "@program/rows/program";
 import { Output } from "@command/output/output";
 import { shown } from "@command/package/sources";
 import { Answer } from "@command/project/answer";
@@ -81,7 +81,7 @@ export class Mojo implements Target {
         describe(this.reader, question, answer);
     }
 
-    emit(this: mut<Mojo>, program: Program, plan: Plan, output: mut<Output>): void {
+    emit(this: mut<Mojo>, assembly: mut<Assembly>, plan: Plan, output: mut<Output>): void {
         for (const path of this.reader.inputs) {
             output.uses(path);
         }
@@ -91,25 +91,25 @@ export class Mojo implements Target {
         let options = createOptions();
         options.test = plan.test;
         for (const entry of plan.entries) {
-            select(program, entry, options, output);
+            select(assembly.program, entry, options, output);
         }
         if (output.refusals.len() > 0) {
             return;
         }
-        const selection = selectExports(program, options.entries);
+        const selection = selectExports(assembly.program, options.entries);
         if (is<Refusal>(selection)) {
             return output.refuse(selection.code, selection.message);
         }
-        const order = new OutputOrder(program, selection);
-        supplied(program, order, options, this.reader, output);
+        const order = new OutputOrder(assembly.program, selection);
+        supplied(assembly.program, order, options, this.reader, output);
         if (output.refusals.len() > 0) {
             return;
         }
-        const archives = link(program, order, plan, options, output);
+        const archives = link(assembly.program, order, plan, options, output);
         if (output.refusals.len() > 0) {
             return;
         }
-        const emission = emitSelected(program, order, options);
+        const emission = emitSelected(assembly.program, order, options);
         const refused = emission.diagnostic;
         if (refused !== null) {
             const site = refused.site;
