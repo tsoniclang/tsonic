@@ -19,7 +19,7 @@ export function projectCleanup(body: SelectedBody, retained: List<BindingRef>): 
     design();
 }
 
-/** [lld] Allocate each projected flag once per activation. Use initial values at routine entry, including regions with no sequence. A suspended routine keeps the bits in its frame across calls to step. Declare local sequence flags without a premature write. A null Region.enter means routine initialization. */
+/** [lld] Allocate each projected flag once per activation. Use initial values at routine entry, including regions with no sequence. A suspended routine keeps the bits in its frame across calls to step. Declare local sequence flags without a premature write. A null Region.enter means routine initialization. Use InitialFlag.initialRead to decide the initial assignment. When false keep the typed Bool declaration without an initializer. Preserve the identity of its later assignments and uses. */
 export function initializeFlags(reading: Reading, frame: mut<Frame>, suspended: boolean): void {
     design();
 }
@@ -49,7 +49,7 @@ export function entryBlock(
     design();
 }
 
-/** [lld] Match Region.enter to Sequence.enter with samePoint. Initialize routine flags once and reset named flags only at their own fresh entry. Return whether a prefix was written. Use the core structure samePoint comparison for scope entries. */
+/** [lld] Match Region.enter to Sequence.enter with samePoint. Initialize routine flags once and reset named flags only at their own fresh entry. Return whether a prefix was written. Use the core structure samePoint comparison for scope entries. Skip an initial write only when InitialFlag.initialRead is false. Report a prefix only if some write was emitted. */
 export function enterScope(frame: mut<Frame>, region: Region | null, point: Point): boolean {
     design();
 }
