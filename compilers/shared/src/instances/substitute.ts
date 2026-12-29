@@ -324,6 +324,6 @@ export function substitute(
     const type = given === null ? null : map.type(given.type);
     const value = given === null || type === null || absent(fields, type) ? null : new Result(type, given.content);
     kept.project(code.ways, selected);
-    sealStructure(ids, result, null);
+    sealStructure(ids, result);
     return withoutIdleRows(new Body(move(result), body.inputs, body.captures, value, body.root), kept, stamps);
 }

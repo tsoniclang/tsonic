@@ -23,7 +23,7 @@ import type { Slot } from "../../../src/core/storage/slot.js";
 import { ClosureBuild } from "../../../src/core/operations/build.js";
 import { Fillers } from "../../../src/core/bodies/fillers.js";
 import { Call } from "../../../src/core/operations/call.js";
-import { Advance, Loop, Produce, Yield } from "../../../src/core/operations/control.js";
+import { Advance, Loop, Yield } from "../../../src/core/operations/control.js";
 import { Copy } from "../../../src/core/operations/transfer.js";
 import { allOf } from "../../../src/instances/kept.js";
 import { tidy } from "../../../src/instances/tidy.js";
@@ -692,8 +692,7 @@ export function receivedFunction(program: Program, selection: Selection): boolea
     return given;
 }
 
-// For each consumer in the entry, ask for both emitted forms. A relay must
-// identify the precise Yield for this request, even in a recursive producer.
+// For each reached loop ask for the ordinary form and the running producer form.
 export function rounds(program: Program): List<boolean> {
     const bodies = new BodyList(program);
     const frames = new Frames(program, bodies);
@@ -706,24 +705,6 @@ export function rounds(program: Program): List<boolean> {
         }
         appendRow(found, frames.walk(body, id, false));
         appendRow(found, frames.walk(body, id, true));
-        const offer = frames.relay(body, id);
-        appendRow(found, offer !== null);
-        if (offer === null) {
-            continue;
-        }
-        const request = code.request(id);
-        if (request === null) {
-            throw new Error("Missing request");
-        }
-        const advance = code.body.row(request).operation;
-        const item = code.body.row(offer).operation;
-        if (!is<Advance>(advance) || !is<Produce>(advance.item) || !is<Yield>(item)) {
-            throw new Error("Missing delivery");
-        }
-        const value = item.value;
-        if (!is<Id<Slot>>(value) || !value.same(advance.item.value)) {
-            throw new Error("Different slot");
-        }
     }
     return move(found);
 }

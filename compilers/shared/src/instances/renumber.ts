@@ -28,7 +28,7 @@ import {
     Test,
     Unary,
 } from "../core/operations/compute.js";
-import type { Constant } from "../core/storage/constant.js";
+import type { Constant, ConstantId } from "../core/storage/constant.js";
 import {
     Background,
     Advance,
@@ -96,6 +96,14 @@ function renumbered<Row>(numbers: Uint32Vector, id: Id<Row>): Id<Row> {
         throw new Error("A retained row refers to a removed row");
     }
     return new Id<Row>(number - 1);
+}
+
+// Pop in source order, including each selected block at the position of its erased decision.
+function enqueue(kept: Kept, list: uint32, pending: mut<IdList<OperationRow>>): void {
+    const operations: borrow<IdList<OperationRow>> = rowAt(kept.lists, list);
+    for (let i = operations.count(); i > 0; i -= 1) {
+        pending.append(operations.at(i - 1));
+    }
 }
 
 // The rows of a body with the numbers that they have once the others are gone. The runs go into the pool of the new body.
@@ -186,11 +194,16 @@ export class Renumbering {
     }
 
     list(result: mut<BodyRows>, list: uint32): Block {
-        const operations: borrow<IdList<OperationRow>> = rowAt(this.kept.lists, list);
+        let pending = new IdList<OperationRow>();
         let ids = new IdList<OperationRow>();
-        for (let i: uint32 = 0; i < operations.count(); i += 1) {
-            const id = operations.at(i);
+        enqueue(this.kept, list, pending);
+        while (pending.count() !== 0) {
+            const id = pending.pop();
             if (!this.kept.has(id)) {
+                const answer = this.kept.chosen(id);
+                if (answer !== null) {
+                    enqueue(this.kept, this.kept.list(id, answer ? 0 : 1), pending);
+                }
                 continue;
             }
             const first = this.first(id);
@@ -385,13 +398,14 @@ export class Renumbering {
         return new Produce(this.slot(item.value), item.waits);
     }
 
-    private control(result: mut<BodyRows>, id: OperationId, op: Control): Control {
+    private control(result: mut<BodyRows>, id: OperationId, op: Control, literal: ConstantId | null): Control {
         if (is<Scope>(op)) {
             return new Scope(this.scope(op.mark), this.block(result, id, 0));
         }
         if (is<Choose>(op)) {
             const yes = this.block(result, id, 0);
-            return new Choose(this.operand(op.test), yes, this.block(result, id, 1));
+            const test = literal === null ? this.operand(op.test) : literal;
+            return new Choose(test, yes, this.block(result, id, 1));
         }
         if (is<Loop>(op)) {
             const body = this.block(result, id, 0);
@@ -418,7 +432,7 @@ export class Renumbering {
         return new Advance(this.slot(op.source), this.item(op.item), this.block(result, id, 0));
     }
 
-    operation(result: mut<BodyRows>, id: OperationId, op: Operation): Operation {
+    operation(result: mut<BodyRows>, id: OperationId, op: Operation, literal: ConstantId | null): Operation {
         if (is<Transfer>(op)) {
             return this.transfer(op);
         }
@@ -431,6 +445,6 @@ export class Renumbering {
         if (is<Parts>(op)) {
             return this.parts(result.pool, op);
         }
-        return is<Call>(op) ? this.call(result.pool, op) : this.control(result, id, op);
+        return is<Call>(op) ? this.call(result.pool, op) : this.control(result, id, op, literal);
     }
 }

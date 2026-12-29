@@ -840,12 +840,12 @@ class Group {
     private bodies: List<Body | null>;
 
     private readonly firstConstant: uint32;
-    private needsFalse: boolean;
+    private needsPredicates: boolean;
 
     constructor(arrows: Arrows, targets: Targets, operand: boolean, firstConstant: uint32) {
         this.targets = targets;
         this.firstConstant = firstConstant;
-        this.needsFalse = false;
+        this.needsPredicates = false;
         let numbers = new Numbers(operand);
         let bodies = createList<Body | null>();
         appendRow<Body | null>(bodies, null);
@@ -861,17 +861,17 @@ class Group {
 
     // An operand fragment does not inherit its enclosing function's tests.
     put(this: mut<Group>, position: uint32, body: owned<Body>, rows: TypedRows | null): void {
-        if (rows !== null && !this.needsFalse) {
+        if (rows !== null && !this.needsPredicates) {
             for (let i: uint32 = 0; i < rows.statements.count(); i += 1) {
                 const action = rows.statements.at(new Id<TypedStatement>(i)).action;
                 if (is<Loop>(action) && action.test !== null) {
-                    this.needsFalse = true;
+                    this.needsPredicates = true;
                     break;
                 }
                 if (is<SwitchChoice>(action)) {
                     const arms = rows.switches.at(action.arms);
                     if (rowCount(arms) !== 0 && rowCount(rowAt(arms, 0).keys) !== 0) {
-                        this.needsFalse = true;
+                        this.needsPredicates = true;
                         break;
                     }
                 }
@@ -918,22 +918,33 @@ class Group {
         return true;
     }
 
-    // Specialization can retain effects before an impossible match. Its
-    // false result uses an ordinary constant from this template's own range.
-    private supplyFalse(constants: mut<Arena<Constant>>): void {
+    // A surviving loop or label can have either answer after specialization.
+    private supplyPredicates(constants: mut<Arena<Constant>>): void {
+        let yes = false;
+        let no = false;
         for (let i = this.firstConstant; i < constants.count(); i += 1) {
             const value = constants.at(new Id<Constant>(i));
             const flag = is<ScalarConstant>(value) ? value.value.booleanValue() : null;
-            if (flag !== null && !flag) {
-                return;
+            if (flag !== null) {
+                yes = yes || flag;
+                no = no || !flag;
+                if (yes && no) {
+                    return;
+                }
             }
         }
-        constants.add(new ScalarConstant(this.targets.primitive(kindBoolean), truth(false)));
+        const type = this.targets.primitive(kindBoolean);
+        if (!no) {
+            constants.add(new ScalarConstant(type, truth(false)));
+        }
+        if (!yes) {
+            constants.add(new ScalarConstant(type, truth(true)));
+        }
     }
 
     finish(this: mut<Group>, constants: mut<Arena<Constant>>): List<Body> {
-        if (this.needsFalse) {
-            this.supplyFalse(constants);
+        if (this.needsPredicates) {
+            this.supplyPredicates(constants);
         }
         let result = createList<Body>();
         for (let i: uint32 = 0; i < rowCount(this.bodies); i += 1) {

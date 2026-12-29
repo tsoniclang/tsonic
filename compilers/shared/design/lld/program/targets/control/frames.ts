@@ -23,11 +23,13 @@ export class Frames {
         design();
     }
 
+    /** [lld]
+     * Grant a reached synchronous producer request with no suspension in
+     * its round. A round that can only yield also qualifies in a running
+     * producer. A wait in any nested block rules it out in both forms.
+     * Frame placement grants no shortcut around item delivery or an offer.
+     */
     walk(body: uint32, loop: OperationId, running: boolean): boolean {
-        design();
-    }
-
-    relay(body: uint32, loop: OperationId): OperationId | null {
         design();
     }
 

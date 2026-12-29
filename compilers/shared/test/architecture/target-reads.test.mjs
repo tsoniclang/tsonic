@@ -82,14 +82,16 @@ test("the closure identity supplies its environment without a body number", () =
 test("only the writer record permits marking handled signals", () => {
     const read = `
         import type {Event} from "@program/targets/control/events";
-        import type {NativeGroup} from "@program/targets/control/cleanup";
+        import type {Cleanup, NativeGroup} from "@program/targets/control/cleanup";
+        import type {StatementRef} from "@core/bodies/structure";
         import {Emission, SelectedBody, signalCompleted, signalReplacement, writtenSignal} from "@program/targets/control/bodies";
-        function emit(body:SelectedBody,event:Event,group:NativeGroup) {
+        function emit(body:SelectedBody,event:Event,group:NativeGroup,cleanup:Cleanup,id:StatementRef) {
             const record:Emission=body.emission();
             const row = event.at(group.representative);
             const answer = signalCompleted.outcome(row);
             const replacing = signalReplacement.replacing();
             record.handle(event,group,signalReplacement,writtenSignal);
+            record.labels(body,cleanup,id,0);
             record.check();
         }
     `;
@@ -99,7 +101,9 @@ test("only the writer record permits marking handled signals", () => {
     assert.throws(() => check(read.replace("signalCompleted.outcome(row)", "signalCompleted.name")), /Signal.name/);
     assert.throws(() => check(read + "new NativeGroup();"), /cannot construct NativeGroup/);
     assert.throws(() => check(read.replace("record.check()", "record.masks")), /Emission.masks/);
+    assert.throws(() => check(read.replace("record.labels(", "record.labelEvent(")), /Emission.labelEvent/);
     assert.throws(() => check(read.replace("record.check()", "record.handle=null")), /write to Emission.handle/);
+    assert.throws(() => check(read.replace("record.check()", "record.labels=null")), /write to Emission.labels/);
 });
 
 test("selection answers calls and release work without a second derivation", () => {

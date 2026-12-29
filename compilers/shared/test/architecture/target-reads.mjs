@@ -216,7 +216,7 @@ allow(
 allow(
     "core/bodies/statements",
     `Sequence Evaluate Declare Part Destructure PatternCheck PatternDelivery StoreCondition StoreOperand Store Update Split Branch Arm
-    Choose Loop Elements Scalars Cursor Producer Protocol Traversal Handler Protected ReturnValue
+    Choose Loop Elements Scalars Cursor Producer Protocol Traversal Handler Protected ProtectedOffers ReturnValue
     ThrowValue BreakLoop ContinueLoop CloseBody Offer StatementKind`,
 );
 allow(
@@ -305,7 +305,7 @@ const fields = new Map([
     ["LoanFlow", words("crossings")],
     ["Assembly", words("program")],
     ["Selection", words("facts body environment")],
-    ["Emission", words("handle check")],
+    ["Emission", words("handle labels check")],
     ["Signal", words("outcome replacing")],
     ["Disposition", words("")],
     ["Dispatch", words("count callable callableCount supplierType seenType")],
@@ -681,7 +681,11 @@ function checkMember(checker, node, expr, key, fail) {
         } else if (
             declared &&
             ts.isMethodDeclaration(declared) &&
-            !(path === "program/targets/control/bodies" && name === "Emission" && key === "handle") &&
+            !(
+                path === "program/targets/control/bodies" &&
+                name === "Emission" &&
+                (key === "handle" || key === "labels")
+            ) &&
             declared.parameters.some(p => p.name.getText() === "this" && p.type?.getText().startsWith("mut<"))
         ) {
             fail(node, "write through " + label);

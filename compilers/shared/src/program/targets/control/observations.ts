@@ -66,7 +66,7 @@ import { Bound } from "../../../core/operations/compute.js";
 import { ListAction, MachineTarget, listInsert, listLen } from "../../../core/operations/machine.js";
 import { Advance, Element, Loop, Scalar } from "../../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
-import { Borrow, Copy, Write } from "../../../core/operations/transfer.js";
+import { Copy, Write } from "../../../core/operations/transfer.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
 import {
     ArmStep,
@@ -899,7 +899,6 @@ export class Observations {
             const replaces = is<InputSlot>(row.role) && row.content.mutable() && storage.replaces(node);
             const sharing = new Sharing(
                 storage.requiresAddress(node),
-                state.captured && state.changed,
                 state.captured,
                 state.changed,
                 replaces,
@@ -936,7 +935,7 @@ export class Observations {
             const root = rowAt(tree.statements, tree.root.position);
             const scope = new ScopeRef(this.owner, this.homes.scopes.at(this.code.body.rootScope.position) - 1);
             const source = new DeclarationSite(siteOf(this.program, root.site.origin), null, null, scope, null);
-            const sharing = new Sharing(true, false, false, false, false, false);
+            const sharing = new Sharing(true, false, false, false, false);
             const lifetime = new Lifetime(false, false, this.code.frameRowCount() !== 0, false, false);
             const required = new Storage(sharing, lifetime, createList<Support>(), null, false);
             appendRow(result, new Binding(source, executor, readPassing, false, move(required)));
@@ -1302,7 +1301,10 @@ export class Observations {
         if (is<StatementRef>(parent)) {
             const row = rowAt(tree.statements, parent.position);
             traversal =
-                is<Traversal<Child, Pause, Point>>(row.kind) && row.kind.source.expression.position === ref.position;
+                is<Traversal<Child, Pause, Point>>(row.kind) &&
+                (row.kind.source.expression.position === ref.position ||
+                    (is<Cursor<Child>>(row.kind.protocol) &&
+                        row.kind.protocol.advance.expression.position === ref.position));
             retained =
                 traversal ||
                 (is<Choose<Child>>(row.kind) &&

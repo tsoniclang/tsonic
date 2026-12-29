@@ -109,13 +109,11 @@ export function arrowsOf(rows: TypedRows, first: uint32): Arrows {
  * its evaluation at the written position. Use Evaluate with no transfer,
  * Leave or suspension. This includes a return superseded by a finalizer.
  * A void expression that completes normally can still return from a void body.
- * Before returning a group with a loop test, switch key or guard, supply one
- * ScalarConstant of boolean type and value false in this group's constant
- * range. Reuse the first such literal there or append it once, including
- * for predicates in nested arrows. The same rule applies to operand groups.
- * Formation cannot know which tests will retain effects after substitution.
- * Specialization uses this ConstantId for Prefix(effects, false) when a
- * reached test folds to false but its required effects must still run.
+ * For a group with a loop test, switch key or guard, provide a boolean ScalarConstant
+ * of each truth value in this group's range. Reuse the first matching value or append
+ * each missing literal once, including for predicates in nested arrows and operand groups.
+ * Formation cannot know which tests will remain after substitution. Selection uses only
+ * the literals required by the choices that survive with a known answer.
  * Return no bodies on a failed group. Each successful builder seals once.
  */
 export function lower(
