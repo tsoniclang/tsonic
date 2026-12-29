@@ -36,7 +36,7 @@ export function sdkProject(cwd) {
 }
 
 // Source methods and common helpers are partial declarations of M0.
-export function moduleSource(cwd) {
+export function moduleSource(cwd, expectedSymbol) {
     const out = join(cwd, "out/csharp");
     const { files } = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
     if (!files.includes("generated/M0.cs")) {
@@ -44,7 +44,7 @@ export function moduleSource(cwd) {
     }
     for (const file of files) {
         if (file.startsWith("generated/") && file.endsWith(".cs")) {
-            inspectOutput(file, readFileSync(join(out, file), "utf8"));
+            inspectOutput(file, readFileSync(join(out, file), "utf8"), expectedSymbol);
         }
     }
     return files

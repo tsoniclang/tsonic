@@ -60,19 +60,25 @@ test("only an isolated Cdecl scalar bridge may carry the fixed entry name", () =
     const stub = [
         '    [global::System.Runtime.InteropServices.UnmanagedCallersOnly(EntryPoint = "twice_i32",',
         "        CallConvs = new[] { typeof(global::System.Runtime.CompilerServices.CallConvCdecl) })]",
-        "    public static int Symbol3(int v0) => F3(v0);",
+        "    public static int Symbol3(int v0) => M0.twice(v0);",
     ].join("\n");
     const file = "generated/NativeSymbols.cs";
-    inspectOutput(file, stub);
+    const expected = { entry: "twice_i32", method: "twice" };
+    inspectOutput(file, stub, expected);
+    assert.throws(() => inspectOutput(file, stub), /forbidden/);
     assert.throws(() => inspectOutput("generated/M0.cs", stub), /forbidden/);
     for (const code of [
         stub.replace("Cdecl", "Stdcall"),
         stub.replace("int v0", "nint v0"),
-        stub.replace("F3", "F4"),
+        stub.replace("M0.twice", "M0.other"),
+        stub.replace("M0.twice", "F3"),
+        stub.replace("twice_i32", "twice_i64"),
+        stub.replace("v0);", "v1);"),
+        stub + "\n" + stub,
         stub + "\nunsafe { }",
         stub.replace("v0);", "Unsafe.Read(v0));"),
     ]) {
-        assert.throws(() => inspectOutput(file, code), /forbidden/);
+        assert.throws(() => inspectOutput(file, code, expected), /forbidden/);
     }
 });
 
