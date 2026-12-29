@@ -14,7 +14,7 @@
  */
 
 import { design } from "../design.js";
-import type { BodyRows } from "../core/bodies/body.js";
+import type { Body, BodyRows } from "../core/bodies/body.js";
 import type { Child, Link, Pause, Site, Structure } from "../core/bodies/links.js";
 import type { BindingRef, ExpressionRef, Occurrence, Point, ScopeRef, StatementRef } from "../core/bodies/structure.js";
 import type { OperationId } from "../core/operations/operation.js";
@@ -53,7 +53,7 @@ export class Occurrences {
      * Require a fresh owner, one old link per input operation and unique contiguous ordinals at each point.
      * Preserve the order of references within a phase even when operations for another phase intervene.
      */
-    constructor(source: Structure, rows: BodyRows, change: Specialization | Renumbering) {
+    constructor(source: Body, rows: BodyRows, change: Specialization | Renumbering) {
         design();
     }
 
@@ -114,6 +114,14 @@ export class Occurrences {
      * the chosen operator here. No predecessor search, adjacency rule or scan for a matching instruction.
      */
     operation(point: Point, position: uint32): OperationId {
+        design();
+    }
+
+    /**
+     * [lld] Direct link for the open computation or type test of this expression, indexed from the input Body
+     * during reservation. Null for an expression without such work. Never infer it from adjacent operations.
+     */
+    computation(id: ExpressionRef): OperationId | null {
         design();
     }
 
