@@ -294,6 +294,28 @@ export function run(value: H): int32 { return 1; }
     assert.ok(longest > 100 && longest < 1000, String(longest));
 });
 
+test("structural fields keep their own read and owned access", () => {
+    const { program } = compile({
+        "entry.ts": `
+type Entry<K, V> = { key: borrow<K>; value: borrow<V> };
+type Mixed = { slot: borrow<string>; stamp: int32 };
+export function run(a: Entry<string, string>, b: Mixed): void {}
+`,
+    });
+    const rows = api.contents(program);
+    const known = [...types(program)];
+    function check(field, modes, read, change) {
+        const match = known.find(([name]) => name.startsWith("{ " + field + ":"));
+        assert.ok(match, JSON.stringify(known));
+        const [, id] = match;
+        assert.deepEqual(api.fieldModes(rows, id), modes);
+        assert.equal(api.reads(rows, id), read);
+        assert.equal(api.changes(rows, id), change);
+    }
+    check("key", ["read", "read"], true, false);
+    check("slot", ["read", "owned"], true, false);
+});
+
 test("what a type contains", () => {
     const assembly = compile({
         "entry.ts": `
