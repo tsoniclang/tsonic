@@ -104,13 +104,15 @@ test("only selected declarations supply markers, even when two aliases share a l
 });
 
 const taskLosses = new Map([
-    ["failure/releases/failed-releases:task-in-drop", ["main", ["pending"], 247, 232]],
-    ["concurrency/waiting/sequences:closing-task-sequence-can-fail-1", ["f", ["pau", "main"], 153, 163]],
-    ["ownership/control/departures:l17", ["run", ["observe"], 131, null]],
+    ["failure/releases/failed-releases:task-in-drop", [["main"], ["pending"], 247, 232]],
+    ["failure/releases/failed-releases:producer-task-in-drop", [["f", "run"], ["start"], 114, 105]],
+    ["failure/releases/failed-releases:producer-pending-in-drop", [["f", "run"], ["start"], 162, 153]],
+    ["concurrency/waiting/sequences:closing-task-sequence-can-fail-1", [["f"], ["pau", "main"], 153, 163]],
+    ["ownership/control/departures:l17", [["run"], ["observe"], 131, null]],
 ]);
 
-for (const [name, [entry, others, start, related]] of taskLosses) {
-    test("opening " + name + " exposes the lost task only through " + entry, async () => {
+for (const [name, [lost, others, start, related]] of taskLosses) {
+    test("opening " + name + " exposes the lost task only through " + lost.join(", "), async () => {
         const cases = await readCases([name]);
         const site = start => ({ instance: "app", source: "entry", start });
         function loss({ project, diagnostic }) {
@@ -125,13 +127,13 @@ for (const [name, [entry, others, start, related]] of taskLosses) {
                 const entries = api.programEntries(program);
                 const names = positions.map(i => entries[i].name);
                 assert.deepEqual(
-                    names.filter(n => n !== entry),
+                    names.filter(n => !lost.includes(n)),
                     others,
                 );
-                assert.equal(names.length, others.length + 1);
+                assert.deepEqual(names.filter(n => lost.includes(n)), lost);
                 for (const i of positions) {
                     const single = output(program, [i]);
-                    if (entries[i].name === entry) {
+                    if (lost.includes(entries[i].name)) {
                         loss(single);
                     } else {
                         assert.equal(single.diagnostic, null);
