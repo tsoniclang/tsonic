@@ -60,6 +60,8 @@ export class Routine {
     readonly method: uint32;
     executor: string;
     authored: string;
+    /** [lld] True only for a lexical declaration at a LocalFunction node. */
+    lexical: boolean;
     /** [lld] Local names reserved after every authored name, for the task owner and the SDK async function. */
     flow: string;
     execute: string;
@@ -128,6 +130,8 @@ export class Variable implements ImplicitlyCopyable {
     optional: string;
     readonly mode: string;
     captured: boolean;
+    /** [lld] Native name of the stable Loan for a captured owner that needs a shared cell. Empty for a lexical capture. */
+    backing: string;
     readonly scope: uint32;
 
     constructor(type: Type, mode: string, scope: uint32) {

@@ -42,7 +42,7 @@ export function writeEvaluate(frame: mut<Frame>, source: Source, id: StatementRe
     design();
 }
 
-/** [lld] Place the reserved binding at its declaration and record successful acquisition only after initialization. */
+/** [lld] Write LocalFunction for a reserved lexical closure after observing its captures in order. Otherwise initialize the native binding. Apply successful acquisition once in either case. */
 export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef, node: Declare<Use>): void {
     design();
 }

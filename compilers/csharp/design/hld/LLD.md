@@ -347,3 +347,30 @@ A read of a tag uses the union expression directly, including when its
 place has been lent for this observation. Construct a union view only
 at a destination requiring the descriptor from part 3. A tag read never
 creates a cell, copies a payload or takes a snapshot.
+
+### Direct local functions and shared capture storage
+
+`Storage.directCallOnly` identifies a callable binding used solely as a
+callee. At its declaration reserve a C# local function if it initializes
+an ordinary closure and every capture is a loan of a directly accessible
+local with no saved coordinate, byref parameter, stack-only type or
+transfer of ownership. The enclosing binding supplies the method name.
+Reserve the actual capture names before naming other child locals. Do
+not introduce a physical binding, end, dispatch table or environment
+for that function. Keep capture observations, handoff, invocation,
+failures, and the selected cleanup of all owners. A call through this
+binding names the function directly. A known method alone cannot
+establish this rule.
+
+A different closure that borrows a shared mutable owner uses the
+owner's one stable `Loan<T>`. Declare it at initialization, use its
+`Value` for accesses and pass the same descriptor into the environment.
+A lexical use can refer to the same home. Never make a second copy of
+a shared mutable value. Direct lexical access to a native local needs
+no explicit cell. A stored callable keeps its selected release duties.
+
+`LocalFunction` carries the child routine number. Only the printer
+indexes native routines. At the declaration it schedules the nested
+block on the existing control stack. Each node carries its containing
+method number so printing resumes in the right symbol scope. Generated
+release routines own no lexical declarations.

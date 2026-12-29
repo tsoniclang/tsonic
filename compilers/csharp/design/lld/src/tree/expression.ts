@@ -115,6 +115,8 @@ export class View implements ImplicitlyCopyable {
 }
 
 export class Invoke {
+    /** [lld] A direct call of the named local declaration has no receiver, dispatch or stored callable. */
+    lexical: boolean;
     retainsTask: boolean;
     slot: uint32 | null;
     native: boolean;

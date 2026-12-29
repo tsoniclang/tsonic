@@ -1,3 +1,4 @@
+import type { Use } from "@program/targets/control/events";
 import { design } from "../../../design.js";
 import type { Refusal } from "@program/rows/program";
 import type { Binding, SelectedBody } from "@program/targets/control/bodies";
@@ -22,6 +23,8 @@ export function listHome(layout: Layout, binding: Binding, type: Type): Type {
 export class Homes {
     /** [lld] Native variable index per selected binding position. No proof positions enter this table. */
     variables: uint32[];
+    /** [lld] Selected binding to ordinary method index, fixed before projecting physical cleanup. */
+    functions: Map<uint32, uint32>;
     /** [lld] Physical obligations for the single cleanup projection. */
     releases: List<BindingRef>;
 
@@ -60,5 +63,15 @@ export function reserveMember(layout: mut<Layout>, row: mut<Routine>): void {
 
 /** [lld] CLR name and parameter signature after erasure, excluding the result. */
 function memberKey(row: Routine, receiver: uint32): string {
+    design();
+}
+
+/** [lld] Reserve a local function for a directCallOnly initializer whose captures can use the original C# locals. Retain all other callable storage. */
+function reserveLocal(body: SelectedBody, layout: mut<Layout>, row: Routine, id: BindingRef): uint32 | null {
+    design();
+}
+
+/** [lld] Read the precise borrowed capture, excluding stack-only values, byref parameters, projections, saved or transferred values and temporaries. */
+function capturedName(body: SelectedBody, row: Routine, use: Use): string | null {
     design();
 }

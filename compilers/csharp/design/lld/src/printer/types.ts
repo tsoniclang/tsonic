@@ -18,6 +18,10 @@ export class Symbols {
     readonly constructors: Map<uint32, string>;
     readonly members: Set<uint32>;
     readonly methods: Map<uint32, string>;
+    /** [lld] Index a native routine by its selected method number for lexical printing. */
+    rows: Map<uint32, uint32>;
+    /** [lld] The active routine’s native loan spellings for captured owners. */
+    backing: string[];
     patternLocal: string;
     cleanupFailure: string;
     taskFailure: string;

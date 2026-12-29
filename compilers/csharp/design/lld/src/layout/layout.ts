@@ -13,6 +13,8 @@ export class Layout {
     readonly sourceRoot: string;
     readonly test: boolean;
     requests: Requirements;
+    /** [lld] Parent declaration spelling and ordered capture spellings for each ordinary direct local method. */
+    locals: Map<uint32, string[]>;
     /** [lld] Selected CLR caller type and reserved signatures. A receiver decision is final before its first body node. */
     executor: string;
     detached: Set<uint32>;
