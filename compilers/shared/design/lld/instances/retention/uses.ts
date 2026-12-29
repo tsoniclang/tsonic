@@ -5,13 +5,13 @@
  * Excludes: Deciding what is kept
  */
 
-import type { borrow } from "../platform/core.js";
-import { design } from "../design.js";
-import { IdList } from "../base/identity/list.js";
-import { type Uint32Vector } from "../base/identity/uint32-vector.js";
-import type { Body } from "../core/bodies/body.js";
-import type { Constant } from "../core/storage/constant.js";
-import { ClosureKey } from "../core/storage/key.js";
+import type { borrow } from "../../platform/core.js";
+import { design } from "../../design.js";
+import { IdList } from "../../base/identity/list.js";
+import { type Uint32Vector } from "../../base/identity/uint32-vector.js";
+import type { Body } from "../../core/bodies/body.js";
+import type { Constant } from "../../core/storage/constant.js";
+import { ClosureKey } from "../../core/storage/key.js";
 import type { Kept } from "./kept.js";
 import { Retained } from "./retained.js";
 
