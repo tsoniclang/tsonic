@@ -73,9 +73,18 @@ For GeneralRef each StepRef names its own plan and position. Guarded uses the en
 
 Emit a common Rust block for each shared suffix. A branch to a later join is a break with the pending typed value to an enclosing labelled block. Nest these blocks in the order of the supplied successor dependencies, with an outer block for a later shared destination. Inline a single fallthrough. Use a local enum for heterogeneous pending payloads only where a shared join requires it. No loop interpreting a list of actions and no cloning a live payload into divergent paths.
 
-For a failure use Path.transfer.entry and the projected Entry.failure. PassOn normally writes `?` in a Result context, or the final Result in tail position. Inside an execution delivery boundary use the equivalent Failed return. EnterCleanup enters exactly the indicated entry and scope. Handler binds the failure at the named catch. Preserve the original site. An absent outcome denotes no such signal, Impossible has no executable edge, ContinueHere enters next, and Path takes its departure.
+For a failure use Path.transfer.entry and the projected Entry.failure. EnterCleanup enters exactly the indicated entry and scope. Handler binds the failure at the named catch. Preserve the original site. An absent outcome denotes no such signal, Impossible has no executable edge, ContinueHere enters next, and Path takes its departure.
 
 At arrive deliver to the designated Point, CatchAt, FinalizeAt or Finish. Preserve Waiting.pending, resume and enclosing close points during a finalizer. If it completes normally, restore the surviving continuation. When it transfers, follow the supplied displaced-payload end and new destination. Use return, break or continue directly only when they cross exactly this work.
+
+### Rust form of a failing interval
+
+An interval here is the native code leading to one selected failure destination. Use the entry and context already supplied at each site. Never group sites by comparing reconstructed paths. In `emit/statements/exits` choose the first applicable form below, once for the interval. The expression handlers and printer have no independent choice.
+
+1. **Tail result or `?`.** For PassOn return the final Result directly in tail position. Otherwise use `?` when the enclosing Rust Result receives the unchanged error. A task execution boundary delivers Failed instead. Never cross explicit work or a local handler this way.
+2. **Short-circuiting chain.** Use `and_then` as in [reading 3](body-readings.md#3-one-file-and-three-uses) only for consecutive calls that all return unit, with no intervening statement. Each error must stop the chain at the same entry. The calls must retain their own observation points and end their temporary loans at each call. Run the common suffix once on the saved Result.
+3. **One labelled block.** Break to one enclosing block with the selected error. Prefer this when failures occur at statement boundaries and the same block can carry the success value. Also use it whenever the interval must preserve an outward return, break, continue, suspension or a borrow that cannot cross a closure. Preserve embedded effects in place with a local match in that case. The locked region in [reading 4](body-readings.md#4-retiring-the-broker) uses this form.
+4. **Local Result closure.** For remaining embedded failures such as the post-lock tests, loop requests and arguments in reading 4, use one immediately invoked closure so `?` exits just that interval. No return, break, continue or await may leave the interval. The closure must preserve capture rights, evaluation order and end timing. Consume its Result at the existing destination.
 
 ## 5. Runtime activation
 
@@ -90,6 +99,8 @@ At arrive deliver to the designated Point, CatchAt, FinalizeAt or Finish. Preser
 | AsyncSequence | Keep the producer gate and resumable request future under the selected executor. |
 
 Use the driver, signature and Invocation.requiresExecutor for admission. Storage.suspended describes placement of a home, never a frame decision. For a selected immediate child use its exact producer and requiresInlineResume. Keep a child in the parent when the approved containment permits this. A recursive future requires finite indirection. Only the selected retained or background task needs an independent root. Keep the same executor for every later poll and close.
+
+For a synchronous or asynchronous producer use the ordinary request protocol, including a direct producer call used as the source of a single loop. ItemDelivery.sourceUnchanged addresses mutation during traversal. It grants no permission to keep a producer local to the loop. Do not follow holders or inspect callers to decide containment.
 
 At a suspension use the exact case for the active context. Even a ready answer observes turnRequired and cancellable. A ready edge goes to ready. A pending edge goes to pending, keeps live bindings, support, outstanding child, held offer and waiting context, and resumes only at resume. Receive ValueDelivery, ErrorDelivery, RequestDelivery or ExhaustedDelivery once and enter its indicated outcome. Never repeat a selector, loop test or argument prefix.
 

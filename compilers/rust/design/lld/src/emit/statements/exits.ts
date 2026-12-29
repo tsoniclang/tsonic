@@ -17,3 +17,8 @@ export function depart(frame: mut<Frame>, exit: Departure): void {
 export function arrive(frame: mut<Frame>, arrival: Arrival, pending: Pending): void {
     design();
 }
+
+/** [lld] Finish the native interval once using writer §4. Prefer a direct result, then consecutive unit calls, a labelled block or a contained Result closure. */
+export function finishInterval(frame: mut<Frame>, exit: Departure): void {
+    design();
+}

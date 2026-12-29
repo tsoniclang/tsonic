@@ -222,7 +222,7 @@ The local Result closure covers calls after unlocking. When retirement fails, re
 ```ts
 function advance(n: int32): int32 {
     let value = n;
-    const bump = (): void => {
+    let bump = (): void => {
         value += 1;
     };
     twice(bump);
@@ -239,7 +239,7 @@ fn advance(n: i32) -> i32 {
 }
 ```
 
-The closed twice accepts a synchronous, non-retaining callable with exclusive invocation. The closure borrows the one mutable binding. Its last use ends the borrow. The plain Rust borrow suffices without reference counting or interior mutability.
+The closed twice accepts a synchronous, non-retaining callable with exclusive invocation. The source binding uses `let` because bump changes a capture. Rust borrows value through the mutable closure until its last use. No reference counting or interior mutability is needed.
 
 ## 6. Switch with shared labels
 
@@ -513,7 +513,7 @@ Apply the [shared size rule](../../../shared/design/hld/body-examples.md#4-size-
 | 2. Two arguments | 3 | 3 | 80 | 11 | 11 | 269 | 11 | 3.67× |
 | 3. One file and three uses | 6 | 6 | 115 | 8 | 8 | 223 | 8 | 1.33× |
 | 4. Retiring the broker | 42 | 42 | 1439 | 85 | 85 | 3217 | 85 | 2.02× |
-| 5. A changing capture | 8 | 8 | 150 | 6 | 6 | 138 | 6 | 0.75× |
+| 5. A changing capture | 8 | 8 | 148 | 6 | 6 | 138 | 6 | 0.75× |
 | 6. Switch with shared labels | 9 | 9 | 155 | 6 | 6 | 87 | 6 | 0.67× |
 | 7. Destructuring with an owned rest | 4 | 4 | 123 | 5 | 5 | 132 | 5 | 1.25× |
 | 8. Spread | 3 | 3 | 83 | 8 | 8 | 214 | 8 | 2.67× |
