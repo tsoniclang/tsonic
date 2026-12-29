@@ -61,7 +61,7 @@ export class Lexeme implements ImplicitlyCopyable {
 
 export class Scanner {
     lexemes: List<Lexeme> | null;
-    finishTokens(this: owned<Scanner>): List<Lexeme> | null {
+    finishTokens(this: mut<Scanner>): void {
         design();
     }
     braces: uint32;
