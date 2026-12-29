@@ -71,6 +71,11 @@ require the original view's storage to survive that read.
 The compiler may elide unobservable copies, never alias independent mutable
 values. No size or target heuristic changes the capability.
 
+An external class promising `Clone` without `Copy` must declare a public
+`[operators.clone]` method. Check it at the declaration even when no caller
+uses it. A clone calls that operation. Only a class with an implementation
+in the program can derive the operation from its fields.
+
 A generic value with conditional structural capabilities must establish
 the requirement for all admitted type arguments (or constrain those
 arguments). Restrictions on storage, completion and escape **always**
