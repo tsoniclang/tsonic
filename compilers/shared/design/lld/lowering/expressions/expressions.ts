@@ -13,6 +13,12 @@
  * the base and the index in order without a fictitious bounds check.
  * Preserve the exact constant of a switch equality when lowering the
  * comparison of its retained subject. Retain the predicate as well.
+ * Open a conditional, short circuit or coalescence used as a statement
+ * with type void and no result slot. Pass statement position to each
+ * executed result arm, including nested choices and a sole fallback.
+ * A task call in that position hands off its result once. Keep the
+ * predicate and the left operand as values. A choice used for its
+ * value keeps the checked result type, access and conversions.
  * A bare coalescing choice uses Coalesce with one left operand and a
  * fallback. Its implicit present arm delivers the verified payload without
  * adding another child. For (A | null) ?? A the present value is A.

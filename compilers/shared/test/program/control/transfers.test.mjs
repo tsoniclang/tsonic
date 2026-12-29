@@ -4,12 +4,18 @@ import { before, test } from "node:test";
 import { bodyClient, compileEntries, readBody } from "../bodies.mjs";
 import { followCleanup } from "../bodies/selected-cleanup.mjs";
 import { build } from "../../cases/current.mjs";
-import { projectOf, readFileOfCases } from "../../cases/read.mjs";
+import { projectOf } from "../../cases/read.mjs";
 import { terminalClear, loopClear, waitClear, protectedClear } from "./guards.mjs";
 import { priorAssignments, fieldAssignments } from "./history.mjs";
-import { presentPayload, specializedStores } from "./specialization.mjs";
+import { presentPayload, specializedStores, statementChoices, foldedStatement } from "./specialization.mjs";
 import { partialConstructor, listOperations, zeroFill } from "./shortening.mjs";
-import { emissionCoverage, labelCoverage, reachableEmission, sequentialCoverage } from "./emission.mjs";
+import {
+    acknowledgement,
+    emissionCoverage,
+    labelCoverage,
+    reachableEmission,
+    sequentialCoverage,
+} from "./emission.mjs";
 
 let api;
 before(async () => {
@@ -30,6 +36,12 @@ test("write history survives a move and expires at each fresh declaration", () =
 test("a constructor tracks prior installations independently for each field", () => fieldAssignments(api));
 
 test("a selected present payload supplies its own typed save", () => presentPayload(api));
+test("statement choices hand off each reached task and have no value", () =>
+    statementChoices(api, compile, (client, project) => {
+        addExecutor(client, project);
+        addFrame(client, project);
+    }));
+test("a proven present statement only observes its input", () => foldedStatement(api));
 test("a specialized conversion keeps its staging write apart from the destination", () => specializedStores(api));
 
 test("a failed clear ends the partial receiver and then the unconsumed constructor argument", () =>
@@ -1001,55 +1013,4 @@ test("saved continuations retain the exact enclosing finalizer entry", () => {
     }
 });
 
-test("explicit acknowledgement stays on the checked cell or storage operation", async () => {
-    const corpus = new URL("../../cases/corpus/", import.meta.url);
-    const expected = new Map([
-        ["Enclose", false],
-        ["Allocate", false],
-        ["Capacity", false],
-        ["Access", true],
-        ["Inspect", true],
-        ["Put", true],
-        ["Slide", true],
-        ["Transfer", true],
-        ["Free", true],
-        ["Take", true],
-        ["End", true],
-    ]);
-    const seen = new Set();
-    for (const group of ["copy", "cursor", "places", "storage"]) {
-        const cases = await readFileOfCases(corpus, "public-contracts/" + group);
-        for (const { name, content } of cases) {
-            if (!content.accepted) {
-                continue;
-            }
-            const result = api.checkSource(build(api, projectOf(content)));
-            assert.ok(result.assembly, name);
-            const selection = api.readingSelection(result.assembly, 0);
-            const actions = new Set();
-            for (const { number, device, proof } of api.readings(result.assembly, selection)) {
-                const body = api.readingBody(selection, number, device);
-                for (const ref of proof.expressions) {
-                    const kind = api.textExpression(body, ref).kind;
-                    if (api.variantExpression(kind) !== "Call") {
-                        continue;
-                    }
-                    const invocation = kind.value.target;
-                    if (api.variantTarget(invocation.target) !== "MachineTarget") {
-                        continue;
-                    }
-                    const op = invocation.target.value.operation;
-                    if (!["Interior", "Storage"].includes(api.variantMachine(op))) {
-                        continue;
-                    }
-                    const action = op.value.action.label;
-                    assert.equal(invocation.acknowledged, expected.get(action), name + " " + action);
-                    actions.add(action);
-                    seen.add(action);
-                }
-            }
-            assert.ok(actions.size > 0, name);
-        }
-    }
-    assert.deepEqual(seen, new Set(expected.keys()));
-});
+test("explicit acknowledgement stays on the checked cell or storage operation", () => acknowledgement(api));
