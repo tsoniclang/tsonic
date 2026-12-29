@@ -9,18 +9,49 @@ import type { TypeId } from "@types/rows/type-rows";
 import { fieldAt, fieldRun } from "../../layout/class.js";
 import { concat, decimal } from "../../platform/format.js";
 import {
-    runtimeAddress, runtimeBackgroundroot, runtimeEndframe, runtimeEndroot, runtimeFailure,
-    runtimeKnown, runtimePollroot, runtimeRetainroot, runtimeRoot, runtimeRootrights, runtimeTakeobject,
+    runtimeAddress,
+    runtimeBackgroundroot,
+    runtimeEndframe,
+    runtimeEndroot,
+    runtimeFailure,
+    runtimeKnown,
+    runtimePollroot,
+    runtimeRetainroot,
+    runtimeRoot,
+    runtimeRootrights,
+    runtimeTakeobject,
 } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import type { Expression } from "../../tree/expression.js";
 import { intrinsicNoneType } from "../../tree/intrinsic.js";
 import { FunctionItem } from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
-import { Assign, Evaluate, Handler, If, Protect, Raise, Return, type Statement, Variable } from "../../tree/statement.js";
+import {
+    Assign,
+    Evaluate,
+    Handler,
+    If,
+    Protect,
+    Raise,
+    Return,
+    type Statement,
+    Variable,
+} from "../../tree/statement.js";
 import { conventionOwn, conventionRead, Outcome, Parameter, type Type } from "../../tree/type.js";
 import {
-    type ExpressionId, invoke, invoke1, invoke2, invoke3, load, member, method0, method2, reference, take, truth, typeValue,
+    type ExpressionId,
+    invoke,
+    invoke1,
+    invoke2,
+    invoke3,
+    load,
+    member,
+    method0,
+    method2,
+    reference,
+    take,
+    truth,
+    typeValue,
 } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
@@ -59,7 +90,11 @@ function right(link: Link, pair: TypeId, name: string): TypeId {
 }
 
 function routine(
-    link: mut<Link>, binding: Id<Binding>, inputs: IdList<Parameter>, body: IdList<Statement>, outcome: Outcome,
+    link: mut<Link>,
+    binding: Id<Binding>,
+    inputs: IdList<Parameter>,
+    body: IdList<Statement>,
+    outcome: Outcome,
 ): void {
     const parameters = link.tree.parameters.run(inputs);
     const block = link.tree.block(body);
@@ -67,7 +102,7 @@ function routine(
 }
 
 function callback(link: mut<Link>, type: TypeId, poll: boolean, end: boolean): ExpressionId {
-    const key: uint32 = poll ? (end ? 4 : 3) : (end ? 6 : 5);
+    const key: uint32 = poll ? (end ? 4 : 3) : end ? 6 : 5;
     const known = link.admissions.lookup(type.position, key);
     if (known !== null) {
         return reference(link.tree, new Id<Binding>(known));
@@ -206,7 +241,11 @@ function refusal(link: mut<Link>, task: ExpressionId, loop: ExpressionId, retain
 }
 
 function admission(
-    link: mut<Link>, task: ExpressionId, loop: ExpressionId, frame: InstanceId, retain: boolean,
+    link: mut<Link>,
+    task: ExpressionId,
+    loop: ExpressionId,
+    frame: InstanceId,
+    retain: boolean,
 ): IdList<Statement> {
     let body = new IdList<Statement>();
     const cell = link.tree.bindings.add(new Binding("root"));
@@ -322,7 +361,11 @@ function adapter(link: mut<Link>, task: TypeId, mode: uint32): Id<Binding> {
 }
 
 function start(
-    link: mut<Link>, task: TypeId, value: ExpressionId, loop: ExpressionId | null, mode: uint32,
+    link: mut<Link>,
+    task: TypeId,
+    value: ExpressionId,
+    loop: ExpressionId | null,
+    mode: uint32,
 ): ExpressionId {
     if (loop === null) {
         throw new Error("A checked task admission lacks its caller executor");
@@ -336,13 +379,21 @@ function start(
 }
 
 export function handoff(
-    link: mut<Link>, task: TypeId, value: ExpressionId, loop: ExpressionId | null, discard: boolean,
+    link: mut<Link>,
+    task: TypeId,
+    value: ExpressionId,
+    loop: ExpressionId | null,
+    discard: boolean,
 ): ExpressionId {
     return start(link, task, value, loop, discard ? statement : transfer);
 }
 
 export function retained(
-    frame: mut<Frame>, source: Source, id: OperationId, type: TypeId, value: ExpressionId,
+    frame: mut<Frame>,
+    source: Source,
+    id: OperationId,
+    type: TypeId,
+    value: ExpressionId,
 ): ExpressionId {
     if (!source.layout.demand.retainsTask(source.body, id)) {
         return value;

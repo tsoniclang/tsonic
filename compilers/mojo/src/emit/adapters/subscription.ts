@@ -107,7 +107,11 @@ function delivery(link: mut<Link>, id: ExternalId, type: TypeId, cell: Expressio
 
 // Both driver slots own one reference to the cell for each supplied callback.
 export function supplied(
-    link: mut<Link>, type: TypeId, cell: ExpressionId, call: ExpressionId, end: ExpressionId | null,
+    link: mut<Link>,
+    type: TypeId,
+    cell: ExpressionId,
+    call: ExpressionId,
+    end: ExpressionId | null,
 ): ExpressionId {
     const copy = method0(link.tree, cell, "copy");
     let fields = new IdList<Expression>();
