@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../design.js";
-import type { BodyStamp, StatementRef } from "./structure.js";
+import type { BodyStamp, Point, StatementRef } from "./structure.js";
 import type { ExpressionRow, Link, Local, ScopeRow, StatementRow, Structure } from "./links.js";
 import type { List } from "../../platform/list.js";
 import type { Id } from "../../base/identity/id.js";
@@ -36,6 +36,7 @@ export class BodyRows {
     taken: Arena<Taken>;
     captures: Arena<Capture>;
     elements: Arena<NamedElement>;
+    /** [lld] Read the proof rows here. Only record can append. Never replace or pop a recorded operation. */
     operations: Arena<OperationRow>;
     scopes: Arena<ScopeMark>;
     loops: Arena<LoopMark>;
@@ -47,8 +48,17 @@ export class BodyRows {
     }
 
     /** [lld]
+     * Supply the builder with the next ordinal at this exact point. Relocation
+     * supplies its translated ordinal instead. The same counter checks both.
+     * Discard the construction counters at seal.
+     */
+    nextOrdinal(point: Point): uint32 {
+        design();
+    }
+
+    /** [lld]
      * Append a proof row and its link in the same position. Check the owner
-     * before the append. Block order is independent of this dense index.
+     * and reject a repeated or gapped ordinal before either append. Block order is independent of this dense index.
      */
     record(this: mut<BodyRows>, row: OperationRow, link: Link): OperationId {
         design();
