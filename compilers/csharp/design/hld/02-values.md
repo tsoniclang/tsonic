@@ -216,6 +216,15 @@ Select one ABI per emitted closed layout. A closed specialization can differ fro
 
 ## 6. Lists and slices
 
+For a pointer view, start at the result of the checked native call. Trace the
+existing range edges through subranges, parameters, returns and assignments.
+Propagate storage needs back from a suspension or a consumer requiring memory.
+Use a CLR span for a call-local heap view. For a retained heap view project
+the provider's range through the private manager of part 10. A managed
+origin needs its original memory for a later address operation. Give each
+result one form consistent with its consumers. Keep a read grant read-only.
+The choice affects storage only and cannot extend a checked loan.
+
 Use one storage decision per connected representation group. Query
 `storage(program, selected)` once. For each list slot use
 `needs(group(selected.loans.nodes.slot(body, slot)))` from the writer interface.
