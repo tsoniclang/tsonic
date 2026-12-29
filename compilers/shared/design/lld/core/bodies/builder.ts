@@ -99,9 +99,10 @@ export class Builder {
 
     /** [lld]
      * A read or projection keeps the unique Acquire point of its open site,
-     * null if absent. Its base and selector belong to separate sites.
+     * null if absent. For indexed access begin after the bound check.
+     * Earlier acquisitions supply the length, never the element.
      */
-    acquisition(): Point | null {
+    acquisition(after: Point | null): Point | null {
         design();
     }
 
