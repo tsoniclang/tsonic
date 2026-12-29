@@ -7,92 +7,55 @@ import { design } from "../../../design.js";
 import type { PairIndex } from "@base/identity/pair-index";
 import type { mut, uint32 } from "@platform/core";
 import type { SourceSite, Program } from "@program/rows/program";
-import type { Id } from "@base/identity/id";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { List } from "@platform/list";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
-import type { Expression } from "../../tree/expression.js";
 
-/** [lld] One set of native symbols per selected device binding. */
+/** [lld] Module-wide symbol tables and common layouts only. */
 export class KernelOutput {
-    /** [lld] Already requested device helper declarations. */
-    routines: PairIndex;
-    /** [lld] Host wrappers keyed by the selected launch identity. */
+    hosts: PairIndex;
     submissions: PairIndex;
-    /** [lld] The native position input of the active kernel. */
-    position: Id<Expression> | null;
+    providers: PairIndex;
+    forms: PairIndex;
+    fixed: PairIndex;
     constructor() {
         design();
     }
-    /** [lld] Keep the original span for each device failure report. */
-    allocation(this: mut<KernelOutput>, site: SourceSite): uint32 {
-        design();
-    }
-    /** [lld] Use the selected device position without a host input. */
-    at(): Id<Expression> {
-        design();
-    }
-
-    /** [lld] Native names of selected host specializations. */
-    hosts: PairIndex;
-
-    /** [lld] Active host specialization, if any. */
-    host: uint32 | null;
-
-    /** [lld] Active selected launch, if any. */
-    launch: uint32 | null;
-
-    /** [lld] Active device variant, if any. */
-    device: uint32 | null;
-
-    /** [lld] Native provider identifier for this variant. */
-    provider: string;
-
-    /** [lld] Register layouts for native device values. */
-    forms: PairIndex;
-
-    /** [lld] Selected fixed device arguments. */
-    fixed: PairIndex;
-
-    /** [lld] Feature answers supplied for the current launch. */
-    answers: Uint32Vector;
-
-    /** [lld] Native diagnostic positions in this variant. */
-    places: PairIndex;
-
-    /** [lld] Native bounds helpers requested by this variant. */
-    bounds: PairIndex;
-
-    /** [lld] Source spans for the active variant. */
-    origins: List<SourceSite>;
-
-    /** [lld] Diagnostic text for the active variant. */
-    messages: List<string>;
-
-    /** [lld] Provider names for emitted specializations. */
-    providers: PairIndex;
-
-    /** [lld] Record a register form requiring a capture carrier. */
+    /** [lld] Record a native carrier that cannot be passed as a register. */
     markPacked(this: mut<KernelOutput>, type: uint32): void {
         design();
     }
-
-    /** [lld] Query the recorded register representation. */
+    /** [lld] Test for that representation. */
     needsPacking(type: uint32): boolean {
         design();
     }
-
-    /** [lld] Pass projected register addresses directly for read loans. */
+    /** [lld] Within device code a projected register value already represents an address. */
     registerRead(type: TypeId, content: PassingMode): boolean {
         design();
     }
+}
 
-    /** [lld] Start a fresh set of symbols and diagnostics for one variant. */
-    variant(this: mut<KernelOutput>): void {
+/** [lld] Own one leaf of the launch feature tree. Freeze its launch, provider and answers, with fresh routine names, allocation numbers and diagnostic rows. No separate caches for absent helpers. Host submission consumes this same leaf after its device routines. */
+export class DeviceVariant {
+    readonly launch: uint32;
+    readonly provider: string;
+    readonly answers: Uint32Vector;
+    routines: PairIndex;
+    origins: List<SourceSite>;
+    messages: List<string>;
+    device: boolean;
+    constructor(launch: uint32, provider: string, answers: Uint32Vector) {
         design();
     }
-
-    /** [lld] Read the requested launch feature and reject an absent answer. */
+    /** [lld] Allocate the next local shared-memory number for this kernel variant. */
+    allocation(this: mut<DeviceVariant>): uint32 {
+        design();
+    }
+    /** [lld] Record a selected diagnostic span and message together, returning the native one-based site. */
+    place(this: mut<DeviceVariant>, site: SourceSite, message: string): uint32 {
+        design();
+    }
+    /** [lld] Reject a feature the selected launch did not ask. */
     answer(program: Program, feature: string): boolean {
         design();
     }

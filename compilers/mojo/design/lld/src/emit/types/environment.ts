@@ -49,22 +49,22 @@ export function captureCount(link: Link, id: ClosureId): uint32 {
     design();
 }
 
-/** [lld] Query the selected capture modes for a native loan. */
+/** [lld] Read the requested origin mode from layout.environments.convention(id). */
 export function lends(link: Link, id: ClosureId, change: boolean): boolean {
     design();
 }
 
-/** [lld] Determine whether owned capture storage needs explicit native release. */
+/** [lld] Read the native release obligation from layout.environments.convention(id). */
 export function endsPlanned(link: Link, id: ClosureId): boolean {
     design();
 }
 
-/** [lld] Use the loop-aware native release convention for owned captures requiring it. */
+/** [lld] Read executor use for release from layout.environments.convention(id). */
 export function endsLooped(link: Link, id: ClosureId): boolean {
     design();
 }
 
-/** [lld] Use a raising release signature when an owned capture can fail on release. */
+/** [lld] Read failure of release from layout.environments.convention(id). */
 export function endsThrowing(link: Link, id: ClosureId): boolean {
     design();
 }

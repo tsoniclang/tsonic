@@ -19,11 +19,17 @@ import type { PairIndex } from "@base/identity/pair-index";
 import type { ConstantId } from "@core/storage/constant";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import type { Binding } from "../../tree/binding.js";
-import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 
 /** [lld] One host or device activation. Each generated frame owns its output independently. */
 export class Frame {
+    /** [lld] Kernel position belongs to the individual device routine input, never the module or variant. */
+    position: ExpressionId | null;
+    /** [lld] Checked access to the current device position. */
+    at(): ExpressionId {
+        design();
+    }
+
     /** [lld] Module tree, names and actual native dependencies. */
     link: mut<Link, link>;
     /** [lld] Sole source of executable nodes and event answers. */
@@ -134,22 +140,12 @@ export const heldRead = new Held("read");
 /** [lld] Mutable native loan. */
 export const heldChange = new Held("change");
 
-/** [lld] Identify native literals without evaluating them. */
-export function literal(tree: Tree, value: ExpressionId): boolean {
-    design();
-}
-
-/** [lld] Supply type context before Optional conversion of an untyped literal or static text. */
-export function bare(link: Link, value: ExpressionId): boolean {
-    design();
-}
-
 /** [lld] Choose the native carrier from mode, layout and device register form. */
 export function heldAs(link: Link, type: TypeId, content: PassingMode): Held {
     design();
 }
 
-/** [lld] Form the required carrier and reuse an existing pointer of the same mode. */
+/** [lld] Read NativeForm.projection. Reuse a projected pointer only with equal loan mode. Otherwise form the required carrier. */
 export function holding(link: mut<Link>, value: ExpressionId, held: Held): ExpressionId {
     design();
 }

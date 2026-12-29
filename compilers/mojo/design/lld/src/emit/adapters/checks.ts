@@ -20,7 +20,7 @@ export function devicePlace(link: mut<Link>, site: SourceSite, message: string):
 }
 
 /** [lld] Encode the first reported device fault without changing its source. */
-export function noted(link: mut<Link>, origin: SourceSite, code: uint32, message: string): ExpressionId {
+export function noted(frame: mut<Frame>, origin: SourceSite, code: uint32, message: string): ExpressionId {
     design();
 }
 

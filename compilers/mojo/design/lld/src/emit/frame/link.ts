@@ -3,10 +3,10 @@
  * Excludes: Data flow or call selection.
  */
 
+import { type DeviceVariant, KernelOutput } from "./kernel.js";
 import { design } from "../../../design.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
-import { KernelOutput } from "./kernel.js";
 import { IdList } from "@base/identity/list";
 import type { ConstantId } from "@core/storage/constant";
 import type { ClosureId, InstanceId, ModuleConstantId } from "@core/storage/key";
@@ -31,6 +31,17 @@ export class Link {
     promotions: PairIndex;
     tree: Tree;
     gpu: KernelOutput;
+    /** [lld] A single live variant from entry to one feature leaf through its submission. Absent in ordinary host code. */
+    variant: DeviceVariant | null;
+    /** [lld] Require the leaf that owns provider, selected answers, native names and diagnostics. */
+    current(): borrow<DeviceVariant, this> {
+        design();
+    }
+    /** [lld] Restrict device ABI decisions to emission of that leaf's device routines. */
+    inDevice(): boolean {
+        design();
+    }
+
     readonly test: boolean;
     readonly program: borrow<Program, program>;
     readonly layout: borrow<Layout, layout>;
@@ -96,10 +107,6 @@ export class Link {
     }
 
     constant(this: mut<Link>, id: ModuleConstantId): Id<Binding> {
-        design();
-    }
-
-    text(binding: Id<Binding>): boolean {
         design();
     }
 

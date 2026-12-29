@@ -3,26 +3,49 @@
  * Excludes: Walking producer operations or computing the suppliers of a job.
  */
 
+import type { ImplicitlyCopyable, mut } from "@platform/core";
+import type { Uint32Vector } from "@base/identity/uint32-vector";
+import type { Releasing } from "./release.js";
 import { design } from "../../design.js";
 import type { ClosureId } from "@core/storage/key";
-import type { mut, uint32 } from "@platform/core";
 import type { Outside } from "@program/types/outside";
 import type { Selection } from "@program/targets/control/select";
-import type { SelectedBody, Invocation } from "@program/targets/control/bodies";
+import type { SelectedBody } from "@program/targets/control/bodies";
 import type { TypeId } from "@types/rows/type-rows";
 
+/** [lld] Native origin parameters and release convention of one selected closure. A borrowed member can introduce origins but never an owned end. */
+export class CaptureConvention implements ImplicitlyCopyable {
+    readonly reads: boolean;
+    readonly changes: boolean;
+    readonly planned: boolean;
+    readonly looped: boolean;
+    readonly throwing: boolean;
+    constructor(reads: boolean, changes: boolean, planned: boolean, looped: boolean, throwing: boolean) {
+        this.reads = reads;
+        this.changes = changes;
+        this.planned = planned;
+        this.looped = looped;
+        this.throwing = throwing;
+    }
+}
 /** [lld] Physical forms for selected callables. Shared owns their rights, retention and ends. */
 export class Environments {
     /** [lld] Reserve names and representation choices from the selected type and signature facts. */
     constructor(selection: Selection) {
         design();
     }
-    /** [lld] Capture homes follow the declaration order and explicit environment input. */
-    capture(this: mut<Environments>, body: SelectedBody): void {
+    /** [lld] Walk signature.captures in order once after computing origin requirements and release layouts. Decide storage, required ends, both origin modes including nested types, native release, executor and failure together. A worker reads the selected suppliers on its own call. */
+    capture(
+        this: mut<Environments>,
+        body: SelectedBody,
+        reads: Uint32Vector,
+        changes: Uint32Vector,
+        releasing: Releasing,
+    ): void {
         design();
     }
-    /** [lld] Read Invocation.suppliers at the retained input. Preserve separate invoke and uninvoked end executors. An unresolved set supplies no proof. */
-    worker(this: mut<Environments>, call: Invocation, input: uint32): void {
+    /** [lld] Return the closed convention without visiting captures again. */
+    convention(id: ClosureId): CaptureConvention {
         design();
     }
     /** [lld] Whether the selected callable needs a native end method. */
