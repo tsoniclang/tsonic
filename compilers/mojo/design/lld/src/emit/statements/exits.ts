@@ -45,7 +45,7 @@ export function follow(reading: Reading, frame: mut<Frame>, edge: Outcome | null
     design();
 }
 
-/** [lld] Apply event changes once and follow the selected normal edge in this context. */
+/** [lld] Follow the selected normal edge in this context. Only the projected entry may change a guard. Apply this rule on returns, replacements and sequence fallthrough too. */
 export function complete(reading: Reading, frame: mut<Frame>, point: Point): void {
     design();
 }

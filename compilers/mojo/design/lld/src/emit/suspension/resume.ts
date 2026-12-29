@@ -71,3 +71,8 @@ export function activeCase(frame: Frame, wait: Suspension): borrow<Resumption, w
 export function eagerAnswer(frame: mut<Frame>, result: ExpressionId | null, failed: boolean): ExpressionId {
     design();
 }
+
+/** [lld] Transfer the producer into Head.inner with asks. Use waits and the selected resume state only on a pending request. Reenter for cancellation before taking an answer. Return arrived for the caller to distinguish item, exhaustion and failure. Never read a task result or invent a delivered type for a request. */
+export function awaitItem(reading: Reading, frame: mut<Frame>, wait: Suspension, sequence: ExpressionId): ExpressionId {
+    design();
+}

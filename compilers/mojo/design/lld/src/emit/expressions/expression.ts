@@ -79,7 +79,7 @@ function writeTypeTest(
     design();
 }
 
-/** [lld] Use the given conversion or delivery. Preserve its width, fault, origin and actual interface object. */
+/** [lld] Read the native fault site only for an occurrence with a selected fault check. Wrapping integer casts and exact widening without a check use the native conversion. Use the given conversion or delivery. Preserve its width, fault, origin and actual interface object. */
 function writeCast(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Cast<Use>): ExpressionId | null {
     design();
 }
@@ -99,7 +99,7 @@ function writeCompare(reading: Reading, frame: mut<Frame>, id: ExpressionRef, no
     design();
 }
 
-/** [lld] Emit each required effect in order inside this operand before visiting result. A failed effect skips the remaining children. */
+/** [lld] Emit each required effect in order inside this operand before visiting result. A failed effect skips the remaining children. A stopped result propagates absence even when the parent prefix has a non-void result type. */
 function writePrefix(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Prefix<Use>): ExpressionId | null {
     design();
 }
@@ -196,5 +196,10 @@ function writeWait(
 
 /** [lld] Demand a native value for this operand and reject an absent result. */
 export function required(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId {
+    design();
+}
+
+/** [lld] A numeric operator or conversion gets its checked runtime signature only at a reachable Fault occurrence. An infallible occurrence has no site argument. */
+function numericSite(reading: Reading, frame: mut<Frame>, id: ExpressionRef): ExpressionId | null {
     design();
 }

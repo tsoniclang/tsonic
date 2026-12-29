@@ -11,7 +11,7 @@ import type { ExpressionId } from "../frame/expression.js";
 import type { Traversal } from "@core/bodies/statements";
 import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 
-/** [lld] Request once per round. The enclosing traversal owns the loop boundary and onBreak. Finish the native close before forwarding an outer jump. For Cursor, source.save names the receiver initialized once before the loop. Its advance call already addresses that binding. Allocate a native counter only for indexed elements. Honor any pending delivery. */
+/** [lld] Request once per round. The enclosing traversal owns the loop boundary and onBreak. Finish the native close before forwarding an outer jump. For Cursor, source.save names the receiver initialized once before the loop. Its advance call already addresses that binding. Use a byte cursor for Scalars and advance it by the UTF-8 width of the yielded code point. Elements advance one position. Run exhausted only on the empty answer. Producer uses a consuming next(loop) for a synchronous generator or asks and arrived for an asynchronous generator. A successful answer gives the retained sequence address and one takeitem of the item type. Honor any pending delivery. */
 export function request(
     reading: Reading,
     frame: mut<Frame>,
@@ -38,5 +38,24 @@ export function exhaust(reading: Reading, frame: mut<Frame>, loop: Traversal<Use
 
 /** [lld] Use the selected close and its replacement error at a stop, early exit or cancelled request. Never repeat a close. */
 export function close(reading: Reading, frame: mut<Frame>, loop: Traversal<Use, Suspension, ItemDelivery>): void {
+    design();
+}
+
+/** [lld] Keep the owned producer in one vacancy-aware home. A pending request has moved its handle to the child chain. On a delivered item refill the same home before entering user code. A failed or exhausted request has no owner left. Close a held handle on an early exit. */
+function producer(
+    reading: Reading,
+    frame: mut<Frame>,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    source: ExpressionId,
+): void {
+    design();
+}
+/** [lld] Evaluate the native advance exactly once. Use its declared failure transfer, or a native impossible-failure handler if the typed outcome rules out failure despite the ABI. A request yields an optional address. */
+function answer(
+    reading: Reading,
+    frame: mut<Frame>,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    advance: ExpressionId,
+): ExpressionId {
     design();
 }
