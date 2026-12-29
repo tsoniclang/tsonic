@@ -1,0 +1,84 @@
+// Erased child addresses carry the number assigned by selection/frames.
+// Only this dispatch recovers the closed frame type and its entry origins.
+import type { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import type { mut, uint32 } from "@platform/core";
+import { rowAt, rowCount } from "@platform/list";
+import {
+    runtimeAddress,
+    runtimeAnswer,
+    runtimeCloseframe,
+    runtimeFailure,
+    runtimeHeadat,
+    runtimeRunframe,
+    runtimeUnreached,
+} from "../../runtime/catalog.js";
+import { Binding } from "../../tree/binding.js";
+import { FunctionItem } from "../../tree/item.js";
+import { operatorEqual } from "../../tree/operator.js";
+import { Routine } from "../../tree/routine.js";
+import { Evaluate, If, Return, type Statement } from "../../tree/statement.js";
+import { Parameter, conventionRead, Outcome, type Type } from "../../tree/type.js";
+import { applied2, runtimeCall } from "../adapters/apply.js";
+import { binary, integer, invoke0, member, reference } from "../frame/expression.js";
+import type { Link } from "../frame/link.js";
+import { frameTypeAt, loopParameter, valueType } from "./typing.js";
+
+export const stepFrames = "stepframes";
+export const closeFrames = "closeframes";
+
+function frameAt(link: mut<Link>, index: uint32): Id<Type> {
+    const count = link.names.frames.count();
+    if (index < count) {
+        return frameTypeAt(link, index);
+    }
+    const row = rowAt(link.names.frames.answers, index - count);
+    const payload = link.program.types.argument(row.result, 0);
+    const answer = link.runtime(runtimeAnswer);
+    const value = valueType(link, payload);
+    return link.typeOf1(answer, value);
+}
+
+function dispatch(link: mut<Link>, close: boolean): void {
+    let inputs = new IdList<Parameter>();
+    const at = link.tree.bindings.add(new Binding("at"));
+    const address = link.runtimeType(runtimeAddress);
+    inputs.append(link.tree.parameters.add(new Parameter(conventionRead, at, address)));
+    const loop = loopParameter(link, inputs);
+    let statements = new IdList<Statement>();
+    const count = link.names.frames.count();
+    const total = count + rowCount(link.names.frames.answers);
+    const action = close ? runtimeCloseframe : runtimeRunframe;
+    for (let index: uint32 = 0; index < total; index += 1) {
+        if (index < count && !link.layout.looped(link.names.frames.row(index).body)) {
+            continue;
+        }
+        const form = frameAt(link, index);
+        const place = reference(link.tree, at);
+        const call = applied2(link, action, form, place, loop);
+        let inside = new IdList<Statement>();
+        inside.append(link.tree.addStatement(new Evaluate(call, true)));
+        inside.append(link.tree.addStatement(new Return(null)));
+        const from = reference(link.tree, at);
+        const head = runtimeCall(link, runtimeHeadat, from);
+        const number = member(link.tree, head, "number");
+        const wanted = integer(link.tree, index + 1);
+        const test = binary(link.tree, operatorEqual, number, wanted);
+        const branch = link.tree.block(inside);
+        statements.append(link.tree.addStatement(new If(test, branch, null)));
+    }
+    const fail = link.runtime(runtimeUnreached);
+    const callee = reference(link.tree, fail);
+    const call = invoke0(link.tree, callee);
+    statements.append(link.tree.addStatement(new Evaluate(call, true)));
+    const binding = link.common(close ? closeFrames : stepFrames);
+    const error = close ? link.runtimeType(runtimeFailure) : null;
+    const parameters = link.tree.parameters.run(inputs);
+    const body = link.tree.block(statements);
+    link.item(new FunctionItem(binding, new Routine(parameters, new Outcome(null, error), body, false, null)));
+}
+
+export function writeFrames(link: mut<Link>): void {
+    dispatch(link, false);
+    dispatch(link, true);
+}

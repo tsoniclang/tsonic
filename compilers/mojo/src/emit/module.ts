@@ -28,6 +28,7 @@ import { CallbackTable } from "./types/callbacks.js";
 import { writeDispatch } from "./types/dispatch.js";
 import { Link, placeText } from "./frame/link.js";
 import { instanceBody } from "./routine.js";
+import { writeFrames } from "./types/frames.js";
 import { writeSequence } from "./types/sequence.js";
 import { writeSteps } from "./releases/step.js";
 import { writeStruct } from "./types/struct.js";
@@ -219,6 +220,9 @@ export function emitTypes(
         ) {
             link.struct(type);
         }
+    }
+    if (names.frames.stepped(layout)) {
+        writeFrames(link);
     }
     if (layout.steps.any()) {
         writeSteps(link);

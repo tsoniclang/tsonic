@@ -236,13 +236,19 @@ test("a projection cannot supply a writable receiver from a read loan", () =>
         "ACCESS01",
     ));
 
-test("a temporary cannot back a projected place", () =>
-    check(
-        projections +
-            `
-    export function run(): uint32 { return new G().value; }`,
-        "LOAN01",
-    ));
+test("a temporary can supply a projected value until the end of the expression", () => {
+    for (const selection of [".value", '["x"]']) {
+        const read = `new G()${selection}`;
+        check(projections + `export function run(): uint32 { return ${read}; }`);
+        check(
+            projections +
+                `function use(n: uint32): uint32 {return n;}
+            export function run(): uint32 {return use(${read});}`,
+        );
+        check(projections + `export function run(): uint32 {const n: borrow<uint32> = ${read}; return n;}`, "LOAN01");
+        check(projections + `export function run(g: G): borrow<uint32, g> {return ${read};}`, "ORIGIN02");
+    }
+});
 
 test("a missing ordinary field is not sought through the referent", () =>
     check(

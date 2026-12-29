@@ -47,7 +47,7 @@ import {
 import { Destination, faulty } from "../places/findings.js";
 import { refine } from "../places/places.js";
 import { writtenType, present } from "../inputs/static.js";
-import { Explicit, lasting } from "../places/transfers.js";
+import { Explicit } from "../places/transfers.js";
 import { LeftOut, Overloads } from "../inference/overloads.js";
 import { Pattern } from "../values/patterns.js";
 import { Apply, type Solving } from "../calls/application.js";
@@ -493,10 +493,8 @@ export class Calls {
         }
         this.stack.results.pop();
         const invocation = new Invocation(node, node, new Siblings(1, request.index ? 1 : 0), null);
-        if (!lasting(context, rows, receiver, reports)) {
-            this.stack.results.append(faulty(context, rows, node));
-            return true;
-        }
+        // As for an ordinary call, a temporary lives through this expression.
+        // The use of the result determines whether the loan must last longer.
         const target = is<Family>(family)
             ? invocation.chosen(context, family, base, null, reports)
             : new Overloads(family, null, null, null, new LeftOut(null, null));

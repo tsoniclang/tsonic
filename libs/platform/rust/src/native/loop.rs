@@ -132,7 +132,8 @@ thread_local! {
 
 pub fn endthread() -> Result<(), Failure> { THREAD.with(|slots| close(&slots.0)) }
 
-#[derive(Default)]
+// Stored Rust futures retain the same local table. The source driver alone closes it.
+#[derive(Clone, Default)]
 pub struct Executor(Local);
 
 impl Executor {
@@ -182,4 +183,33 @@ pub unsafe fn reserve_thread<H, T>(_: impl Sized, key: u32) -> Result<Reservatio
 /// The checked executor slot key fixes both types and its retirement.
 pub unsafe fn reserve_executor<H, T>(_: impl Sized, key: u32, executor: &Executor) -> Result<Reservation<H, T>, Failure> {
     Reservation::reserve(&executor.0, key)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+
+    #[test]
+    fn future_sees_the_driver_slot_and_its_single_retirement() {
+        let mut driver = Executor::new();
+        let retained = driver.clone();
+        let calls = Rc::new(Cell::new(0));
+        let count = calls.clone();
+        let address = NonNull::from(calls.as_ref()).cast();
+        {
+            let mut slots = driver.0.borrow_mut();
+            assert_eq!(slots.reserve(7).unwrap(), None);
+            slots.entries.insert(7, Some(address));
+            slots.retirement.push(Box::new(move || {
+                count.set(count.get() + 1);
+                Ok(())
+            }));
+        }
+        assert_eq!(retained.0.borrow_mut().reserve(7).unwrap(), Some(address));
+        driver.close().unwrap();
+        assert!(retained.0.borrow_mut().reserve(7).is_err());
+        drop(retained);
+        assert_eq!(calls.get(), 1);
+    }
 }
