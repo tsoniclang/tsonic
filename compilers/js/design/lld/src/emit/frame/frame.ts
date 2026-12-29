@@ -48,6 +48,8 @@ export class Frame {
     closing: Id<Binding> | null;
     /** [lld] Per-finalizer native selectors for entries with several destinations. */
     selectors: PairIndex;
+    /** [lld] Number of open conditional expression arms. */
+    armDepth: uint32;
     /** [lld] Per scope, first ordered end handled by an open native finally, initially the end count. Ineligible scopes have no native suffix. */
     limits: Uint32Vector;
     labels: PairIndex;
@@ -118,8 +120,18 @@ export class Frame {
         design();
     }
 
-    /** [lld] Reserve this payload slot once for the activation. Emit its assignment here before cleanup, even when a different exit also uses the slot. */
-    setPending(this: mut<Frame>, binding: Id<Binding>, value: ExpressionId): void {
+    /** [lld] Start collecting a lazy expression arm. Nested arms share their outermost declaration scope. */
+    enterArm(this: mut<Frame>): void {
+        design();
+    }
+
+    /** [lld] Return the arm statements. At the outermost arm emit declarations for its save slots in the containing scope. */
+    leaveArm(this: mut<Frame>): IdList<Statement> {
+        design();
+    }
+
+    /** [lld] Assign in place. Reserve the name once at routine scope for pending exits, or at the outer expression for an arm save. */
+    setSlot(this: mut<Frame>, binding: Id<Binding>, value: ExpressionId, throughExit: boolean): void {
         design();
     }
 

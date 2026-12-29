@@ -66,7 +66,13 @@ function directInputs(source: Source): Uint32Vector {
     design();
 }
 
-/** [lld] Reserve the pending home once in the routine and assign its value, cell or pair before cleanup. */
-export function storePending(frame: mut<Frame>, source: Source, id: BindingRef, input: Stored): void {
+/** [lld] Assign the selected value, cell or pair to one save slot. A pending exit needs routine scope, an arm save needs the surrounding expression scope. */
+export function storeSlot(
+    frame: mut<Frame>,
+    source: Source,
+    id: BindingRef,
+    input: Stored,
+    throughExit: boolean,
+): void {
     design();
 }

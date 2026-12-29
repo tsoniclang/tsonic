@@ -160,7 +160,7 @@ function leave(frame: mut<Frame>, source: Source, id: StatementRef): BindingRef 
     design();
 }
 
-/** [lld] Evaluate a return or error once before explicit exit work. Reuse the same payload written by Use.save. Otherwise write the selected pending home with storePending before explicit cleanup. Preserve the base and optional key separately. Use the native expression only if both installation and departure are silent. */
+/** [lld] Evaluate a return or error once before explicit exit work. Reuse the same payload written by Use.save. Otherwise write the selected pending home with storeSlot before explicit cleanup. Preserve the base and optional key separately. Use the native expression only if both installation and departure are silent. */
 function exitingValue(
     frame: mut<Frame>,
     source: Source,

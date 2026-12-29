@@ -34,7 +34,7 @@ export function represented(frame: mut<Frame>, source: Source, from: TypeId, tar
     design();
 }
 
-/** [lld] At a non-null Use.save write a shared pending payload with storePending or declare a lexical home once, preserving a cell or a key where requested. Return a value read for owned storage, the original base and key for an address. The saved home controls its representation. Widen to the selected owner type here, before any later operand can fail. Load a computed element into a direct read or value slot. Keep both coordinates in a keyed loan slot, and preserve the slot of a saved cell. */
+/** [lld] At a non-null Use.save write a shared pending payload with storeSlot or declare a lexical home once, preserving a cell or a key where requested. Return a value read for owned storage, the original base and key for an address. The saved home controls its representation. Widen to the selected owner type here, before any later operand can fail. Load a computed element into a direct read or value slot. Keep both coordinates in a keyed loan slot, and preserve the slot of a saved cell. */
 export function save(frame: mut<Frame>, source: Source, use: Use, value: Stored): Stored {
     design();
 }
@@ -44,7 +44,7 @@ function pendingOperand(frame: Frame, source: Source, use: Use, id: BindingRef):
     design();
 }
 
-/** [lld] Initialize the selected receiver or save once. Use a routine home if the same binding receives the pending transfer. Preserve an already established receiver at the subsequent save. */
+/** [lld] Initialize the selected receiver or save once. Use a routine home if the same binding receives the pending transfer. Otherwise reserve an arm save immediately outside the outermost arm. Preserve an already established receiver at the subsequent save. */
 export function establish(frame: mut<Frame>, source: Source, use: Use, id: BindingRef, value: Stored): void {
     design();
 }
