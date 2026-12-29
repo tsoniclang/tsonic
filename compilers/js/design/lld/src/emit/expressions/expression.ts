@@ -188,7 +188,7 @@ function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored
     design();
 }
 
-/** [lld] Finish the open operation, preserving only its own failure path. Its caller handles success at the selected observation or delivery. */
+/** [lld] Finish the open operation. Apply replacement at this point even without direct failure. Supply the prepared invocation to EndRange, whose own failed-end route governs removed contents. Protect an ordinary operation with its direct failure. Its caller handles success at the selected observation or delivery. */
 function protectedOperation(frame: mut<Frame>, source: Source, event: Event, value: Stored, effect: boolean): Stored {
     design();
 }

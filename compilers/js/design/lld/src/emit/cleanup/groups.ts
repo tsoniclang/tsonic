@@ -43,7 +43,7 @@ export function checkResults(frame: mut<Frame>, source: Source, event: Event): v
     design();
 }
 
-/** [lld] Apply the local action of one representative, with the supplied installation for replacement. */
+/** [lld] Apply the local action of one representative, with the supplied assignment or invocation for replacement. Use the plain operation in a context without replacement work. */
 function perform(frame: mut<Frame>, source: Source, row: Outcomes, kind: uint32, installation: Block | null): void {
     design();
 }

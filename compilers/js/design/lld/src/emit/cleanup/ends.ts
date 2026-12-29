@@ -25,7 +25,7 @@ export function nativeEnd(frame: Frame, source: Source, work: End): boolean {
     design();
 }
 
-/** [lld] Use the selected hook for EndValue, descending shortened range for EndRange and the held offer for EndOffer. An explicit physical release is inconsistent with the empty retained set. */
+/** [lld] Use the selected hook for EndValue and the held offer for EndOffer. EndRange uses the prepared operation in writeGeneral. An explicit physical release is inconsistent with the empty retained set. */
 export function writeEnd(frame: mut<Frame>, source: Source, work: End, site: SourceSite): void {
     design();
 }

@@ -8,7 +8,7 @@ import type { Source } from "../frame/source.js";
 import type { Block } from "../../tree/block.js";
 import type { Entry, StepRef } from "@program/targets/control/cleanup";
 
-/** [lld] Emit the addressed steps with guard branches and explicit success and residual failure paths. Write the one supplied installation block for Install, including its residual entry. Share each lexical continuation by its supplied identity. */
+/** [lld] Emit the addressed steps with guard branches and explicit success and residual failure paths. Use the prepared assignment at Install including its residual entry. At EndRange execute the prepared native operation once under the selected action failure. Share each lexical continuation by its supplied identity. */
 /** [lld] At Install include the prepared writes in the current branch. Assignment needs no additional scope. */
 export function writeGeneral(
     frame: mut<Frame>,
