@@ -36,7 +36,7 @@ import {
     type StartId,
 } from "../../../core/bodies/release.js";
 import type { Child, Pause } from "../../../core/bodies/links.js";
-import { Loop, Protected, Sequence, Traversal } from "../../../core/bodies/statements.js";
+import { Branch, Loop, Protected, Sequence, Traversal } from "../../../core/bodies/statements.js";
 import { ExpressionRef, Point, ProofOnly, StatementRef } from "../../../core/bodies/structure.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import { Call } from "../../../core/operations/call.js";
@@ -45,11 +45,19 @@ import { Leave, Loop as Repeat, ReturnExit, Scope, ThrowExit } from "../../../co
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import type { ScopeId } from "../../../core/storage/marks.js";
 import { Write } from "../../../core/operations/transfer.js";
-import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../../platform/core.js";
+import {
+    type borrow,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { Outline } from "../../rows/outline.js";
 import { Breaking, ClosingBody, Normal, Raising, Returning, Value } from "../../../core/bodies/ways.js";
-import type { Actions } from "./exits.js";
+import { type Actions, sameExit } from "./exits.js";
 
 export function proofOnly(code: Verified, point: Point): boolean {
     const tree = code.body.structure();
@@ -379,6 +387,9 @@ function entrance(code: Verified, op: OperationId): Point {
             if (is<Sequence>(row.kind)) {
                 return row.kind.enter;
             }
+            if (is<Scope>(operation) && operation.body.count === 0 && is<Branch<Child>>(row.kind)) {
+                return new Point(row.kind.test.expression, 0);
+            }
             if (is<Repeat>(operation) && is<Traversal<Child, Pause, Point>>(row.kind)) {
                 return row.kind.request;
             }
@@ -489,9 +500,10 @@ export class Landings {
     private readonly last: Uint32Vector;
     private readonly changed: Uint32Vector;
     private readonly continuations: Uint32Vector;
+    private readonly failed: Uint32Vector;
     readonly conflict: Point | null;
 
-    constructor(code: Verified, points: List<Point | null>, actions: Actions) {
+    constructor(code: Verified, points: List<Point | null>, actions: Actions, failed: owned<Uint32Vector>) {
         const changed = changedStarts(code, actions);
         let targets = createList<Point | null>();
         let links = zeros(code.routeCount());
@@ -568,7 +580,17 @@ export class Landings {
         this.last = move(last);
         this.changed = move(changed);
         this.continuations = move(linked);
+        this.failed = move(failed);
         this.conflict = conflict;
+    }
+
+    failure(action: ActionId): StartId | null {
+        const number = this.failed.at(action.position);
+        return number === 0 ? null : new Id<Start>(number - 1);
+    }
+
+    sameWork(code: Verified, left: StartId, right: StartId): boolean {
+        return sameExit(code, this.failed, this.changed, left, right);
     }
 
     next(route: RouteId): StartId | null {
@@ -610,32 +632,6 @@ function sameTarget(code: Verified, a: Landing, b: Landing): boolean {
     return is<First>(left) && is<First>(right) && left.block.same(right.block);
 }
 
-function sameAction(a: ActionId | null, b: ActionId | null): boolean {
-    return a === null ? b === null : b !== null && a.same(b);
-}
-
-function sameWork(code: Verified, a: StartId, b: StartId): boolean {
-    const left = code.exits(a);
-    const right = code.exits(b);
-    if (left.count !== right.count) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < left.count; i += 1) {
-        const x = code.exit(code.at(left, i));
-        const y = code.exit(code.at(right, i));
-        if (!x.scope.same(y.scope) || !sameAction(x.first, y.first) || !sameAction(x.after, y.after)) {
-            return false;
-        }
-    }
-    // A shared action id identifies the full chain, including the failed-end routes.
-    const u = code.answer(a);
-    const v = code.answer(b);
-    if (!is<Possible>(u) || !is<Possible>(v)) {
-        return false;
-    }
-    return sameAction(code.route(u.route).first, code.route(v.route).first);
-}
-
 function localRoute(route: Route, exhaustion: boolean): boolean {
     if (!exhaustion) {
         return is<Normal>(route.reason);
@@ -658,7 +654,7 @@ function localPath(code: Verified, landings: Landings, a: StartId, b: StartId, e
             !localRoute(code.route(y.route), exhaustion) ||
             landings.changes(left) ||
             landings.changes(right) ||
-            !sameWork(code, left, right) ||
+            !landings.sameWork(code, left, right) ||
             !arrives(code.start(left), code.arrival(x.route)) ||
             !arrives(code.start(right), code.arrival(y.route))
         ) {
@@ -786,21 +782,25 @@ function leaves(code: Verified, id: StartId): boolean {
     const start = code.start(id);
     const edge = start.site;
     const answer = code.answer(id);
-    if (!is<Edge>(edge) || !edge.way.same(wayLeft) || !is<Possible>(answer) || start.waiting === null) {
+    if (!is<Edge>(edge) || !is<Possible>(answer) || start.waiting === null) {
         return false;
     }
     const op = code.body.row(edge.operation).operation;
     const after = code.arrival(answer.route);
-    if (!is<Leave>(op) || after.waiting !== null || after.closing !== null) {
+    if (after.waiting !== null || after.closing !== null) {
         return false;
     }
     const route = code.route(answer.route);
     const to = route.to;
     const reason = route.reason;
-    if (is<ReturnExit>(op.exit)) {
-        return is<Returning>(reason) && is<Caller>(to);
-    }
-    if (!is<ThrowExit>(op.exit)) {
+    if (is<Leave>(op) && edge.way.same(wayLeft)) {
+        if (is<ReturnExit>(op.exit)) {
+            return is<Returning>(reason) && is<Caller>(to);
+        }
+        if (!is<ThrowExit>(op.exit)) {
+            return false;
+        }
+    } else if (!is<Call>(op) || !edge.way.same(wayFailed)) {
         return false;
     }
     if (is<Raising>(reason)) {
@@ -842,7 +842,7 @@ function sameLeave(a: Route, b: Route): boolean {
     return left !== null && right !== null && left.same(right);
 }
 
-function equivalent(code: Verified, first: StartId, current: StartId): boolean {
+function equivalent(code: Verified, landings: Landings, first: StartId, current: StartId): boolean {
     const x = code.start(first).site;
     const y = code.start(current).site;
     const a = code.answer(first);
@@ -854,7 +854,7 @@ function equivalent(code: Verified, first: StartId, current: StartId): boolean {
         is<Possible>(a) &&
         is<Possible>(b) &&
         sameLeave(code.route(a.route), code.route(b.route)) &&
-        sameWork(code, first, current)
+        landings.sameWork(code, first, current)
     );
 }
 
@@ -876,10 +876,51 @@ export function commonLeave(code: Verified, landings: Landings, rows: List<Alter
         ) {
             return false;
         }
-        if (first !== null && (landings.changes(first) || landings.changes(id) || !equivalent(code, first, id))) {
+        if (
+            first !== null &&
+            (landings.changes(first) || landings.changes(id) || !equivalent(code, landings, first, id))
+        ) {
             return false;
         }
         first = id;
     }
     return first !== null;
+}
+
+export function commonCall(code: Verified, landings: Landings, rows: List<AlternativesAt>): boolean {
+    let prior: StartId | null = null;
+    let local: StartId | null = null;
+    for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+        const row = rowAt(rows, i);
+        const failed = row.failed;
+        const completed = row.completed;
+        if (
+            failed === null ||
+            completed === null ||
+            row.left !== null ||
+            row.yes !== null ||
+            row.no !== null ||
+            row.closed !== null ||
+            row.exhausted !== null ||
+            row.replacement !== null ||
+            !leaves(code, failed) ||
+            landings.changes(failed)
+        ) {
+            return false;
+        }
+        const x = code.start(failed).site;
+        const y = code.start(completed).site;
+        if (!is<Edge>(x) || !is<Edge>(y) || !x.operation.same(y.operation)) {
+            return false;
+        }
+        if (prior !== null && !equivalent(code, landings, prior, failed)) {
+            return false;
+        }
+        if (!localPath(code, landings, local === null ? completed : local, completed, false)) {
+            return false;
+        }
+        prior = failed;
+        local = completed;
+    }
+    return prior !== null;
 }

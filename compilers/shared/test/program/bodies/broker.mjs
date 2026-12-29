@@ -283,7 +283,17 @@ export function compareBrokerExits(api, assembly, body) {
         for (const trace of right) {
             assert.deepEqual(trace, expected, "selected " + which);
         }
-        assert.deepEqual(left, right, "all " + which + " contexts");
+        if (which === "callback") {
+            // A failure leaving the finalizer replaces each incoming transfer.
+            // Compare the one selected path with every checked continuation.
+            assert.equal(left.length, 3);
+            assert.equal(right.length, 1);
+            for (const trace of left) {
+                assert.deepEqual(trace, right[0]);
+            }
+        } else {
+            assert.deepEqual(left, right, "all " + which + " contexts");
+        }
     }
     compare("lock", outer);
     compare("unlocked", ["unlock"]);
