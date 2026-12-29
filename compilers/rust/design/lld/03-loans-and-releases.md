@@ -117,6 +117,11 @@ fallible signature. Also build and run the installed js:abort example.
 
 Use `cleanup(type)` from the checked program. NoEnd has no release action. Native claims such as Text handles still drop once. Storage has plain=true. Free the allocation without language cleanup. Cleanup has plain=false. Invoke its optional hook with `&mut self` and render parts in the given order. FieldPart projects a field, ArmPart matches the actual arm, ElementsPart walks the owned storage backwards, PayloadPart enters the held value. Dispatch erased cleanups through their owner. Never reverse an already ordered plan.
 
+A recursive group can include a block or copied handle through its type arguments. Ask the selection whether the
+payload is empty at release before marking the group for Rust work. An empty block frees storage by ordinary drop.
+A copied handle never visits its referent. Preserve any independent work of the representation, such as an erased
+callable, and the checked release of an element taken out of a block.
+
 At RunEnd, Always takes unconditionally. ByFlag samples its named bit. IfReady takes the Yield item directly from `Frame.ready` as in part 5. Use the slot or place `end` proof for a function's release only. None retains the full effect. Some with no closure has no environment. Some with a closure uses that nonthrowing environment end. For a hook consult its verified body effect, including release failure.
 
 Use FunctionEnd only for its occupant. Use the action guard and LiveParts for occupancy, Frame.live for suspension and replaced(start) at a write. Close the producer once. Its own state selects the unopened inputs or the closed route.
