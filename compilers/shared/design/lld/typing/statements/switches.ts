@@ -6,13 +6,14 @@
 import { design } from "../../design.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type mut, type owned } from "../../platform/core.js";
+import type { List } from "../../platform/list.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { type Clause, type Switch } from "../../syntax/nodes/statement.js";
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
 import { type ExpressionId } from "../rows/expressions.js";
 import { Steps } from "../patterns/steps.js";
-import { type SwitchChoice, type Sequence, type StatementId } from "../rows/statements.js";
+import { type CaseKey, type SwitchChoice, type Sequence, type StatementId } from "../rows/statements.js";
 
 export class Cases {
     private constructor(context: Context, value: NodeId, subject: ExpressionId, keeping: owned<Steps | null>) {
@@ -36,7 +37,7 @@ export class Cases {
     /** [lld]
      * Collect each CaseKey as the label is checked, before entering its
      * shared body. Keep the failed-test facts for the next label and join
-     * the matching paths. Record default separately, including after keys.
+     * the matching paths. Return the ordered keys for leave. Record default separately, including after keys.
      */
     enter(
         this: mut<Cases>,
@@ -45,7 +46,7 @@ export class Cases {
         node: NodeId,
         data: Clause,
         reports: mut<Reports>,
-    ): void {
+    ): List<CaseKey> {
         design();
     }
 
@@ -57,6 +58,7 @@ export class Cases {
         this: mut<Cases>,
         context: mut<Context>,
         node: NodeId,
+        keys: owned<List<CaseKey>>,
         body: StatementId | null,
         reports: mut<Reports>,
     ): void {
@@ -64,12 +66,12 @@ export class Cases {
     }
 
     /** [lld]
-     * Check coverage and close the held subject scope. Publish SwitchChoice,
+     * Consume the arms, check coverage and close the held subject scope. Publish SwitchChoice,
      * wrapped by the existing scoped sequence only when the subject is held.
      * Never drop the last test merely because its success is exhaustive.
      */
     close(
-        this: mut<Cases>,
+        this: owned<Cases>,
         context: mut<Context>,
         rows: mut<TypedRows>,
         reports: mut<Reports>,
