@@ -767,3 +767,39 @@ test("replacing a whole owner preserves its first acquisition, moving it away br
         }
     }
 });
+
+test("traversal exhaustion ends the cursor before the source on one departure", () => {
+    const body = compile(`
+        import { operators } from "lang:arithmetic";
+        class Walk {
+            values: borrow<int32[], values>;
+            constructor(values: int32[]) { this.values = values; }
+            [operators.next](this: mut<Walk>): int32 | null { return null; }
+            @drop release(this: mut<Walk>): void {}
+        }
+        class Bag {
+            items: int32[];
+            constructor() { this.items = [1]; }
+            [operators.iterate](this: Bag): origins<Walk, this> { return new Walk(this.items); }
+            @drop release(this: mut<Bag>): void {}
+        }
+        export function run(): int32 {
+            let total = 0;
+            for (const item of new Bag()) { total += item; }
+            return total;
+        }
+    `)();
+    const row = body.named("traversal")[0].value;
+    const exit = body.event(row.onBreak).outcomes.value.completed.value.transfer;
+    assert.equal(exit.crossed.length, 2);
+    assert.notDeepEqual(exit.crossed[0], exit.crossed[1]);
+    for (const keep of [false, true]) {
+        const plan = api.cleanupOf(body.sample, keep);
+        const cursor = plan.entries[exit.entry.position];
+        const source = plan.entries[cursor.success.value.position];
+        assert.deepEqual([cursor.scope, source.scope], exit.crossed);
+        for (const entry of [cursor, source]) {
+            assert.ok(entry.start.value.index !== undefined || entry.start.value.plan !== undefined);
+        }
+    }
+});

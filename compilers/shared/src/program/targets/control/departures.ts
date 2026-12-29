@@ -598,7 +598,7 @@ export class Departures {
                 point = null;
             } else if (linked !== null) {
                 point = owners.point(code, actions, id, linked, blocks);
-                if (point === null || !starts.include(code, actions, point, id)) {
+                if (point === null) {
                     valid = false;
                     if (conflict === null) {
                         conflict = linked;
@@ -626,6 +626,16 @@ export class Departures {
                 conflict = landings.conflict;
             }
         }
+        for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+            const id = new Id<Start>(i);
+            const point = rowAt(points, i);
+            if (point !== null && !landings.continued(id) && !starts.include(code, actions, point, id)) {
+                valid = false;
+                if (conflict === null) {
+                    conflict = point;
+                }
+            }
+        }
         this.flags = new Flags(code, actions);
         this.actions = move(actions);
         this.view = view;
@@ -650,6 +660,10 @@ export class Departures {
         const skip = position > 0 && !prelude(code, start, answer.route);
         const n = this.entries.at(start.position) + position;
         return new EntryKey(this.view.owner, skip ? n - 1 : n);
+    }
+
+    continued(start: StartId): boolean {
+        return this.outline.landings.continued(start);
     }
 
     onward(start: StartId): EntryKey | null {

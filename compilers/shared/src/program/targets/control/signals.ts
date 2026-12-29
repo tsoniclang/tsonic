@@ -404,8 +404,55 @@ function changedStarts(code: Verified, actions: Actions): Uint32Vector {
     return move(changed);
 }
 
-// Resolve forwarding chains once. A named completion stops the chain
-// even when no end runs there. Only unnamed normal steps can forward.
+function samePoint(x: Point, y: Point): boolean {
+    return (
+        x.phase === y.phase &&
+        (is<StatementRef>(x.node)
+            ? is<StatementRef>(y.node) && x.node.position === y.node.position
+            : is<ExpressionRef>(y.node) && x.node.position === y.node.position)
+    );
+}
+
+// A route may be shared. Only a unique preceding start can establish
+// that a named completion belongs to the same public occurrence.
+function sourceStarts(code: Verified): Uint32Vector {
+    let sources = zeros(code.routeCount());
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        const answer = code.answer(new Id<Start>(i));
+        if (is<Possible>(answer)) {
+            const at = answer.route.position;
+            const old = sources.at(at);
+            sources.replace(at, old === 0 ? i + 1 : code.startCount() + 1);
+        }
+    }
+    return move(sources);
+}
+
+function consecutive(code: Verified, points: List<Point | null>, number: uint32, step: StartId): boolean {
+    if (number === 0 || number > code.startCount() || number === step.position + 1) {
+        return false;
+    }
+    const previous = new Id<Start>(number - 1);
+    const left = code.start(previous);
+    const right = code.start(step);
+    const a = left.site;
+    const b = right.site;
+    if (
+        !is<Edge>(a) ||
+        !is<Edge>(b) ||
+        !a.way.same(wayCompleted) ||
+        a.operation.same(b.operation) ||
+        !same(left, right)
+    ) {
+        return false;
+    }
+    const x = rowAt(points, previous.position);
+    const y = rowAt(points, step.position);
+    return x !== null && y !== null && samePoint(x, y);
+}
+
+// Resolve forwarding chains once. A new public occurrence stops the
+// chain even when no end runs there.
 function terminals(code: Verified, links: Uint32Vector): Uint32Vector {
     const count = links.count();
     let result = zeros(count);
@@ -441,12 +488,15 @@ export class Landings {
     private readonly links: Uint32Vector;
     private readonly last: Uint32Vector;
     private readonly changed: Uint32Vector;
+    private readonly continuations: Uint32Vector;
     readonly conflict: Point | null;
 
     constructor(code: Verified, points: List<Point | null>, actions: Actions) {
         const changed = changedStarts(code, actions);
         let targets = createList<Point | null>();
         let links = zeros(code.routeCount());
+        const sources = sourceStarts(code);
+        let named = zeros(code.startCount());
         let linked = zeros(code.startCount());
         let conflict: Point | null = null;
         for (let i: uint32 = 0; i < code.routeCount(); i += 1) {
@@ -468,12 +518,19 @@ export class Landings {
                     if (step !== null) {
                         const actual = rowAt(points, step.position);
                         const answer = code.answer(step);
-                        if (actual !== null && !proofOnly(code, actual)) {
+                        const chain =
+                            actual !== null &&
+                            !proofOnly(code, actual) &&
+                            is<Normal>(code.route(id).reason) &&
+                            consecutive(code, points, sources.at(i), step);
+                        if (actual !== null && !proofOnly(code, actual) && !chain) {
                             target = actual;
+                            named.replace(step.position, 1);
                         } else if (
                             is<Possible>(answer) &&
                             is<Normal>(code.route(answer.route).reason) &&
-                            (resumption(code, step) ||
+                            (chain ||
+                                resumption(code, step) ||
                                 (!carriesWork(code, actions, step) && changed.at(step.position) === 0))
                         ) {
                             target = null;
@@ -490,6 +547,10 @@ export class Landings {
         }
         for (let i: uint32 = 0; i < code.startCount(); i += 1) {
             const id = new Id<Start>(i);
+            if (linked.at(i) !== 0 && named.at(i) !== 0) {
+                conflict = rowAt(points, i);
+                break;
+            }
             if (linked.at(i) === 0 && resumption(code, id)) {
                 const at = code.start(id).site;
                 if (is<Edge>(at)) {
@@ -506,12 +567,17 @@ export class Landings {
         this.links = move(links);
         this.last = move(last);
         this.changed = move(changed);
+        this.continuations = move(linked);
         this.conflict = conflict;
     }
 
     next(route: RouteId): StartId | null {
         const n = this.links.at(route.position);
         return n === 0 ? null : new Id<Start>(n - 1);
+    }
+
+    continued(id: StartId): boolean {
+        return this.continuations.at(id.position) !== 0;
     }
 
     changes(id: StartId): boolean {
@@ -528,14 +594,7 @@ function sameTarget(code: Verified, a: Landing, b: Landing): boolean {
     const x = a.point;
     const y = b.point;
     if (x !== null || y !== null) {
-        return (
-            x !== null &&
-            y !== null &&
-            x.phase === y.phase &&
-            (is<StatementRef>(x.node)
-                ? is<StatementRef>(y.node) && x.node.position === y.node.position
-                : is<ExpressionRef>(y.node) && x.node.position === y.node.position)
-        );
+        return x !== null && y !== null && samePoint(x, y);
     }
     const left = code.route(a.route).to;
     const right = code.route(b.route).to;
