@@ -1,14 +1,9 @@
+import { carrierBlock, carrierUnsafeCell } from "@types/rows/carrier";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { FieldPart } from "@core/storage/layout";
 import { machineFree } from "../../runtime/catalog.js";
-import {
-    libraryBlock,
-    libraryUnsafeCell,
-    libraryAsyncSequence,
-    librarySequence,
-    libraryTask,
-} from "@names/declarations/standard";
+import { libraryAsyncSequence, librarySequence, libraryTask } from "@names/declarations/standard";
 import type { TypeId } from "@types/rows/type-rows";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
@@ -289,11 +284,12 @@ function releaseResource(
         throw new Error("Expected a resource");
     }
     const payload = shape.payload;
-    if (shape.library.same(libraryBlock)) {
+    const carrier = types.program.types.carrier(type);
+    if (carrier !== null && carrierBlock.same(carrier.kind)) {
         const free = link.invoke1(machineFree, value);
         return one(link.tree, new Evaluate(free));
     }
-    if (shape.library.same(libraryUnsafeCell) && payload !== null) {
+    if (carrier !== null && carrierUnsafeCell.same(carrier.kind) && payload !== null) {
         if (!types.layout.releasing.has(payload)) {
             return new IdList<Statement>();
         }

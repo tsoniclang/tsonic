@@ -20,7 +20,8 @@ import { type JavaScriptOptions, type Profile, profileWorker } from "../selectio
 import type { JavaScriptRequest } from "../selection/request.js";
 import { JavaScriptFile } from "./files.js";
 import { bindingRows, exportRows, type JavaScriptBinding, type JavaScriptExport } from "./manifest.js";
-import { checkDriver, startModule, startPath } from "./start.js";
+import { checkDriver } from "../selection/failure.js";
+import { startModule, startPath } from "./start.js";
 
 export { JavaScriptFile } from "./files.js";
 

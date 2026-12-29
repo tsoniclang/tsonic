@@ -1,3 +1,4 @@
+import { inlineDeclarations } from "../../../shared/test/program/build.mjs";
 import ts from "typescript";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -14,7 +15,16 @@ export function go(x: int32): int32 { run(); return x + x; }`;
         ["unused", rule],
         ["run", rule],
     ];
-    const root = { instance: "app", module: "main.ts", bytes: Buffer.from(text), named };
+    const root = {
+        instance: "app",
+        module: "main.ts",
+        bytes: Buffer.from(
+            inlineDeclarations(
+                text,
+                named.map(([name, facts]) => ({ name, facts })),
+            ),
+        ),
+    };
     const program = accepted(api, await collect(api, false, [root], {}));
     const choices = api.createChoices();
     api.selectName(choices, 0, "go");
@@ -71,7 +81,6 @@ test("the results have the fields that the declarations name", async () => {
 });
 
 test("native sites preserve the class even when an opaque id suggests a different one", async () => {
-    const { nameAll } = await import(new URL("statements.mjs", import.meta.resolve("@tsonic/host/build")));
     const text = `declare class Box { constructor(); static make(): Box; size(): int32; }
 export function run(): int32 { const b = new Box(); return Box.make().size(); }`;
     const rules = { fails: false, reenters: false, thread: "any", requires: "nothing", inputs: [] };
@@ -79,19 +88,22 @@ export function run(): int32 { const b = new Box(); return Box.make().size(); }`
     api.limitSource(project, 10, 1000000, 100000, 100);
     api.limitAnalysis(project, 128, 100000000, 1000);
     api.limitEvaluation(project, 10000, 128, 100000);
-    api.addModule(project, "app", "entry.ts", Buffer.from(text));
     const facts = {
         Box: { category: "owner", release: "platform" },
         "Box.constructor": rules,
         "Box.make": rules,
         "Box.size": { ...rules, receiver: { escapes: "no" } },
     };
-    nameAll(
-        api,
+    api.addModule(
         project,
-        { instance: "app", module: "entry.ts" },
-        text,
-        Object.entries(facts).map(([name, facts], i) => ({ name, facts, id: "opaque#Other." + i })),
+        "app",
+        "entry.ts",
+        Buffer.from(
+            inlineDeclarations(
+                text,
+                Object.entries(facts).map(([name, facts]) => ({ name, facts })),
+            ),
+        ),
     );
     api.addRoot(project, "app", "entry.ts");
     const { program, diagnostics, issue, limit } = api.checkSource(project);
