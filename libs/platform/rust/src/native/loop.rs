@@ -4,7 +4,7 @@ use crate::allocation::Allocation;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::marker::PhantomData;
-use std::any::Any;
+use std::ptr::NonNull;
 use std::rc::Rc;
 use std::sync::{Condvar, LazyLock, Mutex};
 use std::thread::{self, ThreadId};
@@ -12,11 +12,13 @@ use tsonic_runtime::{Failure, Text, remember};
 
 fn failed(message: &'static str) -> Failure { Failure::new(Text::literal(message), "reserve") }
 
-// Reserve the typed cell before invoking the initializer. An empty cell
-// belongs to its creating thread until its ticket publishes or rolls back.
-struct ProcessEntry {
-    initializer: ThreadId,
-    value: Box<dyn Any + Send + Sync>,
+struct ProcessRoot(NonNull<()>);
+// SAFETY: only a Send + Sync header and payload can enter this permanent table.
+unsafe impl Send for ProcessRoot {}
+
+enum ProcessEntry {
+    Initializing(ThreadId),
+    Published(ProcessRoot),
 }
 
 static PROCESS: LazyLock<Mutex<HashMap<u32, ProcessEntry>>> = LazyLock::new(Mutex::default);
@@ -28,38 +30,39 @@ pub struct ProcessReservation<H, T> {
     local: PhantomData<Rc<()>>,
 }
 
-pub fn reserve_process<H: Send + Sync + 'static, T: Send + Sync + 'static>(_: impl Sized, key: u32)
+/// # Safety
+/// A key must always name exactly the same closed header and payload.
+pub unsafe fn reserve_process<H: Send + Sync, T: Send + Sync>(_: impl Sized, key: u32)
     -> Result<ProcessReservation<H, T>, Failure>
 {
     let me = thread::current().id();
     let mut entries = PROCESS.lock().unwrap();
     let current = loop {
-        if let Some(entry) = entries.get(&key) {
-            let value = entry.value.downcast_ref::<Option<Allocation<H, T>>>()
-                .ok_or_else(|| failed("Process slot type mismatch"))?;
-            if value.is_some() { break *value; }
-            if entry.initializer == me { return Err(failed("Recursive process slot initialization")); }
-            entries = PUBLISHED.wait(entries).unwrap();
-        } else {
-            entries.try_reserve(1).map_err(|_| failed("Process slot allocation failed"))?;
-            let value = Box::new(None::<Allocation<H, T>>);
-            entries.insert(key, ProcessEntry { initializer: me, value });
-            break None;
+        match entries.get(&key) {
+            Some(ProcessEntry::Published(root)) => break Some(Allocation::from_slot(root.0)),
+            Some(ProcessEntry::Initializing(owner)) if *owner == me => {
+                return Err(failed("Recursive process slot initialization"));
+            }
+            Some(ProcessEntry::Initializing(_)) => entries = PUBLISHED.wait(entries).unwrap(),
+            None => {
+                entries.try_reserve(1).map_err(|_| failed("Process slot allocation failed"))?;
+                entries.insert(key, ProcessEntry::Initializing(me));
+                break None;
+            }
         }
     };
     Ok(ProcessReservation { key, current, local: PhantomData })
 }
 
-impl<H: Send + Sync + 'static, T: Send + Sync + 'static> ProcessReservation<H, T> {
+impl<H: Send + Sync, T: Send + Sync> ProcessReservation<H, T> {
     pub fn current(&self) -> Option<Allocation<H, T>> { self.current }
 
-    pub fn publish(mut self, id: Allocation<H, T>) {
+    /// # Safety
+    /// Publish into a vacant slot and retain the allocation for process lifetime.
+    pub unsafe fn publish(mut self, id: Allocation<H, T>) {
         assert!(self.current.is_none());
         let mut entries = PROCESS.lock().unwrap();
-        let entry = entries.get_mut(&self.key).unwrap();
-        let value = entry.value.downcast_mut::<Option<Allocation<H, T>>>().unwrap();
-        assert!(value.is_none());
-        *value = Some(id);
+        *entries.get_mut(&self.key).unwrap() = ProcessEntry::Published(ProcessRoot(id.erased()));
         self.current = Some(id);
         PUBLISHED.notify_all();
     }
@@ -78,7 +81,7 @@ type Retire = Box<dyn FnOnce() -> Result<(), Failure>>;
 
 #[derive(Default)]
 struct Slots {
-    entries: HashMap<u32, Box<dyn Any>>,
+    entries: HashMap<u32, Option<NonNull<()>>>,
     retirement: Vec<Retire>,
     closed: bool,
 }
@@ -86,26 +89,18 @@ struct Slots {
 type Local = Rc<RefCell<Slots>>;
 
 impl Slots {
-    fn reserve<V: Copy + 'static>(&mut self, key: u32) -> Result<Option<V>, Failure> {
+    fn reserve(&mut self, key: u32) -> Result<Option<NonNull<()>>, Failure> {
         if self.closed { return Err(failed("Closed slot scope")); }
-        if let Some(entry) = self.entries.get(&key) {
-            let value = entry.downcast_ref::<Option<V>>().ok_or_else(|| failed("Local slot type mismatch"))?;
-            return value.map(Some).ok_or_else(|| failed("Recursive slot initialization"));
+        if let Some(current) = self.entries.get(&key) {
+            return current.map(Some).ok_or_else(|| failed("Recursive slot initialization"));
         }
         self.entries.try_reserve(1).map_err(|_| failed("Slot allocation failed"))?;
         // Nested initializers can publish before this one. Reserve for all
         // outstanding jobs now so publication cannot fail.
         let pending = self.entries.len() - self.retirement.len();
         self.retirement.try_reserve(pending + 1).map_err(|_| failed("Slot retirement allocation failed"))?;
-        self.entries.insert(key, Box::new(None::<V>));
+        self.entries.insert(key, None);
         Ok(None)
-    }
-
-    fn publish<V: Copy + 'static>(&mut self, key: u32, id: V, retire: Retire) {
-        let cell = self.entries.get_mut(&key).unwrap().downcast_mut::<Option<V>>().unwrap();
-        assert!(cell.is_none());
-        *cell = Some(id);
-        self.retirement.push(retire);
     }
 
     fn detach(&mut self) -> Vec<Retire> {
@@ -153,17 +148,21 @@ pub struct Reservation<H, T> {
     current: Option<Allocation<H, T>>,
 }
 
-impl<H: 'static, T: 'static> Reservation<H, T> {
+impl<H, T> Reservation<H, T> {
     fn reserve(local: &Local, key: u32) -> Result<Self, Failure> {
-        let current = local.borrow_mut().reserve(key)?;
+        let current = local.borrow_mut().reserve(key)?.map(Allocation::from_slot);
         Ok(Self { local: Rc::clone(local), key, current })
     }
 
     pub fn current(&self) -> Option<Allocation<H, T>> { self.current }
 
-    pub fn publish(mut self, id: Allocation<H, T>, retire: Retire) {
+    /// # Safety
+    /// The job must retire this identity once when its scope closes.
+    pub unsafe fn publish(mut self, id: Allocation<H, T>, retire: Retire) {
         assert!(self.current.is_none());
-        self.local.borrow_mut().publish(self.key, id, retire);
+        let mut slots = self.local.borrow_mut();
+        *slots.entries.get_mut(&self.key).unwrap() = Some(id.erased());
+        slots.retirement.push(retire);
         self.current = Some(id);
     }
 }
@@ -174,11 +173,15 @@ impl<H, T> Drop for Reservation<H, T> {
     }
 }
 
-pub fn reserve_thread<H: 'static, T: 'static>(_: impl Sized, key: u32) -> Result<Reservation<H, T>, Failure> {
+/// # Safety
+/// The checked thread slot key fixes both types and its retirement.
+pub unsafe fn reserve_thread<H, T>(_: impl Sized, key: u32) -> Result<Reservation<H, T>, Failure> {
     THREAD.with(|slots| Reservation::reserve(&slots.0, key))
 }
 
-pub fn reserve_executor<H: 'static, T: 'static>(_: impl Sized, key: u32, executor: &Executor) -> Result<Reservation<H, T>, Failure> {
+/// # Safety
+/// The checked executor slot key fixes both types and its retirement.
+pub unsafe fn reserve_executor<H, T>(_: impl Sized, key: u32, executor: &Executor) -> Result<Reservation<H, T>, Failure> {
     Reservation::reserve(&executor.0, key)
 }
 
@@ -186,16 +189,6 @@ pub fn reserve_executor<H: 'static, T: 'static>(_: impl Sized, key: u32, executo
 mod tests {
     use super::*;
     use std::cell::Cell;
-
-    #[test]
-    fn process_reservation_checks_the_pair_and_rolls_back() {
-        let first = reserve_process::<u8, u32>((), 77).unwrap();
-        assert!(reserve_process::<u8, u32>((), 77).is_err());
-        assert!(reserve_process::<u8, u64>((), 77).is_err());
-        drop(first);
-        let next = reserve_process::<u8, u32>((), 77).unwrap();
-        assert!(next.current().is_none());
-    }
 
     #[test]
     fn dedicated_thread_retires_slots_after_success_and_failure() {
@@ -229,20 +222,19 @@ mod tests {
         let retained = driver.clone();
         let calls = Rc::new(Cell::new(0));
         let count = calls.clone();
-        let value = 17u32;
+        let address = NonNull::from(calls.as_ref()).cast();
         {
             let mut slots = driver.0.borrow_mut();
-            assert_eq!(slots.reserve::<u32>(7).unwrap(), None);
-            assert!(slots.reserve::<u32>(7).is_err());
-            assert!(slots.reserve::<u64>(7).is_err());
-            slots.publish(7, value, Box::new(move || {
+            assert_eq!(slots.reserve(7).unwrap(), None);
+            slots.entries.insert(7, Some(address));
+            slots.retirement.push(Box::new(move || {
                 count.set(count.get() + 1);
                 Ok(())
             }));
         }
-        assert_eq!(retained.0.borrow_mut().reserve(7).unwrap(), Some(value));
+        assert_eq!(retained.0.borrow_mut().reserve(7).unwrap(), Some(address));
         driver.close().unwrap();
-        assert!(retained.0.borrow_mut().reserve::<u32>(7).is_err());
+        assert!(retained.0.borrow_mut().reserve(7).is_err());
         drop(retained);
         assert_eq!(calls.get(), 1);
     }

@@ -5,8 +5,6 @@ import {
     file as nativeFile,
     standard as nativeStandard,
     close as nativeClose,
-    read as nativeRead,
-    write as nativeWrite,
 } from "./native/io.rs";
 import { attr, native } from "lang:attributes";
 import { Unsafe } from "lang:unsafe";
@@ -14,7 +12,7 @@ import { Send, Sync } from "lang:capabilities";
 import { Copy } from "lang:capabilities";
 import { File } from "std::fs";
 export type { File } from "std::fs";
-import { leases as waitLeases } from "./native/descriptor.rs";
+import { receive, send, wait } from "./descriptor/calls";
 
 attr(native({ binds: NativeEndpoint, category: "handle", identity: true }), {
     acquire: native({ fails: true, reenters: false, thread: "any", requires: "nothing" }),
@@ -67,17 +65,10 @@ export declare function standard(fd: int32): Endpoint;
 attr(native({ binds: nativeClose, fails: true, reenters: false, thread: "any", requires: "nothing" }));
 export declare function close(port: Endpoint): void;
 
-attr(native({ binds: nativeRead, fails: true, reenters: false, thread: "any", requires: "nothing" }), {
-    lease: native({ escapes: "no" }),
-    data: native({ escapes: "no", writes: ["contents", "none"] }),
-});
-declare function readInto(lease: Lease, data: mut<Slice<uint8>>, position: int64 | null): uint32;
-
-attr(native({ binds: nativeWrite, fails: true, reenters: false, thread: "any", requires: "nothing" }), {
-    lease: native({ escapes: "no" }),
-    data: native({ escapes: "no" }),
-});
-declare function writeFrom(lease: Lease, data: Slice<uint8>, position: int64 | null): uint32;
+// The caller owns the temporary lease through the entire transfer.
+function readInto(lease: Lease, data: mut<Slice<uint8>>, position: int64 | null): uint32 | null {
+    return receive(descriptor(lease), data, position, false);
+}
 
 export function read(port: Endpoint, data: mut<Slice<uint8>>, position: int64 | null): uint32 | null {
     if (data.len() === 0) {
@@ -86,15 +77,13 @@ export function read(port: Endpoint, data: mut<Slice<uint8>>, position: int64 | 
     return readInto(acquire(port), data, position);
 }
 
+function writeFrom(lease: Lease, data: Slice<uint8>, position: int64 | null): uint32 | null {
+    return send(descriptor(lease), data, position, false);
+}
+
 export function write(port: Endpoint, data: Slice<uint8>, position: int64 | null): uint32 | null {
     return writeFrom(acquire(port), data, position);
 }
-
-attr(native({ binds: waitLeases, thread: "any", fails: true, reenters: false, requires: "nothing" }), {
-    items: native({ escapes: "no" }),
-    writing: native({ escapes: "no" }),
-});
-declare function wait(items: Slice<Lease>, writing: Slice<boolean>, milliseconds: int32): uint32[];
 
 export function waitReady(ports: Slice<Endpoint>, writing: Slice<boolean>, milliseconds: int32): uint32[] {
     if (ports.len() === 0 || writing.len() !== ports.len()) {
@@ -105,5 +94,5 @@ export function waitReady(ports: Slice<Endpoint>, writing: Slice<boolean>, milli
     for (const port of ports) {
         leases.push(acquire(port));
     }
-    return wait(leases.slice(0), writing, milliseconds);
+    return wait(leases.slice(0), descriptor, writing, milliseconds);
 }

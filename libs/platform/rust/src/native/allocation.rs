@@ -73,4 +73,7 @@ impl<H, T> Allocation<H, T> {
         unsafe { dealloc(self.0.as_ptr().cast(), Self::layout()) };
         header
     }
+
+    pub(crate) fn erased(self) -> NonNull<()> { self.0.cast() }
+    pub(crate) fn from_slot(ptr: NonNull<()>) -> Self { Self(ptr.cast()) }
 }

@@ -5,7 +5,6 @@
  * Admit included keys before discovery. Require an existing source and charge each request.
  * Include each distinct module once across public roots, private inputs and driver requests.
  * Admit the seven distinct driver slots, including report for background admission failures.
- * Record the kind of each validated route to a described module at admission.
  * Excludes: following imports
  */
 

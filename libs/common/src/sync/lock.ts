@@ -3,7 +3,7 @@ import { Send, Sync, ThreadBound, MustNotSuspend } from "lang:capabilities";
 import { UnsafeCell, enclose, inspect, access } from "lang:cell";
 import { drop } from "lang:classes";
 import { Unsafe, unsafe } from "lang:unsafe";
-import { Grant, Lock, WaitSet } from "platform:threads";
+import { Lock, WaitSet } from "platform:threads";
 
 // The only access to data is through a guard of this particular lock.
 // Transfer of T suffices because sharing the lock cannot share a grant.
@@ -31,11 +31,12 @@ export class Mutex<T> implements Unsafe<Send, Send<T>>, Unsafe<Sync, Send<T>> {
 
 export class MutexGuard<T> implements ThreadBound, MustNotSuspend {
     private readonly state: borrow<State<T>, state>;
-    private grant: origins<Grant, state>;
 
     constructor(state: State<T>) {
         // Failure constructs no guard and cannot release an earlier grant.
-        this.grant = state.lock.enter();
+        if (!state.lock.enter()) {
+            throw new Error("The lock is already held");
+        }
         this.state = state;
     }
 
@@ -49,12 +50,12 @@ export class MutexGuard<T> implements ThreadBound, MustNotSuspend {
 
     park(this: mut<MutexGuard<T>>, set: WaitSet): void {
         // The mutable guard loan excludes all loans of its projections.
-        if (!set.wait(this.grant)) {
+        if (!unsafe(() => set.wait(this.state.lock))) {
             throw new Error("The condition belongs to another mutex");
         }
     }
 
     @drop unlock(this: mut<MutexGuard<T>>): void {
-        this.grant.leave();
+        unsafe(() => this.state.lock.leave());
     }
 }

@@ -8,7 +8,7 @@ from tsonic_runtime.inbox import Lock, Raw
 from tsonic_runtime.pool import publishthread, threadstate, retirethread
 from tsonic_runtime.task import Transfer
 from .allocation import Allocation
-from .threads import _LockState as Grant
+from .threads import Lock as Grant
 
 
 @fieldwise_init

@@ -1802,17 +1802,13 @@ spelling and a privileged version of a public operation play no role.
   order is the read part of the success order. No run-time branch chooses
   an instruction. mutex.ts exposes Mutex, MutexGuard and Condvar.
   sync/lock.ts keeps the native Lock and UnsafeCell inline. The guard
-  borrows that pair and holds the Grant returned by Lock.enter for this
-  lock. Grant declares a private read loan of Lock. The result of enter
-  ties that loan to its receiver and the guard ties both loans to the state.
-  Reentry fails with "The lock is already held" before a second
-  grant exists. Only the guard lends the grant exclusively to WaitSet.wait
-  and ends it once on the acquiring thread. A Lock has a zero identity word.
+  borrows that pair. Lock.enter returns false on owner reentry. Only the
+  guard calls leave and WaitSet.wait. A Lock has a zero identity word.
   Its first wait installs a nonzero identity by compare and exchange
   from a process-wide 64-bit sequence. Never recycle a number. On
   exhaustion fail while holding the grant. A new Condvar in sync/wait.ts
   owns an empty native WaitSet. It remembers the first lock number.
-  WaitSet.wait(grant) returns false on mismatch before enrollment or
+  WaitSet.wait(lock) returns false on mismatch before enrollment or
   release. The guard then throws "The condition belongs to another mutex".
   Otherwise enroll and unlock atomically and reacquire on every exit.
   Keep each channel condition inline. JS reaches the native wait only
@@ -1822,10 +1818,9 @@ spelling and a privileged version of a public operation play no role.
   in LLD-channels. A send owns T up to admission. Release only after
   unlocking. A wait never suspends with a guard. Process slots return
   Arc. Executor and thread slots return Rc. Keep common types out of
-  platform:loop. Reserve by scope and the closed allocation type. Only
-  the typed reserve overload derives typeid<Allocation<H, T>>() for the
-  private registration. Callers supply no numeric key. Publication consumes
-  the ticket for that exact pair. The provider uses the opaque Executor to identify
+  platform:loop. Reserve by scope and the constant uint32 token of the
+  closed type. Only the safe slot overload derives typeid<T>() for the
+  corresponding raw reservation. The provider uses the opaque Executor to identify
   its executor scope. Keep elapsed idle time in the common broker.
   Dropping an uncommitted reservation aborts initialization and wakes
   waiters. Publication consumes the reservation once without failure.
@@ -2032,12 +2027,12 @@ character codes and numeric offsets as ordinary numeric comparisons.
 
 The external contract requires each lent input to state where its loan ends. Bucket
 operations, engine searches, diagnostics, handle cloning, entering and
-closing an executor and reading a reservation retain no loan of the
-receiver after the call. Lock.enter lends the lock to the Grant result. A reservation lookup returns a
+closing an executor, reading a reservation and lock operations retain
+no loan of the receiver after the call. A reservation lookup returns a
 copy of the allocation identity. The scope tag, descriptor lease and
 error used for inspection do not escape. A successful claim changes the
 error contents. It never replaces the error or writes it on failure.
-The wait operation takes a mutable loan of the grant and returns with the original lock held.
+The wait operation borrows the lock separately from its wait set.
 
 The raw allocation operations `header` and `value` lend through the
 receiver into the result. Their stated live-allocation conditions still

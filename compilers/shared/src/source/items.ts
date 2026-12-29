@@ -355,7 +355,6 @@ export class NativeBinding implements ImplicitlyCopyable {
 export class Items {
     slots: NativeSlots | null;
     private nativeNames: TextIndex;
-    private importRoutes: PairIndex;
     private nativeExports: PairIndex;
     private nativeMembers: PairIndex;
     private nativeForms: PairIndex;
@@ -382,7 +381,6 @@ export class Items {
         this.slots = null;
         this.ids = new TextIndex(0xffff_ffff);
         this.nativeNames = new TextIndex(0xffff_ffff);
-        this.importRoutes = new PairIndex();
         this.nativeExports = new PairIndex();
         this.nativeMembers = new PairIndex();
         this.nativeForms = new PairIndex();
@@ -467,14 +465,6 @@ export class Items {
         }
         appendRow(this.bindings, entry);
         return true;
-    }
-
-    importedThrough(this: mut<Items>, file: uint32, relative: boolean): void {
-        this.importRoutes.insert(file, relative ? 1 : 0, 0);
-    }
-
-    directFile(file: uint32): boolean {
-        return this.importRoutes.lookup(file, 1) !== null && this.importRoutes.lookup(file, 0) === null;
     }
 
     nativeExport(file: uint32, name: string): uint32 | null {

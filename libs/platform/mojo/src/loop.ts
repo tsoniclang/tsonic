@@ -1,4 +1,3 @@
-import { typeid } from "lang:ast";
 import {
     Executor as NativeExecutor,
     Reservation as NativeReservation,
@@ -91,7 +90,9 @@ attr(
                 thread: "any",
                 fails: false,
                 reenters: false,
-                requires: "nothing",
+                requires: {
+                    text: "Publish into this vacant scope only. Retire the identity in the supplied job exactly once.",
+                },
             }),
             { retire: native({ keeps: true, calls: ["later"], accepts: "native" }) },
         ],
@@ -126,7 +127,7 @@ attr(
             thread: "any",
             fails: false,
             reenters: false,
-            requires: "nothing",
+            requires: { text: "Publish a process-lifetime allocation once into this vacant process slot." },
         }),
     },
 );
@@ -141,14 +142,14 @@ attr(
     native({
         binds: reserve_process,
         thread: "any",
-        requires: "nothing",
+        requires: { text: "Use the unique closed type key with the same header, payload and cleanup in this scope." },
         fails: true,
         reenters: false,
         types: [{ takes: "any" }, { takes: "any" }],
     }),
     { scope: native({ escapes: "no" }) },
 );
-declare function processSlot<H extends Send & Sync, T extends Send & Sync>(
+export declare function reserve<H extends Send & Sync, T extends Send & Sync>(
     scope: ProcessScope,
     key: uint32,
 ): ProcessReservation<H, T>;
@@ -156,36 +157,24 @@ attr(
     native({
         binds: reserve_thread,
         thread: "any",
-        requires: "nothing",
+        requires: { text: "Use the unique closed type key with the same header, payload and cleanup in this scope." },
         fails: true,
         reenters: false,
         types: [{ takes: "any" }, { takes: "any" }],
     }),
     { scope: native({ escapes: "no" }) },
 );
-declare function threadSlot<H, T>(scope: ThreadScope, key: uint32): Reservation<H, T>;
+export declare function reserve<H, T>(scope: ThreadScope, key: uint32): Reservation<H, T>;
 attr(
     native({
         binds: reserve_executor,
         thread: "any",
         executor: "caller",
-        requires: "nothing",
+        requires: { text: "Use the unique closed type key with the same header, payload and cleanup in this scope." },
         fails: true,
         reenters: false,
         types: [{ takes: "any" }, { takes: "any" }],
     }),
     { scope: native({ escapes: "no" }) },
 );
-declare function executorSlot<H, T>(scope: ExecutorScope, key: uint32): Reservation<H, T>;
-
-// The checked allocation type determines the entire key. The provider also
-// receives its closed header and payload types at the private call.
-export function reserve<H extends Send & Sync, T extends Send & Sync>(scope: ProcessScope): ProcessReservation<H, T> {
-    return processSlot<H, T>(scope, typeid<Allocation<H, T>>());
-}
-export function reserve<H, T>(scope: ThreadScope): Reservation<H, T> {
-    return threadSlot<H, T>(scope, typeid<Allocation<H, T>>());
-}
-export function reserve<H, T>(scope: ExecutorScope): Reservation<H, T> {
-    return executorSlot<H, T>(scope, typeid<Allocation<H, T>>());
-}
+export declare function reserve<H, T>(scope: ExecutorScope, key: uint32): Reservation<H, T>;

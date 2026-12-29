@@ -2,12 +2,11 @@ import {
     Group as NativeGroup,
     Threads,
     ThreadHandle,
-    Grant as NativeGrant,
     Lock as NativeLock,
     WaitSet as NativeWaitSet,
 } from "./native/Threads.cs";
 import { attr, native } from "lang:attributes";
-import { Send, Sync, ThreadBound, MustNotSuspend } from "lang:capabilities";
+import { Send, Sync } from "lang:capabilities";
 import { mut, once, owned } from "lang:ownership";
 import { Unsafe } from "lang:unsafe";
 
@@ -47,34 +46,23 @@ export declare class Group {
 attr(native({ binds: Threads.scope, thread: "any", requires: "nothing" }), { body: native({ region: "fresh" }) });
 export declare function scope(body: (s: Group) => void): void;
 
-// Only a successful acquisition returns a grant. The lock outlives it.
+// Each Lock tracks the actual execution holding it. enter returns false
+// only for reentry. Another execution waits until the grant is returned.
 attr(native({ binds: NativeLock, category: "owner", release: "platform" }), {
     constructor: native({ thread: "any", requires: "nothing", fails: true, reenters: false }),
-    enter: native({
-        receiver: { escapes: "result" },
+    enter: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: true, reenters: false }),
+    leave: native({
+        receiver: { escapes: "no" },
         thread: "any",
-        requires: "nothing",
-        fails: true,
+        fails: false,
         reenters: false,
+        requires: { text: "Release this execution's current grant once after its last use." },
     }),
 });
 export declare class Lock implements Unsafe<Send>, Unsafe<Sync> {
     constructor();
-    enter(): origins<Grant, this>;
-}
-
-attr(native({ binds: NativeGrant, category: "owner", release: "platform" }), {
-    leave: native({
-        receiver: { escapes: "no", writes: ["contents", "none"] },
-        thread: "any",
-        fails: false,
-        reenters: false,
-        requires: "nothing",
-    }),
-});
-export declare class Grant implements ThreadBound, MustNotSuspend {
-    private readonly lock: borrow<Lock>;
-    leave(this: mut<Grant>): void;
+    enter(): boolean;
+    leave(): void;
 }
 
 // Wait atomically enrolls and relinquishes the grant. Both normal and
@@ -87,9 +75,9 @@ attr(native({ binds: NativeWaitSet, category: "owner", release: "platform" }), {
             thread: "any",
             fails: true,
             reenters: false,
-            requires: "nothing",
+            requires: { text: "Hold the current grant with no content loans." },
         }),
-        { grant: native({ escapes: "no", writes: ["contents", "contents"] }) },
+        { lock: native({ escapes: "no" }) },
     ],
     notifyOne: native({
         receiver: { escapes: "no" },
@@ -108,7 +96,7 @@ attr(native({ binds: NativeWaitSet, category: "owner", release: "platform" }), {
 });
 export declare class WaitSet implements Unsafe<Send>, Unsafe<Sync> {
     constructor();
-    wait(grant: mut<Grant>): boolean;
+    wait(lock: Lock): boolean;
     notifyOne(): void;
     notifyAll(): void;
 }

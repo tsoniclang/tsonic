@@ -581,12 +581,12 @@ test("a binding keeps the reader identity and checks the provider before use", (
     check(input(count.replace("binds:", "fails:false, binds:"), { thread: undefined }));
     const direct = `import { size as provider } from "./x.rs";
         export function read():uint32 { return provider(); }`;
-    check(input(direct, unknown), "UNSAFE01");
-    check(input(direct, { thread: undefined }));
+    check(input(direct, unknown), "LINK10");
+    check(input(direct, { thread: undefined }), "LINK10");
     check(input(direct, { requires: undefined }), "UNSAFE01");
     const acknowledged = direct.replace("return provider()", "return unsafe(() => provider())");
     check(input(acknowledged, { requires: undefined }));
-    check(input(acknowledged, unknown));
+    check(input(acknowledged, unknown), "LINK10");
     check(input(count, { thread: "program", requires: undefined }), "EXTERNAL02");
     check(input(count, { thread: undefined, requires: { text: "Hold the lock" } }), "EXTERNAL02");
     check(input(count.replace("binds:", "reenters:false, binds:"), { ...unknown, reenters: true }), "EXTERNAL02");
@@ -603,31 +603,6 @@ test("a binding keeps the reader identity and checks the provider before use", (
         'function local():void {} attr(native({binds:local, thread:"any",requires:"nothing"})); declare function other():void;',
         "EXTERNAL02",
     );
-});
-
-test("only a directly imported file supplies the program thread when its reader leaves the thread open", () => {
-    function input(routes) {
-        const project = begin(
-            `import { read } from "${routes[0]}"; export function run(): int32 { return unsafe(() => read()); }`,
-            ["lang:all"],
-        );
-        api.nativeEnding(project, ".cs");
-        for (const route of routes) {
-            api.mapModule(project, "app", route, "native", "answer");
-        }
-        describe(api, project, {
-            instance: "native",
-            module: "answer",
-            native: "same.cs",
-            content: "1",
-            items: [{ id: "answer.read", name: "read", text: "export declare function read(): int32;" }],
-        });
-        return project;
-    }
-    check(input(["./same.cs"]));
-    check(input(["package.cs"]), "LINK10");
-    check(input(["./same.cs", "package.cs"]), "LINK10");
-    check(input(["package.cs", "./same.cs"]), "LINK10");
 });
 
 test("a direct SDK member with no stated premise needs unsafe and still checks its slice", () => {
@@ -667,7 +642,7 @@ test("a direct SDK member with no stated premise needs unsafe and still checks i
     check(receive(call), "UNSAFE01");
     check(receive(checked));
     check(receive(call, { requires: "nothing" }));
-    check(receive(checked, { thread: undefined }));
+    check(receive(checked, { thread: undefined }), "LINK10");
     check(receive(checked, { inputs: [] }), "invalid");
     check(receive(checked, {}, "Slice<uint8>"), "ACCESS01");
 });

@@ -15,7 +15,7 @@ or GC reachability test decides a language end.
   Final release takes H and retires the storage. Ets checks liveness,
   orders both ends and owns failure cleanup. No empty check on read.
 * Threads.cs uses a non-reentrant grant over System.Threading.Lock.
-  Return a Grant that holds the Lock and fail on reentry. Each WaitSet uses its own monitor. Bind it
+  Return false on reentry. Each WaitSet uses its own monitor. Bind it
   under that monitor on first wait to the held lock's stable identity.
   A lock starts with identity zero. Under its grant, assign a nonzero
   number once from the process-wide 64-bit counter by compare-exchange,

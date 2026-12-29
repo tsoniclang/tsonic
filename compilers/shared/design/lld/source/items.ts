@@ -4,7 +4,6 @@
  * Callable forms with the same module or owner, side and name must differ
  * in native arity. The name selects the group. The arity selects one id.
  * For a described type distinguish the exported spelling from its local identifier.
- * A direct file has a relative native route and no package route.
  * Excludes: the meaning of a statement
  */
 
@@ -217,14 +216,6 @@ export class Items {
     }
 
     bind(this: mut<Items>, file: uint32, entry: NativeBinding): boolean {
-        design();
-    }
-
-    importedThrough(this: mut<Items>, file: uint32, relative: boolean): void {
-        design();
-    }
-
-    directFile(file: uint32): boolean {
         design();
     }
 
