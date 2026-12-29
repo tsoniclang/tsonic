@@ -202,5 +202,5 @@ export const conventionMake = new Convention("out ");
 // The caller names this input and all after it.
 export const conventionNamed = new Convention("*, ");
 export const conventionEnd = new Convention("deinit ");
-// A loan for reading that keeps the address of the place. The printer writes the origin.
-export const conventionPlace = new Convention("ref");
+// The actual argument supplies the origin of this address-preserving loan.
+export const conventionPlace = new Convention("ref ");
