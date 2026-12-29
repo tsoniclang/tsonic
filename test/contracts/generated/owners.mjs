@@ -10,15 +10,19 @@ const { sequences } = await shared("values.mjs");
 function handles(name) {
     const copied = {};
     for (const [type, value] of [
-        ["Loud", "new Loud(log)"], ["Nest", "new Nest(log)"], ["Circle", "new Circle(log, 2)"],
-        ["Bad[]", "[new Bad(log), new Bad(log), new Bad(log)]"],
+        ["Loud", "new Loud()"], ["Nest", "new Nest()"], ["Circle", "new Circle(2)"],
+        ["Bad[]", "[new Bad(), new Bad(), new Bad()]"],
     ]) copied[`Owner<${type}>`] = `new Owner<${type}>(${value})`;
     return {
         source: `import { ${name} as Owner } from "common:${name.toLowerCase()}";
-type MakerView<T> = Owner<Maker<T>>;
+class MakerView<T> {
+    f: () => T;
+    constructor(f: owned<() => T>) { this.f = move(f); }
+}
+function produce<T>(maker: Owner<MakerView<T>>): T { return maker.value.f(); }
 type Held = Owner<Bad>;
-function holdValue(log: Logs): Held { return new Owner<Bad>(new Bad(log)); }`,
-        copied, keep: "mk.clone()", invoke: "mk.value.f(log)",
+function holdValue(): Held { const first = new Owner<Bad>(new Bad()); return first.clone(); }`,
+        copied, invoke: "mk.value.f()",
     };
 }
 
