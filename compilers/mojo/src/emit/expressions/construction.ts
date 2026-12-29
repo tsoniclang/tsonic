@@ -1,5 +1,7 @@
+import { rowCount, rowAt } from "@platform/list";
+import { type uint32, is, type mut } from "@platform/core";
+import { movedOut } from "../slots/moved.js";
 import { unionInput } from "../values/union.js";
-import { is, type mut } from "@platform/core";
 import { kindArray, kindList } from "@types/domains/domains";
 import { MoveValue, type Use } from "@program/targets/control/events";
 import { runtimeAppendarray, runtimeAppendlist, runtimeAppendcopied } from "../../runtime/catalog.js";
@@ -65,5 +67,13 @@ export function appendRange(
 }
 
 export function installGroup(reading: Reading, frame: mut<Frame>, group: FieldGroup<Use>, value: ExpressionId): void {
-    save(reading, frame, group.binding, value);
+    const source = save(reading, frame, group.binding, value);
+    const type = reading.body.binding(group.binding).type;
+    for (let i: uint32 = 0; i < rowCount(group.parts); i += 1) {
+        const binding = rowAt(group.parts, i);
+        const place = projectField(frame, type, i, source);
+        const part = reading.body.binding(binding);
+        const item = part.mode.owned() ? movedOut(frame.link, part.type, place) : place;
+        save(reading, frame, binding, item);
+    }
 }

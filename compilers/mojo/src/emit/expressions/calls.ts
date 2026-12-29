@@ -129,8 +129,8 @@ export function invoke(
     } else {
         let args = new IdList<Expression>();
         const receiver: borrow<Use | null> = call.receiver;
-        const start: uint32 = receiver !== null ? 1 : 0;
         const localMethod = is<Id<InstanceKey>>(chosen) && frame.link.names.methods.name(chosen) !== null;
+        const start: uint32 = receiver !== null || localMethod ? 1 : 0;
         if (is<Id<InstanceKey>>(chosen) && frame.link.names.constructors.type(chosen) !== null) {
             const number = frame.link.names.constructors.number(chosen);
             if (number !== 0) {

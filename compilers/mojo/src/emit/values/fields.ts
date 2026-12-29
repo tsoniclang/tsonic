@@ -108,3 +108,25 @@ export function insertField(
     }
     return makeFields(link, union, form, arm, value);
 }
+
+export function readFields(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
+    let inputs = new IdList<Expression>();
+    inputs.append(member(link.tree, value, "tag"));
+    for (let i: uint32 = 0; i < link.program.types.memberCount(to); i += 1) {
+        const arm = link.program.types.member(to, i);
+        if (absence(link.program, arm)) {
+            continue;
+        }
+        let present = false;
+        for (let j: uint32 = 0; j < link.program.types.memberCount(from); j += 1) {
+            if (arm.same(link.program.types.member(from, j))) {
+                present = true;
+                break;
+            }
+        }
+        inputs.append(present ? member(link.tree, value, itemName(arm)) : link.tree.addExpression(absent));
+    }
+    const form = loanType(link, to, false);
+    const make = typeValue(link.tree, form);
+    return invoke(link.tree, make, inputs);
+}

@@ -1,19 +1,21 @@
+import { samePoint, type Departure, EntryKey } from "@program/targets/control/events";
+import type { Point, BindingRef } from "@core/bodies/structure";
+import { Variable, Assign } from "../../tree/statement.js";
+import { Binding } from "../../tree/binding.js";
+import { intrinsicBool } from "../../tree/intrinsic.js";
+import { reference, member, truth } from "../frame/expression.js";
 import { concat, decimal } from "../../platform/format.js";
-import { Assign } from "../../tree/statement.js";
 import { receiver } from "../../tree/expression.js";
-import { member, truth } from "../frame/expression.js";
 import { Snapshot, type Frame } from "../frame/frame.js";
 import { appendRow, popRow, rowAt, rowCount, type List } from "@platform/list";
 import type { Installation } from "../statements/stores.js";
 import { EnterCleanup, OrderedStart, StepRef, type Cleanup, type Region } from "@program/targets/control/cleanup";
 import type { Reading } from "../frame/source.js";
-import { is, Error, type uint32, type mut } from "@platform/core";
+import { is, type uint32, type mut } from "@platform/core";
 import { guard, applyChanges } from "./ends.js";
 import { writeOrdered } from "./ordered.js";
 import { writeStep } from "./general.js";
-import { type Departure, EntryKey } from "@program/targets/control/events";
 import type { SelectedBody } from "@program/targets/control/bodies";
-import type { BindingRef } from "@core/bodies/structure";
 
 export function projectCleanup(body: SelectedBody, retained: List<BindingRef>): Cleanup {
     return body.cleanup(retained);
@@ -35,6 +37,12 @@ export function initializeFlags(reading: Reading, frame: mut<Frame>, suspended: 
             if (suspended) {
                 const self = frame.link.tree.addExpression(receiver);
                 const flag = member(frame.link.tree, self, flagField(key.scope.position, key.position));
+                frame.flags.insert(key.scope.position, key.position, flag.position);
+            } else if (region.enter !== null) {
+                const name = frame.link.tree.bindings.add(new Binding(null));
+                const type = frame.link.plain(intrinsicBool);
+                frame.statement(new Variable(name, type, null));
+                const flag = reference(frame.link.tree, name);
                 frame.flags.insert(key.scope.position, key.position, flag.position);
             } else {
                 const value = truth(frame.link.tree, initial.value);
@@ -61,36 +69,33 @@ export function entryBlock(
     key: EntryKey,
     installation: Installation | null,
 ): void {
-    const item = rowAt(reading.cleanup.entries, key.position);
-    if (item.key.owner.serial !== key.owner.serial) {
-        throw new Error("Cleanup belongs to another activation");
-    }
+    let next = reading.cleanup.first(key);
+    while (is<EntryKey>(next)) {
+        const item = rowAt(reading.cleanup.entries, next.position);
 
-    for (let i: uint32 = 0; i < rowCount(item.sample); i += 1) {
-        const sample = rowAt(item.sample, i);
-        const original = guard(frame, sample);
-        const snapshot = frame.temporary(original, false);
-        appendRow(frame.samples, new Snapshot(sample, snapshot));
-    }
-    applyChanges(frame, item.changes);
-    const work = item.start;
-    if (is<OrderedStart>(work)) {
-        writeOrdered(reading, frame, item, work, installation);
-    } else if (is<StepRef>(work)) {
-        writeStep(reading, frame, work, installation);
-    }
-    for (let i: uint32 = 0; i < rowCount(item.sample); i += 1) {
-        popRow(frame.samples);
-    }
-    const next = item.success;
-    if (is<EntryKey>(next)) {
-        entryBlock(reading, frame, next, installation);
+        for (let i: uint32 = 0; i < rowCount(item.sample); i += 1) {
+            const sample = rowAt(item.sample, i);
+            const original = guard(frame, sample);
+            const snapshot = frame.temporary(original, false);
+            appendRow(frame.samples, new Snapshot(sample, snapshot));
+        }
+        applyChanges(frame, item.changes);
+        const work = item.start;
+        if (is<OrderedStart>(work)) {
+            writeOrdered(reading, frame, item, work, installation);
+        } else if (is<StepRef>(work)) {
+            writeStep(reading, frame, work, installation);
+        }
+        for (let i: uint32 = 0; i < rowCount(item.sample); i += 1) {
+            popRow(frame.samples);
+        }
+        next = item.success;
     }
 }
 
-export function enterScope(frame: mut<Frame>, region: Region | null): void {
-    if (region === null) {
-        return;
+export function enterScope(frame: mut<Frame>, region: Region | null, point: Point): boolean {
+    if (region === null || region.enter === null || !samePoint(region.enter, point)) {
+        return false;
     }
     for (let i: uint32 = 0; i < rowCount(region.initial); i += 1) {
         const initial = rowAt(region.initial, i);
@@ -98,4 +103,5 @@ export function enterScope(frame: mut<Frame>, region: Region | null): void {
         const flag = guard(frame, initial.guard);
         frame.statement(new Assign(flag, value));
     }
+    return rowCount(region.initial) !== 0;
 }

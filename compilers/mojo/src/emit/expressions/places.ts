@@ -23,7 +23,7 @@ import { fieldName, fieldAt } from "../../layout/class.js";
 import { plainType } from "../../layout/shape.js";
 import { Subscript } from "../../tree/expression.js";
 import { Assign, Evaluate, Variable } from "../../tree/statement.js";
-import { runtimeBox } from "../../runtime/catalog.js";
+import { runtimeBox, runtimeKeep } from "../../runtime/catalog.js";
 import { contentType } from "../types/typing.js";
 import { constantOperand } from "../values/constant.js";
 import { movedOut, onward } from "../slots/moved.js";
@@ -89,8 +89,7 @@ export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: Ex
     if (is<MoveValue>(access)) {
         const root = node.place.root;
         if (is<BindingRef>(root) && rowCount(node.place.path) === 0) {
-            const form = rowAt(frame.storage, root.position);
-            if (form.guarded) {
+            if (frame.kept(root)) {
                 const home = frame.home(root);
                 return method0(frame.link.tree, home, "take");
             }
@@ -127,8 +126,8 @@ export function save(reading: Reading, frame: mut<Frame>, id: BindingRef, value:
         given = invoke1(frame.link.tree, make, given);
     }
     const field = form.field;
-    if (form.guarded) {
-        if (field === null) {
+    if (frame.kept(id)) {
+        if (field === null && frame.outer.at(id.position) === 0) {
             const name = frame.name(id);
             const make = typeValue(frame.link.tree, type);
             const empty = invoke0(frame.link.tree, make);
@@ -180,4 +179,31 @@ export function readCarrier(reading: Reading, use: Use): boolean {
     }
     const mode = reading.body.binding(root).mode;
     return !mode.owned() && !mode.mutable();
+}
+
+export function reserveBackings(reading: Reading, frame: mut<Frame>, use: Use | null): void {
+    if (use === null || use.mode.owned()) {
+        return;
+    }
+    for (let i: uint32 = 0; i < rowCount(use.support); i += 1) {
+        const root = rowAt(use.support, i).backing.root;
+        if (!is<BindingRef>(root) || !reading.body.binding(root).mode.owned()) {
+            continue;
+        }
+        const form = rowAt(frame.storage, root.position);
+        const type = form.type;
+        const guarded = form.guarded;
+        if (type === null || !frame.reserve(root)) {
+            continue;
+        }
+        let container = type;
+        if (!guarded) {
+            const keep = frame.link.runtime(runtimeKeep);
+            container = frame.link.typeOf1(keep, type);
+        }
+        const name = frame.name(root);
+        const make = typeValue(frame.link.tree, container);
+        const empty = invoke0(frame.link.tree, make);
+        frame.statement(new Variable(name, container, empty));
+    }
 }

@@ -1,4 +1,5 @@
-import type { Guard } from "@program/targets/control/events";
+import { eventAt } from "./events.js";
+import { type Event, samePoint, type Guard } from "@program/targets/control/events";
 import { createList, type List, rowAt, rowCount } from "@platform/list";
 import { load, integer, binary, type ExpressionId, member, method0, reference } from "./expression.js";
 import { type ScopeRef, StatementRef, type BindingRef, type Point } from "@core/bodies/structure";
@@ -48,7 +49,28 @@ export class Frame {
     readonly body: borrow<SelectedBody, body>;
     readonly storage: List<Home>;
 
-    context: uint32;
+    context: ActiveRow | null;
+    route: FinalRoute | null;
+    contextAt(event: Event): uint32 {
+        const active = this.context;
+        if (active === null) {
+            return 0;
+        }
+        if (samePoint(active.point, event.point)) {
+            return active.index;
+        }
+        const origin = eventAt(this.body, active.point);
+        return event.index(origin.at(active.index).context);
+    }
+    mark(): uint32 {
+        return this.destinations.count();
+    }
+    seal(this: mut<Frame>): void {
+        this.segments.pop();
+        this.resumes.pop();
+        this.segments.append(this.statements.count());
+        this.resumes.append(0);
+    }
     private names: Uint32Vector;
     private aliases: Uint32Vector;
     private statements: IdList<Statement>;
@@ -63,12 +85,29 @@ export class Frame {
     loop: ExpressionId | null;
     pendingReturn: ReturnSlot | null;
     aliasesUsed: Uint32Vector;
+    outer: Uint32Vector;
     environment: ExpressionId | null;
     private segments: Uint32Vector;
     private resumes: Uint32Vector;
     fields: Uint32Vector;
     outstanding: BindingRef | null;
 
+    reserve(this: mut<Frame>, id: BindingRef): boolean {
+        const position = id.position;
+        if (
+            this.names.at(position) !== 0 ||
+            this.aliases.at(position) !== 0 ||
+            rowAt(this.storage, position).field !== null ||
+            this.outer.at(position) !== 0
+        ) {
+            return false;
+        }
+        this.outer.replace(position, 1);
+        return true;
+    }
+    kept(id: BindingRef): boolean {
+        return rowAt(this.storage, id.position).guarded || this.outer.at(id.position) !== 0;
+    }
     name(this: mut<Frame>, id: BindingRef): Id<Binding> {
         const row = this.body.binding(id);
         const known = this.names.at(id.position);
@@ -123,10 +162,12 @@ export class Frame {
         this.body = body;
         this.storage = move(storage);
 
-        this.context = 0;
+        this.context = null;
+        this.route = null;
         this.names = zeros(rowCount(body.bindings));
         this.aliases = zeros(rowCount(body.bindings));
         this.aliasesUsed = zeros(rowCount(body.bindings));
+        this.outer = zeros(rowCount(body.bindings));
         this.statements = new IdList<Statement>();
         this.prefix = new IdList<Statement>();
         this.starts = new Uint32Vector(0xffff_ffff);
@@ -150,9 +191,8 @@ export class Frame {
     local(this: mut<Frame>, id: BindingRef): ExpressionId {
         const raw = this.home(id);
         const row = this.body.binding(id);
-        const storage = rowAt(this.storage, id.position);
         let value = raw;
-        if (storage.guarded) {
+        if (this.kept(id)) {
             value = method0(this.link.tree, value, "at");
         }
         if (row.storage.sharedCell) {
@@ -316,5 +356,24 @@ export class ReturnSlot implements ImplicitlyCopyable {
     constructor(value: ExpressionId, boundary: StatementRef | null) {
         this.value = value;
         this.boundary = boundary;
+    }
+}
+
+export class ActiveRow implements ImplicitlyCopyable {
+    readonly point: Point;
+    readonly index: uint32;
+    constructor(point: Point, index: uint32) {
+        this.point = point;
+        this.index = index;
+    }
+}
+export class FinalRoute implements ImplicitlyCopyable {
+    readonly target: StatementRef;
+    readonly boundary: StatementRef;
+    readonly selector: ExpressionId;
+    constructor(target: StatementRef, boundary: StatementRef, selector: ExpressionId) {
+        this.target = target;
+        this.boundary = boundary;
+        this.selector = selector;
     }
 }

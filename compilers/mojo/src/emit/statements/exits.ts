@@ -1,3 +1,4 @@
+import { preserve } from "../values/guard.js";
 import {
     FinalizeAt,
     type Suspension,
@@ -44,7 +45,7 @@ import { CallSignature } from "@core/storage/signature";
 import { contentType } from "../types/typing.js";
 import { Id } from "@base/identity/id";
 import type { ExternalKey } from "@core/storage/key";
-import { OrderedStart, EnterCleanup, PassOn, Handler as NativeHandler, NoWork } from "@program/targets/control/cleanup";
+import { OrderedStart, EnterCleanup, PassOn, Handler as NativeHandler } from "@program/targets/control/cleanup";
 import { eagerAnswer, finishStep } from "../suspension/resume.js";
 import { counted } from "../adapters/view.js";
 import { save } from "../expressions/places.js";
@@ -85,6 +86,9 @@ export function arrive(
     pending: Pending,
     failure: ExpressionId | null,
 ): void {
+    if (is<FinalizeAt>(arrival) && preserve(reading, frame, arrival, pending, failure)) {
+        return;
+    }
     const reason = pending.reason;
     const payload = pending.payload;
     if (is<ReturnResult>(reason)) {
@@ -147,7 +151,7 @@ export function complete(reading: Reading, frame: mut<Frame>, point: Point): voi
     if (!event.reachable) {
         return;
     }
-    const edges = outcomesAt(event, frame.context);
+    const edges = outcomesAt(event, frame.contextAt(event));
     follow(reading, frame, edges.completed);
 }
 
@@ -161,7 +165,7 @@ export function leaving(reading: Reading, frame: mut<Frame>, id: StatementRef, v
         if (!event.reachable) {
             return true;
         }
-        const answers = outcomesAt(event, frame.context);
+        const answers = outcomesAt(event, frame.contextAt(event));
         const transfer: borrow<Outcome | null> = answers.left === null ? answers.completed : answers.left;
         if (transfer !== null && is<Path>(transfer)) {
             const payload = transfer.transfer.pending.payload;
@@ -222,7 +226,7 @@ export function callResult(
     const kind = frame.link.program.types.kind(type);
     const returns = !kind.same(kindVoid) && !kind.same(kindNever);
     const event = eventAt(reading.body, point);
-    const outcomes = outcomesAt(event, frame.context);
+    const outcomes = outcomesAt(event, frame.contextAt(event));
     const failure: borrow<Outcome | null> = outcomes.failed;
     let result = value;
     if (value !== null && (is<MachineTarget>(target) || is<Id<ExternalKey>>(target))) {
@@ -265,7 +269,6 @@ export function callResult(
     ) {
         result = frame.temporary(result, false);
     }
-    complete(reading, frame, point);
     return result === null ? null : exposed(frame.link, result, held);
 }
 
@@ -299,7 +302,7 @@ export function checkAt(reading: Reading, frame: mut<Frame>, point: Point, base:
             length,
             place,
         );
-        const failed: borrow<Outcome | null> = outcomesAt(event, frame.context).failed;
+        const failed: borrow<Outcome | null> = outcomesAt(event, frame.contextAt(event)).failed;
         if (failed !== null && is<Path>(failed) && !passThrough(reading, frame, failed.transfer)) {
             frame.begin();
             frame.statement(new Evaluate(checkValue, true));
@@ -315,39 +318,32 @@ export function checkAt(reading: Reading, frame: mut<Frame>, point: Point, base:
 }
 
 export function passThrough(reading: Reading, frame: Frame, departure: Departure): boolean {
+    const destination = departure.arrival;
+    const route = frame.route;
+    if (route !== null && is<FinalizeAt>(destination) && route.target.position === destination.body.position) {
+        return false;
+    }
     const choice = rowAt(reading.cleanup.entries, departure.entry.position).failure;
     if (choice !== null && (is<PassOn>(choice) || is<NativeHandler>(choice))) {
         return true;
     }
-    const first = is<EnterCleanup>(choice) ? choice.entry : departure.entry;
-    return directEntries(reading, frame, first);
-}
-
-export function directEntries(reading: Reading, frame: Frame, first: EntryKey): boolean {
-    let key = first;
-    while (true) {
-        const entry = rowAt(reading.cleanup.entries, key.position);
-        const terminal = frame.terminal;
-        const scope = entry.scope;
-        const delegated =
-            is<OrderedStart>(entry.start) &&
-            terminal !== null &&
-            scope !== null &&
-            terminal.position === scope.position;
-        if (
-            (!delegated && !is<NoWork>(entry.start)) ||
-            entry.install !== null ||
-            rowCount(entry.sample) !== 0 ||
-            rowCount(entry.changes) !== 0
-        ) {
-            return false;
-        }
-        const next = entry.success;
-        if (!is<EntryKey>(next)) {
-            return true;
-        }
-        key = next;
+    const first = reading.cleanup.first(is<EnterCleanup>(choice) ? choice.entry : departure.entry);
+    if (!is<EntryKey>(first)) {
+        return true;
     }
+    const entry = rowAt(reading.cleanup.entries, first.position);
+    const scope = entry.scope;
+    const terminal = frame.terminal;
+    return (
+        is<OrderedStart>(entry.start) &&
+        terminal !== null &&
+        scope !== null &&
+        terminal.position === scope.position &&
+        entry.install === null &&
+        rowCount(entry.sample) === 0 &&
+        rowCount(entry.changes) === 0 &&
+        !is<EntryKey>(entry.success)
+    );
 }
 
 export function openLoop(frame: mut<Frame>, loop: StatementRef): void {

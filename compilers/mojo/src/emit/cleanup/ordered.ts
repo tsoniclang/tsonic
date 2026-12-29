@@ -13,7 +13,7 @@ import { Task } from "@program/targets/control/bodies";
 import { method0 } from "../frame/expression.js";
 import { is, Error, type borrow, type uint32, type mut } from "@platform/core";
 import type { Installation } from "../statements/stores.js";
-import { directEntries, passThrough, onFailure } from "../statements/exits.js";
+import { passThrough, onFailure } from "../statements/exits.js";
 import type { Reading } from "../frame/source.js";
 import { rowAt, rowCount } from "@platform/list";
 import { If, Protect } from "../../tree/statement.js";
@@ -202,7 +202,7 @@ export function lexicalEnds(reading: Reading, frame: Frame, root: Sequence): uin
         const failure: borrow<Departure | null> = entry.onFailure;
         const next = entry.success;
         if (
-            (is<EntryKey>(next) && !directEntries(reading, frame, next)) ||
+            is<EntryKey>(next) ||
             entry.install !== null ||
             rowCount(entry.changes) !== 0 ||
             rowCount(entry.sample) !== 0 ||

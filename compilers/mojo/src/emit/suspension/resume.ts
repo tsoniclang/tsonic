@@ -1,3 +1,6 @@
+import { ActiveRow, type Frame } from "../frame/frame.js";
+import type { Block } from "../../tree/block.js";
+import { operatorOr, operatorGreater, operatorLessEqual, operatorEqual, operatorAnd } from "../../tree/operator.js";
 import {
     runtimeAsks,
     runtimeWaits,
@@ -26,7 +29,6 @@ import {
 import { absent } from "../../tree/literal.js";
 import { driverClose, closePaused, closeUnopened } from "./close.js";
 import { type Expression, Specialize, receiver } from "../../tree/expression.js";
-import { operatorEqual, operatorAnd } from "../../tree/operator.js";
 import { IdList } from "@base/identity/list";
 import type { Type } from "../../tree/type.js";
 import { passThrough, complete, follow, onFailure } from "../statements/exits.js";
@@ -49,7 +51,6 @@ import { Assign, Return, Evaluate, If, Protect, Variable } from "../../tree/stat
 import { Binding } from "../../tree/binding.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { valueType } from "../types/typing.js";
-import type { Frame } from "../frame/frame.js";
 
 export function suspend(reading: Reading, frame: mut<Frame>, wait: Suspension, active: Resumption): void {
     const next = frame.destination(wait.resume, active.context);
@@ -70,9 +71,9 @@ export function resume(
     delivery: Delivery,
 ): void {
     const outer = frame.context;
-    frame.context = active.context;
+    frame.context = new ActiveRow(wait.point, active.context);
     const event = eventAt(reading.body, wait.resume);
-    const edges = outcomesAt(event, active.context);
+    const edges = outcomesAt(event, frame.contextAt(event));
     if (is<ErrorDelivery>(delivery)) {
         follow(reading, frame, edges.failed);
     } else if (is<ExhaustedDelivery>(delivery)) {
@@ -112,9 +113,11 @@ function enterResume(reading: Reading, frame: mut<Frame>, wait: Suspension, acti
     frame.statement(new If(closing, close, null));
 }
 export function activeCase(frame: Frame, wait: Suspension): borrow<Resumption, wait> {
+    const event = eventAt(frame.body, wait.point);
+    const selected = frame.contextAt(event);
     for (let i: uint32 = 0; i < rowCount(wait.cases); i += 1) {
         const arm = rowAt(wait.cases, i);
-        if (arm.context === frame.context) {
+        if (arm.context === selected) {
             return arm;
         }
     }
@@ -154,10 +157,11 @@ export function awaitTask(reading: Reading, frame: mut<Frame>, wait: Suspension,
     if (!direct) {
         enterResume(reading, frame, wait, active);
     }
+    const delivery = eventAt(reading.body, wait.resume);
     const node = wait.point.node;
     const type = is<ExpressionRef>(node)
         ? reading.body.expression(node).type
-        : outcomesAt(eventAt(reading.body, wait.resume), active.context).delivered;
+        : outcomesAt(delivery, frame.contextAt(delivery)).delivered;
     if (type === null) {
         throw new Error("Missing delivery type");
     }
@@ -169,8 +173,8 @@ export function awaitTask(reading: Reading, frame: mut<Frame>, wait: Suspension,
     const receive = frame.link.tree.addExpression(new Specialize(receiveBinding, run));
     const receiving = baseField(frame, "head");
     const received = invoke3(frame.link.tree, receive, receiving, loop, dispatch);
-    const error: borrow<Outcome | null> = outcomesAt(eventAt(reading.body, wait.resume), active.context).failed;
-    const completed: borrow<Outcome | null> = outcomesAt(eventAt(reading.body, wait.resume), active.context).completed;
+    const error: borrow<Outcome | null> = outcomesAt(delivery, frame.contextAt(delivery)).failed;
+    const completed: borrow<Outcome | null> = outcomesAt(delivery, frame.contextAt(delivery)).completed;
     if (
         (error === null || !is<Path>(error) || passThrough(reading, frame, error.transfer)) &&
         (completed === null || !is<Path>(completed))
@@ -278,4 +282,32 @@ export function awaitItem(reading: Reading, frame: mut<Frame>, wait: Suspension,
     const close = frame.link.common(closeFrames);
     const closer = reference(frame.link.tree, close);
     return runtimeCall3(frame.link, runtimeArrived, head, loop, closer);
+}
+
+export function returning(frame: mut<Frame>, before: uint32, after: uint32): ExpressionId {
+    const state = headField(frame, "state");
+    const last = integer(frame.link.tree, after);
+    if (before + 1 === after) {
+        return binary(frame.link.tree, operatorEqual, state, last);
+    }
+    const low = integer(frame.link.tree, before);
+    const start = binary(frame.link.tree, operatorGreater, state, low);
+    const end = binary(frame.link.tree, operatorLessEqual, state, last);
+    return binary(frame.link.tree, operatorAnd, start, end);
+}
+export function childBlock(frame: mut<Frame>, before: uint32, body: Block): void {
+    const after = frame.mark();
+    if (before === after) {
+        for (let i: uint32 = 0; i < body.count; i += 1) {
+            const part = frame.link.tree.statement(body, i);
+            frame.statement(part);
+        }
+        return;
+    }
+    freshPrefix(frame);
+    const fresh = atEntry(frame);
+    const paused = returning(frame, before, after);
+    const runs = binary(frame.link.tree, operatorOr, fresh, paused);
+    frame.statement(new If(runs, body, null));
+    frame.seal();
 }

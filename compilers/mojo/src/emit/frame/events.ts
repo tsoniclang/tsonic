@@ -1,4 +1,4 @@
-import { type List, rowAt } from "@platform/list";
+import { rowAt } from "@platform/list";
 import { StatementRef, type Point } from "@core/bodies/structure";
 import { is, type borrow, type uint32 } from "@platform/core";
 import type { SelectedBody } from "@program/targets/control/bodies";
@@ -13,9 +13,5 @@ export function eventAt(body: SelectedBody, point: Point): borrow<Event, body> {
 }
 
 export function outcomesAt(event: Event, context: uint32): borrow<Outcomes, event> {
-    const answers: borrow<Outcomes | List<Outcomes>> = event.outcomes;
-    if (is<Outcomes>(answers)) {
-        return answers;
-    }
-    return rowAt(answers, context);
+    return event.at(context);
 }

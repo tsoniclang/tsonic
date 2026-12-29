@@ -836,3 +836,38 @@ export function main(): void {
     );
     assert.equal(runOutput(files, "pending-owners"), "");
 });
+
+// A wider join must convert the present arm even when only the fallback
+// carries the destination tag in the source program.
+test("coalescing preserves a present class, an alternate class and absence", () => {
+    const { files } = projectsOf({
+        library: true,
+        source: `
+class A { n: int32; constructor(n: int32) { this.n = n; } }
+class B { n: int32; constructor(n: int32) { this.n = n; } }
+function first(on: boolean): A | null { return on ? new A(3) : null; }
+function second(on: boolean): A | B | null { return on ? new B(7) : null; }
+function read(x: A | B | null): int32 {
+    if (is<A>(x)) return x.n;
+    if (is<B>(x)) return x.n * 10;
+    return -1;
+}
+export function pick(on: boolean, fallback: boolean): int32 {
+    const chosen = first(on) ?? second(fallback);
+    return read(chosen);
+}
+export function either(on: boolean): int32 { return read(first(on) ?? new B(8)); }
+`,
+    }).projects[0];
+    const out = runOutput(
+        files,
+        "coalescing",
+        `from tsonic_program.app.entry import pick, either
+
+def main():
+    print(pick(True, False), pick(False, True), pick(False, False))
+    print(either(True), either(False))
+`,
+    );
+    assert.equal(out, "3 70 -1\n3 80\n");
+});

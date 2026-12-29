@@ -1,7 +1,7 @@
 import { heldRead, holding, type Frame } from "../frame/frame.js";
 import { followed } from "../slots/moved.js";
 import type { Reading } from "../frame/source.js";
-import { fieldChoice, insertField } from "./fields.js";
+import { fieldChoice, insertField, readFields, itemName } from "./fields.js";
 import { rowAt, rowCount } from "@platform/list";
 import { type uint32, Error, type mut } from "@platform/core";
 import { kindUnion } from "@types/domains/domains";
@@ -97,6 +97,15 @@ export function widen(
         return value;
     }
     if (frame.link.program.types.kind(result).same(kindUnion)) {
+        if (
+            !node.value.mode.owned() &&
+            node.value.place !== null &&
+            !fieldChoice(frame.link, from) &&
+            !loanForm(reading.program, from, false).whole
+        ) {
+            const held = holding(frame.link, value, heldRead);
+            return widenLoan(frame.link, from, result, held);
+        }
         return unionInput(frame, from, result, node.value.mode.owned(), value);
     }
     if (frame.link.program.types.kind(from).same(kindUnion)) {
@@ -201,6 +210,16 @@ export function unionInput(
     }
     if (owned) {
         return widenValue(frame.link, source, target, value);
+    }
+    if (fieldChoice(frame.link, source)) {
+        const optional = onlyArm(frame.link.program, target);
+        if (optional !== null) {
+            return member(frame.link.tree, value, itemName(optional));
+        }
+        if (fieldChoice(frame.link, target)) {
+            const input = followed(frame.link.tree, value) ? value : frame.temporary(value, false);
+            return readFields(frame.link, source, target, input);
+        }
     }
     let arm = value;
     if (!loanForm(frame.link.program, source, false).whole) {

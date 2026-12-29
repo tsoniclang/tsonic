@@ -35,7 +35,7 @@ export function replace(
     value: ExpressionId,
 ): boolean {
     const event = eventAt(reading.body, at);
-    const entry = outcomesAt(event, frame.context).replacement;
+    const entry = outcomesAt(event, frame.contextAt(event)).replacement;
     if (entry !== null) {
         const work: borrow<InstallValue | null> = rowAt(reading.cleanup.entries, entry.position).install;
         let given = value;
@@ -51,7 +51,9 @@ export function replace(
                 pointer = root.position;
             }
             const input = work.source;
-            if (is<BindingRef>(input)) {
+            if (input === null) {
+                given = frame.temporary(value, false);
+            } else if (is<BindingRef>(input)) {
                 const type = reading.body.binding(input).type;
                 if (reading.body.binding(input).mode.owned() && frame.link.layout.releasing.has(type)) {
                     const incoming = followed(frame.link.tree, value) ? value : frame.temporary(value, false);

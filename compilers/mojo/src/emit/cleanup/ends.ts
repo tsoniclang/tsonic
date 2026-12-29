@@ -41,8 +41,7 @@ export function writeEnd(
     installation: Installation | null,
 ): boolean {
     if (is<ReleaseStorage>(end)) {
-        const form = rowAt(frame.storage, end.binding.position);
-        if (form.guarded) {
+        if (frame.kept(end.binding)) {
             const home = frame.home(end.binding);
             const drop = method0(frame.link.tree, home, "empty");
             frame.statement(new Evaluate(drop, true));
@@ -125,7 +124,7 @@ export function writeEnd(
     let item: ExpressionId;
     if (replacing) {
         item = runtimeCall(frame.link, runtimeTakefrom, place);
-    } else if (is<BindingRef>(root) && rowCount(end.value.path) === 0 && rowAt(frame.storage, root.position).guarded) {
+    } else if (is<BindingRef>(root) && rowCount(end.value.path) === 0 && frame.kept(root)) {
         const home = frame.home(root);
         item = method0(frame.link.tree, home, "take");
     } else {

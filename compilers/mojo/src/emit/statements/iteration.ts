@@ -1,4 +1,4 @@
-import { kindSlice } from "@types/domains/domains";
+import { kindList, kindSlice } from "@types/domains/domains";
 import { intrinsicUInt32, intrinsicOptional, intrinsicInt, intrinsicLen } from "../../tree/intrinsic.js";
 import { rowAt } from "@platform/list";
 import { Producer, Scalars, type Protocol, Cursor, Elements, type Traversal } from "@core/bodies/statements";
@@ -59,11 +59,23 @@ export function request(
     if (is<Producer>(protocol)) {
         return producer(reading, frame, loop, source);
     }
+    const sourceType = reading.body.expression(loop.source.expression).type;
+    const itemType = reading.body.binding(loop.item).type;
+    const iterable =
+        !reading.program.types.kind(sourceType).same(kindList) ||
+        reading.program.implicit(itemType) ||
+        frame.link.layout.bits.has(itemType);
+    const nativeFor =
+        iterable &&
+        is<Elements>(protocol) &&
+        loop.deliver.sourceUnchanged &&
+        loop.waiting === null &&
+        protocol.index === null;
     const protectedLoop = loop.close !== null;
     if (protectedLoop) {
         frame.begin();
     }
-    if (is<Elements>(protocol) && loop.deliver.sourceUnchanged && loop.waiting === null && protocol.index === null) {
+    if (nativeFor) {
         const home = rowAt(frame.storage, loop.item.position);
         const direct = home.field === null && !home.guarded;
         const name = direct ? frame.name(loop.item) : frame.link.tree.bindings.add(new Binding(null));
@@ -139,7 +151,7 @@ export function request(
         const body = frame.end();
         frame.statement(new While(null, body));
     }
-    if (is<Elements>(protocol) && loop.deliver.sourceUnchanged && loop.waiting === null && protocol.index === null) {
+    if (nativeFor) {
         exhaust(reading, frame, loop);
     }
     if (protectedLoop) {
@@ -167,7 +179,7 @@ export function deliver(
 
 export function exhaust(reading: Reading, frame: mut<Frame>, loop: Traversal<Use, Suspension, ItemDelivery>): void {
     const event = eventAt(reading.body, loop.exhausted);
-    const edges = outcomesAt(event, frame.context);
+    const edges = outcomesAt(event, frame.contextAt(event));
     follow(reading, frame, edges.exhausted ?? edges.completed);
 }
 
@@ -291,7 +303,7 @@ function answer(
     const waiting: borrow<Suspension | null> = loop.waiting;
     const point = waiting === null ? loop.request : waiting.resume;
     const event = eventAt(reading.body, point);
-    const failed: borrow<Outcome | null> = outcomesAt(event, frame.context).failed;
+    const failed: borrow<Outcome | null> = outcomesAt(event, frame.contextAt(event)).failed;
     const address = frame.link.runtimeType(runtimeAddress);
     const optional = frame.link.typeOf1(intrinsicOptional, address);
     const name = frame.link.tree.bindings.add(new Binding(null));
