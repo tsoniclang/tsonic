@@ -1,3 +1,4 @@
+import type { List } from "@platform/list";
 /** [lld] Dispatch the selected expression directly. Keep recursion in this file and use native fragments for children requiring preparation. */
 import { design } from "../../../design.js";
 import type {
@@ -22,7 +23,7 @@ import type {
     Wait,
 } from "@core/bodies/expressions";
 import type { Point, ExpressionRef } from "@core/bodies/structure";
-import type { mut } from "@platform/core";
+import type { uint32, mut } from "@platform/core";
 import type { Event, Suspension, Use } from "@program/targets/control/events";
 import type { Forward, Invocation, Submissions } from "@program/targets/control/bodies";
 import type { Stored } from "../values/place.js";
@@ -163,5 +164,10 @@ function observedUse(frame: mut<Frame>, source: Source, use: Use, value: Stored,
 
 /** [lld] Emit the required bound check at its selected reachable point using the supplied site. */
 export function bounds(frame: mut<Frame>, source: Source, point: Point): void {
+    design();
+}
+
+/** [lld] Materialize unsaved inputs in order up to the current count before the next prefix, transfer, protected invocation or a non-positional use. Return the first position still to prepare. */
+function holdInputs(frame: mut<Frame>, inputs: mut<List<Stored>>, first: uint32): uint32 {
     design();
 }

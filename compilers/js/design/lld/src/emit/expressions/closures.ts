@@ -1,9 +1,11 @@
+import type { Binding as Native } from "../../tree/binding.js";
+import type { Id } from "@base/identity/id";
 /** [lld] Keep only the selected captures, with one native environment for each activation. */
 import { design } from "../../../design.js";
 import type { FunctionValue } from "@core/bodies/expressions";
 import type { mut } from "@platform/core";
 import type { List } from "@platform/list";
-import type { Forward } from "@program/targets/control/bodies";
+import type { SelectedBody, Binding, Forward } from "@program/targets/control/bodies";
 import type { Use } from "@program/targets/control/events";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
@@ -18,5 +20,31 @@ export function closure(
     captures: List<Stored>,
     forward: Forward | null,
 ): ExpressionId {
+    design();
+}
+
+/** [lld] Use an owned snapshot, private mutable binding or cell for an owned capture. Preserve each borrowed base and key. */
+function home(frame: mut<Frame>, binding: Binding, value: Stored): Stored {
+    design();
+}
+
+/** [lld] Collect the owned visible end actions in reverse signature order. Keep the existing work list for recursive groups and take the selected executor at release. */
+function endAction(
+    frame: mut<Frame>,
+    source: Source,
+    body: SelectedBody,
+    captures: List<Stored>,
+    pending: Id<Native> | null,
+): ExpressionId | null {
+    design();
+}
+
+/** [lld] Install release or the recursive step on this closure. A pending right gates the step and is cleared at actual entry to a consuming body. */
+function attach(frame: mut<Frame>, action: ExpressionId, grouped: boolean, fn: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Whether this closure has a visible end before it ever runs. Inspect the selected signature once, without opening any statement. */
+function owns(source: Source, body: SelectedBody): boolean {
     design();
 }

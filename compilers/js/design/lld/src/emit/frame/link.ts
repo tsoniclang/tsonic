@@ -1,3 +1,5 @@
+import type { Stored } from "../values/place.js";
+import type { List } from "@platform/list";
 import { design } from "../../../design.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -32,11 +34,19 @@ export class ClosureSite {
     readonly expression: Id<Expression>;
     /** [lld] Depth at the enclosing creation, before entering the nested root. */
     readonly depth: uint32;
-    /** [lld] Evaluated native values or bases followed by required keys, in signature order. */
-    readonly captures: IdList<Expression>;
+    /** [lld] One native value or base and key per evaluated capture, in signature order. */
+    readonly captures: List<Stored>;
+    /** [lld] Owned environment still pending transfer to a consuming body. Absent when the body repeats or there is nothing to release. */
+    readonly pending: Id<Binding> | null;
 
     /** [lld] Keep only native references and the body number. */
-    constructor(number: uint32, expression: Id<Expression>, depth: uint32, captures: owned<IdList<Expression>>) {
+    constructor(
+        number: uint32,
+        expression: Id<Expression>,
+        depth: uint32,
+        captures: owned<List<Stored>>,
+        pending: Id<Binding> | null,
+    ) {
         design();
     }
 }
