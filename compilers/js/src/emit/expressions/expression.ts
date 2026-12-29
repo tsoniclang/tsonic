@@ -96,7 +96,7 @@ import { buildView } from "../values/view.js";
 import { checkBound } from "./bounds.js";
 import { invoke } from "./calls.js";
 import { closure } from "./closures.js";
-import { appendRange, installField } from "./construction.js";
+import { appendRange, directList, installField } from "./construction.js";
 import { establish, observe, represented, save, wholeBinding } from "./places.js";
 
 export function writeExpression(frame: mut<Frame>, source: Source, use: Use, passLocation: boolean): Stored {
@@ -823,21 +823,25 @@ function shortcut(
     const decisive: boolean | null = is<ShortCircuit<Use>>(node) ? node.decisive : null;
     const given = operand(frame, source, left, passLocation);
     const initial = decision(frame, source, left, given, decisive === null);
-    if (!source.body.expression(right.expression).reachable) {
-        return initial;
-    }
+    const acquire = is<Coalesce<Use>>(node) ? node.acquire : null;
+    const work = acquire !== null && !quiet(frame, source, acquire);
     const known = knownDecision(frame, source, left.decision);
-    if (known !== null) {
-        if (known === (decisive === null ? true : decisive)) {
+    if (!source.body.expression(right.expression).reachable || known === (decisive === null ? true : decisive)) {
+        if (acquire === null || !work) {
             return initial;
         }
+        const saved = held(frame, initial);
+        complete(frame, source, acquire);
+        return saved;
+    }
+    if (known !== null) {
         frame.effect(initial.value);
         return operand(frame, source, right, passLocation);
     }
     frame.enterArm();
     const alternative = operand(frame, source, right, passLocation);
     let items = frame.leaveArm();
-    if (items.count() === 0 && initial.key === null && alternative.key === null) {
+    if (!work && items.count() === 0 && initial.key === null && alternative.key === null) {
         const op = decisive === null ? operatorCoalesce : decisive ? operatorOr : operatorAnd;
         return new Stored(binary(frame.link.tree, op, initial.value, alternative.value), null);
     }
@@ -852,7 +856,13 @@ function shortcut(
     const current = load(frame, result);
     const test = decisive === null ? present(frame.link.tree, current) : current;
     const enter = decisive !== null && !decisive ? test : unary(frame.link.tree, operatorNot, test);
-    frame.statement(new If(enter, body, null));
+    frame.enter();
+    if (acquire !== null && work) {
+        complete(frame, source, acquire);
+    }
+    const presentWork = frame.leave();
+    const other = presentWork.count() === 0 ? null : frame.link.tree.block(presentWork);
+    frame.statement(new If(enter, body, other));
     return result;
 }
 
@@ -894,41 +904,6 @@ function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored
         writeSignal(frame, source, event, completed, null);
     }
     return result;
-}
-
-// A JS literal evaluates these operands in order without any prefix statements.
-function directList(frame: Frame, source: Source, node: Construct<Use>, element: TypeId): boolean {
-    if (!quiet(frame, source, node.complete)) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
-        const part = rowAt(node.parts, i);
-        if (is<FieldGroup<Use>>(part)) {
-            return false;
-        }
-        const point = is<AppendRange<Use>>(part) ? part.install : part.install;
-        const event = eventAt(source.body, point);
-        if (!quiet(frame, source, point) || event.giveTo !== null) {
-            return false;
-        }
-        if (is<AppendRange<Use>>(part)) {
-            const shape = source.layout.shapes.at(source.body.expression(part.source.expression).type);
-            if (!part.whole || !is<ListShape>(shape) || shape.packed || !simpleItem(frame, source, part.source)) {
-                return false;
-            }
-        } else if (
-            !source.body.expression(part.value.expression).type.same(element) ||
-            !simpleItem(frame, source, part.value)
-        ) {
-            return false;
-        }
-    }
-    return true;
-}
-
-function simpleItem(frame: Frame, source: Source, use: Use): boolean {
-    const row = source.body.expression(use.expression);
-    return use.save === null && quiet(frame, source, use.observe) && (is<Read>(row.kind) || is<Literal>(row.kind));
 }
 
 function literalList(frame: mut<Frame>, source: Source, node: Construct<Use>): Stored {

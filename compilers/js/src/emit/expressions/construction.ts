@@ -1,9 +1,20 @@
-import { complete } from "../cleanup/entries.js";
+import { rowAt, rowCount } from "@platform/list";
+import type { Invocation } from "@program/targets/control/bodies";
+import { eventAt } from "../frame/events.js";
+import { complete, quiet } from "../cleanup/entries.js";
 import { IdList } from "@base/identity/list";
-import { type AppendRange, type Initializer } from "@core/bodies/expressions";
+import {
+    AppendRange,
+    type Construct,
+    type ExpressionKind,
+    FieldGroup,
+    type Initializer,
+    Literal,
+    Read,
+} from "@core/bodies/expressions";
 import { ExpressionRef, type Point } from "@core/bodies/structure";
-import { Error, is, type mut } from "@platform/core";
-import { MoveValue, type Use } from "@program/targets/control/events";
+import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
+import { MoveValue, type Suspension, type Use } from "@program/targets/control/events";
 import type { TypeId } from "@types/rows/type-rows";
 import { ArrayShape, ListShape } from "../../layout/model/shape.js";
 import { runtimeAddByte, runtimeAppendAll, runtimeAppendBytes } from "../../runtime/catalog.js";
@@ -93,4 +104,43 @@ export function appendRange(
     const append = frame.link.invoke(packed ? runtimeAppendBytes : runtimeAppendAll, inputs);
     frame.effect(append);
     complete(frame, source, part.install);
+}
+
+// A JS literal evaluates these operands in order without any prefix statements.
+export function directList(frame: Frame, source: Source, node: Construct<Use>, element: TypeId): boolean {
+    if (!quiet(frame, source, node.complete)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        const part = rowAt(node.parts, i);
+        if (is<FieldGroup<Use>>(part)) {
+            return false;
+        }
+        const point = is<AppendRange<Use>>(part) ? part.install : part.install;
+        const event = eventAt(source.body, point);
+        if (!quiet(frame, source, point) || event.giveTo !== null) {
+            return false;
+        }
+        if (is<AppendRange<Use>>(part)) {
+            const shape = source.layout.shapes.at(source.body.expression(part.source.expression).type);
+            if (!part.whole || !is<ListShape>(shape) || shape.packed || !simpleItem(frame, source, part.source)) {
+                return false;
+            }
+        } else if (
+            !source.body.expression(part.value.expression).type.same(element) ||
+            !simpleItem(frame, source, part.value)
+        ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function simpleItem(frame: Frame, source: Source, use: Use): boolean {
+    const row = source.body.expression(use.expression);
+    if (use.save !== null || !quiet(frame, source, use.observe)) {
+        return false;
+    }
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
+    return is<Literal>(kind) || (is<Read>(kind) && (kind.acquire === null || quiet(frame, source, kind.acquire)));
 }
