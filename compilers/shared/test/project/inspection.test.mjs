@@ -302,6 +302,50 @@ test("method and field reads retain the declaring class and parameter names", ()
     assert.equal(field.signatures.count(), 0);
 });
 
+test("member types follow each receiver while their original declarations stay open", () => {
+    const v = checked(`
+        class Box<T extends Copy> {
+            value:T;
+            constructor(x:T){this.value=x;}
+            get():T {return this.value;}
+            unused():T {return this.value;}
+        }
+        class Outer<U extends Copy> {
+            b:Box<U>;
+            constructor(item:owned<Box<U>>){this.b=move(item);}
+            read():U{return this.b.get();}
+        }
+        export function numberOf(x:Outer<int32>):int32 {return x.read();}
+        export function flagOf(x:Outer<boolean>):boolean {return x.read();}
+    `);
+    const targets = calls(v, modules(v)[0]).map(call => call.target);
+    const print = type => read(c.printType(v, type));
+    const member = (type, name) => read(c.members(v, type)).find(row => row.name === name);
+    const receiver = name => targets.find(call => print(call.receiver) === name);
+    const original = receiver("Box<U>").declaration;
+    for (const arg of ["int32", "boolean", "U", "int32"]) {
+        const box = receiver("Box<" + arg + ">");
+        if (arg !== "U") {
+            const outer = receiver("Outer<" + arg + ">");
+            assert.equal(member(outer.receiver, "b").type, box.receiver);
+        }
+        const getter = member(box.receiver, "get");
+        const field = member(box.receiver, "value");
+        assert.equal(getter.declaration, original);
+        assert.equal(print(field.type), arg);
+        assert.equal(print(getter.type), "() => " + arg);
+        assert.equal(read(c.signatureInfo(v, getter.signatures[0])).result, field.type);
+        assert.equal(read(c.signatureInfo(v, box.signature)).result, field.type);
+        const unused = member(box.receiver, "unused");
+        assert.equal(read(c.signatureInfo(v, unused.signatures[0])).result, field.type);
+        const construct = member(box.receiver, "constructor");
+        assert.equal(print(construct.type), "(" + arg + ") => void");
+        assert.equal(print(read(c.declarationInfo(v, original)).type), "() => T");
+    }
+    assert.equal(c.outcome(v).kind, "Checked");
+    assert.deepEqual(c.findings(v), []);
+});
+
 test("separate imports of the same spelling resolve across a renamed export", () => {
     const v = checked(
         `

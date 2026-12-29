@@ -78,6 +78,38 @@ export function shape(root, checker, blocks) {
     return JSON.stringify(parts);
 }
 
+// TypeScript supplies the nodes used for printing, shape and symbol
+// identity. Every node must correspond to the compiler's ordered spans.
+export function children(parent) {
+    const unit = parent.getSourceFile();
+    const grammar = syntax(unit);
+    const start = parent.getStart(unit);
+    const spans =
+        parent === unit ? grammar.items : ts.isBlock(parent) ? grammar.blocks.get(start) : grammar.members.get(start);
+    const nodes = parent.statements ?? parent.members;
+    function mismatch(at) {
+        throw Error(unit.fileName + ":" + lineAt(unit, at) + " <file> rule 1 unmatched compiler span at " + at);
+    }
+    if (!spans) {
+        mismatch(start);
+    }
+    const result = spans.map(({ start, end }, i) => {
+        const node = nodes[i];
+        if (
+            !node ||
+            node.getStart(unit) !== start ||
+            (end !== node.end && (end > node.end || unit.text.slice(end, node.end).trim() !== ";"))
+        ) {
+            mismatch(start);
+        }
+        return node;
+    });
+    if (nodes.length > spans.length) {
+        mismatch(nodes[spans.length].getStart(unit));
+    }
+    return result;
+}
+
 export function records(unit) {
     const entries = new Map();
     function group(nodes, owner) {
@@ -102,11 +134,11 @@ export function records(unit) {
             attrs = [];
             entries.set(id, entry);
             if (ts.isClassDeclaration(node)) {
-                group(node.members, entry);
+                group(children(node), entry);
             }
         }
     }
-    group(unit.statements);
+    group(children(unit));
     return entries;
 }
 

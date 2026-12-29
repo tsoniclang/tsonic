@@ -54,6 +54,7 @@ import {
     inspectionText as readText,
     inspectionTokens as readTokens,
     inspectionNode as readNode,
+    type Types,
     InspectionView,
     type FileRow,
     type TokenRow,
@@ -67,6 +68,7 @@ import {
 } from "./public/references.js";
 import {
     inspectionContexts as readContexts,
+    inspectionMemberType as readMemberType,
     inspectionType as readType,
     type ContextRow,
     type TypeInfoRow,
@@ -492,6 +494,16 @@ export function inspectionDeclarations(view: InspectionView): List<DeclarationRo
 
 export function inspectionContexts(view: InspectionView, node: uint32): List<ContextRow> | null {
     return readContexts(view, node);
+}
+
+export function inspectionChecked(source: owned<Inspection>, types: owned<Types>): InspectionView {
+    let view = move(source);
+    view.evidence.types = move(types);
+    return new InspectionView(move(view), null);
+}
+
+export function inspectionMemberType(view: mut<InspectionView>, receiver: uint32, template: uint32): uint32 | null {
+    return readMemberType(view, receiver, template);
 }
 
 export function inspectionType(view: InspectionView, type: uint32): TypeInfoRow | null {

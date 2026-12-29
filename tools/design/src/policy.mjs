@@ -1,6 +1,6 @@
 import { posix } from "node:path";
 import ts from "typescript";
-import { describe, enclosing, issue, lineAt, problem } from "./contract.mjs";
+import { children, describe, enclosing, issue, lineAt, problem } from "./contract.mjs";
 import { modulePath, target } from "./tree.mjs";
 
 const names = text => text.split(",").map(s => s.trim());
@@ -14,7 +14,7 @@ const lines = c =>
 const prose = c => lines(c).some(s => !metadata.test(s));
 const documented = entry => entry?.notes.some(prose);
 
-function plain(node) {
+export function plain(node) {
     if (ts.isConstructorDeclaration(node)) {
         return true;
     }
@@ -65,7 +65,7 @@ export function newTexts(next, parents) {
         const current = inventory(next.source, file);
         const newFile = !parents.some(p => p.source.parsed.has(file) || p.design.parsed.has(file));
         const added = code && !parents.some(p => p.source.parsed.has(file));
-        if ((newFile || added) && !marked.some(c => c.pos < (unit.statements[0]?.getStart() ?? unit.end) && prose(c))) {
+        if ((newFile || added) && !marked.some(c => c.pos < (children(unit)[0]?.getStart() ?? unit.end) && prose(c))) {
             findings.push(issue(6, file, "<file>", "new file needs [lld] text about its responsibility at the top"));
         }
         for (const entry of entries.values()) {

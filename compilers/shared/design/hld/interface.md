@@ -244,7 +244,10 @@ declaration identity, order, access and the method's own type parameters.
 
 After checking, transfer the type table from a successful program to the
 private inspection and retain the original signature substitutions there.
-A rejected check keeps its existing evidence. A member query may intern a
+The private host passes the uniquely owned source and the successful
+program's type table to the checked inspection constructor and immediately
+retires the original result. Only the final view builds offsets. A rejected
+check keeps its existing evidence. A member query may intern a
 projection in this private table. Use the type owner's substitution cache
 keyed by receiver environment and template. Form only requested members
 and apply the project's admitted analysis limits to the projection.

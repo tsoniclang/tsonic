@@ -79,8 +79,8 @@ Read line and block comments from the inspecting scanner in source order.
 Use exact slices at its boundaries, including comments before the first or
 after the last declaration. An apparent comment inside a literal or regular
 expression is data. Keep the marker and ordering rules below. Hold the parsed
-file only while reading it. Cache only detached comments and module paths
-for an unchanged source file. Use the same parsed file for its import and re-export
+file only while reading it. Cache detached comments, module paths and
+grammar spans for an unchanged source file. Use the same parsed file for its import and re-export
 requests. Read the decoded value of the ModulePath child. Do not treat a
 string inside an example or comment as a request. Do not decode a path
 a second time. Keep the original spelling and line for a missing edge.
@@ -97,12 +97,30 @@ tool's root `design.ts` stub belongs exclusively to the design.
 
 ## 3. Declarations agree
 
+The public compiler grammar supplies the inventory in source order. Read
+the root children and the members of each class by role. Keep attributes
+with the next declaration. Compare an interface as one complete contract.
+Use the original UTF-16 spans to locate corresponding nodes for structural
+comparison and binding. Each span has to agree, allowing the terminating
+semicolon outside a production. A missing or unmatched node fails at its
+source location. A compiler parse refusal always fails with its own code
+and location, including when the TypeScript parser accepted the text.
+
+Use TypeScript for structural comparison, printing and binding through
+aliases and re-exports. Retire the binding step only after the public
+binding queries agree on both component comparisons and broken inputs.
+
 Compare ordered overloads, modifiers, attributes, bounds, types, values and
 member signatures. Resolve imported names through aliases and re-exports.
 Allow unmentioned private helpers. The same `Id<Row>` from the same module
 passes. Another module's `Id`, an added public member or reversed overloads fail.
 
 ## 4. Retained statements and comments agree
+
+Use the compiler's body and statement roles to delimit each sequence,
+including nested blocks. A comment belongs to the innermost matching
+sequence. Never infer steps from delimiters in text or fill gaps in a
+refused tree with another parser's statements.
 
 Within each matched declaration and block, find the retained statements and
 ordinary comments in order. Extra implementation steps are allowed. Only
