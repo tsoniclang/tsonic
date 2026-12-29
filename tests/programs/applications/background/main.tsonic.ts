@@ -1,3 +1,4 @@
+import { drop } from "lang:classes";
 import { print } from "./console.js";
 
 class Receipt {
