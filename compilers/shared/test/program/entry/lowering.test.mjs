@@ -778,6 +778,7 @@ test("a kept task owns a root while the following direct await stays on the curr
 test("advancing and closing use the executor of just the selected sequence producers", () => {
     const source = `
         import { drop } from "lang:classes";
+        import { Sequence } from "lang:sequences";
         async function ready(): Task<void> {}
         async function start(): Task<void> { await ready(); }
         class Bad { @drop end(this: mut<Bad>): void { const t = start(); } }
