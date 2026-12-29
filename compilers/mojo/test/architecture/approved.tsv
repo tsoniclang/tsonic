@@ -1,4 +1,11 @@
 file	lines	sha256	decision
+runtime/async/frame.mojo	538	03001fd2191ed8e5125941a2913fb3ff611a756b596585b97b313a90e89dae8d	Claude and Ada, 29 December 2026, part-200 and A-2866. Iterative frames and owned delivery cells.
+runtime/async/inbox.mojo	71	65a0c6120d632398b5ca92d19c8ae334bbcd04e02693f50aea0a62b826050d6c	Claude and Ada, 29 December 2026, Milo part-200 and reply 462. Borrow the selected executor and retain only native storage and transfers.
+runtime/async/pool.mojo	473	44f072417e0fb88e3752ca36c5f1fb8c1203e3142cbbeaae0534f32e96b6e274	Claude and Ada, 29 December 2026, Milo part-200 and reply 462. Borrow the selected executor and retain only native storage and transfers.
 runtime/async/producer.mojo	141	83cd8df6b2eca45a791eb1b78fccc147a6f58a75bb30fc95d93f0a881fcf0d73	Claude and Ada, 29 December 2026, Milo part-200 and reply 462. Borrow the selected executor and retain only native storage and transfers.
+runtime/async/task.mojo	67	7557db16f96ec37c23047f396a49aa556b61dde0d804b3f7a387a357ddcea64d	Claude and Ada, 29 December 2026, Milo part-200 and reply 462. Borrow the selected executor and retain only native storage and transfers.
+test/runtime/closing.mojo	182	0a1f9a45e683eb440f54744900cb416b5e87e4c5e6b3b7b9e1e0198286a27798	Claude, 29 December 2026, Milo part-209 and reply 469. Executor, delivery and retirement cases.
+test/runtime/frame.mojo	317	e9ab6e16b8853d5cb9f5931316929d7d69a61c19798332286f9d62eee2ac3db5	Claude, 29 December 2026, Milo part-209 and reply 469. Executor, delivery and retirement cases.
 test/runtime/scope.mojo	52	154e144d55155c59d83de0879da8487b2ac797dd43703b74c3ff5f2cfc2f8a6e	Claude and Ada, 29 December 2026, A-2848 and A-2850. Scope joins on body and worker failure.
+test/runtime/subscription.mojo	74	652c665adefc5be63338ac6ce265088fc6c2ca139df25f1ebb2060d202c17f2a	Claude and Ada, 29 December 2026, part-213 and A-2866. First delivery, cancellation and late outcomes.
 test/runtime/walk.mojo	47	8682311a025ec2d1aa418d84606dfd399c65cd15ba2a2ac63f5eec69455123ea	Claude, 29 December 2026, Milo part-209 and reply 469. Executor, delivery and retirement cases.

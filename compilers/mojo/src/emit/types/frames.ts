@@ -3,10 +3,10 @@
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { mut, uint32 } from "@platform/core";
-import { rowAt, rowCount } from "@platform/list";
+import { Error } from "@platform/core";
 import {
     runtimeAddress,
-    runtimeAnswer,
+    runtimeSubscription,
     runtimeCloseframe,
     runtimeFailure,
     runtimeHeadat,
@@ -22,7 +22,7 @@ import { Parameter, conventionRead, Outcome, type Type } from "../../tree/type.j
 import { applied2, runtimeCall } from "../adapters/apply.js";
 import { binary, integer, invoke0, member, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { frameTypeAt, loopParameter, valueType } from "./typing.js";
+import { frameTypeAt, loopInput, loopParameter, valueType } from "./typing.js";
 
 export const stepFrames = "stepframes";
 export const closeFrames = "closeframes";
@@ -32,11 +32,15 @@ function frameAt(link: mut<Link>, index: uint32): Id<Type> {
     if (index < count) {
         return frameTypeAt(link, index);
     }
-    const row = rowAt(link.names.frames.answers, index - count);
-    const payload = link.program.types.argument(row.result, 0);
-    const answer = link.runtime(runtimeAnswer);
-    const value = valueType(link, payload);
-    return link.typeOf1(answer, value);
+    const install = link.layout.selected.driver.install;
+    if (install === null) {
+        throw new Error("Subscription dispatch without its selected installer");
+    }
+    const executor = loopInput(link);
+    const stop = link.program.instance(install).signature.result;
+    const value = valueType(link, stop);
+    const name = link.runtime(runtimeSubscription);
+    return link.typeOf2(name, executor.type, value);
 }
 
 function dispatch(link: mut<Link>, close: boolean): void {
@@ -47,7 +51,7 @@ function dispatch(link: mut<Link>, close: boolean): void {
     const loop = loopParameter(link, inputs);
     let statements = new IdList<Statement>();
     const count = link.names.frames.count();
-    const total = count + rowCount(link.names.frames.answers);
+    const total = link.layout.selected.driver.install === null ? count : count + 1;
     const action = close ? runtimeCloseframe : runtimeRunframe;
     for (let index: uint32 = 0; index < total; index += 1) {
         if (index < count && !link.layout.looped(link.names.frames.row(index).body)) {

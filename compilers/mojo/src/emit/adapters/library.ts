@@ -66,7 +66,7 @@ export function libraryCall(
         given.append(launch === null ? value : kernelValue(frame.link, source.program, launch, value));
     }
     const at = frame.link.place(source.code.body.row(id).origin);
-    const value = foreignCall(frame.link, frame.loop, target, given, at);
+    const value = foreignCall(frame.link, frame.loop, target, given);
     // A loan returned by a library is the place itself.
     const result = operation.result;
     if (result === null || !source.completes(id)) {
