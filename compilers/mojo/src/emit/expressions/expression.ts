@@ -1,4 +1,17 @@
-import { SelectOnly, CopyValue, Lend, type Suspension, type Use } from "@program/targets/control/events";
+import {
+    take,
+    binary,
+    unary,
+    reference,
+    load,
+    member,
+    method0,
+    named,
+    type ExpressionId,
+} from "../frame/expression.js";
+import { activeCase, awaitTask } from "../suspension/resume.js";
+import { eventAt, outcomesAt } from "../frame/events.js";
+import { Path, SelectOnly, CopyValue, Lend, type Suspension, type Use } from "@program/targets/control/events";
 import { deviceLoan, deviceRead, division } from "../adapters/checks.js";
 import { PreparedCall, prepareCall, handoff, invoke } from "./calls.js";
 import { Device, type Target, type Submissions, Forward, type Invocation } from "@program/targets/control/bodies";
@@ -55,9 +68,7 @@ import { Assign, If, Evaluate, Variable } from "../../tree/statement.js";
 import { newObject } from "../adapters/apply.js";
 import { nativeCallee } from "../adapters/foreign.js";
 import { handoff as startTask, retained } from "../adapters/roots.js";
-import { binary, unary, reference, load, member, method0, named, type ExpressionId } from "../frame/expression.js";
 import { complete, checkAt } from "../statements/exits.js";
-import { awaitTask } from "../suspension/resume.js";
 import { settleCaptures } from "../types/environment.js";
 import { plainFunction, valueOf } from "../types/receiver.js";
 import { valueType } from "../types/typing.js";
@@ -518,7 +529,25 @@ function writeWait(
     id: ExpressionRef,
     node: Wait<Use, Suspension>,
 ): ExpressionId | null {
+    const saved = node.task.save;
+    const outstanding = activeCase(frame, node.waiting).outstanding;
+    if (saved !== null && outstanding !== null && saved.position === outstanding.position) {
+        const task = writeExpression(reading, frame, node.task.expression, node.task);
+        if (task === null) {
+            throw new Error("Task observation without a value");
+        }
+        const value = observe(reading, frame, node.task, task);
+        const event = eventAt(reading.body, node.task.observe);
+        const edges = outcomesAt(event, frame.context);
+        const pending = rowCount(event.changes) !== 0 || is<Path>(edges.completed);
+        const child = pending ? frame.temporary(value, false) : value;
+        complete(reading, frame, node.task.observe);
+        complete(reading, frame, node.task.handoff);
+        const given = pending ? take(frame.link.tree, child) : child;
+        return awaitTask(reading, frame, node.waiting, given);
+    }
     const task = required(reading, frame, node.task);
+    complete(reading, frame, node.task.handoff);
     return awaitTask(reading, frame, node.waiting, task);
 }
 

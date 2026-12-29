@@ -1,4 +1,6 @@
+import { driverClose, closePaused, closeUnopened } from "./close.js";
 import {
+    truth,
     invoke,
     binary,
     integer,
@@ -34,7 +36,6 @@ import { Binding } from "../../tree/binding.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { closeFrames } from "../types/frames.js";
 import { valueType } from "../types/typing.js";
-import { closePaused, closeUnopened } from "./close.js";
 import type { Frame } from "../frame/frame.js";
 
 export function suspend(reading: Reading, frame: mut<Frame>, wait: Suspension, active: Resumption): void {
@@ -97,7 +98,7 @@ function enterResume(reading: Reading, frame: mut<Frame>, wait: Suspension, acti
     const close = frame.end();
     frame.statement(new If(closing, close, null));
 }
-function activeCase(frame: Frame, wait: Suspension): borrow<Resumption, wait> {
+export function activeCase(frame: Frame, wait: Suspension): borrow<Resumption, wait> {
     for (let i: uint32 = 0; i < rowCount(wait.cases); i += 1) {
         const arm = rowAt(wait.cases, i);
         if (arm.context === frame.context) {
@@ -123,6 +124,10 @@ export function awaitTask(reading: Reading, frame: mut<Frame>, wait: Suspension,
     inputs.append(number);
     inputs.append(loop);
     inputs.append(dispatch);
+    const direct = driverClose(reading, frame, wait, active);
+    if (!direct) {
+        inputs.append(truth(frame.link.tree, true));
+    }
     const attach = member(frame.link.tree, task, "attach");
     const pending = invoke(frame.link.tree, attach, inputs);
     frame.begin();
@@ -133,7 +138,9 @@ export function awaitTask(reading: Reading, frame: mut<Frame>, wait: Suspension,
     const pause = frame.end();
     frame.statement(new If(pending, pause, null));
     frame.segment(state, label);
-    enterResume(reading, frame, wait, active);
+    if (!direct) {
+        enterResume(reading, frame, wait, active);
+    }
     const node = wait.point.node;
     const type = is<ExpressionRef>(node)
         ? reading.body.expression(node).type

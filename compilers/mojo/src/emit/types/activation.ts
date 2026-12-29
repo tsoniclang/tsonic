@@ -1,3 +1,5 @@
+import { type ImplicitlyCopyable, type borrow, is, type uint32, type mut } from "@platform/core";
+import { terminalScope, writeTerminal } from "../cleanup/ordered.js";
 import { plainType } from "../../layout/shape.js";
 import {
     method0,
@@ -30,7 +32,6 @@ import { Specialize, receiver, type Expression } from "../../tree/expression.js"
 import { type Signature, Task, type SelectedBody } from "@program/targets/control/bodies";
 import type { Suspension } from "@program/targets/control/events";
 import type { Reading } from "../frame/source.js";
-import { type borrow, is, type uint32, type mut } from "@platform/core";
 import { traversal } from "./traversal.js";
 import { absent } from "../../tree/literal.js";
 import type { Id } from "@base/identity/id";
@@ -55,13 +56,22 @@ import { Routine } from "../../tree/routine.js";
 import type { Home } from "../frame/bindings.js";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 
+export class FrameMethods implements ImplicitlyCopyable {
+    readonly step: Routine;
+    readonly close: Routine | null;
+    constructor(step: Routine, close: Routine | null) {
+        this.step = step;
+        this.close = close;
+    }
+}
 export function activation(
     link: mut<Link>,
     body: SelectedBody,
     storage: List<Home>,
     fields: Uint32Vector,
-    step: Routine,
+    routines: FrameMethods,
 ): void {
+    const step = routines.step;
     const inner = link.program.types.argument(body.signature.result.type, 0);
     let rows = new IdList<StructField>();
     const first = baseType(link, body);
@@ -76,6 +86,10 @@ export function activation(
     let methods = new IdList<Method>();
     const action = is<Task>(body.form) ? new Method("step", conventionChange, null, step) : traversal(body, step);
     methods.append(link.tree.methods.add(action));
+    const close = routines.close;
+    if (close !== null) {
+        methods.append(link.tree.methods.add(new Method("close", conventionChange, null, close)));
+    }
     if (is<Task>(body.form) && link.layout.releasing.has(inner)) {
         const drop = dropping(link, body.number, inner);
         methods.append(link.tree.methods.add(drop));
@@ -225,6 +239,8 @@ function inputField(
 }
 export function writeSuspended(reading: Reading, frame: mut<Frame>, inputs: Run<Parameter>): Routine {
     const entryLoop = frame.loop;
+    const terminal = terminalScope(reading, frame);
+    frame.terminal = terminal;
     const body: borrow<SelectedBody> = reading.body;
     let parameters = new IdList<Parameter>();
     const demanding = frame.link.layout.looped(body.number);
@@ -252,7 +268,18 @@ export function writeSuspended(reading: Reading, frame: mut<Frame>, inputs: Run<
     const result = frame.link.runtimeType(runtimeStep);
     const failure = frame.link.runtimeType(runtimeFailure);
     const step = new Routine(signature, new Outcome(result, failure), code, false, null);
-    activation(frame.link, body, frame.storage, frame.fields, step);
+    let close: Routine | null = null;
+    if (terminal !== null) {
+        let closing = new IdList<Parameter>();
+        frame.loop = frameParameter(frame.link, closing, demanding);
+        frame.begin();
+        writeTerminal(reading, frame, terminal);
+        const block = frame.end();
+        const params = frame.link.tree.parameters.run(closing);
+        close = new Routine(params, new Outcome(null, failure), block, false, null);
+    }
+    const routines = new FrameMethods(step, close);
+    activation(frame.link, body, frame.storage, frame.fields, routines);
     frame.loop = entryLoop;
     return wrapper(reading, frame, inputs, entryLoop);
 }

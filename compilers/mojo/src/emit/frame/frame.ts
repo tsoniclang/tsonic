@@ -1,3 +1,4 @@
+import { type ScopeRef, StatementRef, type BindingRef, type Point } from "@core/bodies/structure";
 import {
     Error,
     type ImplicitlyCopyable,
@@ -26,7 +27,6 @@ import { type Expression, receiver } from "../../tree/expression.js";
 import type { Type } from "../../tree/type.js";
 import { runtimeCall } from "../adapters/apply.js";
 import type { Link } from "./link.js";
-import { StatementRef, type BindingRef, type Point } from "@core/bodies/structure";
 import { concat, decimal } from "../../platform/format.js";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { Home } from "./bindings.js";
@@ -34,6 +34,7 @@ import type { Home } from "./bindings.js";
 // How many expressions can be inside each other. A deeper one gets a name.
 
 export class Frame {
+    terminal: ScopeRef | null;
     position: ExpressionId | null;
     at(): ExpressionId {
         const input = this.position;
@@ -112,6 +113,7 @@ export class Frame {
     constructor(link: mut<Link>, body: SelectedBody, storage: owned<List<Home>>) {
         this.link = link;
         this.position = null;
+        this.terminal = null;
         this.body = body;
         this.storage = move(storage);
 
