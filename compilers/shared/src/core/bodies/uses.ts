@@ -14,6 +14,7 @@ import { Call, type Target, ValueTarget } from "../operations/call.js";
 import { Background, Leave, ReturnExit } from "../operations/control.js";
 import type { Operation, OperationId, OperationRow } from "../operations/operation.js";
 import type { Parts } from "../operations/parts.js";
+import { Test as Presence } from "../operations/compute.js";
 import { Borrow, Copy, Move, Pin, Write } from "../operations/transfer.js";
 import type { ConstantId } from "../storage/constant.js";
 import type { ModuleConstantId } from "../storage/key.js";
@@ -51,7 +52,7 @@ import { IdList } from "../../base/identity/list.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { Arithmetic, Bound, Convert } from "../operations/compute.js";
 import type { Constant } from "../storage/constant.js";
-import { AccessProof, callHandoff, OperandSources, sameNode, testHandoff } from "./operands.js";
+import { AccessProof, callHandoff, OperandSources, testHandoff } from "./operands.js";
 import { Fillers, wholeSlot } from "./fillers.js";
 import { expressionInputs, statementInputs } from "./children.js";
 import {
@@ -80,9 +81,12 @@ import {
     SelectPlace,
     StatementRef,
     Test,
+    sameNode,
 } from "./structure.js";
 import { Value } from "./ways.js";
 import { PatternCheck, Store, Update, type StatementKind } from "./statements.js";
+
+export { observedPresence } from "./operands.js";
 
 // The operation fixes the access. Loan analysis supplies support and duration for this occurrence.
 export class OperandUse implements ImplicitlyCopyable {
@@ -271,10 +275,12 @@ export function orderedActionUses(body: Body, facts: Facts, id: ActionId): List<
 // A prefix sum over phases in each reference family makes every checked
 // lookup independent of source order and the positions of neighboring rows.
 class PhaseUses {
+    previous: boolean;
     operations: IdList<OperationRow>;
     children: List<Child>;
 
     constructor() {
+        this.previous = false;
         this.operations = new IdList<OperationRow>();
         this.children = createList<Child>();
     }
@@ -328,7 +334,10 @@ class PhaseIndex {
     phases: List<PhaseUses>;
     inputs: List<InputUse>;
 
-    constructor(tree: Structure) {
+    destinations: Uint32Vector;
+
+    constructor(tree: Structure, places: uint32) {
+        this.destinations = zeros(places);
         this.serial = tree.owner.serial;
         let statements = new Uint32Vector(0xffff_ffff);
         let expressions = new Uint32Vector(0xffff_ffff);
@@ -470,6 +479,7 @@ class PhaseIndex {
     // An update writes through the change loan acquired by the statement.
     // Ordinary stores can also write through a loan acquired elsewhere.
     private destination(
+        this: mut<PhaseIndex>,
         code: Verified,
         makers: Fillers,
         install: Point,
@@ -512,6 +522,7 @@ class PhaseIndex {
                         return null;
                     }
                 }
+                this.destinations.replace(write.place.position, loan.place.position + 1);
                 return loan.place;
             }
         }
@@ -534,6 +545,18 @@ class PhaseIndex {
         if (rowCount(tree.links) !== code.body.operationCount()) {
             return false;
         }
+        // A compound computation can own the observation of its first
+        // operand. This load gives the old operand a place, not the result.
+        for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
+            const kind: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, i).kind;
+            if (is<Store<Child>>(kind) && kind.previous !== null) {
+                const at = this.position(kind.previous.old);
+                if (at === null) {
+                    return false;
+                }
+                editRow(this.phases, at).previous = true;
+            }
+        }
         for (let i: uint32 = 0; i < rowCount(tree.links); i += 1) {
             const link = rowAt(tree.links, i);
             const phase = this.position(link.point);
@@ -544,7 +567,7 @@ class PhaseIndex {
             editRow(this.phases, phase).operations.append(op);
             const node = link.point.node;
             const work = code.body.row(op).operation;
-            if (is<ExpressionRef>(node) && code.reached(op)) {
+            if (is<ExpressionRef>(node) && code.reached(op) && !rowAt(this.phases, phase).previous) {
                 const expression = rowAt(tree.expressions, node.position);
                 const meaning: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> =
                     expression.kind;
@@ -580,7 +603,24 @@ class PhaseIndex {
             }
             const kind: borrow<StatementKind<Child, Pause, Point>> = statement.kind;
             if (is<Store<Child>>(kind)) {
-                const place = this.destination(code, makers, kind.install, kind.place.take, null);
+                let place = this.destination(code, makers, kind.install, kind.place.take, null);
+                const condition = kind.condition;
+                if (condition !== null && this.position(condition.old) !== null) {
+                    if (this.at(condition.old).operations.count() !== 1) {
+                        return false;
+                    }
+                    const read = code.body.row(this.at(condition.old).operations.at(0)).operation;
+                    const selected =
+                        is<Presence>(read) && condition.presence
+                            ? read.place
+                            : is<Copy>(read) && !condition.presence
+                              ? read.place
+                              : null;
+                    if (selected === null || (place !== null && !place.same(selected))) {
+                        return false;
+                    }
+                    place = selected;
+                }
                 if (place !== null) {
                     editRow(this.inputs, kind.place.expression.position).location(place);
                 }
@@ -979,7 +1019,7 @@ export class PointUses {
     private readonly dependencies: List<IdList<Slot>>;
 
     constructor(code: Verified) {
-        let table = new PhaseIndex(code.body.structure());
+        let table = new PhaseIndex(code.body.structure(), code.body.placeCount());
         const makers = new Fillers(code.body);
         let valid = table.link(code, makers);
         if (valid) {
@@ -1039,6 +1079,11 @@ export class PointUses {
 
     place(child: ExpressionRef): PlaceId | null {
         return this.table.input(child).place;
+    }
+
+    destination(place: PlaceId): PlaceId {
+        const selected = this.table.destinations.at(place.position);
+        return selected === 0 ? place : new Id<Place>(selected - 1);
     }
 
     supporting(use: Id<Use>): borrow<IdList<Slot>, this> {

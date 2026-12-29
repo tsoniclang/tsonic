@@ -3,6 +3,7 @@ import type { IdList } from "../../../src/base/identity/list.js";
 import type { Body } from "../../../src/core/bodies/body.js";
 import { Call } from "../../../src/core/bodies/expressions.js";
 import type { Site, Structure } from "../../../src/core/bodies/links.js";
+import { type ActionId, Start, type StartId } from "../../../src/core/bodies/release.js";
 import { Sequence } from "../../../src/core/bodies/statements.js";
 import {
     BindingRef,
@@ -17,6 +18,7 @@ import type { Verified } from "../../../src/core/bodies/verified.js";
 import { Begin } from "../../../src/core/operations/build.js";
 import type { Operation } from "../../../src/core/operations/operation.js";
 import type { Constant } from "../../../src/core/storage/constant.js";
+import { ArmPart, type CleanupPart } from "../../../src/core/storage/layout.js";
 import type { Operand, Taken } from "../../../src/core/storage/place.js";
 import type { InstanceKey } from "../../../src/core/storage/key.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
@@ -265,4 +267,12 @@ export function proofConstant(value: Operand | Taken): boolean {
 
 export function proofBegin(value: Operation): boolean {
     return is<Begin>(value);
+}
+
+export function proofStart(value: StartId | ActionId): boolean {
+    return is<Id<Start>>(value);
+}
+
+export function cleanupArm(value: CleanupPart): boolean {
+    return is<ArmPart>(value);
 }

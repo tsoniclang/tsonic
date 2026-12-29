@@ -21,6 +21,7 @@ import { Begin, Complete } from "../../core/operations/build.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import { Unpack } from "../../core/operations/parts.js";
 import { FieldStep, Place, type Taken } from "../../core/storage/place.js";
+import type { BodyPool, Run } from "../../core/storage/run.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { Write } from "../../core/operations/transfer.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
@@ -62,10 +63,12 @@ function fill(frame: mut<Frame>, result: SlotId, field: Filled, value: Taken | n
 export class Spread implements ImplicitlyCopyable {
     readonly binding: BindingRef;
     readonly acquire: Point;
+    readonly parts: Run<Slot, BodyPool> | null;
 
-    constructor(binding: BindingRef, acquire: Point) {
+    constructor(binding: BindingRef, acquire: Point, parts: Run<Slot, BodyPool> | null) {
         this.binding = binding;
         this.acquire = acquire;
+        this.parts = parts;
     }
 }
 
@@ -84,11 +87,12 @@ export function takeFields(
         throw new Error("A record spread needs a slot");
     }
     let slots = new IdList<Slot>();
+    let parts: Run<Slot, BodyPool> | null = null;
     if (held !== null && !source.lent) {
         for (let at: uint32 = 0; at < source.count; at += 1) {
             slots.append(frame.temporary(rows.sourceField(source, at).type));
         }
-        const parts = frame.builder.rows.pool.run(slots);
+        parts = frame.builder.rows.pool.run(slots);
         frame.emitAt(origin, new Unpack(held, parts), acquire);
     }
     // Reserve the binding even on a path which cannot arrive at the spread.
@@ -118,7 +122,7 @@ export function takeFields(
         frame.occurrences.endExpression(frame.builder, move(projection), ownedPassing, null);
         appendRow<Taken | null>(values, wide);
     }
-    return new Spread(binding, acquire);
+    return new Spread(binding, acquire, parts);
 }
 
 // The last values are those of the fields, in the order of the source. Nothing between the first and the last operation can
@@ -183,8 +187,18 @@ export function buildRecord(
                     next += 1;
                 }
             }
-            const binding = acquisition.binding;
-            appendRow<ConstructionPart<Child>>(parts, new FieldGroup<Child>(child, binding, move(fields)));
+            let unpacked = createList<BindingRef>();
+            const outputs = acquisition.parts;
+            if (outputs !== null) {
+                for (let i: uint32 = 0; i < outputs.count; i += 1) {
+                    const slot = frame.builder.rows.pool.at(outputs, i);
+                    appendRow(unpacked, frame.builder.binding(slot));
+                }
+            }
+            appendRow<ConstructionPart<Child>>(
+                parts,
+                new FieldGroup<Child>(child, acquisition.binding, move(fields), move(unpacked)),
+            );
         } else if (place !== null) {
             const install = new Filled(input.node, place, part.type);
             const value: Taken | null = reached ? rowAt(values, next) : null;

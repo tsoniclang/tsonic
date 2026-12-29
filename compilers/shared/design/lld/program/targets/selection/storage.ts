@@ -90,6 +90,12 @@ export class StorageUses {
  * effect, preserve the possibility of whole replacement wherever authorized.
  * Exclude it only when every possible use excludes it. A closed set of
  * contents-only uses stays contents-only even through a stored loan.
+ * At an indirect call include the effective writes of selected external
+ * suppliers and of callable types received from outside, including across
+ * selected widenings. A known callee uses its own effects. Apply open
+ * effects to the caller's mutable actual, never to an unrelated supplier.
+ * An open interface can also replace its mutable arguments. A slice
+ * authorizes contents changes alone.
  *
  * Close replacement first. Require an address where a mutable loan can
  * replace its whole referent across a call (both actual and formal),

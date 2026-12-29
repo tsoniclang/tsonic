@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { followCleanup } from "./selected-cleanup.mjs";
+import { enterRegion, followCleanup } from "./selected-cleanup.mjs";
 
 // Only selected occurrences, events and bindings are visible on this side.
 // Use the exact suspended live set instead of keeping the whole activation.
 export function selectedFlow(api, body, literal, script) {
+    const cleanup = api.textCleanup(body);
+    const flags = new Map();
     let values = new Map(body.signature.parameters.map((ref, i) => [ref.position, script.inputs[i]]));
     if (body.signature.receiver !== null) {
         values.set(body.signature.receiver.position, script.receiver);
@@ -35,10 +37,18 @@ export function selectedFlow(api, body, literal, script) {
             return result;
         }
         assert.equal(api.variantOutcome(outcome), "Path");
-        return followCleanup(api, api.textCleanup(body), outcome.value.transfer.entry, result, work => {
-            assert.equal(api.variantRoot(work.value.root), "BindingRef");
-            return script.end(get(work.value.root.value), work.type, work.hook);
-        });
+        return followCleanup(
+            api,
+            cleanup,
+            outcome.value.transfer.entry,
+            result,
+            work => {
+                assert.equal(api.variantRoot(work.value.root), "BindingRef");
+                return script.end(get(work.value.root.value), work.type, work.hook);
+            },
+            null,
+            flags,
+        );
     }
     let closing = null;
     function exits(event) {
@@ -70,6 +80,15 @@ export function selectedFlow(api, body, literal, script) {
         return value;
     }
     const rangeError = { raised: "The index is out of range" };
+    function acquire(op, value) {
+        if (op.acquire !== null) {
+            const at = event(op.acquire);
+            assert.equal(api.phaseName(at.phase), "Acquire");
+            const failure = depart(exits(at).completed, null);
+            assert.equal(failure, null, "unexpected failure during acquisition");
+        }
+        return value;
+    }
     function expression(use) {
         const node = api.textExpression(body, use.expression);
         const op = node.kind.value;
@@ -78,7 +97,9 @@ export function selectedFlow(api, body, literal, script) {
             case "Literal":
                 return literal(op.constant);
             case "Read":
-                return get(op.root.value);
+                return acquire(op, get(op.root.value));
+            case "Negate":
+                return !expression(op.value);
             case "ShortCircuit": {
                 const left = test(op.left);
                 return left === op.decisive ? left : expression(op.right);
@@ -110,8 +131,13 @@ export function selectedFlow(api, body, literal, script) {
                 return (operator === "Add" ? left + right : left - right) | 0;
             }
             case "Projection": {
+                if (api.variantPart(op.part) === "ArmValue") {
+                    const value = expression(op.base);
+                    assert.notEqual(value, null);
+                    return acquire(op, value);
+                }
                 if (api.variantPart(op.part) === "Field") {
-                    return expression(op.base).fields[op.part.value.position];
+                    return acquire(op, expression(op.base).fields[op.part.value.position]);
                 }
                 assert.equal(api.variantPart(op.part), "Element");
                 const list = expression(op.base);
@@ -124,7 +150,7 @@ export function selectedFlow(api, body, literal, script) {
                 }
                 assert.ok(bounds.phase < use.observe.phase);
                 script.log.push("observe " + list[index]);
-                return list[index];
+                return acquire(op, list[index]);
             }
             case "Call": {
                 const args = op.inputs.map(child => observe(child, expression(child)));
@@ -203,6 +229,7 @@ export function selectedFlow(api, body, literal, script) {
         const type = api.variantStatement(kind);
         switch (type) {
             case "Sequence":
+                enterRegion(flags, cleanup.regions[op.scope.position]);
                 for (const child of op.children) {
                     const result = statement(child);
                     if (result) {
@@ -220,7 +247,9 @@ export function selectedFlow(api, body, literal, script) {
             }
             case "Declare": {
                 values.set(op.binding.position, expression(op.initial));
-                return depart(event(op.complete).outcomes.value.completed, null);
+                const outcome = exits(event(op.complete));
+                assert.equal(outcome.replacement, null, "plain initialization cannot replace an owner");
+                return depart(outcome.completed, null);
             }
             case "Traversal": {
                 assert.equal(api.variantProtocol(op.protocol), "Elements");
