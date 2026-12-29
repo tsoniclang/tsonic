@@ -5,6 +5,7 @@
 
 import { design } from "../../design.js";
 import { type SlotId } from "../../core/storage/slot.js";
+import type { PlaceId } from "../../core/storage/place.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { Edge } from "../../core/bodies/edge.js";
 import type { OperationId } from "../../core/operations/operation.js";
@@ -41,6 +42,23 @@ export class Records {
     returns: Returns;
 
     constructor(body: Body, evidence: Evidence, judges: boolean, request: Span | null) {
+        design();
+    }
+
+    /** [lld] Only a direct field of the constructor's own receiver can finish its assembly. */
+    receiverAt(place: PlaceId): SubjectId | null {
+        design();
+    }
+
+    /** [lld]
+     * Bind a settled observation to its after-operation point. With several visits to
+     * one point retain whether any lacked the field and whether all are now whole.
+     */
+    installed(this: mut<Records>, missing: boolean, whole: boolean): void {
+        design();
+    }
+    /** [lld] Require an observation for this receiver write. No evidence is not a negative answer. */
+    completesReceiver(point: uint32): boolean {
         design();
     }
 
