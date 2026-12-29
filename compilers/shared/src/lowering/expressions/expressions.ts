@@ -40,7 +40,7 @@ import { ModuleConstantKey } from "../../core/storage/key.js";
 import { Place, type Step, type Taken } from "../../core/storage/place.js";
 import { Run, type BodyPool } from "../../core/storage/run.js";
 import { Error, is, move, type owned, type mut, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, editRow, type List, popRow, rowCount } from "../../platform/list.js";
+import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import {
     kindAbsence,
     kindNever,
@@ -140,7 +140,11 @@ function open(frame: mut<Frame>, row: TypedExpression): void {
 type Kind = ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation;
 
 function end(frame: mut<Frame>, visit: Visit, kind: owned<Kind>): void {
-    const decision = visit.tested ? frame.builder.decision() : null;
+    finishKind(frame, visit, move(kind), true);
+}
+
+function finishKind(frame: mut<Frame>, visit: Visit, kind: owned<Kind>, returns: boolean): void {
+    const decision = visit.tested && returns ? frame.builder.decision() : null;
     frame.occurrences.endExpression(frame.builder, move(kind), visit.mode ?? ownedPassing, decision);
 }
 
@@ -609,6 +613,7 @@ class Expressions {
         const id = is<Choice>(choice) ? choice.test : choice.left;
         const test = predicate(frame, rows, id, popRow(this.values));
         if (test === null) {
+            frame.occurrences.stopExpression(frame.builder, visit.mode ?? ownedPassing);
             this.put(null);
             return;
         }
@@ -696,7 +701,7 @@ class Expressions {
         }
         this.put(deliver(frame, row.node, slot, visit.mode));
         const kind = answer.expression(frame, count, receiver);
-        end(frame, visit, move(kind));
+        finishKind(frame, visit, move(kind), slot !== null);
     }
 
     private finish(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, visit: Visit): void {
@@ -855,12 +860,12 @@ class Expressions {
         const take = frame.builder.point(new Complete());
         const first = frame.occurrences.child(take);
         if (is<ShortCircuit>(choice)) {
-            end(frame, task.visit, new Logical<Child>(tested, choice.decisive, first));
+            finishKind(frame, task.visit, new Logical<Child>(tested, choice.decisive, first), result !== null);
         } else if (is<Choice>(choice) && is<Present>(rows.expressions.at(choice.yes).meaning)) {
-            end(frame, task.visit, new Coalesce<Child>(tested, first));
+            finishKind(frame, task.visit, new Coalesce<Child>(tested, first), result !== null);
         } else {
             const second = frame.occurrences.child(take);
-            end(frame, task.visit, new Conditional<Child>(tested, first, second));
+            finishKind(frame, task.visit, new Conditional<Child>(tested, first, second), result !== null);
         }
     }
 
@@ -896,8 +901,12 @@ class Expressions {
         this.prepare(frame, rows, new Segment(id, null), true);
         const result = this.drain(frame, rows);
         if (!frame.stopped()) {
-            const kind = pathKind(frame, rows, id);
-            frame.occurrences.endExpression(frame.builder, move(kind), mode, null);
+            if (result === null) {
+                frame.occurrences.stopExpression(frame.builder, mode);
+            } else {
+                const kind = pathKind(frame, rows, id);
+                frame.occurrences.endExpression(frame.builder, move(kind), mode, null);
+            }
         }
         return result;
     }
@@ -927,6 +936,56 @@ class Expressions {
         return this.drain(frame, rows);
     }
 
+    // Unvisited arguments and input conversions precede the one enclosing
+    // finish on the stack. Never discard a branch join or an outer task.
+    private interrupt(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows): void {
+        const size = rowCount(this.values);
+        if (size === 0 || rowAt(this.values, size - 1) !== null) {
+            return;
+        }
+        for (let i = rowCount(this.pending); i > 0; i -= 1) {
+            const next = rowAt(this.pending, i - 1);
+            if (is<Visit | ConvertInput | CopiedInput | JobInput>(next)) {
+                continue;
+            }
+            if (!is<Finish>(next)) {
+                return;
+            }
+            const mode = next.visit.mode;
+            const op = rows.expressions.at(next.visit.id).meaning;
+            if (
+                !is<
+                    | DirectCall
+                    | ValueCall
+                    | BoundCalculation
+                    | ResourceCall
+                    | ErrorValue
+                    | Calculation
+                    | Comparison
+                    | OpenCalculation
+                    | UnaryCalculation
+                    | Negation
+                    | Conversion
+                    | Shown
+                    | Joining
+                    | ArrayValue
+                    | Awaiting
+                >(op)
+            ) {
+                return;
+            }
+            const count = frame.occurrences.remaining();
+            while (rowCount(this.pending) >= i) {
+                popRow(this.pending);
+            }
+            for (let j: uint32 = 0; j < count; j += 1) {
+                popRow(this.values);
+            }
+            frame.occurrences.stopExpression(frame.builder, mode ?? ownedPassing);
+            this.put(null);
+        }
+    }
+
     private drain(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows): Taken | null {
         while (rowCount(this.pending) !== 0) {
             const task = popRow(this.pending);
@@ -940,9 +999,11 @@ class Expressions {
                 const kind = pathKind(frame, rows, task.id);
                 frame.occurrences.endExpression(frame.builder, move(kind), readPassing, null);
             } else if (is<IndexInput>(task)) {
-                const snapshot = task.begin(frame, rows, this.segments, this.values);
-                this.push(snapshot);
-                this.push(Visit.value(task.element.index, ownedPassing));
+                if (rowAt(this.values, rowCount(this.values) - 1) !== null) {
+                    const snapshot = task.begin(frame, rows, this.segments, this.values);
+                    this.push(snapshot);
+                    this.push(Visit.value(task.element.index, ownedPassing));
+                }
             } else if (is<Snapshot>(task)) {
                 const index = popRow(this.values);
                 if (index === null) {
@@ -981,10 +1042,12 @@ class Expressions {
                 const value = project.finish(frame, rows, root, this.segments);
                 this.put(value);
                 const leaf = project.path.leaf;
-                if (!is<Present>(rows.expressions.at(leaf).meaning)) {
+                if (root === null) {
+                    frame.occurrences.stopExpression(frame.builder, project.visit.mode ?? ownedPassing);
+                } else if (!is<Present>(rows.expressions.at(leaf).meaning)) {
                     const outer = project.path.next === null ? leaf : project.visit.id;
                     const kind = pathKind(frame, rows, outer);
-                    end(frame, project.visit, move(kind));
+                    finishKind(frame, project.visit, move(kind), value !== null);
                 }
             } else {
                 this.joined(frame, rows, task);
@@ -992,6 +1055,7 @@ class Expressions {
             if (frame.stopped()) {
                 return null;
             }
+            this.interrupt(frame, rows);
         }
         if (rowCount(this.values) !== 1) {
             throw new Error("Unexpected number of expression results");
