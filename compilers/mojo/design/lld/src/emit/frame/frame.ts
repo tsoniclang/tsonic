@@ -45,11 +45,11 @@ export class Frame {
     /** [lld] Current suspended finalizer destination, distinct from the context inside its suite. */
     route: FinalRoute | null;
     /** [lld] Use Event.index against the named entry row for a different phase. Keep exact indices local to the published event. */
-    contextAt(this: Frame, event: Event): uint32 {
+    contextAt(event: Event): uint32 {
         design();
     }
     /** [lld] Count native resume labels allocated so far, for routing into a child without inspecting the source a second time. */
-    mark(this: Frame): uint32 {
+    mark(): uint32 {
         design();
     }
     /** [lld] End a region that already tests all its own entry labels. Start the next segment at the following instruction. */
