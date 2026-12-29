@@ -29,8 +29,8 @@ export function retained(
  * Coalesce.acquire. Reusing the observed value without an acquisition
  * leaves this field null. A statement tests the left operand and has
  * no use of the implicit present payload. End that arm without an
- * acquisition or a result. A value that extracts a different type
- * always names its acquisition. Keep a widening arm explicit with its own
+ * acquisition or a result. A delivered payload names its installation
+ * even when it needs no acquisition. Keep a widening arm explicit with its own
  * operand points. Neither form repeats evaluation of the left operand.
  */
 export function presentArm(

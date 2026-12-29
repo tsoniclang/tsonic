@@ -16,8 +16,9 @@
  * wrapper to its operand. Visit the operand once if its parent survives. An unvisited handoff alone
  * does not establish this replacement. No consumer needs to classify the result type again.
  * A proven present coalescence retains its left operand once and drops the fallback. A statement
- * needs only the observation, with no acquisition. A value forwards only for equal types.
- * A type-changing acquisition keeps its extraction and phases on the result row.
+ * needs only the observation, with no result installation. For a delivered present value use
+ * installs.yes, even when there is no acquisition. Forward it only for equal types. Otherwise
+ * keep the extraction and phases on the result row.
  * Only a recorded decision selects an arm. A removed transfer cannot erase its producer's effects. Compute the
  * live prefix of each evaluated list, including failed prefixes, from the linked sites and the selected edges.
  * Take direct operands from core/bodies/children. Use the same child order during selection and verification.
