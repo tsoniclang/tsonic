@@ -40,7 +40,13 @@ function install(producer, rust, stageBackend) {
         mkdirSync(folder);
         const files = ["package.json", "tsonic.json", "src"];
         if (name === "platform-rust") {
-            files.push("Cargo.toml", "Cargo.lock");
+            const manifest = readFileSync(join(source, "Cargo.toml"), "utf8");
+            const runtime = '"node_modules/@tsonic/rust/runtime"';
+            if (manifest.split(runtime).length !== 2) {
+                throw Error("Expected one Rust runtime dependency in the platform manifest");
+            }
+            writeFileSync(join(folder, "Cargo.toml"), manifest.replace(runtime, '"../rust/runtime"'), { flag: "wx" });
+            files.push("Cargo.lock");
         }
         for (const file of files) {
             copy(join(source, file), join(folder, file));
