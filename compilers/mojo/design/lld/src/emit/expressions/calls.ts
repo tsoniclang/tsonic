@@ -50,7 +50,7 @@ export function handoff(
     design();
 }
 
-/** [lld] At Call.invoke enter the already bound routine with the prepared arguments, including any selected executor. Use only its own failed outcome. Attach retention on success. Pass a selected Callable through its native call method. Never apply an object as a native function. A bound native member has already consumed the first evaluated operand in prepareCall, whether passed separately or in Call.inputs. Do not repeat that operand in the argument list. */
+/** [lld] At Call.invoke enter the already bound routine with the prepared arguments, including any selected executor. Use failed for the native call and replacement for the separate content ends. Never substitute one for the other. Attach retention on success. Pass a selected Callable through its native call method. Never apply an object as a native function. A bound native member has already consumed the first evaluated operand in prepareCall, whether passed separately or in Call.inputs. Do not repeat that operand in the argument list. */
 export function invoke(
     reading: Reading,
     frame: mut<Frame>,

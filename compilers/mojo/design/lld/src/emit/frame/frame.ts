@@ -46,6 +46,8 @@ export class Frame {
     route: FinalRoute | null;
     /** [lld] Lexical selector for distinct native fallthrough cleanup groups. The native suite retains its own transfer. */
     nativeRoutes: List<FinalRoute>;
+    /** [lld] The detachment expression prepared for the current call's EndRange. Never persists across calls. */
+    removed: RemovedRange | null;
     /** [lld] Use Event.index against the named entry row for a different phase. Keep exact indices local to the published event. */
     contextAt(event: Event): uint32 {
         design();
@@ -261,4 +263,14 @@ export class FinalRoute implements ImplicitlyCopyable {
 /** [lld] A frame field is declared with Self origins. The maker and every caller use one exact specialization. When the field has origins use the standard compile-time checked rebind to expose that same concrete field by reference inside a generic method. No pointer conversion or change of ownership. A field without origins is already concrete. */
 export function concreteField(link: mut<Link>, type: Id<Type>, place: ExpressionId): ExpressionId {
     design();
+}
+
+/** [lld] Keep the already evaluated list and requested length in one native detachment expression. Its exact invocation point is EndRange.bounds. */
+export class RemovedRange implements ImplicitlyCopyable {
+    readonly at: Point;
+    readonly tail: ExpressionId;
+    constructor(at: Point, tail: ExpressionId) {
+        this.at = at;
+        this.tail = tail;
+    }
 }

@@ -16,7 +16,7 @@ import type { Invocation } from "@program/targets/control/bodies";
 import type { ListAction } from "@core/operations/machine";
 import type { RuntimeName } from "../../runtime/catalog.js";
 
-/** [lld] Read input and result types at the supplied expression identities. Use the selected method and Resize.clone. Publish a shortened length before its selected EndRange. */
+/** [lld] Read input and result types at the supplied expression identities. Use the selected method and Resize.clone. Publish a shortened length before its selected EndRange. Prepare the native detachment for clear or resize at the supplied invocation point. The projected EndRange owns ending its elements. Pop transfers its item to the result. It has no end at the call. */
 export function machineList(
     frame: mut<Frame>,
     call: Call<Use, Invocation>,
@@ -38,5 +38,10 @@ export function plainCall(
     name: RuntimeName,
     site: SourceSite,
 ): ExpressionId {
+    design();
+}
+
+/** [lld] Bind the already evaluated detachment operation to a supplied replacement. With no planned ends an ordinary native detached range may be disposed directly. */
+function removeContents(frame: mut<Frame>, call: Call<Use, Invocation>, rest: ExpressionId): ExpressionId | null {
     design();
 }
