@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as api from "@tsonic/host";
-import { describe } from "../../bootstrap/statements.mjs";
+import { describe, stateFacts } from "../../bootstrap/statements.mjs";
 
 function begin(source, list, extra = {}) {
     const project = api.createProject(false);
@@ -887,6 +887,32 @@ test("a failed thread proof points to the type of the matching overload", () => 
         begin("function take<T extends Plain>():void {} export function run():void {take<string>();}", ["lang:all"]),
         "BOUND01",
     );
+});
+
+test("binds follows a public class through an alias even when its reader uses a private spelling", () => {
+    function input(arity) {
+        const project = begin(
+            `import { Box as provider } from "./box.cs";
+            attr(native({binds:provider, category:"handle", identity:true}), {
+                constructor:native({thread:"any", requires:"nothing"})
+            });
+            export declare class Holder implements Copy { constructor(value:owned<string>); }`,
+            ["lang:all"],
+        );
+        api.nativeEnding(project, ".cs");
+        api.mapModule(project, "app", "./box.cs", "native", "m");
+        api.describeModule(project, "native", "m", "box.cs", "1");
+        api.declareType(project, "box", "Box", "Box", "export declare class LocalBox implements Copy");
+        api.stateFact(project, "box", "whole", 0, "category", "handle");
+        api.stateFact(project, "box", "whole", 0, "identity", "yes");
+        api.declareMember(project, "init", "constructor", "constructor(value:string);");
+        stateFacts(api, project, "init", { thread: "any", requires: "nothing" });
+        api.declareBinding(project, "box.shape", null, "Box", "class", 0);
+        api.declareBinding(project, "init.shape", "Box", "constructor", "constructor", arity);
+        return project;
+    }
+    check(input(1));
+    check(input(2), "EXTERNAL02");
 });
 
 test("a native shape belongs solely to an authored binding", () => {

@@ -567,7 +567,7 @@ export class DriverBindings {
     }
 }
 
-function wrapper(
+export function wrapper(
     key: ModuleKey,
     name: string,
     headers: Headers,

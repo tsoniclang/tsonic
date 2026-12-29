@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: Application main and library exports
  * Validate report as an ordinary closed driver function and reserve its private instance.
+ * Resolve a wrapper by its checked module and export. Reserve its instance in the requesting demand.
  * Excludes: Repeating name resolution
  */
 
@@ -15,7 +16,7 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, type mut } from "../../platform/core.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { type List } from "../../platform/list.js";
-import type { DriverInput, DriverSource } from "../../source/project.js";
+import type { DriverInput, DriverSource, ModuleKey } from "../../source/project.js";
 import type { SyntaxFile } from "../../syntax/events/file.js";
 import { Entry, ExportedAlias } from "../rows/boundary.js";
 import type { ProgramRows } from "../rows/program.js";
@@ -68,6 +69,16 @@ export function reserveExports(
     demand: mut<Demand>,
     reports: mut<Reports>,
 ): Arena<Entry> | null {
+    design();
+}
+
+export function wrapper(
+    key: ModuleKey,
+    name: string,
+    headers: Headers,
+    demand: mut<Demand>,
+    reports: mut<Reports>,
+): InstanceId | null {
     design();
 }
 

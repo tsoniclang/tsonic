@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, readdir, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, realpath, symlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { compilerIndex, loadCompiler } from "../../build/load-compiler.mjs";
@@ -82,6 +82,11 @@ test("the command package finds its native files through linked script and outpu
     const output = join(parent, "package");
     const { tsonicCompilerHosts } = JSON.parse(await readFile(join(output, "package.json"), "utf8"));
     assert.equal(tsonicCompilerHosts["backend/command/reader.ts"], "reader");
+    for (const name of ["javascript", "common", "node-js", "platform-js"]) {
+        const local = join(output, "node_modules/@tsonic", name);
+        assert.equal(await realpath(local), local);
+        assert.equal(JSON.parse(await readFile(join(local, "package.json"), "utf8")).name, "@tsonic/" + name);
+    }
     const reader = await import(join(output, "node_modules/@tsonic/javascript/command/reader.mjs"));
     assert.equal(reader.Reader, (await import("../../command/reader.mjs")).Reader);
 });

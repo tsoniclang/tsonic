@@ -113,6 +113,27 @@ export function freshJobTests(compile, client, whole) {
         check("submit(flag ? () => {} : () => wait());", "F");
     });
 
+    test("a generic constructor preserves the worker launch through specialization", () => {
+        const native = `export declare function submit(job:owned<once<()=>void> & Send>):void;
+            export declare function wait():void;`;
+        const named = [
+            { name: "submit", id: "submit", facts: { ...whole, inputs: [job] } },
+            { name: "wait", id: "wait", facts: { ...whole, executor: "caller" } },
+        ];
+        for (const [body, expected] of [
+            ["wait();", "F"],
+            ["", "P"],
+        ]) {
+            const source = `import { wait, submit } from "./native.ts";
+                class Start<T> {
+                    constructor(job: owned<once<() => void> & Send>) { submit(move(job)); }
+                }
+                export function run(): void { new Start<int32>(() => { ${body} }); }`;
+            const program = compile(source, { native, named, executor: true, launch: true });
+            assert.equal(client().specializedJob(program), expected);
+        }
+    });
+
     const pass = `type Job = once<() => void> & Send;
         function pass(job: owned<Job>): Job { return move(job); }`;
 
