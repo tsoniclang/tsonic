@@ -193,7 +193,7 @@ export class Admitted {
     catalog: Catalog;
     paths: ModulePaths;
     roots: IdList<ModuleKey>;
-    drivers: IdList<ModuleKey>;
+    included: IdList<ModuleKey>;
     wrappers: DriverSource | null;
     // What a target has described, after the last round.
     private items: List<Items>;
@@ -215,7 +215,7 @@ export class Admitted {
         this.catalog = new Catalog();
         this.paths = new ModulePaths();
         this.roots = new IdList<ModuleKey>();
-        this.drivers = new IdList<ModuleKey>();
+        this.included = new IdList<ModuleKey>();
         this.wrappers = null;
         this.items = createList<Items>();
         this.described = new IdList<ModuleKey>();
@@ -293,8 +293,14 @@ export class Admitted {
         if (!this.readModules(input.inputs, problems)) {
             return false;
         }
-        if (first && !this.selectRoots(input.roots, problems)) {
-            return false;
+        if (first) {
+            if (
+                !this.selectRoots(input.roots, true, problems) ||
+                !problems.admitRows(rowCount(input.includes), reports) ||
+                !this.selectRoots(input.includes, false, problems)
+            ) {
+                return false;
+            }
         }
         // The description of a target is read once, and a mapping can lead to one of its modules.
         if (last) {
@@ -388,17 +394,32 @@ export class Admitted {
         return this.paths.connect(address, id, this.round) || this.refused(InputIssue.late("answer", key), problems);
     }
 
-    private selectRoots(this: mut<Admitted>, keys: List<ModuleKey>, problems: mut<Problems>): boolean {
+    private selectRoots(
+        this: mut<Admitted>,
+        keys: List<ModuleKey>,
+        entries: boolean,
+        problems: mut<Problems>,
+    ): boolean {
         for (let position: uint32 = 0; position < rowCount(keys); position += 1) {
             const key = rowAt(keys, position);
+            if (!entries && !key.valid()) {
+                return this.refused(InputIssue.row("include"), problems);
+            }
             const id = this.catalog.module(key);
             if (id === null) {
                 return this.refused(InputIssue.missing(key), problems);
             }
             if (this.chosen.insert(id.position, 0, position) !== null) {
-                return this.refused(InputIssue.repeatedRoot(key), problems);
+                if (entries) {
+                    return this.refused(InputIssue.repeatedRoot(key), problems);
+                }
+                continue;
             }
-            this.roots.append(id);
+            if (entries) {
+                this.roots.append(id);
+            } else {
+                this.included.append(id);
+            }
         }
         return true;
     }
@@ -442,7 +463,7 @@ export class Admitted {
                 return this.refused(InputIssue.missing(input.key), problems);
             }
             if (this.chosen.insert(id.position, 0, i) === null) {
-                this.drivers.append(id);
+                this.included.append(id);
             }
         }
         return true;
@@ -500,7 +521,7 @@ export class Admitted {
         }
         const paths = new SourcePaths("", "", registration.module);
         this.wrappers = driver;
-        this.drivers.append(this.catalog.add(key, paths, new SourceText(text, bytes), null, false));
+        this.included.append(this.catalog.add(key, paths, new SourceText(text, bytes), null, false));
         return true;
     }
 

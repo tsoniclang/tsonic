@@ -35,6 +35,7 @@ export class Collection {
         reports: mut<Reports>,
     ): void {
         const firstSlash = this.admitted.slashes;
+        const firstIncluded = this.admitted.included.count();
         if (reports.stopped() || !this.admitted.admit(input, last, problems, reports)) {
             return;
         }
@@ -49,8 +50,8 @@ export class Collection {
                 this.discovery.begin(this.admitted.roots.at(position));
             }
         }
-        for (let position: uint32 = 0; position < this.admitted.drivers.count(); position += 1) {
-            this.discovery.include(this.admitted.drivers.at(position));
+        for (let position = firstIncluded; position < this.admitted.included.count(); position += 1) {
+            this.discovery.include(this.admitted.included.at(position));
         }
         for (let position: uint32 = 0; position < this.admitted.described.count(); position += 1) {
             this.discovery.include(this.admitted.described.at(position));
