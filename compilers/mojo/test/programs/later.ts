@@ -14,9 +14,11 @@ export function twice(value: int32): Task<int32> {
 }
 
 export function refused(): Task<int32> {
-    return pooled<int32>(move((): int32 => {
-        throw new Error("no such number");
-    }));
+    return pooled<int32>(
+        move((): int32 => {
+            throw new Error("no such number");
+        }),
+    );
 }
 
 export async function closed(): Task<boolean> {
@@ -31,7 +33,10 @@ export function choose(code: int32): void {
 }
 
 export function never(): Task<void> {
-    return suspend(move((resume: owned<(error: owned<Error | null>) => void>): void => {}), move((): void => {}));
+    return suspend(
+        move((resume: owned<(error: owned<Error | null>) => void>): void => {}),
+        move((): void => {}),
+    );
 }
 
 async function failedTimer(milliseconds: uint32): Task<void> {

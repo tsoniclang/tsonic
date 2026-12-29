@@ -79,9 +79,11 @@ export function main(): void {
     markCaller();
     for (let i: int32 = 0; i < 6; i += 1) {
         const which = i;
-        const job = spawn(move((): void => {
-            exerciseOnWorker(which);
-        }));
+        const job = spawn(
+            move((): void => {
+                exerciseOnWorker(which);
+            }),
+        );
         move(job).join();
     }
 }

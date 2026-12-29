@@ -37,8 +37,16 @@ export async function main(): Task<void> {
     const second = new Arc<Atomic<int32>>(new Atomic<int32>(0));
     const one = first.clone();
     const two = second.clone();
-    const a = spawn(move((): void => { compute(20, move(one)); }));
-    const b = spawn(move((): void => { compute(21, move(two)); }));
+    const a = spawn(
+        move((): void => {
+            compute(20, move(one));
+        }),
+    );
+    const b = spawn(
+        move((): void => {
+            compute(21, move(two));
+        }),
+    );
     move(a).join();
     move(b).join();
     print(`${first.value.load()} ${second.value.load()}`);
