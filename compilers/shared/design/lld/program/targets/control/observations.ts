@@ -79,8 +79,10 @@ export class Observations {
      * including the replacement operand, destination and saved selectors. A slot number alone proves
      * no supply. Recognize entry inputs and captures, declared homes, explicit structural and protocol
      * deliveries, and saves at the producing operand. A spread supplies every destination of
-     * its Unpack before later fields replace any members. An installation of a whole binding supplies
-     * its destination. A projected write needs the existing base. Pending return and constructor
+     * its Unpack before later fields replace any members. A separate selected installation of a
+     * whole binding supplies its destination. A first write folded into completion has no such
+     * delivery. Save its expression result when cleanup needs it, including a shared result
+     * initialized by alternative arms. A projected write needs the existing base. Pending return and constructor
      * results have their dedicated result home. Report the first unresolved binding.
      */
     missingSupply(inputs: List<InputHome>): BindingRef | null {
