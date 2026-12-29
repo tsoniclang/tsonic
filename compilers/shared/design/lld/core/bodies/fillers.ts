@@ -77,6 +77,7 @@ export function functionOrigin(
     rows: BodyRows,
     fillers: Fillers,
     value: Taken,
+    known: ((slot: SlotId) => boolean) | null,
 ): Taken | ModuleConstantId | OperationId | null {
     design();
 }

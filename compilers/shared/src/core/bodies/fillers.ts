@@ -215,10 +215,14 @@ export function functionOrigin(
     rows: BodyRows,
     fillers: Fillers,
     value: Taken,
+    known: ((slot: SlotId) => boolean) | null,
 ): Taken | ModuleConstantId | OperationId | null {
     let at: Taken | ModuleConstantId | null = value;
     for (let step: uint32 = 0; at !== null && step <= rows.slots.count(); step += 1) {
         if (!is<Id<Slot>>(at)) {
+            return at;
+        }
+        if (known !== null && known(at)) {
             return at;
         }
         const source = fillers.source(at);
