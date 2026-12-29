@@ -281,7 +281,7 @@ Pin the native future before polling. Keep a single owned active frame and regis
 
 ## 14. Application and worker entry
 
-[Part 7](07-command.md#10-driver-inputs) supplies checked driver inputs. Use a direct call to the selected synchronous wrapper. The package drives main and background work. Preserve the checked native failure, mark an offer through the selected claim and route an unobserved failure once via uncaught. Close outstanding work on terminal failure. No generated scheduler or second shutdown pass.
+[Part 7](07-command.md#10-driver-inputs) supplies checked driver inputs. Use a direct call to the selected synchronous wrapper. The package drives main and background work. Preserve the checked native failure, mark an offer through the selected claim and let the common frame offer an unobserved failure once. Close outstanding work on terminal failure. No generated scheduler or second shutdown pass.
 
 The selected fresh input is already an owned job. Call it once after acceptance. The selected body determines whether it creates its own executor. A plain job is a direct transfer where there is no launch input. A library has no application start. Preserve declared ABI and hidden argument positions through every adapter.
 
@@ -337,7 +337,7 @@ an active poll. Never reuse a ticket on another owner.
 
 For each checked `task.suspend` external use its own id and caller effect. Move registration into the call once. Supply the optional predicate only where selected. The completion consumes its result into the owner slot. Store the stop action supplied by registration on the frame. Revoke on close before releasing the backing. A late signal has no right to deliver another result. If registration fails, run cleanup of transferred and pending inputs according to the checked route before propagating.
 
-Use `emit/control/suspend` for the checked wait and `printer/frame` for the typed pin and delivery. Invocation, release and failure use their own selection answers. `task.uncaught` uses the selected external. Preserve the same owner through the entire registration, including an immediate delivery.
+Use `emit/control/suspend` for the checked wait and `printer/frame` for the typed pin and delivery. Invocation, release and failure use their own selection answers. The package offers an unobserved failure when it retires the frame. Preserve the same owner through the entire registration, including an immediate delivery.
 
 Check both overloads, the reached driver entries and the generated
 delivery in test/command/host-graph.test.mjs. Run the six common

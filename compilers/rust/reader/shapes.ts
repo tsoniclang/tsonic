@@ -546,7 +546,7 @@ function describeTrait(lib: mut<Library>, doc: Document, homes: Homes, home: Hom
     const name = spelling(home.name);
     const forms = new Forms(doc, homes, inner, name, inner);
     let item = new Item(lib.instance, name, home.path, "");
-    let members: string[] = [];
+    let members: Item[] = [];
     if (j.field(inner, "is_unsafe") === "true" || j.first(j.get(inner, "bounds")) !== 0) {
         item.reason = "unsafe trait or additional supertrait obligations";
     }
@@ -569,12 +569,21 @@ function describeTrait(lib: mut<Library>, doc: Document, homes: Homes, home: Hom
             break;
         }
         item.requiresTypes(member.dependencies);
-        members.push(member.text);
         item.link.bounds.push(member.path + ":" + member.link.error);
+        // A requirement states the signature. The implementation owns the native effects.
+        member.facts = [];
+        members.push(move(member));
     }
     item.requiresTypes(forms.bounds.dependencies);
-    item.text = "export interface " + name + forms.bounds.declaration + " { " + members.join(" ") + " }";
+    item.type = true;
+    item.text = "export interface " + name + forms.bounds.declaration;
+    const supported = item.reason.isEmpty();
     lib.add(move(item));
+    if (supported) {
+        while (members.len() > 0) {
+            lib.add(members.remove(0));
+        }
+    }
 }
 
 function opaque(doc: Document, item: uint32): boolean {

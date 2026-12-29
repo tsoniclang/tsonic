@@ -85,9 +85,9 @@ Only an installation with `launch` admits a private driver module. Without it a 
 Selection.driver supplies the only reached identities. Enter start
 directly when present. It is a synchronous void wrapper. Otherwise enter
 the synchronous main. A library exposes its exported signatures and
-takes the caller executor only on entries with that demand. Resolve uncaught, host and claim by
-their external ids to report an unobserved
-failure, keep the original cause and consume an offer once respectively.
+takes the caller executor only on entries with that demand. Resolve host and claim
+by their external ids to keep the original cause and consume an offer
+once. The common frame offers the failure on its owning executor.
 Supply the hidden executor according to selection.needsExecutor on the
 body index, needsExecutorValue on a callable type, needsExecutorRequirement
 on a requirement id, needsExecutorRelease on a closed end type and the
