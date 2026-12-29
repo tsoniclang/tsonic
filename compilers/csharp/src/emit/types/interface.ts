@@ -19,7 +19,7 @@ export function delivery(
     if (result === null) {
         return null;
     }
-    result = resultType(result, signature.content.read(), signature.content.owned());
+    result = resultType(result, signature.content.read(), signature.content.owned(), false);
     let row = new Dispatch(type, result);
     row.slot = slot;
     for (let i: uint32 = 1; i < signature.inputs.count; i += 1) {

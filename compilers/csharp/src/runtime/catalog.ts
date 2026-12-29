@@ -127,7 +127,7 @@ export class Runtime {
         if (type.keyword === "global::Tsonic.Runtime.UnionLoan") {
             this.addresses = true;
         }
-        if (type.address) {
+        if (type.address && type.refReturn.isEmpty()) {
             this.addresses = true;
         }
         if (type.indirect) {

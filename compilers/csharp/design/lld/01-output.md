@@ -373,8 +373,10 @@ emitProject reserves methods before emitTypes and emitModule. startModule suppli
 
 The exported `emitCSharp` borrows the checked program and consumes `owned<CSharpOptions>` from `createOptions` on both success and [refusal](07-command.md).
 `externals(program)` gives one row per external id in program order. Read
-`instance` and `source` from the declaring module and `name` and `constructs`
-from the checked external. Suppliers use `id` unchanged and never parse it.
+`instance` and `source` from the declaring module and `name`, `declaringClass`
+and `constructs` from the checked external. `externalTypes(program)` lists
+external class ids with their originating instance, source and class name.
+Suppliers use `id` unchanged and never parse it.
 An embedded caller supplies each referenced source class by external id
 and qualified CLR name. Use the command's declaration table. Reject an
 empty id, malformed name or duplicate declaration before emission.

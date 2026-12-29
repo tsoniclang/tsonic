@@ -1,5 +1,6 @@
 {
   "approved": [
+    ["test/support/Caller.cs", 120, "9fcef1b5f6182f3df232385f898267038a379fc1a23449c4f4e9eb08f43cc471", "Claude, 29 December 2026, shared case client, 544 and 545"],
     ["test/runtime/Services.cs", 329, "3eacd0f05e8c53aa486c4c297ebc081b5316c49d1976db32828cd22e2bc152c2", "Claude and Ada, 29 December 2026, 523, executor last"],
     ["test/cost/waits/Hand.cs", 181, "86dd4a76179b20214b110cdb076e6f48f620f11cb8c55577f0d0d84a47a5fd39", "Claude, 29 December 2026, test driver, 504 and 511"],
     ["runtime/collections/Items.cs", 35, "69ee360ec2e8c674e96a31227c008c490f6d7fe39cc14db46bdf97be08708278", "Claude and Ada, 29 December 2026, A-2830"],
@@ -77,7 +78,6 @@
     ["test/cost/lists/Hand.cs", 123, "c43cbb70bfda675af84c0fced18bd495003ad8d6e96824f6c5e2776737b390c8"],
     ["test/cost/operations/Hand.cs", 221, "ca3e7fc76297fad60f2e1c69269172c18f4f10ad6c858b02b59b7752e8f057c7"],
     ["test/cost/waits/clock.cs", 13, "4a6c28c0985448e296c0cd3afd72a4f6527e04a2b91a643b863ab5381e6738fa"],
-    ["test/support/Caller.cs", 113, "22ab1bfd4942a70f1edde5e892dc6b2bb82a6271110d69d21d94360565c6b9ef"],
     ["test/support/CaseProvider.cs", 164, "620994126fe564cb96872f80a2fd95201cf95c0a29aba4c91ff94df0e5c5b9e7"]
   ]
 }

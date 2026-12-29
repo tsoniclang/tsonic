@@ -53,7 +53,7 @@ function reserve(
     if (result === null) {
         return internal("method result", at);
     }
-    result = resultType(result, instance.signature.content.read(), instance.signature.content.owned());
+    result = resultType(result, instance.signature.content.read(), instance.signature.content.owned(), false);
     let routine = new Routine(method, result);
     if (is<Instance>(instance) && !instance.name.isEmpty()) {
         routine.authored = className(instance.name);

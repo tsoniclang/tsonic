@@ -368,6 +368,9 @@ export function statement(symbols: Symbols, row: Routine, value: Statement, call
         if (slot === null) {
             return waits || resultType.keyword === "global::Tsonic.Runtime.Unit" ? "return default;" : "return;";
         }
+        if (!resultType.refReturn.isEmpty()) {
+            return `return ref ${symbols.slots[slot]};`;
+        }
         if (resultType.address) {
             return `return loan${slot};`;
         }

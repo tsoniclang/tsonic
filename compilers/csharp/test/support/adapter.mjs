@@ -68,6 +68,11 @@ export function adapter(api) {
         const options = api.createOptions();
         options.identity = "case";
         options.internalOnly = internalOnly;
+        for (const type of api.externalTypes(program)) {
+            if (type.instance === "driver" && type.source === "executor.ts" && type.name === "Executor") {
+                api.supplySourceClass(options, type.id, "System.Threading.CancellationTokenSource");
+            }
+        }
         for (const site of api.externals(program)) {
             const { id, instance, source, constructs } = site;
             const described = id.startsWith("boundary#");

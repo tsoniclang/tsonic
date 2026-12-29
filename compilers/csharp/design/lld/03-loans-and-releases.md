@@ -56,6 +56,9 @@ Never combine alternatives into an invented alias or permission.
 2. Use an ordinary local or typed field and pass by `ref` or `in` while
    all uses fit the CLR escape scope. A direct ref return is possible
    when the declared origin outlives it and no consumer stores the byref.
+   Propagate retained demand from call results back to their returned places
+   and through the same formal inputs as local reborrows. Use one return
+   convention for all implementations and callers of a dispatch.
    For `writeAfterCall(o.a,allocate())` save `ref int n=ref o.a` first.
    C# keeps that interior location valid if the next operand collects.
 3. For retained results, fields, callbacks and suspension keep the
