@@ -9,11 +9,6 @@ import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Stored } from "../values/place.js";
 
-/** [lld] Use Invocation.suppliers per formal, keeping null distinct from empty. Commit the receiver and inputs together after all evaluations. Consume exactly the selected duties. */
-export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, inputs: List<Stored>): void {
-    design();
-}
-
 /** [lld] Use Invocation.target, signature, device and requiresExecutor. Forward identifies a bound host. Substitute a null kernel handle only at Submissions.launches positions after input preparation. Retain an independent pending task root only with retainsTask. Give retainTask the promise, delivered payload releaser, selected frame admission and executor in that order. Handle the invoke event separately from failed arguments. Capture a returned key before reuse. */
 export function invoke(
     frame: mut<Frame>,

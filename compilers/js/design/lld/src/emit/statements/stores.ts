@@ -21,7 +21,7 @@ export function replace(
     design();
 }
 
-/** [lld] Build the single native block for the prepared value, optional key and installation changes. Only replace or the designated Install emits it. */
+/** [lld] Build the single native block for the prepared value, optional key and projected installation completion. Only replace or the designated Install emits it. */
 export function install(
     frame: mut<Frame>,
     source: Source,

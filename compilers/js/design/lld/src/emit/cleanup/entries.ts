@@ -14,7 +14,7 @@ export function projectCleanup(body: SelectedBody): Cleanup {
     design();
 }
 
-/** [lld] Sample guards before transfer and entry changes. Apply each change once. Dispatch NoWork, OrderedStart or StepRef directly. Continue with success or the specified failure replacement, including a local store named by EntryKey with its prepared installation. */
+/** [lld] For each projected entry sample its guards before any changes. Apply Entry.changes exactly once even at NoWork and on a continuation or failed end. No event or departure owns a separate change. Dispatch NoWork, OrderedStart or StepRef directly. Continue with success or the specified failure replacement, including a local store named by EntryKey with its prepared installation. */
 export function enterCleanup(
     frame: mut<Frame>,
     source: Source,
@@ -35,12 +35,12 @@ export function protectedWork(
     design();
 }
 
-/** [lld] Apply the named completion's changes and successful departure at the construct, after evaluating its inputs. */
+/** [lld] Enter the named completion's projected departure at the construct, after evaluating its inputs. */
 export function complete(frame: mut<Frame>, source: Source, point: Point): void {
     design();
 }
 
-/** [lld] An expression can remain inline through completion only if no changes or explicit successful transfer will precede it. */
+/** [lld] An expression can remain inline through completion only if its projected completion requires no native action. */
 export function quiet(frame: Frame, source: Source, point: Point): boolean {
     design();
 }
