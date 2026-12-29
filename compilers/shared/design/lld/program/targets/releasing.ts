@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Combine end facts with the storage work of a writer
+ * Read type contents and end failures through the same selected Facts.
  * Excludes: Choosing the checked end
  */
 

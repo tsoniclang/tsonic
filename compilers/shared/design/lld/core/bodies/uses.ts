@@ -1,7 +1,10 @@
 /** [lld]
  * Owns: Ordered uses of operations and cleanup actions from their operands and destinations
+ * Expose occurrence equality and coalescence observations to assembly and publication here.
  * Indexes the verified operands by their recorded occurrences. The verifier owns support and duration.
  */
+
+export { observedPresence, sameNode } from "./operands.js";
 
 import { design } from "../../design.js";
 import type { Id } from "../../base/identity/id.js";

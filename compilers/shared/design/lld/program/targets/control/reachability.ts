@@ -10,7 +10,7 @@ import type { Observations } from "./observations.js";
  * Index entry once per selected body. A reached operation witnesses
  * entry of its occurrence and all enclosing operands up to the owning
  * statement, even when a later operation or the result never arrives.
- * Distinguish an excluded operation from the absence of operations.
+ * Include all operations to distinguish exclusion from absence.
  * The root is entered on invocation. A statement without proof work
  * shares the control position of the next statement in its sequence.
  * For an operand without proof work use its evaluation position.

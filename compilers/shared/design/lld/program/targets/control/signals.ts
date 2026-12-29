@@ -135,7 +135,8 @@ export function roundEntry(loop: Loop<Child>): Point {
  * A Completed arrives at that operation's
  * checked completion in the arriving context. Resume normal transfers
  * from a protected body, catch or finalizer at Protected.after. Follow a proof-only wrapper
- * only across normal, effect-free steps. At the end of a finalizer link
+ * only across normal, effect-free steps. Bound the structural search by
+ * the complete operation count. At the end of a finalizer link
  * the verified resumption entry, including all of its effects, after that
  * body's completed cleanup. No other point owns it. Reject
  * missing, cyclic or ambiguous continuations before publishing any body.
