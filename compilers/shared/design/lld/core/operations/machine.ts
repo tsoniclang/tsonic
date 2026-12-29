@@ -108,6 +108,10 @@ export class FetchAdd implements ImplicitlyCopyable {
 }
 export type AtomicKind = Init | Load | Store | Exchange | CompareExchange | FetchAdd;
 
+export function successOrder(action: Load | Store | Exchange | CompareExchange | FetchAdd): OrderArgument {
+    design();
+}
+
 export class Atomic implements ImplicitlyCopyable {
     readonly action: AtomicKind;
 
