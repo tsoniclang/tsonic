@@ -56,7 +56,17 @@ import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../.
 import { readPassing } from "../../../types/rows/type-rows.js";
 import { type Program, siteOf } from "../../rows/program.js";
 import type { Facts } from "../selection/facts.js";
-import { Binding, DeclarationSite, Device, type Domain, Lifetime, Sharing, Storage } from "./bodies.js";
+import type { KernelLinks } from "../selection/kernel-links.js";
+import {
+    Binding,
+    CallbackSupplier,
+    DeclarationSite,
+    Device,
+    type Domain,
+    Lifetime,
+    Sharing,
+    Storage,
+} from "./bodies.js";
 import {
     type Access,
     type Activation,
@@ -415,9 +425,12 @@ export class Observations {
     private readonly outline: Outline;
 
     constructor(program: Program, selected: Facts, selectedNumber: uint32, domain: Domain, owner: BodyStamp) {
+        const host = selected.kernels.hostInstance(selectedNumber);
         const number = is<Device>(domain)
             ? rowAt(program.kernels.devices, selected.kernels.devices.at(selectedNumber).position).body
-            : selectedNumber;
+            : host === null
+              ? selectedNumber
+              : rowAt(program.kernels.hosts, host).body;
         const code = selected.bodies.code(program, number);
         this.program = program;
         this.selected = selected;
@@ -487,7 +500,9 @@ export class Observations {
         return move(result);
     }
 
-    private declaration(slot: SlotId, position: uint32): DeclarationSite {
+    private declaration(slot: SlotId, position: uint32, kernels: KernelLinks): DeclarationSite {
+        const device = is<Device>(this.domain) ? kernels.capture(this.selectedNumber, slot) : null;
+        const supplier = device === null ? null : new CallbackSupplier(device, false, false);
         const tree = this.code.body.structure();
         const home = this.code.body.slot(slot);
         const name = home.name;
@@ -502,12 +517,18 @@ export class Observations {
                 declaration = new StatementRef(this.owner, declared.position);
                 origin = rowAt(tree.statements, declared.position).site.origin;
             }
-            return new DeclarationSite(siteOf(this.program, origin), declaration, local.name, scope);
+            return new DeclarationSite(siteOf(this.program, origin), declaration, local.name, scope, supplier);
         }
-        return new DeclarationSite(siteOf(this.program, origin), null, name === null ? null : name.text, scope);
+        return new DeclarationSite(
+            siteOf(this.program, origin),
+            null,
+            name === null ? null : name.text,
+            scope,
+            supplier,
+        );
     }
 
-    bindings(storage: StorageUses): List<Binding> {
+    bindings(storage: StorageUses, kernels: KernelLinks): List<Binding> {
         let result = createList<Binding>();
         for (let i: uint32 = 0; i < this.homes.slots.count(); i += 1) {
             const slot = new Id<Slot>(this.homes.slots.at(i));
@@ -526,7 +547,7 @@ export class Observations {
             const role = row.role;
             const mutable =
                 row.content.mutable() || (state.written && (!is<SlotUse>(role) || !role.same(constantSlot)));
-            appendRow(result, new Binding(this.declaration(slot, i), row.type, row.content, mutable, move(required)));
+            appendRow(result, new Binding(this.declaration(slot, i, kernels), row.type, row.content, mutable, move(required)));
         }
         if (this.selected.needsExecutor(this.number) && !is<Device>(this.domain)) {
             const executor = this.selected.driver.executor;
@@ -536,7 +557,7 @@ export class Observations {
             const tree = this.code.body.structure();
             const root = rowAt(tree.statements, tree.root.position);
             const scope = new ScopeRef(this.owner, this.homes.scopes.at(this.code.body.rootScope.position) - 1);
-            const source = new DeclarationSite(siteOf(this.program, root.site.origin), null, null, scope);
+            const source = new DeclarationSite(siteOf(this.program, root.site.origin), null, null, scope, null);
             const sharing = new Sharing(true, false, false, false);
             const lifetime = new Lifetime(false, false, this.code.frameRowCount() !== 0, false);
             const required = new Storage(sharing, lifetime, createList<Support>(), null, false);

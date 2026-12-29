@@ -14,6 +14,7 @@ import type { ImplicitlyCopyable, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
 import { type Supplier } from "./jobs.js";
+import type { KernelLinks } from "./kernel-links.js";
 import type { Facts } from "./facts.js";
 
 export class InputSupplier implements ImplicitlyCopyable {
@@ -28,6 +29,9 @@ export class InputSupplier implements ImplicitlyCopyable {
 }
 
 export class Suppliers {
+    /** [lld] Bind fixed kernel suppliers once beside ordinary call suppliers. */
+    readonly kernels: KernelLinks;
+
     constructor(program: Program, selection: Facts) {
         design();
     }
