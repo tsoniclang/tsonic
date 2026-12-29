@@ -12,6 +12,9 @@
  * discarded subtree before collecting any of its constants, types, closures or layout requirements.
  *
  * Width zero can mean an unvisited arm, a removed answer, a silenced handler, or an erased proof transfer.
+ * When substitution erases the background transfer at the exact handoff of a Start, forward that
+ * wrapper to its operand. Visit the operand once if its parent survives. An unvisited handoff alone
+ * does not establish this replacement. No consumer needs to classify the result type again.
  * Only a recorded decision selects an arm. A removed transfer cannot erase its producer's effects. Compute the
  * live prefix of each evaluated list, including failed prefixes, from the linked sites and the selected edges.
  * Take direct operands from core/bodies/children. Use the same child order during selection and verification.
