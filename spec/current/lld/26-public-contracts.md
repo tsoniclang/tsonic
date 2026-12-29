@@ -231,8 +231,22 @@ effects and demand follow the usual rules. No target makes one itself.
 A type cannot contain itself without an owner that is not `Clone` or has a
 hook, so the requests end.
 
+**Identity of a made body.** It is an ordinary instance, so `Call.target`,
+selection and the writers need no second kind of body. Its key has the
+closed type as owner, no type arguments, no quotes and no declaration.
+Intern it by the owner alone. Every other key has a declaration. Read the
+declaration through one accessor that stops for a made body, and ask
+`made()` first where one can arrive. Its module is that of the class, or
+of the first request for a record or union. Its place in messages is the
+first request in program order. A writer names it from the type.
+
+In a template a transfer and a `resize` hold only the open type of the
+copy. Closing the template asks for the answer and writes the closed row,
+before the closed body is checked. No open request leaves the template,
+and null in `Resize` means a copy of the representation.
+
     class D implements Clone { v: C; constructor(v: owned<C>) { this.v = move(v); } }   // C has a hook
-    function twice<T extends Clone>(x: T): owned<T> { return x.clone(); }
+    function twice<T extends Clone>(x: T): T { return x.clone(); }
     twice<D>(d);                          // the made body of D, which calls the hook of C
     list.resize(3, d);                    // the same body
 

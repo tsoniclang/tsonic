@@ -6,7 +6,7 @@ import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { Table } from "../../base/identity/table.js";
 import type { Units } from "../../base/text/units.js";
-import { elementUse, EvaluationTarget, RequirementTarget, SlotTarget, type Target, ValueTarget } from "../../core/operations/call.js";
+import { CopyTarget, elementUse, EvaluationTarget, RequirementTarget, SlotTarget, type Target, ValueTarget } from "../../core/operations/call.js";
 import { type Bound, through } from "../../core/operations/compute.js";
 import { CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant, storedType } from "../../core/storage/constant.js";
 import { type BodyForm, ordinaryForm } from "../../core/bodies/function.js";
@@ -111,7 +111,7 @@ export class DimensionSites implements Sites {
     refused(target: ExternalId, origin: Origin, reports: mut<Reports>): boolean {
         const reason = this.externals.rules(target).effects.unsupported;
         if (reason === null) return false;
-        const declaration = this.externals.at(target).declaration;
+        const declaration = this.externals.at(target).declaration();
         const name = libraryName(this.syntax, this.bindings.definition(declaration), this.bindings.nameNode(declaration));
         reports.report(Finding.unavailable(issueLINK10, this.syntax.span(origin.node), name, reason));
         return true;
@@ -138,7 +138,7 @@ export class DimensionSites implements Sites {
         // The source has no place for the receiver among the arguments and the parameters.
         const slot = this.externals.rules(target).receiver === null ? position : position - 1;
         const argument = ungroup(this.syntax, this.syntax.child(node, written.first + slot));
-        const definition = this.bindings.definition(this.externals.at(target).declaration);
+        const definition = this.bindings.definition(this.externals.at(target).declaration());
         const list = parameters(this.syntax, definition);
         if (list === null) throw new Error("Missing parameters of an external operation");
         return new Locations(this.syntax.span(argument), this.syntax.span(this.syntax.child(definition, list.first + slot)));
@@ -224,6 +224,12 @@ export class BodyEvidence implements Evidence {
         this.self = self;
         this.constants = constants;
         if (is<Id<InstanceKey>>(self)) {
+            if (demand.key(self.position).made()) {
+                this.finishing = false;
+                this.releasing = false;
+                this.definition = demand.requested(self.position);
+                return;
+            }
             const declaration = demand.at(self.position);
             this.finishing = demand.layouts.terminal(declaration);
             this.releasing = demand.layouts.hooked(declaration);
@@ -383,14 +389,16 @@ export class BodyEvidence implements Evidence {
     // A function that is a value has no receiver.
     parameter(body: BodyId | ExternalId, position: uint32): Span | null {
         const bindings: borrow<Bindings> = this.demand.bindings;
+        if (is<Id<InstanceKey>>(body) && this.demand.key(body.position).made()) return this.demand.requested(body.position);
         const node = is<Id<InstanceKey>>(body) ? bindings.definition(this.demand.at(body.position))
-            : is<Id<ExternalKey>>(body) ? bindings.definition(this.demand.externals.at(body).declaration) : this.demand.arrows.node(body);
+            : is<Id<ExternalKey>>(body) ? bindings.definition(this.demand.externals.at(body).declaration()) : this.demand.arrows.node(body);
         const form = this.syntax().production(node);
         if (is<Arrow>(form) && position >= form.parameters.count) return null;
         return this.demand.span(bindings.inputNode(node, position));
     }
 
     named(body: InstanceId): Span {
+        if (this.demand.key(body.position).made()) return this.demand.requested(body.position);
         return this.demand.span(this.demand.bindings.nameNode(this.demand.at(body.position)));
     }
 
@@ -402,7 +410,7 @@ export class BodyEvidence implements Evidence {
             const element = this.element(access.type);
             return element === null || !this.isNever(element);
         }
-        if (is<EvaluationTarget | Id<InstanceKey>>(target)) return true;
+        if (is<CopyTarget | EvaluationTarget | Id<InstanceKey>>(target)) return true;
         if (is<Id<ExternalKey>>(target)) return this.rules(target).effects.ends ?? true;
         let signature = is<RequirementTarget>(target) ? target.signature : null;
         if (is<SlotTarget>(target) && callee !== null) signature = this.demand.promises.signatureOfSlot(callee, target.position);
@@ -429,7 +437,7 @@ export class BodyEvidence implements Evidence {
     }
 
     promiseCount(target: Target | null, callee: TypeId | null): uint32 {
-        if (is<EvaluationTarget>(target)) return 0;
+        if (is<CopyTarget | EvaluationTarget>(target)) return 0;
         if (is<MachineTarget>(target)) return projection(target) === null ? 0 : 1;
         return rowCount(this.promises(target, callee));
     }
@@ -464,7 +472,7 @@ export class BodyEvidence implements Evidence {
     form(): BodyForm {
         const self = this.self;
         if (self === null) return ordinaryForm;
-        return formOf(is<Id<InstanceKey>>(self) ? this.demand.selected(self.position).header.suspension : this.demand.arrows.at(self).suspension);
+        return formOf(is<Id<InstanceKey>>(self) ? this.demand.header(self.position).suspension : this.demand.arrows.at(self).suspension);
     }
 
     isAbsence(type: TypeId): boolean { return this.headers.types().kind(type).same(kindAbsence); }
@@ -511,10 +519,11 @@ export class BodyEvidence implements Evidence {
     stores(target: Target): boolean {
         if (!is<Id<InstanceKey>>(target)) return false;
         const key = this.demand.key(target.position);
+        if (key.made()) return false;
         const owner = key.owner;
         if (owner === null || !this.demand.layouts.shared(this.headers, owner)) return false;
         const bindings: borrow<Bindings> = this.demand.bindings;
-        return is<Constructor>(bindings.syntax().production(bindings.definition(key.declaration)));
+        return is<Constructor>(bindings.syntax().production(bindings.definition(key.declaration())));
     }
 
     supplied(constant: ConstantId): InstanceId | ExternalId | null {

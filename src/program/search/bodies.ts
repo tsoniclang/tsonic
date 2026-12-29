@@ -4,7 +4,7 @@ import type { Activations } from "./activations.js";
 import { Applied, type AppliedOperand } from "../templates/requests.js";
 import type { Body } from "../../core/bodies/body.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
-import { generic, type Source, symbolic } from "../applications/translation.js";
+import { generated, generic, type Source, symbolic } from "../applications/translation.js";
 import { type Roots, type Progress, type Waiting, waitingIn } from "./waiting.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
@@ -16,11 +16,10 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { move, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { HeaderTasks } from "../../signatures/headers/headers.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
-import type { Selected } from "../../typing/rows/targets.js";
 import { Keys } from "../../instances/keys.js";
 import { Demands } from "../../verify/places/demands.js";
 import { Threads } from "../../verify/obligations/threads.js";
-import { publish, publishClosure, settled } from "../types/declarations.js";
+import { copyDefinition, publish, publishClosure, publishCopy, settled } from "../types/declarations.js";
 import { Bonds } from "../templates/bonds.js";
 import { Demand } from "../applications/demand.js";
 import { contained, Groups } from "../templates/groups.js";
@@ -32,11 +31,16 @@ import { Templates } from "../templates/templates.js";
 import { Workers } from "./workers.js";
 
 // The function, then its arrows in the order of their numbers.
-function deliver(bindings: Bindings, facts: Facts, target: Selected, code: owned<GroupCode>, rows: mut<ProgramRows>): void {
+function deliver(bindings: Bindings, facts: Facts, position: uint32, code: owned<GroupCode>, rows: mut<ProgramRows>): void {
     let rest = move(code);
     const body = rest.take();
     settled(body.body, facts.demand.early);
-    publish(bindings, facts.headers, target, move(body), rows);
+    const key = facts.demand.key(position);
+    if (key.made()) {
+        const origin = facts.demand.followed.clones.origin(position);
+        const source = copyDefinition(bindings, facts.headers, key, origin);
+        publishCopy(source, facts.headers, facts.demand.header(position), move(body), rows);
+    } else publish(bindings, facts.headers, facts.demand.selected(position), move(body), rows);
     while (rest.count() !== 0) {
         const arrow = rest.take();
         settled(arrow.body, facts.demand.early);
@@ -70,10 +74,16 @@ export class Bodies {
         while (this.pending.count() < demand.count()) {
             const first = demand.arrows.count();
             const key = demand.key(this.pending.count());
+            if (key.made()) {
+                const copies = generated(headers, demand, this.pending.count(), reports);
+                if (copies === null) return false;
+                this.pending.add(first, direct(move(copies)));
+                continue;
+            }
             if (symbolic(demand.bindings, headers, key)) {
                 // Only the thread rule asks for the definition of something generic. Its template has the answer.
-                if (!this.templates.require(demand.bindings, headers, key.declaration, reports)
-                    || !this.bonds.define(headers, demand, this.templates.at(key.declaration), this.pending.count(), reports)) return false;
+                if (!this.templates.require(demand.bindings, headers, key.declaration(), reports)
+                    || !this.bonds.define(headers, demand, this.templates.at(key.declaration()), this.pending.count(), reports)) return false;
                 this.pending.add(first, null);
                 continue;
             }
@@ -156,7 +166,7 @@ export class Bodies {
     appliedOperand(this: mut<Bodies>, headers: mut<Headers>, group: mut<Demand>, input: AppliedOperand,
         rows: mut<ProgramRows>, reports: mut<Reports>): boolean {
         const first = group.arrows.count();
-        const proof = this.templates.at(input.application.key.declaration);
+        const proof = this.templates.at(input.application.key.declaration());
         let closed = new Expansion(proof.operand(input.site), proof.shared, group.requested(input.root.position));
         const key = group.key(input.root.position);
         const body = closed.build(headers, key, group, rows.constants, reports);
@@ -175,12 +185,12 @@ export class Bodies {
     private note(this: mut<Bodies>, headers: Headers, group: Demand): void {
         for (let i: uint32 = 0; i < group.count(); i += 1) {
             const key = group.key(i);
-            if (!generic(group.bindings, headers, key.declaration) || symbolic(group.bindings, headers, key)) continue;
+            if (key.made() || !generic(group.bindings, headers, key.declaration()) || symbolic(group.bindings, headers, key)) continue;
             // A private question or operand can share this key without being the callable instance.
             const instance = group.instance(key);
             if (instance === null || instance.position !== i) continue;
-            const hook = group.layouts.hooked(key.declaration);
-            if (!hook && (!this.has(key.declaration) || !this.source(key.declaration).rows().awaiting)) continue;
+            const hook = group.layouts.hooked(key.declaration());
+            if (!hook && (!this.has(key.declaration()) || !this.source(key.declaration()).rows().awaiting)) continue;
             appendRow(this.evaluated, new Applied(key, group.requested(i)));
         }
     }
@@ -277,8 +287,7 @@ export class Bodies {
             const code = groups.check(move(open), published ? rows.constants : this.hidden, demands, threads, reports);
             if (reports.stopped()) return false;
             if (code === null || !published || reports.findingCount() !== before) continue;
-            const target = demand.selected(i);
-            deliver(bindings, facts, target, move(code), rows);
+            deliver(bindings, facts, i, move(code), rows);
         }
         groups.convert(rows.constants, demands);
         // Whether a cleanup method lets an error out can depend on a value of the evaluation, so only the program says it.

@@ -39,7 +39,8 @@ test("the receiver takes position zero and a result that is a loan has position 
 });
 
 test("a hook can reach its own loan inside a nested owner and leaves its sibling alone", () => {
-    const source = `class Guard {
+    const source = `import { drop } from "lang:classes";
+    class Guard {
         ref: borrow<int32>;
         constructor(n:int32) { this.ref=n; }
         @drop close(this:mut<Guard>):void { this.ref; }

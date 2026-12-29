@@ -3,7 +3,7 @@ import type { Ways } from "../core/bodies/ways.js";
 import { Body, BodyRows, Result } from "../core/bodies/body.js";
 import { wholeSlot } from "../core/bodies/fillers.js";
 import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, InterfaceBuild, Quoted, Widen } from "../core/operations/build.js";
-import { Call, EvaluationTarget } from "../core/operations/call.js";
+import { Call, CopyTarget, EvaluationTarget } from "../core/operations/call.js";
 import { Arithmetic, Bound, Compare, Convert, Not, OpenCompute, Test, Unary } from "../core/operations/compute.js";
 import { Background, Await, Choose, Leave, ReturnExit, ThrowExit, Yield } from "../core/operations/control.js";
 import { LoopMark, ScopeMark } from "../core/storage/marks.js";
@@ -52,6 +52,16 @@ function idle(fields: SharedFields, rows: BodyRows, op: Write): boolean {
 
 function call(fields: SharedFields, map: Relocation, op: Call, rows: mut<BodyRows>): Operation {
     const target = op.target;
+    if (is<CopyTarget>(target)) {
+        const type = map.type(target.type);
+        const clone = map.copy(type);
+        if (clone !== null) return new Call(op.result, clone, op.inputs);
+        const value = rows.taken.at(rows.pool.at(op.inputs, 0));
+        if (op.result === null || !is<Id<Slot>>(value)) throw new Error("Missing input or result of an explicit copy");
+        const step = rows.steps.add(new TargetStep(type));
+        const path = rows.pool.single(step);
+        return new Copy(op.result, rows.places.add(new Place(value, path, type)));
+    }
     if (!is<EvaluationTarget>(target)) return new Call(output(fields, rows, op.result), map.target(fields.types, target), op.inputs);
     const value = map.answer(target);
     if (value === null) return op;

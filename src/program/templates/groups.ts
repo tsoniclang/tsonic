@@ -65,6 +65,7 @@ export function uncontained(demand: Demand, id: DeclarationId): Finding {
 
 // False if the work is refused.
 export function contained(demand: Demand, position: InstanceId, effects: Effects, reports: mut<Reports>): boolean {
+    if (demand.key(position.position).made()) return true;
     const id = demand.at(position.position);
     return !demand.layouts.hooked(id) || !effects.written(position) || reports.report(uncontained(demand, id));
 }
@@ -103,7 +104,7 @@ export class Groups {
         let group = move(input);
         const demand: borrow<Demand> = this.facts.demand;
         const position = group.instance.position;
-        const applied = !demand.symbolic && generic(demand.bindings, this.facts.headers, demand.at(position));
+        const applied = !demand.symbolic && !demand.key(position).made() && generic(demand.bindings, this.facts.headers, demand.at(position));
         const request = applied ? demand.requested(position) : null;
         const count = rowCount(group.projected.bodies);
         const expected: borrow<List<Ways> | null> = group.projected.ways;

@@ -1,3 +1,4 @@
+import { Clones, copyKey, requestedCopy } from "./clones.js";
 import { Range } from "../../typing/context/requests.js";
 import { Answers } from "../projection/answers.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -29,13 +30,13 @@ import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import type { Quotation } from "../../types/formation/quotations.js";
 import { DescribedCall, Descriptions } from "../../types/rows/described.js";
 import { kindCallable, kindError, kindInterface } from "../../types/domains/domains.js";
-import { noArguments, ParameterList, type TypeId, TypeRow } from "../../types/rows/type-rows.js";
+import { noArguments, type TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { TypedBody, TypedRows } from "../../typing/rows/body.js";
 import { ArrowValue, Building, DirectCall, FunctionReference, Required, ResourceCall, Shown, type TypedExpression } from "../../typing/rows/expressions.js";
 import { Settling, Store, type TypedStatement } from "../../typing/rows/statements.js";
 import { declaredOwner, Selected } from "../../typing/rows/targets.js";
 import { Conversion } from "../../instances/template.js";
-import { constructedType, selectedKey, signature } from "../projection/applications.js";
+import { constructedType, generatedHeader, selectedKey, signature } from "../projection/applications.js";
 import { publishExternal } from "../types/declarations.js";
 import { Deliveries, implementations } from "../projection/deliveries.js";
 import { Externals } from "../rows/externals.js";
@@ -77,10 +78,12 @@ export class Reason implements ImplicitlyCopyable {
 
 // The applications of a set.
 export class Followed {
+    clones: Clones;
     keys: Keys;
     requests: Table<InstanceKey, Reason>;
 
     constructor() {
+        this.clones = new Clones();
         this.keys = new Keys();
         this.requests = new Table<InstanceKey, Reason>();
     }
@@ -145,16 +148,15 @@ export class Demand {
     }
 
     count(): uint32 { return this.followed.keys.count(); }
-    at(position: uint32): DeclarationId { return this.followed.keys.at(position).declaration; }
-
+    at(position: uint32): DeclarationId { return this.key(position).declaration(); }
     key(position: uint32): InstanceKey { return this.followed.keys.at(position); }
-
+    header(position: uint32): CallableHeader { return this.signatures.at(new Id<InstanceKey>(position)); }
     selected(position: uint32): Selected {
         const key = this.key(position);
-        const header = this.signatures.at(new Id<InstanceKey>(position));
+        const header = this.header(position);
         // A request uses the enclosing application to substitute its expression, but its private body is a free function.
         const owner = this.results.lookup(position, 0) === null ? key.owner : null;
-        return new Selected(key.declaration, owner, key.actuals, header, null);
+        return new Selected(key.declaration(), owner, key.actuals, header, null);
     }
 
     close(this: mut<Demand>): uint32 {
@@ -176,7 +178,7 @@ export class Demand {
     }
 
     reserve(this: mut<Demand>, key: InstanceKey, reports: mut<Reports>): InstanceId | null {
-        const site = this.span(this.bindings.nameNode(key.declaration));
+        const site = this.span(this.bindings.nameNode(key.declaration()));
         return this.enter(key, site, site, true, reports);
     }
 
@@ -234,12 +236,14 @@ export class Demand {
         return root;
     }
 
-    private contract(this: mut<Demand>, headers: mut<Headers>, result: TypeId): void {
-        let types = headers.editTypes();
-        const binding = types.ownedBinding();
-        const signature = types.callable(new ParameterList(), result, binding);
-        this.signatures.append(new CallableHeader(signature, null, result, null, null));
-        this.promises.fragment();
+    copy(this: mut<Demand>, headers: Headers, type: TypeId, node: NodeId, reports: mut<Reports>): boolean {
+        if (this.symbolic || this.followed.clones.has(type)) return true;
+        const site = this.span(node);
+        const key = copyKey(this.bindings, headers, type, site, reports);
+        const id = key === null ? null : this.request(key, site, reports);
+        if (reports.stopped() || (key !== null && id === null)) return false;
+        this.followed.clones.record(type, id, node);
+        return true;
     }
 
     // A method of a library that supplies an interface keeps to its contract too. The place is the one that asks for the instance.
@@ -271,13 +275,15 @@ export class Demand {
     contracts(this: mut<Demand>, headers: mut<Headers>, reports: mut<Reports>): boolean {
         this.includeError(headers);
         for (let i = this.signatures.count(); i < this.count(); i += 1) {
-            const result = this.results.lookup(i, 0);
+            const key = this.key(i);
+            const fragment = this.results.lookup(i, 0);
+            const result = fragment === null ? key.made() ? key.owner : null : new Id<TypeRow>(fragment);
             if (result !== null) {
-                this.contract(headers, new Id<TypeRow>(result));
+                this.signatures.append(generatedHeader(headers, result, key.made()));
+                this.promises.fragment();
                 continue;
             }
-            const key = this.key(i);
-            const site = this.span(this.bindings.nameNode(key.declaration));
+            const site = this.span(this.bindings.nameNode(key.declaration()));
             const header = signature(this.bindings, headers, key, site, reports);
             if (header === null || !this.supplies(headers, i, header, reports)) return false;
             this.signatures.append(header);
@@ -329,7 +335,7 @@ export class Demand {
 
     // An external operation has an id here, and a contract instead of a body.
     private implementation(headers: Headers, key: InstanceKey): InstanceKey | null {
-        const body = headers.deviceBody(key.declaration);
+        const body = headers.deviceBody(key.declaration());
         return body === null ? null : new InstanceKey(body, null, key.actuals, null);
     }
 
@@ -427,6 +433,8 @@ export class Demand {
                 if (input !== null && input.view !== null) this.layouts.include(headers, input.view);
             }
             const site = this.span(row.node);
+            const copy = requestedCopy(headers, row);
+            if (copy !== null && !this.copy(headers, copy, row.node, reports)) return false;
             if (is<FunctionReference>(meaning)) {
                 const target = this.enlist(headers, meaning.target, site, reports);
                 if (target === null) return false;
@@ -556,7 +564,7 @@ export class Demand {
             const id = new Id<ExternalKey>(i);
             const key = this.externals.at(id);
             const body = this.implementation(headers, key);
-            const target = new Selected(key.declaration, key.owner, key.actuals, this.externals.header(id), null);
+            const target = new Selected(key.declaration(), key.owner, key.actuals, this.externals.header(id), null);
             publishExternal(this.bindings, headers, target, body === null ? null : this.required(body), rows);
         }
         for (let i: uint32 = 0; i < this.deliveries.count(); i += 1) {
@@ -567,7 +575,6 @@ export class Demand {
         }
     }
 
-    // Null for the function of an operand that nothing has called.
     instance(key: InstanceKey): InstanceId | null { return this.followed.keys.lookup(key); }
 
     required(key: InstanceKey): InstanceId {

@@ -1,3 +1,4 @@
+import type { InstanceId } from "../../core/storage/key.js";
 import { Storage, Interior, Allocate, Capacity, Put, Read, Edit, Take,
     End, Transfer, Slide, Free, Enclose, Open, Exclusive, Access, Inspect,
     CharCode, Clear, Code8, Code16, FromCode, Insert, Len, ListAction, type ListActionKind, MachineTarget,
@@ -68,7 +69,7 @@ function carrierTarget(op: BuiltIn, type: TypeId): MachineTarget | null {
     return null;
 }
 
-export function resourceTarget(call: ResourceCall): MachineTarget {
+export function resourceTarget(call: ResourceCall, clone: InstanceId | null): MachineTarget {
     const op = call.operation;
     const direct = carrierTarget(op, call.type);
     if (direct !== null) return direct;
@@ -83,7 +84,7 @@ export function resourceTarget(call: ResourceCall): MachineTarget {
     if (op.same(builtPart)) return new MachineTarget(new SliceAction(new Part()), call.type, null);
     if (op.same(builtPartToChange)) return new MachineTarget(new SliceAction(new PartToChange()), call.type, null);
     if (op.family.same(familyList)) {
-        return new MachineTarget(new ListAction(listAction(op), null), call.type, null);
+        return new MachineTarget(new ListAction(listAction(op), clone), call.type, null);
     }
     return wordTarget(op, call.type, call.orders);
 }
@@ -94,7 +95,7 @@ export function operate(frame: mut<Frame>, row: TypedExpression, call: ResourceC
     if (run === null) return null;
     const mode = call.operation.resultMode();
     const result = resultOfExpression(frame, row.type, mode);
-    const target = resourceTarget(call);
+    const target = resourceTarget(call, call.operation.same(builtResize) ? frame.targets.resize(call.type) : null);
     frame.emit(new Origin(row.node, roleWritten), new Call(result, target, run));
     return result;
 }

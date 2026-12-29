@@ -137,3 +137,80 @@ test("a failing keyed projection skips the right side and the key runs once", ()
         return count;
     }
     export const result = run();`));
+
+const copies = clone + `
+    class C implements Clone {
+        n: int32;
+        constructor(n: int32) { this.n = n; }
+        [operators.clone](this: C): C {
+            if (this.n === 0) throw new Error("zero");
+            return new C(this.n + 1);
+        }
+    }
+    class D implements Clone { v: C; constructor(n: int32) { this.v = new C(n); } }
+    function duplicate<T extends Clone>(x: T): T { return x.clone(); }
+    function grow<T extends Clone>(a: mut<T[]>, x: T): void { a.resize(2, x); }
+`;
+
+for (const [name, value, field] of [["hook", "C", "n"], ["aggregate", "D", "v.n"]]) {
+    for (const generic of [false, true]) {
+        test(`${name} copy and resize through ${generic ? "a type parameter" : "a concrete type"}`, () => check(copies + `
+            function run(): boolean {
+                const x = new ${value}(1);
+                const y = ${generic ? `duplicate<${value}>(x)` : "x.clone()"};
+                let a: ${value}[] = [];
+                ${generic ? `grow<${value}>(a, y);` : "a.resize(2, y);"}
+                if (x.${field} !== 1 || y.${field} !== 2 || a[0].${field} !== 3 || a[1].${field} !== 3) throw new Error("copy");
+                return true;
+            }
+            export const result = run();`));
+    }
+}
+
+test("resize skips the hook at equal length and propagates its failure on growth", () => check(copies + `
+    function run(): boolean {
+        let a: D[] = [];
+        const bad = new D(0);
+        a.resize(0, bad);
+        try { grow<D>(a, bad); } catch (e) { if (e.message === "zero") return true; }
+        throw new Error("missing failure");
+    }
+    export const result = run();`));
+
+test("a generic representation copy returns its operand", () => check(copies + `
+    function run(): boolean {
+        if (duplicate<int32>(3) !== 3) throw new Error("copy");
+        return true;
+    }
+    export const result = run();`));
+
+test("a record and a nullable union copy only the stored components", () => check(copies + `
+    type Row = { a: C; b: int32 };
+    function run(): boolean {
+        const row: Row = { a: new C(8), b: 4 };
+        const other = duplicate<Row>(row);
+        const some = duplicate<C | null>(new C(6));
+        const none = duplicate<C | null>(null);
+        if (none !== null || some === null || some.n !== 7 || other.a.n !== 9 || other.b !== 4) throw new Error("copy");
+        return true;
+    }
+    export const result = run();`));
+
+test("an error copying a component reaches the caller of a generic copy", () => check(copies + `
+    function run(): boolean {
+        const bad = new D(0);
+        try { const copy = duplicate<D>(bad); } catch (e) { if (e.message === "zero") return true; }
+        throw new Error("missing failure");
+    }
+    export const result = run();`));
+
+test("published growth uses the same structural copy as a written call", () => check(copies + `
+    export function run(a: mut<D[]>, x: D): D {
+        const y = duplicate<D>(x);
+        a.resize(3, y);
+        grow<D>(a, x);
+        return y.clone();
+    }`));
+
+test("a public generic resize retains representation copies of integers", () => check(copies + `
+    export function run(a: mut<int32[]>): void { grow<int32>(a, 3); }`));

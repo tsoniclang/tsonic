@@ -11,12 +11,22 @@ import { CallableHeader } from "../../signatures/types/publication.js";
 import { Application, Specialization } from "../../signatures/headers/specialize.js";
 import type { Span } from "../../source/span.js";
 import { kindInterface } from "../../types/domains/domains.js";
-import { type TypeId, type TypeList, type TypeRange, type TypeRow } from "../../types/rows/type-rows.js";
+import { ParameterList, readPassing, type TypeId, type TypeList, type TypeRange, type TypeRow } from "../../types/rows/type-rows.js";
 import type { Selected } from "../../typing/rows/targets.js";
 import { slotOf } from "./deliveries.js";
 import { Id } from "../../base/identity/id.js";
 import { ClosedTypes, type Quotation, type Quotes } from "../../types/formation/quotations.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
+
+// A private calculation has no inputs. A structural copy reads a single value of the type it returns.
+export function generatedHeader(headers: mut<Headers>, result: TypeId, copy: boolean): CallableHeader {
+    let types = headers.editTypes();
+    let inputs = new ParameterList();
+    if (copy) inputs.append(result, readPassing);
+    const binding = types.ownedBinding();
+    const signature = types.callable(inputs, result, binding);
+    return new CallableHeader(signature, null, result, null, null);
+}
 
 // Static members have no applied owner. An open scalar requirement has
 // a subject but no receiver. It never constructs its subject.
@@ -33,11 +43,11 @@ export function selectedKey(target: Selected, quotes: NodeId | null): InstanceKe
 export function bind(headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): Specialization | null {
     let inputs = new IdList<TypeRow>();
     for (let i: uint32 = 0; i < key.actuals.count; i += 1) inputs.append(headers.types().argument(key.actuals, i));
-    const bound = new Application(key.declaration, key.owner).bind(headers, inputs, site, reports);
-    if (bound === null || headers.types().calculation(key.declaration, 0) === null) return bound;
+    const bound = new Application(key.declaration(), key.owner).bind(headers, inputs, site, reports);
+    if (bound === null || headers.types().calculation(key.declaration(), 0) === null) return bound;
     inputs.clear();
     for (let i: uint32 = 0; ; i += 1) {
-        const term = headers.types().calculation(key.declaration, i);
+        const term = headers.types().calculation(key.declaration(), i);
         if (term === null) break;
         const value = headers.calculated(term.site, key.owner, key.actuals.domain);
         if (value === null) break;
@@ -46,13 +56,13 @@ export function bind(headers: mut<Headers>, key: InstanceKey, site: Span, report
         inputs.append(fitted);
     }
     if (inputs.count() === 0) return bound;
-    const locals = headers.editTypes().bodyEnvironment(key.declaration, inputs);
+    const locals = headers.editTypes().bodyEnvironment(key.declaration(), inputs);
     return new Specialization(bound.enclosing, bound.callable, locals);
 }
 
 // An interface slot needs the substituted types to complete their layouts before it can finish the result.
 export function appliedHeader(bindings: Bindings, headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): CallableHeader | null {
-    const header = headers.at(key.declaration);
+    const header = headers.at(key.declaration());
     if (!is<CallableHeader>(header)) throw new Error("Missing callable of a selected key");
     if (key.actuals.count === 0 && (key.owner === null || headers.types().argumentCount(key.owner) === 0)) return header;
     const application = bind(headers, key, site, reports);
@@ -94,7 +104,7 @@ export function project(headers: mut<Headers>, context: Specialization, key: Ins
         if (type === null) return null;
         inputs.append(type);
     }
-    const application = new Application(key.declaration, owner).bind(headers, inputs, site, reports);
+    const application = new Application(key.declaration(), owner).bind(headers, inputs, site, reports);
     if (application === null) return null;
     const place = key.quotes;
     const actuals = application.actuals();
@@ -105,7 +115,7 @@ export function project(headers: mut<Headers>, context: Specialization, key: Ins
         let types = headers.editTypes();
         types.quoted.close(owner, actuals, quotes, map);
     }
-    return new InstanceKey(key.declaration, owner, actuals, place);
+    return new InstanceKey(key.declaration(), owner, actuals, place);
 }
 
 export class Methods implements Projection {

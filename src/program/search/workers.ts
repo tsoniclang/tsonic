@@ -299,7 +299,7 @@ export class Workers {
             if (contract === null || (!contract.sends && !contract.shares)) continue;
             const target = value.target;
             if (is<Id<InstanceKey>>(target)) {
-                this.bonds.worker(syntax.span(demand.bindings.nameNode(demand.key(target.position).declaration)), target);
+                this.bonds.worker(syntax.span(demand.bindings.nameNode(demand.key(target.position).declaration())), target);
             } else {
                 const external = rows.externals.at(target);
                 if (!external.rules.effects.independent) return this.refuse(syntax.span(external.origin.node), null);

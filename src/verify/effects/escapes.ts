@@ -1,3 +1,4 @@
+import { cloneOf, MachineTarget } from "../../core/operations/machine.js";
 import { Arena } from "../../base/identity/arena.js";
 import { FailurePaths, FailureStep } from "../../core/bodies/verified.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
@@ -5,7 +6,7 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { beforeOperation, closedRoute, departing, failedEnd, failedRoute, type Points, replacing, resuming, shortening, suspended } from "../state/recording.js";
 import type { Body } from "../../core/bodies/body.js";
-import { bodyOfTarget, Call, EvaluationTarget, RequirementTarget, SlotTarget, type Target, ValueTarget } from "../../core/operations/call.js";
+import { bodyOfTarget, Call, CopyTarget, EvaluationTarget, RequirementTarget, SlotTarget, type Target, ValueTarget } from "../../core/operations/call.js";
 import type { Constant } from "../../core/storage/constant.js";
 import { Id } from "../../base/identity/id.js";
 import { Leave, ThrowExit } from "../../core/operations/control.js";
@@ -16,7 +17,7 @@ import { type Effects, Escaped } from "./effects.js";
 
 // Whether the closed types say which function runs.
 function given(target: Target): boolean {
-    return is<RequirementTarget>(target) || (is<ValueTarget>(target) && is<Id<Constant>>(target.callee));
+    return is<CopyTarget | RequirementTarget>(target) || (is<ValueTarget>(target) && is<Id<Constant>>(target.callee));
 }
 
 // Whether `code` makes the function. Only the instance knows it, and says whether a cleanup method lets its errors out.
@@ -30,6 +31,7 @@ function invocation(body: Body, points: Points, point: uint32): OperationId | nu
     const row = body.rows.operations.at(id).operation;
     if (!is<Call>(row)) return null;
     const target = row.target;
+    if (is<MachineTarget>(target) && cloneOf(target.operation) !== null) return id;
     if (bodyOfTarget(target) !== null || is<SlotTarget>(target)) return id;
     return is<ValueTarget>(target) && target.known === null ? id : null;
 }
@@ -205,7 +207,7 @@ export class Escapes {
         if (!edge.way.same(wayFailed)) return new Escaped(false, false);
         if (!is<Call>(row)) return new Escaped(true, true);
         if (this.always && given(row.target)) return new Escaped(false, false);
-        const body = bodyOfTarget(row.target);
+        const body = is<MachineTarget>(row.target) ? cloneOf(row.target.operation) : bodyOfTarget(row.target);
         if (body === null) return new Escaped(!computed(row.target), true);
         return new Escaped(this.effects.written(body), this.effects.fails(body));
     }

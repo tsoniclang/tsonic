@@ -15,7 +15,6 @@ import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../..
 import { Arrow, Call, Construct, Member, Index } from "../../syntax/nodes/expression.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { CallableHeader, FieldHeader } from "../../signatures/types/publication.js";
-import { slotClone } from "../../syntax/tokens/operators.js";
 import { Scalar } from "../../types/domains/value.js";
 import { Kind, kindNominal, kindInterface, kindNever, kindUInt32, kindVoid } from "../../types/domains/domains.js";
 import type { TypedRows } from "../rows/body.js";
@@ -449,12 +448,6 @@ export class Calls {
         if (kind.same(kindNominal) || kind.same(kindInterface)) {
             const owner = types.nominalOwner(value.type);
             if (context.bindings.instanceMember(owner, task.name) !== null) return false;
-            const hook = context.bindings.operatorFamily(owner, slotClone);
-            if (hook !== null) {
-                const call = task.invocation.chosen(context, hook, supplied, null, reports);
-                this.arguments(context, rows, task.invocation, call, reports);
-                return true;
-            }
         }
         const call = task.invocation;
         const copy = new Explicit(call.node, task.name, value.node, false);

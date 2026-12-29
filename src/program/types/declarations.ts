@@ -1,3 +1,4 @@
+import { kindNominal } from "../../types/domains/domains.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { Call, EvaluationTarget, openTarget } from "../../core/operations/call.js";
@@ -104,6 +105,23 @@ export function publish(bindings: Bindings, headers: Headers, target: Selected, 
     rows.instances.append(new Instance(source, application, form, contract, move(code)));
 }
 
+export function copyDefinition(bindings: Bindings, headers: Headers, key: InstanceKey, origin: Origin): Definition {
+    const owner = key.owner;
+    if (owner === null) throw new Error("Missing copy owner");
+    const types = headers.types();
+    const syntax = bindings.syntax();
+    const node = types.kind(owner).same(kindNominal) ? bindings.definition(types.nominalOwner(owner)) : origin.node;
+    const module = new Id<ModuleKey>(syntax.moduleOf(syntax.fileOf(node).position));
+    return new Definition(origin, module, "");
+}
+
+export function publishCopy(source: Definition, headers: Headers, header: CallableHeader,
+    code: owned<Verified>, rows: mut<ProgramRows>): void {
+    const contract = signature(headers, header.signature, code.body, ordinaryForm, rows);
+    const application = new Application(header.bodyResult, rows.pool.run(new IdList<TypeRow>()));
+    rows.instances.append(new Instance(source, application, ordinaryForm, contract, move(code)));
+}
+
 // The captures are not inputs of the signature. They belong to the value.
 export function publishClosure(headers: Headers, arrows: Arrows, code: owned<Verified>, rows: mut<ProgramRows>): void {
     const id = new Id<ClosureKey>(rows.closures.count());
@@ -145,10 +163,10 @@ export function publishExternal(bindings: Bindings, headers: Headers, target: Se
     if (header.external === null) throw new Error("Missing contract of an external operation");
     const contract = declaredSignature(headers, header.signature, key.owner, header.receiver, rows);
     const original = headers.rules(header.external);
-    const rules = original.linked(externalId(bindings, key.declaration) ?? original.id);
+    const rules = original.linked(externalId(bindings, key.declaration()) ?? original.id);
     const application = applicationOf(headers, key, rows);
-    const declaringClass = bindings.parent(key.declaration);
-    rows.nativeArguments(headers.types(), key.declaration, key.actuals);
-    const overload = new Overload(declaringClass, bindings.overloadPosition(key.declaration), deviceBody);
-    rows.externals.append(new External(definition(bindings, key.declaration), overload, application, contract, move(rules)));
+    const declaringClass = bindings.parent(key.declaration());
+    rows.nativeArguments(headers.types(), key.declaration(), key.actuals);
+    const overload = new Overload(declaringClass, bindings.overloadPosition(key.declaration()), deviceBody);
+    rows.externals.append(new External(definition(bindings, key.declaration()), overload, application, contract, move(rules)));
 }

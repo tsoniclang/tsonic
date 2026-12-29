@@ -33,6 +33,13 @@ export class ValueTarget implements ImplicitlyCopyable {
     }
 }
 
+// Only a template asks for an explicit copy by type. The closed operation is a Copy or an ordinary Call.
+export class CopyTarget implements ImplicitlyCopyable {
+    readonly type: TypeId;
+
+    constructor(type: TypeId) { this.type = type; }
+}
+
 // A member that a constraint promises for an open type.
 export class RequirementTarget implements ImplicitlyCopyable {
     readonly owner: TypeId;
@@ -64,7 +71,7 @@ export class EvaluationTarget implements ImplicitlyCopyable {
 
 // Only templates contain an open target. `instances` replaces it. That of `code` also stands in a body that runs while the
 // compiler runs, because no function is made there.
-export type OpenTarget = RequirementTarget | EvaluationTarget;
+export type OpenTarget = RequirementTarget | EvaluationTarget | CopyTarget;
 export type Target = InstanceId | ExternalId | SlotTarget | ValueTarget | MachineTarget | OpenTarget;
 
 // What an instance or an answer still has to decide about the call: its target, or the function that its value is known to be.

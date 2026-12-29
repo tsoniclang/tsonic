@@ -114,7 +114,7 @@ test("an instance has the closed one for each type of an operation", () => {
     assert.equal(client.closedTypes("Test with a shape"), 52);
     // `instances/activations` asks for the method of a constraint, with these types.
     // The type of an `ast` parameter is always `FunctionAst`, which no type argument changes.
-    const known = { ...types, RequirementTarget: ["owner actuals signature"], Quoted: ["type"] };
+    const known = { ...types, RequirementTarget: ["owner actuals signature"], CopyTarget: ["type"], Quoted: ["type"] };
     const found = portable.filter(path => path.startsWith("core/operations/")).flatMap(name => {
         const file = ts.createSourceFile(name, readFileSync(`src/${name}`, "utf8"), ts.ScriptTarget.Latest, true);
         return file.statements.filter(ts.isClassDeclaration).map(row => [row.name.text, row.members.filter(ts.isPropertyDeclaration)

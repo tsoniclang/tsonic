@@ -222,7 +222,7 @@ export class Walk {
         if (key !== null) {
             if (key.owner !== null) names.add(waiting.place, key.owner);
             this.argumentsOf(names, waiting.place, key.actuals);
-            if (!this.bounded(waiting.place, key.declaration, key.actuals, work, reports)) return false;
+            if (!this.bounded(waiting.place, key.declaration(), key.actuals, work, reports)) return false;
         }
         names.push(work);
         return true;

@@ -6,7 +6,7 @@ import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { Block } from "../../core/storage/block.js";
 import { type Body, Result } from "../../core/bodies/body.js";
 import { Builder } from "../../core/bodies/builder.js";
-import type { EvaluationTarget, Target } from "../../core/operations/call.js";
+import type { CopyTarget, EvaluationTarget, Target } from "../../core/operations/call.js";
 import type { Constant, ConstantId } from "../../core/storage/constant.js";
 import { Scope } from "../../core/operations/control.js";
 import type { ClosureId, ClosureKey, DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../../core/storage/key.js";
@@ -86,6 +86,8 @@ export interface Targets {
     // `made`: the node is `code<F>(…)`.
     required(node: NodeId, made: boolean): Constant | ConstantId | ModuleConstantId | EvaluationTarget;
     // With the first arrow that the call gives to an `ast` parameter.
+    copy(type: TypeId): InstanceId | CopyTarget | null;
+    resize(list: TypeId): InstanceId | null;
     call(target: Selected, quotes: NodeId | null): Target;
     target(target: Selected): InstanceId | ExternalId;
     resultAccess(target: Selected): PassingMode;

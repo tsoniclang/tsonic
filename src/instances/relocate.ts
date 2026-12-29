@@ -1,5 +1,5 @@
 import { MemoryOrder, type OrderArgument } from "../types/builtins/orders.js";
-import { Atomic, ListAction, MachineTarget } from "../core/operations/machine.js";
+import { Atomic, ListAction, MachineTarget, Resize } from "../core/operations/machine.js";
 import { Id } from "../base/identity/id.js";
 import { PairIndex } from "../base/identity/pair-index.js";
 import { EvaluationTarget, RequirementTarget, type Target, ValueTarget } from "../core/operations/call.js";
@@ -24,6 +24,7 @@ const ofModule: uint32 = 1;
 // The keys of all other fields are ids of the whole template or of the program, and `begin` leaves them.
 export class Relocation {
     types: PairIndex;
+    copies: PairIndex;
     targets: PairIndex;
     witnesses: Witnesses;
     externals: PairIndex;
@@ -47,6 +48,7 @@ export class Relocation {
         this.constants = new PairIndex();
         this.closures = new PairIndex();
         this.types = new PairIndex();
+        this.copies = new PairIndex();
         this.targets = new PairIndex();
         this.witnesses = new Witnesses();
         this.externals = new PairIndex();
@@ -189,6 +191,12 @@ export class Relocation {
         return new MemoryOrder(types.staticValue(this.type(value)).bits.word3);
     }
 
+    copy(type: TypeId): InstanceId | null {
+        const entry = this.copies.lookup(type.position, 0);
+        if (entry === null) throw new Error("Unresolved explicit copy");
+        return entry === 0 ? null : new Id<InstanceKey>(entry - 1);
+    }
+
     target(types: Types, target: Target): Target {
         if (is<Id<InstanceKey> | Id<ExternalKey>>(target)) return this.declared(target);
         if (is<MachineTarget>(target)) {
@@ -200,8 +208,12 @@ export class Relocation {
                 const failure = op.failure === null ? null : this.projectOrder(types, op.failure);
                 return new MachineTarget(new Atomic(op.action, order, failure), this.type(target.type), closed);
             }
-            const action = is<ListAction>(op) && op.clone !== null ? new ListAction(op.action, this.instance(op.clone)) : op;
-            return new MachineTarget(action, this.type(target.type), closed);
+            const type = this.type(target.type);
+            if (is<ListAction>(op) && is<Resize>(op.action)) {
+                const clone = op.clone === null ? this.copy(types.argument(type, 0)) : this.instance(op.clone);
+                return new MachineTarget(new ListAction(op.action, clone), type, closed);
+            }
+            return new MachineTarget(op, type, closed);
         }
         if (is<RequirementTarget>(target)) return this.witnesses.at(target);
         if (is<EvaluationTarget>(target)) throw new Error("Unresolved open call");
