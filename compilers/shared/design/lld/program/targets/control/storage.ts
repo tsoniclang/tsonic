@@ -115,9 +115,19 @@ export function directSubjects(code: Verified, points: PointUses, counts: Uint32
 }
 
 /** [lld]
- * Decide once whether a value must be saved between its maker and its actual use.
- * Suspension or different blocks require storage. Only reached, infallible copies
- * and borrows can intervene. Apply this to early reads, handoffs and updates.
+ * Decide once whether a value needs a snapshot from its maker to its
+ * actual use. Apply the same test to early reads, handoffs and updates.
+ * Keep a snapshot across a block boundary or suspension. Ignore unreachable
+ * work. Infallible copies and borrows that preserve the observation may
+ * intervene. Never delay an observation across an effect, failure or end.
+ *
+ * Distinguish delaying a read from evaluating a child in its original
+ * position. A strict later sibling in the same evaluation does not delay
+ * the earlier child when the parent takes its value directly, once and
+ * in order. Prove that relation from the checked operands and their
+ * actual consumers. Do not apply it to work outside those siblings,
+ * a repeated or conditional use, or a value needed on a sibling's exit.
+ * Keep a snapshot when the order or the consumer is uncertain.
  */
 export function requiresSave(
     code: Verified,
