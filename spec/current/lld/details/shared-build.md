@@ -333,7 +333,9 @@ S8 begins when S6 has taken out the library types. It adds nothing.
   ([part 14](../14-descriptions.md)). Delete `command/project/rules`, its
   calls in `project/collect` and `output/report`, its settings, the lines
   in `command/contract` and `scripts/handbook-native`, and the public calls
-  of the frontend that only this reader uses. Change the test packages and
+  `nameItems` and `nameItem`, with which a reader gave ids to declarations
+  of a file. Tests write the description into the source, with the helper
+  that the build of the compiler uses for it. Change the test packages and
   the handbook pages that still show such a file. A `.rules.json` file has
   no meaning: nothing looks for it.
 * `lang:` declares exactly the 80 names of the
