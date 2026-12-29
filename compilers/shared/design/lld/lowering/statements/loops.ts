@@ -4,6 +4,7 @@
  */
 
 import { design } from "../../design.js";
+import type { Point } from "../../core/bodies/structure.js";
 import type { LoopId } from "../../core/storage/marks.js";
 import type { mut, uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
@@ -14,9 +15,10 @@ import type { Frame } from "../frame/frame.js";
 /** [lld]
  * Evaluate the loop test at its declared position. Link the exit choice
  * to the test child even when the continuing proof block is empty.
+ * Return the point of the implicit break emitted in the false arm.
+ * Return null if evaluation cannot complete and replaces the decision.
  */
-/** [lld] Return false if the test cannot complete. In this case its evaluation replaces the decision. */
-export function guard(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, loop: LoopId): boolean {
+export function guard(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, loop: LoopId): Point | null {
     design();
 }
 

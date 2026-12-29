@@ -15,6 +15,7 @@ import {
 import { type Child, type Pause } from "../../core/bodies/links.js";
 import {
     LoopControl,
+    LoopTest,
     Arm,
     Branch as If,
     BreakLoop,
@@ -396,7 +397,8 @@ function iteration(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Loo
     }
     const loop = frame.newLoop();
     frame.begin(scope, loop);
-    const entered = action.test === null || action.late || guard(frame, rows, action.test, loop);
+    let exhausted = action.test === null || action.late ? null : guard(frame, rows, action.test, loop);
+    const entered = action.test === null || action.late || exhausted !== null;
     if (frame.stopped()) {
         return;
     }
@@ -412,7 +414,10 @@ function iteration(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Loo
     if (entered && action.step !== null) {
         statement(frame, rows, action.step);
     }
-    const repeats = action.test === null || !action.late || guard(frame, rows, action.test, loop);
+    if (action.test !== null && action.late) {
+        exhausted = guard(frame, rows, action.test, loop);
+    }
+    const repeats = action.test === null || !action.late || exhausted !== null;
     if (frame.stopped()) {
         return;
     }
@@ -423,10 +428,16 @@ function iteration(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Loo
     const initial = action.initializer === null ? null : frame.occurrences.branch();
     const inner = frame.occurrences.branch();
     const change = entered && (action.step !== null || !repeats) ? frame.occurrences.branch() : null;
-    const decision = action.test === null || !entered || !repeats ? null : frame.occurrences.decision();
+    const decision = exhausted === null ? null : frame.occurrences.decision();
     const test = decision === null ? null : frame.occurrences.child(decision);
     const onBreak = frame.builder.point(new LeavePhase());
-    const cycle = new Cycle<Child>(initial, test, action.late, new LoopControl(inner, onContinue, onBreak), change);
+    const cycle = new Cycle<Child>(
+        initial,
+        test,
+        new LoopTest(action.late, exhausted),
+        new LoopControl(inner, onContinue, onBreak),
+        change,
+    );
     frame.occurrences.endStatement(frame.builder, move(cycle));
 }
 

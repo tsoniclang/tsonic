@@ -298,9 +298,20 @@ export class LoopControl implements ImplicitlyCopyable {
     }
 }
 
+export class LoopTest implements ImplicitlyCopyable {
+    readonly testAfterBody: boolean;
+    readonly exhausted: Point | null;
+
+    constructor(testAfterBody: boolean, exhausted: Point | null) {
+        this.testAfterBody = testAfterBody;
+        this.exhausted = exhausted;
+    }
+}
+
 export class Loop<U> {
     readonly initial: StatementRef | null;
     readonly test: origins<U | null, test>;
+    readonly exhausted: Point | null;
     readonly testAfterBody: boolean;
     readonly body: StatementRef;
     readonly step: StatementRef | null;
@@ -310,13 +321,14 @@ export class Loop<U> {
     constructor(
         initial: StatementRef | null,
         test: owned<U | null>,
-        testAfterBody: boolean,
+        controlTest: LoopTest,
         control: LoopControl,
         step: StatementRef | null,
     ) {
         this.initial = initial;
         this.test = move(test);
-        this.testAfterBody = testAfterBody;
+        this.exhausted = controlTest.exhausted;
+        this.testAfterBody = controlTest.testAfterBody;
         this.body = control.body;
         this.step = step;
         this.onContinue = control.onContinue;
