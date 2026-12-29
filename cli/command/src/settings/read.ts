@@ -1,5 +1,4 @@
 // Reads the text of a file of settings. Its form is that of JSON without `null`.
-import { replace } from "lang:storage";
 import { width16 } from "@platform/text";
 import { ListValue, NumberValue, ObjectValue, Span, TextValue, TruthValue, Value, Wrong } from "./value";
 
@@ -393,9 +392,9 @@ export function read(text: string): ObjectValue | Wrong {
     if (value !== null) {
         return move(value);
     }
-    const wrong = replace(reader.wrong, null);
+    const wrong = reader.wrong;
     if (wrong === null) {
         throw new Error("A failed read has no finding");
     }
-    return move(wrong);
+    return wrong;
 }
