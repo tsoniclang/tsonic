@@ -485,11 +485,12 @@ function storedCall(out: mut<Writer>, tree: Tree, row: Arrow, stored: boolean): 
 }
 
 export function arrowType(out: mut<Writer>, tree: Tree, row: Arrow): void {
+    const path = concat("crate::tsonic_types::", row.name);
+    if (!tree.usage.names(path) && !tree.usage.constructs(path) && !tree.usage.invokes(path)) {
+        return;
+    }
     if (!row.form.pointer) {
         return storedArrow(out, tree, row);
-    }
-    if (tree.usage.privateTypes && !tree.usage.names(concat("crate::tsonic_types::", row.name))) {
-        return;
     }
     typeSpelling(out, row.name);
     out.text("pub type ");

@@ -8,7 +8,9 @@ import { PairIndex } from "@base/identity/pair-index";
 import { StatementRef } from "@core/bodies/structure";
 
 import { Binding } from "../../tree/binding.js";
-import type { Type } from "../../tree/type.js";
+import { Type } from "../../tree/type.js";
+import { Forms, contentType } from "../types/typing.js";
+import type { Source } from "./source.js";
 import type { Guard } from "@program/targets/control/events";
 import type { ClosureId, ClosureKey } from "@core/storage/key";
 import type { BindingRef, ExpressionRef, Point } from "@core/bodies/structure";
@@ -88,12 +90,18 @@ export class Frame {
         this.flags.insert(scope, guard.position, id.position);
         return id;
     }
-    type(id: BindingRef): Type {
-        const type = rowAt(this.storage, id.position).type;
+    type(this: mut<Frame>, page: Source, id: BindingRef): Type {
+        const binding = page.body.binding(id);
+        const forms = new Forms(page.program, page.layout);
+        const type = contentType(this.tree, forms, binding.type, binding.mode, false);
         if (type === null) {
             throw new Error("Missing Rust storage type");
         }
-        return this.tree.types.at(type);
+        if (rowAt(this.storage, id.position).vacant && type.inner !== null) {
+            const slot = this.tree.types.add(new Type("Option", type.inner, null, null));
+            return new Type("&mut", slot, null, null);
+        }
+        return type;
     }
 
     constructor(tree: mut<Tree>, body: SelectedBody, storage: owned<List<Home>>) {

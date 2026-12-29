@@ -685,7 +685,7 @@ function delivery(out: mut<Writer>, tree: Tree, row: Delivery): void {
     }
     out.text("tsonic_runtime::receive!(");
     expression(out, tree, row.task);
-    if (!row.immediate) {
+    if (!row.direct) {
         out.text(".wait()");
     }
     out.text(row.failed === null ? ", _error => " : ", ts0_error => ");

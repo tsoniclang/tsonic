@@ -68,6 +68,7 @@ function valueOf(tree: mut<Tree>, forms: Forms, id: ConstantId, init: mut<Initia
     if (is<CallableConstant>(row)) {
         const item = plain(forms, row);
         if (!item.form.pointer) {
+            tree.usage.name(item.alias);
             init.lazy = true;
         }
         return tree.expressions.add(item);

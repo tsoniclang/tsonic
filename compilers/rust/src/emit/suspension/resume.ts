@@ -25,7 +25,13 @@ import { closePaused } from "./close.js";
 
 import type { mut } from "@platform/core";
 import type { ExpressionId } from "../frame/frame.js";
-export function awaitValue(frame: mut<Frame>, page: Source, wait: Suspension, task: ExpressionId): ExpressionId {
+export function awaitValue(
+    frame: mut<Frame>,
+    page: Source,
+    wait: Suspension,
+    task: ExpressionId,
+    direct: boolean,
+): ExpressionId {
     for (let i: uint32 = 0; i < rowCount(wait.cases); i += 1) {
         const active = rowAt(wait.cases, i);
         if (active.context !== frame.context) {
@@ -40,7 +46,7 @@ export function awaitValue(frame: mut<Frame>, page: Source, wait: Suspension, ta
             depart(frame, page, failure.transfer, null, null);
         }
         const failed = frame.end();
-        frame.statement(new Receive(task, target, is<Path>(failure) ? failed : null, closed, wait.immediate !== null));
+        frame.statement(new Receive(task, target, is<Path>(failure) ? failed : null, closed, direct));
         for (let j: uint32 = 0; j < rowCount(active.deliveries); j += 1) {
             const delivery = rowAt(active.deliveries, j);
             if (is<ValueDelivery>(delivery)) {

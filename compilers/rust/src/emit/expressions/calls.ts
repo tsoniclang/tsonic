@@ -164,7 +164,7 @@ export function invoke(
                 for (let i: uint32 = 0; i < values.count(); i += 1) {
                     inputs.append(values.at(i));
                 }
-                const path = concat("crate::", page.layout.routines.closure(closure));
+                const path = page.layout.routines.closure(closure);
                 const direct = new Builtin(path, frame.tree.expressions.run(inputs), invocation.fails);
                 const id = frame.expression(direct);
                 return invocation.retainsTask ? frame.expression(new Launch(id, 0, "retain", null)) : id;
@@ -191,8 +191,8 @@ export function invoke(
     } else {
         const path = is<Id<ClosureKey>>(destination)
             ? page.layout.routines.closure(destination)
-            : externalName(destination);
-        result = frame.expression(new Builtin(concat("crate::", path), args, fails));
+            : concat("crate::", externalName(destination));
+        result = frame.expression(new Builtin(path, args, fails));
     }
     if (invocation.retainsTask) {
         return frame.expression(new Launch(result, 0, "retain", null));

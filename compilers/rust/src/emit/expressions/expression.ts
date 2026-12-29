@@ -1,3 +1,5 @@
+import { opShiftRightUnsigned } from "@syntax/tokens/operators";
+import { logicalRight } from "../values/number.js";
 import { proceed } from "../statements/exits.js";
 import { Excluded, Method } from "../../tree/expression.js";
 import { Host } from "@program/targets/control/bodies";
@@ -13,7 +15,7 @@ import type { Event as SharedEvent } from "@program/targets/control/events";
 import type { Outcome } from "@program/targets/control/events";
 import { ReserveList, PushItem } from "../../tree/statement.js";
 import { Variable } from "../../tree/expression.js";
-import { storedView, test, widen } from "../values/union.js";
+import { deliverUnion, storedView, test, widen } from "../values/union.js";
 import { view } from "../values/view.js";
 import { zeroArray } from "../values/array.js";
 import { Id } from "@base/identity/id";
@@ -76,7 +78,7 @@ import { convert, relation, single, checked, arithmetic } from "../values/number
 import { bound } from "../values/text.js";
 import { bound as checkBound } from "../operations/list.js";
 import { awaitValue } from "../suspension/resume.js";
-import { rawCall } from "./calls.js";
+import { rawCall, taskBody } from "./calls.js";
 import { installField, installGroup, appendRange, completeReceiver } from "./construction.js";
 import { save, observe } from "./places.js";
 
@@ -298,6 +300,9 @@ function writeScalar(frame: mut<Frame>, page: Source, id: ExpressionRef, node: S
             return checkedValue(frame, page, id, result);
         }
     }
+    if (node.operation.operator.same(opShiftRightUnsigned)) {
+        return logicalRight(frame.tree, node.operation, left, right);
+    }
     const op = arithmetic(node.operation);
     return op === null ? null : frame.expression(new Binary(left, op, right));
 }
@@ -429,7 +434,11 @@ function writeFunctionValue(
     const type = page.body.expression(id).type;
     const forms = new Forms(page.program, page.layout);
     if (!is<Id<ClosureKey>>(target)) {
-        return frame.expression(plain(forms, new CallableConstant(type, target)));
+        const item = plain(forms, new CallableConstant(type, target));
+        if (!item.form.pointer) {
+            frame.tree.usage.name(item.alias);
+        }
+        return frame.expression(item);
     }
     const facts: borrow<Facts> = page.layout.selection.facts;
     const index = facts.bodies.closure(target);
@@ -442,6 +451,9 @@ function writeFunctionValue(
     const form = page.layout.arrow(page.program, type);
     const entry = new Arrow(arrowPath(type), closureName(target), arity, effect, form);
     if (rowCount(node.captures) === 0) {
+        if (!form.pointer) {
+            frame.tree.usage.name(entry.alias);
+        }
         return frame.expression(entry);
     }
     let fields = new IdList<Initializer>();
@@ -455,6 +467,7 @@ function writeFunctionValue(
     if (frame.directRecord(id)) {
         return object;
     }
+    frame.tree.usage.name(entry.alias);
     frame.tree.usage.store(name);
     return frame.expression(new Captured(entry, name, object, form.group === null));
 }
@@ -483,7 +496,9 @@ function writeWait(
     node: Wait<Use, Suspension>,
 ): ExpressionId | null {
     const task = operand(frame, page, node.task);
-    return awaitValue(frame, page, node.waiting, task);
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(node.task.expression).kind;
+    const direct = is<Call<Use, Invocation>>(kind) && !kind.target.retainsTask && taskBody(page, kind.target);
+    return awaitValue(frame, page, node.waiting, task, direct);
 }
 
 function arm(frame: mut<Frame>, page: Source, use: Use): ExpressionId {
@@ -545,7 +560,9 @@ function listLiteral(frame: mut<Frame>, page: Source, node: Construct<Use>): Exp
                 installField(frame, page, node.receiver, part, value);
             } else {
                 const saved = frame.fresh();
-                frame.statement(new Hold(saved, value));
+                const type = page.body.binding(node.receiver).type;
+                const delivered = deliverUnion(frame, page, part.value, value, page.program.types.argument(type, 0));
+                frame.statement(new Hold(saved, delivered));
                 prefix.append(frame.tree.read(saved));
                 proceed(frame, page, part.install);
             }

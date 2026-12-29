@@ -10,7 +10,7 @@ import type { Writer } from "./writer.js";
 
 export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | LoanEnum): void {
     const name = is<LoanEnum>(row) ? row.name : row.name;
-    if (tree.usage.privateTypes && !tree.usage.names(concat("crate::tsonic_types::", name))) {
+    if (!tree.usage.names(concat("crate::tsonic_types::", name))) {
         return;
     }
     if (is<LoanEnum>(row)) {

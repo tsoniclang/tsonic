@@ -234,8 +234,28 @@ function binary(out: mut<Writer>, tree: Tree, row: Binary): void {
     out.text(" ");
     operand(out, tree, row.right);
 }
+function postfix(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
+    const row = tree.expressions.at(id);
+    const grouped =
+        is<Payload | Extract | Common | Address | IfValue | Cast | Minus | Remap>(row) ||
+        (is<Binary>(row) && !row.operator.method);
+    if (grouped) {
+        out.text("(");
+    }
+    plain(out, tree, id, true);
+    if (grouped) {
+        out.text(")");
+    }
+}
 function place(out: mut<Writer>, tree: Tree, row: Address | Element | Load | Vector): void {
     if (is<Address>(row)) {
+        const referent = tree.expressions.at(row.place);
+        if (is<Payload>(referent) && referent.write === row.mutable) {
+            return projected(out, tree, referent, true);
+        }
+        if (is<Extract>(referent) && !referent.consume && referent.write === row.mutable) {
+            return projected(out, tree, referent, true);
+        }
         out.text(row.mutable ? "&mut " : "&");
         plain(out, tree, row.place, true);
     } else if (is<Load>(row)) {
@@ -247,7 +267,7 @@ function place(out: mut<Writer>, tree: Tree, row: Address | Element | Load | Vec
         if (premise !== null) {
             out.text(row.mutable ? "(*{ let xs = &mut " : "(*{ let xs = &");
         }
-        plain(out, tree, row.list, true);
+        postfix(out, tree, row.list);
         out.text(premise !== null ? "; let at = " : "[");
         expression(out, tree, row.index);
         if (premise === null) {
@@ -294,7 +314,7 @@ function numeric(out: mut<Writer>, tree: Tree, row: Cast | Minus | Method): void
 }
 function object(out: mut<Writer>, tree: Tree, row: Field | ObjectValue): void {
     if (is<Field>(row)) {
-        plain(out, tree, row.object, true);
+        postfix(out, tree, row.object);
         out.text(".");
         out.text(row.name);
         return;
@@ -470,7 +490,7 @@ function selection(out: mut<Writer>, tree: Tree, row: Matches | Extract): void {
         return;
     }
     if (!row.consume) {
-        return projected(out, tree, row, true);
+        return projected(out, tree, row, false);
     }
     out.text(row.boxed ? "(match " : "match ");
     plain(out, tree, row.value, true);
@@ -482,13 +502,13 @@ function selection(out: mut<Writer>, tree: Tree, row: Matches | Extract): void {
     }
 }
 function openProjection(out: mut<Writer>, tree: Tree, owner: Id<Expression>, write: boolean): void {
-    out.text(write ? "*(match &mut " : "*(match &");
+    out.text(write ? "match &mut " : "match &");
     plain(out, tree, owner, true);
     out.text(" { ");
 }
-function projected(out: mut<Writer>, tree: Tree, row: Extract | Payload, group: boolean): void {
-    if (group) {
-        out.text("(");
+function projected(out: mut<Writer>, tree: Tree, row: Extract | Payload, reference: boolean): void {
+    if (!reference) {
+        out.text("*(");
     }
     if (is<Extract>(row)) {
         openProjection(out, tree, row.value, row.write);
@@ -499,7 +519,7 @@ function projected(out: mut<Writer>, tree: Tree, row: Extract | Payload, group: 
         out.text("Some(payload)");
         finishProjection(out, row.boxed, row.write);
     }
-    if (group) {
+    if (!reference) {
         out.text(")");
     }
 }
@@ -509,7 +529,7 @@ function finishProjection(out: mut<Writer>, boxed: boolean, write: boolean): voi
     } else {
         out.text(" => payload");
     }
-    out.text(", _ => unreachable!() })");
+    out.text(", _ => unreachable!() }");
 }
 function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
     out.text(row.reference ? "match &" : "match ");
@@ -668,11 +688,11 @@ function common(out: mut<Writer>, tree: Tree, row: Common): void {
     // A loan variant already contains a reference to the original payload.
     const lent = is<Lent>(tree.expressions.at(row.owner));
     if (lent) {
-        out.text("(*(match ");
+        out.text("*(match ");
         plain(out, tree, row.owner, true);
         out.text(" { ");
     } else {
-        out.text("(");
+        out.text("*(");
         openProjection(out, tree, row.owner, row.write);
     }
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
@@ -685,7 +705,7 @@ function common(out: mut<Writer>, tree: Tree, row: Common): void {
     if (!row.exhaustive) {
         out.text("_ => unreachable!()");
     }
-    out.text(" }))");
+    out.text(" })");
 }
 function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
     const name = row.form;
@@ -811,7 +831,7 @@ function shape(out: mut<Writer>, tree: Tree, row: Optional | Payload): void {
             out.text(")");
         }
     } else if (is<Payload>(row)) {
-        projected(out, tree, row, true);
+        projected(out, tree, row, false);
     }
 }
 function template(out: mut<Writer>, tree: Tree, row: Template): void {

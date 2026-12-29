@@ -209,6 +209,9 @@ export function exposeTypes(
         const row = rowAt(rows, i);
         const name = spellings.get(row.source, row.home);
         const representation = row.target === "" ? valueType(root, new Forms(program, layout), row.type) : null;
+        if (row.target !== "") {
+            root.usage.name(concat("crate::tsonic_types::", row.target));
+        }
         root.publicNames.add(new PublicName(row.target, name, representation));
         const home = row.home;
         let item = new RustPublicType(name, row.category, home === null ? "" : home.name);

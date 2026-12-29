@@ -10,7 +10,7 @@ import type { Tree } from "../tree/tree.js";
 import { Storage, Destroy, Initialize, type Installed, type Hold } from "../tree/statement.js";
 import { printType } from "./types.js";
 import { expression, plain } from "./code.js";
-import { binding, pattern as variantPattern } from "./names.js";
+import { binding, bindingAttributes, pattern as variantPattern } from "./names.js";
 import type { Writer } from "./writer.js";
 
 function assign(out: mut<Writer>, tree: Tree, target: Id<Binding>, rhs: string | Id<Expression>): void {
@@ -174,6 +174,7 @@ export function setFlag(out: mut<Writer>, tree: Tree, row: Assign): void {
 }
 
 export function hold(out: mut<Writer>, tree: Tree, row: Hold): void {
+    bindingAttributes(out, tree, row.target);
     out.text(tree.mutable(row.target) ? "let mut " : "let ");
     out.text(binding(tree, row.target));
     out.text(" = ");

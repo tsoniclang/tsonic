@@ -1,3 +1,4 @@
+import { deliverUnion } from "../values/union.js";
 import { proceed } from "../statements/exits.js";
 import type { Source } from "../frame/source.js";
 import { Error } from "@platform/core";
@@ -59,12 +60,22 @@ export function installField(
     value: ExpressionId,
 ): void {
     const type = page.body.binding(receiver).type;
-    if (page.program.types.kind(type).same(kindList)) {
+    const kind = page.program.types.kind(type);
+    const fields = page.program.fieldsOf(type);
+    let delivered = value;
+    if (kind.same(kindList) || kind.same(kindArray)) {
+        const element = page.program.types.argument(type, 0);
+        delivered = deliverUnion(frame, page, field.value, value, element);
+    } else if (fields !== null) {
+        const member = page.program.field(page.program.at(fields, field.position));
+        delivered = deliverUnion(frame, page, field.value, value, member.type);
+    }
+    if (kind.same(kindList)) {
         const target = frame.local(receiver);
-        frame.statement(new PushItem(target, value));
+        frame.statement(new PushItem(target, delivered));
     } else {
         const fieldName = frame.part(receiver, field.position);
-        frame.statement(new Hold(fieldName, value));
+        frame.statement(new Hold(fieldName, delivered));
     }
     proceed(frame, page, field.install);
 }

@@ -1,3 +1,5 @@
+import { opShiftRightUnsigned } from "@syntax/tokens/operators";
+import { logicalRight } from "../values/number.js";
 import { proceed, continues } from "../statements/exits.js";
 import type { ExpressionKind } from "@core/bodies/expressions";
 import type { Invocation } from "@program/targets/control/bodies";
@@ -215,8 +217,8 @@ function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: D
     }
     const value = initial === null ? null : writeUse(frame, page, initial);
     const name = frame.name(node.binding);
-    const parameter = new Parameter(name, frame.type(node.binding));
     if (frame.tree.bindings.at(name).manual) {
+        const parameter = new Parameter(name, frame.type(page, node.binding));
         frame.statement(new Storage(parameter, false));
         if (value !== null) {
             frame.statement(new Assign(name, value));
@@ -224,6 +226,7 @@ function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: D
     } else if (value !== null) {
         frame.statement(new Hold(name, value));
     } else {
+        const parameter = new Parameter(name, frame.type(page, node.binding));
         frame.statement(new Local(parameter));
     }
     point(frame, page, node.complete);
@@ -239,11 +242,11 @@ function writeDestructure(frame: mut<Frame>, page: Source, id: StatementRef, nod
     const length = count === null ? null : frame.name(count);
     const omitted = skipped === null ? null : frame.name(skipped);
     if (dynamic && count !== null) {
-        const param = new Parameter(frame.name(count), frame.type(count));
+        const param = new Parameter(frame.name(count), frame.type(page, count));
         frame.statement(new Local(param));
     }
     if (skipped !== null) {
-        const param = new Parameter(frame.name(skipped), frame.type(skipped));
+        const param = new Parameter(frame.name(skipped), frame.type(page, skipped));
         frame.statement(new Local(param));
     }
     let named = new IdList<Destination>();
@@ -254,7 +257,7 @@ function writeDestructure(frame: mut<Frame>, page: Source, id: StatementRef, nod
         const part = rowAt(node.parts, i);
         const binding = part.binding;
         if (dynamic && binding !== null) {
-            const param = new Parameter(frame.name(binding), frame.type(binding));
+            const param = new Parameter(frame.name(binding), frame.type(page, binding));
             frame.statement(new Local(param));
         }
         const key: borrow<Use | null> = part.selector;
@@ -339,9 +342,11 @@ function writeUpdate(frame: mut<Frame>, page: Source, id: StatementRef, node: Up
     const value =
         event.check !== null
             ? checked(frame.tree, node.operation, old, right, placeText(page.program, event.site))
-            : op === null
-              ? null
-              : frame.expression(new Binary(old, op, right));
+            : node.operation.operator.same(opShiftRightUnsigned)
+              ? logicalRight(frame.tree, node.operation, old, right)
+              : op === null
+                ? null
+                : frame.expression(new Binary(old, op, right));
     if (value === null) {
         throw new Error("Missing Rust arithmetic operation");
     }
@@ -869,7 +874,7 @@ function protectedBody(frame: mut<Frame>, page: Source, node: Protected): void {
     }
     const error = handler.error;
     const name = error === null ? frame.handler(handler.body.position) : frame.name(error);
-    const type = error === null ? new Type("tsonic_runtime::Failure", null, null, null) : frame.type(error);
+    const type = error === null ? new Type("tsonic_runtime::Failure", null, null, null) : frame.type(page, error);
     frame.statement(new Local(new Parameter(name, type)));
     const body = block(frame, page, node.body);
     const caught = block(frame, page, handler.body);
