@@ -198,7 +198,14 @@ export class Homes {
                 if (kind === "proc_derive") {
                     this.derives.insert(module + "::" + name);
                 }
-                if (item === 0 && (kind === "module" || kind === "struct" || kind === "enum" || kind === "trait")) {
+                if (
+                    item === 0 &&
+                    (kind === "function" ||
+                        kind === "module" ||
+                        kind === "struct" ||
+                        kind === "enum" ||
+                        kind === "trait")
+                ) {
                     const path = doc.canonical(id);
                     if (path.startsWith("core::") || path.startsWith("alloc::")) {
                         const key = module + "::" + name;

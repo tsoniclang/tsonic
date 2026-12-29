@@ -110,7 +110,8 @@ function environmentPair(entry: string): { name: string; value: string } {
 export function startFiles(plan: Request): { handle: Handle; files: Files } {
     const { pid, input, output, error } = launch(plan, environmentPair);
     let child = new Child(pid);
-    const exit = monitor(pid, () => child.finished());
+    let finished = (): boolean => child.finished();
+    const exit = monitor(pid, finished);
     const files: Files = { pid, exit: move(exit), input: move(input), output: move(output), error: move(error) };
     return { handle: new Handle(move(child)), files: move(files) };
 }

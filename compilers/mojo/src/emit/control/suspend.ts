@@ -7,7 +7,7 @@ import type { Projection } from "@program/targets/control/releases";
 import { filled } from "@core/bodies/fillers";
 import { Write } from "@core/operations/transfer";
 import { following } from "../slots/access.js";
-import { Specialize } from "../../tree/expression.js";
+import { type Expression, Specialize } from "../../tree/expression.js";
 import type { Type } from "../../tree/type.js";
 import { Id } from "@base/identity/id";
 import type { Constant } from "@core/storage/constant";
@@ -37,13 +37,13 @@ import { operatorAdd, operatorEqual, operatorIs } from "../../tree/operator.js";
 import { Assign, Evaluate, For, If, Return, type Statement, Variable } from "../../tree/statement.js";
 import { plainInvoke } from "../adapters/view.js";
 import { slotValue } from "../values/place.js";
-import { applied, runtimeCall, runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
+import { applied, runtimeCall, runtimeCall2, runtimeCall3, runtimeCalls } from "../adapters/apply.js";
 import {
     binary,
     type ExpressionId,
     integer,
     invoke1,
-    invoke2,
+    invoke3,
     member,
     method0,
     method1,
@@ -55,6 +55,7 @@ import { behind, type Frame, heldAs, Result } from "../frame/frame.js";
 import { give, taken, whole } from "../slots/operand.js";
 import { infallible } from "../releases/handler.js";
 import type { Source } from "../frame/source.js";
+import { closeFrames, stepFrames } from "../types/frames.js";
 import { contentType, frameType, valueType } from "../types/typing.js";
 import type { Variables } from "../slots/variable.js";
 
@@ -134,7 +135,13 @@ export function ask(
         const address = method0(frame.link.tree, sequence, "leave");
         const head = basePart(frame, "head");
         const loop = loopOf(frame);
-        const call = runtimeCall3(frame.link, runtimeAsks, head, address, loop);
+        const step = frame.link.common(stepFrames);
+        let inputs = new IdList<Expression>();
+        inputs.append(head);
+        inputs.append(address);
+        inputs.append(loop);
+        inputs.append(reference(frame.link.tree, step));
+        const call = runtimeCalls(frame.link, runtimeAsks, inputs);
         frame.statement(new Evaluate(call, true));
         return true;
     }
@@ -198,10 +205,12 @@ function received(frame: mut<Frame>, source: Source, task: SlotId, type: Id<Type
     const callee = frame.link.tree.expressions.add(new Specialize(binding, run));
     const head = basePart(frame, "head");
     const loop = loopOf(frame);
-    return invoke2(frame.link.tree, callee, head, loop);
+    const close = frame.link.common(closeFrames);
+    const dispatch = reference(frame.link.tree, close);
+    return invoke3(frame.link.tree, callee, head, loop, dispatch);
 }
 
-// received[String](frame.base.head, loop)
+// received[String](frame.base.head, loop, closeframes)
 export function receive(frame: mut<Frame>, source: Source, variables: Variables, operation: Await): void {
     const task = operation.task;
     if (is<Id<Constant>>(task)) {
@@ -380,7 +389,7 @@ export function answer(frame: mut<Frame>, source: Source, operation: Advance, cu
     return new Answer(done, found);
 }
 
-// The answer of a sequence: `rows^.next(loop)`, or `arrived(frame.base.head, loop)` behind a point.
+// The answer of a sequence: `rows^.next(loop)`, or `arrived(frame.base.head, loop, closeframes)` behind a point.
 function produced(frame: mut<Frame>, source: Source, operation: Advance): ExpressionId {
     const request = operation.item;
     if (!is<Produce>(request)) {
@@ -389,7 +398,9 @@ function produced(frame: mut<Frame>, source: Source, operation: Advance): Expres
     if (request.waits) {
         const head = basePart(frame, "head");
         const loop = loopOf(frame);
-        const found = runtimeCall2(frame.link, runtimeArrived, head, loop);
+        const close = frame.link.common(closeFrames);
+        const dispatch = reference(frame.link.tree, close);
+        const found = runtimeCall3(frame.link, runtimeArrived, head, loop, dispatch);
         return keepAnswer(frame, source, found);
     }
     const sequence = whole(frame, source, operation.source);

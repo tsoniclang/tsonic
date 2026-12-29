@@ -230,7 +230,9 @@ No package path chooses a launch, an intrinsic or a layout.
   issued pin before a store. Validate a staging read before submission.
 * completion.ts takes a checkpoint after a read or preceding work.
   Claim its snapshots once at submission. Move only the owned claim to
-  blocking. The wait synchronizes this one event, even if delivery is
+  the common worker pool. Its subscription owns delivery. No package
+  operation creates a task or a second queue for the event. The worker
+  synchronizes this one event, even if delivery is
   abandoned. Map the first nonzero code and the corresponding source
   place in common. Deliver the list, existing destination or pin after
   success. A submitted copy owns its pin until safe even if recording
@@ -283,9 +285,16 @@ release.
 | `algorithms/linear.ts` | Mapping, zipping, reduction and scan | core, math |
 | `algorithms/matrix.ts` | Dense and tiled matrix operations | core, algorithms/linear |
 | `algorithms/order.ts` | Filtering and sorting | core, algorithms/linear |
-| `memory.mojo` | MAX context, allocation and device layout | none |
-| `transfer.mojo` | MAX pinned storage and device copy operations | memory |
-| `schedule.mojo` | MAX event, clock, fault and graph operations | memory |
+
+The following files live under `platform/mojo/src/native`. The Tsonic
+contract in `platform/mojo/src/gpu.ts` assembles the returned records.
+
+| Files | Owner | Imports within the platform |
+| --- | --- | --- |
+| `gpu_memory.mojo` | MAX context, allocation and device layout | none |
+| `gpu_transfer.mojo` | MAX pinned storage and device copy operations | gpu_memory |
+| `gpu_schedule.mojo` | MAX event, clock, fault and graph operations | gpu_memory, loop |
+| `gpu_device.mojo`, `gpu_cooperate.mojo`, `gpu_atomics.mojo` | Device operations and the launch coordinates | gpu_memory, gpu_atomics, gpu_cooperate |
 
 ### 3.3 Opaque handle observations
 
@@ -313,7 +322,7 @@ device errors. Keep ordinary MAX functions for review until the target
 can project each binding. Do not add a runtime key. Use typed fields
 for the physical results. The writer must check their shapes.
 
-* memory.mojo supplies deviceCount, openQueue, properties, canReach,
+* gpu_memory.mojo supplies deviceCount, openQueue, properties, canReach,
   capacity, room, subview, allocate, zero and viewRange. Cache physical
   attributes at open. Keep the real stream and allocation identities
   through a part. The count is in elements. Do no pointer arithmetic
@@ -321,7 +330,7 @@ for the physical results. The writer must check their shapes.
   Retain foreign submitting contexts until storage retirement. A
   recorded operand stays with its graph. Device Note, View and Room
   carry only kernel arguments.
-* transfer.mojo supplies pin, clonePin, snapshot, pinnedLoad, pinnedStore,
+* gpu_transfer.mojo supplies pin, clonePin, snapshot, pinnedLoad, pinnedStore,
   materialize, materializeInto, sendPin, readPin, enablePeer, order,
   blit and repeat. Keep one typed length with pinned bytes. Access an
   element only inside the pin. Copy back only after observation. Use
@@ -329,7 +338,7 @@ for the physical results. The writer must check their shapes.
   when a later checkpoint fails. Freeze a recorded upload once into
   device storage. Use a byte kernel for a recorded copy or repeated
   element. Use device memset for a single byte where possible.
-* schedule.mojo supplies recording, checkpoint, pointInfo, depend,
+* gpu_schedule.mojo supplies recording, checkpoint, pointInfo, depend,
   claim, synchronize, capture, graphHome, replayGraph, transferFaults
   and clearFaults. At checkpoint record a device event after the
   optional hardware timestamp and pending fault transfer. Keep the

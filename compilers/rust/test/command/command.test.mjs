@@ -123,7 +123,7 @@ test("Rust traits have separate requirement rows and re-exported types remain us
         `pub mod api {
     pub struct Value(pub u32);
     pub fn make(n: u32) -> Value { Value(n) }
-    pub trait Length { fn count(&self) -> u32; fn empty(&self) -> bool; }
+    pub trait Length { fn count(&self) -> u32; fn reset(&mut self); }
 }
 pub use api::Value;
 `,

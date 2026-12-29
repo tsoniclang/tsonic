@@ -168,7 +168,8 @@ export function umask(mask: uint32): uint32 {
 }
 
 export function kill(pid: int32, signal: string): boolean {
-    const number = systemSignals().get(signal);
+    const signals = systemSignals();
+    const number = signals.get(signal);
     if (number === null) {
         throw new Error("ERR_UNKNOWN_SIGNAL: Unknown signal: " + signal);
     }

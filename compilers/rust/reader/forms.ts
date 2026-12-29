@@ -138,6 +138,7 @@ export class Forms {
         if (kind === "impl_trait") {
             let path: uint32 = 0;
             let independent = false;
+            let send = false;
             for (const bound of j.children(row)) {
                 if (j.field(bound, "outlives") === "'static") {
                     independent = true;
@@ -160,6 +161,10 @@ export class Forms {
                     continue;
                 }
                 const trait = traitOf(j, bound);
+                if (trait !== 0 && nativePath(this.doc, trait) === "core::marker::Send") {
+                    send = true;
+                    continue;
+                }
                 if (path !== 0 || trait === 0) {
                     return missing("compound impl Trait bound");
                 }
@@ -175,6 +180,9 @@ export class Forms {
             let form = this.bound(path, side);
             if (!form.callback.isEmpty()) {
                 form.staticBound = independent;
+                form.sendBound = send;
+            } else if (send) {
+                return missing("Send bound on a non-callback impl Trait");
             }
             return move(form);
         }
@@ -308,7 +316,10 @@ export class Forms {
         const type = j.get(row, "type");
         const write = j.field(row, "is_mutable") === "true";
         const input = side === "input";
-        if (j.field(type, "primitive") === "str") {
+        if (
+            j.field(type, "primitive") === "str" ||
+            (this.scalarOwner && this.owner === "str" && j.field(type, "generic") === "Self")
+        ) {
             if (write) {
                 return missing("writable str");
             }
