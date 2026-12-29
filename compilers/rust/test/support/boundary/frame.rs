@@ -75,9 +75,21 @@ pub fn wake(ticket: i32) {
 
 pub fn stop(ticket: i32, _: &Executor) -> Result<(), Failure> { retire_ticket(ticket) }
 
+// Removing the last ticket leaves an allocated B-tree root. Its storage
+// belongs to the call that registered the ticket.
+fn unregister<T>(registry: &mut BTreeMap<i32, T>, ticket: i32) -> Option<T> {
+    let item = registry.remove(&ticket);
+    if registry.is_empty() {
+        *registry = BTreeMap::new();
+    }
+    item
+}
+
 fn retire_ticket(ticket: i32) -> Result<(), Failure> {
-    if let Some(frame) = FRAMES.with_borrow_mut(|items| items.remove(&ticket)) {
-        SIGNALS.lock().unwrap().remove(&ticket);
+    let frame = FRAMES.with_borrow_mut(|items| unregister(items, ticket));
+    if let Some(frame) = frame {
+        let owner = unregister(&mut SIGNALS.lock().unwrap(), ticket);
+        drop(owner);
         (frame.end)()?;
     }
     Ok(())

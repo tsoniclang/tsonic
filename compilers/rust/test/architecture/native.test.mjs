@@ -173,9 +173,9 @@ const approved = [
     ],
     [
         "test/support/boundary/frame.rs",
-        173,
-        "1651fd1b17e59c1da04156a452a44c0ae774953548ba5a75263ad74886fe6bab",
-        "Claude 99 and Ada via 102, Rust LLD c414e895dc tests §3. Deliver later on a driver turn.",
+        185,
+        "bf1c6cf028ae42786fb56fb28a856f58664f073347419e7b1448d7f7c9f8754e",
+        "Claude 103, Rust LLD 227e284215 tests §3. Release empty registries at final retirement.",
     ],
     [
         "test/support/boundary/native.rs",
