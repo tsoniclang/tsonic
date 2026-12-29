@@ -9,8 +9,13 @@ import type { CallSignature } from "@core/storage/signature";
 import type { Program } from "@program/rows/program";
 import type { Binding, SelectedBody } from "@program/targets/control/bodies";
 
-/** [lld] Use the formal's ABI for dynamic, external and public inputs. */
+/** [lld] Use the ordinary formal ABI for dynamic and public inputs and to check whether a provider must accept mutation. */
 export function takesPlace(program: Program, signature: CallSignature, position: uint32): boolean {
+    design();
+}
+
+/** [lld] Count a key for a native body only when the declared formal needs one at that boundary. Mutable classes, records, Error and collections pass their object directly. */
+export function nativePlace(program: Program, signature: CallSignature, position: uint32): boolean {
     design();
 }
 

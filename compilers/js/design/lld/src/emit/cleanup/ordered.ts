@@ -1,4 +1,4 @@
-import type { ScopeRef, StatementRef } from "@core/bodies/structure";
+import type { Enter, Point, ScopeRef } from "@core/bodies/structure";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 /** [lld] Share one native end suffix for each ordered region in its lexical environment. */
 import { design } from "../../../design.js";
@@ -23,8 +23,8 @@ export function nativeLimits(cleanup: Cleanup): Uint32Vector {
     design();
 }
 
-/** [lld] Immediately after the selected declaration, open protection for the next unconditional end only at its exact activeFrom. */
-export function openEnd(frame: mut<Frame>, source: Source, scope: ScopeRef, child: StatementRef): void {
+/** [lld] Open each consecutive unconditional end at its exact activeFrom. Enter protects the whole scope. A declaration Point protects only the suffix following that completed acquisition. */
+export function openEnd(frame: mut<Frame>, source: Source, scope: ScopeRef, at: Enter | Point): void {
     design();
 }
 

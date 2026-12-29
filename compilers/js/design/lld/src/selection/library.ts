@@ -145,7 +145,8 @@ export class SuppliedLinks {
     }
 }
 
-export function places(program: Program, external: External): uint32 {
+/** [lld] Count extra keys for native arity with nativePlace. For admission count ordinary places with takesPlace, including mutable objects that still require a native provider. */
+export function places(program: Program, external: External, native: boolean): uint32 {
     design();
 }
 

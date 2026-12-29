@@ -1,6 +1,12 @@
+import type { ScopeRef } from "@core/bodies/structure";
 import type { ExpressionId } from "../frame/expression.js";
 /** [lld] At fresh routine activation declare every supplied Region.initial guard once, before any unopened close or entry change. */
 export function initialize(frame: mut<Frame>, source: Source): void {
+    design();
+}
+
+/** [lld] Restore the lexical guard values of this scope immediately before its Sequence.enter, including on a loop backedge. */
+export function activate(frame: mut<Frame>, source: Source, scope: ScopeRef): void {
     design();
 }
 

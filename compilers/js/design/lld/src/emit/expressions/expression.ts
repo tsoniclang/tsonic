@@ -224,12 +224,12 @@ export function decision(
     design();
 }
 
-/** [lld] Evaluate and observe a child with the chosen ABI. Only stable private object inputs and lexical captures can request direct mutation without a pair. */
+/** [lld] Evaluate and observe a child with the chosen ABI. Stable private objects, native object inputs and lexical captures can use direct mutation. */
 function operand(frame: mut<Frame>, source: Source, use: Use, passLocation: boolean): Stored {
     design();
 }
 
-/** [lld] Use the formal at this receiver-inclusive position in the closed invocation. List actions use the evaluated list. Keep the selected location for whole exchange and carrier operations. Unknown, indirect and external calls retain their declared convention. */
+/** [lld] Use the formal at this receiver-inclusive position in the closed invocation. List actions use the evaluated list. Keep the selected location for whole exchange and carrier operations. Read nativePlace for external bodies. Unknown and indirect calls retain the callable convention. */
 function callInput(frame: mut<Frame>, source: Source, invocation: Invocation, use: Use, index: uint32): Stored {
     design();
 }
