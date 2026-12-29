@@ -184,7 +184,7 @@ export function reserve<H, T>(scope: ThreadScope, key: uint32): Reservation<H, T
 attr(
     native({
         binds: Loop.executor,
-        thread: "program",
+        thread: "any",
         executor: "caller",
         requires: { text: "Use the unique closed type key with the same header, payload and cleanup in this scope." },
         fails: true,
