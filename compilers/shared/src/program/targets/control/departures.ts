@@ -74,7 +74,6 @@ import {
 } from "../../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
-import type { BodyId, ClosureKey, InstanceKey } from "../../../core/storage/key.js";
 import type { LoopId, ScopeId } from "../../../core/storage/marks.js";
 import type { Operand, Place } from "../../../core/storage/place.js";
 import { type borrow, Error, is, move, type origins, type owned, type uint32 } from "../../../platform/core.js";
@@ -521,8 +520,7 @@ function immediate(view: Observations, ready: ReadyTasks, op: OperationId): Imme
     if (!is<ExpressionRef>(call)) {
         throw new Error("Immediate producer has no call expression");
     }
-    const n = view.selected.bodies.instances;
-    const body: BodyId = at.callee < n ? new Id<InstanceKey>(at.callee) : new Id<ClosureKey>(at.callee - n);
+    const body = view.selected.bodies.identity(at.callee);
     return new ImmediateProducer(new ExpressionRef(view.owner, call.position), body, at.requiresInlineResume);
 }
 
