@@ -115,3 +115,18 @@ test("self-build platform aliases name shared folders only inside shared", () =>
     assert.deepEqual(dependencies(source, empty.replace("self | |", "self | platform |"), false, true), []);
     assert.deepEqual(dependencies(source, empty), []);
 });
+
+test("the folder table has one owner across the entrance and its subjects", () => {
+    const code = tree(new Map([["root.ts", ""]]));
+    const hld = new Map([
+        ["HLD.md", "[Modules](hld/modules.md)"],
+        ["hld/modules.md", table + "| . | |"],
+    ]);
+    assert.deepEqual(dependencies(code, hld), []);
+    hld.set("hld/modules.md", table + "| . | missing |");
+    const [finding] = dependencies(code, hld);
+    assert.equal(finding.file, "hld/modules.md");
+    assert.equal(finding.line, 3);
+    hld.set("HLD.md", table + "| . | |");
+    assert.match(dependencies(code, hld)[0].problem, /expected one/);
+});

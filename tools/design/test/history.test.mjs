@@ -79,6 +79,9 @@ test("a Git range reads each commit and ignores uncommitted edits", () => {
         git("commit", "-qm", "fixture");
         return git("rev-parse", "HEAD").trim();
     }
+    mkdirSync(join(cwd, "design/hld"));
+    writeFileSync(join(cwd, "design/HLD.md"), "[Modules](hld/modules.md)");
+    writeFileSync(join(cwd, "design/hld/modules.md"), "| Folder | May use |\n| --- | --- |\n| . | |");
     const base = commit("string", a);
     const ahead = commit("int32", a);
     const ok = commit("int32", b);
@@ -89,7 +92,6 @@ test("a Git range reads each commit and ignores uncommitted edits", () => {
         run(process.execPath, [
             cli,
             "check",
-            "--moving",
             "--range",
             base + ".." + end,
             "--component",
@@ -97,6 +99,13 @@ test("a Git range reads each commit and ignores uncommitted edits", () => {
             "code",
             "design/lld",
         ]);
+    writeFileSync(join(cwd, "design/lld/extra.md"), "body");
+    const markdown = commit("boolean", c);
+    writeFileSync(join(cwd, "design/hld/modules.md"), "working tree has no table");
+    assert.throws(
+        () => check(markdown),
+        e => e.stderr.includes("extra.md:1") && e.stderr.includes("rule 2"),
+    );
     assert.match(check(ahead), /0 errors/);
     assert.match(check(ok), /0 errors/);
     assert.throws(

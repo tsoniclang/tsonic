@@ -58,7 +58,7 @@ test("structure 41: type, re-export and literal edges count, string contents do 
 });
 
 test("structure 47, seed 331 and modules 165: forbidden cross-layer and same-layer imports", () => {
-    const hld = readFileSync(new URL("../../../compilers/shared/design/HLD.md", import.meta.url), "utf8");
+    const hld = readFileSync(new URL("../../../compilers/shared/design/hld/modules.md", import.meta.url), "utf8");
     for (const [source, target, relative] of [
         ["syntax/tree/tree.ts", "types/rows/type-rows.ts", "../../types/rows/type-rows.js"],
         ["syntax/tree/tree.ts", "names/resolution/scopes.ts", "../../names/resolution/scopes.js"],

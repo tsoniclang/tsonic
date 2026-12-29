@@ -6,7 +6,7 @@ import { frontend } from "./structure.ts";
 
 function readMap(): Map<string, Set<string>> {
     const map = new Map<string, Set<string>>();
-    const text = readFileSync("design/HLD.md", "utf8");
+    const text = readFileSync("design/hld/modules.md", "utf8");
     const start = text.indexOf("| Module | Responsibility | Public files | Tests |");
     assert.ok(start >= 0, "Missing compiler module map");
     for (const row of text.slice(start).split("\n\n")[0]!.split("\n").slice(2)) {

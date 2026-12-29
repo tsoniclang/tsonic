@@ -5,7 +5,7 @@ alone supplies no result here. Attach evidence to the exact compiler,
 library, launcher, target and seed revisions tested. Require an independent
 review of the evidence before closing the change.
 
-## 1. Independent package
+## Independent package
 
 Use three installations. First run the distributed packages. Second run
 the renamed distribution with
@@ -35,7 +35,7 @@ with the published mechanisms alone.
 | Matrix | Evaluate receiver, key and right side with distinct log entries. Exercise `.value`, a compound write, a changed argument and a failing projection. Reject move-out, a mismatched pair and a competing value member. |
 | Slot lifetime | Test aliases across modules and distinct closed types with the same target layout. Keep a detached reader active across return from start. Check one immutable process root per named slot, zero process cleanup jobs and exact reverse retirement of thread and executor slots. Exempt only the named process roots and their retained allocations from leak accounting. |
 | Tree cursor | Retain two node views. Break, return and fail while advancing or ending an item. Check item then cursor then backing cleanup. Reject a scratch-backed loan and mutation of the borrowed tree. |
-| Ring counter | Cover supported widths, signed wrap, pointer restrictions, all fifteen compare-exchange pairs of [part 26](../26-public-contracts.md), both defaults, an alias and a dynamic union. Reject a failure order that is Release or AcqRel and a relaxed fence. Inspect fixed instructions. |
+| Ring counter | Cover supported widths, signed wrap, pointer restrictions, all fifteen compare-exchange pairs of [the atomic rules](../../../../docs/language/LANGUAGE.md#atomic-access), both defaults, an alias and a dynamic union. Reject a failure order that is Release or AcqRel and a relaxed fence. Inspect fixed instructions. |
 | Text extension | Use a local alias, hide it, shadow it with a real member whose arguments fail, test type-only import and reverse module order. No second lookup after a failed real member. |
 | Local cursor with end hook | Reject suspension while live, also inside a record, closure, pending input and automatic close. Accept release before suspension. Exercise await, yield, asynchronous advance and close. |
 | Table | Duplicate the public finite-domain lookup in an unrelated package. Cover maximum widths, same-value distinct texts, forced collisions, holes, reinsertion and a rejected key. A failed replacement still installs its incoming value and an absent required lookup skips the right side. |
@@ -49,7 +49,7 @@ and two actual executable suppliers. Preserve aliases and nominal type
 identity at a generic application. Compare the selected links and
 JS_PROVIDER sites. A declaration is never the second executable.
 
-## 2. Observations and mutations
+## Observations and mutations
 
 Use `test/cases/corpus/public-contracts/` with `storage.json`,
 `copy.json`, `places.json`, `cursor.json`, `orders.json`, `receivers.json`,
@@ -79,7 +79,7 @@ and generations of the [self-build](../../../../docs/guide/rebuild.md). Preserve
 old-case to new-case correspondence when an intentional spelling or
 diagnostic change requires moving a test.
 
-## 3. Moving an operation to a library
+## Moving an operation to a library
 
 For each supported writer compare the frozen implementation and migrated
 library on equivalent observable work. Also compare the shipped and
@@ -130,7 +130,7 @@ open. Do not average unrelated pairs or let a faster target compensate
 for another. Rust measurement R15 distinguishes local from atomic
 counting. It supplies no baseline for the other writers.
 
-## 4. Removal and ownership
+## Removal and ownership
 
 `test/architecture/language.test.mjs` compares the catalog in both
 directions. `test/architecture/structure.test.ts` and

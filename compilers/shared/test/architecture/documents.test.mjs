@@ -31,7 +31,7 @@ test("all relative test imports resolve to actual inputs of the test runners", (
 });
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
-const pages = ["cli/command/design", "docs", "cli/launcher/readmes"]
+const pages = ["compilers/shared/design/hld", "cli/command/design", "docs", "cli/launcher/readmes"]
     .flatMap(folder => readdirSync(join(root, folder), { recursive: true }).map(file => join(folder, file)))
     .concat(
         "README.md",
@@ -57,6 +57,13 @@ test("the compiler guide quotes the source files it links to", () => {
             sources.some(source => source.includes(compact(example))),
             example,
         );
+    }
+});
+
+test("each high-level design subject is linked from the shared entrance", () => {
+    const entrance = textOf("compilers/shared/design/HLD.md");
+    for (const file of readdirSync(join(root, "compilers/shared/design/hld"))) {
+        assert.ok(entrance.includes("](hld/" + file + ")"), file);
     }
 });
 
