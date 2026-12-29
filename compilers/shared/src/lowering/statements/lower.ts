@@ -28,6 +28,8 @@ import {
     Offer,
     Producer,
     Protected,
+    ProtectedOffers,
+    ProtectedParts,
     type Protocol,
     ReturnValue,
     Scalars,
@@ -525,7 +527,9 @@ function guarded(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Prote
     }
     const finalizer = last === null ? null : frame.occurrences.branch();
     const after = frame.builder.point(new Complete());
-    frame.occurrences.endStatement(frame.builder, new Protected(protectedBody, rescue, finalizer, false, after));
+    const parts = new ProtectedParts(protectedBody, rescue, finalizer);
+    const offers = new ProtectedOffers(false, false, false);
+    frame.occurrences.endStatement(frame.builder, new Protected(parts, false, offers, after));
 }
 
 // The value of a `return` that a finalizer replaces, or that is never reached. It waits in a slot of its own type.
