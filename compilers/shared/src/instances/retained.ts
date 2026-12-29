@@ -422,7 +422,9 @@ export class Retained {
                 }
             }
         } else if (is<Declare<Child>>(op)) {
-            this.local(op.binding);
+            if (op.initial !== null) {
+                this.local(op.binding);
+            }
         } else if (is<Destructure<Child>>(op)) {
             for (let i: uint32 = 0; i < rowCount(op.parts); i += 1) {
                 this.local(rowAt(op.parts, i).binding);
@@ -532,6 +534,17 @@ export class Retained {
                 slots.replace(local.slot.position, 1);
                 checked(this.owner, local.scope, this.scopes.count());
                 this.scopes.replace(local.scope.position, 1);
+            } else {
+                // Only now have both the typed children and the proof named
+                // every slot they need. A bare declaration has no effect.
+                const id = local.declaration;
+                if (id !== null && this.statement(id)) {
+                    const op: borrow<StatementKind<Child, Pause, Point>> = rowAt(source.statements, id.position).kind;
+                    if (is<Declare<Child>>(op) && op.initial === null && op.binding.position === i) {
+                        this.statements.replace(id.position, 0);
+                        this.intact = false;
+                    }
+                }
             }
         }
         let closed = zeros(this.scopes.count());

@@ -6,10 +6,21 @@ import { IdList } from "../../src/base/identity/list.js";
 import { type Body, BodyRows } from "../../src/core/bodies/body.js";
 import { Builder } from "../../src/core/bodies/builder.js";
 import { Call as InvokeProof, type Target } from "../../src/core/operations/call.js";
-import { Call, Construct, Fill, type ExpressionKind, Initializer, Read } from "../../src/core/bodies/expressions.js";
-import { Child, type OpenScalar, OpenQuotation, type Pause } from "../../src/core/bodies/links.js";
-import { type StatementKind, Branch, Evaluate, Sequence } from "../../src/core/bodies/statements.js";
 import {
+    Call,
+    Construct,
+    Fill,
+    type ExpressionKind,
+    FunctionValue,
+    Initializer,
+    Literal,
+    Read,
+} from "../../src/core/bodies/expressions.js";
+import { Child, type OpenScalar, OpenQuotation, type Pause } from "../../src/core/bodies/links.js";
+import { type StatementKind, Branch, Declare, Evaluate, Sequence, Store } from "../../src/core/bodies/statements.js";
+import {
+    Activate,
+    SelectPlace,
     BindingRef,
     BodyStamps,
     type Occurrence,
@@ -18,6 +29,7 @@ import {
     Convert,
     Enter,
     ExpressionRef,
+    Install,
     Observe,
     Point,
     StatementRef,
@@ -27,7 +39,8 @@ import { Ways } from "../../src/core/bodies/ways.js";
 import { Widen } from "../../src/core/operations/build.js";
 import { Choose } from "../../src/core/operations/control.js";
 import type { OperationRow } from "../../src/core/operations/operation.js";
-import { Copy } from "../../src/core/operations/transfer.js";
+import type { Constant } from "../../src/core/storage/constant.js";
+import { Copy, Write } from "../../src/core/operations/transfer.js";
 import { Block } from "../../src/core/storage/block.js";
 import { Origin, roleWritten } from "../../src/core/storage/origin.js";
 import { SlotName } from "../../src/core/storage/slot.js";
@@ -207,6 +220,119 @@ export function fold(yes: boolean, effect: boolean): boolean {
         rowCount(tree.links) === 1 &&
         rowCount(tree.expressions) === 1 &&
         serial(tree.link(new Id<OperationRow>(0)).point.node) === tree.owner.serial
+    );
+}
+
+// Always discard the first declaration so each survivor is renumbered.
+// Exercise both the typed use marks and the independent proof slot marks.
+export function declared(mode: uint32): boolean {
+    let stamps = new BodyStamps();
+    let builder = new Builder(stamps.next());
+    let block = new IdList<OperationRow>();
+    const type = new Id<TypeRow>(1);
+    const proof = builder.root;
+    const scope = builder.scopeRef(proof);
+    const root = builder.statement(at(0));
+    const enter = builder.point(new Enter());
+    let children = createList<StatementRef>();
+    const idle = builder.statement(at(1));
+    const unused = builder.local(type, ownedPassing, new SlotName("unused", at(1)), proof, true, idle);
+    const emptyBinding = builder.binding(unused);
+    const emptyEnd = builder.point(new Complete());
+    builder.endStatement(idle, new Declare<Child>(emptyBinding, null, emptyEnd));
+    appendRow(children, idle);
+    const statement = builder.statement(at(2));
+    const slot = builder.local(type, ownedPassing, new SlotName("kept", at(2)), proof, true, statement);
+    const local = builder.binding(slot);
+    const constant = new Id<Constant>(0);
+    if (mode === 1) {
+        const value = builder.expression(at(2), type);
+        builder.point(new Observe());
+        builder.endExpression(value, new Literal(constant));
+        const install = builder.point(new Install());
+        const place = builder.place(slot);
+        builder.append(block, at(2), new Write(place, constant, null), install);
+        const input = new Child(value, ownedPassing, install, null);
+        builder.endStatement(statement, new Declare<Child>(local, input, install));
+    } else {
+        const end = builder.point(new Complete());
+        builder.endStatement(statement, new Declare<Child>(local, null, end));
+    }
+    appendRow(children, statement);
+    if (mode === 2 || mode === 3) {
+        const use = builder.statement(at(3));
+        const expression = builder.expression(at(3), type);
+        if (mode === 2) {
+            builder.point(new Observe());
+            builder.endExpression(expression, new Read(local));
+        } else {
+            const capture = builder.expression(at(3), type);
+            builder.point(new Observe());
+            builder.endExpression(capture, new Read(local));
+            let captures = createList<Child>();
+            const taken = builder.point(new Install());
+            appendRow(captures, new Child(capture, ownedPassing, taken, null));
+            builder.endExpression(expression, new FunctionValue<Child>(new Id<InstanceKey>(0), move(captures)));
+        }
+        const end = builder.point(new Complete());
+        builder.endStatement(use, new Evaluate<Child>(new Child(expression, ownedPassing, end, null)));
+        appendRow(children, use);
+    } else if (mode === 4) {
+        const later = builder.statement(at(4));
+        const place = builder.place(slot);
+        const left = builder.expression(at(4), type);
+        builder.point(new SelectPlace());
+        builder.endExpression(left, new Read(local));
+        const select = builder.point(new SelectPlace());
+        const value = builder.expression(at(4), type);
+        builder.point(new Observe());
+        builder.endExpression(value, new Literal(constant));
+        const replace = builder.point(new Activate());
+        const install = builder.point(new Install());
+        builder.append(block, at(4), new Write(place, constant, null), install);
+        const target = new Child(left, ownedPassing, select, null);
+        const input = new Child(value, ownedPassing, replace, null);
+        builder.endStatement(later, new Store<Child>(target, input, replace, install, null));
+        appendRow(children, later);
+    }
+    const done = builder.point(new Complete());
+    builder.endStatement(root, new Sequence(scope, move(children), enter, done));
+    const ops = builder.rows.block(block);
+    const body = move(builder).finish(ops, null);
+    const kept = allOf(body);
+    const uses = new Uses(body, kept);
+    const result = tidy(body, kept, uses, stamps);
+    const tree = result.structure();
+    const sequence: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, 0).kind;
+    if (!is<Sequence>(sequence)) {
+        return false;
+    }
+    if (mode === 0) {
+        return (
+            rowCount(tree.statements) === 1 &&
+            rowCount(sequence.children) === 0 &&
+            rowCount(tree.bindings) === 0 &&
+            result.slotCount() === 0
+        );
+    }
+    const first = rowAt(sequence.children, 0);
+    const declaration: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, first.position).kind;
+    const survivor = rowAt(tree.bindings, 0);
+    const origin = survivor.declaration;
+    const name = survivor.name;
+    const expected: uint32 = mode === 1 || mode === 4 ? 1 : 0;
+    if (origin === null || name === null || !is<Declare<Child>>(declaration)) {
+        return false;
+    }
+    return (
+        result.slotCount() === 1 &&
+        rowCount(tree.bindings) === 1 &&
+        name === "kept" &&
+        origin.owner.serial === tree.owner.serial &&
+        origin.position === first.position &&
+        declaration.binding.position === 0 &&
+        (declaration.initial !== null) === (mode === 1) &&
+        result.operationCount() === expected
     );
 }
 
