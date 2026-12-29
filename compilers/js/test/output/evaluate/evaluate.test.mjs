@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { write } from "./bodies.mjs";
-import { compareWith, compiler, execute } from "./evaluation.mjs";
+import { compiler, execute } from "./evaluation.mjs";
 
 const start = Number(process.env.EVALUATE_SEED ?? 1),
     programs = Number(process.env.EVALUATE_PROGRAMS ?? 60);
@@ -18,16 +18,11 @@ test("random bodies give the same events, values and faults in the compiler and 
     const client = await compiler();
     for (let seed = start; seed <= last; seed++) {
         const source = write(seed, kinds);
-        const { path, expected, time } = await compareWith(client, source).catch(error => {
+        const { path, expected, time, values, elapsed } = await execute(client, source).catch(error => {
             throw Error("seed " + seed + ": " + error.message, { cause: error });
         });
         inside += time;
         assert.equal(expected.length, 6 * 16 * 2);
-        const began = performance.now();
-        const values = await execute(
-            path,
-            expected.map(item => item.name),
-        );
         for (const [index, item] of expected.entries()) {
             const { name, value } = item;
             assert.deepEqual(values[index], value, "seed " + seed + " " + name + " in " + path);
@@ -36,7 +31,7 @@ test("random bodies give the same events, values and faults in the compiler and 
             requests++;
             steps += item.steps;
         }
-        outside += performance.now() - began;
+        outside += elapsed;
     }
     t.diagnostic(requests + " evaluations with " + steps + " steps");
     t.diagnostic(

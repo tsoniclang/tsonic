@@ -228,7 +228,13 @@ test("a forwarded background task reports each failure exactly once", async () =
         "forward-twice",
     ]);
     for (const [name, { source }] of programs) {
-        const output = compile({ "main.ts": source }, { dependencies: { "@tsonic/common": "*" } });
+        const output = compile(
+            { "main.ts": source },
+            {
+                settings: { autoImport: ["lang:all"] },
+                dependencies: { "@tsonic/common": "*" },
+            },
+        );
         if (name === "forward-return") {
             assert.doesNotMatch(sourceOf(output), /observed\(/);
         }
