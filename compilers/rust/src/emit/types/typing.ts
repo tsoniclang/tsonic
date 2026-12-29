@@ -30,7 +30,7 @@ import { nativeOwner, pointerClass } from "../../layout/class.js";
 import { pointer } from "../../layout/loan.js";
 import { loanPath, nullable, tagged, unionPath } from "../../layout/union.js";
 
-import { representation } from "../../machine/instruction.js";
+import { representation } from "../../layout/carrier.js";
 import { scalarType } from "../../layout/shape.js";
 import { Type } from "../../tree/type.js";
 

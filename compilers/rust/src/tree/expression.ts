@@ -1,4 +1,5 @@
-import type { Instruction } from "../machine/instruction.js";
+import type { MachineElement, Growth } from "./instruction.js";
+import type { MachineOp } from "@core/operations/machine";
 import type { Arity, ArrowForm, Parameter, Type } from "./type.js";
 import type { RoutineName } from "./routine.js";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
@@ -7,6 +8,28 @@ import type { Character, Literal } from "./literal.js";
 import type { BinaryOperator } from "./operator.js";
 import type { Run } from "./run.js";
 import type { Id } from "@base/identity/id";
+export class Instruction implements ImplicitlyCopyable {
+    readonly operation: MachineOp;
+    readonly inputs: Run<Expression>;
+    readonly element: MachineElement;
+    readonly place: string;
+    readonly growth: Growth | null;
+
+    constructor(
+        operation: MachineOp,
+        inputs: Run<Expression>,
+        element: MachineElement,
+        place: string,
+        growth: Growth | null,
+    ) {
+        this.operation = operation;
+        this.inputs = inputs;
+        this.element = element;
+        this.place = place;
+        this.growth = growth;
+    }
+}
+
 export class Variable implements ImplicitlyCopyable {
     readonly name: Id<Binding>;
     constructor(name: Id<Binding>) {

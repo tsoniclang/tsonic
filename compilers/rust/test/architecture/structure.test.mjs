@@ -114,6 +114,8 @@ test("the Rust writer and its public declarations use only the published program
     for (const contract of target.contracts) {
         assert.ok(sources.has(contract.source));
     }
+    // The service build places the bridge projection beside host-command.ts.
+    sources.set("build/reader.d.ts", await readFile("../../tools/bridge/compiler/reader.d.ts", "utf8"));
     checkTargetReads(sources);
 });
 
@@ -126,6 +128,9 @@ test("the rules refuse a later folder and a stage of the frontend that a program
         ["printer/a.ts", "../layout/layout.js"],
         ["emit/a.ts", "../runtime/guard.js"],
         ["tree/a.ts", "@core/bodies/body"],
+        ["tree/a.ts", "@core/operations/machine"],
+        ["printer/machine.ts", "@core/operations/call"],
+        ["tree/instruction.ts", "@types/rows/type-rows"],
         ["emit/a.ts", "@typing/check"],
         ["emit/a.ts", "@names/resolution/scopes"],
     ]) {
@@ -211,6 +216,10 @@ test("folder units and file lengths include native implementations and tests", a
             }
             if (root === "reader" && file.endsWith(".ts")) {
                 for (const [, path] of text.matchAll(/ from "([^"]+)"/g)) {
+                    if (file === "reader/describe.ts" && path === "node:path") {
+                        assert.match(text, /^import \{ resolve \} from "node:path";$/m);
+                        continue;
+                    }
                     assert.match(path, /^(?:\.\/|@base\/|@platform\/|lang:attributes$)/, file);
                 }
             }

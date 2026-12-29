@@ -1,7 +1,8 @@
 import type { Selection } from "@program/targets/selection/selection";
-import { bodyExecutor, callerArgument, externalExecutor, valueExecutor } from "../../machine/driver.js";
+import { bodyExecutor, callerArgument, externalExecutor, valueExecutor } from "../../layout/driver.js";
 import { MachineTarget, SliceAction } from "@core/operations/machine";
-import { machineCall, machineValue } from "../../machine/call.js";
+import { machineCall } from "./machine.js";
+import { machineValue } from "./machine-input.js";
 import { viewPath } from "../../layout/view.js";
 import { roleAcknowledged } from "@core/storage/origin";
 
@@ -14,7 +15,8 @@ import type { Verified } from "@core/bodies/verified";
 import type { OperationId } from "@core/operations/operation";
 import { concat } from "../../platform/format.js";
 import { callerLoan, pointer } from "../../layout/loan.js";
-import { argument, jobAt, Position, returnsInput } from "./argument.js";
+import { argument, Position, returnsInput } from "./argument.js";
+import { jobAt } from "./job.js";
 import type { Slot } from "@core/storage/slot";
 
 import { sliceBase } from "./list.js";

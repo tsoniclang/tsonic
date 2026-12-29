@@ -1,5 +1,5 @@
-import { Instruction } from "../machine/instruction.js";
-import { machineExpression } from "../machine/write.js";
+import { Instruction } from "../tree/expression.js";
+import { MachinePrinter } from "./machine.js";
 import {
     beginInvocation,
     functionItem,
@@ -13,7 +13,7 @@ import {
     closeCall,
     taskResult,
 } from "./types.js";
-import { atomicEnd, addressEnd, addressStart, runtimeExpression } from "./runtime.js";
+import { addressEnd, addressStart, runtimeExpression } from "./runtime.js";
 import { iteratorStart, iteratorStep, iteratorEnd, acknowledgedCall, nativeError, nativePath } from "./foreign.js";
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
@@ -100,7 +100,7 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
 export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const row = tree.expressions.at(id);
     if (is<Instruction>(row)) {
-        return machineExpression(out, tree, row, propagate);
+        return new MachinePrinter(expression).instruction(out, tree, row, propagate);
     }
     if (is<VerifiedAccess>(row)) {
         if (out.access) {
@@ -127,7 +127,7 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
     } else if (is<Global>(row)) {
         globalName(out, row);
     } else if (is<AtomicMethod>(row)) {
-        atomic(out, tree, row);
+        new MachinePrinter(expression).atomic(out, tree, row);
     } else if (is<Adapt>(row)) {
         adapt(out, tree, row);
     } else if (is<ByteStep>(row)) {
@@ -938,25 +938,4 @@ function detached(out: mut<Writer>, tree: Tree, row: Detached): void {
     }
     expression(out, tree, row.value);
     out.text(" }");
-}
-export function atomic(out: mut<Writer>, tree: Tree, row: AtomicMethod): void {
-    if (row.pointer && row.name !== "store") {
-        out.text("core::ptr::NonNull::new(");
-    }
-    out.text("(");
-    expression(out, tree, tree.expressions.item(row.inputs, 0));
-    out.text(").");
-    out.text(row.name);
-    out.text("(");
-    for (let i: uint32 = 1; i < row.inputs.count; i += 1) {
-        if (row.pointer) {
-            out.text("(");
-        }
-        expression(out, tree, tree.expressions.item(row.inputs, i));
-        if (row.pointer) {
-            out.text(").as_ptr()");
-        }
-        out.text(", ");
-    }
-    atomicEnd(out, row);
 }

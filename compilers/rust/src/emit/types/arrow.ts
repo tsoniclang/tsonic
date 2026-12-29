@@ -1,10 +1,10 @@
-import { executorReference, valueExecutor } from "../../machine/driver.js";
+import { executorReference, valueExecutor } from "../../layout/driver.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { PairIndex } from "@base/identity/pair-index";
 import type { borrow, mut, uint32 } from "@platform/core";
 import { readPassing, mutablePassing, ownedPassing, type TypeId, type TypeRow } from "@types/rows/type-rows";
-import { lends } from "../../layout/loan.js";
+import { lends } from "../../layout/origins.js";
 import { arrowName, supplierTag, arrowPath } from "../../selection/names.js";
 import { Arrow, Supplier } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";

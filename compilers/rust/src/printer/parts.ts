@@ -1,5 +1,5 @@
 import type { Attempt } from "../tree/statement.js";
-import { endCall, endTail } from "./step.js";
+import { endCall, endTail } from "./release/header.js";
 import type { Id } from "@base/identity/id";
 import { Load, Matches, Method, Variable, type Expression } from "../tree/expression.js";
 import { is, type mut, type uint32 } from "@platform/core";
