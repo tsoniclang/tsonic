@@ -13,11 +13,11 @@ const host = "@tsonic/host",
     owner = "client";
 const shared = fileURLToPath(new URL("../", import.meta.url));
 const sources = join(shared, "src");
-const imports = /(?:from|import) "([^"]+)"/g;
 
 // Check and emit a client with just the modules reachable from its entry files.
 // A relative path belongs to the client's package. `@folder/name` is a file of the frontend.
 export async function buildClient(clients, compiled, { contracts = [], hostRoots = [] } = {}) {
+    const { clientImports } = await import("../scripts/client-imports.mjs");
     const archive = await unpack(dirname(compiled));
     const [api, provider] = await Promise.all([loadCompiler(archive), runtime(archive)]);
     const platform = await catalog(api, dirname(compiled));
@@ -35,7 +35,7 @@ export async function buildClient(clients, compiled, { contracts = [], hostRoots
         const external = externals.get(location);
         const bytes = external ? Buffer.from(external.text) : await readFile(location);
         files.set(name, { instance, path, bytes, external });
-        for (const [, target] of bytes.toString().matchAll(imports)) {
+        for (const target of clientImports(location, bytes)) {
             if (target.startsWith(".")) {
                 const next = join(dirname(path), target).replace(/\.js$/, ".ts");
                 await add(instance, next, instance === host ? join(shared, next) : resolve(next));
