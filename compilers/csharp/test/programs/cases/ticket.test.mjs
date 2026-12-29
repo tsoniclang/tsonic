@@ -70,7 +70,7 @@ function execute(program, input) {
     options.identity = "case";
     options.internalOnly = true;
     api.selectEntry(options, 0);
-    for (const id of api.externalIds(program)) {
+    for (const { id } of api.externals(program)) {
         api.supplySerialSource(program, options, id, "TicketSource", id);
     }
     const { project, diagnostic } = api.emitCSharp(program, options);
@@ -94,7 +94,7 @@ test("missing or duplicate CLR executor declarations fail at the binding boundar
     const options = api.createOptions();
     options.internalOnly = true;
     api.selectEntry(options, 0);
-    for (const id of api.externalIds(program)) {
+    for (const { id } of api.externals(program)) {
         api.supplySerialSource(program, options, id, "TicketSource", id);
     }
     const { project, diagnostic } = api.emitCSharp(program, options);
@@ -115,7 +115,7 @@ test("binding tick precedes public Ticket layout and gives the remedy at the fir
             api.supplySourceClass(options, "Executor", "System.Threading.CancellationTokenSource");
             options.internalOnly = internalOnly;
             api.selectEntry(options, 0);
-            for (const id of api.externalIds(program)) {
+            for (const { id } of api.externals(program)) {
                 for (let i = 0; i < (id === "tick" ? count : 1); ++i) {
                     api.supplySerialSource(program, options, id, "TicketSource" + i, id);
                 }

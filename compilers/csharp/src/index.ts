@@ -6,7 +6,7 @@ import { sourceMember, supply } from "./selection/names.js";
 import { qualified, identifier } from "./layout/platform.js";
 import { Id } from "@base/identity/id";
 import { invalidRange, isUint32 } from "@platform/core";
-import type { Entry } from "@program/rows/boundary";
+import type { Entry, External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
 import { selectProgram } from "./selection/modules.js";
@@ -39,15 +39,30 @@ export function emitCSharp(program: Program, options: owned<CSharpOptions>): CSh
     return emitProject(program, options, selected);
 }
 
-// External IDs, including those of described libraries, are independent
-// of the spelling used by the source author.
-export function externalIds(program: Program): string[] {
-    let result: string[] = [];
+export class ExternalSite {
+    readonly id: string;
+    readonly instance: string;
+    readonly source: string;
+    readonly name: string;
+    readonly constructs: boolean;
+
+    constructor(program: Program, external: External) {
+        const module = program.module(external.module);
+        this.id = external.rules.id;
+        this.instance = module.packageInstance;
+        this.source = module.name;
+        this.name = external.name;
+        this.constructs = external.constructs();
+    }
+}
+
+export function externals(program: Program): ExternalSite[] {
+    let result: ExternalSite[] = [];
     let seen = new Set<string>();
     for (let i: uint32 = 0; i < program.externals(); i += 1) {
         const row = program.external(new Id<ExternalKey>(i));
         if (seen.insert(row.rules.id)) {
-            result.push(row.rules.id);
+            result.push(new ExternalSite(program, row));
         }
     }
     return move(result);
