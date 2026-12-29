@@ -5,6 +5,7 @@ import {
     addModule,
     addDriver,
     addRoot,
+    includeModule,
     answerMissing,
     answerSeveral,
     answerUnknown,
@@ -111,6 +112,7 @@ export class Collecting {
             if (this.types.containsKey(request.key)) {
                 throw new Error(`Duplicate source type request ${request.key}`);
             }
+            includeModule(this.project, instance, module);
             this.types.set(request.key, new SourceType(instance, module, request.exported));
         }
     }

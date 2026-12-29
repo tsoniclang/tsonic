@@ -2,6 +2,8 @@
  * Data and work: `admitLimits` checks what is known before the first module. `Admitted.admit` reads the new rows of
  *   the caller: it checks them, charges bytes, decodes, and fills the catalog, the paths and the answers. The count of
  *   admitted slash settings separates the rows of successive rounds for collection
+ * Admit included keys before discovery. Require an existing source and charge each request.
+ * Include each distinct module once across public roots, private inputs and driver requests.
  * Excludes: following imports
  */
 
@@ -25,7 +27,7 @@ export class Admitted {
     catalog: Catalog;
     paths: ModulePaths;
     roots: IdList<ModuleKey>;
-    drivers: IdList<ModuleKey>;
+    included: IdList<ModuleKey>;
     wrappers: DriverSource | null;
     described: IdList<ModuleKey>;
     slashes: uint32;

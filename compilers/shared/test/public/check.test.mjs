@@ -708,6 +708,45 @@ test("the native reader and a source re-export use one Pointer identity in a Pla
     }
 });
 
+test("a private source root requests transitive imports before the reader describes a type", () => {
+    const result = described('import type { Packet } from "socket"; export function run(v: Packet): void {}', p => {
+        api.addModule(p, "wrapper", "pass.ts", Buffer.from('export { Address as Public } from "provider";'));
+        api.includeModule(p, "wrapper", "pass.ts");
+        api.includeModule(p, "wrapper", "pass.ts");
+        api.includeModule(p, "app", "entry.ts");
+        const wanted = () => api.wantedModules(p).rows.map(r => [r.instance, r.specifier]);
+        assert.deepEqual(wanted(), [
+            ["app", "socket"],
+            ["wrapper", "provider"],
+        ]);
+        addressSource(p, "provider.ts");
+        api.mapModule(p, "wrapper", "provider", "app", "provider.ts");
+        assert.deepEqual(wanted(), [["app", "socket"]]);
+        api.mapModule(p, "app", "socket", "sys", "socket");
+        api.describeModule(p, "sys", "socket", "socket", "1");
+        api.referSource(p, "Local", "wrapper", "pass.ts", "Public");
+        api.declareType(p, "packet", "Packet", "packet", "export declare class Packet implements Copy, Plain");
+        api.stateFact(p, "packet", "whole", 0, "category", "value");
+        api.declareMember(p, "packet.link", "link", "link: Local<uint8>;");
+    });
+    assert.ok(result.program, JSON.stringify([result.issue, result.diagnostics]));
+});
+
+test("included source roots have to exist before the first question", () => {
+    const text = "export function run(): void {}";
+    assert.deepEqual(
+        invalid(text, p => api.includeModule(p, "app", "missing.ts")),
+        ["IN06", "root", null],
+    );
+    assert.deepEqual(
+        invalid(text, p => {
+            api.wantedModules(p);
+            api.includeModule(p, "app", "entry.ts");
+        }),
+        ["IN10", "include", null],
+    );
+});
+
 test("a reader imports a type from a source module through the normal import rules", () => {
     for (const [source, field] of [
         [null, "reference"],
