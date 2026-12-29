@@ -30,7 +30,7 @@ def finish[E: AnyType, //, T: Movable](
     var task: Task[T], executor: E,
     step: StepFrame[E], close: CloseFrame[E],
 ) raises Failure -> T:
-    var root = task^.leave()
+    var root = task^.takeover(executor, close)
     try:
         while not pollframe(root, executor, step):
             if not stepCase(True):

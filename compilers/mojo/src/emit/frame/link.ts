@@ -59,6 +59,8 @@ export class Link {
     private items: List<Item>;
     // External id to its one local adapter, for an archive or a runtime role.
     localAdapters: PairIndex;
+    // One frame adapter per task type and transfer mode in this module.
+    admissions: PairIndex;
     // Per module. None of the three text operations needs a helper in an unused module.
     decodeBytes: Id<Binding> | null;
     byteIndex: Id<Binding> | null;
@@ -105,6 +107,7 @@ export class Link {
         this.imports = createList<Import>();
         this.items = createList<Item>();
         this.localAdapters = new PairIndex();
+        this.admissions = new PairIndex();
         this.decodeBytes = null;
         this.byteIndex = null;
         this.bytePlace = null;

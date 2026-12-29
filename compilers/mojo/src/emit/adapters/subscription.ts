@@ -45,7 +45,7 @@ import { missingValue, someValue } from "../values/arm.js";
 import { applied, runtimeCall, runtimeCalls } from "./apply.js";
 
 // Both arities install the same callback and return the same stop type.
-function inputType(link: Link, install: InstanceId, position: uint32): TypeId {
+export function inputType(link: Link, install: InstanceId, position: uint32): TypeId {
     const signature = link.program.instance(install).signature;
     return link.program.input(link.program.at(signature.inputs, position)).type;
 }
@@ -100,12 +100,21 @@ function callback(link: mut<Link>, id: ExternalId, type: TypeId, end: boolean): 
 }
 
 function delivery(link: mut<Link>, id: ExternalId, type: TypeId, cell: ExpressionId): ExpressionId {
+    const call = callback(link, id, type, false);
+    const end = link.layout.releasing.has(type) ? callback(link, id, type, true) : null;
+    return supplied(link, type, cell, call, end);
+}
+
+// Both driver slots own one reference to the cell for each supplied callback.
+export function supplied(
+    link: mut<Link>, type: TypeId, cell: ExpressionId, call: ExpressionId, end: ExpressionId | null,
+): ExpressionId {
     const copy = method0(link.tree, cell, "copy");
     let fields = new IdList<Expression>();
     fields.append(runtimeCall(link, runtimeNewobject, copy));
-    fields.append(callback(link, id, type, false));
-    if (link.layout.releasing.has(type)) {
-        fields.append(callback(link, id, type, true));
+    fields.append(call);
+    if (end !== null) {
+        fields.append(end);
     }
     const name = link.nativeRecord(type);
     const from = origin(link, false);
@@ -118,7 +127,7 @@ function delivery(link: mut<Link>, id: ExternalId, type: TypeId, cell: Expressio
 
 // After delivery only end the stop. On cancellation invoke it before
 // ending it, including if detach raises.
-function retire(link: mut<Link>, id: ExternalId, stop: TypeId): ExpressionId {
+export function retire(link: mut<Link>, name: Id<Binding>, stop: TypeId): ExpressionId {
     let inputs = new IdList<Parameter>();
     const action = link.tree.bindings.add(new Binding("stop"));
     const type = valueType(link, stop);
@@ -145,7 +154,6 @@ function retire(link: mut<Link>, id: ExternalId, stop: TypeId): ExpressionId {
     const finish = link.tree.block(cleanup);
     let body = new IdList<Statement>();
     body.append(link.tree.addStatement(new Protect(run, null, finish)));
-    const name = entryName(link, "retire_stop_", id);
     const failure = link.runtimeType(runtimeFailure);
     const parameters = link.tree.parameters.run(inputs);
     const statements = link.tree.block(body);
@@ -199,7 +207,8 @@ function adapter(link: mut<Link>, id: ExternalId, install: InstanceId): Id<Bindi
     parts.append(integer(link.tree, link.names.frames.count() + 1));
     parts.append(reference(link.tree, cell));
     parts.append(installed);
-    parts.append(retire(link, id, stop));
+    const drop = entryName(link, "retire_stop_", id);
+    parts.append(retire(link, drop, stop));
     const task = runtimeCalls(link, runtimeSubscribed, parts);
     body.append(link.tree.addStatement(new Return(task)));
     const result = valueType(link, signature.result);

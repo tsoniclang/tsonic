@@ -1,10 +1,10 @@
 file	lines	sha256	decision
-runtime/async/frame.mojo	546	ddd14732203311f8de50c56a7c2d8ef47b2f40b7fa4562419651e1dfd12adcb2	Claude and Ada, 29 December 2026, part-222 and A-2874. Separate step input and owner at close.
+runtime/async/frame.mojo	712	8cb49b23b6b8bbfd764839dcac2f3f08e57a3271b0978235228a9b04c33e8b8d	Claude and Ada, 29 December 2026, part-239 and A-2894. Owner registration, takeover and refusal.
 runtime/async/inbox.mojo	71	65a0c6120d632398b5ca92d19c8ae334bbcd04e02693f50aea0a62b826050d6c	Claude and Ada, 29 December 2026, Milo part-200 and reply 462. Borrow the selected executor and retain only native storage and transfers.
 runtime/async/pool.mojo	473	44f072417e0fb88e3752ca36c5f1fb8c1203e3142cbbeaae0534f32e96b6e274	Claude and Ada, 29 December 2026, Milo part-200 and reply 462. Borrow the selected executor and retain only native storage and transfers.
 runtime/async/producer.mojo	141	83cd8df6b2eca45a791eb1b78fccc147a6f58a75bb30fc95d93f0a881fcf0d73	Claude and Ada, 29 December 2026, Milo part-200 and reply 462. Borrow the selected executor and retain only native storage and transfers.
 runtime/async/task.mojo	67	7557db16f96ec37c23047f396a49aa556b61dde0d804b3f7a387a357ddcea64d	Claude and Ada, 29 December 2026, Milo part-200 and reply 462. Borrow the selected executor and retain only native storage and transfers.
-test/runtime/closing.mojo	184	0f448eaa1c34c8634b9908a13035e5da9c19afebd3d505e3647b54fbcc863ce4	Claude and Ada, 29 December 2026, part-222 and A-2874. Separate step input and owner at close.
+test/runtime/closing.mojo	261	bf05de0caf285274acdcb7e0f40e89bda7e3a2b9c29e2a3f82e44e61586b3133	Claude, 29 December 2026, 500 and 502. Refusal, revocation, child close and late end.
 test/runtime/frame.mojo	321	07f2df86ce221580b6bf0954871da74033b9002e3534199ba863ef8f59516787	Claude and Ada, 29 December 2026, part-222 and A-2874. Separate step input and owner at close.
 test/runtime/scope.mojo	52	154e144d55155c59d83de0879da8487b2ac797dd43703b74c3ff5f2cfc2f8a6e	Claude and Ada, 29 December 2026, A-2848 and A-2850. Scope joins on body and worker failure.
 test/runtime/subscription.mojo	74	652c665adefc5be63338ac6ce265088fc6c2ca139df25f1ebb2060d202c17f2a	Claude and Ada, 29 December 2026, part-213 and A-2866. First delivery, cancellation and late outcomes.
