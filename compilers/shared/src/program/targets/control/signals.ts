@@ -1,23 +1,52 @@
 import { Id } from "../../../base/identity/id.js";
-import { zeros, type Uint32Vector } from "../../../base/identity/uint32-vector.js";
-import { Edge, wayCompleted, wayFailed } from "../../../core/bodies/edge.js";
-import { Empty, Possible, type StartId } from "../../../core/bodies/release.js";
+import { zeros, Uint32Vector } from "../../../base/identity/uint32-vector.js";
+import {
+    Edge,
+    wayClosed,
+    wayCompleted,
+    wayEnded,
+    wayFailed,
+    wayLeft,
+    wayNo,
+    wayYes,
+} from "../../../core/bodies/edge.js";
+import {
+    Completed,
+    Context,
+    Empty,
+    EnterBody,
+    First,
+    FlagChange,
+    LoopBody,
+    LoopStep,
+    AfterLoop,
+    Next,
+    Possible,
+    Replace,
+    ResumeWaiting,
+    Route,
+    type RouteId,
+    Shorten,
+    Start,
+    type StartId,
+} from "../../../core/bodies/release.js";
 import type { Child, Pause } from "../../../core/bodies/links.js";
 import { Loop, Sequence, Traversal } from "../../../core/bodies/statements.js";
-import { ExpressionRef, type Point, ProofOnly } from "../../../core/bodies/structure.js";
+import { ExpressionRef, Point, ProofOnly, StatementRef } from "../../../core/bodies/structure.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import { Call } from "../../../core/operations/call.js";
 import { Bound } from "../../../core/operations/compute.js";
 import { Leave, Loop as Repeat, Scope } from "../../../core/operations/control.js";
-import type { OperationRow } from "../../../core/operations/operation.js";
+import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import type { ScopeId } from "../../../core/storage/marks.js";
 import { Write } from "../../../core/operations/transfer.js";
-import { is, move, type uint32 } from "../../../platform/core.js";
-import { rowAt, rowCount } from "../../../platform/list.js";
+import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../../platform/core.js";
+import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { Outline } from "../../rows/outline.js";
+import { Normal } from "../../../core/bodies/ways.js";
 import type { Actions } from "./exits.js";
 
-function proofOnly(code: Verified, point: Point): boolean {
+export function proofOnly(code: Verified, point: Point): boolean {
     const tree = code.body.structure();
     const node = point.node;
     if (is<ExpressionRef>(node)) {
@@ -152,4 +181,445 @@ export function coversSignals(code: Verified): boolean {
         }
     }
     return true;
+}
+
+function same(left: Start, right: Start): boolean {
+    return arrives(left, new Context(right.waiting, right.closing));
+}
+
+export class AlternativesAt {
+    readonly first: StartId;
+    completed: StartId | null;
+    failed: StartId | null;
+    left: StartId | null;
+    yes: StartId | null;
+    no: StartId | null;
+    exhausted: StartId | null;
+    closed: StartId | null;
+    replacement: StartId | null;
+
+    constructor(first: StartId) {
+        this.first = first;
+        this.completed = null;
+        this.failed = null;
+        this.left = null;
+        this.yes = null;
+        this.no = null;
+        this.exhausted = null;
+        this.closed = null;
+        this.replacement = null;
+    }
+
+    include(this: mut<AlternativesAt>, code: Verified, actions: Actions, id: StartId): boolean {
+        let prior: StartId | null = null;
+        const at = code.start(id).site;
+        if (is<Replace>(at) || is<Shorten>(at)) {
+            prior = this.replacement;
+            this.replacement = id;
+        } else if (is<Edge>(at)) {
+            const way = at.way;
+            if (way.same(wayCompleted)) {
+                prior = this.completed;
+                this.completed = id;
+            } else if (way.same(wayFailed)) {
+                prior = this.failed;
+                this.failed = id;
+            } else if (way.same(wayLeft)) {
+                prior = this.left;
+                this.left = id;
+            } else if (way.same(wayYes)) {
+                prior = this.yes;
+                this.yes = id;
+            } else if (way.same(wayNo)) {
+                prior = this.no;
+                this.no = id;
+            } else if (way.same(wayEnded)) {
+                prior = this.exhausted;
+                this.exhausted = id;
+            } else if (way.same(wayClosed)) {
+                prior = this.closed;
+                this.closed = id;
+            }
+        } else if (is<EnterBody | Empty>(at)) {
+            prior = this.completed;
+            this.completed = id;
+        }
+        if (prior !== null && carriesWork(code, actions, prior)) {
+            return false;
+        }
+        if (prior !== null && is<Edge>(at)) {
+            const earlier = code.start(prior).site;
+            // Several internal operations can finish at one phase. A
+            // repeated signal of the same operation has no second owner.
+            if (is<Edge>(earlier) && (at.same(earlier) || at.way.same(wayFailed))) {
+                return false;
+            }
+        }
+        return true;
+    }
+}
+
+export class Starts {
+    private readonly offsets: Uint32Vector;
+    private rows: List<List<AlternativesAt>>;
+    private readonly expressions: uint32;
+
+    constructor(code: Verified) {
+        const tree = code.body.structure();
+        const n = rowCount(tree.statements);
+        this.expressions = n;
+        let first = new Uint32Vector(n + rowCount(tree.expressions));
+        let rows = createList<List<AlternativesAt>>();
+        for (let i: uint32 = 0; i < n + rowCount(tree.expressions); i += 1) {
+            first.append(rowCount(rows));
+            const count =
+                i < n
+                    ? rowCount(rowAt(tree.statements, i).site.phases)
+                    : rowCount(rowAt(tree.expressions, i - n).site.phases);
+            for (let j: uint32 = 0; j < count; j += 1) {
+                appendRow(rows, createList<AlternativesAt>());
+            }
+        }
+        this.offsets = move(first);
+        this.rows = move(rows);
+    }
+
+    private position(point: Point): uint32 {
+        const node = point.node;
+        const number = is<StatementRef>(node) ? node.position : this.expressions + node.position;
+        return this.offsets.at(number) + point.phase;
+    }
+
+    at(point: Point): borrow<List<AlternativesAt>, this> {
+        return rowAt(this.rows, this.position(point));
+    }
+
+    include(this: mut<Starts>, code: Verified, actions: Actions, at: Point, id: StartId): boolean {
+        const index = this.position(at);
+        let rows: mut<List<AlternativesAt>> = editRow(this.rows, index);
+        for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+            if (same(code.start(rowAt(rows, i).first), code.start(id))) {
+                return editRow(rows, i).include(code, actions, id);
+            }
+        }
+        let item = new AlternativesAt(id);
+        const valid = item.include(code, actions, id);
+        appendRow(rows, move(item));
+        return valid;
+    }
+}
+
+export class Landing implements ImplicitlyCopyable {
+    readonly route: RouteId;
+    readonly point: Point | null;
+
+    constructor(route: RouteId, point: Point | null) {
+        this.route = route;
+        this.point = point;
+    }
+}
+
+function arrives(start: Start, at: Context): boolean {
+    const left = start.waiting;
+    const right = at.waiting;
+    const a = start.closing;
+    const b = at.closing;
+    return (
+        (left === null ? right === null : right !== null && left.same(right)) &&
+        (a === null ? b === null : b !== null && a.same(b))
+    );
+}
+
+function completed(code: Verified, op: OperationId, at: Context): StartId | null {
+    const run = code.starts(op);
+    let found: StartId | null = null;
+    for (let i: uint32 = 0; i < run.count; i += 1) {
+        const id = code.at(run, i);
+        const start = code.start(id);
+        const edge = start.site;
+        if (is<Edge>(edge) && edge.way.same(wayCompleted) && arrives(start, at)) {
+            if (found !== null) {
+                return null;
+            }
+            found = id;
+        }
+    }
+    return found;
+}
+
+export function resumption(code: Verified, id: StartId): boolean {
+    const at = code.start(id).site;
+    const answer = code.answer(id);
+    return (
+        is<Edge>(at) &&
+        at.way.same(wayCompleted) &&
+        is<Possible>(answer) &&
+        is<ResumeWaiting>(code.route(answer.route).to) &&
+        proofOnly(code, code.body.structure().link(at.operation).point)
+    );
+}
+
+function entrance(code: Verified, op: OperationId): Point {
+    const tree = code.body.structure();
+    let id = op;
+    for (let i: uint32 = 0; i < code.body.operationCount(); i += 1) {
+        const point = tree.link(id).point;
+        if (!proofOnly(code, point)) {
+            return point;
+        }
+        const node = point.node;
+        const operation = code.body.row(id).operation;
+        if (is<StatementRef>(node)) {
+            const row = rowAt(tree.statements, node.position);
+            if (is<Sequence>(row.kind)) {
+                return row.kind.enter;
+            }
+            if (is<Repeat>(operation) && is<Traversal<Child, Pause, Point>>(row.kind)) {
+                return row.kind.request;
+            }
+        }
+        if (is<Scope>(operation) && operation.body.count !== 0) {
+            id = code.body.operation(operation.body, 0);
+            continue;
+        }
+        return new Point(node, 0);
+    }
+    return tree.link(op).point;
+}
+
+function changedStarts(code: Verified, actions: Actions): Uint32Vector {
+    let changed = zeros(code.startCount());
+    for (let i: uint32 = 0; i < code.changeCount(); i += 1) {
+        const item = code.change(new Id<FlagChange>(i));
+        const at = item.at;
+        if (is<Id<Start>>(at) && actions.reads(item.flag.position)) {
+            changed.replace(at.position, 1);
+        }
+    }
+    return move(changed);
+}
+
+// Resolve forwarding chains once. A named completion stops the chain
+// even when no end runs there. Only unnamed normal steps can forward.
+function terminals(code: Verified, links: Uint32Vector): Uint32Vector {
+    const count = links.count();
+    let result = zeros(count);
+    let trail = new Uint32Vector(count);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        let at = i;
+        while (result.at(at) === 0 && links.at(at) !== 0) {
+            result.replace(at, count + 1);
+            trail.append(at);
+            const id = new Id<Start>(links.at(at) - 1);
+            const answer = code.answer(id);
+            if (!is<Possible>(answer)) {
+                return zeros(0);
+            }
+            at = answer.route.position;
+        }
+        if (result.at(at) > count) {
+            return zeros(0);
+        }
+        if (result.at(at) === 0) {
+            result.replace(at, at + 1);
+        }
+        const last = result.at(at);
+        while (trail.count() !== 0) {
+            result.replace(trail.pop(), last);
+        }
+    }
+    return move(result);
+}
+
+export class Landings {
+    private readonly targets: List<Point | null>;
+    private readonly links: Uint32Vector;
+    private readonly last: Uint32Vector;
+    private readonly changed: Uint32Vector;
+    readonly conflict: Point | null;
+
+    constructor(code: Verified, points: List<Point | null>, actions: Actions) {
+        const changed = changedStarts(code, actions);
+        let targets = createList<Point | null>();
+        let links = zeros(code.routeCount());
+        let linked = zeros(code.startCount());
+        let conflict: Point | null = null;
+        for (let i: uint32 = 0; i < code.routeCount(); i += 1) {
+            const id = new Id<Route>(i);
+            const to = code.route(id).to;
+            let target: Point | null = null;
+            if (is<Next>(to)) {
+                target = entrance(code, to.operation);
+            } else if (is<First>(to)) {
+                const block = code.block(to.block);
+                if (block.count > 0) {
+                    target = entrance(code, code.body.operation(block, 0));
+                }
+            } else if (is<Completed>(to)) {
+                const point = code.body.structure().link(to.operation).point;
+                target = point;
+                if (proofOnly(code, point)) {
+                    const step = completed(code, to.operation, code.arrival(id));
+                    if (step !== null) {
+                        const actual = rowAt(points, step.position);
+                        const answer = code.answer(step);
+                        if (actual !== null && !proofOnly(code, actual)) {
+                            target = actual;
+                        } else if (
+                            is<Possible>(answer) &&
+                            is<Normal>(code.route(answer.route).reason) &&
+                            (resumption(code, step) ||
+                                (!carriesWork(code, actions, step) && changed.at(step.position) === 0))
+                        ) {
+                            target = null;
+                            links.replace(i, step.position + 1);
+                            linked.replace(step.position, 1);
+                        }
+                    }
+                }
+            }
+            if (target !== null && proofOnly(code, target) && conflict === null) {
+                conflict = target;
+            }
+            appendRow<Point | null>(targets, target);
+        }
+        for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+            const id = new Id<Start>(i);
+            if (linked.at(i) === 0 && resumption(code, id)) {
+                const at = code.start(id).site;
+                if (is<Edge>(at)) {
+                    conflict = code.body.structure().link(at.operation).point;
+                    break;
+                }
+            }
+        }
+        const last = terminals(code, links);
+        if (last.count() !== code.routeCount()) {
+            conflict = new Point(code.body.structure().root, 0);
+        }
+        this.targets = move(targets);
+        this.links = move(links);
+        this.last = move(last);
+        this.changed = move(changed);
+        this.conflict = conflict;
+    }
+
+    next(route: RouteId): StartId | null {
+        const n = this.links.at(route.position);
+        return n === 0 ? null : new Id<Start>(n - 1);
+    }
+
+    changes(id: StartId): boolean {
+        return this.changed.at(id.position) !== 0;
+    }
+
+    at(route: RouteId): Landing {
+        const i = this.last.at(route.position) - 1;
+        return new Landing(new Id<Route>(i), rowAt(this.targets, i));
+    }
+}
+
+function sameTarget(code: Verified, a: Landing, b: Landing): boolean {
+    const x = a.point;
+    const y = b.point;
+    if (x !== null || y !== null) {
+        return (
+            x !== null &&
+            y !== null &&
+            x.phase === y.phase &&
+            (is<StatementRef>(x.node)
+                ? is<StatementRef>(y.node) && x.node.position === y.node.position
+                : is<ExpressionRef>(y.node) && x.node.position === y.node.position)
+        );
+    }
+    const left = code.route(a.route).to;
+    const right = code.route(b.route).to;
+    if (is<LoopStep>(left)) {
+        return is<LoopStep>(right) && left.loop.same(right.loop);
+    }
+    if (is<LoopBody>(left)) {
+        return is<LoopBody>(right) && left.loop.same(right.loop);
+    }
+    if (is<AfterLoop>(left)) {
+        return is<AfterLoop>(right) && left.loop.same(right.loop);
+    }
+    return is<First>(left) && is<First>(right) && left.block.same(right.block);
+}
+
+function sameWork(code: Verified, a: StartId, b: StartId): boolean {
+    const left = code.exits(a);
+    const right = code.exits(b);
+    if (left.count !== right.count) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < left.count; i += 1) {
+        const x = code.exit(code.at(left, i));
+        const y = code.exit(code.at(right, i));
+        if (!x.scope.same(y.scope)) {
+            return false;
+        }
+    }
+    // A shared action id identifies the full chain, including the failed-end routes.
+    const u = code.answer(a);
+    const v = code.answer(b);
+    if (!is<Possible>(u) || !is<Possible>(v)) {
+        return false;
+    }
+    const x = code.route(u.route).first;
+    const y = code.route(v.route).first;
+    return x === null ? y === null : y !== null && x.same(y);
+}
+
+function localPath(code: Verified, landings: Landings, a: StartId, b: StartId): boolean {
+    let left = a;
+    let right = b;
+    while (true) {
+        const x = code.answer(left);
+        const y = code.answer(right);
+        if (
+            !is<Possible>(x) ||
+            !is<Possible>(y) ||
+            !is<Normal>(code.route(x.route).reason) ||
+            !is<Normal>(code.route(y.route).reason) ||
+            landings.changes(left) ||
+            landings.changes(right) ||
+            !sameWork(code, left, right) ||
+            !arrives(code.start(left), code.arrival(x.route)) ||
+            !arrives(code.start(right), code.arrival(y.route))
+        ) {
+            return false;
+        }
+        const u = landings.next(x.route);
+        const v = landings.next(y.route);
+        if (u === null || v === null) {
+            return u === null && v === null && sameTarget(code, landings.at(x.route), landings.at(y.route));
+        }
+        left = u;
+        right = v;
+    }
+}
+
+export function commonCompletion(code: Verified, landings: Landings, rows: List<AlternativesAt>): boolean {
+    let first: StartId | null = null;
+    for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+        const row = rowAt(rows, i);
+        const id = row.completed;
+        if (
+            id === null ||
+            row.failed !== null ||
+            row.left !== null ||
+            row.yes !== null ||
+            row.no !== null ||
+            row.closed !== null ||
+            row.exhausted !== null ||
+            row.replacement !== null
+        ) {
+            return false;
+        }
+        if (first !== null && !localPath(code, landings, first, id)) {
+            return false;
+        }
+        first = id;
+    }
+    return first !== null;
 }

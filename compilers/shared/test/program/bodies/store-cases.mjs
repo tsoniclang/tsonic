@@ -1,3 +1,5 @@
+import { fileClass } from "./damage.mjs";
+
 // Both readers trace the exported entry. A call label names a source call
 // below, not the operations inside it. Initial local declarations are silent.
 // "spread xs" observes the named source before the next child. "install dst"
@@ -174,6 +176,86 @@ export const storeCases = [
                 schedule: [],
                 events: ["call open", "call open", "end old", "fail end old", "install dst", "end fresh"],
                 result: { raised: "old" },
+            },
+        ],
+    },
+    {
+        // On the two failures the real broker cannot have, distinguish each
+        // acquired value by the number stored by its constructor. Files 1 and
+        // 3 are the originals, 4 is the guard and 5 and 6 are replacements.
+        name: "a failed acquisition ends exactly the live prefix",
+        content: {
+            library: true,
+            ambient: { app: ["lang:all"] },
+            boundary: true,
+            source:
+                fileClass +
+                `
+                function acquire(n: int32): File {
+                    if (n === 0) throw new Error("factory");
+                    return new File(n);
+                }
+                export function retire(initial: int32, next: int32): int32 {
+                    let pending = acquire(1);
+                    let notifications = acquire(initial);
+                    {
+                        const guard = acquire(4);
+                        pending = acquire(5);
+                        notifications = acquire(next);
+                        return 9;
+                    }
+                }`,
+        },
+        entry: "retire",
+        scenarios: [
+            {
+                inputs: [0, 6],
+                decisions: [],
+                faults: ["call acquire"],
+                schedule: [],
+                events: ["call acquire", "call acquire", "fail call acquire", "end 1"],
+                result: { raised: "factory" },
+            },
+            {
+                inputs: [3, 0],
+                decisions: [],
+                faults: ["call acquire"],
+                schedule: [],
+                events: [
+                    "call acquire",
+                    "call acquire",
+                    "call acquire",
+                    "call acquire",
+                    "end 1",
+                    "install pending",
+                    "call acquire",
+                    "fail call acquire",
+                    "end 4",
+                    "end 3",
+                    "end 5",
+                ],
+                result: { raised: "factory" },
+            },
+            {
+                inputs: [3, 6],
+                decisions: [],
+                faults: [],
+                schedule: [],
+                events: [
+                    "call acquire",
+                    "call acquire",
+                    "call acquire",
+                    "call acquire",
+                    "end 1",
+                    "install pending",
+                    "call acquire",
+                    "end 3",
+                    "install notifications",
+                    "end 4",
+                    "end 6",
+                    "end 5",
+                ],
+                result: { returned: 9 },
             },
         ],
     },

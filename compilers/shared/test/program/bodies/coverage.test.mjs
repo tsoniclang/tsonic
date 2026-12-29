@@ -14,9 +14,11 @@ import { projectOf, readCases } from "../../cases/read.mjs";
 import {
     accountReadings,
     awaitedAccess,
+    capturedAddress,
     compileBodyClient,
     entryHomes,
     indexedReading,
+    inputReplacement,
     nestedReading,
 } from "./readings.mjs";
 import { include, measure, summary, totals } from "./counts.mjs";
@@ -91,6 +93,8 @@ test("every admitted root publishes both cleanup projections in each reached dom
         await context.test("reject " + name, () => rejectDamaged(api, damage));
     }
     await context.test("reject a noncopyable load without acquisition", () => missingAccess(api));
+    await context.test("forward whole writes and stop at fields", () => inputReplacement(api));
+    await context.test("separate lexical capture from a retained address", () => capturedAddress(api));
     await context.test("initialize owned input homes once before suspension", () => entryHomes(api));
     await context.test("await takes fresh tasks with both owned and scalar results", () => awaitedAccess(api));
     await context.test("call order and replacement failures", () => compareCalls(api));

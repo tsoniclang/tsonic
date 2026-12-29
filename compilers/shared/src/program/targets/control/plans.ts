@@ -1,3 +1,4 @@
+import { resumption } from "./signals.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import type { Child, ScopeRow } from "../../../core/bodies/links.js";
 import { Id } from "../../../base/identity/id.js";
@@ -90,7 +91,7 @@ function bit(view: Observations, id: FlagId): Guard {
     return new Guard(scope(view, view.code.flag(id).scope), id.position);
 }
 
-function before(exits: Departures, id: ActionId): List<Change> {
+function before(exits: Departures, id: ActionId | StartId): List<Change> {
     let rows = createList<Change>();
     const changes = exits.flags.changes(id);
     for (let i: uint32 = 0; i < changes.count(); i += 1) {
@@ -578,7 +579,8 @@ export function bindPlan(exits: Departures, bindingCount: uint32): CleanupPlan |
                 start = editRow(locals, index).bind(request, editRow(steps, index), part.first, part.after, null);
                 read = samples(rowAt(steps, index), start);
             }
-            const next: Arrive | EntryKey = j === count ? new Arrive() : exits.entry(id, j + 1);
+            const after = j === count ? exits.onward(id) : exits.entry(id, j + 1);
+            const next: Arrive | EntryKey = after === null ? new Arrive() : after;
             const route = new EntryRoute(
                 part.key,
                 part.scope,
@@ -587,7 +589,8 @@ export function bindPlan(exits: Departures, bindingCount: uint32): CleanupPlan |
                 fallback(exits, id),
             );
             const value = j === 0 ? installs.value(view, id) : null;
-            appendRow(entries, new Entry(route, move(read), createList<Change>(), null, move(value)));
+            const changes = j === first && resumption(code, id) ? before(exits, id) : createList<Change>();
+            appendRow(entries, new Entry(route, move(read), move(changes), null, move(value)));
         }
     }
     const all = new Cleanup(view.owner, move(entries), move(regions), plans(steps));

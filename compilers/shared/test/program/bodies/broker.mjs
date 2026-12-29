@@ -1,0 +1,307 @@
+import assert from "node:assert/strict";
+import { followCleanup } from "./selected-cleanup.mjs";
+
+// Exercise the actual exits published for executor/broker.retire. Each
+// reader locates the operation in its own representation. No operation
+// number, binding position, source offset or proof label crosses between them.
+function trial(which, failures) {
+    const events = [];
+    // Each probe starts at one real departure. At the second exchange,
+    // pending has already changed. Outside the lock both have changed.
+    const installed = new Set();
+    if (which !== "lock" && which !== "pending") {
+        installed.add("pending");
+    }
+    if (which !== "lock" && which !== "pending" && which !== "notifications") {
+        installed.add("notifications");
+    }
+    return {
+        release(name) {
+            const action = name === "guard" ? "unlock" : "end " + name + (installed.has(name) ? " new" : " old");
+            events.push(action);
+            return failures.includes(action) ? action : null;
+        },
+        install(name) {
+            assert.ok(!installed.has(name), "duplicate install " + name);
+            installed.add(name);
+            events.push("install " + name);
+        },
+        result(error) {
+            return { events, error };
+        },
+    };
+}
+
+function selectedRoutes(api, body) {
+    const cleanup = api.textCleanup(body);
+    const statement = ref => api.textStatement(body, ref);
+    const expression = use => api.textExpression(body, use.expression);
+    const name = ref => api.textBinding(body, ref.position).name;
+    function contexts(row, point) {
+        const event = row.events[point.phase];
+        assert.deepEqual(event.point, point);
+        assert.ok(event.reachable);
+        const set = event.outcomes;
+        return api.variantContexts(set) === "Outcomes" ? [set.value] : set.value;
+    }
+    function exits(row, point, way) {
+        return contexts(row, point).flatMap(answer => {
+            const outcome = answer[way];
+            if (!outcome) {
+                return [];
+            }
+            assert.equal(api.variantOutcome(outcome), "Path");
+            return [outcome.value.transfer.entry];
+        });
+    }
+    const root = statement(body.root);
+    const declarations = root.kind.value.children.map(statement);
+    const lock = declarations.find(row =>
+        row.kind.value.children?.some(child => {
+            const candidate = statement(child).kind;
+            return api.variantStatement(candidate) === "Declare" && name(candidate.value.binding) === "guard";
+        }),
+    );
+    const rows = lock.kind.value.children.map(statement);
+    function call(use) {
+        const node = expression(use);
+        assert.equal(api.variantExpression(node.kind), "Call");
+        const paths = exits(node, node.kind.value.invoke, "failed");
+        assert.equal(node.kind.value.target.fails, paths.length > 0);
+        return paths;
+    }
+    const stores = new Map();
+    for (const row of rows) {
+        if (api.variantStatement(row.kind) !== "Store") {
+            continue;
+        }
+        const op = row.kind.value;
+        const base = op.place.place;
+        if (!base || base.path.length || api.variantRoot(base.root) !== "BindingRef") {
+            continue;
+        }
+        const destination = base.root.value;
+        const id = name(destination);
+        if (id !== "notifications" && id !== "pending") {
+            continue;
+        }
+        const answers = contexts(row, op.replace);
+        assert.equal(answers.length, 1);
+        const key = answers[0].replacement;
+        const installation = cleanup.entries[key.position].install;
+        assert.deepEqual(installation.destination, base);
+        assert.deepEqual(installation.at, op.install);
+        assert.ok(!stores.has(id));
+        stores.set(id, { destination, key, at: op.install, input: op.value });
+    }
+    assert.deepEqual([...stores.keys()], ["pending", "notifications"]);
+    assert.notDeepEqual(stores.get("pending").key, stores.get("notifications").key);
+    const initialMap = declarations.find(
+        row => api.variantStatement(row.kind) === "Declare" && name(row.kind.value.binding) === "notifications",
+    );
+    assert.deepEqual(call(initialMap.kind.value.initial), []);
+    const exchange = expression(stores.get("notifications").input).kind.value;
+    assert.deepEqual(call(exchange.inputs[1]), []);
+    const protectedStatement = declarations.find(row => api.variantStatement(row.kind) === "Protected").kind.value;
+    const protectedCall = expression(
+        statement(statement(protectedStatement.body).kind.value.children[0]).kind.value.value,
+    );
+    const [inside] = contexts(protectedCall, protectedCall.kind.value.invoke);
+    const handler = inside.failed.value.transfer.arrival.value;
+    assert.deepEqual(handler.handler, protectedStatement.handler.body);
+    assert.deepEqual(handler.error, protectedStatement.handler.error);
+    const finalizer = statement(protectedStatement.finalizer).kind.value;
+    const traversal = finalizer.children.map(statement).find(row => api.variantStatement(row.kind) === "Traversal");
+    const notify = statement(statement(traversal.kind.value.body).kind.value.children[0]);
+    const branch = declarations.find(row => api.variantStatement(row.kind) === "Branch").kind.value;
+    const posts = expression(expression(branch.test).kind.value.right).kind.value.left;
+    const routes = {
+        lock: call(rows[0].kind.value.initial),
+        unlocked: exits(lock, lock.kind.value.fallthrough, "completed"),
+        posts: call(posts),
+        callback: call(notify.kind.value.value),
+        finish: exits(root, root.kind.value.fallthrough, "left"),
+    };
+    return (which, failures) => {
+        const store = stores.get(which);
+        const keys = store ? [store.key] : routes[which];
+        assert.ok(keys.length, "no selected " + which);
+        return keys.map(key => {
+            const run = trial(which, failures);
+            const end = work => {
+                assert.equal(api.variantRoot(work.value.root), "BindingRef");
+                assert.equal(work.value.path.length, 0);
+                return run.release(name(work.value.root.value));
+            };
+            const pending = store && { ...store, write: destination => run.install(name(destination)) };
+            const result = followCleanup(api, cleanup, key, null, end, pending);
+            return run.result(result);
+        });
+    };
+}
+
+function proofRoutes(code, names) {
+    const { body, facts } = code;
+    const { rows } = body;
+    const positions = run => rows.pool.positions.rows.slice(run.first, run.first + run.count);
+    const name = place => rows.slots.rows[rows.places.rows[place.position].root.value.position].name?.text;
+    const operation = i => rows.operations.rows[i].operation.value;
+    const routes = { pending: [], notifications: [], lock: [], unlocked: [], posts: [], callback: [], finish: [] };
+    const root = positions(body.root);
+    const last = root.at(-1);
+    assert.ok(operation(last).exit);
+    const protectedBlock = root
+        .map(operation)
+        .flatMap(op => (op.body ? positions(op.body).map(operation) : []))
+        .find(op => op.finalizer);
+    const finalizer = protectedBlock.finalizer;
+    const notifications = [];
+    function calls(run) {
+        for (const i of positions(run)) {
+            const op = operation(i);
+            if (op.target?.value.callee) {
+                notifications.push(i);
+            }
+            if (op.body) {
+                calls(op.body);
+            }
+            if (op.yes) {
+                calls(op.yes);
+            }
+            if (op.no) {
+                calls(op.no);
+            }
+            if (op.step) {
+                calls(op.step);
+            }
+        }
+    }
+    calls(finalizer.body);
+    assert.ok(notifications.length);
+    const at = key => facts.routes.rows[key.position];
+    const action = key => facts.actions.rows[key.position];
+    const release = work => facts.releases.rows[work.step.position];
+    const callee = index => names[operation(index).target?.value.position];
+    const constructors = new Set();
+    let handled = 0;
+    for (const [i, start] of facts.starts.rows.entries()) {
+        const site = start.site.value;
+        const called = site.way && callee(site.operation.position);
+        if (called === "constructor") {
+            assert.equal(site.way.label, "completed", "unexpected exit from an empty map constructor");
+            constructors.add(site.operation.position);
+        }
+        const answer = facts.answers.facts[i].value.route;
+        if (!answer) {
+            continue;
+        }
+        if (site.way?.label === "failed" && called === "retire" && at(answer).to.value.protect) {
+            assert.equal(operation(at(answer).to.value.protect.position), protectedBlock);
+            assert.deepEqual(at(answer).to.value.error, protectedBlock.handler.error);
+            handled++;
+        }
+        const first = at(answer).first;
+        if (!first) {
+            continue;
+        }
+        const work = action(first).work.value;
+        if (!work.step) {
+            continue;
+        }
+        const target = name(release(work).place);
+        if (site.write && (target === "pending" || target === "notifications")) {
+            routes[target].push({ answer, store: site.write });
+        } else if (site.way?.label === "completed" && target === "guard") {
+            routes.unlocked.push({ answer });
+        } else if (site.way?.label === "left" && site.operation.position === last) {
+            routes.finish.push({ answer });
+        } else if (site.way?.label === "failed") {
+            const index = site.operation.position;
+            if (index === notifications[0]) {
+                routes.callback.push({ answer });
+            }
+            if (called === "lock") {
+                routes.lock.push({ answer });
+            }
+            if (called === "retire") {
+                routes.posts.push({ answer });
+            }
+        }
+    }
+    assert.equal(constructors.size, 2, "both empty maps must be constructed");
+    assert.equal(handled, 1);
+    return (which, failures) => {
+        assert.ok(routes[which].length, "no proof " + which);
+        return routes[which].map(({ answer, store }) => {
+            const run = trial(which, failures);
+            const visited = new Set();
+            let id = at(answer).first;
+            let result = null;
+            while (id !== null) {
+                assert.ok(!visited.has(id.position), "cycle in proof cleanup");
+                visited.add(id.position);
+                const step = action(id);
+                const work = step.work.value;
+                id = step.then;
+                if (work.step) {
+                    const row = release(work);
+                    if (row.plain) {
+                        continue;
+                    }
+                    const error = run.release(name(row.place));
+                    if (error !== null) {
+                        result = error;
+                        id = at(step.failure.value.route).first;
+                    }
+                } else {
+                    assert.deepEqual(work.write, store);
+                    assert.deepEqual(work.value, operation(store.position).value);
+                    run.install(name(work.place));
+                }
+            }
+            return run.result(result);
+        });
+    };
+}
+
+export function compareBrokerExits(api, assembly, body) {
+    const instances = assembly.program.rows.instances.facts;
+    const code = instances[body.id.value.position].code;
+    const proof = proofRoutes(
+        code,
+        instances.map(row => row.name),
+    );
+    const selected = selectedRoutes(api, body);
+    const outer = ["end notifications old", "end pending old"];
+    function compare(which, events, failures = []) {
+        const expected = { events, error: failures.at(-1) ?? null };
+        const left = proof(which, failures);
+        const right = selected(which, failures);
+        for (const trace of left) {
+            assert.deepEqual(trace, expected, "proof " + which);
+        }
+        for (const trace of right) {
+            assert.deepEqual(trace, expected, "selected " + which);
+        }
+        assert.deepEqual(left, right, "all " + which + " contexts");
+    }
+    compare("lock", outer);
+    compare("unlocked", ["unlock"]);
+    compare("pending", ["end pending old", "install pending"]);
+    compare("notifications", ["end notifications old", "install notifications"]);
+    compare(
+        "pending",
+        ["end pending old", "install pending", "unlock", "end notifications old", "end pending new"],
+        ["end pending old"],
+    );
+    compare(
+        "notifications",
+        ["end notifications old", "install notifications", "unlock", "end notifications new", "end pending new"],
+        ["end notifications old"],
+    );
+    const after = ["end notifications new", "end pending new"];
+    for (const way of ["posts", "callback", "finish"]) {
+        compare(way, after);
+        compare(way, after, after);
+    }
+}

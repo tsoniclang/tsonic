@@ -1,5 +1,5 @@
 /** [lld]
- * Owns: Group whole list positions and propagate their storage needs
+ * Owns: Group whole list positions and propagate storage needs along selected loans
  * Join each whole owner with its direct formal, including a task or sequence
  * producer. A synchronous read constrains the lender without joining callers.
  * A loan into a producer needs general storage on both sides. Inputs exposed
@@ -41,7 +41,7 @@ export class StorageUses {
         groups: owned<Uint32Vector>,
         marks: owned<Uint32Vector>,
         readInputs: owned<PairIndex>,
-        backing: owned<Uint32Vector>,
+        locations: owned<Uint32Vector>,
     ) {
         design();
     }
@@ -60,6 +60,16 @@ export class StorageUses {
         design();
     }
 
+    /** [lld] Whether a whole referent reached from this node can be replaced, including on a failing call. */
+    replaces(node: uint32): boolean {
+        design();
+    }
+
+    /** [lld] Whether a retained or passed loan needs this whole binding beyond lexical capture. */
+    requiresAddress(node: uint32): boolean {
+        design();
+    }
+
     /** [lld] Whether a surviving projection requires this origin to keep its backing. */
     requiresBacking(node: uint32): boolean {
         design();
@@ -71,6 +81,14 @@ export class StorageUses {
  * operations, removals and read and change projections independently. Reserve
  * without insertion need not change length. Mark read formals by body and
  * final group after joining owners. A read view does not join unrelated callers.
+ *
+ * Keep three independent requirements per node. For a whole replacement,
+ * start from LoanFlow.replaced and the actual loan of a declared external
+ * whole write on either exit. For an address, start from observed identity,
+ * returned loans and mutable arguments. Carry each requirement back through
+ * transfers of the same loan and reborrows of its whole referent. Stop at
+ * proper projections and the common outside node. Neither a lexical capture
+ * nor a pause supplies an address requirement on its own.
  *
  * Seed lasting projections from returned, captured, suspended and escaping
  * views and uses requiring a stable element address. Follow the selected
