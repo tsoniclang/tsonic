@@ -6,8 +6,9 @@ import type { borrow } from "../platform/core.js";
 import { Retained } from "./retained.js";
 import { FunctionValue, Literal } from "../core/bodies/expressions.js";
 import type { Child } from "../core/bodies/links.js";
-import { ExpressionRef } from "../core/bodies/structure.js";
-import { rowAt, rowCount } from "../platform/list.js";
+import { Choose as Switch } from "../core/bodies/statements.js";
+import { ExpressionRef, StatementRef } from "../core/bodies/structure.js";
+import { type List, rowAt, rowCount } from "../platform/list.js";
 import { Id } from "../base/identity/id.js";
 import { IdList } from "../base/identity/list.js";
 import { type Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
@@ -34,7 +35,7 @@ import {
     Test,
     Unary,
 } from "../core/operations/compute.js";
-import type { Constant } from "../core/storage/constant.js";
+import type { Constant, ConstantId } from "../core/storage/constant.js";
 import {
     Background,
     Advance,
@@ -111,6 +112,23 @@ export class Uses {
             }
         }
         this.selection.storage(tree, this.slots, this.scopes);
+        for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
+            if (!is<Switch<Child>>(rowAt(tree.statements, i).kind)) {
+                continue;
+            }
+            const id = new StatementRef(tree.owner, i);
+            if (this.selection.statement(id)) {
+                const cases = this.selection.cases(id);
+                for (let j: uint32 = 0; j < rowCount(cases.arms); j += 1) {
+                    const constants: borrow<List<ConstantId> | null> = rowAt(cases.arms, j).constants;
+                    if (constants !== null) {
+                        for (let k: uint32 = 0; k < rowCount(constants); k += 1) {
+                            this.constants.append(rowAt(constants, k));
+                        }
+                    }
+                }
+            }
+        }
         for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
             if (!this.selection.expression(new ExpressionRef(tree.owner, i))) {
                 continue;

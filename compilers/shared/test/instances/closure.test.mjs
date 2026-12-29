@@ -28,6 +28,7 @@ test("bare declarations depend on live uses, captures and later writes before nu
     assert.equal(client.declared(2), true, "a typed read needs its binding");
     assert.equal(client.declared(3), true, "a capture needs its binding");
     assert.equal(client.declared(4), true, "a proof write needs the destination slot");
+    assert.equal(client.declared(5), true, "an initializer with no installation keeps its evaluation alone");
 });
 test("compaction closes gaps in ordinals and splits a converted use before its consumer", () => {
     assert.equal(client.compact(false), true);
@@ -72,6 +73,10 @@ test("quotation relocation and operandless array fill survive both passes", () =
     assert.equal(client.forms(), true);
 });
 
+test("switch constants follow surviving equalities and disappear on an effect-only prefix", () => {
+    assert.equal(client.labelConstants(false), true);
+    assert.equal(client.labelConstants(true), true);
+});
 test("switch labels preserve the reached effects, decision owner, shared miss and group-local false", () => {
     for (const guard of [true, false]) {
         for (const effect of [true, false]) {

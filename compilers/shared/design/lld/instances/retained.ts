@@ -36,6 +36,7 @@ import type {
     ScopeRef,
     StatementRef,
 } from "../core/bodies/structure.js";
+import type { ConstantId } from "../core/storage/constant.js";
 import type { Kept } from "./kept.js";
 
 /** [lld] Check the stamp and bounds before indexing a statement, expression, local or scope in either pass. */
@@ -52,7 +53,15 @@ export class Labels {
     /** [lld] Original live destination. Null when only the label effects remain. */
     readonly body: StatementRef | null;
 
-    constructor(keys: owned<List<Child>>, guard: Child | null, body: StatementRef | null) {
+    /** [lld] One equality constant for each retained key, in order. Null for default or a computed test. */
+    readonly constants: List<ConstantId> | null;
+
+    constructor(
+        keys: owned<List<Child>>,
+        guard: Child | null,
+        body: StatementRef | null,
+        constants: owned<List<ConstantId> | null>,
+    ) {
         design();
     }
 }
@@ -82,6 +91,8 @@ export class Retained {
     /**
      * [lld] Walk keys up to the first sure match and guards only after possible matches. A false test with
      * effects stays in place. Preserve an otherwise pure false guard if earlier keys still have effects.
+     * Keep constant ids at exactly the retained indices. A key replaced by a prefix and a false
+     * predicate no longer denotes an equality. No constant list survives that replacement.
      * End the search on an unconditional match. Keep a default shared by a live label and miss only once.
      */
     cases(id: StatementRef): borrow<Cases, this> {
@@ -105,9 +116,11 @@ export class Retained {
 
     /**
      * [lld] Include parameters, captures and protocol locals. Keep initialized declarations and their
-     * initializer effects even if the result is unused. A Declare with initial === null cannot mark its
-     * own binding. After joining proof and typed uses, keep that declaration exactly when its binding
-     * survives, including a later write, read or capture. Drop both unused rows before numbering. A
+     * initializer effects even if the result is unused. Storage requires a surviving installation,
+     * read, write or capture. An initializer that never delivers a value still executes at its own
+     * statement, with no binding or cleanup demand for a value that was never installed. The
+     * declaration alone cannot mark its binding. After joining proof and typed uses, keep it when it
+     * has storage, including a later write, read or capture. Drop both unused rows before numbering. A
      * proof-only temporary follows its slot's use mark. Preserve the bijection of locals and slots.
      */
     binding(id: BindingRef): boolean {

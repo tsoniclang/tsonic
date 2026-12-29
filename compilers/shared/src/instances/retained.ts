@@ -1,3 +1,4 @@
+import type { ConstantId } from "../core/storage/constant.js";
 import { expressionInputs, statementInputs } from "../core/bodies/children.js";
 import type { Protocol, StatementKind } from "../core/bodies/statements.js";
 import type { ExpressionKind } from "../core/bodies/expressions.js";
@@ -112,10 +113,18 @@ export class Labels {
     readonly guard: Child | null;
     readonly body: StatementRef | null;
 
-    constructor(keys: owned<List<Child>>, guard: Child | null, body: StatementRef | null) {
+    readonly constants: List<ConstantId> | null;
+
+    constructor(
+        keys: owned<List<Child>>,
+        guard: Child | null,
+        body: StatementRef | null,
+        constants: owned<List<ConstantId> | null>,
+    ) {
         this.keys = move(keys);
         this.guard = guard;
         this.body = body;
+        this.constants = move(constants);
     }
 }
 
@@ -336,6 +345,12 @@ export class Retained {
         for (let i: uint32 = 0; i < rowCount(op.arms); i += 1) {
             const arm = rowAt(op.arms, i);
             let keys = createList<Child>();
+            const constants: borrow<List<ConstantId> | null> = arm.constants;
+            if (constants !== null && (rowCount(constants) === 0 || rowCount(constants) !== rowCount(arm.keys))) {
+                throw new Error("Invalid arm constant count");
+            }
+            let matches = createList<ConstantId>();
+            let plain = constants !== null;
             let certain = rowCount(arm.keys) === 0;
             let possible = certain;
             for (let j: uint32 = 0; !certain && j < rowCount(arm.keys); j += 1) {
@@ -344,6 +359,14 @@ export class Retained {
                 if (answer === null || values.at(key.expression.position) === 3 || (answer && arm.guard !== null)) {
                     this.predicate(key, answer, waiting);
                     appendRow(keys, key);
+                    if (constants !== null) {
+                        if (answer !== null && !answer) {
+                            // This key becomes a prefix followed by false, not an equality.
+                            plain = false;
+                        } else {
+                            appendRow(matches, rowAt(constants, j));
+                        }
+                    }
                 }
                 certain = answer ?? false;
                 possible = possible || (answer ?? true);
@@ -363,7 +386,8 @@ export class Retained {
             }
             const body = possible && (accepted ?? true) ? arm.body : null;
             if (body !== null || checked !== null || rowCount(keys) !== 0) {
-                appendRow(arms, new Labels(move(keys), checked, body));
+                const retained: List<ConstantId> | null = plain && rowCount(matches) !== 0 ? move(matches) : null;
+                appendRow(arms, new Labels(move(keys), checked, body, move(retained)));
                 this.queue(body, waiting);
             }
             if (certain && (accepted ?? false)) {
@@ -421,11 +445,9 @@ export class Retained {
                     this.queue(child, waiting);
                 }
             }
-        } else if (is<Declare<Child>>(op)) {
-            if (op.initial !== null) {
-                this.local(op.binding);
-            }
         } else if (is<Destructure<Child>>(op)) {
+            this.local(op.count);
+            this.local(op.skipped);
             for (let i: uint32 = 0; i < rowCount(op.parts); i += 1) {
                 this.local(rowAt(op.parts, i).binding);
             }
@@ -548,8 +570,11 @@ export class Retained {
                 const id = local.declaration;
                 if (id !== null && this.statement(id)) {
                     const op: borrow<StatementKind<Child, Pause, Point>> = rowAt(source.statements, id.position).kind;
-                    if (is<Declare<Child>>(op) && op.initial === null && op.binding.position === i) {
-                        this.statements.replace(id.position, 0);
+                    if (is<Declare<Child>>(op) && op.binding.position === i) {
+                        if (op.initial === null) {
+                            this.statements.replace(id.position, 0);
+                        }
+                        // If the initializer never delivers a value, only its evaluation remains.
                         this.intact = false;
                     }
                 }
