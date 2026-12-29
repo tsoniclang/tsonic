@@ -25,7 +25,7 @@ import { runtimeErrorFrom } from "../../runtime/catalog.js";
 import type { RuntimeFile, RuntimeFunction } from "../../runtime/catalog.js";
 import type { RuntimeFiles } from "../../runtime/files.js";
 import { codeLimit, inInstance } from "../../selection/diagnostic.js";
-import { accessNamed, allocatesResult, provided, type LibraryExport } from "../../selection/library.js";
+import { accessNamed, needsAdapter, provided, type LibraryExport } from "../../selection/library.js";
 import { constantName, ImportLink, type Links } from "../../selection/links.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, FieldValue, ObjectBuild, Reference } from "../../tree/expression.js";
@@ -292,6 +292,14 @@ export class Link {
     }
 
     // The binding of a function of the program.
+    taskFrame(this: mut<Link>, program: Program, id: InstanceId | null): Id<Expression> {
+        if (id === null) {
+            throw new Error("Missing selected task frame");
+        }
+        const binding = this.instance(program, id);
+        return reference(this.tree, binding);
+    }
+
     instance(this: mut<Link>, program: Program, id: InstanceId): Id<Binding> {
         const known = this.instances.at(id.position);
         if (known !== null) {
@@ -328,7 +336,7 @@ export class Link {
         }
         const key = program.external(id).rules.effects.runtime;
         if (key !== null) {
-            if (allocatesResult(key)) {
+            if (needsAdapter(key)) {
                 const binding = this.declare(program.external(id).name);
                 this.externals.request(id.position, binding, this.current);
                 return binding;

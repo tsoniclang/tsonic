@@ -8,7 +8,8 @@ import { isResult, type Slot, type SlotId } from "@core/storage/slot";
 import { directNext } from "../frame/next.js";
 import { kindTask } from "@types/domains/domains";
 import { roleTaskSuspend } from "@source/facts";
-import { runtimeObserved } from "../../runtime/catalog.js";
+import { releaser } from "../releases/release.js";
+import { runtimeObserved, runtimeRetainTask } from "../../runtime/catalog.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type Call, SlotTarget, type Target, ValueTarget } from "@core/operations/call";
@@ -255,8 +256,9 @@ function replace(frame: mut<Frame>, source: Source, homes: Homes, operation: Cal
     assign(frame, place, value);
 }
 
-// The producer can omit an observer only for a direct transfer in this block.
-function storedTask(source: Source, id: OperationId, slot: SlotId): boolean {
+// Even a proved inline completion can reject before its eventual await.
+// This observation of a bare promise never admits a frame.
+function needsRejectionObserver(source: Source, id: OperationId, slot: SlotId): boolean {
     const row = source.slot(slot);
     if (!row.content.owned() || !source.program.types.kind(row.type).same(kindTask)) {
         return false;
@@ -330,7 +332,18 @@ export function call(frame: mut<Frame>, source: Source, homes: Homes, id: Operat
         frame.effect(value);
         return;
     }
-    const kept = storedTask(source, id, result) ? frame.link.invoke1(runtimeObserved, value) : value;
+    let kept = value;
+    if (source.layout.selection.index.retainsTask(source.body, id)) {
+        const type = source.program.types.argument(source.slot(result).type, 0);
+        let inputs = new IdList<Expression>();
+        inputs.append(value);
+        inputs.append(releaser(frame.link, source.program, source.layout, type));
+        inputs.append(frame.link.taskFrame(source.program, source.layout.selection.driver.frame));
+        inputs.append(frame.executorValue());
+        kept = frame.link.invoke(runtimeRetainTask, inputs);
+    } else if (needsRejectionObserver(source, id, result)) {
+        kept = frame.link.invoke1(runtimeObserved, value);
+    }
     const stored = returned(frame, source, operation, target, kept);
     give(frame, source, homes, result, stored);
 }
