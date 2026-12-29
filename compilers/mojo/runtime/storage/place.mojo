@@ -12,10 +12,9 @@ comptime Around[mutable: Bool] = UnsafeAnyOrigin[mut=mutable]
 
 
 @always_inline
-def lend[T: AnyType](ref place: T) -> Pointer[T, Read]:
-    """A loan for reading. The wildcard keeps the owner alive as long as the loan is used."""
-    # Only read access escapes through this loan.
-    return Pointer(to=place).unsafe_mut_cast[False]()
+def lend[T: AnyType, //, O: ImmOrigin](ref[O] place: T) -> Pointer[T, O]:
+    """Read through the origin of the borrowed place."""
+    return Pointer(to=place)
 
 
 def constantplace[T: Movable, name: StaticString, make: def() thin -> T]() -> Pointer[T, Read]:
@@ -28,10 +27,9 @@ def constantplace[T: Movable, name: StaticString, make: def() thin -> T]() -> Po
 
 
 @always_inline
-def lendmut[T: AnyType](ref place: T) -> Pointer[T, Change]:
-    """A loan for change. The shared compiler has proved that nobody else has one of this place."""
-    # The shared verifier grants exclusive access until the loan ends.
-    return Pointer(to=place).unsafe_mut_cast[True]()
+def lendmut[T: AnyType, //, O: MutOrigin](ref[O] place: T) -> Pointer[T, O]:
+    """Use the mutable origin granted for this place."""
+    return Pointer(to=place)
 
 
 @always_inline

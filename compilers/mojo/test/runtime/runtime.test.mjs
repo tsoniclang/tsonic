@@ -96,3 +96,29 @@ for (const file of readdirSync("test/runtime")
         });
     }
 }
+
+for (const helper of ["lend", "lendmut", "objectof"]) {
+    test(helper + " tracks a field through the last access", () => {
+        const source = join(folder, "tracked-" + helper + ".mojo");
+        const module = helper === "objectof" ? "object" : "place";
+        const begin = [
+            "from tsonic_runtime." + module + " import " + helper,
+            "@fieldwise_init",
+            "struct Owner(Movable):",
+            "    var text: String",
+            "def main():",
+            '    var owner = Owner(String("field"))',
+            "    var p = " + helper + "(owner.text)",
+        ];
+        const read = helper === "objectof" ? "    print(p == p)" : "    print(p[])";
+        const transfer = "    var moved = owner^";
+        const finish = "    print(moved.text)";
+        writeFileSync(source, [...begin, read, transfer, finish, ""].join("\n"));
+        buildMojo(source, options);
+        writeFileSync(source, [...begin, transfer, read, finish, ""].join("\n"));
+        assert.throws(
+            () => buildMojo(source, options),
+            /error: (?:use of uninitialized value 'owner'|value 'owner' cannot be consumed, because it is used later)/,
+        );
+    });
+}

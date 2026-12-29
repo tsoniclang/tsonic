@@ -1,3 +1,4 @@
+import { Inferred, Assign, Evaluate, Variable } from "../../tree/statement.js";
 import {
     CopyValue,
     type Suspension,
@@ -23,7 +24,6 @@ import type { TypeId } from "@types/rows/type-rows";
 import { fieldName, fieldAt } from "../../layout/class.js";
 import { plainType } from "../../layout/shape.js";
 import { Subscript } from "../../tree/expression.js";
-import { Assign, Evaluate, Variable } from "../../tree/statement.js";
 import { runtimeBox, runtimeKeep } from "../../runtime/catalog.js";
 import { contentType } from "../types/typing.js";
 import { constantOperand } from "../values/constant.js";
@@ -139,7 +139,11 @@ export function save(reading: Reading, frame: mut<Frame>, id: BindingRef, value:
         frame.statement(new Assign(place, given));
     } else {
         const name = frame.name(id);
-        frame.statement(new Variable(name, type, given));
+        if (!held.same(heldValue) && !binding.storage.sharedCell) {
+            frame.statement(new Inferred(name, given, false));
+        } else {
+            frame.statement(new Variable(name, type, given));
+        }
     }
     return frame.local(id);
 }
