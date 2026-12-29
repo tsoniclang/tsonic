@@ -8,6 +8,19 @@ import { type Condition, None, Required, Stated } from "./conditions.js";
 import { SourceText } from "../platform/text.js";
 import { type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
 
+// Separate location keys for writable loans, writable slices and shared loans of interior storage.
+export class NativeSlots implements ImplicitlyCopyable {
+    readonly mutable: boolean;
+    readonly slice: boolean;
+    readonly interior: boolean;
+
+    constructor(mutable: boolean, slice: boolean, interior: boolean) {
+        this.mutable = mutable;
+        this.slice = slice;
+        this.interior = interior;
+    }
+}
+
 class Write implements ImplicitlyCopyable {
     private readonly name: string;
     private readonly modifies: boolean;

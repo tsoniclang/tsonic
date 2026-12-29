@@ -10,7 +10,7 @@ import { type List } from "./platform/list.js";
 import { Program } from "./program/rows/program.js";
 import { SettingsSpan } from "./project/input-data.js";
 import { SourceProject } from "./project/project.js";
-import type { NativeSlots } from "./types/formation/formation.js";
+import type { NativeSlots } from "./source/facts.js";
 import { Check } from "./public/check.js";
 import { type EntryRow, type ModuleRow } from "./public/program.js";
 import { Wanted } from "./public/wanted.js";
@@ -22,6 +22,10 @@ export function createProject(application: boolean): SourceProject {
 }
 
 export function nativeEnding(project: mut<SourceProject>, extension: string): void {
+    design();
+}
+
+export function nativeSlots(project: mut<SourceProject>, slots: NativeSlots | null): void {
     design();
 }
 
@@ -291,10 +295,6 @@ export function stateTruth(project: mut<SourceProject>, id: string, position: ui
 }
 
 export function checkSource(project: mut<SourceProject>): Check {
-    design();
-}
-
-export function checkWithSlots(project: mut<SourceProject>, slots: NativeSlots | null): Check {
     design();
 }
 

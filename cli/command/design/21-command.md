@@ -273,8 +273,8 @@ entry as a checked function argument to the driver wrapper at construction
 and specialize it for the application signature. No library root acquires
 a main function. Demand only reached operations from the selected program.
 
-**Native bindings.** A target whose input or result layout changes the number of formals supplies
-its signature counting function with `target.slots()` at the check. Other targets return null. Never retain the function in the project.
+**Native bindings.** Supply the target's location key convention once with `target.slots()`
+when setting the native file ending. Return null for one slot per input and none for the result.
 After `answer.module`, pass the native implementation shape with
 `answer.binding(id, owner, name, form, arity)`. Use a unique id for each export or member and give the
 class before its members. The owner is the exported class name for a member and null for a top-level

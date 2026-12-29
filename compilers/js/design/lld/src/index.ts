@@ -3,7 +3,7 @@ import { type float64, type ImplicitlyCopyable, type mut, type origins, type uin
 import { type List } from "@platform/list";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
-import type { NativeSlots } from "@types/formation/formation";
+import type { NativeSlots } from "@source/facts";
 import { JavaScriptChoices, type JavaScriptRequest, PreparationIssue } from "./selection/request.js";
 import { plain } from "./layout/model/shape.js";
 import { type JavaScriptEmission } from "./project/emission.js";
