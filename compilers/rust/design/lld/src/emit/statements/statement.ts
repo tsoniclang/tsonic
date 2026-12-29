@@ -81,7 +81,7 @@ function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Br
     design();
 }
 
-/** [lld] Bind the subject once. Use one match arm for each supplied constant run if all qualify. Short-circuit keys and guards in arm order. Keep required prefixes and emit one shared default body when miss names it. */
+/** [lld] Bind the subject once with its chosen storage. Match text on as_str(). Use one match arm for each supplied constant run if all qualify. Short-circuit keys and guards in arm order. Keep required prefixes and emit one shared default body when miss names it. */
 function writeChoose(frame: mut<Frame>, page: Source, id: StatementRef, node: Choose<Use>): void {
     design();
 }

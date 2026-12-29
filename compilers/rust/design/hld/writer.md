@@ -99,6 +99,8 @@ The [statement dispatcher](../lld/src/emit/statements/statement.ts) and [express
 
 For a switch with constant patterns, evaluate the subject at the match and do not save it for subsequent comparisons. The miss body is the default, even when also listed among the arms. Without a native match, evaluate the checked boolean test of each key directly. Never add another comparison around a shared test. For a store whose sole action is an unconditional installation with no earlier change, consume the prepared value at that action directly. Preserve a separate value when there is an intervening end. Catch, close, return and suspension all compute a payload before any end that could consume its inputs.
 
+For a constant text switch, match the subject’s as_str() against the given string literals. For dynamic keys consume the subject use once, including its save. Give a saved read of a union the loan representation declared by that binding. Keep its original tag for predicates even when a key reads the same binding with a narrower type. An individual value key projects its named member from that storage before comparison. Use the read’s declared binding type for the stored enum and the read expression’s type for the projected member. Do not infer a new arm from the earlier tests.
+
 ### Read delivery and predicates
 
 Use.access selects the source operation. Use.mode describes the receiving representation. A CopyValue with read mode and an address representation can pass an already selected reference directly if no saved observation is required. For a through-loan projection keep the pointer. For an owned place take its address. A saved observation across a potentially invalidating evaluation must still take its own copy before handing out the address. The same rule applies to a copied scalar, except that its read representation is by value.
@@ -135,9 +137,13 @@ At a projection or split, emit the supplied BoundCheck at its own event before f
 
 A use describes the requested delivery. A binding, field or invocation result supplies the stored representation. Consult the result passing convention on the selected direct signature or the callable result binding for a call. An owned producer passed to a read parameter still produces an owner. Keep that owner through handoff and convert its arms to the loan form once. In the opposite direction, copy scalar payloads directly and materialize a borrowed payload only for an authorized value copy. Preserve the outer Option independently of the arm. Do not create a new owner for a noncopyable value merely to fit a signature. Publishing a public loan enum alias also marks its declaration as used.
 
+A saved CopyValue holds the owned snapshot until the call takes its address. The receiving read mode does not turn that snapshot into a stored reference. For a saved read loan materialize its declared enum view before saving. Convert a known absence at the typed boundary so no unconstrained None temporary remains. A lifted call and its argument can have the same union type and still require different Rust representations.
+
 ### Present arm acquisition
 
 For Coalesce use the selected left observation once. When Coalesce.acquire is present, open a block inside the present match arm. Execute that point once before returning the bound payload or retained option. Preserve the selected fallback and evaluate it only on absence. When an optional reference supplies a copied owned result, clone only the present referent. When the payload remains a loan keep the reference. No later read of the original left operand may repeat the transfer. Exercise a Mark with an end log returned from either arm of Mark | null ?? Mark. Both paths must close one Mark.
+
+If the left is already the selected present payload, use it once without matching another Option. If acquire transfers an optional saved owner which still has a conditional end, consume the saved Option with take(). This leaves valid empty storage behind the guard even on Rust paths where the compiler cannot prove the guard false. Do not take from a borrowed option or introduce a second owner.
 
 ### Native expression shapes
 
@@ -274,6 +280,10 @@ Hold each closed source function to the [shared charge](../../../shared/design/h
 ### Interpolation
 
 Evaluate each part once in order. Convert a floating point part with the runtime number_text::show for its selected width. This preserves signed zero and the specified shortest decimal representation. Reserve UTF-8 bytes from the length of the resulting text and the original text parts, or the fixed bound for a character, integer or boolean. Use checked addition. A raw numeric value never supplies a string slice.
+
+### Executor forwarding
+
+The outer sequence factory forwards its executor input to the producer. Record that use while printing the argument and finish naming the outer parameter before the worker header. The worker makes its own choice of a name or underscore from its own printed uses. Both signatures keep the selected executor position. Only the one ordinary sequence and request interface is emitted.
 
 ### Native test client
 

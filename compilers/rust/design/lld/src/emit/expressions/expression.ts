@@ -126,7 +126,7 @@ function writeShortCircuit(
     design();
 }
 
-/** [lld] Observe the left once, apply acquire on presence before delivery and evaluate the fallback only on absence. */
+/** [lld] Preserve a known present payload. Take a conditional saved owner once. Observe the left once, apply acquire on presence before delivery and evaluate the fallback only on absence. */
 function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coalesce<Use>): ExpressionId | null {
     design();
 }

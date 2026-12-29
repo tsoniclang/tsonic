@@ -4,6 +4,7 @@
  */
 
 import { design } from "../../../design.js";
+import type { BindingRef } from "@core/bodies/structure";
 import type { Source } from "../frame/source.js";
 import { type Id } from "@base/identity/id";
 import { type mut } from "@platform/core";
@@ -22,6 +23,11 @@ export function tag(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, l
 
 /** [lld] Use the native code representation of a selected failure. */
 export function nativeCode(tree: mut<Tree>, forms: Forms, code: TypeId, value: Id<Expression>): Id<Expression> {
+    design();
+}
+
+/** [lld] A narrowed read still occupies its declared binding. Project only a named member and keep the original tag for predicates. */
+export function readMember(frame: mut<Frame>, page: Source, type: TypeId, root: BindingRef, value: ExpressionId): ExpressionId {
     design();
 }
 
