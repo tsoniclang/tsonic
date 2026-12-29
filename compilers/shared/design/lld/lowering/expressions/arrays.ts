@@ -68,6 +68,11 @@ export class Fill implements ImplicitlyCopyable {
         design();
     }
 
+    /** [lld] True only for the first installation of the leading elements. */
+    initial(): boolean {
+        design();
+    }
+
     /** [lld]
      * Append a variable spread once as AppendRange, retaining its remaining
      * individual element count and the exact install point. Record whole for
