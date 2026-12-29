@@ -50,18 +50,6 @@ export class Records {
         design();
     }
 
-    /** [lld]
-     * Bind a settled observation to its after-operation point. With several visits to
-     * one point retain whether any lacked the field and whether all are now whole.
-     */
-    installed(this: mut<Records>, missing: boolean, whole: boolean): void {
-        design();
-    }
-    /** [lld] Require an observation for this receiver write. No evidence is not a negative answer. */
-    completesReceiver(point: uint32): boolean {
-        design();
-    }
-
     needsFrame(id: SlotId): boolean {
         design();
     }
