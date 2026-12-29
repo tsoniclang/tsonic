@@ -1,3 +1,4 @@
+import { retainedLoan } from "../../layout/loan.js";
 import { nativeAt } from "../frame/events.js";
 import { signalFailed } from "@program/targets/control/bodies";
 import { stableHome } from "./expression.js";
@@ -123,11 +124,7 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
     let declaration = new Declare(index, initial, false);
     const address = addressable(source, use);
     declaration.materialized = !address && frame.routine.variables[index].mode === "in ";
-    if (
-        address &&
-        (destination.storage.suspended || destination.storage.captured || destination.storage.storedLoan) &&
-        !frame.routine.variables[index].mode.isEmpty()
-    ) {
+    if (address && retainedLoan(destination.storage) && !frame.routine.variables[index].mode.isEmpty()) {
         frame.type = target;
         frame.type.address = true;
         let home = "";

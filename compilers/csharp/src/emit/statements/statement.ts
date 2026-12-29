@@ -1,3 +1,4 @@
+import { retainedLoan } from "../../layout/loan.js";
 import { protectedValue } from "../expressions/calls.js";
 import { kindNever, kindVoid } from "@types/domains/domains";
 import { emitOffer } from "../suspension/close.js";
@@ -228,7 +229,7 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
         const binding = source.body.binding(node.binding);
         if (
             initial !== null &&
-            (binding.storage.suspended || binding.storage.captured || binding.storage.storedLoan) &&
+            retainedLoan(binding.storage) &&
             !frame.routine.variables[home].mode.isEmpty() &&
             (initial.save === null || initial.save.position !== node.binding.position)
         ) {
@@ -592,6 +593,7 @@ export function writeTraversal(
         !liveSpan &&
         !element.storage.addressRequired &&
         !element.storage.escapes &&
+        (frame.routine.variables[item].mode.isEmpty() || !retainedLoan(element.storage)) &&
         !element.mode.mutable() &&
         ((is<Elements>(protocol) && protocol.index === null) || is<Producer>(protocol));
     const expression: borrow<Expression> = frame.routine.expressions[sourceValue];

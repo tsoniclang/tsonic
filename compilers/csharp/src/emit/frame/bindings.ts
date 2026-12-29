@@ -1,4 +1,4 @@
-import { storedInput, copiedInput } from "../../layout/loan.js";
+import { storedInput, copiedInput, retainedLoan } from "../../layout/loan.js";
 import { spanType } from "../values/array.js";
 import type { Selection } from "@program/targets/control/select";
 import { Id } from "@base/identity/id";
@@ -38,15 +38,7 @@ export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, bod
 
 export function listHome(layout: Layout, binding: Binding, type: Type): Type {
     const facts: borrow<Storage> = binding.storage;
-    if (
-        type.view &&
-        !facts.requiresBacking &&
-        !facts.suspended &&
-        !facts.captured &&
-        !facts.escapes &&
-        !facts.storedLoan &&
-        !binding.mode.owned()
-    ) {
+    if (type.view && !facts.requiresBacking && !retainedLoan(facts) && !facts.escapes && !binding.mode.owned()) {
         return spanType(type, binding.mode.mutable());
     }
     const needs = binding.storage.list;
@@ -307,7 +299,7 @@ function reserveLocal(body: SelectedBody, layout: mut<Layout>, row: Routine, id:
     let names: string[] = [row.variables[id.position].name];
     for (let i: uint32 = 0; i < rowCount(op.captures); i += 1) {
         const capture = nested.binding(rowAt(nested.signature.captures, i));
-        if (capture.storage.storedLoan) {
+        if (capture.storage.storedLoan || capture.storage.interfaceLoan) {
             return null;
         }
         const name = capturedName(body, row, rowAt(op.captures, i));

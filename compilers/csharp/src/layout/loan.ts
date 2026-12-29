@@ -69,6 +69,10 @@ export function copiedInput(body: SelectedBody, input: uint32): boolean {
     return false;
 }
 
+export function retainedLoan(storage: Storage): boolean {
+    return storage.storedLoan || storage.interfaceLoan || storage.captured || storage.suspended;
+}
+
 export function storedInput(body: SelectedBody, id: BindingRef, type: Type): boolean {
     if (copiedInput(body, id.position)) {
         return false;
@@ -78,11 +82,7 @@ export function storedInput(body: SelectedBody, id: BindingRef, type: Type): boo
     const storage: borrow<Storage> = input.storage;
     return (
         !input.mode.owned() &&
-        (storage.storedLoan ||
-            storage.captured ||
-            storage.suspended ||
-            activation ||
-            (storage.escapes && body.signature.result.mode.owned())) &&
+        (retainedLoan(storage) || activation || (storage.escapes && body.signature.result.mode.owned())) &&
         !type.view &&
         !(
             input.mode.read() &&

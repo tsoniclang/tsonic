@@ -1,3 +1,4 @@
+import { retainedLoan } from "../../layout/loan.js";
 import { Type } from "../../tree/type.js";
 import { Arrive } from "@program/targets/control/cleanup";
 import { protectedValue } from "../expressions/calls.js";
@@ -132,7 +133,7 @@ export function traversalElement(
     const home = frame.homes.local(loop.item);
     const type = frame.routine.expressionTypes[collection];
     if (
-        !binding.storage.suspended ||
+        !retainedLoan(binding.storage) ||
         frame.routine.variables[home].mode.isEmpty() ||
         !type.inlineStorage.isEmpty() ||
         type.stackOnly ||
@@ -247,7 +248,7 @@ export function cursorItem(
     const previous = frame.type;
     const type = frame.routine.variables[frame.homes.local(loop.item)].type;
     if (
-        (item.storage.suspended || item.storage.storedLoan || item.storage.captured) &&
+        retainedLoan(item.storage) &&
         !frame.routine.variables[frame.homes.local(loop.item)].mode.isEmpty() &&
         frame.routine.expressionTypes[result].keyword === "global::Tsonic.Runtime.UnionLoan"
     ) {
