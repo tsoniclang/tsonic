@@ -175,8 +175,12 @@ function inspectionProject(kind) {
         mkdirSync(join(root, dir), { recursive: true });
     }
     write("tsonic.json", JSON.stringify({ main: "src/main.ts", targets: ["rust"] }));
-    write(runtime + "/Cargo.toml", '[package]\nname="tsonic_runtime"\nedition="2024"\nversion="' + version() + '"');
-    write(runtime + "/src/lib.rs", "");
+    if (kind === "thread") {
+        supplyRuntime(root);
+    } else {
+        write(runtime + "/Cargo.toml", '[package]\nname="tsonic_runtime"\nedition="2024"\nversion="' + version() + '"');
+        write(runtime + "/src/lib.rs", "");
+    }
     const manifest = `[package]
 name="app"
 edition="2024"
@@ -267,7 +271,6 @@ test("a feature change invalidates the crate answer for check and build", async 
 test("an unsafe Rust import keeps its thread premise and a written declaration keeps its thread fact", async () => {
     for (const cmd of await commandsForInputs()) {
         const { root, write } = inspectionProject("thread");
-        supplyRuntime(root);
         const source = "/// # Safety\n/// Call on the main thread.\npub unsafe fn restricted() {}";
         write("math/src/lib.rs", "pub fn twice(n:i32)->i32 { n*2 }\n" + source);
         commandResult(cmd, root, "check", 0);

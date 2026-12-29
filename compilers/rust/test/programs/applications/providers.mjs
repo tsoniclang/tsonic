@@ -77,6 +77,19 @@ function threads(project, options) {
 
 // Declare the standard-library surface imported by the checked platform
 // sources. The platform's own binding attributes remain the source of facts.
+function nativeType(project, id, name) {
+    api.declareType(project, id, name, name, "export declare class " + name);
+    api.stateFact(project, id, "whole", 0, "category", "owner");
+    api.stateFact(project, id, "whole", 0, "release", "platform");
+}
+
+function effects(project, id, fails) {
+    api.stateFact(project, id, "whole", 0, "fails", fails ? "yes" : "no");
+    api.stateFact(project, id, "whole", 0, "reenters", "no");
+    api.stateThread(project, id, "any", 0);
+    api.stateRequires(project, id, "whole", 0, "nothing", null);
+}
+
 export function standard(project, options, request) {
     const name = request.specifier;
     api.mapModule(project, request.instance, name, "native", name);
@@ -93,19 +106,27 @@ export function standard(project, options, request) {
             "black_box",
             "export declare function black_box<T>(value: owned<T>): T;",
         );
+        effects(project, "hint#black_box", false);
+        api.stateFact(project, "hint#black_box", "type", 0, "takes", "any");
         api.linkFunction(options, "hint#black_box", "std::hint::black_box");
         api.linkValue(options, "direct");
         api.linkValue(options, "direct");
         api.linkNeeds(options, "none", null, null, "safe");
     } else if (name === "std::primitive") {
-        api.declareType(project, "primitive#str", "str", "str", "export declare class str");
+        nativeType(project, "primitive#str", "str");
         api.declareMember(
             project,
             "str#as_bytes",
             "as_bytes",
             "static as_bytes(text: string): borrow<Slice<uint8>, text>;",
         );
-        api.declareType(project, "primitive#f64", "f64", "f64", "export declare class f64");
+        effects(project, "str#as_bytes", false);
+        api.stateFact(project, "str#as_bytes", "input", 0, "escapes", "result");
+        api.linkFunction(options, "str#as_bytes", "str::as_bytes");
+        api.linkValue(options, "str");
+        api.linkValue(options, "borrow");
+        api.linkNeeds(options, "none", null, null, "safe");
+        nativeType(project, "primitive#f64", "f64");
         for (const op of [
             "sqrt",
             "cbrt",
@@ -131,6 +152,7 @@ export function standard(project, options, request) {
         ]) {
             const extra = op === "atan2" ? ", x: float64" : "";
             api.declareMember(project, "f64#" + op, op, "static " + op + "(y: float64" + extra + "): float64;");
+            effects(project, "f64#" + op, false);
             api.linkFunction(options, "f64#" + op, "f64::" + op);
             api.linkValue(options, "direct");
             if (extra) {
@@ -140,8 +162,14 @@ export function standard(project, options, request) {
             api.linkNeeds(options, "none", null, null, "safe");
         }
     } else if (name === "std::ffi") {
-        api.declareType(project, "ffi#CString", "CString", "CString", "export declare class CString");
+        nativeType(project, "ffi#CString", "CString");
         api.declareMember(project, "CString#new", "constructor", "constructor(bytes: owned<uint8[]>);");
+        effects(project, "CString#new", true);
+        api.linkClass(options, "ffi#CString", "std::ffi::CString");
+        api.linkFunction(options, "CString#new", "std::ffi::CString::new");
+        api.linkValue(options, "direct");
+        api.linkValue(options, "direct");
+        api.linkNeeds(options, "display", null, null, "safe");
     } else if (name === "std::str") {
         api.declareItem(
             project,
@@ -150,6 +178,12 @@ export function standard(project, options, request) {
             "from_utf8",
             "export declare function from_utf8(bytes: Slice<uint8>): string;",
         );
+        effects(project, "str#from_utf8", true);
+        api.stateFact(project, "str#from_utf8", "input", 0, "escapes", "no");
+        api.linkFunction(options, "str#from_utf8", "std::str::from_utf8");
+        api.linkValue(options, "&");
+        api.linkValue(options, "copy-str");
+        api.linkNeeds(options, "display", null, null, "safe");
     } else {
         assert.fail("No native fixture for " + name);
     }

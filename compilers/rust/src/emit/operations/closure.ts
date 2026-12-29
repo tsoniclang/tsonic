@@ -16,7 +16,7 @@ import { arrowPath, closureName } from "../../selection/names.js";
 import { environmentName, walks } from "../../layout/environment.js";
 import { invocationEffect } from "../adapters/plain.js";
 import { Forms } from "../types/typing.js";
-import { Address, type Expression, Captured, Initializer, FunctionValue, ObjectValue } from "../../tree/expression.js";
+import { Address, Captured, Initializer, FunctionValue, ObjectValue } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";

@@ -21,7 +21,23 @@ export function plain(): int32 { return 2; }`);
 use tsonic_runtime::task::Delivery::Delivered;
 fn main() {
     assert_eq!(library::plain(), 2);
-    library::work().unwrap().close().unwrap();
+    let executor = &library::case_driver::Executor;
+    let ready = library::tsonic_driver::independent(library::work().unwrap(), executor).unwrap();
+    ready.close().unwrap();
+    let polls = std::rc::Rc::new(std::cell::Cell::new(0));
+    let observed = polls.clone();
+    let pending = tsonic_runtime::task::started(std::future::poll_fn(move |_| {
+        observed.set(observed.get() + 1);
+        if observed.get() == 1 { std::task::Poll::Pending } else { std::task::Poll::Ready(Delivered(9)) }
+    }), |_| Ok(())).unwrap();
+    let pending = library::tsonic_driver::independent(pending, executor).unwrap();
+    let pending = library::tsonic_driver::independent(pending, executor).unwrap();
+    library::case_driver::finish(async { Ok(()) }).unwrap();
+    assert_eq!(polls.get(), 2);
+    library::case_driver::finish(async {
+        assert!(matches!(pending.wait().await, Delivered(9)));
+        Ok(())
+    }).unwrap();
     library::later().unwrap().release().unwrap();
     library::case_driver::finish(async {
         assert!(matches!(library::work()?.wait().await, Delivered(4)));

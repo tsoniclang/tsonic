@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { runtime as runtimeFolder } from "../support/build.mjs";
 import { libraries } from "../programs/applications/packages.mjs";
 import { buildCommand } from "../../build/bootstrap.mjs";
 
@@ -43,6 +44,7 @@ export function commandResult(command, cwd, action, status, env = process.env) {
 export function supplyRuntime(dir) {
     const libs = fileURLToPath(libraries);
     const packages = join(dir, "node_modules/@tsonic");
+    cpSync(runtimeFolder, join(packages, "rust/runtime"), { recursive: true });
     cpSync(join(libs, "common"), join(packages, "common"), { recursive: true });
     const platform = join(packages, "platform-rust");
     cpSync(join(libs, "platform/rust"), platform, { recursive: true });
