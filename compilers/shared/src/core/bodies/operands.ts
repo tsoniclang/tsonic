@@ -1,0 +1,268 @@
+import { Id } from "../../base/identity/id.js";
+import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
+import { type borrow, is, move, type uint32 } from "../../platform/core.js";
+import { rowAt, rowCount } from "../../platform/list.js";
+import { Widen } from "../operations/build.js";
+import type { Target } from "../operations/call.js";
+import type { OperationRow } from "../operations/operation.js";
+import type { Parts } from "../operations/parts.js";
+import { Borrow, Copy, Write } from "../operations/transfer.js";
+import type { Constant } from "../storage/constant.js";
+import type { Place, PlaceId, Taken } from "../storage/place.js";
+import { isTemporary, type Slot, type SlotId } from "../storage/slot.js";
+import { Coalesce, Conditional, type ExpressionKind, Literal, Read, Scalar, ShortCircuit } from "./expressions.js";
+import { filled, type Fillers, wholeSlot } from "./fillers.js";
+import { partSlots } from "./inputs.js";
+import type { Child, OpenQuotation, OpenScalar, Pause } from "./links.js";
+import {
+    Acquire,
+    BindingRef,
+    Convert as ConvertPhase,
+    ExpressionRef,
+    Handoff,
+    Install,
+    Observe,
+    type Occurrence,
+    StatementRef,
+} from "./structure.js";
+import { type Use, useRead, useTake, type Verified } from "./verified.js";
+
+export function sameNode(left: Occurrence, right: Occurrence): boolean {
+    if (is<StatementRef>(left)) {
+        return is<StatementRef>(right) && left.owner.serial === right.owner.serial && left.position === right.position;
+    }
+    return is<ExpressionRef>(right) && left.owner.serial === right.owner.serial && left.position === right.position;
+}
+
+function matchesRead(code: Verified, read: Read, id: PlaceId): boolean {
+    const tree = code.body.structure();
+    const root = read.root;
+    const actual = code.body.place(id).root;
+    if (is<BindingRef>(root)) {
+        return (
+            root.owner.serial === tree.owner.serial &&
+            root.position < rowCount(tree.bindings) &&
+            is<Id<Slot>>(actual) &&
+            rowAt(tree.bindings, root.position).slot.same(actual)
+        );
+    }
+    return !is<Id<Slot>>(actual) && root.same(actual);
+}
+
+// Fillers identifies a unique operation. At a join the supplier is instead
+// the expression that installed every incoming value of the whole slot.
+export class OperandSources {
+    readonly makers: borrow<Fillers, makers>;
+    private readonly joined: Uint32Vector;
+
+    constructor(code: Verified, makers: Fillers) {
+        this.makers = makers;
+        const tree = code.body.structure();
+        let joined = zeros(code.body.slotCount());
+        const conflict: uint32 = 0xffff_ffff;
+        for (let i: uint32 = 0; i < code.body.operationCount(); i += 1) {
+            const id = new Id<OperationRow>(i);
+            if (!code.reached(id)) {
+                continue;
+            }
+            const op = code.body.row(id).operation;
+            if (is<Parts>(op)) {
+                const slots = partSlots(code.body, op);
+                for (let j: uint32 = 0; j < slots.count(); j += 1) {
+                    joined.replace(slots.at(j).position, conflict);
+                }
+                continue;
+            }
+            if (is<Borrow>(op) && op.access.mutable()) {
+                const lent = wholeSlot(code.body, op.place);
+                if (lent !== null) {
+                    joined.replace(lent.position, conflict);
+                }
+            }
+            const slot = filled(code.body, op);
+            if (slot === null || makers.source(slot) !== null) {
+                continue;
+            }
+            const at = tree.link(id).point;
+            const node = at.node;
+            const previous = joined.at(slot.position);
+            if (is<Write>(op) && is<ExpressionRef>(node) && (previous === 0 || previous === node.position + 1)) {
+                const row = rowAt(tree.expressions, node.position);
+                if (is<Install>(rowAt(row.site.phases, at.phase))) {
+                    joined.replace(slot.position, node.position + 1);
+                    continue;
+                }
+            }
+            joined.replace(slot.position, conflict);
+        }
+        this.joined = move(joined);
+    }
+
+    // A statement may keep the truth value beyond the expression's scope.
+    // Its installation is separate from the observation that produced it.
+    private condition(code: Verified, edge: Child, parent: Occurrence | null, slot: SlotId): SlotId | null {
+        const test = edge.decision;
+        if (
+            test === null ||
+            !is<StatementRef>(parent) ||
+            !sameNode(test.node, edge.take.node) ||
+            test.phase !== edge.take.phase ||
+            !isTemporary(code.body.slot(slot)) ||
+            !code.body.slot(slot).content.owned()
+        ) {
+            return null;
+        }
+        const id = this.makers.source(slot);
+        if (id === null || !code.reached(id)) {
+            return null;
+        }
+        const tree = code.body.structure();
+        const point = tree.link(id).point;
+        const row = rowAt(tree.statements, parent.position);
+        if (!sameNode(point.node, parent) || !is<Install>(rowAt(row.site.phases, point.phase))) {
+            return null;
+        }
+        const op = code.body.row(id).operation;
+        return is<Write>(op) && is<Id<Slot>>(op.value) ? op.value : null;
+    }
+
+    // An open scalar update reads its old destination once. Its left
+    // child names the temporary filled at that observation.
+    private savedRead(code: Verified, edge: Child, read: Read, use: Use): boolean | null {
+        const id = use.site;
+        const owner = edge.take.node;
+        if (!is<Id<OperationRow>>(id) || !is<ExpressionRef>(owner)) {
+            return null;
+        }
+        const op = code.body.row(id).operation;
+        const tree = code.body.structure();
+        const row = rowAt(tree.expressions, owner.position);
+        if (!is<Copy>(op) || !is<Scalar<Child>>(row.kind)) {
+            return null;
+        }
+        const root = read.root;
+        const point = tree.link(id).point;
+        if (
+            !is<BindingRef>(root) ||
+            root.owner.serial !== tree.owner.serial ||
+            root.position >= rowCount(tree.bindings) ||
+            !sameNode(row.kind.left.expression, edge.expression) ||
+            !sameNode(point.node, owner) ||
+            point.phase !== edge.take.phase ||
+            !is<Observe>(rowAt(row.site.phases, point.phase))
+        ) {
+            return false;
+        }
+        const result = rowAt(tree.bindings, root.position).slot;
+        const source = this.makers.source(result);
+        return (
+            isTemporary(code.body.slot(result)) &&
+            source !== null &&
+            source.same(id) &&
+            op.result.same(result) &&
+            use.action.same(useRead) &&
+            is<Id<Place>>(use.subject) &&
+            op.place.same(use.subject)
+        );
+    }
+
+    // An operand can name a temporary instead of the expression's original
+    // place. Follow the consuming parent's conversions only to this exact child.
+    private supplies(code: Verified, edge: Child, slot: SlotId, loan: boolean): boolean {
+        const tree = code.body.structure();
+        const owner = edge.take.node;
+        if (
+            loan &&
+            (!is<ExpressionRef>(owner) ||
+                !is<Handoff>(rowAt(rowAt(tree.expressions, owner.position).site.phases, edge.take.phase)))
+        ) {
+            return false;
+        }
+        const row = rowAt(tree.expressions, edge.expression.position);
+        const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
+        let before = edge.take.phase;
+        let at: Taken = slot;
+        while (is<Id<Slot>>(at)) {
+            if (!isTemporary(code.body.slot(at))) {
+                return false;
+            }
+            const source = this.makers.source(at);
+            if (source === null) {
+                return (
+                    code.body.slot(at).content.owned() &&
+                    this.joined.at(at.position) === edge.expression.position + 1 &&
+                    is<Conditional<Child> | ShortCircuit<Child> | Coalesce<Child>>(kind)
+                );
+            }
+            const point = tree.link(source).point;
+            if (!code.reached(source) || (sameNode(point.node, owner) && point.phase >= before)) {
+                return false;
+            }
+            const op = code.body.row(source).operation;
+            if (sameNode(point.node, edge.expression)) {
+                if (!code.body.slot(at).content.owned()) {
+                    return false;
+                }
+                if (is<Read>(kind)) {
+                    return is<Copy>(op) && matchesRead(code, kind, op.place);
+                }
+                return (
+                    !is<Literal>(kind) || (is<Write>(op) && is<Id<Constant>>(op.value) && kind.constant.same(op.value))
+                );
+            }
+            if (!loan || !is<ExpressionRef>(owner) || !sameNode(point.node, owner)) {
+                return false;
+            }
+            const phase = rowAt(rowAt(tree.expressions, owner.position).site.phases, point.phase);
+            if (is<Borrow>(op) && is<Acquire>(phase) && before === edge.take.phase && op.access.read()) {
+                const value = wholeSlot(code.body, op.place);
+                if (value === null || !code.body.slot(value).content.owned()) {
+                    return false;
+                }
+                at = value;
+            } else if (is<Write>(op) && is<Install>(phase) && is<Id<Constant>>(op.value)) {
+                at = op.value;
+            } else if (is<Widen>(op) && is<ConvertPhase>(phase) && before < edge.take.phase) {
+                at = op.value;
+            } else {
+                return false;
+            }
+            before = point.phase;
+        }
+        return is<Literal>(kind) && is<Id<Constant>>(at) && kind.constant.same(at);
+    }
+
+    accepts(code: Verified, edge: Child, parent: Occurrence | null, use: Use): boolean {
+        const tree = code.body.structure();
+        const row = rowAt(tree.expressions, edge.expression.position);
+        const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
+        const subject = use.subject;
+        if (is<Id<Constant>>(subject)) {
+            return !is<Literal>(kind) || kind.constant.same(subject);
+        }
+        if (is<Id<Place>>(subject)) {
+            if (!is<Read>(kind)) {
+                return true;
+            }
+            const retained = this.savedRead(code, edge, kind, use);
+            if (retained !== null) {
+                return retained;
+            }
+            if (matchesRead(code, kind, subject)) {
+                return true;
+            }
+            const slot = wholeSlot(code.body, subject);
+            if (slot === null) {
+                return false;
+            }
+            const saved = this.condition(code, edge, parent, slot);
+            return this.supplies(code, edge, saved ?? slot, false);
+        }
+        if (!use.action.same(useTake) || edge.mode.same(use.access)) {
+            return true;
+        }
+        return (
+            edge.mode.owned() && use.access.read() && is<Id<Slot>>(subject) && this.supplies(code, edge, subject, true)
+        );
+    }
+}

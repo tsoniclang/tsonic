@@ -7,11 +7,12 @@ import {
     Literal,
     Projection,
     Read,
+    Scalar,
     ShortCircuit,
 } from "../../src/core/bodies/expressions.js";
 import { Child } from "../../src/core/bodies/links.js";
 import type { LivePlace, Start, Support, Waiting } from "../../src/core/bodies/release.js";
-import { Evaluate, Sequence, Store, StoreCondition, PatternCheck } from "../../src/core/bodies/statements.js";
+import { Branch, Evaluate, Sequence, Store, StoreCondition, PatternCheck } from "../../src/core/bodies/statements.js";
 import {
     Acquire,
     Activate,
@@ -44,14 +45,17 @@ import {
     Verified,
 } from "../../src/core/bodies/verified.js";
 import { Call, type Target } from "../../src/core/operations/call.js";
-import { Bound, below, through } from "../../src/core/operations/compute.js";
+import { Arithmetic, Bound, below, through } from "../../src/core/operations/compute.js";
 import { ListAction, listLen, listPop, MachineTarget } from "../../src/core/operations/machine.js";
 import { Choose } from "../../src/core/operations/control.js";
 import type { OperationId, OperationRow } from "../../src/core/operations/operation.js";
 import type { Constant } from "../../src/core/storage/constant.js";
 import type { InstanceKey } from "../../src/core/storage/key.js";
 import { Origin, roleWritten } from "../../src/core/storage/origin.js";
-import type { Taken } from "../../src/core/storage/place.js";
+import { domainInt32 } from "../../src/names/declarations/standard.js";
+import { opAdd } from "../../src/syntax/tokens/operators.js";
+import { modeWrapping, NumericOperation } from "../../src/types/domains/operators.js";
+import type { PlaceId, Taken } from "../../src/core/storage/place.js";
 import { SlotName, type SlotId } from "../../src/core/storage/slot.js";
 import { Copy, Borrow, Write } from "../../src/core/operations/transfer.js";
 import { Run, type VerifiedPool } from "../../src/core/storage/run.js";
@@ -434,6 +438,119 @@ export function indexed(fault: uint32): boolean {
     inputs.append(facts.uses.add(new Use(id, 0, useRead, subscript, details)));
     inputs.append(facts.uses.add(new Use(id, 1, useRead, bound, details)));
     reached(facts, inputs);
+    const verified = new Verified(move(builder).finish(block, null), move(facts));
+    return validPoints(verified);
+}
+
+function observedFacts(id: OperationId, place: PlaceId): Facts {
+    let facts = new Facts(neverFails);
+    for (let i: uint32 = 0; i < id.position; i += 1) {
+        reached(facts, new IdList<Use>());
+    }
+    const details = new UseDetails(
+        new None(),
+        readPassing,
+        new Run<Support, VerifiedPool>(0, 0),
+        new Run<Start, VerifiedPool>(0, 0),
+    );
+    let inputs = new IdList<Use>();
+    inputs.append(facts.uses.add(new Use(id, 0, useRead, place, details)));
+    reached(facts, inputs);
+    return move(facts);
+}
+
+export function decisionInput(fault: uint32): boolean {
+    let stamps = new BodyStamps();
+    let builder = new Builder(stamps.next());
+    const site = new Origin(new Id<Node>(1), roleWritten);
+    const type = new Id<TypeRow>(0);
+    const source = builder.input(type, ownedPassing, new SlotName("flag", site));
+    const other = builder.input(type, ownedPassing, new SlotName("other", site));
+    const scope = builder.root;
+    const observed = builder.temporary(type, scope);
+    const saved = builder.temporary(type, scope);
+    const from = builder.place(fault === 1 ? other : source);
+    const test = builder.place(saved);
+    const root = builder.statement(site);
+    const enter = builder.point(new Enter());
+    const branch = builder.statement(site);
+    let ops = new IdList<OperationRow>();
+    const value = builder.expression(site, type);
+    const read = builder.point(new Observe());
+    builder.append(ops, site, new Copy(observed, from), read);
+    const decision = builder.decision();
+    const binding = builder.binding(source);
+    builder.endExpression(value, new Read(binding));
+    const install = fault === 2 ? builder.point(new Observe()) : builder.point(new Install());
+    if (fault !== 3) {
+        builder.append(ops, site, new Write(test, observed, null), install);
+    }
+    const yes = builder.statement(site);
+    const first = builder.point(new Enter());
+    if (fault === 3) {
+        const foreign = builder.point(new Install());
+        builder.append(ops, site, new Write(test, observed, null), foreign);
+    }
+    const last = builder.point(new Complete());
+    const owner = builder.scopeRef(scope);
+    builder.endStatement(yes, new Sequence(owner, createList<StatementRef>(), first, last));
+    const empty = builder.rows.block(new IdList<OperationRow>());
+    const id = builder.append(ops, site, new Choose(test, empty, empty), decision);
+    const input = new Child(value, ownedPassing, decision, decision);
+    builder.endStatement(branch, new Branch<Child>(input, yes, null));
+    let children = createList<StatementRef>();
+    appendRow(children, branch);
+    const end = builder.point(new Complete());
+    builder.endStatement(root, new Sequence(owner, move(children), enter, end));
+    const block = builder.rows.block(ops);
+    const verified = new Verified(move(builder).finish(block, null), observedFacts(id, test));
+    return validPoints(verified);
+}
+
+export function oldValue(fault: uint32): boolean {
+    let stamps = new BodyStamps();
+    let builder = new Builder(stamps.next());
+    const site = new Origin(new Id<Node>(1), roleWritten);
+    const type = new Id<TypeRow>(0);
+    const source = builder.input(type, ownedPassing, new SlotName("value", site));
+    const scope = builder.root;
+    const observed = builder.temporary(type, scope);
+    const unrelated = builder.temporary(type, scope);
+    const from = builder.place(source);
+    const root = builder.statement(site);
+    const enter = builder.point(new Enter());
+    const statement = builder.statement(site);
+    const scalar = builder.expression(site, type);
+    let ops = new IdList<OperationRow>();
+    const old = fault === 2 ? builder.point(new Acquire()) : builder.point(new Observe());
+    const id = builder.append(ops, site, new Copy(observed, from), old);
+    const left = builder.expression(site, type);
+    builder.point(new Observe());
+    const binding = builder.binding(fault === 1 ? unrelated : fault === 4 ? source : observed);
+    builder.endExpression(left, new Read(binding));
+    const literal = new Id<Constant>(0);
+    const right = builder.expression(site, type);
+    builder.point(new Observe());
+    builder.endExpression(right, new Literal(literal));
+    const compute = builder.point(new Observe());
+    const sum = builder.temporary(type, scope);
+    const operand = builder.place(observed);
+    const add = new NumericOperation(opAdd, domainInt32, modeWrapping);
+    builder.append(ops, site, new Arithmetic(sum, add, operand, literal, false), compute);
+    const a = new Child(left, ownedPassing, old, null);
+    const b = new Child(right, ownedPassing, compute, null);
+    builder.endExpression(scalar, new Scalar<Child>(a, add, b));
+    const taken = builder.point(new Complete());
+    builder.endStatement(statement, new Evaluate<Child>(new Child(scalar, ownedPassing, taken, null)));
+    let children = createList<StatementRef>();
+    appendRow(children, statement);
+    const end = builder.point(new Complete());
+    const owner = builder.scopeRef(scope);
+    builder.endStatement(root, new Sequence(owner, move(children), enter, end));
+    const block = builder.rows.block(ops);
+    const used = fault === 3 ? operand : from;
+    let facts = observedFacts(id, used);
+    reached(facts, new IdList<Use>());
     const verified = new Verified(move(builder).finish(block, null), move(facts));
     return validPoints(verified);
 }
