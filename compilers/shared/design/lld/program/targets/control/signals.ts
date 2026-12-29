@@ -98,8 +98,9 @@ export function roundEntry(loop: Loop<Child>): Point {
 
 /** [lld]
  * A Next enters its linked occurrence through the first evaluated child
- * of a proof-only scope. An empty scope for a branch condition
- * enters its test child even when it needs no proof operation.
+ * of a proof-only scope. An empty branch-test or evaluation scope
+ * enters its child even when the child needs no proof operation.
+ * This includes predicates retained as evaluations by specialization.
  * A Completed arrives at that operation's
  * checked completion in the arriving context. Follow a proof-only wrapper
  * only across normal, effect-free steps. At the end of a finalizer link
