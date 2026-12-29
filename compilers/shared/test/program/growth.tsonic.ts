@@ -131,7 +131,7 @@ export function growthLink(change: uint32): boolean {
     let parts = createList<ConstructionPart<Child>>();
     appendRow<ConstructionPart<Child>>(
         parts,
-        new AppendRange<Child>(new Child(read, readPassing, first, null), 0, first, true),
+        new AppendRange<Child>(new Child(read, readPassing, first, null, null), 0, first, true),
     );
     b.endExpression(list, new Construct<Child>(output, move(parts), finish));
     const replace = b.point(new Activate());
@@ -141,8 +141,8 @@ export function growthLink(change: uint32): boolean {
     b.endStatement(
         store,
         new Store<Child>(
-            new Child(place, ownedPassing, select, null),
-            new Child(list, ownedPassing, replace, null),
+            new Child(place, ownedPassing, select, null, null),
+            new Child(list, ownedPassing, replace, null, null),
             new StorePoints(replace, install),
             null,
             null,

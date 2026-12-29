@@ -114,16 +114,16 @@ export function checked(fault: uint32): boolean {
     const second = fault === 3 ? new Id<Constant>(1) : first;
     const a = builder.expression(site, type);
     builder.point(new Observe());
-    builder.endExpression(a, new Literal(first));
+    builder.endExpression(a, new Literal(first, null));
     const b = builder.expression(site, type);
     builder.point(new Observe());
-    builder.endExpression(b, new Literal(first));
+    builder.endExpression(b, new Literal(first, null));
     const handoff = builder.point(new Handoff());
     const invoke = builder.point(new Invoke());
     let inputs = createList<Child>();
-    appendRow(inputs, new Child(a, ownedPassing, handoff, null));
+    appendRow(inputs, new Child(a, ownedPassing, handoff, null, null));
     const ref = fault === 1 ? a : fault === 2 ? new ExpressionRef(other, b.position) : b;
-    appendRow(inputs, new Child(ref, ownedPassing, handoff, null));
+    appendRow(inputs, new Child(ref, ownedPassing, handoff, null, null));
     const target = new Id<InstanceKey>(0);
     let argumentsList = new IdList<Taken>();
     argumentsList.append(builder.rows.taken.add(first));
@@ -134,10 +134,10 @@ export function checked(fault: uint32): boolean {
     const id = builder.append(ops, site, new Call(null, target, given), point);
     builder.endExpression(
         call,
-        new CallExpression<Child, Target>(target, null, null, move(inputs), new CallPoints(handoff, invoke)),
+        new CallExpression<Child, Target>(target, null, null, move(inputs), new CallPoints(handoff, invoke, null)),
     );
     const taken = builder.point(new Complete());
-    builder.endStatement(statement, new Evaluate<Child>(new Child(call, ownedPassing, taken, null)));
+    builder.endStatement(statement, new Evaluate<Child>(new Child(call, ownedPassing, taken, null, null)));
     let children = createList<StatementRef>();
     if (fault !== 5) {
         appendRow(children, statement);
@@ -243,17 +243,17 @@ export function copied(fault: uint32): boolean {
         const value = new Id<Constant>(0);
         builder.point(new Observe());
         const test = builder.point(new Test());
-        builder.endExpression(first, new Literal(value));
+        builder.endExpression(first, new Literal(value, null));
         const last = builder.expression(site, type);
         builder.point(new Observe());
-        builder.endExpression(last, new Literal(value));
+        builder.endExpression(last, new Literal(value, null));
         const destination = builder.place(ac);
         const yes = builder.point(new Install());
         const no = fault === 5 ? builder.point(new Observe()) : builder.point(new Install());
         builder.append(ops, site, new Write(destination, value, null), yes);
         builder.append(ops, site, new Write(destination, value, null), no);
-        const leftChild = new Child(first, ownedPassing, test, test);
-        const rightChild = new Child(last, ownedPassing, yes, null);
+        const leftChild = new Child(first, ownedPassing, test, test, null);
+        const rightChild = new Child(last, ownedPassing, yes, null, null);
         builder.endExpression(a, new ShortCircuit<Child>(leftChild, false, rightChild, new ArmInstalls(yes, no)));
     }
     const al = builder.loan(type, readPassing, scope);
@@ -277,8 +277,8 @@ export function copied(fault: uint32): boolean {
     const handoff = builder.point(new Handoff());
     const invoke = builder.point(new Invoke());
     let inputs = createList<Child>();
-    appendRow(inputs, new Child(a, ownedPassing, handoff, null));
-    appendRow(inputs, new Child(b, ownedPassing, handoff, null));
+    appendRow(inputs, new Child(a, ownedPassing, handoff, null, null));
+    appendRow(inputs, new Child(b, ownedPassing, handoff, null, null));
     const target = new Id<InstanceKey>(0);
     const one = fault === 1 ? bl : al;
     const two = fault === 1 ? al : bl;
@@ -289,10 +289,10 @@ export function copied(fault: uint32): boolean {
     const id = builder.append(ops, site, new Call(null, target, given), invoke);
     builder.endExpression(
         call,
-        new CallExpression<Child, Target>(target, null, null, move(inputs), new CallPoints(handoff, invoke)),
+        new CallExpression<Child, Target>(target, null, null, move(inputs), new CallPoints(handoff, invoke, null)),
     );
     const taken = builder.point(new Complete());
-    builder.endStatement(statement, new Evaluate<Child>(new Child(call, ownedPassing, taken, null)));
+    builder.endStatement(statement, new Evaluate<Child>(new Child(call, ownedPassing, taken, null, null)));
     let children = createList<StatementRef>();
     appendRow(children, statement);
     const end = builder.point(new Complete());
@@ -314,13 +314,13 @@ export function pattern(inclusive: boolean): boolean {
     const length = new Id<Constant>(1);
     const limit = builder.expression(site, new Id<TypeRow>(0));
     builder.point(new Observe());
-    builder.endExpression(limit, new Literal(length));
+    builder.endExpression(limit, new Literal(length, null));
     const check = builder.point(new Check());
     let ops = new IdList<OperationRow>();
     const id = builder.append(ops, site, new Bound(index, length, inclusive ? through : below, true, false), check);
     builder.endStatement(
         statement,
-        new PatternCheck<Child>(new Child(limit, ownedPassing, check, null), 0, check, null),
+        new PatternCheck<Child>(new Child(limit, ownedPassing, check, null, null), 0, check, null),
     );
     let children = createList<StatementRef>();
     appendRow(children, statement);
@@ -374,7 +374,7 @@ export function conditional(fault: uint32): boolean {
     const value = builder.expression(site, type);
     const literal = new Id<Constant>(0);
     builder.point(new Observe());
-    builder.endExpression(value, new Literal(literal));
+    builder.endExpression(value, new Literal(literal, null));
     const activate = builder.point(new Activate());
     const install = builder.point(new Install());
     let changed = new IdList<OperationRow>();
@@ -384,8 +384,8 @@ export function conditional(fault: uint32): boolean {
     const kept = builder.rows.block(new IdList<OperationRow>());
     builder.append(ops, site, new Choose(predicate, taken, kept), test);
     const condition = new StoreCondition(old, fault === 4, test, fault !== 1);
-    const lhs = new Child(place, ownedPassing, selected, null);
-    const rhs = new Child(value, ownedPassing, activate, null);
+    const lhs = new Child(place, ownedPassing, selected, null, null);
+    const rhs = new Child(value, ownedPassing, activate, null, null);
     builder.endStatement(statement, new Store<Child>(lhs, rhs, new StorePoints(activate, install), condition, null));
     let children = createList<StatementRef>();
     appendRow(children, statement);
@@ -452,11 +452,11 @@ export function indexed(fault: uint32): boolean {
         new Bound(subscript, bound, fault === 5 ? through : below, true, false),
         check,
     );
-    const input = new Child(base, readPassing, acquire, null);
-    const key = new Child(selector, ownedPassing, check, null);
+    const input = new Child(base, readPassing, acquire, null, null);
+    const key = new Child(selector, ownedPassing, check, null, null);
     builder.endExpression(element, new Projection<Child>(input, new Element<Child>(key, check), null));
     const taken = builder.point(new Complete());
-    builder.endStatement(statement, new Evaluate<Child>(new Child(element, ownedPassing, taken, null)));
+    builder.endStatement(statement, new Evaluate<Child>(new Child(element, ownedPassing, taken, null, null)));
     let children = createList<StatementRef>();
     appendRow(children, statement);
     const end = builder.point(new Complete());
@@ -530,11 +530,11 @@ export function inserted(fault: uint32): boolean {
         const input = builder.binding(variable);
         builder.endExpression(selector, new Read(input, null));
     } else {
-        builder.endExpression(selector, new Literal(zero));
+        builder.endExpression(selector, new Literal(zero, null));
     }
     const value = builder.expression(site, type);
     builder.point(new Observe());
-    builder.endExpression(value, new Literal(one));
+    builder.endExpression(value, new Literal(one, null));
     const acquire = builder.point(new ProofOnly());
     const count = builder.point(new Invoke());
     const check = builder.point(new Check());
@@ -569,15 +569,15 @@ export function inserted(fault: uint32): boolean {
     const given = builder.rows.pool.run(args);
     const id = builder.append(ops, site, new Call(null, target, given), invoke);
     let inputs = createList<Child>();
-    appendRow(inputs, new Child(base, mutablePassing, handoff, null));
-    appendRow(inputs, new Child(selector, ownedPassing, handoff, null));
-    appendRow(inputs, new Child(value, ownedPassing, handoff, null));
+    appendRow(inputs, new Child(base, mutablePassing, handoff, null, null));
+    appendRow(inputs, new Child(selector, ownedPassing, handoff, null, null));
+    appendRow(inputs, new Child(value, ownedPassing, handoff, null, null));
     builder.endExpression(
         call,
-        new CallExpression<Child, Target>(target, null, null, move(inputs), new CallPoints(handoff, invoke)),
+        new CallExpression<Child, Target>(target, null, null, move(inputs), new CallPoints(handoff, invoke, check)),
     );
     const taken = builder.point(new Complete());
-    builder.endStatement(statement, new Evaluate<Child>(new Child(call, ownedPassing, taken, null)));
+    builder.endStatement(statement, new Evaluate<Child>(new Child(call, ownedPassing, taken, null, null)));
     let children = createList<StatementRef>();
     appendRow(children, statement);
     const end = builder.point(new Complete());
@@ -652,7 +652,7 @@ export function decisionInput(fault: uint32): boolean {
     builder.endStatement(yes, new Sequence(owner, createList<StatementRef>(), first, last));
     const empty = builder.rows.block(new IdList<OperationRow>());
     const id = builder.append(ops, site, new Choose(test, empty, empty), decision);
-    const input = new Child(value, ownedPassing, fault === 4 ? decision : install, decision);
+    const input = new Child(value, ownedPassing, fault === 4 ? decision : install, decision, null);
     builder.endStatement(branch, new Branch<Child>(input, yes, null));
     let children = createList<StatementRef>();
     appendRow(children, branch);
@@ -673,7 +673,13 @@ function produced(builder: mut<Builder>, ops: mut<IdList<OperationRow>>, slot: S
     builder.append(ops, site, new Call(slot, target, args), invoke);
     builder.endExpression(
         call,
-        new CallExpression<Child, Target>(target, null, null, createList<Child>(), new CallPoints(handoff, invoke)),
+        new CallExpression<Child, Target>(
+            target,
+            null,
+            null,
+            createList<Child>(),
+            new CallPoints(handoff, invoke, null),
+        ),
     );
     return call;
 }
@@ -702,14 +708,14 @@ export function orderedArguments(reverse: boolean, early: boolean): boolean {
     const given = builder.rows.pool.run(args);
     const id = builder.append(ops, site, new Call(null, target, given), invoke);
     let inputs = createList<Child>();
-    appendRow(inputs, new Child(reverse ? b : a, ownedPassing, early ? invoke : handoff, null));
-    appendRow(inputs, new Child(reverse ? a : b, ownedPassing, handoff, null));
+    appendRow(inputs, new Child(reverse ? b : a, ownedPassing, early ? invoke : handoff, null, null));
+    appendRow(inputs, new Child(reverse ? a : b, ownedPassing, handoff, null, null));
     builder.endExpression(
         call,
-        new CallExpression<Child, Target>(target, null, null, move(inputs), new CallPoints(handoff, invoke)),
+        new CallExpression<Child, Target>(target, null, null, move(inputs), new CallPoints(handoff, invoke, null)),
     );
     const done = builder.point(new Complete());
-    builder.endStatement(statement, new Evaluate<Child>(new Child(call, ownedPassing, done, null)));
+    builder.endStatement(statement, new Evaluate<Child>(new Child(call, ownedPassing, done, null, null)));
     let children = createList<StatementRef>();
     appendRow(children, statement);
     const end = builder.point(new Complete());
@@ -777,7 +783,7 @@ export function coalesced(fault: uint32): boolean {
     }
     const right = builder.expression(site, type);
     builder.point(new Observe());
-    builder.endExpression(right, new Literal(new Id<Constant>(0)));
+    builder.endExpression(right, new Literal(new Id<Constant>(0), null));
     const complete = builder.point(new Complete());
     const empty = builder.rows.block(new IdList<OperationRow>());
     const test = builder.place(fault === 5 ? other : result);
@@ -787,11 +793,12 @@ export function coalesced(fault: uint32): boolean {
         moved && fault !== 9 ? ownedPassing : fault === 6 ? mutablePassing : readPassing,
         decision,
         decision,
+        null,
     );
-    const b = new Child(right, ownedPassing, complete, null);
+    const b = new Child(right, ownedPassing, complete, null, null);
     builder.endExpression(coalesce, new Coalesce<Child>(a, b, null, new ArmInstalls(null, null)));
     const finish = builder.point(new Complete());
-    builder.endStatement(statement, new Evaluate<Child>(new Child(coalesce, ownedPassing, finish, null)));
+    builder.endStatement(statement, new Evaluate<Child>(new Child(coalesce, ownedPassing, finish, null, null)));
     let children = createList<StatementRef>();
     appendRow(children, statement);
     const end = builder.point(new Complete());
@@ -826,17 +833,17 @@ export function oldValue(fault: uint32): boolean {
     const literal = new Id<Constant>(0);
     const right = builder.expression(site, type);
     builder.point(new Observe());
-    builder.endExpression(right, new Literal(literal));
+    builder.endExpression(right, new Literal(literal, null));
     const compute = builder.point(new Observe());
     const sum = builder.temporary(type, scope);
     const operand = builder.place(fault === 5 ? unrelated : observed);
     const add = new NumericOperation(opAdd, domainInt32, modeWrapping);
     const computation = builder.append(ops, site, new Arithmetic(sum, add, operand, literal, false), compute);
-    const a = new Child(left, ownedPassing, old, null);
-    const b = new Child(right, ownedPassing, compute, null);
-    builder.endExpression(scalar, new Scalar<Child>(a, add, b));
+    const a = new Child(left, ownedPassing, old, null, null);
+    const b = new Child(right, ownedPassing, compute, null, null);
+    builder.endExpression(scalar, new Scalar<Child>(a, add, b, compute));
     const taken = builder.point(new Complete());
-    builder.endStatement(statement, new Evaluate<Child>(new Child(scalar, ownedPassing, taken, null)));
+    builder.endStatement(statement, new Evaluate<Child>(new Child(scalar, ownedPassing, taken, null, null)));
     let children = createList<StatementRef>();
     appendRow(children, statement);
     const end = builder.point(new Complete());

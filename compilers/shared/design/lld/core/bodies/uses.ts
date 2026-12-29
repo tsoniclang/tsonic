@@ -66,6 +66,12 @@ export class PointUses {
      * of the already acquired temporary on delivery. Reject a missing,
      * foreign, duplicate or unbacked acquisition before selecting any use.
      * Require the present acquisition of Coalesce on the join itself.
+     * Validate each Child.convert against the exact preparation of its
+     * operand. Follow the verified source through any loan or save and
+     * the result of a Prefix. Distinct inputs at one handoff cannot
+     * share a conversion. Reject a missing, repeated, unrelated or
+     * foreign conversion, even for equal values. A Widen reduced to a
+     * write retains the corresponding Install at that input.
      * Account for each Acquire at its operation or at the original take
      * of an operand, even when its proof use is at a later phase.
      * When a statement saves a predicate across its evaluation scope,

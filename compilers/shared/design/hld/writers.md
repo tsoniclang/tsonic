@@ -210,7 +210,9 @@ When an event inside that finalizer has several native groups, select the group 
 
 ### Checking emitted outcomes
 
-Start one `body.emission()` record in the writer frame. Each event with `reachable` true requires handling of every non-null signal in its selected rows, including `Impossible`. The selection determines reachability separately for each phase. An unreachable event has no obligations and recording a signal for it is an error.
+Start one `body.emission(cleanup)` record in the writer frame with the cleanup projection used to emit this body. The record tracks every non-null signal of each reachable event in each selected context, including `Impossible`. Selection determines reachability separately for each phase. An unreachable event has no obligations and recording a signal for it is an error.
+
+Shared credits native order for a sequential `completed` outcome. This covers `ContinueHere` and an ordinary completion to the verified structured successor when this projection has no work on the way there. Faults, payloads, continuations, resumption of a pending transfer and receiver or item delivery require explicit handling. So do all other signals, even a jump with empty cleanup. Use the point named on the operation or its operand. Never infer a successor from phase numbers or mark outstanding events in a final pass.
 
 At the operation handling a signal call `handle(event, row, signal, how)` for that one signal. Record explicit work with `writtenSignal`, a transfer or fallthrough supplied by the target with `nativeSignal`, and a checked impossible outcome with `impossibleSignal`. Use the checked index or the actual native group for that event. A read, preflight pass or group comparison discharges nothing. In particular a direct failure decision never covers replacement.
 

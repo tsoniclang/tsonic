@@ -27,7 +27,7 @@ import {
     Test,
 } from "../core/bodies/structure.js";
 import { Call as Invocation } from "../core/operations/call.js";
-import { Call, Coalesce } from "../core/bodies/expressions.js";
+import { Call, Coalesce, Compare, Negate } from "../core/bodies/expressions.js";
 import type { Target } from "../core/operations/call.js";
 import { OpenCompute, Test as ArmTest } from "../core/operations/compute.js";
 import { Copy, Write } from "../core/operations/transfer.js";
@@ -262,7 +262,17 @@ class Plan {
             // The lexical exit or payload take survives a nonreturning
             // operation even when no transfer can leave that point.
             const transfer = is<StatementRef>(id) && is<Leave>(phase);
-            if (this.counts.at(slot) === 0 || is<Test>(phase) || transfer) {
+            // A retained predicate still accepts its children when the
+            // branch and the comparison it consumed have folded away.
+            let predicate = false;
+            if (is<ExpressionRef>(id) && is<Observe>(phase) && this.counts.at(slot) !== 0) {
+                const row = rowAt(source.expressions, id.position);
+                const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
+                predicate = is<Compare<Child>>(kind)
+                    ? kind.left.take.phase === i
+                    : is<Negate<Child>>(kind) && kind.value.take.phase === i;
+            }
+            if (this.counts.at(slot) === 0 || is<Test>(phase) || transfer || predicate) {
                 const folded =
                     is<Test>(phase) && is<Renumbering>(change) && change.retained().choice(new Point(id, i)) !== null;
                 let planned = editRow(this.layout, destination);
@@ -392,6 +402,7 @@ export class Occurrences {
             value.mode,
             this.point(take),
             test === null || folded ? null : this.point(test),
+            value.convert === null ? null : this.labelPoint(value.convert),
         );
     }
 

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { checkAccess } from "./access.mjs";
+import { checkNamedOutcomes } from "./outcomes.mjs";
 
 const sets = ["none", "all"];
 const fields = [
@@ -77,7 +78,9 @@ export function measure(api, assembly, library) {
             seen.add(key);
             assert.ok(!stamps.has(stamp), "reused body stamp " + stamp);
             stamps.add(stamp);
-            checkAccess(api, api.readingBody(selection, number, device), proof);
+            const body = api.readingBody(selection, number, device);
+            checkAccess(api, body, proof);
+            checkNamedOutcomes(api, body, proof);
             result[domain]++;
             const { none, all } = projections;
             assert.equal(none.releases, 0, "storage omitted");

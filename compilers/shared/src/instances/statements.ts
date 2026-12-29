@@ -266,19 +266,23 @@ function statement(ids: Occurrences, id: StatementRef, extra: mut<Additions>): S
         return new Protected(parts, false, new ProtectedOffers(false, false, false), ids.point(value.after));
     }
     if (is<ReturnValue<Child>>(value)) {
-        return new ReturnValue<Child>(optional(ids, value.value));
+        return new ReturnValue<Child>(
+            optional(ids, value.value),
+            ids.point(value.leave),
+            value.install === null ? null : ids.labelPoint(value.install),
+        );
     }
     if (is<ThrowValue<Child>>(value)) {
-        return new ThrowValue<Child>(ids.child(value.error));
+        return new ThrowValue<Child>(ids.child(value.error), ids.point(value.leave));
     }
     if (is<BreakLoop>(value)) {
-        return new BreakLoop(ids.statement(value.loop));
+        return new BreakLoop(ids.statement(value.loop), ids.point(value.leave));
     }
     if (is<ContinueLoop>(value)) {
-        return new ContinueLoop(ids.statement(value.loop));
+        return new ContinueLoop(ids.statement(value.loop), ids.point(value.leave));
     }
     if (is<CloseBody>(value)) {
-        return new CloseBody();
+        return new CloseBody(ids.point(value.leave));
     }
     return new Offer<Child, Pause>(ids.child(value.value), ids.point(value.transfer), ids.pause(value.waiting));
 }
@@ -368,10 +372,20 @@ function choice(ids: Occurrences, id: StatementRef, value: Choose<Child>, extra:
                 next === null
                     ? extra.empty(ids.statement(id).owner, rowAt(ids.source.statements, id.position).site.origin)
                     : ids.statement(next);
-            const points = arm.constants === null ? null : labelPoints(ids, rowAt(value.arms, arm.original));
+            const original = rowAt(value.arms, arm.original);
+            const points = arm.constants === null ? null : labelPoints(ids, original);
+            const test = original.decision;
+            const joint = test === null || change.retained().choice(test) !== null ? null : ids.labelPoint(test);
             appendRow(
                 arms,
-                new Arm<Child>(move(keys), checked, body, labels(ids, rowCount(arm.keys), arm.constants), move(points)),
+                new Arm<Child>(
+                    move(keys),
+                    checked,
+                    body,
+                    labels(ids, rowCount(arm.keys), arm.constants),
+                    move(points),
+                    joint,
+                ),
             );
         }
         return new Choose<Child>(ids.child(value.subject), move(arms), selected(ids, cases.miss));
@@ -390,6 +404,7 @@ function choice(ids: Occurrences, id: StatementRef, value: Choose<Child>, extra:
                 ids.statement(arm.body),
                 labels(ids, rowCount(arm.keys), arm.constants),
                 labelPoints(ids, arm),
+                arm.decision === null ? null : ids.point(arm.decision),
             ),
         );
     }

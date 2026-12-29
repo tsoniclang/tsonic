@@ -151,11 +151,19 @@ export class UsePoints implements ImplicitlyCopyable {
     readonly save: BindingRef | null;
     readonly handoff: Point;
     readonly decision: Point | null;
-    constructor(observe: Point, save: BindingRef | null, handoff: Point, decision: Point | null) {
+    readonly convert: Point | null;
+    constructor(
+        observe: Point,
+        save: BindingRef | null,
+        handoff: Point,
+        decision: Point | null,
+        convert: Point | null,
+    ) {
         this.observe = observe;
         this.save = save;
         this.handoff = handoff;
         this.decision = decision;
+        this.convert = convert;
     }
 }
 
@@ -191,6 +199,7 @@ export class Use {
     readonly last: boolean;
     readonly handoff: Point;
     readonly decision: Point | null;
+    readonly convert: Point | null;
 
     constructor(operand: Operand, points: UsePoints, backing: owned<Backing>, activation: owned<Activation | null>) {
         const emptySelectors = createList<BindingRef>();
@@ -212,6 +221,7 @@ export class Use {
         this.last = operand.last;
         this.handoff = points.handoff;
         this.decision = points.decision;
+        this.convert = points.convert;
     }
 }
 

@@ -19,6 +19,7 @@ import type { Program } from "../../rows/program.js";
 import type { Outside } from "../../types/outside.js";
 import type { TypeContents } from "../../types/type-contents.js";
 import { type Dispatch, type Nodes, valueType } from "./dispatch.js";
+import type { Context } from "./cycles.js";
 import type { SelectedEnds } from "./ends.js";
 
 // The native node is always marked. Leave unaccounted calls alone.
@@ -265,20 +266,14 @@ export class Failures {
     private readonly premises: Premises;
     private readonly marks: Uint32Vector;
 
-    constructor(
-        program: Program,
-        index: DemandIndex,
-        dispatch: Dispatch,
-        outside: Outside,
-        contents: TypeContents,
-        ends: SelectedEnds,
-    ) {
-        const bodies = new BodyList(program);
+    constructor(context: Context, index: DemandIndex, dispatch: Dispatch, outside: Outside, ends: SelectedEnds) {
+        const program: borrow<Program> = context.program;
+        const bodies: borrow<BodyList> = context.bodies;
         const nodes = dispatch.nodes;
         let proof = new Implications(size(program, bodies, index, nodes.count));
         proof.mark(nodes.native);
         suppliers(program, dispatch, outside, proof);
-        releases(program, nodes, contents, ends, proof);
+        releases(program, nodes, context.contents, ends, proof);
         let premises = new Premises(nodes);
         bodiesOf(program, premises, bodies, index, proof);
         this.premises = move(premises);
