@@ -6,6 +6,7 @@
 import { design } from "../../design.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { OperationId } from "../../core/operations/operation.js";
+import type { ConstantId } from "../../core/storage/constant.js";
 import type { Origin } from "../../core/storage/origin.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
@@ -24,11 +25,13 @@ export class KernelChecks {
         design();
     }
 
-    noteLiteral(this: mut<KernelChecks>, operation: OperationId, value: string): void {
+    /** [lld] Keep the original checked text constant for a device has or fail call. */
+    noteLiteral(this: mut<KernelChecks>, operation: OperationId, value: ConstantId): void {
         design();
     }
 
-    literal(operation: OperationId): string | null {
+    /** [lld] Resolve the exact operand identity without an additional search by text. */
+    literal(operation: OperationId): ConstantId | null {
         design();
     }
 

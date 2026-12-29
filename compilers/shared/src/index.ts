@@ -74,7 +74,7 @@ import {
     type TypeInfoRow,
 } from "./public/meanings.js";
 
-export type { NativeSlots };
+export type { Assembly, Check, NativeSlots };
 
 export function createProject(application: boolean): SourceProject {
     return new SourceProject(application);

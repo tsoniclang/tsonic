@@ -68,6 +68,10 @@ export class PointUses {
      * child forest. Every expression chain must terminate in a statement.
      * A call binds callee, receiver and inputs to the invoked operation at
      * its named invoke point, preserving the separate semantic handoff.
+     * Before that mapping require the callee, receiver and arguments to
+     * transfer at the owning call's exact Handoff. It must precede that
+     * call's Invoke. Validate these links in the common index used by
+     * verification and publication, including a call with no arguments.
      */
     parent(child: ExpressionRef): Occurrence {
         design();
@@ -86,13 +90,19 @@ export class PointUses {
     /** [lld]
      * The actual takes of one child, including distinct consuming arms.
      * At a common handoff, partition by receiver, argument and element order.
-     * Equal operands still have separate uses. Give OperandSources the
+     * Equal operands still have separate uses. A temporary supplied by one
+     * argument cannot satisfy a sibling's take, even at the same handoff.
+     * Check the direct producer against the child at that ordinal. Give OperandSources the
      * unique parent and child to check each use. Do not invent a use for a
      * skipped arm, a bare selection or a literal with no consuming operation.
      * A pattern check consumes only its limit child. An indexed access
      * consumes its selector. The other bound operand is proof evidence.
      * An Update has one right child. The left operand must be the saved
-     * observation of the selected place. At a list construction installation
+     * observation of the selected place. A Scalar whose left child was
+     * already consumed at that observation must use that exact copy result
+     * in its computation with the right child. Match operator, domain and
+     * policy before attributing just the right operand to this phase.
+     * At a list construction installation
      * match the loan of the receiver and any reserve count separately from
      * the written child, which supplies the final input of push or append.
      */

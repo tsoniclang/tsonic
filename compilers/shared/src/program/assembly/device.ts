@@ -308,12 +308,16 @@ class Inspection {
             return true;
         }
         if (role === "has" || role === "fail") {
-            const name = instance.checks.literal(id);
-            if (name === null) {
+            const literal = instance.checks.literal(id);
+            if (literal === null) {
+                return this.visits.refuse(issueKERNEL06, origin, index, reports);
+            }
+            const text = this.program.value(literal);
+            if (!is<TextConstant>(text)) {
                 return this.visits.refuse(issueKERNEL06, origin, index, reports);
             }
             if (role === "has") {
-                this.types.plan.query(name, guard);
+                this.types.plan.query(text.value, guard);
             }
         } else if (role === "read" || role === "write" || role === "cells") {
             const input: uint32 = item.signature.receiver ? 1 : 0;

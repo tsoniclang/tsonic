@@ -1,8 +1,8 @@
 import { Id } from "../../base/identity/id.js";
 import { wholeSlot } from "../../core/bodies/fillers.js";
 import type { Constant } from "../../core/storage/constant.js";
-import type { SlotId } from "../../core/storage/slot.js";
-import type { Place } from "../../core/storage/place.js";
+import type { Slot, SlotId } from "../../core/storage/slot.js";
+import { type Place, TargetStep } from "../../core/storage/place.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import {
     AppendRange,
@@ -41,6 +41,7 @@ import {
     Update,
 } from "../../core/bodies/statements.js";
 import {
+    Acquire,
     Activate,
     BindingRef,
     Check,
@@ -50,7 +51,6 @@ import {
     Close,
     Deliver,
     ExpressionRef,
-    Handoff,
     Invoke,
     type Occurrence,
     type Phase,
@@ -64,13 +64,13 @@ import {
 } from "../../core/bodies/structure.js";
 import { PointUses } from "../../core/bodies/uses.js";
 import type { Verified } from "../../core/bodies/verified.js";
-import { BlockWalk } from "../../core/bodies/walk.js";
-import { ListAction, MachineTarget, listLen } from "../../core/operations/machine.js";
+import { BlockWalk, Cursor } from "../../core/bodies/walk.js";
+import { ListAction, type ListMethod, MachineTarget, listInsert, listLen } from "../../core/operations/machine.js";
 import { Call, openTarget, type Target } from "../../core/operations/call.js";
-import { below, Bound, Test as Presence } from "../../core/operations/compute.js";
+import { below, Bound, Test as Presence, through } from "../../core/operations/compute.js";
 import { Advance, Await, Choose as Choice, Leave, Protect, Yield } from "../../core/operations/control.js";
 import type { Operation } from "../../core/operations/operation.js";
-import { Copy, Write } from "../../core/operations/transfer.js";
+import { Borrow, Copy, Write } from "../../core/operations/transfer.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 
@@ -232,41 +232,12 @@ function construction(tree: Structure, id: ExpressionRef, value: Construct<Child
     return value.complete.phase >= first;
 }
 
-function handed(input: Child, at: Point): boolean {
-    const node = input.take.node;
-    const parent = at.node;
-    return (
-        is<ExpressionRef>(node) &&
-        is<ExpressionRef>(parent) &&
-        node.position === parent.position &&
-        input.take.phase === at.phase
-    );
-}
-
-function invocation(
-    tree: Structure,
-    node: ExpressionRef,
-    call: InvokeValue<Child, Target>,
-    points: PointUses,
-): boolean {
-    if (
-        openTarget(call.target) !== null ||
-        !owns(tree, node, call.handoff) ||
-        !owns(tree, node, call.invoke) ||
-        !is<Handoff>(phase(tree, call.handoff)) ||
-        !is<Invoke>(phase(tree, call.invoke)) ||
-        call.handoff.phase >= call.invoke.phase
-    ) {
+function invocation(code: Verified, call: InvokeValue<Child, Target>, points: PointUses): boolean {
+    if (openTarget(call.target) !== null) {
         return false;
     }
-    const receiver = call.receiver;
-    if (receiver !== null && !handed(receiver, call.handoff)) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < rowCount(call.inputs); i += 1) {
-        if (!handed(rowAt(call.inputs, i), call.handoff)) {
-            return false;
-        }
+    if (listOperation(call.target, listInsert)) {
+        return points.count(call.invoke) === 1 && is<Call>(code.body.row(points.operation(call.invoke, 0)).operation);
     }
     return points.count(call.invoke) !== 0;
 }
@@ -288,7 +259,10 @@ function expressions(code: Verified, points: PointUses): boolean {
                 return false;
             }
         } else if (is<Projection<Child>>(kind)) {
-            if (is<Element<Child>>(kind.part) && !owns(tree, id, kind.part.bounds)) {
+            if (
+                is<Element<Child>>(kind.part) &&
+                (!owns(tree, id, kind.part.bounds) || !strictIndex(code, points, kind.part.bounds))
+            ) {
                 return false;
             }
         } else if (is<Prefix<Child>>(kind)) {
@@ -312,7 +286,7 @@ function expressions(code: Verified, points: PointUses): boolean {
                 return false;
             }
         } else if (is<InvokeValue<Child, Target>>(kind)) {
-            if (!invocation(tree, id, kind, points)) {
+            if (!invocation(code, kind, points)) {
                 return false;
             }
         } else if (is<Wait<Child, Pause>>(kind) && !pause(tree, id, kind.waiting)) {
@@ -641,31 +615,145 @@ function checks(code: Verified, points: PointUses, writing: mut<Uint32Vector>): 
     return true;
 }
 
-function indexedLength(code: Verified, points: PointUses, at: Point, call: Call, check: Point): boolean {
-    const target = call.target;
+function listOperation(target: Target, method: ListMethod): boolean {
+    return is<MachineTarget>(target) && is<ListAction>(target.operation) && method.same(target.operation.action);
+}
+
+function strictIndex(code: Verified, points: PointUses, check: Point): boolean {
+    if (points.count(check) === 0) {
+        return true;
+    }
+    const op = code.body.row(points.operation(check, 0)).operation;
+    return (
+        points.count(check) === 1 &&
+        is<Check>(phase(code.body.structure(), check)) &&
+        is<Bound>(op) &&
+        op.comparison.same(below)
+    );
+}
+
+function suppliesLength(code: Verified, call: Call, bound: Bound): boolean {
     const result = call.result;
     if (
-        !is<MachineTarget>(target) ||
-        !is<ListAction>(target.operation) ||
-        !listLen.same(target.operation.action) ||
-        call.inputs.count !== 1 ||
         result === null ||
-        at.phase >= check.phase ||
-        !is<Check>(phase(code.body.structure(), check)) ||
-        points.count(at) !== 1 ||
-        points.count(check) !== 1
+        !is<Id<Place>>(bound.length) ||
+        call.inputs.count !== 1 ||
+        !listOperation(call.target, listLen)
     ) {
-        return false;
-    }
-    const bound = code.body.row(points.operation(check, 0)).operation;
-    if (!is<Bound>(bound) || !is<Id<Place>>(bound.length)) {
         return false;
     }
     const slot = wholeSlot(code.body, bound.length);
     return slot !== null && slot.same(result);
 }
 
-function checkedPhase(code: Verified, points: PointUses, at: Point, op: Operation): boolean {
+function indexedLength(code: Verified, points: PointUses, at: Point, call: Call, check: Point): boolean {
+    if (at.phase >= check.phase || points.count(at) !== 1 || points.count(check) !== 1) {
+        return false;
+    }
+    const bound = code.body.row(points.operation(check, 0)).operation;
+    return is<Bound>(bound) && suppliesLength(code, call, bound);
+}
+
+function savedIndex(code: Verified, call: Call, bound: Bound): boolean {
+    const value = code.body.taken(code.body.at(call.inputs, 1));
+    const index = bound.index;
+    if (is<Id<Constant>>(value)) {
+        return is<Id<Constant>>(index) && value.same(index);
+    }
+    if (!is<Id<Place>>(index)) {
+        return false;
+    }
+    const slot = wholeSlot(code.body, index);
+    return slot !== null && slot.same(value);
+}
+
+function sameReceiver(code: Verified, call: Call, read: Borrow, length: Call): boolean {
+    const list = code.body.taken(code.body.at(call.inputs, 0));
+    const loan = code.body.taken(code.body.at(length.inputs, 0));
+    const place = code.body.place(read.place);
+    const target = call.target;
+    const counter = length.target;
+    if (
+        !is<MachineTarget>(target) ||
+        !is<MachineTarget>(counter) ||
+        !counter.type.same(target.type) ||
+        !read.view.same(target.type) ||
+        !read.access.read() ||
+        !is<Id<Slot>>(loan) ||
+        !read.result.same(loan) ||
+        !is<Id<Slot>>(list) ||
+        !code.body.slot(list).content.mutable() ||
+        !is<Id<Slot>>(place.root) ||
+        !place.root.same(list) ||
+        place.steps.count !== 1
+    ) {
+        return false;
+    }
+    const step = code.body.step(code.body.at(place.steps, 0));
+    return is<TargetStep>(step) && step.type.same(target.type) && place.type.same(target.type);
+}
+
+// The private read, length and bound belong to the insertion itself. Check
+// the proof block as well as the links. Relabelling a reordered check must
+// not make it precede the call that takes the element.
+function insertion(
+    code: Verified,
+    points: PointUses,
+    kind: InvokeValue<Child, Target>,
+    call: Call,
+    cursor: Cursor,
+): boolean {
+    const typed = kind.target;
+    const actual = call.target;
+    const handoff = kind.handoff;
+    if (
+        !is<MachineTarget>(typed) ||
+        !is<MachineTarget>(actual) ||
+        !listOperation(actual, listInsert) ||
+        !typed.type.same(actual.type) ||
+        kind.receiver !== null ||
+        kind.callee !== null ||
+        rowCount(kind.inputs) !== 3 ||
+        call.inputs.count !== 3 ||
+        handoff.phase < 3 ||
+        cursor.position < 3
+    ) {
+        return false;
+    }
+    const tree = code.body.structure();
+    const acquire = new Point(handoff.node, handoff.phase - 3);
+    const invoke = new Point(handoff.node, handoff.phase - 2);
+    const check = new Point(handoff.node, handoff.phase - 1);
+    if (
+        !is<Acquire>(phase(tree, acquire)) ||
+        !is<Invoke>(phase(tree, invoke)) ||
+        !is<Check>(phase(tree, check)) ||
+        points.count(acquire) !== 1 ||
+        points.count(invoke) !== 1 ||
+        points.count(check) !== 1 ||
+        !points.operation(acquire, 0).same(code.body.operation(cursor.block, cursor.position - 3)) ||
+        !points.operation(invoke, 0).same(code.body.operation(cursor.block, cursor.position - 2)) ||
+        !points.operation(check, 0).same(code.body.operation(cursor.block, cursor.position - 1))
+    ) {
+        return false;
+    }
+    const read = code.body.row(points.operation(acquire, 0)).operation;
+    const length = code.body.row(points.operation(invoke, 0)).operation;
+    const bound = code.body.row(points.operation(check, 0)).operation;
+    return (
+        is<Borrow>(read) &&
+        is<Call>(length) &&
+        is<Bound>(bound) &&
+        bound.comparison.same(through) &&
+        bound.fails &&
+        !bound.acknowledged &&
+        suppliesLength(code, length, bound) &&
+        savedIndex(code, call, bound) &&
+        sameReceiver(code, call, read, length)
+    );
+}
+
+function checkedPhase(code: Verified, points: PointUses, at: Point, op: Operation, cursor: Cursor): boolean {
     const tree = code.body.structure();
     const step = phase(tree, at);
     if (step === null) {
@@ -688,7 +776,16 @@ function checkedPhase(code: Verified, points: PointUses, at: Point, op: Operatio
             if (is<Projection<Child>>(kind) && is<Element<Child>>(kind.part)) {
                 return indexedLength(code, points, at, op, kind.part.bounds);
             }
-            return is<InvokeValue<Child, Target>>(kind) && kind.invoke.phase === at.phase;
+            if (!is<InvokeValue<Child, Target>>(kind)) {
+                return false;
+            }
+            if (!listOperation(kind.target, listInsert)) {
+                return kind.invoke.phase === at.phase && !listOperation(op.target, listInsert);
+            }
+            if (kind.invoke.phase === at.phase) {
+                return insertion(code, points, kind, op, cursor);
+            }
+            return at.phase + 2 === kind.handoff.phase && listOperation(op.target, listLen);
         }
         if (is<Install>(step) && is<Construct<Child>>(kind)) {
             for (let i: uint32 = 0; i < rowCount(kind.parts); i += 1) {
@@ -728,7 +825,7 @@ function ordered(code: Verified, statements: Statements, points: PointUses): boo
             const id = code.body.operation(block, i);
             const link = tree.link(id);
             if (
-                !checkedPhase(code, points, link.point, code.body.row(id).operation) ||
+                !checkedPhase(code, points, link.point, code.body.row(id).operation, new Cursor(block, i)) ||
                 !points.operation(link.point, link.position).same(id)
             ) {
                 return false;

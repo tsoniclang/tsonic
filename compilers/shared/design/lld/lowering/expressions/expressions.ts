@@ -2,6 +2,11 @@
  * Owns: Explicit expression stack, ordered inputs and suspended arms
  * Excludes: Statement nesting
  *
+ * Preserve the exact constant of a switch equality when lowering the
+ * comparison of its retained subject. Retain the predicate as well.
+ * For a coalescing choice with a projected result, save the left operand,
+ * test its presence and project the chosen arm as a Conditional. A bare
+ * coalescing choice uses Coalesce with one left operand and a fallback.
  * Keep a quotation as OpenQuotation at its parameter position, without a
  * read of the proof temporary. Lower default array initialization to Fill
  * without child inputs. The same completion point owns its ArrayFill proof.
@@ -21,10 +26,11 @@ import { type ExpressionId } from "../../typing/rows/expressions.js";
 import type { Frame } from "../frame/frame.js";
 
 /** [lld]
- * Keep the place and checked selectors for the whole store. A later
- * observation through the same location never evaluates the base again.
+ * Keep the place and checked selectors for the whole operation. Record
+ * the access requested by the caller. Stores require change access and
+ * splits use their checked access. Later observations reuse the base.
  */
-export function destinationRoot(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): Taken | null {
+export function destinationRoot(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, mode: PassingMode): Taken | null {
     design();
 }
 

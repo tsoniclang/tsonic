@@ -52,13 +52,7 @@ import {
     kindVoid,
     kindSlice,
 } from "../../types/domains/domains.js";
-import {
-    mutablePassing,
-    ownedPassing,
-    readPassing,
-    type PassingMode,
-    type TypeId,
-} from "../../types/rows/type-rows.js";
+import { ownedPassing, readPassing, type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import { OpenNumber } from "../../types/builtins/open-numbers.js";
 import { compareIdentity, PlainSubject } from "../../types/domains/operators.js";
 import { Scalar, truth } from "../../types/domains/value.js";
@@ -676,13 +670,13 @@ class Expressions {
         if (selection === null) {
             this.push(Visit.value(id, mode));
         } else {
-            const child = rows.expressions.at(id);
-            if (!is<Present>(child.meaning)) {
-                open(frame, child);
+            const project = selection.project;
+            const transfer = project.transfer;
+            const result = selection.suffix === null ? id : transfer === null ? project.visit.id : transfer.operand;
+            if (!is<Present>(rows.expressions.at(id).meaning)) {
+                open(frame, rows.expressions.at(result));
             }
-            this.push(
-                new Project(Visit.value(id, mode), new Segment(id, selection.suffix), selection.project.transfer),
-            );
+            this.push(new Project(Visit.value(result, mode), new Segment(id, selection.suffix), transfer));
         }
     }
 
@@ -879,13 +873,19 @@ class Expressions {
         this.drain(frame, rows);
     }
 
-    destination(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, id: ExpressionId): Taken | null {
+    destination(
+        this: mut<Expressions>,
+        frame: mut<Frame>,
+        rows: TypedRows,
+        id: ExpressionId,
+        mode: PassingMode,
+    ): Taken | null {
         open(frame, rows.expressions.at(id));
         this.prepare(frame, rows, new Segment(id, null), true);
         const result = this.drain(frame, rows);
         if (!frame.stopped()) {
             const kind = pathKind(frame, rows, id);
-            frame.occurrences.endExpression(frame.builder, move(kind), mutablePassing, null);
+            frame.occurrences.endExpression(frame.builder, move(kind), mode, null);
         }
         return result;
     }
@@ -970,7 +970,8 @@ class Expressions {
                 this.put(value);
                 const leaf = project.path.leaf;
                 if (!is<Present>(rows.expressions.at(leaf).meaning)) {
-                    const kind = pathKind(frame, rows, leaf);
+                    const outer = project.path.next === null ? leaf : project.visit.id;
+                    const kind = pathKind(frame, rows, outer);
                     end(frame, project.visit, move(kind));
                 }
             } else {
@@ -987,9 +988,9 @@ class Expressions {
     }
 }
 
-export function destinationRoot(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): Taken | null {
+export function destinationRoot(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, mode: PassingMode): Taken | null {
     let work = new Expressions();
-    return work.destination(frame, rows, id);
+    return work.destination(frame, rows, id, mode);
 }
 
 // The read still observes initialization and loan conflicts. It creates no second owner.

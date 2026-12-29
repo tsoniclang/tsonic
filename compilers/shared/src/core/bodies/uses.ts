@@ -18,7 +18,7 @@ import { Borrow, Copy, Move, Pin, Write } from "../operations/transfer.js";
 import type { ConstantId } from "../storage/constant.js";
 import type { ModuleConstantId } from "../storage/key.js";
 import { TargetStep, ElementStep, type Place, type PlaceId, selector, type Taken } from "../storage/place.js";
-import type { Slot, SlotId } from "../storage/slot.js";
+import { isTemporary, type Slot, type SlotId } from "../storage/slot.js";
 import type { Body } from "./body.js";
 import {
     type InputSink,
@@ -66,10 +66,13 @@ import {
     Construct,
     type ExpressionKind,
     Initializer,
+    Scalar,
 } from "./expressions.js";
 import type { Child, OpenQuotation, OpenScalar, Pause, Site, Structure } from "./links.js";
 import {
+    Handoff,
     Install,
+    Invoke,
     ExpressionRef,
     Observe,
     type Occurrence,
@@ -314,6 +317,30 @@ class InputUse {
             this.place = place;
         }
     }
+}
+
+// The proof consumes inputs at Invoke. Validate their typed transfer
+// first so that mapping to Invoke cannot silently repair a damaged take.
+function handoff(node: ExpressionRef, site: Site, call: InvokeValue<Child, Target>, children: List<Child>): boolean {
+    const take = call.handoff;
+    const invoke = call.invoke;
+    if (
+        !sameNode(take.node, node) ||
+        !sameNode(invoke.node, node) ||
+        take.phase >= invoke.phase ||
+        invoke.phase >= rowCount(site.phases) ||
+        !is<Handoff>(rowAt(site.phases, take.phase)) ||
+        !is<Invoke>(rowAt(site.phases, invoke.phase))
+    ) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(children); i += 1) {
+        const point = rowAt(children, i).take;
+        if (!sameNode(point.node, node) || point.phase !== take.phase) {
+            return false;
+        }
+    }
+    return true;
 }
 
 class PhaseIndex {
@@ -574,11 +601,11 @@ class PhaseIndex {
             const row = rowAt(tree.expressions, i);
             const node = new ExpressionRef(tree.owner, i);
             const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
-            const invoke = is<InvokeValue<Child, Target>>(kind) ? kind.invoke : null;
-            if (invoke !== null && !sameNode(invoke.node, node)) {
+            const children = expressionInputs(row);
+            if (is<InvokeValue<Child, Target>>(kind) && !handoff(node, row.site, kind, children)) {
                 return false;
             }
-            const children = expressionInputs(row);
+            const invoke = is<InvokeValue<Child, Target>>(kind) ? kind.invoke : null;
             if (!this.attach(tree, node, children, invoke)) {
                 return false;
             }
@@ -634,30 +661,53 @@ function operandIds(code: Verified, id: OperationId): IdList<Use> {
     return move(ids);
 }
 
-function updateOperand(code: Verified, makers: Fillers, at: Point, op: Arithmetic): boolean {
-    const owner = at.node;
+// One operand was consumed earlier. Only its unique saved copy can
+// account for the extra proof input at the computation.
+function savedLeft(code: Verified, makers: Fillers, at: Point, op: Arithmetic): boolean {
     const tree = code.body.structure();
-    if (!is<StatementRef>(owner) || !is<Id<Place>>(op.left)) {
-        return false;
-    }
-    const row = rowAt(tree.statements, owner.position);
-    const kind: borrow<StatementKind<Child, Pause, Point>> = row.kind;
-    if (
-        !is<Update<Child>>(kind) ||
-        kind.compute.phase !== at.phase ||
-        !kind.operation.operator.same(op.operator) ||
-        !kind.operation.domain.same(op.domain) ||
-        !kind.operation.policy.same(op.policy)
-    ) {
+    const owner = at.node;
+    if (!is<Id<Place>>(op.left)) {
         return false;
     }
     const slot = wholeSlot(code.body, op.left);
     const source = slot === null ? null : makers.source(slot);
-    if (source === null || !is<Copy>(code.body.row(source).operation)) {
+    if (source === null || !code.reached(source) || !is<Copy>(code.body.row(source).operation)) {
         return false;
     }
     const point = tree.link(source).point;
-    return sameNode(point.node, owner) && sameNode(kind.old.node, owner) && point.phase === kind.old.phase;
+    if (!sameNode(point.node, owner) || point.phase >= at.phase) {
+        return false;
+    }
+    if (is<StatementRef>(owner)) {
+        const row = rowAt(tree.statements, owner.position);
+        const kind: borrow<StatementKind<Child, Pause, Point>> = row.kind;
+        return (
+            is<Update<Child>>(kind) &&
+            kind.compute.phase === at.phase &&
+            sameNode(kind.old.node, owner) &&
+            point.phase === kind.old.phase &&
+            kind.operation.operator.same(op.operator) &&
+            kind.operation.domain.same(op.domain) &&
+            kind.operation.policy.same(op.policy)
+        );
+    }
+    const row = rowAt(tree.expressions, owner.position);
+    const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
+    if (!is<Scalar<Child>>(kind)) {
+        return false;
+    }
+    const right = kind.right;
+    return (
+        right !== null &&
+        sameNode(right.take.node, owner) &&
+        right.take.phase === at.phase &&
+        sameNode(kind.left.take.node, owner) &&
+        kind.left.take.phase === point.phase &&
+        is<Observe>(rowAt(row.site.phases, point.phase)) &&
+        kind.operation.operator.same(op.operator) &&
+        kind.operation.domain.same(op.domain) &&
+        kind.operation.policy.same(op.policy)
+    );
 }
 
 function installation(code: Verified, makers: Fillers, at: Point, call: Call, child: Child): boolean {
@@ -722,6 +772,25 @@ function onlyFinal(ids: mut<IdList<Use>>): void {
     ids.append(written);
 }
 
+// At a common handoff the role of a use is determined by its ordinal.
+// A slot filled directly by another child of the same call contradicts it.
+function fromSibling(code: Verified, makers: Fillers, inputs: List<InputUse>, edge: Child, use: Use): boolean {
+    const slot = use.subject;
+    if (!is<Id<Slot>>(slot) || !isTemporary(code.body.slot(slot))) {
+        return false;
+    }
+    const source = makers.source(slot);
+    if (source === null) {
+        return false;
+    }
+    const node = code.body.structure().link(source).point.node;
+    if (!is<ExpressionRef>(node) || sameNode(node, edge.expression)) {
+        return false;
+    }
+    const parent = rowAt(inputs, node.position).parent;
+    return parent !== null && sameNode(parent, edge.take.node);
+}
+
 function bindOperands(
     code: Verified,
     sources: OperandSources,
@@ -754,7 +823,7 @@ function bindOperands(
                 onlyFinal(ids);
             }
         } else if (is<Arithmetic>(operation) && ids.count() === 2 && count === 1) {
-            if (!updateOperand(code, sources.makers, code.body.structure().link(id).point, operation)) {
+            if (!savedLeft(code, sources.makers, code.body.structure().link(id).point, operation)) {
                 return false;
             }
             onlyFinal(ids);
@@ -773,6 +842,9 @@ function bindOperands(
             const key = ids.at(j);
             const use = code.use(key);
             const parent = rowAt(inputs, edge.expression.position).parent;
+            if (is<Call>(operation) && fromSibling(code, sources.makers, inputs, edge, use)) {
+                return false;
+            }
             if (!sources.accepts(code, edge, parent, use)) {
                 return false;
             }

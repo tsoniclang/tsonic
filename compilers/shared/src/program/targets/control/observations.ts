@@ -6,7 +6,6 @@ import { Call as Invoke, type ExpressionKind, Member, SharedField } from "../../
 import { Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
 import type { Child, Pause, OpenScalar, OpenQuotation } from "../../../core/bodies/links.js";
 import {
-    type Action,
     Conditional,
     type Frame,
     frameError,
@@ -59,16 +58,7 @@ import { readPassing } from "../../../types/rows/type-rows.js";
 import { type Program, siteOf } from "../../rows/program.js";
 import type { Facts } from "../selection/facts.js";
 import type { KernelLinks } from "../selection/kernel-links.js";
-import {
-    Binding,
-    CallbackSupplier,
-    DeclarationSite,
-    Device,
-    type Domain,
-    Lifetime,
-    Sharing,
-    Storage,
-} from "./bodies.js";
+import { Binding, DeclarationSite, Device, type Domain, Lifetime, Sharing, Storage } from "./bodies.js";
 import {
     type Access,
     type Activation,
@@ -512,8 +502,7 @@ export class Observations {
     }
 
     private declaration(slot: SlotId, position: uint32, kernels: KernelLinks): DeclarationSite {
-        const device = is<Device>(this.domain) ? kernels.capture(this.selectedNumber, slot) : null;
-        const supplier = device === null ? null : new CallbackSupplier(device, false, false);
+        const supplier = is<Device>(this.domain) ? kernels.capture(this.selectedNumber, slot) : null;
         const tree = this.code.body.structure();
         const home = this.code.body.slot(slot);
         const name = home.name;

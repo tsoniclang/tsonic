@@ -62,10 +62,12 @@ export class Enclosed implements ImplicitlyCopyable {
 }
 
 export class Surroundings {
+    /** [lld] Fresh owner shared by the body and every local reference formed here. */
+    readonly owner: BodyStamp;
     readonly numbers: borrow<Numbers, numbers>;
     readonly inputs: List<Enclosed>;
 
-    constructor(numbers: Numbers, inputs: owned<List<Enclosed>>) {
+    constructor(owner: BodyStamp, numbers: Numbers, inputs: owned<List<Enclosed>>) {
         design();
     }
 }
@@ -114,7 +116,6 @@ export class Frame {
      * Inputs and captures are registered before opening the root sequence.
      */
     constructor(
-        owner: BodyStamp,
         body: TypedBody | BodyResult,
         around: Surroundings,
         targets: Targets,
@@ -178,8 +179,13 @@ export class Frame {
         design();
     }
 
-    /** [lld] End the substitution before opening the body of the arm. */
-    release(this: mut<Frame>): void {
+    /** [lld] Record the constant of the equality whose left input is the retained subject. */
+    label(this: mut<Frame>, value: ConstantId): void {
+        design();
+    }
+
+    /** [lld] Return the checked label, if any, and end the substitution before the body. */
+    release(this: mut<Frame>): ConstantId | null {
         design();
     }
 

@@ -163,6 +163,23 @@ export class Link implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Transfer the four tables of the completed tree together, before attaching proof links. */
+export class StructureRows {
+    statements: List<StatementRow>;
+    expressions: List<ExpressionRow>;
+    bindings: List<Local>;
+    scopes: List<ScopeRow>;
+
+    constructor(
+        statements: owned<List<StatementRow>>,
+        expressions: owned<List<ExpressionRow>>,
+        bindings: owned<List<Local>>,
+        scopes: owned<List<ScopeRow>>,
+    ) {
+        design();
+    }
+}
+
 /** [lld] Sealed executable columns of a single body. */
 export class Structure {
     /** [lld] Fresh stamp for all local references. */
@@ -180,15 +197,7 @@ export class Structure {
     /** [lld] Forward links indexed by operation identity. */
     readonly links: List<Link>;
 
-    constructor(
-        owner: BodyStamp,
-        root: StatementRef,
-        statements: owned<List<StatementRow>>,
-        expressions: owned<List<ExpressionRow>>,
-        bindings: owned<List<Local>>,
-        scopes: owned<List<ScopeRow>>,
-        links: owned<List<Link>>,
-    ) {
+    constructor(owner: BodyStamp, root: StatementRef, rows: owned<StructureRows>, links: owned<List<Link>>) {
         design();
     }
 
