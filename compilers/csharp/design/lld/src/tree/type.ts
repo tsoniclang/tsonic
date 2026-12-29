@@ -1,0 +1,59 @@
+import { design } from "../../design.js";
+import type { ImplicitlyCopyable } from "@platform/core";
+
+export class Type implements ImplicitlyCopyable {
+    readonly keyword: string;
+    runner: string;
+    item: string;
+    itemPolicy: string;
+    stackOnly: boolean;
+    scalar: boolean;
+    union: boolean;
+    listForm: string;
+    block: boolean;
+    inlineStorage: string;
+    emptyArray: boolean;
+    view: boolean;
+    writableView: boolean;
+    viewItem: string;
+    borrowed: boolean;
+    nestedBlock: boolean;
+    nestedTask: boolean;
+    nestedSequence: boolean;
+    nestedBinding: boolean;
+    policy: uint32 | null;
+    retainedElement: boolean;
+    ownsElements(): boolean {
+        design();
+    }
+    plainCollection(): boolean {
+        design();
+    }
+    smallElement: boolean;
+    retained: boolean;
+    moveOnly: boolean;
+    interior: boolean;
+    copyMethod(): boolean {
+        design();
+    }
+    storage(): boolean {
+        design();
+    }
+    indirect: boolean;
+    separate: boolean;
+    address: boolean;
+    refReturn: string;
+    wideInteger(): boolean {
+        design();
+    }
+    small(): boolean {
+        design();
+    }
+    include(this: mut<Type>, part: Type): void {
+        design();
+    }
+
+    constructor(keyword: string) {
+        design();
+    }
+}

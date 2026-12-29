@@ -13,13 +13,6 @@ Check the remaining files against this list in both directions.
 [Part 8](08-tests.md#1-files) gives each test folder its subject.
 
     runtime/
-      project/
-      runtime/
-      selection/
-        public/
-        runtime/
-      tree/
-    runtime/
       Fault.cs
       async/
         AsyncSequence.cs

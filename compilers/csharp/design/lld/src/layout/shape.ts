@@ -1,0 +1,103 @@
+import { design } from "../../design.js";
+import { type Carrier } from "@types/rows/carrier";
+import type { Scalar } from "@types/domains/value";
+import { Literal } from "../tree/expression.js";
+import type { Selection } from "@program/targets/selection/selection";
+import { Shapes, ShapeTable } from "./size.js";
+import type { Program } from "@program/rows/program";
+import type { TypeId } from "@types/rows/type-rows";
+import { type Kind } from "@types/domains/domains";
+import { Type } from "../tree/type.js";
+
+export function scalarLiteral(value: Scalar): Literal | null {
+    design();
+}
+
+export function plainType(kind: Kind): Type | null {
+    design();
+}
+
+export function scalarName(kind: Kind): string | null {
+    design();
+}
+
+export function blockKind(kind: Kind): boolean {
+    design();
+}
+
+export function nativeBlock(shapes: Shapes, type: TypeId): boolean {
+    design();
+}
+
+export function selectedPlain(shapes: Shapes, type: TypeId): Type | null {
+    design();
+}
+
+export function prepareShapes(
+    program: Program,
+    selected: Selection,
+    owners: Map<uint32, string>,
+    declarations: Map<string, string>,
+): ShapeTable {
+    design();
+}
+
+export function aggregateType(shapes: Shapes, type: TypeId): borrow<Type, shapes> {
+    design();
+}
+
+export function wide(shapes: Shapes, id: TypeId): boolean {
+    design();
+}
+
+export function handleValue(shapes: Shapes, id: TypeId): Type | null {
+    design();
+}
+
+export function backedElement(program: Program, id: TypeId, type: Type): boolean {
+    design();
+}
+
+export function foreignType(): Type {
+    design();
+}
+
+export function carrierValue(shapes: Shapes, row: Carrier): Type | null {
+    design();
+}
+
+export function storage(shapes: Shapes, type: TypeId): boolean {
+    design();
+}
+
+export function taskType(shapes: Shapes, type: TypeId): Type | null {
+    design();
+}
+
+export function workType(shapes: Shapes, inner: TypeId, name: string): Type | null {
+    design();
+}
+
+export function sequenceType(shapes: Shapes, type: TypeId): Type | null {
+    design();
+}
+
+export function sequenceStorage(shapes: Shapes, type: TypeId, backing: boolean): Type | null {
+    design();
+}
+
+export function armType(shapes: Shapes, arm: TypeId): Type {
+    design();
+}
+
+export function movableOnly(shapes: Shapes, type: TypeId): boolean {
+    design();
+}
+
+export function errorType(): Type {
+    design();
+}
+
+export function managedType(): Type {
+    design();
+}
