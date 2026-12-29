@@ -36,7 +36,7 @@ export function protectedWork(
     failure: Departure,
     install: Block | null,
 ): void {
-    if (silentTransfer(source.cleanup, failure)) {
+    if (silentTransfer(source.cleanup, failure, frame.limits)) {
         for (let i: uint32 = 0; i < body.count; i += 1) {
             const item = frame.link.tree.identity(body, i);
             frame.include(item);
@@ -62,13 +62,18 @@ function ordered(frame: mut<Frame>, source: Source, entry: Entry, start: Ordered
     if (region === null || !is<Ordered>(region.form)) {
         throw new Error("Ordered end outside its selected scope");
     }
+    const bound = frame.limits.at(scope.position);
+    const limit = bound === 0xffff_ffff ? rowCount(region.form.ends) : bound;
+    if (start.index === limit) {
+        return;
+    }
     const failure: borrow<Departure | null> = entry.onFailure;
     if (failure === null) {
-        writeOrdered(frame, source, region.form, start);
+        writeOrdered(frame, source, region.form, start, limit);
         return;
     }
     frame.enter();
-    writeOrdered(frame, source, region.form, start);
+    writeOrdered(frame, source, region.form, start, limit);
     const items = frame.leave();
     const body = frame.link.tree.block(items);
     protectedWork(frame, source, body, failure, null);
@@ -123,5 +128,5 @@ export function quiet(frame: Frame, source: Source, point: Point): boolean {
         return true;
     }
     const exits = outcomesAt(event, frame.context, source.cleanup);
-    return rowCount(event.changes) === 0 && silent(source.cleanup, exits.completed);
+    return rowCount(event.changes) === 0 && silent(source.cleanup, exits.completed, frame.limits);
 }

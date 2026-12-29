@@ -1,4 +1,13 @@
-import { type Work, Action, Install, StepRef, type Cleanup, NoWork } from "@program/targets/control/cleanup";
+import type { Uint32Vector } from "@base/identity/uint32-vector";
+import {
+    type Work,
+    OrderedStart,
+    Action,
+    Install,
+    StepRef,
+    type Cleanup,
+    NoWork,
+} from "@program/targets/control/cleanup";
 import { type Departure, EntryKey, type Outcome, Path } from "@program/targets/control/events";
 import { Point, StatementRef } from "@core/bodies/structure";
 import { Error, type borrow, is, type uint32 } from "@platform/core";
@@ -29,7 +38,7 @@ export function eventAt(body: SelectedBody, point: Point): borrow<Event, body> {
     return rowAt(body.expression(node).events, point.phase);
 }
 
-function samePoint(left: Point, right: Point): boolean {
+export function samePoint(left: Point, right: Point): boolean {
     const a = left.node;
     const b = right.node;
     if (left.phase !== right.phase) {
@@ -116,22 +125,32 @@ export function matches(left: Context, right: Context): boolean {
 
 // A native finally can keep the pending payload and successor on the JS stack.
 // All of its incoming edges must be silent in the projected cleanup.
-export function silent(cleanup: Cleanup, signal: Outcome | null): boolean {
-    if (!is<Path>(signal)) {
-        return true;
-    }
-    return silentTransfer(cleanup, signal.transfer);
+export function silent(cleanup: Cleanup, signal: Outcome | null, limits: Uint32Vector | null): boolean {
+    return !is<Path>(signal) || silentTransfer(cleanup, signal.transfer, limits);
 }
 
-export function silentTransfer(cleanup: Cleanup, departure: Departure): boolean {
-    if (rowCount(departure.changes) !== 0) {
-        return false;
-    }
-    let id = departure.entry;
+export function silentTransfer(cleanup: Cleanup, departure: Departure, limits: Uint32Vector | null): boolean {
+    return rowCount(departure.changes) === 0 && silentChain(cleanup, departure.entry, limits);
+}
+
+export function silentChain(cleanup: Cleanup, key: EntryKey, limits: Uint32Vector | null): boolean {
+    let id = key;
     while (true) {
         const entry = rowAt(cleanup.entries, id.position);
-        if (!is<NoWork>(entry.start) || rowCount(entry.changes) !== 0 || rowCount(entry.sample) !== 0) {
+        if (rowCount(entry.changes) !== 0 || rowCount(entry.sample) !== 0) {
             return false;
+        }
+        const start = entry.start;
+        if (!is<NoWork>(start)) {
+            const scope = entry.scope;
+            if (
+                scope === null ||
+                limits === null ||
+                !is<OrderedStart>(start) ||
+                limits.at(scope.position) !== start.index
+            ) {
+                return false;
+            }
         }
         const next = entry.success;
         if (!is<EntryKey>(next)) {
@@ -158,13 +177,13 @@ function nativeTransfer(cleanup: Cleanup, rows: List<Outcomes>): boolean {
             return false;
         }
         if (
-            !silent(cleanup, row.completed) ||
-            !silent(cleanup, row.failed) ||
-            !silent(cleanup, row.left) ||
-            !silent(cleanup, row.yes) ||
-            !silent(cleanup, row.no) ||
-            !silent(cleanup, row.exhausted) ||
-            !silent(cleanup, row.closed)
+            !silent(cleanup, row.completed, null) ||
+            !silent(cleanup, row.failed, null) ||
+            !silent(cleanup, row.left, null) ||
+            !silent(cleanup, row.yes, null) ||
+            !silent(cleanup, row.no, null) ||
+            !silent(cleanup, row.exhausted, null) ||
+            !silent(cleanup, row.closed, null)
         ) {
             return false;
         }

@@ -37,7 +37,9 @@ import {
 } from "../tree/routine.js";
 import { Constant, Return } from "../tree/statement.js";
 import { inputNote } from "./attributes.js";
-import { Homes } from "./frame/bindings.js";
+import { nativeLimits } from "./cleanup/ordered.js";
+import { Stored } from "./values/place.js";
+import { declare, Homes } from "./frame/bindings.js";
 import { binary, invoke, invokeMember, list, nothing, object, reference } from "./frame/expression.js";
 import { Frame } from "./frame/frame.js";
 import type { Link } from "./frame/link.js";
@@ -138,7 +140,7 @@ export function writeBody(link: mut<Link>, source: Source): Anonymous {
     const body: borrow<SelectedBody> = source.body;
     link.from(source.program, body.definition.site);
     const homes = new Homes(link, source);
-    let frame = new Frame(link, move(homes));
+    let frame = new Frame(link, move(homes), nativeLimits(source.cleanup));
     const creation = frame.link.creation();
     const pending: Id<Binding> | null = creation === null ? null : creation.pending;
     if (pending !== null) {
@@ -150,6 +152,12 @@ export function writeBody(link: mut<Link>, source: Source): Anonymous {
     const inputs = parameters(frame, source);
     const params = frame.link.tree.bindings.run(inputs);
     frame.enter();
+    const signature: borrow<Signature> = body.signature;
+    for (let i: uint32 = 0; i < rowCount(signature.homes); i += 1) {
+        const pair = rowAt(signature.homes, i);
+        const incoming = new Stored(frame.homes.value(pair.input), frame.homes.key(pair.input));
+        declare(frame, source, pair.home, incoming);
+    }
     observeInputs(frame, source);
     const eager = frame.leave();
     for (let i: uint32 = 0; i < eager.count(); i += 1) {

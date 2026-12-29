@@ -42,6 +42,7 @@ export class Frame {
     link: mut<Link>;
     readonly homes: Homes;
     context: Context;
+    limits: Uint32Vector;
     labels: PairIndex;
     guards: PairIndex;
     samples: List<PairIndex>;
@@ -53,12 +54,13 @@ export class Frame {
     executor: Id<Binding> | null;
     outputKey: Id<Binding> | null;
 
-    constructor(link: mut<Link>, homes: owned<Homes>) {
+    constructor(link: mut<Link>, homes: owned<Homes>, limits: owned<Uint32Vector>) {
         const creation = link.creation();
         const depth: uint32 = creation === null ? 0 : creation.depth;
         this.link = link;
         this.homes = move(homes);
         this.context = new Context(createList<Waiting>(), createList<Point>());
+        this.limits = move(limits);
         this.labels = new PairIndex();
         this.guards = new PairIndex();
         this.samples = createList<PairIndex>();

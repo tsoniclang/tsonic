@@ -453,7 +453,7 @@ export function writeCall(
         (callee !== null && is<Forward>(kernel));
     if (!barrier && event.reachable) {
         const outcomes = outcomesAt(event, frame.context, source.cleanup);
-        barrier = !silent(source.cleanup, outcomes.failed);
+        barrier = !silent(source.cleanup, outcomes.failed, frame.limits);
     }
     if (barrier) {
         holdInputs(frame, args, first);
@@ -674,7 +674,7 @@ function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored
     frame.link.report(checkDelivery(source.program, source.layout, outcomes, event.site));
     const failed: borrow<Outcome | null> = outcomes.failed;
     let result = value;
-    if (is<Path>(failed) && !silentTransfer(source.cleanup, failed.transfer)) {
+    if (is<Path>(failed) && !silentTransfer(source.cleanup, failed.transfer, frame.limits)) {
         if (effect) {
             items.append(frame.link.tree.addStatement(new Evaluate(value.value)));
             result = new Stored(frame.link.tree.addExpression(keywordEmpty), null);
@@ -689,7 +689,7 @@ function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored
             frame.include(items.at(i));
         }
     }
-    if (rowCount(event.changes) !== 0 || !silent(source.cleanup, outcomes.completed)) {
+    if (rowCount(event.changes) !== 0 || !silent(source.cleanup, outcomes.completed, frame.limits)) {
         result = held(frame, result);
         applyChanges(frame, event.changes);
         onExit(frame, source, outcomes.completed);

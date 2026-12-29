@@ -1,3 +1,4 @@
+import { closeEnds, openEnd } from "../cleanup/ordered.js";
 import {
     type StatementKind,
     Sequence,
@@ -100,6 +101,7 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     for (let i: uint32 = 0; i < rowCount(node.children); i += 1) {
         const child = rowAt(node.children, i);
         writeStatement(frame, source, child);
+        openEnd(frame, source, node.scope, child);
     }
     const end = eventAt(source.body, node.fallthrough);
     if (end.reachable) {
@@ -108,6 +110,7 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
         onExit(frame, source, exits.completed);
         onExit(frame, source, exits.left);
     }
+    closeEnds(frame, source, node.scope);
 }
 
 export function writeEvaluate(frame: mut<Frame>, source: Source, id: StatementRef, node: Evaluate<Use>): void {
@@ -206,6 +209,12 @@ export function writePatternCheck(frame: mut<Frame>, source: Source, id: Stateme
     frame.effect(limit.value);
     bounds(frame, source, node.check);
     complete(frame, source, node.check);
+    const delivery = node.delivery;
+    if (delivery !== null) {
+        const input = new Stored(frame.homes.value(delivery.staged), frame.homes.key(delivery.staged));
+        declare(frame, source, delivery.binding, input);
+        complete(frame, source, delivery.acquire);
+    }
 }
 
 export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, node: Store<Use>): void {
