@@ -6,6 +6,7 @@
 import { design } from "../../../design.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { type Fillers } from "../../../core/bodies/fillers.js";
+import type { PointUses } from "../../../core/bodies/uses.js";
 import type { Subject, Use, Verified } from "../../../core/bodies/verified.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import type { SlotId } from "../../../core/storage/slot.js";
@@ -62,5 +63,19 @@ export function jointActivation(
  * has one mark per slot and is private to publication.
  */
 export function directCalls(code: Verified, makers: Fillers): Uint32Vector {
+    design();
+}
+
+/** [lld]
+ * Index the place of a direct switch subject by its expression and the
+ * key reads that use it. Zero means keep the acquisition, otherwise the
+ * entry is the original place number plus one. Allow a whole binding
+ * read, including through its input loan, when all possible tests are
+ * effect-free constant equalities without guards. Verify that each test
+ * reads that exact acquisition and that no other use requires it. No
+ * selector, repeatable computation, intervening change or suspension may
+ * be introduced. A previously materialized value stays in its own home.
+ */
+export function directSubjects(code: Verified, points: PointUses): Uint32Vector {
     design();
 }

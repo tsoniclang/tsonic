@@ -84,9 +84,11 @@ export class StorageUses {
  *
  * Keep three independent requirements per node. For a whole replacement,
  * start from LoanFlow.replaced and the actual loan of a declared external
- * whole write on either exit. For an address, start from observed identity,
- * returned loans and mutable arguments. Carry each requirement back through
- * transfers of the same loan and reborrows of its whole referent. Stop at
+ * whole write on either exit. Close replacement first. For an address,
+ * start from observed identity, returned loans and mutable arguments whose
+ * referent can be replaced through that call. A change to a member alone
+ * does not require an address for the whole. Carry each requirement back
+ * through transfers and reborrows of the same whole referent. Stop at
  * proper projections and the common outside node. Neither a lexical capture
  * nor a pause supplies an address requirement on its own.
  *
