@@ -1,3 +1,4 @@
+import { attr, native } from "lang:attributes";
 import { unsafe } from "lang:unsafe";
 import { SocketCalls } from "../native/SocketCalls.cs";
 import { SocketAddress } from "System.Net";
@@ -8,6 +9,18 @@ import { Address, Option, Packet } from "./types";
 import { addressOf, endpoint, unpack } from "./address";
 import { applyOption } from "./options";
 import { Endpoint, adopt, socket } from "../io";
+
+attr(
+    native({
+        binds: SocketCalls.ThrowSocketError,
+        thread: "any",
+        requires: "nothing",
+        fails: true,
+        ends: false,
+        reenters: false,
+    }),
+);
+declare function throwSocketError(code: int32): never;
 
 function familyOf(family: int32): AddressFamily {
     if (family === 4) {
@@ -59,7 +72,7 @@ export function finishConnect(port: Endpoint): void {
     const value = socket(lease).GetSocketOption(SocketOptionLevel.Socket, SocketOptionName.Error);
     const code = Convert.ToInt32(value);
     if (code !== 0) {
-        SocketCalls.ThrowSocketError(code);
+        throwSocketError(code);
     }
 }
 
