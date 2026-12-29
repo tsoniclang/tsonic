@@ -43,7 +43,11 @@ export class Declare<U> {
     readonly binding: BindingRef;
     /** [lld] Absent only for a declaration without initialization. */
     readonly initial: origins<U | null, initial>;
-    /** [lld] Point where initialization duties take effect. */
+    /** [lld]
+     * Point where initialization duties take effect. Install a supplied
+     * value once, then follow completed, including its guard changes.
+     * A failed initializer never reaches this point.
+     */
     readonly complete: Point;
 
     constructor(binding: BindingRef, initial: owned<U | null>, complete: Point) {
@@ -477,7 +481,7 @@ export class Protected implements ImplicitlyCopyable {
     readonly body: StatementRef;
     /** [lld] Optional catch with its own scope. */
     readonly handler: Handler | null;
-    /** [lld] Child that runs on each applicable transfer. */
+    /** [lld] Finalizer sequence whose enter event receives each FinalizeAt context. */
     readonly finalizer: StatementRef | null;
     /** [lld] Continuation on normal completion. */
     readonly after: Point;

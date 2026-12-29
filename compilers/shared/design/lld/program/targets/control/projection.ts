@@ -42,7 +42,10 @@ export class CleanupPlan {
      * and changes together. A change alone keeps an entry effective even
      * when its last physical action disappears. Drop a choice only when both
      * resulting arms agree. Keep keys stable and return a fresh projection
-     * on each call without changing any event or departure.
+     * on each call without changing any event or departure. Preserve
+     * the destination context of a FinalizeAt through failure projection.
+     * Equal finalizer bodies with different entry indices are different
+     * destinations.
      *
      * Build the form from the remaining duties. Prove Ordered when all entries
      * take suffixes of one order as proved by commonOrder. Preserve the

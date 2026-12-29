@@ -96,7 +96,7 @@ function bit(view: Observations, id: FlagId): Guard {
 
 function before(exits: Departures, id: ActionId | StartId): List<Change> {
     let rows = createList<Change>();
-    const changes = exits.flags.changes(id);
+    const changes = exits.flags().changes(id);
     for (let i: uint32 = 0; i < changes.count(); i += 1) {
         const change = exits.view.code.change(changes.at(i));
         const unless = change.unless;
@@ -210,7 +210,14 @@ class Installations {
             const at = code.start(id).site;
             const answer = code.answer(id);
             if (is<Replace>(at) && is<Possible>(answer)) {
-                if (!this.connect(exits, id, at.write, code.route(answer.route).first)) {
+                const first = code.route(answer.route).first;
+                if (exits.flags().initialization(id)) {
+                    const store = code.body.row(at.write).operation;
+                    const action = first === null ? null : code.action(first).work;
+                    if (!is<Store>(store) || !is<Write>(action) || !matches(store, action)) {
+                        this.valid = false;
+                    }
+                } else if (!this.connect(exits, id, at.write, first)) {
                     this.valid = false;
                 }
             }
@@ -511,7 +518,7 @@ function samples(steps: List<Step>, start: StepRef | null): List<Guard> {
 function region(exits: Departures, position: uint32, ref: GeneralRef): Region {
     const view: borrow<Observations> = exits.view;
     const proof = rowAt(view.code.body.structure().scopes, position).proof;
-    const flags = exits.flags.flags(proof);
+    const flags = exits.flags().flags(proof);
     let rows = createList<InitialFlag>();
     for (let i: uint32 = 0; i < flags.count(); i += 1) {
         const id = flags.at(i);
@@ -694,7 +701,7 @@ export function bindPlan(exits: Departures, bindingCount: uint32): CleanupPlan |
     }
     for (let i: uint32 = 0; i < code.startCount(); i += 1) {
         const id = new Id<Start>(i);
-        if (!is<Possible>(code.answer(id))) {
+        if (!is<Possible>(code.answer(id)) || exits.flags().initialization(id)) {
             continue;
         }
         const count = code.exits(id).count;

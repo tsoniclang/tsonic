@@ -33,6 +33,14 @@ import type { Observations } from "./observations.js";
  * Resolve all arrivals and saved continuations through the named signal
  * owner. Sequence fallthrough presents the final outcome, including entry
  * to a finalizer. No public continuation can refer to ProofOnly.
+ * Bind every FinalizeAt to the destination Sequence.enter row for the
+ * verifier's actual wait, including its saved payload, resume and outer
+ * chains. Apply this to direct arrivals, saved continuations and failed
+ * ends. Keep this entry distinct across different waits, even if its
+ * local work is identical. Interior events select against that saved
+ * Context using Event.index. Never forward a local index to another event.
+ * An inner finalizer saves its own destination without replacing a live
+ * enclosing one. A failed end uses the surviving arrival on its own path.
  * An operation whose failure escapes a finalizer may share one outcome
  * across waits only when any success remains local and all paths agree
  * on all work and destinations. Keep the failure site, checked fault
@@ -51,6 +59,8 @@ import type { Observations } from "./observations.js";
  * Reserve a distinct first entry for each checked start before following
  * failed ends or saved continuations. Publish the same key for every
  * reference to that start. Bind its guard writes in the cleanup plan.
+ * A plain initialization owns no separate replacement signal. Its
+ * completion carries the installation changes on the first entry.
  * Use SignalOwners before partitioning. Each observable start has one
  * named point per path and context. Never overwrite a start carrying work.
  */
@@ -59,8 +69,6 @@ export class Departures {
     readonly view: borrow<Observations, view>;
     /** [lld] Account for every candidate storage release and the selected effects of each duty. */
     readonly actions: Actions;
-    /** [lld] Preserve the verifier's ordering of changes, including guarded writes before presence changes. */
-    readonly flags: Flags;
 
     /** [lld] A reached operation has a Suspend start with a Possible answer. Independent of ReadyTasks.completes. */
     readonly canSuspend: boolean;
@@ -70,6 +78,11 @@ export class Departures {
 
     /** [lld] Join the selected local effect and immediate-delivery proofs with the verified starts. */
     constructor(view: Observations, ready: ReadyTasks) {
+        design();
+    }
+
+    /** [lld] Give the binder the same ordered guard writes used to compare transfers. */
+    flags(): borrow<Flags, this> {
         design();
     }
 
@@ -93,8 +106,11 @@ export class Departures {
      * body without waits or protected transfers. Preserve distinct entries
      * even when their contexts coincide. Name the yes and no answers on
      * the deciding child, the failed answer on the invoking call and the
-     * replacement entry on the store's
-     * replace point in that context. Preserve a catch reached only by a failed
+     * replacement entry on the Store or Update replace point in that
+     * context. Bind a plain initialization's guard effects to completed
+     * at its named install, including Declare.complete. The activation
+     * must reach every later exit owing that owner, including a failed
+     * end of a temporary. Preserve a catch reached only by a failed
      * end. ContinueHere is internal to a construct. Impossible requires proof.
      * Null is reserved for a signal inapplicable to the phase.
      *
@@ -178,6 +194,8 @@ export class Departures {
      * arrivals and continuations, replacement entries, delivery cases,
      * failed-end tails and close. Confirm every event's owner, node and phase
      * against its actual position and every bound against its checked inputs.
+     * Reject an absent, ambiguous or mismatched finalizer entry, including
+     * one reached only after a failed end. Check the exact target wait.
      * Refuse a missing or conflicting answer before exposing a body.
      */
     complete(): boolean {

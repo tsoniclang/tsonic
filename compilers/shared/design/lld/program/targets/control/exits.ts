@@ -3,6 +3,7 @@
  * Excludes: Inventing additional transfers
  */
 
+import type { Flags } from "./flags.js";
 import { design } from "../../../design.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { type ActionId, type RemainingPartsId, type StartId } from "../../../core/bodies/release.js";
@@ -53,15 +54,11 @@ export class Actions {
  * guards and changes, both successor paths and the residual work and
  * destination on failed cleanup. Equal installations require the same
  * verified write, with each arm checked by the installation owner.
+ * Compare retained guard changes in verified order at each start, action
+ * and failed end, including the guard on which a write depends.
  * Refuse sharing on uncertain equality.
  */
-export function sameExit(
-    code: Verified,
-    failed: Uint32Vector,
-    changed: Uint32Vector,
-    left: StartId,
-    right: StartId,
-): boolean {
+export function sameExit(code: Verified, failed: Uint32Vector, flags: Flags, left: StartId, right: StartId): boolean {
     design();
 }
 
