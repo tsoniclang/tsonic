@@ -6,7 +6,7 @@ import { libraries } from "../../../../../tests/programs/comparisons/libraries.m
 import { compare } from "../../cases/comparison/compare.mjs";
 import { rejectChangedStart } from "./access-damage.mjs";
 import { compareCalls } from "./call-order.mjs";
-import { compareScope, rejectHiddenEnd } from "./scope-order.mjs";
+import { compareConditionalEnd, compareScope, rejectHiddenEnd } from "./scope-order.mjs";
 import { compareFlow } from "./flow-order.mjs";
 import { compareStores } from "./store-order.mjs";
 import { storeCases } from "./store-cases.mjs";
@@ -136,6 +136,9 @@ test("every admitted root publishes both cleanup projections in each reached dom
         rejectChangedStart(api),
     );
     await context.test("reject an end linked only to ProofOnly", () => rejectHiddenEnd(api));
+    await context.test("a conditional move clears only the acquired owner it consumes", () =>
+        compareConditionalEnd(api),
+    );
     for (const n of [1, 2]) {
         await context.test("reading 11, visit(" + n + ")", () => compareScope(api, n));
     }

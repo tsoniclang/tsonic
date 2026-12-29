@@ -1,13 +1,46 @@
 import assert from "node:assert/strict";
 
+function index(guard) {
+    return guard.scope.position + "/" + guard.position;
+}
+
+export function enterRegion(flags, region) {
+    for (const { guard, value } of region?.initial ?? []) {
+        flags.set(index(guard), value);
+    }
+}
+
+function sampled(snapshot, guard) {
+    const key = index(guard);
+    assert.ok(snapshot.has(key), "unsampled guard " + key);
+    return snapshot.get(key);
+}
+
+function change(flags, snapshot, changes) {
+    for (const { guard, value, unless } of changes) {
+        if (unless === null || !sampled(snapshot, unless)) {
+            const key = index(guard);
+            assert.ok(flags.has(key), "uninitialized guard " + key);
+            flags.set(key, value);
+        }
+    }
+}
+
 // Follow explicit entries only. A failed end may still owe an installation
 // or a later end before the pending error can escape.
-export function followCleanup(api, cleanup, key, result, end, pending = null) {
+export function followCleanup(api, cleanup, key, result, end, pending = null, flags = new Map()) {
     const visited = new Set();
     entries: for (;;) {
         assert.ok(!visited.has(key.position), "cycle in selected cleanup");
         visited.add(key.position);
         const entry = cleanup.entries[key.position];
+        const snapshot = new Map();
+        for (const guard of entry.sample) {
+            const name = index(guard);
+            assert.ok(flags.has(name), "guard before entry " + name);
+            snapshot.set(name, flags.get(name));
+        }
+        change(flags, snapshot, entry.changes);
         const start = api.variantStart(entry.start);
         if (start === "OrderedStart") {
             const region = cleanup.regions[entry.scope.position];
@@ -16,7 +49,10 @@ export function followCleanup(api, cleanup, key, result, end, pending = null) {
             assert.ok(entry.start.value.index < ends.length);
             let failed = false;
             for (const item of ends.slice(entry.start.value.index)) {
-                assert.equal(item.condition, null);
+                if (item.condition !== null && !sampled(snapshot, item.condition)) {
+                    continue;
+                }
+                change(flags, snapshot, item.before);
                 assert.equal(api.variantWork(item.work), "EndValue");
                 const error = end(item.work.value);
                 if (error) {
@@ -39,8 +75,13 @@ export function followCleanup(api, cleanup, key, result, end, pending = null) {
             assert.ok(!seen.has(id), "cycle in selected plan");
             seen.add(id);
             const action = cleanup.generals[ref.plan.position].steps[ref.position];
+            if (api.variantStep(action) === "Guarded") {
+                ref = sampled(snapshot, action.value.sample) ? action.value.yes : action.value.no;
+                continue;
+            }
             assert.equal(api.variantStep(action), "Action");
             const step = action.value;
+            change(flags, snapshot, step.before);
             const kind = api.variantWork(step.work);
             const work = step.work.value;
             if (kind === "EndValue") {
