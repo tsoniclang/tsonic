@@ -75,3 +75,17 @@ test("switch labels preserve the reached effects, decision owner, shared miss an
         }
     }
 });
+
+test("a pattern bound precedes one conditional destination and the right side is kept only on a possible write", () => {
+    for (const presence of [true, false]) {
+        for (const when of [true, false]) {
+            for (const answer of [null, true, false]) {
+                assert.equal(
+                    client.conditionalStore(presence, when, answer),
+                    true,
+                    JSON.stringify({ presence, when, answer }),
+                );
+            }
+        }
+    }
+});
