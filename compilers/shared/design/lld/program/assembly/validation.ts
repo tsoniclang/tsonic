@@ -42,6 +42,12 @@ export function matchesConversion(program: Program, code: Verified, id: Operatio
     design();
 }
 
+/** [lld]
+ * Check each closed instance and closure with its own ClosedOperations.
+ * Check the typed references to types, constants, layouts, result origins,
+ * signatures and targets against those rows, including operation-free leaves.
+ * Keep duty replay and exclusion checks even for an unselected body.
+ */
 export function validateProgram(program: Program): boolean {
     design();
 }
