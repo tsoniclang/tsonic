@@ -80,7 +80,10 @@ Use exact slices at its boundaries, including comments before the first or
 after the last declaration. An apparent comment inside a literal or regular
 expression is data. Keep the marker and ordering rules below. Hold the parsed
 file only while reading it. Cache only the detached comment rows for an
-unchanged source file.
+unchanged source file. Use the same parsed file for its import and re-export
+requests. Read the decoded value of the ModulePath child. Do not treat a
+string inside an example or comment as a request. Do not decode a path
+a second time. Keep the original spelling and line for a missing edge.
 
 ## 2. Files correspond
 

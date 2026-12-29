@@ -133,7 +133,7 @@ printSignature(view: Inspection, signature: Signature): Read<string>
 | FileRow | Module key including package instance, logical and diagnostic paths, source kind, UTF-16 length, parse completeness |
 | SiteRow | Existing [location](../../src/public/diagnostic.ts) plus the file handle when present. Generated text retains its inner span, application chain and source location. |
 | TokenRow | Token kind, exact site, preceding line break. Use sourceText for the original spelling. |
-| NodeRow | Production kind, site and recovery state. Includes the production's scalar discriminants such as operator, modifiers and literal kind. |
+| NodeRow | Production kind, site and recovery state. Includes the production's scalar discriminants such as operator, modifiers and literal kind. The value is the scanner's decoded text for ModulePath and TextLiteral and null for other productions. |
 | ChildRow | Grammar role, ordinal within that role and node |
 | FindingRow | Existing DiagnosticRow including code, primary site, structured details, ordered related sites and applications, plus the rendered message |
 | NameRow | Spelling, site, owning node, role and namespace. A single node may introduce several names. |

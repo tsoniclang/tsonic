@@ -20,6 +20,7 @@ export class EdgeRow {
 
 export class Grammar {
     readonly production: string;
+    value: string | null;
     flags: List<string>;
     children: List<EdgeRow>;
 
