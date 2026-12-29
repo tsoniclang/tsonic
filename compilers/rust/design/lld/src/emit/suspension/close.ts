@@ -3,6 +3,8 @@
  * Excludes: Guessing outstanding work or synthesizing a generator slot.
  */
 
+import type { EntryKey } from "@program/targets/control/events";
+import type { Arrive } from "@program/targets/control/cleanup";
 import type { Departure } from "@program/targets/control/events";
 import type { Source } from "../frame/source.js";
 import { design } from "../../../design.js";
@@ -22,5 +24,10 @@ export function closePaused(frame: mut<Frame>, page: Source, wait: Suspension, a
 
 /** [lld] A child close can be forwarded only when all remaining work consists of its own consumption and an optional unguarded final end, and both outcomes finish directly. */
 function forwardClose(frame: mut<Frame>, page: Source, transfer: Departure, active: Resumption): boolean {
+    design();
+}
+
+/** [lld] Follow exactly one selected outstanding-child consumption to its parent suffix. */
+export function childSuffix(page: Source, transfer: Departure, active: Resumption): EntryKey | Arrive | null {
     design();
 }

@@ -131,10 +131,7 @@ fn retire(broker: &Broker, error: Option<Failure>, ending: bool, exec: &Executor
 {
     let mut pending = Vec::new();
     let mut outcome = 'tickets: {
-        let mut notifications = match Map::new() {
-            Ok(map) => map,
-            Err(e) => break 'tickets Err(e),
-        };
+        let mut notifications = Map::new();
         let mut result = 'work: {
             let mut guard = match broker.book.lock() {
                 Ok(g) => g,
@@ -153,10 +150,7 @@ fn retire(broker: &Broker, error: Option<Failure>, ending: bool, exec: &Executor
                 if let Err(e) = old {
                     break 'locked Err(e);
                 }
-                let empty = match Map::new() {
-                    Ok(map) => map,
-                    Err(e) => break 'locked Err(e),
-                };
+                let empty = Map::new();
                 let callbacks = std::mem::replace(&mut book.notifications, empty);
                 let old = try_release(notifications);
                 notifications = callbacks;
@@ -213,7 +207,7 @@ fn retire(broker: &Broker, error: Option<Failure>, ending: bool, exec: &Executor
 }
 ```
 
-The complete [broker source](../../../../libs/common/src/executor/broker.ts#L292) supplies the 42-line span. The tickets and work labels keep one suffix per owner. Taking the ticket list is an exchange with an empty vector. Each old end consumes its occupant and the next statement installs the prepared replacement, even on failure. The locked block ends before the guard release. That release precedes ending notifications and then pending. An empty-map failure leaves original notifications and the new pending list. A failed notifications end during replacement leaves both new values installed.
+The complete [broker source](../../../../libs/common/src/executor/broker.ts#L292) supplies the 42-line span. The tickets and work labels keep one suffix per owner. Taking the ticket list is an exchange with an empty vector. Each old end consumes its occupant and the next statement installs the prepared replacement, even on failure. The locked block ends before the guard release. That release precedes ending notifications and then pending. Constructing an empty map cannot fail. A failed notifications end during replacement leaves both new values installed.
 
 The local Result closure covers calls after unlocking. When retirement fails, retain the secondary failure only without a previous error. A cursor or callback failure in the finalizer supersedes it. Check each ticket before preparing its argument. Move the original failure at most once. Names beginning with s or e in the calls denote distinct original source locations. fresh constructs a failure with the supplied message at that site. Each later failing end displaces its predecessor. The complete cursor in this example has no observable end of its own.
 

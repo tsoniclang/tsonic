@@ -120,6 +120,14 @@ An interval here is the native code leading to one selected failure destination.
 3. **One labelled block.** Break to one enclosing block with the selected error. Prefer this when failures occur at statement boundaries and the same block can carry the success value. Also use it whenever the interval must preserve an outward return, break, continue, suspension or a borrow that cannot cross a closure. Preserve embedded effects in place with a local match in that case. The locked region in [reading 4](body-readings.md#4-retiring-the-broker) uses this form.
 4. **Local Result closure.** For remaining embedded failures such as the post-lock tests, loop requests and arguments in reading 4, use one immediately invoked closure so `?` exits just that interval. No return, break, continue or await may leave the interval. The closure must preserve capture rights, evaluation order and end timing. Consume its Result at the existing destination.
 
+### Native continuations
+
+Event.resumesWaiting on a finalizer fallthrough authorizes resumption of the exact incoming transfer. Never execute an arbitrary context from that event. Before entering the finalizer, register the destinations at the transfer sites. If the only alternatives are Normal at the protected statement's after point and a direct Raise to Finish, carry Result<(), Failure> through a labelled block. A normal exit breaks with Ok(()) and a raise with Err(error). Run the finalizer once and apply ? to the pending result. Keep distinct routes when the arrival, remaining work, or payload differs.
+
+For a try and catch that both consist solely of returning a value, use a Rust match when the first return is a fallible invocation whose sole failure goes directly to this catch. Require identical result types, no explicit intervening work, direct returns through this finalizer to Finish and a handler result without a further departure. Bind the failure in the Err arm. Evaluate the handler there only. Save the one match result, run the finalizer and return the value once. An abrupt finalizer displaces the saved value.
+
+For a terminal awaited binding followed by its return, use one native delivery match if the selected child close, any failure and the delivered return share one terminal ordered end. Compare the closed suffix after consuming the outstanding child with the terminal return's effective region and action. Require no other selected changes or local handler, and preserve the child's own close outcome. Compute the returned value only on delivery. Match the saved delivery and the single end result. Successful cleanup preserves the delivery. Failing cleanup replaces an ordinary result with Failed and a close with Closed(Err). A different suffix, guard, nested transfer or extra suspended work keeps the separate selected routes.
+
 ## 5. Runtime activation
 
 `needsFrame` uses this closed list. It answers whether a resumable Rust activation is needed. A pin does not imply a new heap root or a second scheduler.
@@ -154,7 +162,7 @@ Hold each closed source function to the [shared charge](../../../shared/design/h
 
 The boundary client owns its provider declarations. Use the actual selected callable types of the external signatures, including nested and returned functions. The fixture can refer to those types by name in the client module. Invoke the generated safe call method and consume owned arguments with TryRelease. Do not keep an erased code pointer table or a second representation for callbacks. A provider is present only when its declaration is linked. The Rust compilation check uses the complete emitted crate and its declared client modules, without changing any generated function.
 
-Compile each of the fourteen original reading outputs with the native test client and the required provider and executor modules. Exercise returned values, failed acquisitions, failed end actions, replacement, mutation and resumption in native assertions. Keep the size comparison over the untouched writer output.
+Compile each of the fourteen original reading outputs with the native test client and the required provider and executor modules. Exercise returned values, failed acquisitions, failed end actions, replacement, mutation and resumption in native assertions. Keep the size comparison over the untouched writer output. Supplement the original fixtures with both outcomes of the caught call and success of the finalizer. Suspend a child after opening the owner and close the parent under an infallible and a failing end. The real broker check uses the installed common and platform packages in addition to the isolated reading.
 
 ## 7. Ownership of native operations
 

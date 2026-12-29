@@ -44,3 +44,8 @@ export function invoke(
 ): ExpressionId | null {
     design();
 }
+
+/** [lld] Evaluate a selected invocation once, leaving its native Result for the owning failure interval. */
+export function rawCall(frame: mut<Frame>, page: Source, call: Call<Use, Invocation>): ExpressionId | null {
+    design();
+}

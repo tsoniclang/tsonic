@@ -456,6 +456,8 @@ export type Statement =
     | Pair
     | Pause
     | Resume
+    | CaughtValue
+    | AwaitResult
     | Finalized
     | Handled
     | Storage
@@ -502,7 +504,38 @@ export class Cases implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Save the direct match of a fallible return and its catch value before the finalizer. */
+export class CaughtValue implements ImplicitlyCopyable {
+    readonly result: Id<Binding>;
+    readonly call: Id<Expression>;
+    readonly error: Id<Binding> | null;
+    readonly fallback: Id<Expression>;
+    constructor(result: Id<Binding>, call: Id<Expression>, error: Id<Binding> | null, fallback: Id<Expression>) {
+        design();
+    }
+}
+
+/** [lld] A delivery match followed by the shared terminal end of the delivered, failed and closed paths. */
+export class AwaitResult implements ImplicitlyCopyable {
+    readonly child: Id<Expression>;
+    readonly name: Id<Binding>;
+    readonly output: Id<Expression>;
+    readonly owner: Id<Expression>;
+    readonly executor: boolean;
+    constructor(
+        child: Id<Expression>,
+        name: Id<Binding>,
+        output: Id<Expression>,
+        owner: Id<Expression>,
+        executor: boolean,
+    ) {
+        design();
+    }
+}
+
 export class Finalized implements ImplicitlyCopyable {
+    /** [lld] Preserve a native unit Result for normal continuation and direct failure. */
+    forward: boolean;
     readonly label: uint32;
     readonly body: Block;
     readonly finalizer: Block;

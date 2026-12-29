@@ -20,7 +20,7 @@ import type { List } from "@platform/list";
 import type { SelectedBody } from "@program/targets/control/bodies";
 
 import type { Block } from "../../tree/block.js";
-import type { Statement } from "../../tree/statement.js";
+import type { Resume, Statement } from "../../tree/statement.js";
 import type { Home } from "./bindings.js";
 import type { Tree } from "../../tree/tree.js";
 import { Id } from "@base/identity/id";
@@ -32,9 +32,12 @@ export type ExpressionId = Id<Expression>;
 /** [lld] One Rust continuation with the finalizer that consumes its optional payload. */
 export class FinalizerRoute implements ImplicitlyCopyable {
     readonly label: uint32;
-    readonly resume: Id<Statement>;
-    readonly carries: boolean;
-    constructor(label: uint32, resume: Id<Statement>, carries: boolean) {
+    readonly resume: Resume;
+    /** [lld] The precise normal resumption point, if there is one. */
+    readonly after: Point | null;
+    /** [lld] The error continues directly out of this routine. */
+    readonly raises: boolean;
+    constructor(label: uint32, resume: Resume, after: Point | null, raises: boolean) {
         design();
     }
 }

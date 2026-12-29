@@ -7,6 +7,8 @@ import { design } from "../../design.js";
 import { type mut, type uint32 } from "@platform/core";
 
 export class Writer {
+    /** [lld] The active native Result label while printing the corresponding protected block. */
+    forwarding: uint32 | null;
     depth: uint32;
     surface: boolean;
     direct: boolean;

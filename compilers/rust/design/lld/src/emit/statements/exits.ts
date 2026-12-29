@@ -3,6 +3,8 @@
  * Excludes: Replaying guard changes or pending work on arrival.
  */
 
+import type { ScopeRef } from "@core/bodies/structure";
+import type { EntryKey } from "@program/targets/control/events";
 import type { Sequence } from "@core/bodies/statements";
 import type { CleanupInput } from "../cleanup/entries.js";
 import type { Source } from "../frame/source.js";
@@ -55,5 +57,15 @@ export function chainStart(frame: Frame, page: Source, node: Sequence): uint32 {
 
 /** [lld] Emit consecutive unit calls with a shared ordered end and forward the saved Result. */
 export function writeChain(frame: mut<Frame>, page: Source, node: Sequence, first: uint32): void {
+    design();
+}
+
+/** [lld] Compare one projected terminal end after empty links with the scope's last ordered action. */
+export function lastEnd(page: Source, scope: ScopeRef, first: EntryKey, closing: boolean): boolean {
+    design();
+}
+
+/** [lld] Check that a selected interval reaches its supplied arrival without explicit work, samples or changes. */
+export function unchanged(page: Source, exit: Departure): boolean {
     design();
 }

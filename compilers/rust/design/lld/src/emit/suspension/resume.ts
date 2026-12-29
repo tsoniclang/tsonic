@@ -4,6 +4,7 @@
  */
 
 import type { Block } from "../../tree/block.js";
+import type { Sequence } from "@core/bodies/statements";
 import type { Source } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
@@ -28,5 +29,10 @@ export function resume(
     active: Resumption,
     delivery: Delivery,
 ): void {
+    design();
+}
+
+/** [lld] Share a terminal delivery end only when all published resume and close paths agree on it. */
+export function terminalAwait(frame: mut<Frame>, page: Source, node: Sequence): boolean {
     design();
 }
