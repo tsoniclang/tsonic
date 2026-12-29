@@ -495,7 +495,7 @@ introduce a platform-specific requirement.
 | named input in the final map | `native` on one written parameter | the corresponding input subject and position |
 | `keeps` of an input | `true`, `false` | `stateFact` |
 | `escapes` of an input | `"no"`, `"result"` | `stateFact` |
-| `runtime` | one closed role key | `stateFact` |
+| `runtime` | one key of the [closed list](program/writers.md#selected-boundaries), only where a writer implements the operation itself | `stateFact` |
 | `foreign` | `{ archive: "key", symbol: "name" }` on an operation | link to the archive table of the declaring package |
 | `callsThroughResult` | `"none"` under section 9 | `stateFact` |
 | `device` of a class or function, `encoded` of a class, `devicePlace` of a function | boolean, see [kernels](25-kernels.md) | `stateFact` |
