@@ -6,8 +6,10 @@ import { design } from "../../../design.js";
 import type { SlotId } from "../../../core/storage/slot.js";
 import type { uint32 } from "../../../platform/core.js";
 import type { Program } from "../../rows/program.js";
+import type { DeviceSupplier } from "./demand.js";
 import type { Facts, SelectionIssue } from "./facts.js";
 
+/** [lld] The exact edges and retained capture suppliers of this selection. */
 export class KernelLinks {
     /** [lld] A conflicting or unresolved required link withholds the selection. */
     readonly issue: SelectionIssue | null;
@@ -18,9 +20,11 @@ export class KernelLinks {
      * A submission must use the recorded call input, never its receiver.
      * Reject conflicting destinations and duplicate launch positions.
      *
-     * Resolve each fixed capture against the selected device instance with
-     * that body, exact environment and method site. Validate any direct use
-     * against that resolution. Keep lookup local to this selection.
+     * Every fixed capture needs a selected layout. Match an invocation by
+     * body, exact environment and method site only if one was selected.
+     * A capture passed on without a call keeps its layout without demanding
+     * executable code. Missing or conflicting required calls are located
+     * errors. Validate every direct use against the matching destination.
      */
     constructor(program: Program, facts: Facts) {
         design();
@@ -41,8 +45,8 @@ export class KernelLinks {
         design();
     }
 
-    /** [lld] Exact device number for a fixed capture. Null for other bindings. */
-    capture(device: uint32, slot: SlotId): uint32 | null {
+    /** [lld] Supply even an uncalled fixed capture. Only other bindings receive null. */
+    capture(device: uint32, slot: SlotId): DeviceSupplier | null {
         design();
     }
 }

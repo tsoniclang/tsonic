@@ -56,10 +56,10 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
  * An unresolved required destination or conflicting choice stops publication.
  *
  * On a device resolve each function capture from this instance's binding
- * environment at the original capture position. Publish its CallbackSupplier
- * on that Binding before any use, even for a nested environment. Keep distinct
- * supplier environments separate. No writer follows proof slots or searches
- * for the first invocation. Capture and call answers must agree.
+ * environment at the original capture position. Publish its DeviceSupplier
+ * on that Binding before any use. Preserve the environment for a function
+ * passed but never called. Its invocation is null. An actual call requires
+ * the matching device number. No writer follows slots or infers demand.
  *
  * For the first certain ordinary loss follow possible selected starts and
  * their ordered work, including displacement of an owned pending result.
