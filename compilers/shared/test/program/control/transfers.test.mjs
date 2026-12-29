@@ -20,6 +20,17 @@ function compile(text, driver = null) {
     return (name = "run") => ({ ...readBody(api, select(name)), source: text });
 }
 
+function enteredAt(body, arrival) {
+    assert.equal(api.variantArrival(arrival), "FinalizeAt");
+    const destination = arrival.value;
+    const sequence = body.statements[destination.body.position].value;
+    const rows = [body.event(sequence.enter).outcomes.value].flat();
+    assert.ok(Number.isInteger(destination.context) && destination.context < rows.length);
+    const active = rows[destination.context].context;
+    assert.ok(active.waiting.length);
+    return active;
+}
+
 function checkNamedArrivals(body) {
     for (const row of [...body.statements, ...body.expressions]) {
         for (const event of row.events) {
@@ -53,6 +64,7 @@ test("a protected sequence completes directly at its finalizer", () => {
     const leave = body.statements[region.body.position].value.fallthrough;
     const end = body.event(leave).outcomes.value.completed.value.transfer;
     assert.deepEqual(end.arrival.value.body, region.finalizer);
+    assert.deepEqual(enteredAt(body, end.arrival).waiting[0].pending, end.pending);
     assert.equal(end.continuation.length, 1);
     const departure = explicitLeave(body, "ThrowValue");
     assert.equal(api.variantReason(departure.pending.reason), "Raise");
@@ -138,6 +150,15 @@ test("only a finalizer that resumes without work can end directly", () => {
         if (name === "choose") {
             const outcomes = event.outcomes.value;
             assert.equal(outcomes.length, 2);
+            const arrivals = body.statements
+                .filter(row => api.variantStatement(row.row.kind) === "ReturnValue")
+                .map(
+                    row =>
+                        row.events.find(item => api.phaseName(item.phase) === "Leave").outcomes.value.left.value
+                            .transfer.arrival,
+                );
+            assert.equal(new Set(arrivals.map(item => item.value.context)).size, 2);
+            assert.deepEqual(enteredAt(body, arrivals[0]), enteredAt(body, arrivals[1]));
             // The two returns use the same result slot. Their verified
             // entries remain separate even when the visible contexts agree.
             assert.equal(new Set(outcomes.map(row => row.completed.value.transfer.entry.position)).size, 2);
@@ -442,6 +463,9 @@ test("an override inside a closing generator enters the outer finalizer and resu
         const path = answer.left.value.transfer;
         assert.equal(api.variantReason(path.pending.reason), reason);
         assert.deepEqual(path.arrival.value.body, outer);
+        const active = enteredAt(body, path.arrival);
+        assert.deepEqual(active.waiting[0].pending, path.pending);
+        assert.deepEqual(active.waiting[0].resume, path.continuation);
         assert.equal(path.continuation.length, 1);
         if (resume === null) {
             assert.equal(api.variantArrival(path.continuation[0]), "Finish");
@@ -781,5 +805,65 @@ test("a call before an await shares only its local completion across finalizer c
     assert.equal(suspend.outcomes.value.length, 2);
     for (const context of suspend.outcomes.value) {
         assert.equal(context.context.waiting.length, 1);
+    }
+});
+
+test("a failed end and a successful return enter the same finalizer with different pending reasons", () => {
+    const body = compile(`
+        function* source(): Sequence<int32> {
+            try { yield 1; } finally { throw new Error("end"); }
+        }
+        class File {
+            items: Sequence<int32>;
+            constructor() { this.items = source(); }
+        }
+        export function run(): int32 {
+            try { const f = new File(); return 5; } finally {}
+        }
+    `)();
+    const exit = leaveEvent(body, "ReturnValue").outcomes.value.left.value.transfer;
+    const normal = enteredAt(body, exit.arrival);
+    assert.equal(api.variantReason(normal.waiting[0].pending.reason), "ReturnResult");
+    for (const keep of [true, false]) {
+        const cleanup = api.cleanupOf(body.sample, keep);
+        const prefix = cleanup.entries[exit.entry.position];
+        assert.equal(api.variantStart(prefix.start), "NoWork");
+        const failed = cleanup.entries[prefix.success.value.position].onFailure;
+        assert.ok(failed);
+        const failure = enteredAt(body, failed.arrival);
+        assert.equal(api.variantReason(failure.waiting[0].pending.reason), "Raise");
+        assert.deepEqual(failure.waiting[0].resume, failed.continuation);
+        assert.notEqual(exit.arrival.value.context, failed.arrival.value.context);
+    }
+});
+
+test("saved continuations retain the exact enclosing finalizer entry", () => {
+    const body = compile(`
+        export function run(n: owned<int32>): int32 {
+            try {
+                try { if (n < 0) throw new Error("oops"); return 2; }
+                finally { n += 1; }
+            } finally { n += 2; }
+        }
+    `)();
+    for (const kind of ["ReturnValue", "ThrowValue"]) {
+        const exit = leaveEvent(body, kind).outcomes.value.left.value.transfer;
+        const inner = enteredAt(body, exit.arrival);
+        const outer = enteredAt(body, inner.waiting[0].resume[0]);
+        const inside = inner.waiting[0];
+        const outside = outer.waiting[0];
+        assert.deepEqual(inside.resume, exit.continuation);
+        assert.deepEqual(outside.resume, exit.continuation.slice(1));
+        if (kind === "ReturnValue") {
+            assert.deepEqual(inside.pending, exit.pending);
+            assert.deepEqual(outside.pending, exit.pending);
+        } else {
+            // Each protected statement saves the error in its own pending slot.
+            for (const wait of [inside, outside]) {
+                assert.equal(api.variantReason(wait.pending.reason), "Raise");
+                assert.deepEqual(wait.pending.payload.owner, exit.pending.payload.owner);
+            }
+            assert.equal(new Set([exit.pending, inside.pending, outside.pending].map(p => p.payload.position)).size, 3);
+        }
     }
 });
