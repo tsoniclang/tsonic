@@ -107,7 +107,9 @@ function* call({ id, kind, access, name, inputs, result, form }, path) {
                 "named",
                 access.name,
             ];
-            if (form === "static") yield ["static", name];
+            if (form === "static") {
+                yield ["static", name];
+            }
         }
         return;
     }
@@ -144,7 +146,9 @@ export function* linkSteps(sites, modules, { loads, path, contentOf }) {
         providers = new Map(),
         states = new Map();
     for (const home of modules) {
-        for (const link of home.links) providers.set(link.id, home);
+        for (const link of home.links) {
+            providers.set(link.id, home);
+        }
     }
     const current = ({ instance, content, origin }) => {
         if (!states.has(instance)) {

@@ -44,17 +44,23 @@ function declaration(ts, node) {
                   ? init
                   : null;
             const field = member.name;
-            if (!field) continue;
+            if (!field) {
+                continue;
+            }
             const name =
                 ts.isIdentifier(field) || ts.isStringLiteral(field)
                     ? field.text
                     : ts.isComputedPropertyName(field) && ts.isStringLiteral(field.expression)
                       ? field.expression.text
                       : null;
-            if (name === null) continue;
+            if (name === null) {
+                continue;
+            }
             const form = isStatic ? "static" : "method";
             members.set(form + ":" + name, fn && { name, form, arity: fn.parameters.length });
-            if (isStatic && fn) methods.push(name);
+            if (isStatic && fn) {
+                methods.push(name);
+            }
         }
         const base = node.heritageClauses?.[0]?.types[0]?.expression;
         if (!base && !members.has("constructor")) {
@@ -148,7 +154,9 @@ function statements(ts, file) {
         ) {
             seen.add(base);
             for (const [key, member] of base.members) {
-                if (!binding.members.has(key)) binding.members.set(key, member);
+                if (!binding.members.has(key)) {
+                    binding.members.set(key, member);
+                }
             }
         }
     }
@@ -369,7 +377,9 @@ function nativeModules(folder, uses, inputs) {
         const instance = "js-native-" + digest(relative(folder, from).replaceAll("\\", "/"), module);
         for (const name of names) {
             const value = resolveExport(root, name);
-            if (!value?.form) continue;
+            if (!value?.form) {
+                continue;
+            }
             const access = { source, types: null, files: new Set([runtime]), module: native, how: "named", name };
             function add(owner, name, { form, arity }) {
                 const id = digest(instance, module, owner, name, form);
@@ -380,10 +390,14 @@ function nativeModules(folder, uses, inputs) {
             }
             add(null, name, value);
             for (const member of value.members?.values() ?? []) {
-                if (member) add(name, member.name, member);
+                if (member) {
+                    add(name, member.name, member);
+                }
             }
         }
-        for (const file of files) inputs.add(file);
+        for (const file of files) {
+            inputs.add(file);
+        }
         const origin = { folder: from, files: [], sources: [...files].sort().map(path => relative(from, path)) };
         result.push({
             instance,
