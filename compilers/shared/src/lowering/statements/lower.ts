@@ -543,7 +543,7 @@ function guarded(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Prote
     }
     const finalizer = last === null ? null : frame.occurrences.branch();
     const after = frame.builder.point(new Complete());
-    frame.occurrences.endStatement(frame.builder, new Protected(protectedBody, rescue, finalizer, after));
+    frame.occurrences.endStatement(frame.builder, new Protected(protectedBody, rescue, finalizer, false, after));
 }
 
 // The value of a `return` that a finalizer replaces, or that is never reached. It waits in a slot of its own type.

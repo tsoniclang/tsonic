@@ -258,7 +258,13 @@ function statement(ids: Occurrences, id: StatementRef, extra: mut<Additions>): S
         const silent = is<Renumbering>(change) && !change.retained().handler(id);
         const caught =
             handler === null || silent ? null : new Handler(binding(ids, handler.error), ids.statement(handler.body));
-        return new Protected(ids.statement(value.body), caught, selected(ids, value.finalizer), ids.point(value.after));
+        return new Protected(
+            ids.statement(value.body),
+            caught,
+            selected(ids, value.finalizer),
+            false,
+            ids.point(value.after),
+        );
     }
     if (is<ReturnValue<Child>>(value)) {
         return new ReturnValue<Child>(optional(ids, value.value));

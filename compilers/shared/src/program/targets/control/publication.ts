@@ -355,6 +355,7 @@ function statement(exits: Departures, op: SourceStatement): ClosedStatement {
             ref(view, op.body),
             handler(view, op.handler),
             optionalRef(view, op.finalizer),
+            exits.leavesFinalizer(op.finalizer),
             view.point(op.after),
         );
     }
