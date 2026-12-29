@@ -42,7 +42,7 @@ Each library states its own dependencies.
 Every public name in sections 4 and 5 denotes `src/<name>.ts`, including
 subpaths. A public module forwards or implements its contract. Keep
 ordinary computation, validation and typed state machines in Tsonic.
-Use [native files and checked facts](../design/lld/06-libraries.md) for
+Use [native files and checked facts](../design/hld/06-libraries.md) for
 platform calls. The private module paths below are relative to `src/`.
 Exclude one public library entry file per module name from the
 20-unit limit. Count private helpers and implementation units normally.
@@ -100,7 +100,7 @@ be moved to another owner. Joining consumes the handle, including on a
 worker error. Dropping it detaches. A pooled result is an ordinary Task
 owned by its submitting dispatcher.
 
-Async completion enters the [same dispatcher](../design/lld/05-tasks-and-threads.md)
+Async completion enters the [same dispatcher](../design/hld/05-tasks-and-threads.md)
 as language tasks. Use .NET asynchronous I/O where available. For a
 platform call that must wait, post owned, transferable data to a worker
 and marshal the completion. For a callback, retain its environment only
@@ -232,7 +232,7 @@ elements own resources with a user-defined drop hook fails with
 `CSHARP_EXPORT`. For example, clearing `mut<Item[]>` inside Tsonic
 runs each live item's drop hook. A CLR array of records cannot express
 those ownership transfers. This restriction applies to the signature,
-including calls with an empty array. See [part 6](../design/lld/06-libraries.md).
+including calls with an empty array. See [part 6](../design/hld/06-libraries.md).
 
 ## Apple silicon dependency
 

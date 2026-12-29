@@ -4,158 +4,14 @@
 
 ## 1. Directory structure
 
-Check this list against the checkout in both directions. [Part 8](08-tests.md#1-files) gives each test folder its subject.
+Pair each TypeScript file under `src`, `command`, `host` and `reader` with
+the same path in `design/lld`. Only the root `design.ts` belongs to the
+skeleton alone. Use `tools/design` with the source selection
+`compilers/csharp:src,command,host,reader` to check the declarations.
 
-    src/
-      emit/
-        body.ts
-        control/
-          control.ts
-          finalizer.ts
-          iteration.ts
-          jump.ts
-          ready.ts
-          result.ts
-          scope.ts
-          suspend.ts
-        frame/
-          frame.ts
-        module.ts
-        operations/
-          build.ts
-          call.ts
-          closure.ts
-          compute.ts
-          list.ts
-          parts.ts
-          transfer.ts
-        releases/
-          ending.ts
-          flags.ts
-          handler.ts
-          release.ts
-          step.ts
-          stepped.ts
-        slots/
-          forms.ts
-          jobs.ts
-          lending.ts
-          local-closure.ts
-          local-record.ts
-          nullable.ts
-          operand.ts
-          placement.ts
-          places.ts
-          plan.ts
-          prefixes.ts
-          retained.ts
-          variable.ts
-        types/
-          dispatch.ts
-          environment.ts
-          interface.ts
-          struct.ts
-          variant.ts
-        values/
-          array.ts
-          constant.ts
-          number.ts
-          place.ts
-          text.ts
-          union.ts
-          view.ts
-      index.ts
-      layout/
-        address.ts
-        carrier.ts
-        class.ts
-        layout.ts
-        loan.ts
-        plain.ts
-        platform.ts
-        shape.ts
-        size.ts
-        union.ts
-        view.ts
-      printer/
-        attribute.ts
-        callback.ts
-        code.ts
-        collections.ts
-        control.ts
-        foreign.ts
-        indexed.ts
-        loan.ts
-        machine/
-          machine.ts
-          word.ts
-        module.ts
-        native.ts
-        numbers.ts
-        plain.ts
-        pointer.ts
-        projection.ts
-        publication.ts
-        runtime/
-          async.ts
-          executor.ts
-          frame.ts
-          operations.ts
-          reports.ts
-          work.ts
-        statement.ts
-        struct.ts
-        symbol.ts
-        types.ts
-        words.ts
-      project/
-        emission.ts
-        files.ts
-        messages.ts
-        start.ts
-      runtime/
-        catalog.ts
-        files.ts
-      selection/
-        arguments.ts
-        assembly.ts
-        attributes.ts
-        bounded.ts
-        delegate.ts
-        diagnostic.ts
-        exports.ts
-        foreign.ts
-        generic.ts
-        links.ts
-        machine.ts
-        modules.ts
-        names.ts
-        native.ts
-        options.ts
-        packed.ts
-        properties.ts
-        public/
-          names.ts
-          ownership.ts
-        publication.ts
-        raw.ts
-        runtime/
-          executor.ts
-          frame.ts
-          operations.ts
-          reports.ts
-        signature.ts
-      tree/
-        attribute.ts
-        binding.ts
-        expression.ts
-        item.ts
-        operator.ts
-        publication.ts
-        routine.ts
-        statement.ts
-        tree.ts
-        type.ts
+Check the remaining files against this list in both directions.
+[Part 8](08-tests.md#1-files) gives each test folder its subject.
+
     runtime/
       Fault.cs
       async/
@@ -208,68 +64,10 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
       inspection/
         Fields.cs
       bytes.mjs
-      bytes.ts
-      callbacks.ts
-      describe.ts
-      find.ts
-      forms.ts
-      guarantees.ts
-      homes.ts
-      interfaces.ts
-      iteration.ts
-      links.ts
-      markers.ts
-      overloads.ts
       packages/
-        assemblies.ts
         assets.cs
         assets.mjs
-        assets.ts
-        attributes.ts
-        bytes.ts
-        digest.ts
-        document.ts
-        forwards.ts
-        identity.ts
-        image.ts
-        members.ts
-        record.ts
-        sdk.ts
-        signatures.ts
-        streams.ts
-        tables.ts
-      reasons.ts
-      signatures.ts
       tool.mjs
-      tool.ts
-    command/
-      build.ts
-      describe.ts
-      images.ts
-      links.ts
-      main.ts
-      manifest.ts
-      native.ts
-      providers.ts
-      raw.ts
-      settings.ts
-      setup.ts
-      source.ts
-      target.ts
-    host/
-      backend/
-        assets.ts
-        bytes.ts
-        tool.ts
-      bitcast.ts
-      choice.ts
-      core.ts
-      input.ts
-      list.ts
-      names.ts
-      unicode.ts
-      utf8.ts
-      words.ts
     build/
       binaries.mjs
       bootstrap.mjs
@@ -365,6 +163,22 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         temporary.mjs
 
 ## 2. Imports
+
+| Folder | May use |
+| --- | --- |
+| src/tree | |
+| src/runtime | src/tree |
+| src/printer | src/tree |
+| src/layout | src/tree |
+| src/selection | src/layout, src/tree |
+| src/emit | src/layout, src/selection, src/tree |
+| src/project | src/emit, src/layout, src/printer, src/runtime, src/selection, src/tree |
+| src | src/layout, src/project, src/selection |
+| reader/packages | |
+| reader | reader/packages |
+| host/backend | reader/packages |
+| host | |
+| command | reader, reader/packages, src, src/layout, src/project, src/selection |
 
 The reader imports its own files, `@base/`, `@platform/` and exactly
 `lang:attributes` and `lang:storage` for native declarations and replacement.
