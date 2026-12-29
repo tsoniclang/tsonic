@@ -22,16 +22,16 @@ dependency or the fields read even when the signature stays the same.
 | `emit/suspension` | 2 | — | — | `close`, `resume` | — |
 | `emit/types` | 5 | — | `dispatch`, `environment`, `interface`, `struct`, `variant` | — | — |
 | `emit/values` | 7 | — | `array`, `constant`, `number`, `place`, `text`, `union`, `view` | — | — |
-| `layout` | 11 | `carrier`, `class`, `plain`, `platform`, `union` | `address`, `layout`, `loan`, `shape`, `size`, `view` | — | — |
+| `layout` | 12 | `carrier`, `class`, `plain`, `platform`, `union` | `address`, `layout`, `loan`, `shape`, `size`, `view` | `requirements` | — |
 | `printer` | 20 | `callback`, `collections`, `foreign`, `indexed`, `numbers`, `plain` | `attribute`, `code`, `control`, `loan`, `module`, `native`, `projection`, `publication`, `statement`, `struct`, `symbol`, `types` | — | — |
 | `printer/machine` | 4 | `machine`, `word` | — | — | — |
 | `printer/runtime` | 7 | `reports`, `simd` | `async`, `executor`, `frame`, `operations`, `work` | — | — |
 | `project` | 4 | `files`, `messages`, `start` | `emission` | — | — |
-| `runtime` | 2 | `files` | `catalog` | — | — |
+| `runtime` | 1 | — | `files` | — | `catalog` moves to `tree` |
 | `selection` | 19 | `arguments`, `delegate`, `diagnostic`, `foreign`, `generic`, `machine`, `native`, `packed`, `signature` | `assembly`, `attributes`, `bounded`, `links`, `modules`, `names`, `options`, `raw` | — | — |
 | `selection/public` | 5 | — | `names`, `ownership` | — | — |
 | `selection/runtime` | 4 | `reports` | `executor`, `frame`, `operations` | — | — |
-| `tree` | 10 | `attribute`, `binding`, `operator`, `type` | `expression`, `item`, `publication`, `routine`, `statement`, `tree` | — | — |
+| `tree` | 11 | `attribute`, `binding`, `operator`, `type` | `catalog` from `runtime`, `expression`, `item`, `publication`, `routine`, `statement`, `tree` | — | — |
 
 | Move and adapt | Destination |
 | --- | --- |
@@ -70,11 +70,12 @@ design, measured against the same denominator.
 | New `emit/statements` | 4 | 1,320 | 5.5% |
 | New `emit/cleanup` | 4 | 620 | 2.6% |
 | New `emit/suspension` | 2 | 410 | 1.7% |
-| All new paths | 18 | 4,170 | 17.5% |
+| New `layout/requirements` | 1 | 40 | 0.2% |
+| All new paths | 19 | 4,210 | 17.6% |
 
-The destination has 118 source files. If revisions and moves retain
-their present length, removing 5,823 lines and adding 4,170 gives
-22,239 lines (93.1% of baseline).
+The destination has 119 source files. If revisions and moves retain
+their present length, removing 5,823 lines and adding 4,210 gives
+22,279 lines (93.2% of baseline).
 These budgets count writing each form and its native helpers once. They
 do not predict the line diff inside revised files. Measure actual retention,
 deletion and addition after implementation.

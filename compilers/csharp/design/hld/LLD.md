@@ -170,3 +170,66 @@ only inspect its program. An embedding passes the assembly itself to
 `emitCSharp` and receives either the project or a located refusal.
 The fixture builder includes the shared ownership fixtures' proof authoring
 helper in the same test source set. The writer never imports that helper.
+
+## Choices, patterns and whole ranges
+
+* Use C# labels only for a switch whose non-default arms all supply
+  `constants` with integral, Boolean or string equality and no separate
+  guard. Consume the subject once. Otherwise keep the ordered predicates,
+  enter a guard only on a hit and share its body between keys. A miss
+  has its own body when provided. Test expressions and guards can themselves
+  emit declarations, so each has a conditional evaluation point.
+* Save a pattern input once, reuse any selected save and bind `count`
+  before taking an element. Field positions on block and view storage
+  are element indices. A skipped element joins the supplied `skipped`
+  home when present. The tail starts at the rest position. Transfer its
+  elements into the selected list representation with independent storage.
+* `AppendRange.whole` identifies the whole collection. Pass it directly
+  for a native enumerable and expose its read span for a runtime block.
+  A supplied range keeps its bounds. Direct collection expressions require
+  independent plain items, no install check, no flag changes and no
+  partial construction duty. Otherwise use the selected collection's
+  incremental acquisition operations.
+* Element loops use the selected storage's enumeration view. A borrowed
+  slice exposes its read span, a runtime list its live part, and inline
+  arrays their occupied span. Indexing and counting follow the same choice.
+
+## Requirements collected during construction
+
+The module owns a single set of requests in `layout/requirements`.
+While writing one body, `Frame` owns that set and gives it back on
+completion. `Frame.value` records the selected support, lent constant,
+owned view or indirect call before consuming the expression. A dispatch
+request carries the selected source site and exact type and slot.
+`Frame.emit` records handler and fault support. Slot allocation,
+constant storage, policy creation and type publication each contribute
+their own types. The adapter boundary records conversions when it accepts
+suppliers. The runtime file list consumes those answers directly. Only
+the printer reads the completed statement and expression arenas.
+
+## Lexical exits and labels
+
+The direct switch reads the subject in its header. With constant labels
+there are no key expressions needing an extra observation slot. An empty
+key list names the default arm, and `miss` can point to that same body.
+Write that body once. A sequence with no native cleanup uses the enclosing
+lexical block. Routine-wide distinct names already separate nested bindings.
+A transfer reads only the event whose phase is `Leave`. Native `Fault`
+crosses a CLR throw boundary, and a catch binds the source `ErrorValue`
+using its exception representation. An installation whose supplied plan
+is exactly one terminal Install needs only an assignment to the prepared
+location, with the published changes at their original points.
+
+`tree/catalog` owns the native feature set produced during construction.
+Only `runtime/files` maps that set to support files. This keeps emission
+and layout independent of runtime packaging. A projection used as a
+writable or returned loan consults `layout/loan.lend` at the use and
+keeps the declaring home's address. The public ownership decision reads
+`TypeContents` directly, including transitive hidden fields and hooks.
+An invocation carries only its selected method, slot, arguments and
+native calling convention. It has no verifier operation number.
+A returned or thrown expression is evaluated before its explicit cleanup.
+When the CLR itself owns the surrounding finalizer the normal return
+expression already has this property. No value copy is needed to compare
+borrowed text. Capture an update target only when its selection would
+otherwise evaluate a call or another observable operation more than once.

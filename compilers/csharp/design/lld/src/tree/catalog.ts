@@ -1,8 +1,11 @@
 import { design } from "../../design.js";
-import type { MachineMethod } from "../tree/operator.js";
-import type { Transport } from "../tree/binding.js";
-import type { Struct } from "../tree/item.js";
-import type { Tree } from "../tree/tree.js";
+import type { MachineMethod } from "./operator.js";
+import type { Transport } from "./binding.js";
+import type { Struct } from "./item.js";
+import type { Adapter } from "./binding.js";
+import type { Expression, Operand } from "./expression.js";
+import type { Type } from "./type.js";
+import type { Statement } from "./statement.js";
 
 export class Runtime {
     blocks: boolean;
@@ -46,7 +49,27 @@ export class Runtime {
         design();
     }
 
-    include(this: mut<Runtime>, tree: Tree, types: Struct[]): void {
+    type(this: mut<Runtime>, type: Type): void {
+        design();
+    }
+
+    expression(this: mut<Runtime>, value: Expression): void {
+        design();
+    }
+
+    constant(this: mut<Runtime>, type: Type, value: Operand): void {
+        design();
+    }
+
+    declaration(this: mut<Runtime>, item: Struct): void {
+        design();
+    }
+
+    statement(this: mut<Runtime>, item: Statement): void {
+        design();
+    }
+
+    adapters(this: mut<Runtime>, rows: Adapter[]): void {
         design();
     }
 }

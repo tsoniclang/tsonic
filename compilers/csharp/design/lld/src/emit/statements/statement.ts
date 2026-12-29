@@ -1,3 +1,4 @@
+import type { Type } from "../../tree/type.js";
 import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -142,5 +143,20 @@ export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, 
 
 /** [lld] Write one embedded body into its own lexical block. */
 export function child(frame: mut<Frame>, source: Source, id: StatementRef): uint32 {
+    design();
+}
+
+/** [lld] Require published constant labels and equivalent native equality on every arm. */
+function labels(type: Type, node: Choose<Use>): boolean {
+    design();
+}
+
+/** [lld] Evaluate each ordered test up to the first hit and each guard only after a hit. */
+function decisions(frame: mut<Frame>, source: Source, node: Choose<Use>): void {
+    design();
+}
+
+/** [lld] Transfer a rest pattern from its first remaining position into independent list storage. */
+function collectTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
     design();
 }

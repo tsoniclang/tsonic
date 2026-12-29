@@ -47,3 +47,8 @@ export function retained(homes: Homes): borrow<List<BindingRef>, homes> {
 export function parameter(type: Type, access: PassingMode, scope: uint32, bits: boolean): Variable {
     design();
 }
+
+/** [lld] Select the CLR parameter modifier for an owned input or a loan of the selected shape. */
+export function mode(content: PassingMode, interior: boolean): string {
+    design();
+}

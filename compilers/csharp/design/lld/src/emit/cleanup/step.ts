@@ -23,7 +23,7 @@ export function plainWrapper(shapes: Shapes, type: TypeId): boolean {
 
 /** [lld] Schedule one typed receiver in its recursive release group, or call a nonrecursive end directly. */
 export function stepRelease(
-    stack: EndStack,
+    steps: EndStack,
     type: TypeId,
     place: Reference,
     routine: mut<Routine>,
@@ -33,6 +33,6 @@ export function stepRelease(
 }
 
 /** [lld] Write one physical release policy for the selected type and current receiver. */
-export function expand(stack: EndStack, type: TypeId, place: Reference, routine: mut<Routine>): void {
+export function expand(steps: EndStack, type: TypeId, place: Reference, routine: mut<Routine>): void {
     design();
 }

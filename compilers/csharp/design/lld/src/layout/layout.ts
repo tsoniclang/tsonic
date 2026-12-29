@@ -1,3 +1,4 @@
+import { Requirements } from "./requirements.js";
 import { design } from "../../design.js";
 import { type Shapes } from "./size.js";
 import type { Program } from "@program/rows/program";
@@ -10,7 +11,7 @@ export class Layout {
     readonly releasing: Releasing;
     readonly sourceRoot: string;
     readonly test: boolean;
-    boxes: Set<uint32>;
+    requests: Requirements;
     containers: Set<uint32>;
     policies: Set<uint32>;
     structs: TypeId[];

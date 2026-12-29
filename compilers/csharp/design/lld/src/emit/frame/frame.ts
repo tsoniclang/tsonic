@@ -1,3 +1,5 @@
+import type { Layout } from "../../layout/layout.js";
+import { Requirements } from "../../layout/requirements.js";
 import { design } from "../../../design.js";
 import type { Homes } from "./bindings.js";
 import type { Routine } from "../../tree/routine.js";
@@ -9,6 +11,8 @@ import type { Expression } from "../../tree/expression.js";
 
 /** [lld] One native routine, its current lexical block and the exact selected cleanup context. */
 export class Frame {
+    requests: Requirements;
+    readonly site: SourceSite;
     readonly homes: Homes;
     routine: Routine;
     context: Context;
@@ -39,7 +43,7 @@ export class Frame {
     }
 
     /** [lld] Enter the initial context with the signature and homes prepared. Source owns all immutable projected entries. */
-    constructor(routine: owned<Routine>, homes: owned<Homes>) {
+    constructor(routine: owned<Routine>, homes: owned<Homes>, requests: owned<Requirements>, site: SourceSite) {
         design();
     }
 
@@ -54,7 +58,7 @@ export class Frame {
     }
 
     /** [lld] Consume the whole frame and extract its routine, or return the first capability refusal. */
-    finish(this: owned<Frame>): Routine | Refusal {
+    finish(this: owned<Frame>, layout: mut<Layout>): Routine | Refusal {
         design();
     }
 }
