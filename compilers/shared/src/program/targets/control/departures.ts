@@ -917,16 +917,25 @@ export class Departures {
         return move(results);
     }
 
+    private cancellable(point: Point): boolean {
+        const rows = this.starts.at(point);
+        for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+            const closed = rowAt(rows, i).closed;
+            if (closed !== null && is<Possible>(this.view.code.answer(closed))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private pause(id: OperationId, at: Point, pending: Point, resume: Point): Suspension {
         const view: borrow<Observations> = this.view;
         const point = view.point(at);
         const next = view.point(resume);
         const op = view.code.body.row(id).operation;
-        const wait = is<Await>(op);
-        const scheduled = wait || (is<Advance>(op) && is<Produce>(op.item) && op.item.waits);
-        const now = wait ? immediate(view, this.ready, id) : null;
+        const now = is<Await>(op) ? immediate(view, this.ready, id) : null;
         const positions = new PausePoints(point, next, view.point(pending), next);
-        return new Suspension(positions, now, scheduled, scheduled, this.frames(id, at));
+        return new Suspension(positions, now, this.cancellable(at), this.frames(id, at));
     }
 
     suspension(pause: Pause): Suspension {

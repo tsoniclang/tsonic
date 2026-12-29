@@ -1,8 +1,10 @@
 /** [lld] Assign verified signals to the semantic point responsible for their effects. */
 import { design } from "../../../design.js";
-import type { StartId } from "../../../core/bodies/release.js";
+import type { RouteId, StartId } from "../../../core/bodies/release.js";
 import type { Point } from "../../../core/bodies/structure.js";
 import type { Verified } from "../../../core/bodies/verified.js";
+import type { borrow, ImplicitlyCopyable, mut, uint32 } from "../../../platform/core.js";
+import type { List } from "../../../platform/list.js";
 import type { Outline } from "../../rows/outline.js";
 import type { Actions } from "./exits.js";
 
@@ -38,5 +40,80 @@ export function carriesWork(code: Verified, actions: Actions, id: StartId): bool
  * at a proof-only point, including in a body with no outward failure.
  */
 export function coversSignals(code: Verified): boolean {
+    design();
+}
+
+/** [lld] A signal group records exactly one origin per applicable way in a single context. */
+export class AlternativesAt {
+    readonly first: StartId;
+    completed: StartId | null;
+    failed: StartId | null;
+    left: StartId | null;
+    yes: StartId | null;
+    no: StartId | null;
+    exhausted: StartId | null;
+    closed: StartId | null;
+    replacement: StartId | null;
+    constructor(first: StartId) {
+        design();
+    }
+    include(this: mut<AlternativesAt>, code: Verified, actions: Actions, id: StartId): boolean {
+        design();
+    }
+}
+
+/** [lld] Index starts by linked point and exact context. Reject competing effects. */
+export class Starts {
+    constructor(code: Verified) {
+        design();
+    }
+    at(point: Point): borrow<List<AlternativesAt>, this> {
+        design();
+    }
+    include(this: mut<Starts>, code: Verified, actions: Actions, at: Point, id: StartId): boolean {
+        design();
+    }
+}
+
+/** [lld] First named point, or the verified destination of the last invisible completion. */
+export class Landing implements ImplicitlyCopyable {
+    readonly route: RouteId;
+    readonly point: Point | null;
+    constructor(route: RouteId, point: Point | null) {
+        design();
+    }
+}
+
+/** [lld]
+ * A Next enters its linked occurrence. A Completed arrives at that operation's
+ * checked completion in the arriving context. Follow a proof-only wrapper
+ * only across normal, effect-free steps. Stop at a named owner. Reject
+ * missing, cyclic or ambiguous continuations before publishing any body.
+ */
+export class Landings {
+    readonly conflict: Point | null;
+    constructor(code: Verified, points: List<Point | null>, actions: Actions) {
+        design();
+    }
+    /** [lld] The exact hidden completion entered next, for chaining its scope entries. */
+    next(route: RouteId): StartId | null {
+        design();
+    }
+    /** [lld] An event that changes a live guard cannot vanish or be shared across different effects. */
+    changes(id: StartId): boolean {
+        design();
+    }
+    at(route: RouteId): Landing {
+        design();
+    }
+}
+
+/** [lld] One ordinary completion across alternative waiting contexts may leave their pending work untouched. */
+export function commonCompletion(code: Verified, landings: Landings, rows: List<AlternativesAt>): boolean {
+    design();
+}
+
+/** [lld] Test the recorded phase at the supplied occurrence. */
+export function proofOnly(code: Verified, point: Point): boolean {
     design();
 }
