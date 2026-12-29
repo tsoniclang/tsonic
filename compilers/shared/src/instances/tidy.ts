@@ -1,3 +1,4 @@
+import type { ConstantId } from "../core/storage/constant.js";
 import type { BodyStamps } from "../core/bodies/structure.js";
 import { Occurrences } from "./occurrences.js";
 import { sealStructure } from "./structure.js";
@@ -59,6 +60,10 @@ function converted(rows: mut<BodyRows>, origin: Origin, op: Operation, ids: Occu
 // Writes the rows that are used, in their old order and without gaps. The numbers of constants, types, arrows and called
 // functions do not change.
 export function tidy(body: Body, kept: Kept, uses: Uses, stamps: mut<BodyStamps>): Body {
+    return trim(body, kept, uses, stamps, null);
+}
+
+export function trim(body: Body, kept: Kept, uses: Uses, stamps: mut<BodyStamps>, fallback: ConstantId | null): Body {
     const rows: borrow<BodyRows> = body.rows;
     const numbers = new Renumbering(rows, uses, kept);
     let result = new BodyRows(stamps.next());
@@ -121,7 +126,7 @@ export function tidy(body: Body, kept: Kept, uses: Uses, stamps: mut<BodyStamps>
     const root = numbers.list(result, 0);
     const inputs = numbers.slotsOf(result.pool, body.inputs);
     const captures = numbers.slotsOf(result.pool, body.captures);
-    sealStructure(ids, result);
+    sealStructure(ids, result, fallback);
     return new Body(move(result), inputs, captures, body.result, root);
 }
 

@@ -1,7 +1,7 @@
 import type { Specialization } from "./occurrences.js";
-import type { borrow } from "../platform/core.js";
+import type { borrow, mut } from "../platform/core.js";
 import type { BodyRows } from "../core/bodies/body.js";
-import { type Child, type Pause, StatementRow } from "../core/bodies/links.js";
+import { Child, ExpressionRow, type Pause, Site, StatementRow } from "../core/bodies/links.js";
 import {
     Arm,
     Branch,
@@ -31,7 +31,23 @@ import {
     Traversal,
     Update,
 } from "../core/bodies/statements.js";
-import { type Point, type BindingRef, ExpressionRef, StatementRef } from "../core/bodies/structure.js";
+import { Literal, Prefix } from "../core/bodies/expressions.js";
+import type { ConstantId } from "../core/storage/constant.js";
+import type { Origin } from "../core/storage/origin.js";
+import { ownedPassing } from "../types/rows/type-rows.js";
+import {
+    Point,
+    type BindingRef,
+    ExpressionRef,
+    StatementRef,
+    type BodyStamp,
+    type ScopeRef,
+    Enter,
+    Complete,
+    Test,
+    Observe,
+    type Phase,
+} from "../core/bodies/structure.js";
 import { Error, is, move, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Occurrences } from "./occurrences.js";
@@ -82,6 +98,9 @@ function sequence(ids: Occurrences, value: Sequence): Sequence {
             appendRow(children, mapped);
             const change: borrow<Specialization | Renumbering> = ids.change;
             const survivor = is<Renumbering>(change) ? change.retained().forward(next) : next;
+            if (!is<StatementRef>(survivor)) {
+                throw new Error("A folded statement must name another statement");
+            }
             const op: borrow<StatementKind<Child, Pause, Point>> = rowAt(ids.source.statements, survivor.position).kind;
             if (!is<Branch<Child>>(op)) {
                 break;
@@ -113,7 +132,7 @@ function pattern(ids: Occurrences, value: Destructure<Child>): Destructure<Child
     return new Destructure<Child>(ids.child(value.source), move(parts), ids.point(value.complete));
 }
 
-function statement(ids: Occurrences, rows: BodyRows, id: StatementRef): StatementKind<Child, Pause, Point> {
+function statement(ids: Occurrences, id: StatementRef, extra: mut<Additions>): StatementKind<Child, Pause, Point> {
     const value: borrow<StatementKind<Child, Pause, Point>> = rowAt(ids.source.statements, id.position).kind;
     if (is<Sequence>(value)) {
         return sequence(ids, value);
@@ -164,7 +183,7 @@ function statement(ids: Occurrences, rows: BodyRows, id: StatementRef): Statemen
         return new Branch<Child>(ids.child(value.test), ids.statement(value.yes), selected(ids, value.no));
     }
     if (is<Choose<Child>>(value)) {
-        return choice(ids, rows, value);
+        return choice(ids, id, value, extra);
     }
     if (is<Loop<Child>>(value)) {
         return new Loop<Child>(
@@ -178,7 +197,7 @@ function statement(ids: Occurrences, rows: BodyRows, id: StatementRef): Statemen
         );
     }
     if (is<Traversal<Child, Pause, Point>>(value)) {
-        return traversal(ids, rows, value);
+        return traversal(ids, value);
     }
     if (is<Protected>(value)) {
         const handler = value.handler;
@@ -220,39 +239,100 @@ function survives(ids: Occurrences, child: Child): boolean {
     return is<ExpressionRef>(next) && change.retained().expression(next);
 }
 
-function choice(ids: Occurrences, _rows: BodyRows, value: Choose<Child>): Choose<Child> {
+class Additions {
+    private readonly first: uint32;
+    private values: mut<List<ExpressionRow>, values>;
+    private readonly fallback: ConstantId | null;
+    private blanks: List<Origin>;
+
+    constructor(first: uint32, values: mut<List<ExpressionRow>>, fallback: ConstantId | null) {
+        this.first = first;
+        this.values = values;
+        this.fallback = fallback;
+        this.blanks = createList<Origin>();
+    }
+
+    predicate(this: mut<Additions>, ids: Occurrences, value: Child): Child {
+        if (decision(ids, value) ?? true) {
+            return ids.child(value);
+        }
+        const fallback = this.fallback;
+        if (fallback === null) {
+            throw new Error("Missing predicate constant");
+        }
+        const row = rowAt(ids.source.expressions, value.expression.position);
+        const owner = ids.statement(ids.source.root).owner;
+        const predicate = new ExpressionRef(owner, rowCount(this.values));
+        const test = new Point(predicate, 0);
+        let phases = createList<Phase>();
+        appendRow<Phase>(phases, new Test());
+        const site = new Site(row.site.origin, move(phases));
+        if (survives(ids, value)) {
+            const literal = new ExpressionRef(owner, predicate.position + 1);
+            let observations = createList<Phase>();
+            appendRow<Phase>(observations, new Observe());
+            const result = new Child(literal, ownedPassing, new Point(literal, 0), null);
+            let effects = createList<Child>();
+            appendRow(effects, ids.child(value));
+            appendRow(this.values, new ExpressionRow(move(site), row.type, new Prefix<Child>(move(effects), result)));
+            const leaf = new Site(row.site.origin, move(observations));
+            appendRow(this.values, new ExpressionRow(move(leaf), row.type, new Literal(fallback)));
+        } else {
+            appendRow(this.values, new ExpressionRow(move(site), row.type, new Literal(fallback)));
+        }
+        return new Child(predicate, ownedPassing, test, test);
+    }
+
+    empty(this: mut<Additions>, owner: BodyStamp, origin: Origin): StatementRef {
+        const id = new StatementRef(owner, this.first + rowCount(this.blanks));
+        appendRow(this.blanks, origin);
+        return id;
+    }
+
+    finish(result: mut<List<StatementRow>>, scope: ScopeRef): void {
+        for (let i: uint32 = 0; i < rowCount(this.blanks); i += 1) {
+            const id = new StatementRef(scope.owner, this.first + i);
+            let phases = createList<Phase>();
+            appendRow<Phase>(phases, new Enter());
+            appendRow<Phase>(phases, new Complete());
+            const site = new Site(rowAt(this.blanks, i), move(phases));
+            const block = new Sequence(scope, createList<StatementRef>(), new Point(id, 0), new Point(id, 1));
+            appendRow(result, new StatementRow(move(site), move(block)));
+        }
+    }
+}
+
+function choice(ids: Occurrences, id: StatementRef, value: Choose<Child>, extra: mut<Additions>): Choose<Child> {
     let arms = createList<Arm<Child>>();
-    let miss = selected(ids, value.miss);
+    const change: borrow<Specialization | Renumbering> = ids.change;
+    if (is<Renumbering>(change)) {
+        const cases = change.retained().cases(id);
+        for (let i: uint32 = 0; i < rowCount(cases.arms); i += 1) {
+            const arm = rowAt(cases.arms, i);
+            let keys = createList<Child>();
+            for (let j: uint32 = 0; j < rowCount(arm.keys); j += 1) {
+                appendRow(keys, extra.predicate(ids, rowAt(arm.keys, j)));
+            }
+            const guard = arm.guard;
+            const checked = guard === null ? null : extra.predicate(ids, guard);
+            const next = arm.body;
+            const body =
+                next === null
+                    ? extra.empty(ids.statement(id).owner, rowAt(ids.source.statements, id.position).site.origin)
+                    : ids.statement(next);
+            appendRow(arms, new Arm<Child>(move(keys), checked, body));
+        }
+        return new Choose<Child>(ids.child(value.subject), move(arms), selected(ids, cases.miss));
+    }
     for (let i: uint32 = 0; i < rowCount(value.arms); i += 1) {
         const arm = rowAt(value.arms, i);
         let keys = createList<Child>();
-        let certain = rowCount(arm.keys) === 0;
-        let possible = certain;
-        for (let j: uint32 = 0; !certain && j < rowCount(arm.keys); j += 1) {
-            const key: Child = rowAt(arm.keys, j);
-            const answer = decision(ids, key);
-            if (survives(ids, key)) {
-                appendRow(keys, ids.child(key));
-            }
-            certain = answer ?? false;
-            possible = possible || (answer ?? true);
+        for (let j: uint32 = 0; j < rowCount(arm.keys); j += 1) {
+            appendRow(keys, ids.child(rowAt(arm.keys, j)));
         }
-        const guard = arm.guard;
-        const accepted = guard === null ? true : decision(ids, guard);
-        const body = selected(ids, arm.body);
-        if (!possible || !(accepted ?? true) || body === null) {
-            continue;
-        }
-        const checked = guard !== null && survives(ids, guard) ? ids.child(guard) : null;
-        appendRow(arms, new Arm<Child>(move(keys), checked, body));
-        if (certain && (accepted ?? false)) {
-            if (rowCount(arm.keys) !== 0) {
-                miss = body;
-            }
-            break;
-        }
+        appendRow(arms, new Arm<Child>(move(keys), optional(ids, arm.guard), ids.statement(arm.body)));
     }
-    return new Choose<Child>(ids.child(value.subject), move(arms), miss);
+    return new Choose<Child>(ids.child(value.subject), move(arms), selected(ids, value.miss));
 }
 
 function protocol(ids: Occurrences, value: Protocol<Child>): Protocol<Child> {
@@ -265,11 +345,7 @@ function protocol(ids: Occurrences, value: Protocol<Child>): Protocol<Child> {
     return is<Producer>(value) ? new Producer() : new Scalars();
 }
 
-function traversal(
-    ids: Occurrences,
-    _rows: BodyRows,
-    value: Traversal<Child, Pause, Point>,
-): Traversal<Child, Pause, Point> {
+function traversal(ids: Occurrences, value: Traversal<Child, Pause, Point>): Traversal<Child, Pause, Point> {
     const waiting = value.waiting;
     return new Traversal<Child, Pause, Point>(
         ids.child(value.source),
@@ -286,15 +362,40 @@ function traversal(
     );
 }
 
-export function statements(ids: Occurrences, rows: BodyRows): List<StatementRow> {
+export function statements(
+    ids: Occurrences,
+    rows: BodyRows,
+    values: mut<List<ExpressionRow>>,
+    fallback: ConstantId | null,
+): List<StatementRow> {
     const change: borrow<Specialization | Renumbering> = ids.change;
+    let first = rowCount(ids.source.statements);
+    if (is<Renumbering>(change) && change.retained().needsFalse()) {
+        while (first !== 0) {
+            const last = new StatementRef(ids.source.owner, first - 1);
+            if (change.retained().statement(last)) {
+                first = ids.statement(last).position + 1;
+                break;
+            }
+            first -= 1;
+        }
+    }
+    let extra = new Additions(first, values, fallback);
     let result = createList<StatementRow>();
     for (let i: uint32 = 0; i < rowCount(ids.source.statements); i += 1) {
         const id = new StatementRef(ids.source.owner, i);
         if (is<Renumbering>(change) && !change.retained().statement(id)) {
             continue;
         }
-        appendRow(result, new StatementRow(ids.site(id, rows), statement(ids, rows, id)));
+        appendRow(result, new StatementRow(ids.site(id, rows), statement(ids, id, extra)));
     }
+    const root: borrow<StatementKind<Child, Pause, Point>> = rowAt(
+        ids.source.statements,
+        ids.source.root.position,
+    ).kind;
+    if (!is<Sequence>(root)) {
+        throw new Error("Missing root sequence");
+    }
+    extra.finish(result, ids.scope(root.scope));
     return move(result);
 }

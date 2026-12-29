@@ -33,7 +33,7 @@ import {
     Start,
     Wait,
 } from "../core/bodies/expressions.js";
-import { type Child, ExpressionRow, OpenScalar, type Pause } from "../core/bodies/links.js";
+import { type Child, ExpressionRow, OpenScalar, OpenQuotation, type Pause } from "../core/bodies/links.js";
 import { BindingRef, ExpressionRef } from "../core/bodies/structure.js";
 import { Join } from "../core/operations/build.js";
 import { Call as Invocation, type Target } from "../core/operations/call.js";
@@ -66,7 +66,7 @@ function optional(ids: Occurrences, use: Child | null): Child | null {
     return use === null ? null : ids.child(use);
 }
 
-function projection(ids: Occurrences, _rows: BodyRows, value: Projection<Child>): Projection<Child> {
+function projection(ids: Occurrences, value: Projection<Child>): Projection<Child> {
     const base = ids.child(value.base);
     const part: borrow<Field | SharedField | ArmValue | Element<Child> | ThroughLoan> = value.part;
     if (is<Element<Child>>(part)) {
@@ -179,7 +179,10 @@ function calculation(
         throw new Error("Unlinked open calculation");
     }
     const op = rows.operations.at(number).operation;
-    if (is<Unary | Arithmetic>(op)) {
+    if (is<Unary>(op)) {
+        return new Scalar<Child>(left, new NumericOperation(op.operator, op.domain, op.policy), right);
+    }
+    if (is<Arithmetic>(op)) {
         return new Scalar<Child>(left, new NumericOperation(op.operator, op.domain, op.policy), right);
     }
     if (is<Comparison>(op) && right !== null) {
@@ -225,9 +228,13 @@ function alternative(
     value: Conditional<Child> | Coalesce<Child> | ShortCircuit<Child>,
 ): ExpressionKind<Child, Target, Pause> {
     const change: borrow<Specialization | Renumbering> = ids.change;
-    const predicate = is<Conditional<Child>>(value) ? value.test : value.left;
+    const predicate = is<Conditional<Child>>(value)
+        ? value.test
+        : is<ShortCircuit<Child>>(value)
+          ? value.left
+          : value.left;
     const edge = predicate.decision;
-    const answer = edge === null || !is<Renumbering>(change) ? null : change.retained().choice(edge);
+    const answer = edge !== null && is<Renumbering>(change) ? change.retained().choice(edge) : null;
     if (answer !== null) {
         // Decisions without remaining work already forward to the chosen child.
         const result = is<Conditional<Child>>(value)
@@ -254,8 +261,8 @@ function expression(
     ids: Occurrences,
     rows: BodyRows,
     id: ExpressionRef,
-): ExpressionKind<Child, Target, Pause> | OpenScalar {
-    const op: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar> = rowAt(
+): ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation {
+    const op: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = rowAt(
         ids.source.expressions,
         id.position,
     ).kind;
@@ -276,7 +283,7 @@ function expression(
                 return new Cast<Child>(ids.child(op.base), null, null);
             }
         }
-        return projection(ids, rows, op);
+        return projection(ids, op);
     }
     if (is<TypeTest<Child>>(op)) {
         return test(ids, rows, id, op);
@@ -288,6 +295,9 @@ function expression(
             op.numeric,
             is<Specialization>(change) && delivery !== null ? change.map.delivery(delivery) : delivery,
         );
+    }
+    if (is<OpenQuotation>(op)) {
+        return new OpenQuotation(is<Specialization>(change) ? change.map.quotation(op.quotation) : op.quotation);
     }
     if (is<OpenScalar>(op)) {
         return calculation(ids, rows, id, op);
@@ -310,8 +320,8 @@ function expression(
     if (is<Construct<Child>>(op)) {
         return construction(ids, op);
     }
-    if (is<Fill<Child>>(op)) {
-        return new Fill<Child>(ids.child(op.count), ids.child(op.value));
+    if (is<Fill>(op)) {
+        return new Fill();
     }
     if (is<Interpolate<Child>>(op)) {
         return new Interpolate<Child>(uses(ids, op.parts));

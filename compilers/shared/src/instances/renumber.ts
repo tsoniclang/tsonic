@@ -117,7 +117,7 @@ export class Renumbering {
     constructor(rows: BodyRows, uses: Uses, kept: Kept) {
         this.rows = rows;
         this.kept = kept;
-        this.selected = uses.retained;
+        this.selected = uses.retained();
         this.slots = numbered(uses.slots);
         this.steps = numbered(uses.steps);
         this.members = numbered(uses.members);
