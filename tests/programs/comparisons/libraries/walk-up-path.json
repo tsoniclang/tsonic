@@ -6,6 +6,7 @@
         {
           "name": "ancestors-walk-up-root-once",
           "source": [
+            "import { Sequence } from \"lang:sequences\";",
             "export function* ancestors(path: owned<int32>): Sequence<int32> {",
             "    let current: int32 = path;",
             "    while (true) {",
