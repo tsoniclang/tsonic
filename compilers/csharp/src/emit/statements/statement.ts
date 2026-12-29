@@ -389,7 +389,7 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
         : native.keyword === "global::Tsonic.Runtime.UnionLoan"
           ? writeUnionLoan(frame, source, node.value)
           : writeInto(frame, source, node.value, source.body.expression(node.place.expression).type);
-    if (eventAt(source.body, node.value.observe).reachable) {
+    if (eventAt(source.body, node.replace).reachable) {
         replaceValue(frame, source, node, target, value);
     } else {
         finishNever(frame, value);
@@ -457,16 +457,17 @@ export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, 
 
 export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef, node: Branch<Use>): void {
     const other = node.no;
-    const condition = writeTest(frame, source, node.test);
-    if (!source.body.statement(node.yes).reachable) {
+    const reachable = source.body.statement(node.yes).reachable;
+    if (!reachable || (other !== null && !source.body.statement(other).reachable)) {
+        const condition = writeUse(frame, source, node.test);
         discard(frame, condition);
-        if (other !== null) {
+        if (reachable) {
+            writeStatement(frame, source, node.yes);
+        } else if (other !== null) {
             writeStatement(frame, source, other);
         }
-    } else if (other !== null && !source.body.statement(other).reachable) {
-        discard(frame, condition);
-        writeStatement(frame, source, node.yes);
     } else {
+        const condition = writeTest(frame, source, node.test);
         const yes = child(frame, source, node.yes);
         const no = other === null ? null : child(frame, source, other);
         frame.emit(new If(condition, yes, no));

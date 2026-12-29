@@ -339,7 +339,7 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return numericCall(symbols, row, value, site);
     }
     if (is<Cast>(value)) {
-        return castExpression(symbols, row, value, site);
+        return castExpression(symbols, row, value, site, false);
     }
     if (is<DefaultValue>(value)) {
         return "default";
@@ -354,7 +354,7 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return "!" + operand(symbols, row, value.value);
     }
     if (is<Binary>(value)) {
-        return binaryExpression(symbols, row, value);
+        return binaryExpression(symbols, row, value, false);
     }
     if (is<Invoke>(value)) {
         return invocation(symbols, row, value, "F");
@@ -461,10 +461,26 @@ function runtimeExpression(symbols: Symbols, row: Routine, call: TextCall, site:
     return value;
 }
 
-function castExpression(symbols: Symbols, row: Routine, value: Cast, site: string): string {
+function arithmeticOperand(symbols: Symbols, row: Routine, value: Operand, wrapped: boolean): string {
+    if (wrapped && is<Child>(value)) {
+        const part: borrow<Expression> = row.expressions[value.index];
+        if (is<Binary>(part)) {
+            return binaryExpression(symbols, row, part, true);
+        }
+        if (is<Cast>(part)) {
+            const site = row.expressionSites.len() === 0 ? "" : symbols.site(row.method, value.index);
+            return castExpression(symbols, row, part, site, true);
+        }
+    }
+    return operand(symbols, row, value);
+}
+
+function castExpression(symbols: Symbols, row: Routine, value: Cast, site: string, wrapped: boolean): string {
     const name = value.type.keyword;
-    const inner = operand(symbols, row, value.value);
     const via = value.via;
+    const local =
+        !value.type.small() && via !== "global::System.Int128" && via !== "global::System.UInt128" && !value.truncating;
+    const inner = arithmeticOperand(symbols, row, value.value, wrapped || local);
     const source = via === "" ? inner : `(${via})(${inner})`;
     if (value.type.small()) {
         const argument = via === "" ? `${value.symbol}(double)(${inner})` : source;
@@ -485,11 +501,14 @@ function castExpression(symbols: Symbols, row: Routine, value: Cast, site: strin
     } else {
         input = value.symbol + input;
     }
-    return `unchecked((${name})(${input}))`;
+    const converted = `((${name})(${input}))`;
+    return wrapped ? converted : "unchecked" + converted;
 }
 
-function binaryExpression(symbols: Symbols, row: Routine, value: Binary): string {
-    const first = operand(symbols, row, value.left);
+function binaryExpression(symbols: Symbols, row: Routine, value: Binary, wrapped: boolean): string {
+    const cast = value.cast;
+    const inside = wrapped || (cast !== null && !cast.small());
+    const first = arithmeticOperand(symbols, row, value.left, inside);
     const a: borrow<Operand> = value.left;
     const b: borrow<Operand> = value.right;
     if (
@@ -523,22 +542,19 @@ function binaryExpression(symbols: Symbols, row: Routine, value: Binary): string
         const prefix = value.operator === "==" ? "" : "!";
         return `${prefix}${first}.Same(${operand(symbols, row, value.right)})`;
     }
-    const inner = `(${first} ${value.operator} ${operand(symbols, row, value.right)})`;
-    const cast = value.cast;
+    const second = arithmeticOperand(symbols, row, value.right, inside);
+    const inner = `(${first} ${value.operator} ${second})`;
     if (cast !== null && cast.small()) {
-        return rounded(
-            symbols,
-            cast,
-            `(double)(${first}) ${value.operator} (double)(${operand(symbols, row, value.right)})`,
-        );
+        return rounded(symbols, cast, `(double)(${first}) ${value.operator} (double)(${second})`);
     }
     if (cast === null) {
         return inner;
     }
     if (cast.keyword === "int" || cast.keyword === "uint" || cast.keyword === "long" || cast.keyword === "ulong") {
-        return `unchecked${inner}`;
+        return wrapped ? inner : "unchecked" + inner;
     }
-    return `unchecked((${cast.keyword})${inner})`;
+    const converted = `((${cast.keyword})${inner})`;
+    return wrapped ? converted : "unchecked" + converted;
 }
 
 function environment(symbols: Symbols, row: Routine, value: Environment): string {

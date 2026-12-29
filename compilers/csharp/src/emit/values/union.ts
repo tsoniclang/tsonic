@@ -126,7 +126,12 @@ export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>,
     const present = frame.routine.child();
     frame.routine.enter(empty);
     const stopped = source.program.types.kind(source.body.expression(fallback.expression).type).same(kindNever);
-    let right = stopped ? writeUse(frame, source, fallback) : writeInto(frame, source, fallback, result);
+    const borrowed = left.mode.read() && fallback.mode.read() && tagged(source.program, result);
+    let right = stopped
+        ? writeUse(frame, source, fallback)
+        : borrowed
+          ? writeUnionLoan(frame, source, fallback)
+          : writeInto(frame, source, fallback, result);
     if (stopped) {
         finishNever(frame, right);
     } else {
@@ -137,12 +142,13 @@ export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>,
     if (acquire !== null) {
         completeAt(frame, source, acquire);
     }
-    const extracted =
-        original.position === result.position
-            ? deliverValue(frame, source, original, result, held)
-            : tagged(source.program, result)
-              ? deliverArms(frame, source, original, result, held)
-              : armOf(frame, source, held, result);
+    const extracted = borrowed
+        ? unionRead(frame, source, left, held)
+        : original.position === result.position
+          ? deliverValue(frame, source, original, result, held)
+          : tagged(source.program, result)
+            ? deliverArms(frame, source, original, result, held)
+            : armOf(frame, source, held, result);
     const live = finishValue(frame, source, node.installs.yes, extracted, "");
     frame.routine.leave();
     const liveType = frame.routine.expressionTypes[live];
