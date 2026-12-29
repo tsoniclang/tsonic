@@ -92,8 +92,9 @@ export class Departures {
     /** [lld]
      * Resolve the pause and resume without replaying the completed prefix.
      * Map ReadyTasks.at to the producing call expression, closed BodyId and
-     * inline resumption requirement. Preserve any required scheduling turn and
-     * cancellation opportunity on immediate success.
+     * inline resumption requirement. Derive cancellable from the possibility
+     * of close while pending. Preserve that path when completion might be
+     * immediate. Leave the scheduling of a ready result to the target.
      * For each frame match its own Outcomes row. Request and value select
      * completed, error selects failed, exhaustion selects exhausted. Close
      * uses closed in the same row, even inside a suspended finalizer.
