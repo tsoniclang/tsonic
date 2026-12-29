@@ -60,6 +60,11 @@ export class AlternativesAt {
     exhausted: StartId | null;
     closed: StartId | null;
     replacement: StartId | null;
+    /** [lld]
+     * Preserve a single receiver completion even when a later internal completion
+     * supplies the continuation at that phase. Reject duplicate or misplaced marks.
+     */
+    completesReceiver: boolean;
     constructor(first: StartId) {
         design();
     }
@@ -149,9 +154,14 @@ export class Landings {
 }
 
 /** [lld]
- * Share any local completion or traversal exhaustion across waits
- * only with equal effects and the same destination. A traversal exhausts
- * by leaving its loop. Neither transfer may change a pending context.
+ * Share an ordinary completed-only phase of an expression or statement
+ * across waits when every checked row completes the same local transition.
+ * Include operand evaluation and sequence fallthrough. A traversal instead
+ * exhausts by leaving its loop. Follow all intervening continuations to
+ * the same destination. Compare the work and failed successors by effect,
+ * not entry identity. Each path must preserve its own incoming waiting
+ * and closing state. A finalizer resuming that state is a distinct case.
+ * Refuse sharing if another signal or a replacement is present.
  */
 export function commonLocal(
     code: Verified,

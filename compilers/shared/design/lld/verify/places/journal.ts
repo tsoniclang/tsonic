@@ -112,7 +112,20 @@ export class Pause implements ImplicitlyCopyable {
     }
 }
 
-export type Entry = Misuse | Departure | Replacement | Fill | Drain | Pause;
+/** [lld]
+ * Bind a field installation to its after-operation point. Like any journal row
+ * it is rewound with the loop visit that supplied it.
+ */
+export class ReceiverInstall implements ImplicitlyCopyable {
+    readonly missing: boolean;
+    readonly whole: boolean;
+
+    constructor(missing: boolean, whole: boolean) {
+        design();
+    }
+}
+
+export type Entry = Misuse | Departure | Replacement | Fill | Drain | Pause | ReceiverInstall;
 
 export class Journal {
     constructor() {

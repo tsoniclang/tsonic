@@ -334,6 +334,7 @@ export class Facts {
     // A live trace belongs to one holder at one arrival. The operation
     // and the frame both cite it. Keep its origin out of target queries.
     saved: PairIndex;
+    receiverCompletions: PairIndex;
     live: Arena<LivePlace>;
     frames: Arena<Frame>;
     deliveries: Arena<FrameDelivery>;
@@ -373,6 +374,7 @@ export class Facts {
         this.waiting = new Arena<Waiting>();
         this.supports = new Arena<Support>();
         this.saved = new PairIndex();
+        this.receiverCompletions = new PairIndex();
         this.live = new Arena<LivePlace>();
         this.frames = new Arena<Frame>();
         this.deliveries = new Arena<FrameDelivery>();
@@ -577,6 +579,10 @@ export class Verified {
 
     uses(site: OperationId | ActionId): Run<Use, VerifiedPool> {
         return is<Id<Action>>(site) ? this.facts.actionUses.at(site) : this.facts.operations.at(site).uses;
+    }
+
+    completesReceiver(start: StartId): boolean {
+        return this.facts.receiverCompletions.lookup(start.position, 0) !== null;
     }
 
     replaced(start: StartId): Replacement {

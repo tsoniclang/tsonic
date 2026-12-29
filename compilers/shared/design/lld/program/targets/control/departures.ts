@@ -38,9 +38,13 @@ import type { Observations } from "./observations.js";
  * on all work and destinations. Keep the failure site, checked fault
  * and operand cleanup. An inner catch and operands of explicit overrides
  * keep their waiting contexts.
- * Share local completion at any expression or statement and traversal
- * exhaustion only for equal work, changes,
- * crossed scopes and destinations. The surrounding waits are unchanged.
+ * Apply commonLocal to completed-only phases on expressions as well as
+ * statements, including an operand evaluated inside a finalizer. Share
+ * only when work, changes, crossed scopes, destinations, delivered types
+ * and receiver completion agree. Distinct entry keys alone do not prevent
+ * sharing. Keep each surrounding wait unchanged. Apply the corresponding
+ * proof to traversal exhaustion. Keep the contexts needed to evaluate
+ * operands of explicit overriding returns and throws.
  * Keep distinct resumptions at the boundary of a completing finalizer.
  * Set Event.resumesWaiting only on its reachable fallthrough when each
  * completion resumes the corresponding pending transfer without extra work.
