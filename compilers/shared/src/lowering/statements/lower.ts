@@ -430,6 +430,7 @@ function handled(frame: mut<Frame>, rows: TypedRows, action: Handler, type: Type
 
 function guarded(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Protect): void {
     const origin = new Origin(node, roleWritten);
+    const enter = frame.builder.point(new Enter());
     const last = action.finalizer;
     let pending: SlotId | null = null;
     // Whatever leaves the finalizer also leaves the scope of the waiting error.
@@ -445,7 +446,7 @@ function guarded(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Prote
         return;
     }
     if (last === null || pending === null) {
-        frame.emit(origin, new Guard(body, handler, null), new ProofOnlyPhase());
+        frame.emitAt(origin, new Guard(body, handler, null), enter);
     } else {
         frame.openFinalizer();
         const block = part(frame, rows, last);
@@ -453,7 +454,7 @@ function guarded(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Prote
         if (frame.stopped()) {
             return;
         }
-        frame.emit(origin, new Guard(body, handler, new Finalizer(pending, block)), new ProofOnlyPhase());
+        frame.emitAt(origin, new Guard(body, handler, new Finalizer(pending, block)), enter);
         frame.endExpression(origin);
     }
     const protectedBody = frame.occurrences.branch();

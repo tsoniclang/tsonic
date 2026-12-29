@@ -60,6 +60,8 @@ export function arrowsOf(rows: TypedRows, first: uint32): Arrows {
  * survive an exhaustive last label. A conditional chain stays a Branch.
  * Keep initializer, test position, step and destinations on each loop.
  * A protected region includes its handler binding, finalizer and after point.
+ * Record Protect at Enter of that region, before any child runs. Its
+ * Complete point is the continuation after the handler and finalizer.
  * Each explicit departure owns its reason, even if it has no cleanup.
  * The exit operation and payload take share one Leave. Await and Yield
  * link to the suspension point of the very Wait or Offer that owns them.
