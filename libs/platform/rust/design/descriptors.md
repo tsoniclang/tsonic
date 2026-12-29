@@ -109,10 +109,13 @@ A descriptor has meaning only in the same process.
   indices in input order including repeated descriptors. Reject empty
   or mismatched arrays and apply §12 to interruption and timeout.
 
-`src/descriptor/calls.ts` owns the native calls shared with `src/io.ts`.
-The endpoint path passes a live lease through each transfer and the
-whole lease slice through the wait. The descriptor path passes the
-borrowed numbers. Resolve each number once in the corresponding typed
+`src/descriptor/calls.ts` binds borrowed transfers to `src/native/io.rs`.
+Dispatch owned endpoint operations on the live File. Only for a borrowed
+standard stream or a descriptor opened by the service caller, use one
+of the four isolated libc transfers in that file. The kernel validates
+the number. Lend exactly the selected slice and check the count before
+conversion. Never make a File from the borrowed number. The endpoint
+path passes the live lease slice through the wait. Resolve each number once in the corresponding typed
 call. Allocate just the poll rows and result in the wait itself.
 Use the target's actual width for the descriptor count. Preserve the
 endpoint path's native error on WouldBlock. Capture the OS error
