@@ -39,15 +39,9 @@ import {
     Observe,
     type Occurrence,
     StatementRef,
+    sameNode,
 } from "./structure.js";
 import { type Use, useRead, useTake, type Verified } from "./verified.js";
-
-export function sameNode(left: Occurrence, right: Occurrence): boolean {
-    if (is<StatementRef>(left)) {
-        return is<StatementRef>(right) && left.owner.serial === right.owner.serial && left.position === right.position;
-    }
-    return is<ExpressionRef>(right) && left.owner.serial === right.owner.serial && left.position === right.position;
-}
 
 // Presence can be formed by negating a test of the absent alternatives.
 // Both observations must belong to this coalescence.
@@ -408,6 +402,28 @@ export class OperandSources {
                 return (
                     !is<Literal>(kind) || (is<Write>(op) && is<Id<Constant>>(op.value) && kind.constant.same(op.value))
                 );
+            }
+            // A folded conditional keeps the selected arm's write on
+            // the prefix. Only its result path can own this installation.
+            if (is<Literal>(kind) && is<Write>(op) && is<Id<Constant>>(op.value) && kind.constant.same(op.value)) {
+                let cursor = edge.expression;
+                while (cursor.position !== expression.position) {
+                    const prefix = rowAt(tree.expressions, cursor.position);
+                    if (!is<Prefix<Child>>(prefix.kind)) {
+                        return false;
+                    }
+                    const result = prefix.kind.result;
+                    if (sameNode(point.node, cursor)) {
+                        const target = wholeSlot(code.body, op.place);
+                        return (
+                            target !== null &&
+                            at.same(target) &&
+                            point.phase < result.take.phase &&
+                            is<Install>(rowAt(prefix.site.phases, point.phase))
+                        );
+                    }
+                    cursor = result.expression;
+                }
             }
             if (!loan || !is<ExpressionRef>(owner) || !sameNode(point.node, owner)) {
                 return false;

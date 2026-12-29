@@ -24,6 +24,7 @@ import {
     ScopeRef,
     StatementRef,
     Test,
+    sameNode,
 } from "./structure.js";
 import {
     type Child,
@@ -157,13 +158,6 @@ class OpenSite {
     }
 }
 
-function same(left: Occurrence, right: Occurrence): boolean {
-    if (is<StatementRef>(left)) {
-        return is<StatementRef>(right) && left.owner.serial === right.owner.serial && left.position === right.position;
-    }
-    return is<ExpressionRef>(right) && left.owner.serial === right.owner.serial && left.position === right.position;
-}
-
 // Only the direct parent may append the choice after its arms close.
 class Decision {
     readonly owner: Occurrence;
@@ -269,7 +263,7 @@ export class Builder {
     }
 
     endStatement(this: mut<Builder>, id: StatementRef, kind: owned<StatementKind<Child, Pause, Point>>): void {
-        if (!same(id, rowAt(this.open, this.top()).node) || (id.position === 0 && !is<Sequence>(kind))) {
+        if (!sameNode(id, rowAt(this.open, this.top()).node) || (id.position === 0 && !is<Sequence>(kind))) {
             throw new Error("Unexpected statement completion");
         }
         let current = popRow(this.open);
@@ -281,7 +275,7 @@ export class Builder {
         id: ExpressionRef,
         kind: owned<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation>,
     ): void {
-        if (!same(id, rowAt(this.open, this.top()).node)) {
+        if (!sameNode(id, rowAt(this.open, this.top()).node)) {
             throw new Error("Unexpected expression completion");
         }
         let current = popRow(this.open);
@@ -382,7 +376,7 @@ export class Builder {
     ): OperationId {
         const current = rowAt(this.open, this.top());
         const node = point.node;
-        if (same(current.node, node)) {
+        if (sameNode(current.node, node)) {
             if (point.phase >= rowCount(current.phases)) {
                 throw new Error("Unknown operation phase");
             }
@@ -391,7 +385,7 @@ export class Builder {
                 throw new Error("Expected an open point or a pending decision");
             }
             const test = rowAt(this.decisions, node.position);
-            if (test === null || point.phase !== test.phase || !same(current.node, test.owner)) {
+            if (test === null || point.phase !== test.phase || !sameNode(current.node, test.owner)) {
                 throw new Error("Wrong controlling expression");
             }
             replaceRow<Decision | null>(this.decisions, node.position, null);

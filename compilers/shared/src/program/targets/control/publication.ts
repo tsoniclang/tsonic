@@ -425,7 +425,16 @@ function construct(view: Observations, value: Construct<Child>): Construct<Use> 
             for (let j: uint32 = 0; j < rowCount(item.fields); j += 1) {
                 appendRow(fields, initializer(view, rowAt(item.fields, j)));
             }
-            const group = new FieldGroup<Use>(view.use(item.source), binding(view, item.binding), move(fields));
+            let unpacked = createList<BindingRef>();
+            for (let j: uint32 = 0; j < rowCount(item.parts); j += 1) {
+                appendRow(unpacked, binding(view, rowAt(item.parts, j)));
+            }
+            const group = new FieldGroup<Use>(
+                view.use(item.source),
+                binding(view, item.binding),
+                move(fields),
+                move(unpacked),
+            );
             appendRow<ConstructionPart<Use>>(parts, move(group));
         }
     }
@@ -849,6 +858,15 @@ export function publishBody(
         );
     }
     const locals = view.bindings(storage, suppliers.kernels);
+    const missing = view.missingSupply(homes);
+    if (missing !== null) {
+        return new SelectionIssue(
+            null,
+            "Missing supplier for cleanup binding",
+            rowAt(locals, missing.position).site,
+            null,
+        );
+    }
     const plan = bindPlan(exits, rowCount(locals));
     if (plan === null) {
         return new SelectionIssue(null, "Unresolved cleanup continuation in selected body", name.site, null);

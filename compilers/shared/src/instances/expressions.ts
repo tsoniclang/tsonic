@@ -214,9 +214,13 @@ function construction(ids: Occurrences, value: Construct<Child>): Construct<Chil
             for (let j: uint32 = 0; j < rowCount(part.fields); j += 1) {
                 appendRow(fields, installed(ids, rowAt(part.fields, j)));
             }
+            let unpacked = createList<BindingRef>();
+            for (let j: uint32 = 0; j < rowCount(part.parts); j += 1) {
+                appendRow(unpacked, ids.binding(rowAt(part.parts, j)));
+            }
             appendRow<ConstructionPart<Child>>(
                 parts,
-                new FieldGroup<Child>(ids.child(part.source), ids.binding(part.binding), move(fields)),
+                new FieldGroup<Child>(ids.child(part.source), ids.binding(part.binding), move(fields), move(unpacked)),
             );
         }
     }

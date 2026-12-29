@@ -1,4 +1,4 @@
-import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 
 export class BodyStamp implements ImplicitlyCopyable {
     readonly serial: uint32;
@@ -65,6 +65,13 @@ export class ScopeRef implements ImplicitlyCopyable {
 }
 
 export type Occurrence = StatementRef | ExpressionRef;
+
+export function sameNode(left: Occurrence, right: Occurrence): boolean {
+    if (is<StatementRef>(left)) {
+        return is<StatementRef>(right) && left.owner.serial === right.owner.serial && left.position === right.position;
+    }
+    return is<ExpressionRef>(right) && left.owner.serial === right.owner.serial && left.position === right.position;
+}
 
 export class Point implements ImplicitlyCopyable {
     readonly node: Occurrence;

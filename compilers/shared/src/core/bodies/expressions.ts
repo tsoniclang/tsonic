@@ -214,11 +214,18 @@ export class FieldGroup<U> {
     readonly source: origins<U, source>;
     readonly binding: BindingRef;
     readonly fields: List<Initializer<U>>;
+    readonly parts: List<BindingRef>;
 
-    constructor(source: owned<U>, binding: BindingRef, fields: owned<List<Initializer<U>>>) {
+    constructor(
+        source: owned<U>,
+        binding: BindingRef,
+        fields: owned<List<Initializer<U>>>,
+        parts: owned<List<BindingRef>>,
+    ) {
         this.source = move(source);
         this.binding = binding;
         this.fields = move(fields);
+        this.parts = move(parts);
     }
 }
 
