@@ -6,8 +6,8 @@ import { Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32
 import { type RuntimeFunction } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
-import { Element, type Expression } from "../../tree/expression.js";
-import { Caught, Constant, Evaluate, If, Protect, Raise, type Statement } from "../../tree/statement.js";
+import { Assign, Element, type Expression } from "../../tree/expression.js";
+import { Variable, Caught, Constant, Evaluate, If, Protect, Raise, type Statement } from "../../tree/statement.js";
 import { type ExpressionId, integer, list, nothing, reference, text } from "./expression.js";
 import type { Link } from "./link.js";
 import { createList, type List } from "@platform/list";
@@ -50,6 +50,7 @@ export class Frame {
     private marks: Uint32Vector;
     private statements: IdList<Statement>;
     private starts: Uint32Vector;
+    private pending: IdList<Binding>;
     private keyArray: Id<Binding> | null;
     executor: Id<Binding> | null;
     outputKey: Id<Binding> | null;
@@ -68,6 +69,7 @@ export class Frame {
         this.marks = new Uint32Vector(0xffff_ffff);
         this.statements = new IdList<Statement>();
         this.starts = new Uint32Vector(0xffff_ffff);
+        this.pending = new IdList<Binding>();
         this.keyArray = null;
         this.executor = null;
         this.outputKey = null;
@@ -164,20 +166,39 @@ export class Frame {
         return this.link.tree.addExpression(new Element(keys, zero));
     }
 
+    // A nested exit and an outer exit can fill the same pending home.
+    setPending(this: mut<Frame>, binding: Id<Binding>, value: ExpressionId): void {
+        const target = reference(this.link.tree, binding);
+        const write = this.link.tree.addExpression(new Assign(target, value));
+        this.effect(write);
+        for (let i: uint32 = 0; i < this.pending.count(); i += 1) {
+            if (this.pending.at(i).same(binding)) {
+                return;
+            }
+        }
+        this.pending.append(binding);
+    }
+
     // The statements of a body that is complete.
     finish(this: mut<Frame>): Block {
         if (this.starts.count() !== 0 || this.marks.count() !== 0) {
             throw new Error("The body is not complete");
         }
         const keys = this.keyArray;
-        if (keys === null) {
+        if (keys === null && this.pending.count() === 0) {
             return this.link.tree.block(this.statements);
         }
-        let items = new IdList<Expression>();
-        items.append(nothing(this.link.tree));
-        const cell = list(this.link.tree, items);
         let all = new IdList<Statement>();
-        all.append(this.link.tree.addStatement(new Constant(keys, cell)));
+        if (keys !== null) {
+            let items = new IdList<Expression>();
+            items.append(nothing(this.link.tree));
+            const cell = list(this.link.tree, items);
+            all.append(this.link.tree.addStatement(new Constant(keys, cell)));
+        }
+        for (let i: uint32 = 0; i < this.pending.count(); i += 1) {
+            const binding = this.pending.at(i);
+            all.append(this.link.tree.addStatement(new Variable(binding, null)));
+        }
         for (let position: uint32 = 0; position < this.statements.count(); position += 1) {
             all.append(this.statements.at(position));
         }

@@ -56,6 +56,38 @@ async function host(source) {
 
 const file = number => ({ number });
 
+test("nested and outer returns share the pending home through conditional cleanup", async () => {
+    const { api, seen } = await host(`
+        function take(early: boolean, close: boolean): File | null {
+            const guard = new File(1);
+            const item = new File(2);
+            if (close) discard(move(guard));
+            if (early) return null;
+            return move(item);
+        }
+        export function choose(early: boolean, close: boolean): void {
+            const item = take(early, close);
+            if (item !== null) record(item.number + 10);
+        }
+    `);
+    assert.deepEqual(
+        seen(() => api.choose(true, false)),
+        [2, 1],
+    );
+    assert.deepEqual(
+        seen(() => api.choose(true, true)),
+        [1, 2],
+    );
+    assert.deepEqual(
+        seen(() => api.choose(false, false)),
+        [1, 12, 2],
+    );
+    assert.deepEqual(
+        seen(() => api.choose(false, true)),
+        [1, 12, 2],
+    );
+});
+
 test("a class releases with its hook first and then its fields, also if one of them fails", async () => {
     const { api, seen, job } = await host(`
         class Both {

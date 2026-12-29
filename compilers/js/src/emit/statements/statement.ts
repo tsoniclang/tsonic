@@ -635,8 +635,20 @@ function exitingValue(frame: mut<Frame>, source: Source, id: StatementRef, resul
     if (payload === null) {
         returned = frame.keep(result.value, "result");
     } else {
-        declare(frame, source, payload, result);
-        returned = result.key === null ? frame.homes.value(payload) : frame.homes.base(payload);
+        let value = result.value;
+        if (cell(source.body.binding(payload))) {
+            let items = new IdList<Expression>();
+            items.append(value);
+            value = list(frame.link.tree, items);
+        }
+        const binding = frame.homes.name(payload);
+        frame.setPending(binding, value);
+        const key = result.key;
+        if (key !== null) {
+            const companion = frame.homes.keyName(payload);
+            frame.setPending(companion, key);
+        }
+        returned = key === null ? frame.homes.value(payload) : frame.homes.base(payload);
     }
     for (let i: uint32 = 0; i < cleanup.count(); i += 1) {
         frame.include(cleanup.at(i));
