@@ -38,6 +38,10 @@ export function projection(frame: mut<Frame>, source: Source, part: Component, r
         frame.type = armType(source.layout.shapes, part.type);
         return elementOf(frame, receiver, index, false, true);
     }
+    if (frame.routine.expressionTypes[receiver].address) {
+        frame.type = armType(source.layout.shapes, part.type);
+        return frame.add(new Syntax(["", ".Value"], [receiver]));
+    }
     return receiver;
 }
 

@@ -146,7 +146,20 @@ export class Homes {
             }
         }
         for (let i: uint32 = 0; i < rowCount(signature.parameters); i += 1) {
-            routine.inputs.push(this.local(rowAt(signature.parameters, i)));
+            const ref = rowAt(signature.parameters, i);
+            const input = body.binding(ref);
+            const slot = this.local(ref);
+            const current = routine.variables[slot];
+            if (storedInput(input, current.type)) {
+                let storage = current.type;
+                storage.address = true;
+                let formal = new Variable(storage, "", current.scope);
+                formal.name = current.name;
+                formal.captured = current.captured;
+                routine.variables[slot] = formal;
+                layout.requests.runtime.addresses = true;
+            }
+            routine.inputs.push(slot);
         }
         for (let i: uint32 = 0; i < rowCount(signature.captures); i += 1) {
             routine.captures.push(this.local(rowAt(signature.captures, i)));
@@ -280,4 +293,20 @@ function capturedName(body: SelectedBody, row: Routine, use: Use): string | null
         return null;
     }
     return item.backing.isEmpty() ? item.name : item.backing + ".Value";
+}
+
+export function storedInput(input: Binding, type: Type): boolean {
+    return (
+        !input.mode.owned() &&
+        input.storage.escapes &&
+        !type.view &&
+        !(
+            input.mode.read() &&
+            (type.scalar ||
+                type.union ||
+                type.borrowed ||
+                type.keyword === "global::Tsonic.Runtime.Binding" ||
+                type.keyword === "global::Tsonic.Runtime.UnionLoan")
+        )
+    );
 }

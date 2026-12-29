@@ -27,7 +27,7 @@ import { Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodi
 import { Elements, Scalars, Producer } from "@core/bodies/statements";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { mark } from "../frame/frame.js";
-import { writeUse, writeInto } from "../expressions/expression.js";
+import { writeUse, writeInto, writeStoredLoan } from "../expressions/expression.js";
 import { checkBound } from "../expressions/places.js";
 import { storePlace, replace as replaceValue } from "./stores.js";
 import { request, exhaust, close, deliver } from "./iteration.js";
@@ -345,7 +345,9 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
         frame.emit(new If(test, block, null));
         frame.routine.enter(block);
     }
-    const value = writeInto(frame, source, node.value, source.body.expression(node.place.expression).type);
+    const value = frame.routine.expressionTypes[target].address
+        ? writeStoredLoan(frame, source, node.value)
+        : writeInto(frame, source, node.value, source.body.expression(node.place.expression).type);
     replaceValue(frame, source, node, target, value);
     if (condition !== null) {
         frame.routine.leave();

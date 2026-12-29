@@ -110,7 +110,7 @@ export function invoke(
         const place: borrow<Location | null> = use.place;
         const byref = place !== null && is<BindingRef>(place.root) && lend(use, source.body.binding(place.root));
         code.modes.push(
-            type.view || (use.mode.read() && (!byref || !type.interior || type.union))
+            type.address || type.view || (use.mode.read() && (!byref || !type.interior || type.union))
                 ? ""
                 : mode(use.mode, type.interior),
         );
