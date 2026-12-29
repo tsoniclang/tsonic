@@ -74,8 +74,13 @@ public static class Threads
 
     public static void scope(ScopeBody<Group> body)
     {
-        using var group = new Group();
-        body.Invoke(group);
+        var group = new Group();
+        ExceptionDispatchInfo? failure = null;
+        // Keep the body failure out of caller filters until every join has run.
+        try { body.Invoke(group); }
+        catch (Exception error) { failure = ExceptionDispatchInfo.Capture(error); }
+        group.Dispose();
+        failure?.Throw();
     }
 }
 
