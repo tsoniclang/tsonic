@@ -160,7 +160,7 @@ Read the reached ExternalId and `program.external(id).rules` first.
 Use only [shared writer boundaries](../../../shared/design/hld/writers.md).
 Use the device plan in part 9 and the exact SIMD, unfilled memory
 and pointer obligations in part 10. Parts 5 and 5a own task suspension,
-uncaught reporting and executor input. Section 18 owns host conversion
+package reporting of uncaught failures and executor input. Section 18 owns host conversion
 and claim. A fixed system test becomes a constant. A portable target
 uses the checked system branch.
 
@@ -378,7 +378,10 @@ A provider class directly deriving from the runtime Owner base is a
 noncopyable platform owner with IDisposable cleanup. Use its actual
 reader identity for the class, each generic application and each
 member. Forward the exact payload representation as a generic argument,
-including a type with a release policy.
+including a type with a release policy. Check every method and owner
+type parameter at its original CLR position. A nested stored handle
+uses the same arguments on publication and on retrieval. Include the
+executor and delegate parameters exactly as in [part 5a](05a-executor-boundary.md).
 A bound operation uses its normal method link and closed receiver.
 The checked parameter bound must agree with the signature conversion.
 Use no package or member name to recognize the operation. Exercise

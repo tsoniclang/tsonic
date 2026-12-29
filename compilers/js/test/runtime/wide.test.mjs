@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { exactPowerWide, powerWide } from "../../dist/runtime/power.mjs";
+import { powerWide } from "../../dist/runtime/power.mjs";
 import { round32, roundBFloat } from "../../dist/runtime/round.mjs";
 import { require128 } from "../../dist/runtime/wide.mjs";
 
@@ -29,16 +29,9 @@ test("integer powers keep the domain width and the last exponent bit", () => {
             for (const exponent of [0, 1, 2, 63, 64, 65, 127, 128, 129]) {
                 const exact = base ** BigInt(exponent);
                 assert.equal(powerWide(base, exponent, width), BigInt.asUintN(width, exact));
-                const bounded = exactPowerWide(base, exponent, width);
-                if (BigInt.asIntN(width, exact) === exact) {
-                    assert.equal(bounded, exact);
-                } else {
-                    assert.notEqual(BigInt.asIntN(width, bounded), bounded);
-                }
             }
         }
         assert.equal(powerWide(-1n, 0xffff_ffff, width), -1n & ((1n << BigInt(width)) - 1n));
-        assert.equal(exactPowerWide(-1n, 0xffff_ffff, width), -1n);
     }
 });
 

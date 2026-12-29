@@ -32,9 +32,11 @@ export function read({ name, source, design }) {
 
 export function models(inputs) {
     const shared = inputs.find(c => c.name === "shared");
+    const command = inputs.find(c => c.name === "command");
     return inputs.map(c => {
-        const other = c === shared ? undefined : shared;
-        return { ...c, source: tree(c.source, other?.source), design: tree(c.design, other?.design) };
+        const model = key =>
+            tree(c[key], c === shared ? undefined : shared?.[key], c === command ? undefined : command?.[key]);
+        return { ...c, source: model("source"), design: model("design") };
     });
 }
 

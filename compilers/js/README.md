@@ -1,63 +1,53 @@
 # Tsonic for JavaScript
 
-This backend compiles [Tsonic](https://github.com/tsoniclang/tsonic) programs to ES modules for Node.
-Use Node 26 from 26.13.1 on Linux x64 with glibc 2.38 or later, or on macOS 13.5 or later on Apple silicon.
-The [launcher](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/start/install.md)
-starts the native JavaScript compiler. Node runs the emitted modules.
+The JavaScript compiler checks Tsonic programs and writes ES modules, source maps
+and a manifest. Node runs the modules. For a library, the compiler also writes
+TypeScript declarations for the selected exports.
 
-JavaScript is one of the [four targets in Tsonic 0.3.0](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/reference/targets.md#which-features-can-i-use).
-It implements CPU vectors one element at a time, checks GPU kernels and
-reports no devices. Raw pointers and allocators are unavailable.
-A reached dedicated start, join, pooled job, scope or condition operation reports
-`JS_PROVIDER`. See [the JavaScript thread contract](design/lld/05-tasks-and-threads.md#checked-transfer-and-thread-providers).
-
-For Tsonic declarations backed by a native implementation, put
-[`attr(native({...}))`](docs/handbook/javascript-imports.md#declaring-a-native-operation-in-tsonic)
-on the declaration. The provider supplies the implementation.
-
-## Install and run a program
-
-In an empty project folder, install the launcher and backend and create the starter program.
-
-```sh
-npm init -y
-npm install --save-dev tsonic @tsonic/javascript
-npx tsonic new js
-```
-
-First check the program and generate the JavaScript files.
-
-```sh
-npx tsonic check
-npx tsonic build
-```
-
-Then run the command printed by the build.
-
-```sh
-node out/js/start.mjs
-```
-
-For `js:` and `node:` imports, install `@tsonic/globals-js` and `@tsonic/node-js` with npm.
-The [JavaScript handbook](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/javascript/build.md)
-covers applications, libraries and workers.
+Use Node 26.13.1 or later. See the [installation guide](../../docs/handbook/start/install.md)
+for supported build hosts.
 
 ## Build and test
 
-Run these commands from `compilers/js` in the Tsonic checkout.
-The tests use a C compiler named `cc`.
+From the repository root, install the development tools and build both compiler components.
 
 ```sh
-(cd ../shared && npm ci --ignore-scripts && npm run build)
-(cd ../../libs/modules/node/js && npm ci --ignore-scripts)
+npm ci --ignore-scripts
+npm --prefix compilers/shared ci --ignore-scripts
+npm --prefix compilers/shared run build
+cd compilers/js
 npm ci --ignore-scripts
 npm run build
-npm test
 ```
 
-See [rebuilding](docs/rebuild.md) for the self-build comparison and the
-[release design](https://github.com/tsoniclang/tsonic/blob/main/cli/command/design/21-command.md#release-archives)
-for the npm archive checks.
+From `compilers/js`, run `npm test` for a fresh build and the JavaScript tests.
+The native interface fixtures use a C compiler named `cc`.
+Run `npm run test:self` separately for the [self-build comparison](docs/rebuild.md#the-command).
+
+## Run a project
+
+From a project directory with a `tsonic.json` that selects `js`, run the built
+command. Replace the path below with the path to this checkout.
+
+```sh
+compiler=/path/to/tsonic/compilers/js/dist/start.mjs
+node "$compiler" check
+node "$compiler" build
+node out/js/start.mjs
+```
+
+The last command starts an application with the default output directory.
+For library exports and the worker setting see the [JavaScript build guide](../../docs/handbook/javascript/build.md).
+
+Install `@tsonic/globals-js` for `js:` modules and `@tsonic/node-js` for
+`node:` modules. For a relative JavaScript import, supply a matching
+declaration or [bind an authored operation](docs/handbook/javascript-imports.md#declaring-a-native-operation-in-tsonic).
+
+## Compiler contracts
+
+The [design](design/HLD.md) describes the checked program, emitted representations
+and runtime dependencies. [Thread delivery](design/hld/05-tasks-and-threads.md#10-threads)
+depends on the selected executor and the native providers available to the project.
 
 ## License
 

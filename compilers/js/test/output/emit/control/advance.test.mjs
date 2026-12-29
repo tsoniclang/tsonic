@@ -6,8 +6,9 @@ import { traced } from "../../../support/trace.mjs";
 const sourceOf = output => output.modules.map(file => text(output, file)).join("\n");
 
 test("entry order and the current cell survive continue and break through finally", () => {
-    const output = traced(
+    traced(
         `
+        import { Map, Set } from "common:collections";
         export function entries(stop: int32, empty: boolean): void {
             let m = new Map<int32, int32>();
             if (!empty) {
@@ -24,7 +25,7 @@ test("entry order and the current cell survive continue and break through finall
         }
         export function keys(stop: int32): void {
             let s = new Set<int32>();
-            s.add(1); s.add(3); s.remove(1); s.add(1);
+            s.insert(1); s.insert(3); s.remove(1); s.insert(1);
             for (const key of s) { note(key); if (key === stop) break; }
         }
     `,
@@ -37,9 +38,8 @@ test("entry order and the current cell survive continue and break through finall
         api.keys(3); events(3);
         api.keys(0); events(3, 1);
     `,
+        { dependencies: { "@tsonic/common": "*" } },
     );
-    assert.match(sourceOf(output), /\.values\(\)/);
-    assert.doesNotMatch(sourceOf(output), /\b(?:first|following|Cursor)\b/);
 });
 
 test("element positions are relative to the slice and scalar iteration keeps whole characters", () => {

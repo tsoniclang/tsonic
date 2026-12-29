@@ -176,6 +176,11 @@ Use `Frame.close` on the owning thread. Close and resume are mutually exclusive.
 
 ### Consuming a synchronous sequence
 
+For an indirect consumer, bind the element and executor types together
+on its Walking conformance. Borrow the selected executor at next,
+release and every visitor call. A producer without a visitor needs
+neither a registration nor an executor slot.
+
 Use the suspension liveness. At each reached Produce ask `Frames.walk(body, loop, running)`. Only a synchronous producer's run entry sets running. Use run on a positive answer for unopened program inputs if the visitor can capture its locals. Check every outer binding the visitor uses. Mojo cannot capture storage with a wildcard origin, including a function parameter, or take an uninitialized outer return variable. Omit wildcard inputs from the visitor's `imm` list. Listing an unused input would capture it too. Use requests when the visitor needs such storage, on a negative answer, for a started handle or a request-only provider. Read the handle state once. Never restart a sequence.
 
 Keep one owner and one set of inputs. Evaluate the call and transfer inputs at its checked position. Reach Start, doing no work beyond that gate. A close before the first request follows Start.closed. Only at Advance may a consumer start running the producer. Use the same verified blocks and exits for both entries. Generate only entries that selected uses and the public boundary can require.
@@ -232,6 +237,11 @@ For a package using a shared publication cell, keep one typed result protected t
 ## 10. Threads
 
 A thread owns its executor and all frames on it. A job never receives the submitter’s executor implicitly. Preserve the shared thread and region proofs for every supplier and captured value. Send and Sync are evidence at the shared boundary. Do not infer them from native layout.
+
+Pass the scope body and selected executor by read loan. Keep both until
+every registered worker joins, including on body failure. Use the first
+worker failure in registration order before resuming the body exit.
+Only the checked caller ends the scope body.
 
 Thread and process slots are package-owned. Preserve the selected native ownership and failure protocol. End the executor before retiring its thread. A pool job ending does not retire thread storage. At true thread exit reject new claims, consume initialized cells in reverse publication order and keep the last failure before handing the outcome to a joiner or reporting it. Retained process roots must remain live for detached readers.
 

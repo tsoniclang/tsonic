@@ -660,13 +660,13 @@
                 "escapes": false
             }
         ],
-        "result": "Pending",
+        "result": "Claim",
         "fails": true,
         "reenters": false,
         "thread": "program",
         "requires": "nothing",
         "reason": "Only the stream can transfer its disjoint pending event storage.",
-        "behavior": "Atomically detach snapshots through the ordinal once. Retain the event, places and owners on abandonment. Never pass a program handle to a worker.",
+        "behavior": "Detach snapshots through the ordinal once. Keep entries and every host allocation on the owner. Return a separate event wait. Drain abandoned entries before release.",
         "demand": "common/src/gpu/completion.ts#claim"
     },
     "synchronize": {
@@ -681,14 +681,41 @@
                 "escapes": false
             }
         ],
-        "result": "Observation",
+        "result": "Completion",
         "fails": true,
         "reenters": false,
         "thread": "any",
         "requires": "nothing",
         "reason": "The driver waits on an owned device event.",
-        "behavior": "Wait through the claimed event. Report the first fault code and its source place, plus the optional nanosecond stamp. Release once even on failure.",
+        "behavior": "Wait for the event and return its completion. Never access host buffers, queues or source names.",
         "demand": "common/src/gpu/completion.ts#synchronize"
+    },
+    "inspect": {
+        "targets": [
+            "mojo"
+        ],
+        "inputs": [
+            {
+                "name": "entries",
+                "type": "Entries",
+                "mode": "owned",
+                "escapes": false
+            },
+            {
+                "name": "completed",
+                "type": "Completion",
+                "mode": "owned",
+                "escapes": false
+            }
+        ],
+        "result": "Observation",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Only the owner may read and release the host buffers of the completed claim.",
+        "behavior": "Check that the completion belongs to the entries. Read the first fault, its place and the optional timestamp. Release once on every exit.",
+        "demand": "common/src/gpu/completion.ts#inspect"
     },
     "recording": {
         "targets": [

@@ -30,11 +30,13 @@ class ConversionForm implements ImplicitlyCopyable {
     // The fewest parts, and whether there can be more.
     readonly parts: uint32;
     readonly open: boolean;
+    readonly element: string | null;
 
-    constructor(label: string, parts: uint32, open: boolean) {
+    constructor(label: string, parts: uint32, open: boolean, element: string | null) {
         this.label = label;
         this.parts = parts;
         this.open = open;
+        this.element = element;
     }
 
     same(other: ConversionForm): boolean {
@@ -44,75 +46,82 @@ class ConversionForm implements ImplicitlyCopyable {
 
 export type { ConversionForm };
 
-export const convertSame = new ConversionForm("same", 0, false);
-export const convertText = new ConversionForm("text", 0, false);
-export const convertError = new ConversionForm("error", 0, false);
-export const convertBytes = new ConversionForm("bytes", 0, false);
+export const convertSame = new ConversionForm("same", 0, false, null);
+export const convertText = new ConversionForm("text", 0, false, null);
+export const convertError = new ConversionForm("error", 0, false, null);
+export const convertBytes = new ConversionForm("bytes", 0, false, null);
 // Any value. Both states without one become `null`.
-export const convertUnknown = new ConversionForm("unknown", 0, false);
-export const convertData = new ConversionForm("data", 0, false);
-export const convertNull = new ConversionForm("null", 1, false);
-export const convertUndefined = new ConversionForm("undefined", 1, false);
-export const convertList = new ConversionForm("list", 1, false);
+export const convertUnknown = new ConversionForm("unknown", 0, false, null);
+export const convertData = new ConversionForm("data", 0, false, null);
+export const convertNull = new ConversionForm("null", 1, false, null);
+export const convertUndefined = new ConversionForm("undefined", 1, false, null);
+export const convertList = new ConversionForm("list", 1, false, null);
 // A list for the last input. The library gets its elements as inputs of their own.
-export const convertSpread = new ConversionForm("spread", 1, false);
-export const convertTask = new ConversionForm("task", 1, false);
-export const convertPromise = new ConversionForm("promise", 1, false);
+export const convertSpread = new ConversionForm("spread", 1, false, null);
+export const convertTask = new ConversionForm("task", 1, false, null);
+export const convertPromise = new ConversionForm("promise", 1, false, null);
 // The last part is the result.
-export const convertFunction = new ConversionForm("function", 1, true);
+export const convertFunction = new ConversionForm("function", 1, true, null);
 // A function whose last input is a list of all inputs that are left.
-export const convertRest = new ConversionForm("rest", 2, true);
-export const convertUnion = new ConversionForm("union", 1, true);
+export const convertRest = new ConversionForm("rest", 2, true, null);
+export const convertUnion = new ConversionForm("union", 1, true, null);
 // Only for a native file, where `selection/native` makes them. Bytes that nobody copies:
-export const convertView = new ConversionForm("view", 0, false);
+export const convertView = new ConversionForm("view", 0, false, null);
 // A record. The conversions of its fields are those of their types.
-export const convertRecord = new ConversionForm("record", 0, false);
-export const convertSlice = new ConversionForm("slice", 1, false);
-export const convertSequence = new ConversionForm("sequence", 1, false);
-export const convertAsyncSequence = new ConversionForm("async sequence", 1, false);
+export const convertRecord = new ConversionForm("record", 0, false, null);
+export const convertSlice = new ConversionForm("slice", 1, false, null);
+export const convertSequence = new ConversionForm("sequence", 1, false, null);
+export const convertAsyncSequence = new ConversionForm("async sequence", 1, false, null);
 
 export function unknown(what: string, text: string): Error {
     return new Error(concat(concat("Unknown ", what), concat(": ", text)));
 }
 
-// The label on a public conversion must agree with the closed lane type.
-export function typedElement(label: string): string | null {
-    if (label === "Uint8ClampedArray") {
-        return "uint8";
-    }
-    if (label === "Int8Array") {
-        return "int8";
-    }
-    if (label === "Int16Array") {
-        return "int16";
-    }
-    if (label === "Uint16Array") {
-        return "uint16";
-    }
-    if (label === "Int32Array") {
-        return "int32";
-    }
-    if (label === "Uint32Array") {
-        return "uint32";
-    }
-    if (label === "BigInt64Array") {
-        return "int64";
-    }
-    if (label === "BigUint64Array") {
-        return "uint64";
-    }
-    if (label === "Float16Array") {
-        return "float16";
-    }
-    if (label === "Float32Array") {
-        return "float32";
-    }
-    return label === "Float64Array" ? "float64" : null;
-}
+const convertUint8ClampedArray = new ConversionForm("Uint8ClampedArray", 0, false, "uint8");
+const convertInt8Array = new ConversionForm("Int8Array", 0, false, "int8");
+const convertInt16Array = new ConversionForm("Int16Array", 0, false, "int16");
+const convertUint16Array = new ConversionForm("Uint16Array", 0, false, "uint16");
+const convertInt32Array = new ConversionForm("Int32Array", 0, false, "int32");
+const convertUint32Array = new ConversionForm("Uint32Array", 0, false, "uint32");
+const convertBigInt64Array = new ConversionForm("BigInt64Array", 0, false, "int64");
+const convertBigUint64Array = new ConversionForm("BigUint64Array", 0, false, "uint64");
+const convertFloat16Array = new ConversionForm("Float16Array", 0, false, "float16");
+const convertFloat32Array = new ConversionForm("Float32Array", 0, false, "float32");
+const convertFloat64Array = new ConversionForm("Float64Array", 0, false, "float64");
 
 function formNamed(text: string): ConversionForm {
-    if (typedElement(text) !== null) {
-        return new ConversionForm(text, 0, false);
+    if (text === convertUint8ClampedArray.label) {
+        return convertUint8ClampedArray;
+    }
+    if (text === convertInt8Array.label) {
+        return convertInt8Array;
+    }
+    if (text === convertInt16Array.label) {
+        return convertInt16Array;
+    }
+    if (text === convertUint16Array.label) {
+        return convertUint16Array;
+    }
+    if (text === convertInt32Array.label) {
+        return convertInt32Array;
+    }
+    if (text === convertUint32Array.label) {
+        return convertUint32Array;
+    }
+    if (text === convertBigInt64Array.label) {
+        return convertBigInt64Array;
+    }
+    if (text === convertBigUint64Array.label) {
+        return convertBigUint64Array;
+    }
+    if (text === convertFloat16Array.label) {
+        return convertFloat16Array;
+    }
+    if (text === convertFloat32Array.label) {
+        return convertFloat32Array;
+    }
+    if (text === convertFloat64Array.label) {
+        return convertFloat64Array;
     }
     if (text === convertSame.label) {
         return convertSame;
@@ -438,7 +447,7 @@ export class ConversionCheck {
             }
             return true;
         }
-        const lane = typedElement(kind.label);
+        const lane = kind.element;
         if (lane !== null) {
             if (!is<ListShape | SliceShape>(shape)) {
                 return false;

@@ -409,8 +409,11 @@ The shared library owns mutex payloads, result posting and timers.
 The platform supplies one join right for a dedicated thread, acceptance
 of a void pool job and two synchronization primitives.
 
-The concurrency and external contracts keep the scoped callback and Group native.
-Only the invoking thread registers workers. Reserve their join rights
+The scope borrows its body and reads the selected Executor through the
+last join. Body supplies only invoke. The caller ends the body. Neither
+the body nor the caller's executor passes to a worker.
+Group keeps its join list at one stable address in an ArcPointer. Only
+the invoking thread registers workers. Reserve their join rights
 before launch. Join every accepted worker before releasing any loan
 or parent environment, even on body failure. The first failed worker
 in registration order supplies the single group cleanup failure. It
@@ -444,7 +447,9 @@ no value. Every native body needs a value import from a header.
 
 Use the section 8 companion modules at the ordinary native declaration.
 Source declarations own the closed types, permissions and calling thread.
-The target passes the selected caller executor. The native provider never
+The target passes the selected caller executor after all declared inputs.
+Executor reservation reads that trailing argument on the calling thread,
+including a worker with its own executor. The native provider never
 creates a second executor. The following replaces the corresponding
 special cases in sections 4, 6 and 11 as their users migrate.
 
@@ -512,9 +517,13 @@ allocation and frozen upload through graph destruction or completion.
 
 Checkpoint records an event after all earlier copies and fault snapshots.
 Claim on the owner partitions snapshots at the point's sequence number.
-Only this owned claim may cross to a worker. Synchronize consumes it,
-waits for that event and returns the first code, place and optional stamp.
-It never calls an executor or touches a caller's list. The caller in
+Keep Entries, including issued pins, clock buffers and retained device
+graphs, on the owner. Send only the event wait. Synchronize returns
+proof of completion for that event. Inspect checks the match on the
+owner and reads the first code, place and optional stamp. On any other
+exit drain the event before releasing entries. Publish snapshots only
+after successful fault copy and reset. A recording failure leaves all
+submitted owners with the stream for retry or shutdown. The caller in
 common owns the subscription, failure mapping, timing and materialization.
 Graph capture borrows the callback for one synchronous build and restores
 the queue on either exit. Test the contract and compile the host operations

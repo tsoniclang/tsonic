@@ -1,18 +1,15 @@
 import { IdList } from "@base/identity/list";
-import type { OperationId } from "@core/operations/operation";
 import type { mut } from "@platform/core";
 import { runtimeBounds, runtimeRemoveByte } from "../../runtime/catalog.js";
 import { Element, type Expression } from "../../tree/expression.js";
 import { operatorGreaterEqual } from "../../tree/operator.js";
 import { binary, type ExpressionId, integer, member, invokeMember } from "../frame/expression.js";
-import type { Frame } from "../frame/frame.js";
-import { faultSite, type Source } from "../frame/source.js";
+import type { FaultSite, Frame } from "../frame/frame.js";
 
 // Fails outside of the list. Then: list.splice(index, 1)[0]
 export function remove(
     frame: mut<Frame>,
-    source: Source,
-    id: OperationId,
+    site: FaultSite,
     packed: boolean,
     inputs: IdList<Expression>,
     used: boolean,
@@ -21,7 +18,7 @@ export function remove(
     const index = inputs.at(1);
     const count = member(frame.link.tree, list, packed ? "count" : "length");
     const outside = binary(frame.link.tree, operatorGreaterEqual, index, count);
-    frame.fault(outside, runtimeBounds, faultSite(source, id, "Remove"));
+    frame.fault(outside, runtimeBounds, site);
     if (packed) {
         return frame.link.invoke(runtimeRemoveByte, inputs);
     }

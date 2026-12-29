@@ -25,20 +25,3 @@ export function powerWide(base, exponent, width) {
     }
     return result;
 }
-
-// Exact up to 2^53. A larger result is rounded or infinite, and stays larger.
-export function exactPower(base, exponent) {
-    let result = 1;
-    for (let factor = base, rest = exponent; rest !== 0; rest >>>= 1) {
-        if ((rest & 1) !== 0) {
-            result *= factor;
-        }
-        factor *= factor;
-    }
-    return result;
-}
-
-// Beyond the width only zero and units can fit. Preserve parity for negative bases.
-export function exactPowerWide(base, exponent, width) {
-    return base ** BigInt(exponent < width ? exponent : width + (exponent % 2));
-}

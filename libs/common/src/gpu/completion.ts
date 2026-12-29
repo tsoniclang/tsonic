@@ -3,9 +3,10 @@ import {
     type NativeQueue,
     type Point,
     type Pending,
-    type Observation,
+    type Completion,
     claim,
     synchronize,
+    inspect,
     checkpoint,
     recording,
 } from "platform:gpu";
@@ -30,13 +31,14 @@ function reason(code: uint32): string {
     return "GPU failure";
 }
 
-function waitFor(work: owned<Pending>): Observation {
+function waitFor(work: owned<Pending>): Completion {
     return synchronize(move(work));
 }
 
 export async function observe(point: Point): Task<uint64 | null> {
-    const work = claim(point);
-    const result = await pooled<Observation>(() => waitFor(move(work)));
+    const { entries, wait } = claim(point);
+    const completed = await pooled<Completion>(() => waitFor(move(wait)));
+    const result = inspect(move(entries), move(completed));
     if (result.code !== 0) {
         const message = reason(result.code);
         if (result.place.isEmpty()) {

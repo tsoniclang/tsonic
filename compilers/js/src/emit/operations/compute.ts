@@ -17,7 +17,7 @@ import { Evaluate } from "../../tree/statement.js";
 import { binary, type ExpressionId, member, unary } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Homes } from "../slots/homes.js";
-import { arithmetic, convert, relation, single } from "../values/number.js";
+import { arithmetic, convert, relation, single, symbol } from "../values/number.js";
 import { operand, placeValue, Stored } from "../values/place.js";
 import { give } from "../slots/result.js";
 import { faultSite, type Source } from "../frame/source.js";
@@ -102,8 +102,11 @@ function valueOf(frame: mut<Frame>, source: Source, id: OperationId, operation: 
     if (is<Arithmetic>(operation)) {
         const left = operand(frame, source, operation.left);
         const right = operand(frame, source, operation.right);
+        if (source.reducedBySum(operation.result)) {
+            return binary(frame.link.tree, symbol(operation.operator), left, right);
+        }
         const site = operation.fails ? faultSite(source, id, operation.operator.label) : null;
-        return arithmetic(frame, operation, left, right, site, source.reducedBySum(operation.result));
+        return arithmetic(frame, operation, left, right, site);
     }
     if (is<Unary>(operation)) {
         const value = operand(frame, source, operation.operand);

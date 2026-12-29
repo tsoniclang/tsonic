@@ -144,7 +144,7 @@ export function appendLimits(tree: mut<Tree>, domain: NumericDomain, inputs: mut
     inputs.append(integer(tree, largest));
 }
 
-function symbol(operator: NumericOperator): BinaryOperator {
+export function symbol(operator: NumericOperator): BinaryOperator {
     if (operator.same(opAdd)) {
         return operatorAdd;
     }
@@ -350,13 +350,9 @@ export function arithmetic(
     left: ExpressionId,
     right: ExpressionId,
     site: FaultSite | null,
-    reducedBySum: boolean,
 ): ExpressionId {
     const domain = operation.domain;
     const operator = operation.operator;
-    if (reducedBySum) {
-        return binary(frame.link.tree, symbol(operator), left, right);
-    }
     if (floating(domain)) {
         const value = binary(frame.link.tree, symbol(operator), left, right);
         if (domain.same(domainFloat16)) {

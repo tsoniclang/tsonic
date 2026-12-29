@@ -57,13 +57,12 @@ import {
     convertUnknown,
     convertView,
     present,
-    typedElement,
 } from "../../selection/conversion.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Arrow, Choice, type Expression, Spread } from "../../tree/expression.js";
 import { intrinsicError, intrinsicResolve, intrinsicIsArray, intrinsicUint8Array } from "../../tree/intrinsic.js";
-import { keywordEmpty, keywordNull } from "../../tree/literal.js";
+import { keywordEmpty } from "../../tree/literal.js";
 import { operatorAdd, operatorCoalesce, operatorEqual, operatorInstance, operatorTypeof } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import { Constant, Return, type Statement } from "../../tree/statement.js";
@@ -117,11 +116,6 @@ function inner(link: Link, types: Closed, way: Passage): Passage {
         return new Passage(way.at + 1, shape.element, way.taking);
     }
     return new Passage(way.at + 1, types.program.types.argument(way.type, 0), way.taking);
-}
-
-// Whether the type without absence is in a field of the value, because it can be empty itself: `Unknown | null`.
-function enclosed(types: Closed, union: TypeId): boolean {
-    return types.layout.shapes.tagged(union) && !present(types.program, union).same(union);
 }
 
 // Whether the value has the storage of bytes. For a library it is bytes, or a list of a type that is `uint8` here.
@@ -181,7 +175,7 @@ function changes(link: Link, types: Closed, way: Passage): boolean {
         return way.taking;
     }
     if (kind.same(convertNull)) {
-        return way.taking || enclosed(types, way.type) || changes(link, types, inner(link, types, way));
+        return way.taking || changes(link, types, inner(link, types, way));
     }
     if (kind.same(convertUnion)) {
         return unionChanges(link, types, way);
@@ -203,7 +197,7 @@ function single(link: Link, types: Closed, way: Passage): boolean {
     }
     const kind = kindOf(link, way);
     if (kind.same(convertNull) || kind.same(convertUndefined)) {
-        return !enclosed(types, way.type) && !changes(link, types, inner(link, types, way));
+        return !changes(link, types, inner(link, types, way));
     }
     const shape = types.layout.shapes.at(way.type);
     if (kind.same(convertBytes) || kind.same(convertView) || (kind.same(convertList) && packed(shape))) {
@@ -447,31 +441,8 @@ function chosen(link: mut<Link>, types: Closed, way: Passage, value: ExpressionI
     return result;
 }
 
-// Absence of `Unknown | null`. The link says whether `null` from the library is the union or what the `Unknown` holds.
-function apart(link: mut<Link>, types: Closed, way: Passage, value: ExpressionId): ExpressionId {
-    const inside = inner(link, types, way);
-    const wide = kindOf(link, way).same(convertUndefined);
-    const none = link.tree.expressions.add(wide ? keywordEmpty : keywordNull);
-    if (!way.taking) {
-        const content = member(link.tree, value, "value");
-        const given = converted(link, types, inside, content);
-        const empty = nothing(link.tree);
-        const absent = binary(link.tree, operatorEqual, value, empty);
-        return link.tree.expressions.add(new Choice(absent, none, given));
-    }
-    const found = wide ? value : binary(link.tree, operatorCoalesce, value, none);
-    const absent = binary(link.tree, operatorEqual, found, none);
-    const result = converted(link, types, inside, value);
-    const there = inUnion(link.tree, types.layout, way.type, inside.type, result);
-    const empty = nothing(link.tree);
-    return link.tree.expressions.add(new Choice(absent, empty, there));
-}
-
 // A library can give `undefined` for absence. It gets what the link says.
 function optional(link: mut<Link>, types: Closed, way: Passage, value: ExpressionId): ExpressionId {
-    if (enclosed(types, way.type)) {
-        return apart(link, types, way, value);
-    }
     const inside = inner(link, types, way);
     const changed = changes(link, types, inside);
     const empty =
@@ -577,7 +548,7 @@ export function converted(link: mut<Link>, types: Closed, way: Passage, value: E
     if (kind.same(convertBytes) || (kind.same(convertList) && packed(types.layout.shapes.at(way.type)))) {
         return bytes(link, types, way, value);
     }
-    if (typedElement(kind.label) !== null) {
+    if (kind.element !== null) {
         return typedList(link, types, way, value);
     }
     if (kind.same(convertView)) {

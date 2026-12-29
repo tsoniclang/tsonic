@@ -11,6 +11,7 @@ import { checkProject } from "./project/check.js";
 import { itemMember, itemType, itemWhole, NativeBinding } from "./source/items.js";
 import {
     AmbientInput,
+    TargetInput,
     DescribedInput,
     ItemInput,
     OmissionInput,
@@ -174,12 +175,30 @@ export function useAmbient(
     project.input.ambient(new AmbientInput(new ModuleKey(instance, path, 0), specifier, start, end));
 }
 
-// The module exists for this target only.
-export function restrictModule(project: mut<SourceProject>, instance: string, module: string): void {
-    project.input.restrict(new ModuleKey(instance, module, 0));
+export function useTarget(project: mut<SourceProject>, instance: string, module: string, target: string): void {
+    project.input.target(new TargetInput(new ModuleKey(instance, module, 0), null, target));
 }
 
-// The modules that are missing. The caller adds or refuses each of them and asks again.
+export function offerTarget(
+    project: mut<SourceProject>,
+    instance: string,
+    text: string,
+    library: boolean,
+    target: string,
+): void {
+    project.input.target(new TargetInput(new ModuleKey(instance, text, 0), library, target));
+}
+
+export function answerUnavailable(
+    project: mut<SourceProject>,
+    instance: string,
+    text: string,
+    library: boolean,
+    reason: string,
+): void {
+    project.input.refuse(new Refusal(instance, text, library, reason, false));
+}
+
 export function wantedModules(project: mut<SourceProject>): Wanted {
     return new Wanted(project.wanted());
 }
