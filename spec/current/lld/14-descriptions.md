@@ -862,11 +862,11 @@ The program gives `next` to the library when it calls the result, and at that ca
 
 | Form | |
 | --- | --- |
-| `native` | `result` is an ordered list with one object for each place. Each has `calls` and `accepts` or is empty. The entries at the end can be left out if they are empty. |
+| `native` | `result` is an ordered list with one entry for each place: an object with `calls` and `accepts`, or `null` for a place without a statement. An empty object is refused, as everywhere in the language. `null` entries at the end can be left out. |
 | interface ([part 11](11-interface.md)) | `stateFact(project, id, "result", 2, "accepts", "native")`, and `stateCalls(project, id, "result", 2, "during")`, once for each word |
 
     "cors": { "fails": true, "thread": "program", "requires": "nothing", "inputs": [],
-              "result": [{}, {}, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }] }
+              "result": [null, null, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }] }
 
 *What the reader of TypeScript declarations states by itself.* Nothing in a `.d.ts` file says how a function is called. But two things are true for every function on JavaScript: it is called on the thread of the program, and an error that it throws can be handled there. The rest gets the widest value: during the call, later, often and overlapping. So the reader writes `owned` and states both facts at every place that can hold a function, as it does for the inputs of the operation, and `cors()`, `express.json()` and `Router()` need no file with rules. The numbers are those of the declaration that it writes, not of the `.d.ts` file. A reader for .NET cannot do this: a delegate can be called on any thread, so it is LINK10 unless the evidence of section 6 says more.
 
