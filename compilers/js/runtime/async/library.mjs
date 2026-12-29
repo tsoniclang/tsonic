@@ -44,9 +44,78 @@ export function keepRelease(made, value) {
 // Only an installed subscription has an owning close action.
 export const closeWait = Symbol("closeWait");
 
+// Only retained calls get a holder. Its frame observes readiness, never the
+// value. The same owner travels through moves, including moves of records.
+class RetainedTask {
+    constructor(promise, owner) {
+        this.promise = promise;
+        this.owner = owner;
+    }
+}
+
+export function retainTask(task, release, admit, owner) {
+    if (task instanceof RetainedTask) {
+        return task;
+    }
+    const held = new RetainedTask(task, owner);
+    let ready = false;
+    let wake;
+    function settled() {
+        ready = true;
+        if (held.stop !== undefined) {
+            wake();
+        }
+    }
+    function end() {
+        const action = held.stop;
+        const signal = wake;
+        held.stop = undefined;
+        wake = undefined;
+        try {
+            signal?.release?.(owner);
+        } finally {
+            action?.release?.(owner);
+        }
+    }
+    try {
+        const rights = admit(() => ready, end, false, owner);
+        held.stop = rights.stop;
+        wake = rights.wake;
+    } catch (failure) {
+        try {
+            abandon(task, release, owner);
+        } catch (cleanup) {
+            failure = cleanup;
+        }
+        held.promise = observed(Promise.reject(failure));
+        return held;
+    }
+    task.then(settled, settled);
+    return held;
+}
+
+// Disarm before stop, as stop can synchronously retire the observer.
+// A native await must see the original promise, without another turn.
+export function takeTask(task) {
+    if (!(task instanceof RetainedTask)) {
+        return task;
+    }
+    const action = task.stop;
+    if (action !== undefined) {
+        task.stop = undefined;
+        try {
+            action(task.owner);
+        } finally {
+            action.release?.(task.owner);
+        }
+    }
+    return task.promise;
+}
+
 // One observer transfers the result to the next poll. The package owns
 // admission and retirement. It never runs poll or end inside admit.
-export function background(task, release, admit, owner) {
+export function background(input, release, admit, owner, transferStop = false) {
+    const task = takeTask(input);
     let rights;
     let retired = false;
     let ready = false;
@@ -116,7 +185,9 @@ export function background(task, release, admit, owner) {
             try {
                 held?.wake.release?.(owner);
             } finally {
-                held?.stop.release?.(owner);
+                if (!transferStop) {
+                    held?.stop.release?.(owner);
+                }
             }
         }
     }
@@ -131,23 +202,32 @@ export function background(task, release, admit, owner) {
         end();
         throw error;
     }
+    if (transferStop) {
+        return rights.stop;
+    }
 }
 
 function ignore() {}
 
 // Observe an early rejection without changing what an eventual await receives.
 export function observed(task) {
-    task.catch(ignore);
+    if (!(task instanceof RetainedTask)) {
+        task.catch(ignore);
+    }
     return task;
 }
 
 // There is no receiver left for a late result or a failure of its cleanup.
-export function abandon(task, release) {
-    task[closeWait]?.();
-    if (release === null) {
-        task.catch(ignore);
-    } else {
-        task.then(release, ignore).catch(ignore);
+export function abandon(input, release, owner) {
+    const task = takeTask(input);
+    try {
+        task[closeWait]?.();
+    } finally {
+        if (release === null) {
+            task.catch(ignore);
+        } else {
+            task.then(value => release(value, owner), ignore).catch(ignore);
+        }
     }
 }
 

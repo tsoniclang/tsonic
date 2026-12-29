@@ -1,3 +1,5 @@
+import { Map } from "common:collections";
+
 // Lists and maps.
 export function sieve(limit: uint32): uint32 {
     let marked: boolean[] = [];

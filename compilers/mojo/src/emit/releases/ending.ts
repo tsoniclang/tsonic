@@ -4,7 +4,7 @@ import { Uint32Vector } from "@base/identity/uint32-vector";
 import type { InstanceId } from "@core/storage/key";
 import { carrierUnsafeCell } from "@types/rows/carrier";
 import { Error, move, type mut, type uint32 } from "@platform/core";
-import { closeFrames } from "../types/frames.js";
+import { closeFrames, closeInline } from "../types/frames.js";
 import { kindArray, kindList, kindSequence, produces } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { ownStruct } from "../../layout/class.js";
@@ -44,7 +44,7 @@ import {
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { movedOut } from "../slots/moved.js";
-import { changesLoans, readsLoans, valueType } from "../types/typing.js";
+import { changesLoans, frameArgument, readsLoans, valueType } from "../types/typing.js";
 
 // The name of the function that releases a value by steps.
 export function stepRelease(number: uint32): string {
@@ -130,15 +130,17 @@ export function releaseProducer(
     value: ExpressionId,
     loop: ExpressionId | null,
 ): ExpressionId {
-    if (loop === null) {
-        throw new Error("Expected a body that has the loop");
-    }
+    const loan = link.layout.releaseLooped(type);
     if (link.program.types.kind(type).same(kindSequence)) {
-        return method1(link.tree, value, "release", loop);
+        const input = frameArgument(link, loop, loan);
+        return method1(link.tree, value, "release", input);
     }
-    const close = link.common(closeFrames);
+    const demanding = loan || loop !== null;
+    const input = frameArgument(link, loop, demanding);
+    const inline = !demanding && link.layout.selected.driver.executor !== null;
+    const close = link.common(inline ? closeInline : closeFrames);
     const dispatch = reference(link.tree, close);
-    return method2(link.tree, value, "release", loop, dispatch);
+    return method2(link.tree, value, "release", input, dispatch);
 }
 
 // The call of the runtime that releases the values in a container, for values with a function `release`.

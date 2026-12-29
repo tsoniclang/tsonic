@@ -319,6 +319,7 @@ const fieldTypes = new Map([
     ["program/targets/selection/suppliers.Suppliers", words("carriesJob resolve input")],
     ["program/targets/selection/suppliers.InputSupplier", words("supplier invocation callExecutor endExecutor")],
     ["program/targets/selection/jobs.Supplier", words("source value operation body position")],
+    ["program/rows/program.SourceSite", words("source instance start")],
     ["program/rows/demand.UseSite", words("origin home source body operation")],
     ["program/targets/selection/demand.SelectedKernels", words("hosts launches devices")],
     [
@@ -328,6 +329,7 @@ const fieldTypes = new Map([
 ]);
 
 const fields = new Map([
+    ["Driver", words("start install frame report executor host claim")],
     ["Failures", words("body value requirement operation")],
     ["Chain", words("count at otherwise")],
     ["Nesting", words("at via spares")],

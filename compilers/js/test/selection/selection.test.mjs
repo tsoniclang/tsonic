@@ -3,6 +3,8 @@ import { compile, exercise, inert } from "../support/project.mjs";
 
 test("copyable fields are independent while transfer preserves a reference object's identity", () => {
     const source = `
+        import { Copy } from "lang:capabilities";
+        import { reference } from "lang:classes";
         class Point implements Copy {
             x: int32;
             constructor(x: int32) { this.x = x; }

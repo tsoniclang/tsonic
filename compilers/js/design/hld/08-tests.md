@@ -14,6 +14,11 @@ Use the shared executor and frame fixtures for emitted library roots. Exercise
 reference counts, mutex guards and atomics with the installed common library.
 Check observable cleanup order, including the last failure on each path.
 Use a failing division when a path must fail at a machine operation.
+For each integer width check the selected arithmetic policy against exact integer
+results reduced to that width. Exercise division by zero and invalid shift counts
+at the operation. A proof that the operation cannot fail removes only its failure
+check. Conversion from a float truncates before the destination range check.
+
 For generated integer expressions compare with an independent interpreter
 that wraps each arithmetic result to its width and stops at a zero divisor.
 Checked arithmetic, reference counts and map storage belong to common.
@@ -61,7 +66,7 @@ Use an opaque handle for direct link tests and
 | test/runtime/collections/elements.test.mjs, test/runtime/text/values.test.mjs, test/runtime/collections/slices.test.mjs | arrays, lists, text and slices | |
 | test/output/emit/adapters/dispatch.test.mjs, test/output/emit/operations/specialization.test.mjs | interface values, one body for each closed type | |
 | test/output/emit/control/suspension.test.mjs, test/runtime/async/waiting.test.mjs, test/runtime/async/async.test.mjs, test/programs/start.test.mjs | tasks and sequences, and the start of a program | |
-| test/runtime/async/executor.test.mjs, test/runtime/async/frame.test.mjs, test/runtime/async/subscription.test.mjs | selected caller in calls, converted callbacks and cleanup, registration, completion and retirement | |
+| test/runtime/async/executor.test.mjs, test/runtime/async/frame.test.mjs, test/runtime/async/retained.test.mjs, test/runtime/async/subscription.test.mjs | selected caller in calls, converted callbacks and cleanup, registration, completion and retirement, retained promise identity and stop ownership | |
 | test/runtime/machine.test.mjs, test/runtime/sharing/sharing.test.mjs | block ownership, order arguments, both signs at all word widths, boolean representation, alignment and shared identity | |
 | test/output/emit/module.test.mjs, test/selection/exports.test.mjs, test/selection/loading.test.mjs | the modules of the output, what they export, loading them | |
 | test/programs/cases/async.test.mjs | tasks and async sequences as native promises and generators: what is refused, what is observed, and the order of releases | |
@@ -171,7 +176,7 @@ Use an opaque handle for direct link tests and
 | `test/programs/examples` | `test/programs/examples/examples.test.mjs`, `test/programs/examples/recorder.test.mjs` |
 | `test/programs/examples/recorder` | `test/programs/examples/recorder/events.mjs`, `test/programs/examples/recorder/events.ts`, `test/programs/examples/recorder/fixtures.ts`, `test/programs/examples/recorder/main.ts`, `test/programs/examples/recorder/matrix.ts`, `test/programs/examples/recorder/product.ts`, `test/programs/examples/recorder/samples.ts` |
 | `test/runtime` | `test/runtime/faults.test.mjs`, `test/runtime/machine.test.mjs`, `test/runtime/runtime.test.mjs`, `test/runtime/wide.test.mjs` |
-| `test/runtime/async` | `test/runtime/async/async.test.mjs`, `test/runtime/async/executor.test.mjs`, `test/runtime/async/frame.test.mjs`, `test/runtime/async/subscription.test.mjs`, `test/runtime/async/waiting.test.mjs` |
+| `test/runtime/async` | `test/runtime/async/async.test.mjs`, `test/runtime/async/executor.test.mjs`, `test/runtime/async/frame.test.mjs`, `test/runtime/async/retained.test.mjs`, `test/runtime/async/subscription.test.mjs`, `test/runtime/async/waiting.test.mjs` |
 | `test/runtime/collections` | `test/runtime/collections/elements.test.mjs`, `test/runtime/collections/slices.test.mjs` |
 | `test/runtime/numbers` | `test/runtime/numbers/number.test.mjs`, `test/runtime/numbers/numeric.test.mjs` |
 | `test/runtime/sharing` | `test/runtime/sharing/sharing.test.mjs` |

@@ -24,6 +24,7 @@ import {
     runtimeItemsOf,
     runtimeKeepRelease,
     runtimeObserved,
+    runtimeTakeTask,
     runtimePartOf,
     runtimePlainBytes,
     runtimeAsyncItems,
@@ -327,7 +328,12 @@ function typedList(link: mut<Link>, types: Closed, way: Passage, value: Expressi
 // Keep the native promise when the representation of its result is unchanged.
 function later(link: mut<Link>, types: Closed, way: Passage, value: ExpressionId): ExpressionId {
     const item = inner(link, types, way);
-    const promise = way.taking ? intrinsic1(link.tree, intrinsicResolve, value) : value;
+    let promise = value;
+    if (way.taking) {
+        promise = intrinsic1(link.tree, intrinsicResolve, value);
+    } else if (types.layout.selection.driver.frame !== null && types.program.types.kind(way.type).same(kindTask)) {
+        promise = link.invoke1(runtimeTakeTask, value);
+    }
     if (!changes(link, types, item)) {
         return promise;
     }

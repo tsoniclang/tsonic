@@ -192,10 +192,15 @@ function installedLibraries(command, folder) {
         await check({ "src/main.ts": main("../beyond.native"), "beyond.native": "first" }, /LINK01/);
         await symlink(join(at, "beyond.native"), join(at, "src/outside.native"));
         await check({ "src/main.ts": main("./outside.native") }, /leaves the source folder/);
-        await check({
-            "tsonic.json": config({ system: "linux" }),
-            "src/main.ts": 'import { first } from "./unneeded.native"; export function main(): void {}',
-        });
+        // Name resolution precedes reachability, including for an unused import.
+        await check(
+            {
+                "tsonic.json": config({ system: "linux" }),
+                "src/main.ts": 'import { first } from "./unneeded.native"; export function main(): void {}',
+            },
+            /LINK07.*unneeded\.native/,
+        );
+        await check({ "src/unneeded.native": "first" });
         await check({
             "tsonic.json": config({ suffix: ".js" }),
             "src/main.ts": main("./a.js"),
