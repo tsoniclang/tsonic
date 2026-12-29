@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
     copyFileSync,
+    cpSync,
     existsSync,
     mkdirSync,
     mkdtempSync,
@@ -37,10 +38,13 @@ export function installCommand(folder, replace) {
         for (const file of ["package.json", "tsonic.json"]) {
             copyFileSync(join(from, file), join(to, file));
         }
-        for (const path of ["src", "node-types"]) {
-            if (existsSync(join(from, path))) {
-                symlinkSync(join(from, path), join(to, path), "dir");
-            }
+        if (existsSync(join(from, "node-types"))) {
+            // A symlink to the source package would resolve its imports against
+            // a second copy of these declarations, changing nominal identity.
+            cpSync(join(from, "src"), join(to, "src"), { recursive: true });
+            cpSync(join(from, "node-types"), join(to, "node-types"), { recursive: true });
+        } else {
+            symlinkSync(join(from, "src"), join(to, "src"), "dir");
         }
     }
 }
@@ -128,8 +132,13 @@ export function build(cwd, options = {}, status = 0) {
     return run(cwd, [command, "build"], { status });
 }
 
+export function installed(source, names, settings = {}) {
+    const cwd = sandbox({ "main.ts": source }, { "@tsonic/common": "*" });
+    return compile({}, { cwd, names, settings: { autoImport: ["lang:all"], ...settings } });
+}
+
 export function compile(files, options = {}) {
-    const { cwd = sandbox(files), root, names, worker, settings, reject } = options;
+    const { cwd = sandbox(files, options.dependencies), root, names, worker, settings, reject } = options;
     const { stdout, stderr } = build(cwd, { root, names, worker, settings }, reject ? 1 : 0),
         out = join(cwd, "out");
     if (reject) {

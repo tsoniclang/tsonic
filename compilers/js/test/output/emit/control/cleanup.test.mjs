@@ -10,10 +10,7 @@ for (const [name, sample] of Object.entries(await examples("ownership/finish/whe
     test("the native error retains its category and operation in " + name, async () => {
         const api = await native(sample, [...new Set(failures.map(row => row.call))]);
         for (const row of failures) {
-            const fault =
-                row.call === "unwind"
-                    ? { category: "Overflow", operation: "Add" }
-                    : { category: "ZeroDivisor", operation: "Divide" };
+            const fault = { category: "ZeroDivisor", operation: "Divide", message: row.throws };
             assert.throws(() => api[row.call](...row.with), fault);
         }
     });

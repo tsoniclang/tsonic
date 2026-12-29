@@ -7,7 +7,7 @@ const point = readonly => `
     export class Point implements Copy { readonly x: int32; ${readonly ? "readonly " : ""}y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }
 `;
 const all = output => output.modules.map(file => text(output, file)).join("\n");
-const program = (source, names) => compile({ "main.ts": source }, { names });
+const program = (source, names) => compile({ "main.ts": source }, { names, settings: { autoImport: ["lang:all"] } });
 const twice = `
     export class Two { readonly first: Point; readonly second: Point; constructor(first: Point, second: Point) { this.first = first; this.second = second; } }
     export function twice(p: Point): Two { return new Two(p, p); }
@@ -191,7 +191,7 @@ test("an object that an external function returns is shared if nobody may change
     exercise(
         returned(true),
         `
-        import { kept } from "./foreign.mjs";
+        import { kept } from "./provided.js";
         const both = api.both(3);
         assert.equal(both[0], kept[0]); assert.equal(both[1], kept[0]);
         assert.equal(api.next(4), 45);
@@ -203,7 +203,7 @@ test("an object that an external function returns is copied for each owner if it
     exercise(
         returned(false),
         `
-        import { kept } from "./foreign.mjs";
+        import { kept } from "./provided.js";
         const both = api.both(3);
         both[0].y = 5; kept[0].y = 7;
         assert.deepEqual([both[0].y, both[1].y], [5, 3]);
