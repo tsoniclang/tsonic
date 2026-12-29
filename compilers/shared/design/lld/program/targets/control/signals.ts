@@ -119,8 +119,32 @@ export class Landings {
     }
 }
 
-/** [lld] One ordinary completion across alternative waiting contexts may leave their pending work untouched. */
-export function commonCompletion(code: Verified, landings: Landings, rows: List<AlternativesAt>): boolean {
+/** [lld]
+ * Share a local sequence completion or traversal exhaustion across waits
+ * only with equal effects and the same destination. A traversal exhausts
+ * by leaving its loop. Neither transfer may change a pending context.
+ */
+export function commonLocal(
+    code: Verified,
+    landings: Landings,
+    rows: List<AlternativesAt>,
+    exhaustion: boolean,
+): boolean {
+    design();
+}
+
+/** [lld]
+ * At the fallthrough of the finalizer itself, follow each possible normal
+ * completion to the matching ResumeWaiting. Require at least one and no
+ * retained work or changes before resumption. Keep the contextual paths.
+ */
+export function resumesWaiting(
+    code: Verified,
+    landings: Landings,
+    actions: Actions,
+    point: Point,
+    rows: List<AlternativesAt>,
+): boolean {
     design();
 }
 
