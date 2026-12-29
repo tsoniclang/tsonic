@@ -89,7 +89,7 @@ function terminalMiss(node: Choose<Use>, position: uint32): boolean {
     design();
 }
 
-/** [lld] Observe one subject. Write switch only for unguarded Arm.constants using native strict equality. For each arm whose keys become native labels, call emission.labels(body, cleanup, id, index) once with its zero-based position in all arms. A default shares the miss child and has no label call. Emit a common last body only at miss. Preserve all tested prefixes and guards, skipping only certified plain equalities for that fallthrough. Otherwise use keys as ordered boolean tests against the saved subject. Check keys until a match, guard only on a match, and miss only when needed. */
+/** [lld] Observe one subject. Write switch only for unguarded Arm.constants using native strict equality. For each arm whose keys become native labels, call emission.labels(body, cleanup, id, index) once with its zero-based position in all arms. A default shares the miss child and has no label call. Emit a common last body only at miss. Preserve all tested prefixes and guards, skipping only certified plain equalities for that fallthrough. Otherwise use keys as ordered boolean tests against the saved subject. Check keys until a match, consume a separately supplied decision for the group on that match flag, guard only on a match, and use miss only when needed. */
 export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef, node: Choose<Use>): void {
     design();
 }
@@ -196,7 +196,7 @@ export function loopBody(frame: mut<Frame>, source: Source, id: StatementRef, bo
 }
 
 /** [lld] For Cursor the source’s Use.save has initialized the cursor home. The selected advance reads it directly, with no extra source read. Use native iteration for compatible stable elements, scalars or producers. Otherwise emit the selected request and caller-supplied advance child at its loop position. */
-/** [lld] Use an explicit producer advance for a producer with request work or a selected close duty. This keeps next failure, exhaustion and early close distinct. A cursor ends only on null. Exhaustion and abrupt close stay separate. */
+/** [lld] Use an explicit producer advance for a producer with request work or a selected close duty. This keeps next failure, exhaustion and early close distinct. Complete the cursor request after saving the whole returned value. At its supplied null test take exhaustion on null, otherwise deliver the selected item once. Exhaustion and abrupt close stay separate. */
 export function request(frame: mut<Frame>, source: Source, loop: Walk, collection: Stored): void {
     design();
 }

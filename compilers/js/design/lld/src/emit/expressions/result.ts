@@ -36,6 +36,11 @@ export function load(frame: mut<Frame>, value: Stored): ExpressionId {
     design();
 }
 
+/** [lld] Deliver an evaluated value at the supplied completion. Keep it and any key before explicit work. With an absent or silent point the native expression already suffices. */
+export function completedValue(frame: mut<Frame>, source: Source, point: Point | null, value: Stored): Stored {
+    design();
+}
+
 /** [lld] Materialize a tested operand before its distinct handoff. The observation and the decision already own coincident points. A type test can have an acquisition even when its input has no decision. */
 export function testInput(frame: mut<Frame>, source: Source, use: Use, value: Stored): Stored {
     design();

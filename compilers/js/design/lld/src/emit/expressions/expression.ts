@@ -104,7 +104,7 @@ export function writePrefix(
     design();
 }
 
-/** [lld] Write the test once. Each arm already contains its conversion. Emit it directly, keeping any statements inside that arm. Use the conditional operator where both arms fit. Reserve a companion if either evaluated arm can deliver a key. A never arm throws before any assignment. */
+/** [lld] Write the test once. Deliver each result at its own ArmInstalls point, after evaluation and before the join. Each arm already contains its conversion. Emit it directly, keeping any statements inside that arm. Use the conditional operator where both arms fit. Reserve a companion if either evaluated arm can deliver a key. A never arm throws before any assignment. */
 export function writeConditional(
     frame: mut<Frame>,
     source: Source,
@@ -203,7 +203,7 @@ export function transferUse(frame: mut<Frame>, source: Source, use: Use): Stored
     design();
 }
 
-/** [lld] Evaluate the left operand once, preserving its value for the selected path. For a coalescing operation with explicit acquisition work place that work on the present branch. On the other branch run the fallback and assign the result. */
+/** [lld] Evaluate the left operand once, preserving its value for the selected path. For a coalescing operation with explicit acquisition work place that work on the present branch. Complete only that branch’s named result installation. On the other branch evaluate the fallback and complete its own result installation. Keep these points local to this operation even inside another shortcut. */
 function shortcut(
     frame: mut<Frame>,
     source: Source,
