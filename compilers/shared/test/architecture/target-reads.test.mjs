@@ -538,16 +538,16 @@ test("narrowing one kind of Id keeps other kinds distinct from the machine targe
 
 test("writers compare selected points and locate a provider issue through the existing demand", () => {
     const read = `
-        import {samePoint, type Point} from "@core/bodies/structure";
+        import {sameNode, samePoint, type Point} from "@core/bodies/structure";
         import type {Program} from "@program/rows/program";
         import type {Demand, Selection} from "@program/targets/control/select";
         function issue(s:Selection, program:Program, demand:Demand, a:Point, b:Point) {
-            if (samePoint(a,b)) return s.facts.providerIssue(program,demand,"unavailable");
+            if (samePoint(a,b) || sameNode(a.node,b.node)) return s.facts.providerIssue(program,demand,"unavailable");
             return null;
         }
     `;
     check(read);
-    assert.throws(() => check(read.replaceAll("samePoint", "sameNode")), /unlisted .*sameNode/);
+    assert.throws(() => check(read.replace("type Point}", "type BodyStamps, type Point}")), /unlisted .*BodyStamps/);
     assert.throws(() => check(read.replace("s.facts.providerIssue", "s.facts.issue")), /Facts.issue/);
 });
 

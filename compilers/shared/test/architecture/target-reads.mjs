@@ -108,7 +108,7 @@ allow("core/storage/run", "Run ProgramPool");
 allow("core/storage/signature", `Definition Input CallSignature`);
 allow(
     "core/operations/machine",
-    `MachineTarget MachineOp ReplaceValue cloneOf validMachineShape validWord
+    `MachineTarget MachineOp ReplaceValue cloneOf projection validMachineShape validWord
     Storage StorageMethod storageAllocate storageCapacity storagePut storageRead storageEdit storageTake storageEnd storageTransfer storageSlide storageFree
     Interior InteriorMethod interiorEnclose interiorOpen interiorExclusive interiorAccess interiorInspect
     Atomic AtomicKind successOrder Init Load Store Exchange CompareExchange FetchAdd
@@ -205,7 +205,7 @@ allow(
     "core/bodies/structure",
     `BodyStamp StatementRef ExpressionRef BindingRef ScopeRef Occurrence Point Enter SelectPlace Observe
     Check Convert Acquire Activate Handoff Invoke Install Test Request Deliver Suspend Resume Close
-    Leave Complete Phase samePoint`,
+    Leave Complete Phase samePoint sameNode`,
 );
 allow(
     "core/bodies/expressions",
