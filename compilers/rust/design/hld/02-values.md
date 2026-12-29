@@ -9,7 +9,7 @@ How each closed type is represented in Rust. `layout` decides it once for the wh
 | File | Owns | Excludes |
 | --- | --- | --- |
 | `layout/shape`, `emit/types/typing` | scalar types and their composition into the Rust type of a closed value | |
-| `emit/slots/space`, `emit/body`, `emit/values/build` | use the shared construction run to assign the complete value | deriving first stores |
+| `emit/expressions/construction`, `emit/frame/bindings` | place each acquired part and retain only initialized duties |
 | `layout/class` | class identity, native owners and field names | functions of the struct |
 | `layout/union` | native spelling of each part for the manifest, value and loan | deriving the optional payload |
 | `layout/box` | physical indirection on selected inline edges | ownership groups |
@@ -112,7 +112,7 @@ The public alias is `types::Point`. A Rust caller gets it from an exported funct
 - **Several constructors** have separate private instance names, such as `m0::f1` and `m0::f2`. Their callers supply the checked arguments in order.
 - **A struct has no `Drop`**, so a field can be moved out of a variable, as the language allows. What it releases is in [part 3](03-loans-and-releases.md#7-releases).
 
-Use selection.contents inline candidates. Cut Rust size cycles deterministically with a private block, excluding pointers and empty arrays. Take recursive release groups directly from the control structure.
+Use facts.contents inline candidates. Cut Rust size cycles deterministically with a private block, excluding pointers and empty arrays. Take recursive release groups directly from the control structure.
 
 Keep a live loan tied to its owner. For a transferable selection retain its indices with the backing and reborrow only under the original rights. Never recreate a reference after its owner was consumed.
 
@@ -196,7 +196,7 @@ A slice uses the loan forms of part 3. No element borrow grants ownership of a V
 | `at[i]` | evaluate once, honor Bound and its error route, then use the checked element |
 
 - Use safe indexing after the required Bound or on a proven position. A missing proof gives no unchecked native right. Use `swap` for exchange. Use `get_disjoint_mut` only for simultaneously live elements with established disjoint rights.
-- **Subscripts.** `emit/operations/list` writes the checked failure at Bound, before any later work. `emit/values/place` follows only the exact `ElementStep.bound` of a selection. Keep the iterator reference for a traversal. Otherwise `tree/expression.Element` records the owner, saved index, access mode and any row 25 premise. A missing bound denotes a statically valid selection. `printer/code` writes `xs[i as usize]` for lists, arrays and slices after the required check or static proof. Let the selected place inherit only its owner's access requirements in `printer/access`. Never derive an address from a cast or element stride. The element is a place through its last field, store or reborrow. There is no second failure or selection statement.
+- **Subscripts.** `emit/operations/list` writes the checked failure at Bound, before any later work. `emit/expressions/places` follows only the exact `ElementStep.bound` of a selection. Keep the iterator reference for a traversal. Otherwise `tree/expression.Element` records the owner, saved index, access mode and any row 25 premise. A missing bound denotes a statically valid selection. `printer/code` writes `xs[i as usize]` for lists, arrays and slices after the required check or static proof. Let the selected place inherit only its owner's access requirements in `printer/access`. Never derive an address from a cast or element stride. The element is a place through its last field, store or reborrow. There is no second failure or selection statement.
 - **Row 25.** Only a linked Below Bound that can fail, explicitly acknowledged in an ordinary build, permits this single subscript to use `get_unchecked` or `get_unchecked_mut`. Keep the site on the element. In a test build keep the Bound and ordinary indexing. Never infer a premise from a matching index, adjacent instruction, enclosing expression or routine. `emit/routine` records the presence of a selected exception in its own expression range on its calling convention. `printer/module` places just that routine and its generated entries in a private sibling module, reachable by its original internal path. There is no callable unchecked indexing helper. Evaluate the selected owner and saved index outside the exceptional operation. The source author guarantees this index is below this length, and checked loan rights still govern mutability. Write this premise and site at the access. A false premise can cause undefined behavior. Keep every other access subject to its own proof.
 
 - For list replacement use section 7.
@@ -222,17 +222,9 @@ For `text.slice(a, b).byteCount` or `text.slice(a, b).isEmpty`, require both sol
 
 ### Replacement of a prefix
 
-Read `prefix(write)` from the prefix links. Follow Direct or the executed Arm store through transfers and Widen. Keep the saved place, indices, active tag and all operand checks. Never repeat a condition. With no grant, emit ordinary Copy and Join or the ordinary list build at their stated steps.
+Use Event.giveTo on the install event of the selected AppendRange. It authorizes only the matching store in its branch. Keep the destination intact through evaluation of the suffix and all failing preparations. For an authorized update use the saved source and append the observed suffix in order. Without that permission build a fresh result and perform the supplied replacement. A similar spelling, a single apparent consumer or spare Rust capacity confers no permission.
 
-With `canGive`, keep the destination intact through suffix evaluation. At Replace substitute the old contents for the named prefix copy and matching disposal only. Check actual uniqueness there, including any copy saved by a callback. Grow unique Text geometrically via `Text::extend`. For a literal or shared buffer copy the prefix once into private storage. Install once.
-
-For a granted read leave the prefix in its original place. Accumulate only the suffix in the incoming text or list. A single text already owns the entire suffix. Move that claim into the incoming value without formatting it or allocating another buffer. An empty suffix uses the empty text. Keep the end of the incoming claim on failure. When a choice supplies the prefix, record which source ran in this visit. At Replace extend the destination and swap the buffers so the ordinary install receives the full value. The old end then disposes of the spent suffix storage. Match the checked union arm on both sides if the payload widened.
-
-In `s=s+(p?part():".")` failure or close before Replace leaves s intact. End the prepared operands. Later cleanup sees the installed result. Keep these facts across a wait. For `s=s+indentOf(s)` finish the read first and obey the same grant. `s=s+s` keeps both inputs.
-
-For the granted initial list append, keep suffix elements with their actual duties until Replace. Extend the destination Vec with `push` or `append`, preserving capacity and growing geometrically. Handle a failure before transfer with its supplied cleanup. For both types require linear total work only for the granted chain under the capacity and cost requirements.
-
-For a fixed suffix of individual scalar additions in the same block, each addition can keep its value in a Rust local. Follow the granted Direct links. Evaluate each operand at its own step. At Replace push the saved values in that order and transfer the buffer. This avoids allocating a second Vec per iteration of `xs = [...xs, n]`. Keep the Vec for a dynamic suffix, an arm, or elements with release duties. Check both the allocation count over repeated growth and the old contents when a later operand fails.
+Keep checked length arithmetic, observation time, active variant, ownership of each acquired item and the failure site. On a failed preparation end the acquired prefix as specified. On a failed old end install at the projected action. Check conditional arms independently, including one failing scalar after a spread, an alias of the destination and an empty suffix.
 
 ### Scalar text
 
@@ -335,7 +327,7 @@ under the same checks and platform features, with 1.1 times as the goal.
 
 ### Shared inputs and current limits
 
-Resolve `selection.attributes` in order. Read their arguments and sites from `Program.attributes`. Reject class alignment above 536870912 bytes
+Resolve `facts.attributes` in order. Read their arguments and sites from `Program.attributes`. Reject class alignment above 536870912 bytes
 and unsupported record alignment. Reserve C names across closed instances
 and native inputs. Require a non-generic synchronous infallible function
 with C-compatible arguments and result. The reader collects no_mangle and export_name from the inspected
@@ -404,11 +396,7 @@ their existing fault sites in numbers/number.rs. Extend decimal parsing
 in numbers/number_text.rs and preserve the full magnitude for the one
 ties-to-even rounding in numbers/small.rs.
 
-In selection/once use one shared Suppliers table. carriesJob selects the carrier at each slot,
-including a forwarded argument or a capture. Resolve every supplier of a receiving call. For a
-closure, mark the body from its own supplier row. For a named function, use the exact operation
-and input position where it enters that flow. A different use of the same function keeps its
-ordinary convention. A missing proof prevents emission at the call.
+In selection/once use the selected Invocation.suppliers at each ordinary argument position. Keep each supplied invocation, callExecutor and endExecutor distinct. A capture takes its Binding.supplier. Empty means no supplier and null means unresolved. Preserve the public callback ABI when there is no closed specialization. Never scan assignments or producers.
 
 Construct the typed capture record once at its supplier. Store real Rust references for loans
 that cross the worker boundary. The job erases the record type behind a Send interface with
@@ -444,9 +432,7 @@ reach the original aligned storage. Keep ordinary evaluation order and evaluate 
 once. Cover nested values, an outer alignment above the cap and an array stride, as well as the
 shared refusal on a record.
 
-In layout/whole ask Selection.indirectCaller before choosing a whole union parameter.
-Keep public entries and outside calls on their published representation. In selection/arguments
-ask Selection.endWork for retained source duties before Rust adds physical destruction.
+For input loans use the ordinary published representation. Use.wholeBacking supports only its own activation. In selection/arguments use facts.endWork for retained source duties before adding native physical destruction. Use Binding.storage.requiresBacking and its optional list needs as described in [writer storage](writer.md#2-body-and-binding-access).
 
 ### Constant and layout rows
 

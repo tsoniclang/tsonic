@@ -1,0 +1,15 @@
+/** [lld]
+ * Owns: The enum of a union, its loan, and the ways between two unions.
+ * Excludes: Reading verification instructions or deciding program behavior.
+ */
+
+import { design } from "../../../design.js";
+import type { mut } from "@platform/core";
+import type { Program } from "@program/rows/program";
+import type { TypeId } from "@types/rows/type-rows";
+import type { Layout } from "../../layout/layout.js";
+import type { Tree } from "../../tree/tree.js";
+
+export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout: Layout): boolean {
+    design();
+}

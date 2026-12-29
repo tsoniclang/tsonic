@@ -1,0 +1,31 @@
+/** [lld]
+ * Owns: Closed runtime operation selection.
+ * Excludes: Reading verification instructions or deciding program behavior.
+ */
+
+import { design } from "../../../design.js";
+import { type RuntimeRole } from "@source/facts";
+
+import type { ExternalId } from "@core/storage/key";
+import type { mut } from "@platform/core";
+import { Refusal } from "@program/targets/refusal";
+import { type Effects } from "../../tree/routine.js";
+import { Run } from "../../tree/run.js";
+import type { Tree } from "../../tree/tree.js";
+import type { Parameter } from "../../tree/type.js";
+
+import { type Forms } from "../types/typing.js";
+
+export function addresses(role: RuntimeRole | null): boolean {
+    design();
+}
+
+export function runtimeBody(
+    tree: mut<Tree>,
+    forms: Forms,
+    id: ExternalId,
+    inputs: Run<Parameter>,
+    effects: Effects,
+): Refusal | null {
+    design();
+}

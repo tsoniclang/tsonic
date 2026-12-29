@@ -8,144 +8,146 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
 `test/architecture/structure.test.mjs` compares it with the disk in both directions. The test requires every implemented file and rejects unlisted additions. Update this inventory together with each file change. The test folders follow part 8. Generated output and package contents have their own inventories below.
 
     src/
-      index.ts                what a caller of the backend can use
-      tree/                   Rust as data
-        attribute.ts          a Rust item or field attribute
-        binding.ts            bindings: a wanted name, or none
-        block.ts              the statements of a block
-        expression.ts         expressions
-        item.ts               items of a module: use, struct, enum, trait, impl, function, constant, static
-        literal.ts            numbers, texts, truth values
-        operator.ts           operators
-        routine.ts            inputs, result, error, body, whether it is async
-        rows.ts               rows of one type with lists of them
-        run.ts                a list in the pool of one row type
-        statement.ts          statements
-        tree.ts               one output module
-        type.ts               Rust value types, interned by closed type per tree
-        usage.ts              bindings read or changed in a Rust expression
-        driver.ts             closed calls and result duties of the selected executor
-        instruction.ts        checked element and growth rows of a machine instruction
-      printer/                the only place that produces text
-        attributes.ts         print validated Rust attributes and escaped text
-        access.ts             scope of a borrowed place
-        code.ts               expressions and functions
-        enum.ts               enums, their loans and the functions for their arms
-        foreign.ts            native calls, type arguments and native iterator steps
-        runtime.ts            closed runtime operation expression
-        frame.ts              caller storage and direct frame creation
-        module.ts             the use lines and the order of the items
-        names.ts              names of bindings, global values and variant patterns
-        loop.ts               loop opening, condition and jump spelling
-        numbers.ts            numeric literals
-        parts.ts              binding patterns for records and sequences
-        statement.ts          statements, with the labels of blocks and loops
-        struct.ts             structs, traits and their impl blocks
-        types.ts              types
-        words.ts              character and text literal escapes
-        walk.ts               direct synchronous producer and consumer blocks
-        writer.ts             the growing text with its indentation
-        machine.ts            print the closed operations of part 10 with the expression printer
-        driver.ts             entry and driver calls with explicit executor arguments
-        release/              explicit destruction
-          header.ts           shared release signatures, calls and executor arguments
-          step.ts             iterative release of structs and enums
-      layout/                 how values and loans are represented
-        attributes.ts         resolve requested markers by identity
-        box.ts                types that contain themselves, and which arm of a union is in a block
-        class.ts              the struct of a class or a record: fields, what is derived
-        deliveries.ts         result convention of each selected callable type and interface requirement
-        environment.ts        the environment of each closure: in the frame or in a block
-        layout.ts             the answers of all files
-        packed.ts             physical storage and access of packed fields
-        whole.ts              whole union inputs under selected call evidence
-        loan.ts               choose the form under the checked access and support
-        rounds.ts             native closure storage for a granted traversal
-        shape.ts              the type of Rust for a closed type
-        union.ts              Rust payload and arm forms for selected optionals
-        view.ts               Rust names for selected deliveries
-        driver.ts             selected hidden argument and its Rust type
-        origins.ts            input indices and result loan origins shared by layout and emit
-        carrier.ts            typed block, cell and atomic representations
-      selection/              what is emitted, into which file, under which name
-        arguments.ts          native class arguments, release plans and bounds at the use
-        once.ts               prove the native one-shot callback representation at each selected call
-        diagnostic.ts         failed compiler invariants with their original sites
-        constructors.ts       separate field locals or contiguous storage for a published receiver
-        exports.ts            the functions that a caller of the output can use
-        identifiers.ts        Unicode identifier and normalization tables
-        links.ts              external operations and what implements them
-        modules.ts            which module becomes which file, and its name in the crate
-        members.ts            selected class and routine names, constructor and method collisions
-        names.ts              private identity names and public identifier escaping
-        native.ts             Rust inputs, results and signatures for provider calls
-        options.ts            what the caller selects
-        structs.ts            which classes, records, unions and function types the output has, and in which file
-      emit/                   from operations to the tree
-        attributes.ts         attach attributes to closed items and check C signatures
-        body.ts               one body, operation by operation
-        module.ts             one output module
-        routine.ts            the function of a body
-        adapters/             calling the runtime and native code
-          callback.ts           ordinary native callback, with the selected Fn bound
-          conversion.ts         shared native element, tuple and range conversions
-          entry.ts              bind the lifetimes of public results
-          foreign.ts            native calls and callback selection
-          runtime.ts            closed runtime operation selection
-          plain.ts              a declared function or a native one as a function value
-          driver.ts           map selected driver operations to closed calls
-        control/              control flow and suspension
-          control.ts            map typed departures to native control blocks
-          finalizer.ts          save the selected waiting payload and render one finalizer
-          suspend.ts            waits, items, and requests of a sequence
-        frame/                the state of the writer for one body
-          frame.ts              the state of one body: names, open expressions, statements
-          link.ts               names from other modules, and the use lines they need
-          source.ts             typed body, uses, saved observations and native bindings
-        operations/           selected meanings on typed expressions
-          call.ts               calls: inputs, results, errors
-          argument.ts           constant input modes and stable loan storage
-          closure.ts            function values and calls of them
-          compute.ts            arithmetic, comparisons and tests as an operation
-          list.ts               operations of lists and slices
-          prefix.ts             the executed source of a granted prefix at Replace
-          parts.ts              taking a record, an array or a list apart
-          transfer.ts           moves, copies, loans, stores
-          machine.ts          select and validate machine instructions and their clone and end
-          machine-input.ts    addresses and native fields for machine arguments
-          job.ts              construction of a named worker from a checked constant
-        releases/             the release plan and its edges
-          ending.ts             one checked arrival and its Rust destination
-          flags.ts              storage for ordered changes, sampled before writes
-          release.ts            render action work, including failed ends
-          step.ts               iterative destruction of recursive ownership groups
-        slots/                storage and liveness
-          operand.ts            apply shared placement before inlining a Rust expression
-          space.ts              typed conditional bindings and component declarations
-        types/                native types, function values and interfaces
-          arrow.ts              the code of an arrow
-          environment.ts        the struct of what an arrow has captured, and its two ends
-          interface.ts          the trait of an interface and its impl for each class
-          struct.ts             the struct of a class or a record with its release
-          packing.ts            physical field declarations and packed alignment
-          typing.ts             the type of Rust for a value, a loan, an input and a function value
-          variant.ts            the enum of a union, its loan, and the ways between two unions
-        values/               operations on values and places
-          arm.ts                an owned value as an arm of a union
-          array.ts              arrays and lists from their elements
-          build.ts              struct literals from complete runs of checked stores
-          constant.ts           constants in place and of a module
-          number.ts             arithmetic, comparison, conversion and their checks
-          place.ts              a place as an expression of Rust
-          text.ts               text joins from checked parts
-          union.ts              tests of an arm, a value in a wider union
-          view.ts               interface values
-      project/                from modules to files
-        exposure.ts           public type aliases for selected entry signatures
-        emission.ts           the order of the steps, and the result
-        files.ts              a generated file
-        manifest.ts           the data of manifest.json
-        start.ts              startModule for main.rs or lib.rs
+      index.ts                Rust backend API and assembly entry.
+      emit/
+        attributes.ts           Attach attributes to closed items and check C signatures.
+        body.ts                 One visit to the closed body in its selected execution domain.
+        module.ts               One Rust module for the selected layout and body identities.
+        routine.ts              Rust signatures, execution form and completion of one native item.
+        adapters/
+          callback.ts             Ordinary native callback, with the selected Fn bound.
+          conversion.ts           Shared native element, tuple and range conversions.
+          driver.ts               Map selected driver operations to closed calls.
+          entry.ts                Bind the lifetimes of public results.
+          foreign.ts              Native calls and callback selection.
+          plain.ts                Native function values for the supplied invocation.
+          runtime.ts              Closed runtime operation selection.
+        cleanup/
+          ends.ts                 Native consumption at a selected end, and duty flag updates.
+          entries.ts              One projected cleanup per physical representation and its direct entry labels.
+          general.ts              Rust branches and joins for the supplied general plan.
+          ordered.ts              One native sequence of ends with entry points into its suffixes.
+        expressions/
+          calls.ts                The native call boundary after child evaluation.
+          construction.ts         Installation into one typed receiver in selected order.
+          expression.ts           Typed expression recursion and the consumption of each operand at its use.
+          places.ts               Prepared Rust lvalues and observations.
+        frame/
+          bindings.ts             Native homes for the selected declarations, implicit inputs and storage obligations.
+          events.ts               Direct phase and context reads in the current activation.
+          frame.ts                The native routine, current block and named joins under construction.
+          link.ts                 The Rust output under construction and its immutable module inputs.
+          source.ts               The body read for one admitted host body.
+        operations/
+          job.ts                  The selected native job adapter.
+          list.ts                 Safe slice, bounds and split operations.
+          machine-input.ts        Admitted native arguments for a selected machine operation.
+          machine.ts              Admitted Rust machine operations.
+        releases/
+          step.ts                 One native field or child end for a selected type.
+          work.ts                 Typed queues for recursive owner destruction.
+        statements/
+          exits.ts                Rust transfers out of lexical constructs and through a saved finalizer.
+          iteration.ts            Native phases of a traversal, including the close edge.
+          statement.ts            The single recursive dispatcher for selected statements.
+          stores.ts               The replacement cut and the single installation into a prepared place.
+        suspension/
+          close.ts                Unopened and paused close with a single owner.
+          resume.ts               Typed activation fields and continuation placement.
+        types/
+          arrow.ts                The code of an arrow.
+          environment.ts          The struct of what an arrow has captured, and its two ends.
+          interface.ts            The trait of an interface and its impl for each class.
+          packing.ts              Physical field declarations and packed alignment.
+          struct.ts               The struct of a class or a record with its release.
+          typing.ts               The type of Rust for a value, a loan, an input and a function value.
+          variant.ts              The enum of a union, its loan, and the ways between two unions.
+        values/
+          arm.ts                  Projection and packing of Rust enum payloads.
+          array.ts                Construction of fixed Rust arrays.
+          constant.ts             Constants in place and of a module.
+          number.ts               Native Rust scalar arithmetic and conversions.
+          text.ts                 Construction of a native String.
+          union.ts                Rust enum tests and widening.
+          view.ts                 Native interface views.
+      layout/
+        attributes.ts           Resolve requested markers by identity.
+        box.ts                  Types that contain themselves, and which arm of a union is in a block.
+        carrier.ts              Typed block, cell and atomic representations.
+        class.ts                The struct of a class or a record: fields, what is derived.
+        deliveries.ts           The selected native callable representation.
+        driver.ts               Selected hidden argument and its Rust type.
+        environment.ts          Rust environment declarations, lifetimes and adapter names.
+        layout.ts               Native forms for selected types, loans and ends.
+        loan.ts                 Choose the form under the checked access and support.
+        origins.ts              Input indices and result loan origins shared by layout and emit.
+        packed.ts               Physical storage and access of packed fields.
+        shape.ts                The type of Rust for a closed type.
+        union.ts                Rust payload and arm forms for selected optionals.
+        view.ts                 Rust names for selected deliveries.
+      printer/
+        access.ts               Scope of a borrowed place.
+        attributes.ts           Print validated Rust attributes and escaped text.
+        code.ts                 Expressions and functions.
+        driver.ts               Entry and driver calls with explicit executor arguments.
+        enum.ts                 Enums, their loans and the functions for their arms.
+        foreign.ts              Native calls, type arguments and native iterator steps.
+        frame.ts                Caller storage and direct frame creation.
+        loop.ts                 Native loop syntax and labelled break or continue.
+        machine.ts              Print the closed operations of part 10 with the expression printer.
+        module.ts               The use lines and the order of the items.
+        names.ts                Names of bindings, global values and variant patterns.
+        numbers.ts              Numeric literals.
+        parts.ts                Binding patterns for records and sequences.
+        runtime.ts              Closed runtime operation expression.
+        statement.ts            Rust statements and typed transfers to enclosing labels.
+        struct.ts               Structs, traits and their impl blocks.
+        types.ts                Types.
+        words.ts                Character and text literal escapes.
+        writer.ts               The growing text with its indentation.
+        release/
+          header.ts               Shared release signatures, calls and executor arguments.
+          step.ts                 Iterative release of structs and enums.
+          work.ts                 Rust target support for work.
+      project/
+        emission.ts             One output using a single selection and its published program.
+        exposure.ts             Public type aliases for selected entry signatures.
+        files.ts                A generated file.
+        manifest.ts             The data of manifest.json.
+        start.ts                StartModule for main.rs or lib.rs.
+      selection/
+        arguments.ts            Native class arguments, release plans and bounds at the use.
+        constructors.ts         Placement for the selected receiver.
+        diagnostic.ts           Failed compiler invariants with their original sites.
+        exports.ts              One selection from the published assembly and device admission.
+        identifiers.ts          Unicode identifier and normalization tables.
+        links.ts                External operations and what implements them.
+        members.ts              Selected class and routine names, constructor and method collisions.
+        modules.ts              Which module becomes which file, and its name in the crate.
+        names.ts                Private identity names and public identifier escaping.
+        native.ts               Rust inputs, results and signatures for provider calls.
+        once.ts                 Callback adapters for the supplied invocation and release obligations.
+        options.ts              What the caller selects.
+        structs.ts              Which classes, records, unions and function types the output has, and in which file.
+      tree/
+        attribute.ts            A Rust item or field attribute.
+        binding.ts              Bindings: a wanted name, or none.
+        block.ts                The statements of a block.
+        driver.ts               Closed calls and result duties of the selected executor.
+        expression.ts           Expressions.
+        instruction.ts          Checked element and growth rows of a machine instruction.
+        item.ts                 Items of a module: use, struct, enum, trait, impl, function, constant, static.
+        literal.ts              Numbers, texts, truth values.
+        operator.ts             Operators.
+        routine.ts              One selected native routine with its calling convention.
+        rows.ts                 Rows of one type with lists of them.
+        run.ts                  A list in the pool of one row type.
+        statement.ts            Rust statements, labelled joins and explicit execution boundaries.
+        tree.ts                 One complete Rust module, native names and expression rows.
+        type.ts                 Rust value types, interned by closed type per tree.
+        usage.ts                Bindings read or changed in a Rust expression.
+        work.ts                 Rust syntax for work.
+
     runtime/                the crate tsonic_runtime
       Cargo.toml            its name, version and the one crate that it needs, libc
       lib.rs                the modules, and the names that native files use
@@ -357,25 +359,11 @@ The Rust index maps selected identities to paths, native bindings and Rust spell
 
 ## 3. What is read from Program
 
-Pass ByName for project roots and ById for numbered entries to shared selection. Use the same selection for the command, native files and output. Resolve only Selection.attributes in order. Index Rust marks by their position in that list and read the subject and span at the supplied program position. Qualify local ids by body. Preserve ids across layout sharing.
+[Writer entry](writer.md#1-entry) defines the assembly and selection boundary. Use [the forty answers](body-answers.md) for all program and body decisions. Project roots use ByName and explicit entries use ById. Keep selection.facts.attributes in supplied order. Each attribute refers to the immutable program's subject, arguments and site.
 
-Attribute a refusal about an export to `Entry.origin` supplied by selection. For `export { run as execute }` the diagnostic belongs to the selected name. The body origin still owns a failing operation in run. Neither a same-named type nor another export of run may supply this site.
+Attribute a refusal about an export to its selected Entry.origin. A failure inside that function keeps its own operation or end site. Preserve the related declaration on a link error. Use the stored SourceSite for generated actions too.
 
-Use OriginRole for attribution. Written, Acknowledged, Transfer, Temporary, Argument, Receiver, Result, Closing, Condition, Omitted and Suspension all retain the supplied span. ImplicitCopy also labels a prefix source. Only the permission at Write authorizes reuse. Acknowledged never overrides the Bound row.
-
-| Reader | Input and native work |
-| --- | --- |
-| selection/modules | Schedule demand in shared order. Keep each reason, exporting home and first origin. Place an arrow with its owner. |
-| selection/exports | Pass the choices to shared once. Keep its entries, names, demand and attributes together for discovery and output. |
-| selection/links, selection/structs | Ask Supply for each selected operation including forwarders and callable constants. Validate each ABI and public native field. |
-| layout | Read selection.contents for labelled parts, ownership groups, effects, Finish, visibility, loan and crossing facts. Choose Rust layout on inline candidates. |
-| emit/frame | Follow nextReached for dependencies and reached in written order. Keep original ids. Entry does not imply completion. |
-| emit/control and releases | Read answers and the writer interface `project` for Rust storage. Part 3 maps retained work and arrivals. |
-| emit/operations | Read uses, conversions, flags, end proofs, live and frame at their own ids. Consult request on Loop and prefix on Write. Read operation failure separately from body effect. |
-| emit/values | Use selection.contents for the active type of a constant. Follow components, owner and target. Keep slot names and origins distinct. |
-| project | Resolve attributes by subject before erasure. Preserve distinct aliases. Use site, position and name. Part 5 supplies the entry and host context. |
-
-Index only the selected demand, including End for a client-owned result at each exporting home. A skipped call alone contributes nothing. Read Outside for unknown suppliers and both directions of a crossing.
+Use the selected demand in published order, including End for a client-owned result at each exporting home. Resolve supply for selected entries and native declarations. Use the selected external contracts and crossing directions for callbacks. Never walk proof operations. The [body readers](writer.md#2-body-and-binding-access) are the only route to executable semantics.
 
 ## 4. Tree
 
@@ -416,13 +404,13 @@ In printer/statement.ts keep the active failure, the last failed end and the fin
 
 [Section 9](#9-files-of-a-build) defines the public names and the private names of generated files. A caller uses `library::weigh` for the selected function `weigh` and `library::types::Row` for its public record type `Row`. For an ordinary record with a field `grams`, the caller can use `Row::new(41)` and read `*row.get_grams()`. A class with an invariant comes from an exported function. Its fields remain private. Internal numbers remain identity keys only.
 
-Reserve each source spelling in its Rust namespace before assigning unnamed temporaries. Use module basename, type and callable names, field spelling and SlotName.text. Preserve safe lexical shadowing only when no earlier live binding is hidden. Apply the escaping rule below, then disambiguate collisions in declaration order with the first free suffix `_2`, `_3` and so on. Name unnamed values by role (`result`, `index`, `item` or `value`) with the same rule. Use the same chosen name at every declaration and use, including native adapters.
+Reserve each source spelling in its Rust namespace before assigning unnamed temporaries. Use module basename, type and callable names, field spelling and Binding.name. Preserve safe lexical shadowing only when no earlier live binding is hidden. Apply the escaping rule below, then disambiguate collisions in declaration order with the first free suffix `_2`, `_3` and so on. Name unnamed values by role (`result`, `index`, `item` or `value`) with the same rule. Use the same chosen name at every declaration and use, including native adapters.
 
 For a selected free function use its definition name in its module. For a method use its definition name in its owner. Reserve the worker names in that module, prelude constructors used unqualified in generated expressions and the Clone method used on a copied owner. When several closed bodies share a spelling, the first gets the available source name and later ones get free suffixes, skipping every reserved source name. Keep the worker key separate for generated traversal and fixed-export items. Every reference to the routine, including entries and trait deliveries, uses the selected path.
 
-Use the published SlotName for a parameter or a local with a source name. Keep the spelling beside the generated storage role. Allocate authored binding words before unnamed slots in the same body. For ordinary unnamed slots use result for the function result, index for a position, item for loop state and value otherwise. Count stores at task delivery and sequence requests as well. Use a role word for an observed ordinary slot with a single established initialization. The number of syntactic stores alone cannot prove that a path writes twice. Keep protocol keys for pins, pending owners, construction and manual storage. Reserve the callback parameter within its generated scope. Resolve collisions within the body, including generated storage. Use the reserved ts0_ prefix for internal loop indices, iterators and decomposition helpers that can shadow an authored word inside a block. Reserve generator parameters only within that generator. Count assignments from catches and pattern destinations as well as ordinary stores. A use of a loan that only changes the referent does not reassign the binding. A mutable loan placed directly at a call as its callee leaves a read of the callable on a plain local or field. Count that read when the address cancels. A stored address still requires a mutable place. In emit/operations/prefix.ts a grow borrows both the destination and the incoming suffix for mutation. Count the suffix swap as a write to its local even when the suffix is a single text literal. Through a manual pointer only its pointee changes. Check an append of a trailing separator outside a loop. A bound parameter is already initialized. Preserve unused source declarations and their effects. A store inside a loop can initialize a hoisted local more than once. A traversal callback has its own declarations. Place any necessary spelling or unused binding allowance on that declaration alone. A store into an unread named binding, including a catch binding, keeps its evaluation and may allow unused_assignments on that store alone.
+Use Binding.name and declaration identity for each authored input, pattern, catch and local. Preserve spelling and case through shadowing. Use native scope to resolve a repeated spelling. Keep an authored name even for an unread value and preserve the effects of its initializer. Scope an unavoidable lint allowance to that binding. Choose fresh internal names disjoint from source names, labels, generator parameters and imports. Keep receiver mutation distinct from rebinding a variable. Use Binding.mutable and the actual native operand kinds when printing mutability. A loan writing through a reference does not rebind that reference.
 
-For structs, selection/members.ts allocates the nominal namespace of the checked program first. The external-site query precedes selection and uses the same allocation. Reserve source words before claiming collision suffixes, including generated helpers sharing that namespace. Then add record names in OutputStructs.types order from the selected alias or the shared Record code. Ask for a structural identity only for a record in that output. A worker module containing unused handle records must still allow a client to query the current thread. Keep the shared identity requirement for every selected structural name. Carry the table of names in layout/class.ts beside the routine paths. Read it for every declaration and reference. A private name does not select a public alias. Use selection.names for all public types. Qualify nominal collisions by the same module rule as entries in §9. Distinguish closed applications with the shared structural code. Use the selected alias or the writer interface's kind and code for structural types, including the collision extension. Keep both aliases when Rust permits. Reserve public spellings before helpers. Escape keywords with raw identifiers where possible. Encode invalid, reserved, NFC-changing or `ts0_` names under `ts0_` by scalar number. Fail incompatible fixed names at their source.
+For structs, selection/members.ts allocates the nominal namespace of the checked program first. The external-site query precedes selection and uses the same allocation. Reserve source words before claiming collision suffixes, including generated helpers sharing that namespace. Then add record names in OutputStructs.types order from the selected alias or the shared Record code. Ask for a structural identity only for a record in that output. A worker module containing unused handle records must still allow a client to query the current thread. Keep the shared identity requirement for every selected structural name. Carry the table of names in layout/class.ts beside the routine paths. Read it for every declaration and reference. A private name does not select a public alias. Use facts.names for all public types. Qualify nominal collisions by the same module rule as entries in §9. Distinguish closed applications with the shared structural code. Use the selected alias or the writer interface's kind and code for structural types, including the collision extension. Keep both aliases when Rust permits. Reserve public spellings before helpers. Escape keywords with raw identifiers where possible. Encode invalid, reserved, NFC-changing or `ts0_` names under `ts0_` by scalar number. Fail incompatible fixed names at their source.
 
 **Field spelling.** Use the checked field name in the emitted struct. The field index selects the escaped Rust word in the type's field order. Declarations, constructors, destructuring, projections, record getters, conversions and ends all use that word. Attribute selection still uses the field index. Use ts0_stride for a synthetic identity field. A source field named stride stays stride. Rust checks a field spelling on the containing struct. Put non_snake_case there only if a field needs it. Keep a parameter or getter allowance on that parameter or getter. The selected native layout keeps its own storage names. A recursive address step still requires field followed by the field number at its inventoried access. A typed descent has no such requirement. Capture environments keep their own position order. The field name table belongs in layout/class.ts. project/emission.ts fills it before emission from the selected structs and their storage forms.
 
@@ -478,7 +466,7 @@ Call the platform directly first. Write missing pure calculations once in ets. F
 
 ## 8. Selection
 
-Pass the choices to `select(program, choices)` once. Rust options carry links, target settings and choices.
+Pass the choices to `select(assembly, choices)` once. Rust options carry links, target settings and choices.
 Do not expose report or loop selectors. The same selection determines the manifest, layouts, release-only
 dependencies and emitted calls. Resolve the selected driver operations by their external identities in
 the used list, including host and claim. A Rust link position is local to that list.
@@ -491,7 +479,7 @@ the used list, including host and claim. A Rust link position is local to that l
 | `links` | check Rust recipes at Supply positions, report RUST_LINK | matching ids, calling suppliers |
 | `native` | provider signatures for the selected Rust calls | reading native files |
 | `arguments`, `structs` | validate native bounds, storage and required fields | resolving names |
-| `constructors` | choose storage for the published receiver. A field local keeps each original operation and order. Grouping stores would require the writer interface construction. | detecting a constructor or regrouping stores |
+| `constructors` | choose storage for the published receiver. A field local keeps each original acquisition in order. Grouping stores would require the writer interface construction. | detecting a constructor or regrouping stores |
 | `modules` | the path of each output module, its name in the crate, and what is defined in it | names inside |
 | `names`, `identifiers` | private names by identity and stable Rust spelling of public names | names inside a function |
 
@@ -581,13 +569,13 @@ Use the checked program and the published target queries. Each implementation ro
 
 1. Use a place for an immediate observation or update. Read the old value before the right side. Save each selected index and check it at the specified step. On failure of the right side do not write. At replacement follow Install even when an old end fails if that route requires it.
 2. Use references for lasting loans. Form a call reference to the exact selected field when the supplied use interval ends there. Keep an earlier evaluation point unless placement permits delaying it. Save a selector under the same backing and rights if an intervening operation separates selection from access. No second analysis of source aliasing.
-3. Use Rust moves and locals for construction. Use `Option::take` for a conditional outstanding duty when Rust's own move tracking cannot express the required end. Keep each installed field separate until completion. On failure consume only installed parts, backwards. Keep following each FailedEnd, including subsequent failures that replace the pending error.
+3. Use Rust moves and locals for construction. Use `Option::take` for a conditional outstanding duty when Rust's own move tracking cannot express the required end. Keep each installed field separate until completion. On failure consume only installed parts, backwards. Follow each residual failure departure, including subsequent failures that replace the pending error.
 4. Use an item, closure or `impl FnMut` for a statically known function. Choose `Fn` or `FnOnce` when appropriate. Keep a borrowed capture as a reference. Use `Cell` only for shared access to a copyable cell and `RefCell` only for required dynamic interior access with a proved nonconflicting interval. A boxed trait object requires a stored or mixed concrete shape. Fallible ends use explicit typed methods.
 5. Use a value or reference for an ordinary class. Its own methods implement sharing. Only carrier rows select the instructions of [part 10](10-machine.md).
 6. Borrow text as `&str`. Keep an owned `String`, a literal as static text, and a shared source with checked offsets only where a copy, position or retained range must keep the bytes alive. Validate foreign bytes once on entry. No rescanning a valid string. Keep growth amortized and retain a checked prefix through failure.
-7. Await directly when the call starts exactly at the wait and all close and error routes agree. Otherwise start at Call, pin a contained pending future locally, and keep a delivery or explicit close path. Box only stored, recursive or handed-on frames needing stable indirection. No target inference of readiness. Without a shared answer use the full possibly pending form.
+7. Await directly when the call starts exactly at the wait and all close and error routes agree. Otherwise start at Call, pin a contained pending future locally, and keep a delivery or explicit close path. Box only stored, recursive or handed-on frames needing stable indirection. No target inference of readiness. A null Suspension.immediate gives no immediate-producer permission.
 8. A user collection exposes ordinary calls and loans. Keep their order, even if a Rust collection offers a superficially similar operation.
-9. Use `for` for a granted traversal with equivalent step, exits and cleanup. Use `while` only with the shared header grant and equivalent continue semantics. Otherwise keep the checked loop with a break. Label only outer exits, a real step or a required continuation.
+9. Use `for` when the supplied traversal protocol and item delivery preserve the step, exits and cleanup. Use `while` for a pre-test Loop with equivalent continue and step semantics. Otherwise use a labelled loop with the exact test position.
 10. Name functions, modules, types, fields and bindings from their source declarations. Use the deterministic collision rule of part 1. Nest an ordered producer only under its own grant. Retain a binding for multiple uses, a live duty, a control join or a required evaluation point. Print width-correct constants directly. Keep compiler diagnostics enabled.
 
 ## Row conventions
@@ -602,7 +590,7 @@ A type, subject, state or origin row can constrain another row without emitting 
 
 | Checked form | Source example | Shared fact | Rust or condition |
 |---|---|---|---|
-| `Names` | `const total = sum(xs)` | SlotName.text, declaration identity and scope | `let sum = 0i32` |
+| `Names` | `const total = sum(xs)` | Binding.name, declaration identity and scope | `let sum = 0i32` |
 | `Unnamed` | `const [x] = xs` | Absent name or pattern name without text | `let value_2 = next()` |
 | `Modules` | `export function run(): void {}` | Module, Entry, main, alias and selection | `mod main for main.ts` |
 | `ById` | `export function f(): void {}` | Chosen entry id | `crate::main::score(true)` |
@@ -613,5 +601,5 @@ A type, subject, state or origin row can constrain another row without emitting 
 | Original backing | `see(p.x)` | place and supports, preserve conversions | `see(&p.x)` |
 | Unused value | `!ok` | omit only a pure observation with no duty | no statement |
 | Construction | `const p = { x: a, y: b }` | ordered field evaluations and prefix ends | `Row { x: a, y: b }` |
-| `PrefixSource.Direct` | `s = s + t` | prefix, canGive and runtime uniqueness at Replace | `s.push_str(t) only at Replace with an authorized prefix` |
-| `PrefixSource.Arm` | `s = ok ? s + a : s + b` | Choice way and store for each source | `Save the executed arm. Extend at its authorized Replace.` |
+| In-place growth | `xs = [...xs, x]` | Event.giveTo names this store | Append only after completing the selected preparations. |
+| Conditional growth | `xs = ok ? [...xs, a] : [...xs, b]` | Each branch has its own install | Preserve the branch and its exact permission. |

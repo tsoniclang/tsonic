@@ -133,7 +133,7 @@ the wildcard for types and source remains. The first module suffix stays
 | `profile` | `release`, the profile of the printed Cargo command |
 | `start` | `main.rs`, or `lib.rs` for a library |
 | `exports` | selected entries in order, root module, source and Rust names, printed input types including companion names, `fails`, `waits` and `task` |
-| `types` | public name under `types`, kind, constituent parts, origin, aliases, `nativeOwner` and `extended` from selection.names.collided |
+| `types` | public name under `types`, kind, constituent parts, origin, aliases, `nativeOwner` and `extended` from facts.names.collided |
 | `rust` | the lowest version of Rust and the edition |
 | `runtime` | the version of `tsonic_runtime` |
 | `files` | the files of the output |

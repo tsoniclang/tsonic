@@ -56,7 +56,7 @@ The command, library API and manifest share that single native index.
 | reading crates | `reader` | descriptions and links | [6](hld/06-libraries.md) |
 | the command line | `command` | | [7](hld/07-command.md) |
 
-The [tests](hld/08-tests.md) are part 8. [Part 9](hld/09-kernels.md) covers refusal of GPU execution.
+The [signature tree](lld/src), [file plan](hld/files.md) and [native examples](hld/body-readings.md) specify the implementation scope. The [tests](hld/08-tests.md) are part 8. [Part 9](hld/09-kernels.md) covers refusal of GPU execution.
 
     export function half(a: mut<int32>): int32 {        pub fn half(a: &mut i32) -> i32 {
         a = a / 2;                                           *a = *a / 2;
@@ -85,7 +85,7 @@ Emit the supplied control routes, including failed ends. Local labels may share 
 | stored loans | a tied reference or saved place under its supporting owner | An erased origin cannot become a fabricated Rust lifetime. | [3](hld/03-loans-and-releases.md) |
 | errors | `Result<T, Failure>` with the failure in a block | 17 ns when it fails, against 1,728 ns for a panic (R6) | [4](hld/04-functions.md#11-errors) |
 | provider panic outside the declared contract | abort guard at crate boundary | A declared failure travels as a value. | [6](hld/06-libraries.md) |
-| Task | pinned native future, eager wrapper and explicit close | An ordinary Rust future starts lazily and dropping it cannot report a close failure. | [5](hld/05-tasks-and-threads.md) |
+| Task | eager delivery or pinned native future with explicit close | An ordinary Rust future starts lazily and dropping it cannot report a close failure. | [5](hld/05-tasks-and-threads.md) |
 | generators | suspended producer requested by a native loop | Own the pending request through delivery or close. | [5](hld/05-tasks-and-threads.md) |
 | constants of numbers and texts, also in classes, arrays and unions | `const` and `static` | native | [2](hld/02-values.md#11-constants) |
 | constants with lists | `LazyLock` | native | [2](hld/02-values.md#11-constants) |

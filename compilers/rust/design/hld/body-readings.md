@@ -28,7 +28,7 @@ pub fn sum(xs: &Vec<i32>) -> i32 {
 }
 ```
 
-Preserve the selected public list ABI. Elements has no index. The read binding neither escapes nor needs an address. sourceUnchanged permits the native iterator. The closed addition wraps in debug and release builds.
+Preserve the selected public list ABI. Elements has no index. The read binding neither escapes nor needs an address. ItemDelivery.sourceUnchanged permits the native iterator. The closed addition wraps in debug and release builds.
 
 ## 2. Two arguments
 
@@ -66,7 +66,7 @@ function work(path: string): void {
 ```
 
 ```rust
-fn work(path: &Text) -> Result<(), Failure> {
+fn work(path: &str) -> Result<(), Failure> {
     let mut file = open(path)?;
     let result = read(&file)
         .and_then(|()| check(&file))
@@ -509,9 +509,9 @@ Apply the [shared size rule](../../../shared/design/hld/body-examples.md#4-size-
 
 | Reading | Source lines | Nonblank | Bytes | Rust lines | Nonblank | Bytes | Charge | Factor |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1. Sum of positive elements | 7 | 7 | 144 | 9 | 9 | 167 | 9 | 1.29× |
+| 1. Sum of positive elements | 7 | 7 | 144 | 9 | 9 | 170 | 9 | 1.29× |
 | 2. Two arguments | 3 | 3 | 80 | 11 | 11 | 269 | 11 | 3.67× |
-| 3. One file and three uses | 6 | 6 | 115 | 8 | 8 | 224 | 8 | 1.33× |
+| 3. One file and three uses | 6 | 6 | 115 | 8 | 8 | 223 | 8 | 1.33× |
 | 4. Retiring the broker | 42 | 42 | 1439 | 85 | 85 | 3217 | 85 | 2.02× |
 | 5. A changing capture | 8 | 8 | 150 | 6 | 6 | 138 | 6 | 0.75× |
 | 6. Switch with shared labels | 9 | 9 | 155 | 6 | 6 | 87 | 6 | 0.67× |

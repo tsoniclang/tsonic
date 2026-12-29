@@ -263,7 +263,7 @@ Select this form by closure body and local slot before type emission
 in project/emission.ts and layout/environment.ts. It has no effect
 on unrelated values with the same arrow type. Use the ordinary typed
 capture record and the reference input of part 4. In emit/routine.ts
-leave the concrete closure type to Rust. In emit/operations/closure.ts
+leave the concrete closure type to Rust. In emit/expressions/expression.ts
 and printer/code.ts move the completed record once into a Rust closure
 at its original evaluation point. Call the selected body directly.
 Use an ordinary `impl FnOnce() -> R + Send + 'static` input in

@@ -1,0 +1,32 @@
+/** [lld]
+ * Owns: The Rust backend command for links.
+ * Excludes: Visiting executable bodies.
+ */
+
+import { design } from "../design.js";
+import { Output } from "@command/output/output";
+import { Program } from "@program/rows/program";
+import { Refusal } from "@program/targets/refusal";
+import { Reader } from "../reader/describe";
+import { Selected } from "../src/selection/exports";
+import { RustOptions } from "../src/selection/options";
+
+export function reportEmission(output: mut<Output>, reason: Refusal): void {
+    design();
+}
+
+export class Bindings {
+    constructor() {
+        design();
+    }
+
+    prepare(
+        this: mut<Bindings>,
+        reader: Reader,
+        program: Program,
+        options: mut<RustOptions>,
+        output: mut<Output>,
+    ): Selected | null {
+        design();
+    }
+}

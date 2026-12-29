@@ -82,18 +82,13 @@ whole place, returns the old view and never ends either input.
 
 Only an installation with `launch` admits a private driver module. Without it a fresh callback receives the job itself. With it, shared selection chooses the reached plain transfer or fresh wrapper. Read the selected target at each operation. A rejected handoff ends its job once.
 
-Selection.driver supplies the only reached identities. Enter start
+facts.driver supplies the only reached identities. Enter start
 directly when present. It is a synchronous void wrapper. Otherwise enter
 the synchronous main. A library exposes its exported signatures and
 takes the caller executor only on entries with that demand. Resolve host and claim
 by their external ids to keep the original cause and consume an offer
 once. The common frame offers the failure on its owning executor.
-Supply the hidden executor according to selection.needsExecutor on the
-body index, needsExecutorValue on a callable type, needsExecutorRequirement
-on a requirement id, needsExecutorRelease on a closed end type and the
-closed external effect, including zero arguments. Use driver.executor
-for the described executor type. Read effects.needsExecutor for either
-suspension overload. The external id does not select the hidden input.
+Pass the hidden executor according to facts.needsExecutor for the selected body, needsExecutorValue for a callable type, needsExecutorRequirement for a requirement and needsExecutorRelease for a closed end type. Invocation.requiresExecutor governs an actual call, including a suspension overload with no ordinary arguments. Signature.implicit supplies the entry binding and driver.executor the selected type. Do not choose this input by external id.
 
 The requirement chooses the final input of the trait method and slot call.
 The concrete body chooses whether its adapter forwards that input. For an
@@ -183,7 +178,7 @@ message parser nor a registry owns native identity.
 
 ## 4. Machine call ownership
 
-Use `selection.index.target(body, operation, call)` on the selected call. An instance, external, callable or interface goes to [part 4](04-functions.md#5-calls-and-results). For a `MachineTarget`, `emit/operations/machine` prepares the ordered `Taken` inputs once. `tree/instruction` attaches the closed type, the optional old view only on ReplaceValue, the site, and the independent element end and growth obligations. `printer/machine` prints that operation. `layout/driver` supplies the selected caller input. Static types and orders contribute no operand or evaluation.
+Read Invocation.target at the call. BodyId, ExternalId, Callable and DispatchSlot use the ordinary call and adapter path. Only MachineTarget enters machineCall. Keep the exact selected signature, acknowledgement, failure site, executor and argument observations. Native machine arguments are Rust rows built from already prepared values. No proof instruction reaches this helper.
 
 Use the closed kinds of `lang:storage`, `lang:cell` and `lang:atomic`. Keep the block allocator, alignment and element type across transfers. A block cannot end an outstanding completion obligation. Registration for each committed slot belongs to the raw author. Open consumes a cell without ending T. A cell that remains full propagates the selected end of T. A read of the enclosing value does not grant immutability of the cell contents. A live Inspect excludes writers and a live Access excludes all other accesses including callbacks and unwinding. Neither gives a thread proof. Each raw operation needs its own approval under [part 8](08-tests.md#safety-boundary).
 
@@ -220,11 +215,7 @@ For an empty range or a slide with equal starts do no access. After a move the s
 
 ## Preserving a scalar suffix in a list update
 
-Each accepted scalar fill is the checked two-input list push. The call lowerer carries its operands in the
-machine Instruction. At that same step save the second operand in the prefix slot, using the first operand
-only to identify the original list. Reuse the saved value once at the selected write. Keep the ordering
-and alternative markers of the verified prefix. Check a spread from a returned slice followed by a
-conditional scalar, a field update with a spread, and a departure during preparation.
+Use the selected AppendRange install and its Event.giveTo. Keep the observed suffix once in the branch that evaluates it. Preserve the original list until all earlier preparations have succeeded. The precise store consumes the native growth permission. Follow [replacement of a prefix](02-values.md#replacement-of-a-prefix). Cover a returned slice followed by a conditional scalar, field update with spread and preparation failure.
 
 ### Clone and replacement operands
 

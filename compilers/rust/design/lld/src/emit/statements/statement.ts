@@ -1,0 +1,131 @@
+/** [lld]
+ * Owns: The single recursive dispatcher for selected statements.
+ * Excludes: Calling a verifier walker or recovering loops from instruction order.
+ */
+
+import { design } from "../../../design.js";
+import type {
+    Sequence,
+    Evaluate,
+    Declare,
+    Destructure,
+    PatternCheck,
+    Store,
+    Update,
+    Split,
+    Branch,
+    Choose,
+    Loop,
+    Traversal,
+    Protected,
+    ReturnValue,
+    ThrowValue,
+    BreakLoop,
+    ContinueLoop,
+    CloseBody,
+    Offer,
+} from "@core/bodies/statements";
+import type { StatementRef } from "@core/bodies/structure";
+import type { mut } from "@platform/core";
+import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
+import type { Frame } from "../frame/frame.js";
+
+/** [lld] Read body.statement(id), retain its source span and dispatch its closed kind once. Descend only through named statement children and expression uses. */
+export function writeStatement(frame: mut<Frame>, id: StatementRef): void {
+    design();
+}
+
+/** [lld] Enter the exact scope and emit its children in order. Attach the fallthrough and reachable cleanup join even for an empty sequence. */
+function writeSequence(frame: mut<Frame>, id: StatementRef, node: Sequence): void {
+    design();
+}
+
+/** [lld] Evaluate the use, keep effects and end a discarded owner at its selected departure. */
+function writeEvaluate(frame: mut<Frame>, id: StatementRef, node: Evaluate<Use>): void {
+    design();
+}
+
+/** [lld] Bind the delivered initializer once and start the duty at complete. Preserve an uninitialized declaration as a hole. */
+function writeDeclare(frame: mut<Frame>, id: StatementRef, node: Declare<Use>): void {
+    design();
+}
+
+/** [lld] Evaluate the subject once and take the indicated fields in order. Preserve selectors, rest, holes, acquisition events and completion. */
+function writeDestructure(frame: mut<Frame>, id: StatementRef, node: Destructure<Use>): void {
+    design();
+}
+
+/** [lld] Evaluate the stored limit at this point between defaults and acquisitions. Check the fixed zero-based index at check before any following part. */
+function writePatternCheck(frame: mut<Frame>, id: StatementRef, node: PatternCheck<Use>): void {
+    design();
+}
+
+/** [lld] Select the place once. If condition exists, observe old and decide presence or truth. Only the when arm visits value, replace and install. */
+function writeStore(frame: mut<Frame>, id: StatementRef, node: Store<Use>): void {
+    design();
+}
+
+/** [lld] Select and check the destination once, observe old before right and compute with operation. Use the same replacement and installation path as Store. */
+function writeUpdate(frame: mut<Frame>, id: StatementRef, node: Update<Use>): void {
+    design();
+}
+
+/** [lld] Evaluate source then boundary once. Issue both typed spans with the given mode, access interval and disjoint extent. */
+function writeSplit(frame: mut<Frame>, id: StatementRef, node: Split<Use>): void {
+    design();
+}
+
+/** [lld] Emit the test once. Use its actual decision on the two children and allow a missing else. */
+function writeBranch(frame: mut<Frame>, id: StatementRef, node: Branch<Use>): void {
+    design();
+}
+
+/** [lld] Bind the subject once. Short-circuit keys and guards in arm order. Keep required prefixes and emit one shared default body when miss names it. */
+function writeChoose(frame: mut<Frame>, id: StatementRef, node: Choose<Use>): void {
+    design();
+}
+
+/** [lld] Place the initializer, test before or after the body, and step at the supplied edges. A continue reaches the specified destination through cleanup. */
+function writeLoop(frame: mut<Frame>, id: StatementRef, node: Loop<Use>): void {
+    design();
+}
+
+/** [lld] Evaluate source once. Use native for only for a compatible protocol, access, unchanged source and close. Emit the selected request, delivery, body and exhaustion. */
+function writeTraversal(frame: mut<Frame>, id: StatementRef, node: Traversal<Use, Suspension, ItemDelivery>): void {
+    design();
+}
+
+/** [lld] Protect the body with its actual handler, including entry on a failed end. Emit one source finalizer for all waiting transfers and preserve a locally caught error. */
+function writeProtected(frame: mut<Frame>, id: StatementRef, node: Protected): void {
+    design();
+}
+
+/** [lld] Observe and hand off the optional value. Retain the pending result until its delivered arrival or its residual end. */
+function writeReturnValue(frame: mut<Frame>, id: StatementRef, node: ReturnValue<Use>): void {
+    design();
+}
+
+/** [lld] Move the original Failure through the indicated scopes and handler, preserving its site and claim. */
+function writeThrowValue(frame: mut<Frame>, id: StatementRef, node: ThrowValue<Use>): void {
+    design();
+}
+
+/** [lld] Leave for the selected loop destination after the ordered departure. Use a Rust label for an outer loop. */
+function writeBreakLoop(frame: mut<Frame>, id: StatementRef, node: BreakLoop): void {
+    design();
+}
+
+/** [lld] Use the target loop's specified continuation, including an outer step, post-test or next request. */
+function writeContinueLoop(frame: mut<Frame>, id: StatementRef, node: ContinueLoop): void {
+    design();
+}
+
+/** [lld] Finish a close through its active context and release only the values still held. */
+function writeCloseBody(frame: mut<Frame>, id: StatementRef, node: CloseBody): void {
+    design();
+}
+
+/** [lld] Evaluate and offer once. Keep the owner until acceptance. Use the delegated request when present and the paused close on rejection. */
+function writeOffer(frame: mut<Frame>, id: StatementRef, node: Offer<Use, Suspension>): void {
+    design();
+}

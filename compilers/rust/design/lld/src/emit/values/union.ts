@@ -1,0 +1,20 @@
+/** [lld]
+ * Owns: Rust enum tests and widening.
+ * Excludes: Visiting operands or recovering a shared decision.
+ */
+
+import { design } from "../../../design.js";
+import type { mut } from "@platform/core";
+import type { ExpressionId, Frame } from "../frame/frame.js";
+import type { Use } from "@program/targets/control/events";
+import type { TypeTest, Cast } from "@core/bodies/expressions";
+
+/** [lld] Change the closed representation once at the supplied delivery. */
+export function widen(frame: mut<Frame>, row: Cast<Use>, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Use matches! on the selected alternatives without taking ownership of a tested payload. */
+export function test(frame: mut<Frame>, row: TypeTest<Use>, value: ExpressionId): ExpressionId {
+    design();
+}

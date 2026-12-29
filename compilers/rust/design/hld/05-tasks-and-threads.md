@@ -6,59 +6,26 @@ Pin Rust futures before polling. Resume each wait with a typed outcome including
 
 ## 1. Files
 
-| File | Owns | Excludes |
-| --- | --- | --- |
-| `emit/control/suspend` | `Start`, `Await`, `Yield`, `Advance`, `Background` | the body |
-| `emit/routine` | Rust function and its inputs for each supplied form | |
-| `emit/control/finalizer`, `emit/releases/ending` | bound closing context at handlers and finalizers | choosing the handler |
-| `emit/frame/source` | map frame rows to Rust storage | deciding what survives |
-| `runtime/async/task` | the block of a task: head, start, `Waker`, result, close | |
-| `runtime/async/sequence` | individual requests, `AsyncSequence`, the cell for an item | |
-| `runtime/async/traversal` | `Sequence`, unopened inputs, running and forwarding a round | |
-| `runtime/async/start` | an entry from its call to the exit code | |
-| `selection/exports`, `emit/module` | the functions in front of exported ones | |
-
-An operation that waits and is not reached has no output.
+Use emit/routine for needsFrame and the Rust calling convention. emit/expressions/expression handles Start and Wait. emit/statements/statement handles Offer, CloseBody and Traversal. emit/statements/iteration handles requests. emit/suspension owns resume and close. emit/cleanup owns duties on all exits. printer/frame prints the selected pin and delivery syntax. Runtime implements the task and sequence protocols.
 
 ## 2. The frame
 
-At a possible Suspend use `frame(start)` from the suspension liveness. Use `live(operation)` to size the common native storage, then the actual frame's live places to save owners, partial contents, supports, evaluated indices and current traversal positions. Retain independent progress for every active traversal. Restore outer before inner. Preserve stable addresses and the actual bindings of the waiting transfer. Part 3 keeps Rust-only addresses valid.
+[Runtime activation](writer.md#5-runtime-activation) is the complete classification. Frame in the compiler is always present while writing output and never implies an allocated frame. Keep only the bindings, saved selectors, support, child, offer and pending work named by the selected case. Do not infer live values by a reachability walk. Preserve the enclosing loop phase, active handler, closing context, waiting payload and its continuation across suspension.
 
-Use the operand id to locate Frame.outstanding in the native wait. Leave its body slot vacant. Frame.ready is the producer's item home, even for a constant. Neither is also live storage. Poll the pinned future through a wrapper that can resume the wait with its typed close branch. Use a typed producer. A single-value asynchronous traversal hands control back once per item so close can win at that turn. Only an explicit block item groups values. The first poll of a producer stops at Start or its gate before any user statement.
-
-Use the crossing proof in the concurrency contract for every live grant. Store the actual backing, required parent rights and saved path for the reaching grant, including a reassigned holder or a view inside another value. Keep the reservation through callbacks and reentry. Pin storage for the whole stable interval if an address must survive. Otherwise project again from the retained owner and saved indices. Never repeat the index expression, a check, getter or transfer. The same evidence governs immediate delivery, delayed delivery, failure, loss and close. End a prepared input here if it never reached its recipient.
-
-For `use(local,await step())` with `const local=new P(1)` keep P exactly as for `use(new P(1),await step())`. For `use(rows[index()],await step())` save the index before step. Restore the base before borrowing the element, even when only a closing finalizer needs it.
-
-    let p = P::new(1);
-    let answer = wait_step().await;
-    match answer {
-        Delivered(n) => use_p(&p,n),
-        Failed(e) => return end_with_error(p,e),
-        Closed(c) => return close_with_owner(p,c),
-    }
-    end(p)
-
-Here use_p cannot fail. The Closed branch executes the supplied work before ending p. Its helpers stand for emitted routes.
+A native pinned future can hold local references across its own suspension. Pin before first poll. Borrow the same executor throughout. Use finite indirect storage for a recursive future or a required independent owner. Do not allocate a shared root for an immediate child held in a parent that already owns its future.
 
 ## 3. Tasks
 
-Emit one future body per Task. Its entry pins and polls on the owning loop at Call through ready waits to Pending or completion, including through closures and interfaces. Preserve early errors for a wait or background delivery. Closing a stored task discards a completed execution error. An unread success still runs its end. A failed end or pending close reaches the closer (the concurrency contract, immediate close). Ordinary passes a returned task through.
+Start an admitted task immediately. Poll eagerly until it completes or suspends. Keep startup failure at invocation and later execution failure in the task. Use SelectedBody.canSuspend for a ready execution. Use Suspension.immediate, its exact call and requiresInlineResume only at the indicated wait. Preserve turnRequired and cancellable even on a ready edge.
 
-Only the immediate await analysis grants a direct await. Select the form once in `emit/frame/source`. Use the call and wait pair of `ReadyTasks.at(body, wait)`. With a grant, await the body in the parent where Call starts and deliver its exact outcome at Await. Neither the callee's contents nor containment alone grants this. Without the answer use the general case below, including a named delivery retained until a later wait.
-
-Build `ready(program, selection.bodies)` once in Layout. Consult it on reached awaits only. A Rust parent resumes inline on `Poll::Ready`, so both immediate and nested grants apply, including `requiresInlineResume`. This is not a promise about other platforms. Store the exact delivery from `callee(inputs).await` in the selected Call result. Its whole temporary transfers carry that delivery by value. Infer their native type together. Do not construct a task, pin or separate outcome wrapper. At the selected Await match the delivery with the existing success, failure and close paths. The proof excludes an intervening close or other consumer. Keep the invocation and each input at their original step. Never select by a body number or by looking inside the callee.
-
-For a general contained wait, use `pin!` in the caller under the writer interface frame containment with the unique maker and frame body. Reserve one pinned Option per contained direct task in an async caller. At Call install the future and poll it with the parent wake and close path. Infer the local handle for every holder of the same task type. Reuse a completed delivery without repolling. A stored failure stays in the delivery until wait or disposal.
-
-Public, stored, handed-on and recursive tasks can need independent storage. The scheduled handle shares the registration and its result with the owner loop. Store its future as `Option<Pin<Box<F>>>` in that registration. Poll through the exclusive borrow of the slot. Clear the slot on completion before storing the delivery and waking the waiter. A close poll uses the same pinned future. Never pin by casting through shared storage. A contained task has no such allocation.
+Use Invocation.retainsTask for an independent pending obligation. The selected background handoff transfers the existing task. Use the published taskLoss for a certain ordinary loss. Do not infer retention from the result type, a consumer or later operations.
 
       const a = signalAfterTimer(event);
       await waitFor(event);
       await move(a);
 
-      let a = signal_after_timer(event);
-      match wait(wait_for(event)).await {
+      let a = signalAfterTimer(event);
+      match wait(waitFor(event)).await {
           Delivered(()) => wait(a).await,
           Failed(e) => Failed(a.close().err().unwrap_or(e)),
           Closed(c) => close_with_owner(a,c),
@@ -77,13 +44,12 @@ same future across a wait would add a second field even for a zero-sized executo
 
 Use `match wait(task).await` with the exact delivery or close route. Immediate readiness enters the same edge without a synthetic Suspend. Record a paused frame only on Pending. A delivered result stays in the wait until the owning thread actually takes it. One event wins even when close and a wake are both queued.
 
-| Operation | Delivery and Rust branch |
+| Site | Delivery |
 | --- | --- |
-| Start, Yield | Request resumes at completed |
-| Await | Value takes the answer at completed. Error takes it at failed. |
-| Advance Produce with waits | Value restores the producer then the item at completed. Error consumes the request at failed. Exhausted consumes it at ended. |
-| other Advance | direct branches only |
-| any paused point | close selects the frame's closed start. No delivery runs. |
+| Initial producer gate and Offer | RequestDelivery enters completed. |
+| Wait | ValueDelivery enters completed and ErrorDelivery enters failed. |
+| Suspended Traversal | Deliver value, failure or ExhaustedDelivery at its own point. |
+| Close | Use closed in the selected waiting context. No normal delivery runs. |
 
 Transfer owned arguments into the frame. Keep references tied to all required backing. Reborrow a saved projection when a native reference cannot span the wait.
 
@@ -109,118 +75,27 @@ Check normal wake, nested close and failure of delivery release.
 
 An active owner has a fallible close route. Drive it explicitly. No Drop implementation can return this error. A successful release consumes the handle. A failed release has consumed it too. Prevent a queued wake or a second disposer from polling the completed state.
 
-Serialize delivery, claim and close on this thread. Bind `frame.close` to the active pinned wait. Its first action supplies the Closed outcome to the continuation. Never encode close as a language error or a thread-wide choice of route.
+Serialize claim, delivery and close on the executor thread. At an active wait use the closing poll context. Invalidate the notification before detaching the pending child. Follow the selected closed outcome and its context, including active handlers, enclosing closes and pending transfers. For an unclaimed offer consume the item only at EndOffer. Use an error from a child close or item end at its residual departure. A later escaping failure can replace it.
 
-Rust passes the close request to the active wait in its poll context. Only a closing poll lends the runtime’s private wake token. Compare the borrowed token by address. Never forward this context to a native future or register this token for wakeup. A new task gets its own ordinary poll. A wait returns Delivered, Failed or Closed with the first end’s outcome. A host dropping an unfinished exported wait reports any cleanup failure to the installed loop.
-
-1. Bind the closing context first. For a pending task or request the wait adapter renders RunEnd on Frame.outstanding once. Invalidate delivery and close the child or end its unread result. At Start use the supplied route for inputs, even after the producer moved.
-2. At Yield with an item duty the first action is RunEnd with IfReady. Claim and disposal both use `ready.take()` on the same Option. Some transfers or ends the item after clearing occupancy. None has no action. No separate handoff bit or FlagChange exists. A claimed item stays with the recipient. Return the yield poll function as the future itself. It owns the input until the first poll. Transfer to the cell on that poll, including a first close poll. A normal first poll returns Pending. On resumption do not install the item again. Inline the synchronous request boundary so a completed handoff can return the owner in registers.
-3. An error in either first action takes `FailedEnd(action)` under the active waiting and closing context. Never use the operation's failed edge. Finish its suffix, including later ends. An async iterator close error displaces an escaping body error. The last escaping failure reaches Closer. A still-open requester receives Exhausted even on a failing close.
-4. Use `arrival` when a jump changes the closing extent. Only an actual arrival can leave it. An inner catch can run in a finalizer. There is no second wait while closing. Propagate a clean or failed close separately from ordinary delivery. Retire a consumed handle in either case.
-
-**Pause with a pending result.** Take `try{return make()} finally {await tick()}` on the ordinary path of an async function. The protected region has no suspension. A successful make leaves the pending owner in the active finalizer. Save it once. The Rust future can keep a local across the wait. These three branches assume the checked child disposition is already complete.
-
-    let value = make();
-    match wait_tick().await {
-        Delivered(()) => Ok(value),
-        Failed(e) => lose_and_report(value, e),
-        Closed(c) => lose_and_close(value, c),
-    }
-
-Here make cannot fail. The completed edge of the last operation resumes this entry's waiting return. A failed delivery loses the pending result and takes its own error route. The closed delivery takes the active close route, accounts for the loss, and delivers any escaping cleanup error to the closer. It neither starts tick again nor polls the saved result. The helpers denote the supplied suffixes, including a failure of Lose. Never enter this wait on behalf of a close.
-
-**Throw from a finalizer.** In `function* steps(){try{try{yield 1}finally{throw new Error("end")}}catch(e){return}}` the same source throw has two destinations. On early close the checked route bypasses the generator catch. On ordinary exhaustion it enters that catch. A local handler inside the closing finalizer can handle a new error while the prior close remains pending.
-
-    match destination {
-        ToCloser => return Err(error),
-        ToGeneratorCatch => break 'caught error,
-    }
-
-The variants illustrate the two generated continuations. Use direct labels when the path is known. Never decide from the error value or a global closing bit. A Rust loop that breaks must match `cursor.close()` at its checked end. The caller's catch sees the close error. A failing next has already consumed the iterator. If the body and close both fail, the later error replaces the first. Continue all remaining required ends.
+For `try { return make() } finally { await tick() }` the pending result remains owned during tick. On successful resume it passes through the saved return continuation. A closing or failing tick enters its supplied residual path and ends a displaced value there. An inner catch that handles a finalizer failure locally returns to its waiting context. A transfer leaving the finalizer uses the new continuation. See [scope and transfer](writer.md#4-scope-and-transfer).
 
 Concurrent wake tokens contain no reference to the consumed frame. Retire queue identity before freeing it. A nested chain of closes can consume native stack in proportion to the nesting of tasks. Recursive aggregate destruction uses the separate work stack of part 3.
 
 ## 7. Sequences
 
-    export function* numbers(n: owned<uint32>): Sequence<uint32> {
-        for (let i: uint32 = 0; i < n; i += 1) yield i;
-    }
-
-Give a Sequence a single owned producer. `numbers(3)` holds the inputs at Start. Closing before the first request runs Start.closed. Caller(Void) means Exhausted.
-
-For a direct synchronous producer, the writer interface Frames.traversal names the sole consuming loop for the entry being written. Use the supplied request. Pass the round to the producer as a borrowed generic FnMut. At Call store the arguments. Run no user code until Advance. Emit one body tree. Specialize the gates at Start and Yield and the nested loops selected below. Keep the same operations and checked exits.
-
-    // for (const x of numbers(n)) { if (x == 7) break; sum += x; }
-    |x| {
-        if x == 7 { return ControlFlow::Break(()); }
-        sum += x;
-        ControlFlow::Continue(())
-    }
-
-At each Yield give the item directly to the round. Continue enters the supplied completion. Break returns the consumer transfer outside the producer's handlers. A consumer error or return belongs to the consumer. End the round and the item before the producer. At the producer end run Yield.closed including any finalizer. Carry its result to the checked RunEnd, including its guard and FailedEnd. A producer failure takes Advance.failed. Exhaustion consumes the producer and takes Advance.ended. There is no item cell, polling or allocation on this path.
-
-A jump to the loop exit in exhaustion is outside the consumer. Count a jump to the consumer exit only while writing the body of that request, excluding routes resumed after its release. Give the callback its exit label and local Break result only when targeted. The step label and Continue result require a transfer to that step. A close result may be unused on a route which replaces it. Keep the producer tag with the routine spelling and apply part 1 §5 on that declaration.
-
-When no route leaves the round, pass its callback directly to the producer with a unit break value. Only a departing route needs a wrapper to hold its transfer in the caller.
-
-When a route leaves the round, divide it at the RunEnd of the producer. Run the prefix inside the callback. Break carries the index of the remaining route and any current error. Keep a pending return in the caller until the original return or Lose takes it. Match the index outside the callback. Continue that same route at the end, including its changes, guard and error branch. Repeat at each enclosing producer. Neither the consumer error nor the pending return enters a producer handler.
+Create a synchronous sequence by storing the admitted owner and request future without executing the first source statement. The start gate permits an unopened close. A request advances to the next offer or completion. A claimed item passes to the consumer. An unclaimed one remains covered by the active close. A resumed offer continues after the yielding statement. Preserve delegated requests and close the outstanding delegate when the selected departure requires it.
 
 ### Choosing a traversal
 
-Read the writer interface once per loop form. `Frames.walk(body, loop, running)` permits a consuming round without a pause. The sequence may come from a field or argument. Set running only in the run entry of the enclosing synchronous producer. In the request entry the same Yield pauses. A false answer uses Advance requests. Do not infer consumption from a call or a type.
-
-Emit the consumer body once. One traversal operation on the sequence runs the unopened producer or uses requests for the remainder of a begun one. A synchronous sequence passed as a value owns its inputs once. Its unopened form can offer two entries of one producer.
-
-- `run(consumer)` takes the inputs and lends each round a callback for the duration of the traversal. Use a borrowed `dyn FnMut` at an erased boundary. Keep the consumer transfer in its caller. Only the choice to continue or break crosses the boundary. When closing without opening, run Start.closed without delivering an item.
-- `start()` moves the same inputs into the continuation for individual requests. A first next or a waiting round takes this entry. A sequence that has begun always continues at the current request position, even in a consuming loop. Never restart it. Keep a close result until its RunEnd, as above.
-
-Use `Frames.traversal(body, call, running)` for a known maker with uniform Rust holders. A grant in the request form also works in run. A grant only in run changes how the same Call is written in each entry. For example, `yield* branch(n - 1)` takes a concrete input record in run and an independent sequence in the request form. A running traversal confers no right to store a frame. Only `Frames.inside` permits placing a request future and its item cell in the caller. Otherwise pin independently. Poll only on request.
-
-A local pinned request calls the producer future directly. It needs no wrapper returning an independent sequence. Keep that wrapper for public or indirect demand, for a call using independent storage and for a switching call using independent storage when its parent has a request entry. Read the same containment, traversal and uniform holder grants as for storage. Preserve the worker for every request and the walker for every direct round, including mixed local use.
-
-Emit just the entries used. Keep both for an exported, indirect or escaping synchronous maker and for mixed use. Propagate the enclosing entry choice through calls that switch with it, including cycles. Emit only requests for async producers. A Sequence with both entries owns one erased input record. A concrete traversal takes the inputs directly. Providers with only requests keep their own continuation.
-
-Inside run, only `Frames.relay(body, loop)` identifies a direct forwarding Yield. Pass the same consumer down through every level of recursive `yield*`. Do not add one callback per level. On a break follow the named Yield.closed and apply the inner close at the supplied RunEnd. Retain every surrounding cleanup and failure route. Inner failure takes Advance.failed. A transformed item, such as `yield x + 1`, needs a new callback. Within a placement cycle keep the erased sequence for that call so recursive Rust types stay finite.
-
-Exercise a moved parameter, destructured field, delegated and recursive producers, an already requested sequence, a changed item and a failing inner close on break. Check that each input is consumed or closed once. Compare every form with the ordered results and costs in part 8.
+Use the selected Traversal.protocol. A native element or scalar iteration must preserve all observations, delivery rights, exhaustion and close effects. Otherwise use the four helpers in [iteration](../lld/src/emit/statements/iteration.ts). Do not inspect consumers to generate an alternate producer body. The producer and its close remain valid for a public or stored sequence even when the first caller consumes it immediately.
 
 ### Stored requests
 
-The ordinary representation of a synchronous source with its own position is a cursor. Its step takes a mutable borrow and returns a result with an optional item. Close consumes the cursor and returns the close result. Store a heterogeneous cursor once as a boxed trait object in the sequence. Keep ownership through a move, advance once per request, and take the obligation before close. Exhaustion or failed completion consumes the cursor without closing a second time. A dropped live handle enters close once and reports an unhandled close failure.
-
-The writer emits the native iterator at the selected conversion (part 6C
-§6). With a traversal grant, use a Rust for loop. Otherwise give the
-stored cursor one iterator, one step and the declared close action. Both
-forms advance only on demand. Under the native guard, convert a successful
-item in place. For an item result, propagate its converted error at that
-step before transferring the item. A plain item goes directly to its
-consumer without an intermediate Result. In a cursor only the step itself
-has the required result of an optional item. No separate iterator helper
-lives in the runtime.
-
-In the layout, associate each native iterator conversion with the checked
-external. Use the same traversal grant as for a program maker and infer
-the holder types. A native iterator has no program frame. Keep the concrete
-producer returned by the selected adapter until the loop or its checked
-end. Emit the stored and concrete adapter forms only as used. A function
-value still uses the stored form. The printer of native calls writes the
-Rust iterator steps, with the item expression supplied by the expression
-printer.
-
-Guard native destruction on every exit. Close a live iterator once on
-abandonment, even unopened. A failed step or exhaustion consumes the
-iterator without a second close. Keep the consumer outside the native
-guard and apply §6 when the body and close both fail.
-
-A generated producer with distinct suspension points carries its current state and the live data required by that state. For a synchronous stored body use typed state and saved selections. Reconstruct a reference from its saved field, tag or position only where the checked lifetime permits. For a real suspension that needs a Rust future use the request protocol below. Prefer the direct traversal above whenever granted. Never store an address into the producer.
+A native stored cursor retains one iterator with the declared step and close. Advance only on request. Convert the result while its guard and backing are valid. A failed conversion follows the selected departure before the consumer takes an item. An exhausted request produces no item. Keep a plain item plain. The cursor step alone needs the optional item result. A suspended request keeps its source and active support until the selected delivery or close. No extra iterator helper or second entry is required.
 
 ## 8. Async sequences
 
-Use the same gate and single outstanding request. The waiting variant of Produce returns a future owning the producer. Poll on the caller's thread. Only on Item give the producer back to its source slot. A subsequent wait in the loop body retains the restored producer if listed in Frame.live. A close before delivery takes the outstanding request instead. There is no prefetch or queued second next.
-
-For an individual request that suspends, use the Rust future as the typed continuation. On a contained path declare the item Cell before the local pinned Option. Lend the Cell to the producer for the frame lifetime, independently of the shorter borrow of the slot during a request. Pin the frame in its caller. For stored, recursive or handed-on futures use `Pin<Box<dyn Future>>` in the sole handle. The producer and that handle share one `Rc<Cell<Option<T>>>` on the owning thread. There is no additional allocation per item. Only an independently owned frame may erase the concrete type without a caller lifetime. Keep a borrowed frame within its proved scope.
-
-At Yield, fill the empty slot before suspending. Transfer by taking its content exactly once. Close enters via the close context at Start, a pending child or the paused Yield. Only a still-present item needs its end. Invalidate the request before destroying a completed frame and preserve the last failure. No constructor requires an unsafe call to install storage.
+Use the same gate and one outstanding request. AsyncSequence permits a waiting request. Preserve the eager start of the request, the delivery point, pending child and resume context. A request failure and a failed close have different recipients. End an outstanding owner or offer exactly once before reclaiming storage. A synchronous cursor cannot silently acquire an async turn.
 
 ## 9. Results from outside
 
@@ -248,13 +123,13 @@ Use the checked transfer rights and the writer interface payload crossing. Check
 
 ## 11. An entry that waits
 
-Enter `selection.driver.start` once if present. The checked wrapper supplies the application to the selected launch overload. Otherwise call synchronous main directly. The runtime translates the final outcome to process status.
+Enter `facts.driver.start` once if present. The checked wrapper supplies the application to the selected launch overload. Otherwise call synchronous main directly. The runtime translates the final outcome to process status.
 
 Apply the allowed target differences and result rules. Drain after success or an accepted failure. On the first unhandled main, task or end error close pending main and remaining tasks. No later acceptance cancels shutdown. End remaining handlers. Repeat that policy for new work from any end until both sets are empty. Retire one registration at a time. Service work started by its end before retiring the next. Keep the uncaught hook until other work ends. Keep services live throughout. Explicit exit bypasses this loop.
 
 At a library boundary take a caller executor exactly when required. After eager polling a started handle can escape only if the incoming loans have ended. Give the host an explicit fallible close.
 
-When the library hands out a task root (`selection.outside.taskRoot()`), export
+When the library hands out a task root (`facts.outside.taskRoot()`), export
 `tsonic_driver::independent(task, &executor)`. The client may await in its own chain or give the
 owned task to this entry. The entry returns the task or a failure. Use the selected frame and
 the same retention operation as a stored call, with the independent flag set. Admit a pending
@@ -383,7 +258,7 @@ A native completion maps only a delivered value. Propagate a failure or
 close without running that conversion. Use the same eager start and
 owner path for async calls through a function value or interface.
 
-At a reached Call returning an owned task use selection.index.retainsTask(body, operation).
+At the call producing an owned task use Invocation.retainsTask.
 An immediate await, forwarding call or Background needs no extra admission at Call. If the call
 retains a pending task without a root, admit it once with independent false. On a later await,
 retire its notification and registration before polling the same pin with the parent's context.
@@ -400,7 +275,7 @@ detaching both before and after completion, and cancelling an outstanding subscr
 
 For each checked `task.suspend` external use its own id and caller effect. Move registration into the call once. Supply the optional predicate only where selected. The completion consumes its result into the owner slot. Store the stop action supplied by registration on the frame. Revoke on close before releasing the backing. A late signal has no right to deliver another result. If registration fails, run cleanup of transferred and pending inputs according to the checked route before propagating.
 
-Use `emit/control/suspend` for the checked wait and `printer/frame` for the typed pin and delivery. Invocation, release and failure use their own selection answers. The package offers an unobserved failure when it retires the frame. Preserve the same owner through the entire registration, including an immediate delivery.
+Use `emit/suspension/resume` for the checked wait and `printer/frame` for the typed pin and delivery. Invocation, release and failure use their own selection answers. The package offers an unobserved failure when it retires the frame. Preserve the same owner through the entire registration, including an immediate delivery.
 
 Check both overloads, the reached driver entries and the generated
 delivery in test/command/host-graph.test.mjs. Run the six common
@@ -421,7 +296,7 @@ release binaries to exercise both first resume and first close.
 
 ## 16. Consuming calls, threads and pooled jobs
 
-Use the closure contract for invocation and part 9 for transfer. In layout and tree keep
+Use the closure contract for invocation and the shared thread contract for transfer. In layout and tree keep
 callableOnce separate from the native callback time contract. Carry threadQualified through storage,
 including the Send and Sync bounds of erased functions and interfaces. A threadBound owner cannot supply
 either guarantee. Preserve the checked type at every producer and consumer. Rust also checks the concrete
@@ -435,11 +310,11 @@ the existing box or reference at the checked conversion. It keeps the backing al
 union, wrapper allocation or new loan is needed. Check a qualified shape passed on as an ordinary shape
 when only the weaker method returns a Result.
 
-In emit/operations take a consuming callee into the checked preparation slot before evaluating further
+In emit/expressions/calls take a consuming callee into its selected preparation binding before evaluating further
 arguments. Its planned end releases the environment on preparation failure. Invoke by value. For an owned
 capture environment use the typed binding of part 4 with a consuming receiver and FnOnce. In emit/routine
-move the fields into the body capture slots. Their checked moves and exits end just the remainder,
-including on failure. A job never called ends its whole environment through TryRelease. Use Closure.type
+move the fields into the body capture bindings. Their checked moves and exits end just the remainder,
+including on failure. A job never called ends its whole environment through TryRelease. Use the selected callable type
 for each body. At a checked Widen between callable contracts keep the source in a typed case of the
 destination. The contract can only lose rights, so these cases cannot form a cycle. Invoke the original
 callable with its own receiver and failure form. A repeatable supplier keeps its environment until the

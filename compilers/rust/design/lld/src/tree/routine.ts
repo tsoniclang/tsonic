@@ -1,0 +1,65 @@
+/** [lld]
+ * Owns: One selected native routine with its calling convention.
+ * Excludes: Source semantics or an executable copy of shared instructions.
+ */
+
+import { design } from "../../design.js";
+import { type ImplicitlyCopyable, type uint32 } from "@platform/core";
+import type { Mark } from "./attribute.js";
+import type { Block } from "./block.js";
+import type { Run } from "./run.js";
+import type { Parameter, Type } from "./type.js";
+
+export class Convention implements ImplicitlyCopyable {
+    readonly waits: boolean;
+    readonly yields: boolean;
+    readonly callsSelf: boolean;
+    readonly acknowledged: boolean;
+
+    constructor(waits: boolean, yields: boolean, callsSelf: boolean, acknowledged: boolean) {
+        design();
+    }
+}
+
+export class Effects implements ImplicitlyCopyable {
+    readonly callsSelf: boolean;
+    readonly acknowledged: boolean;
+    readonly fails: boolean;
+    readonly inline: boolean;
+    readonly waits: boolean;
+    readonly yields: boolean;
+    readonly attributes: Run<Mark> | null;
+
+    constructor(fails: boolean, convention: Convention, attributes: Run<Mark> | null, inline: boolean) {
+        design();
+    }
+}
+
+export class RoutineName implements ImplicitlyCopyable {
+    readonly module: string;
+    readonly worker: string;
+    readonly owner: string | null;
+    readonly name: string;
+
+    constructor(module: string, worker: string, owner: string | null, name: string) {
+        design();
+    }
+
+    scope(): string {
+        design();
+    }
+}
+
+export class Routine implements ImplicitlyCopyable {
+    scoped: boolean;
+    holdsExecutor: boolean;
+    readonly item: RoutineName;
+    readonly inputs: Run<Parameter>;
+    readonly result: Type;
+    readonly body: Block;
+    readonly effects: Effects;
+
+    constructor(name: string | RoutineName, inputs: Run<Parameter>, result: Type, body: Block, effects: Effects) {
+        design();
+    }
+}

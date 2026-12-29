@@ -4,86 +4,15 @@ Emission of a [closed typed body](../../../shared/design/hld/bodies.md) as a Rus
 
 ## 1. Files
 
-| File | Owns | Excludes |
-| --- | --- | --- |
-| `emit/routine` | the function of a body: its inputs, its result, its error, whether it is async | the statements |
-| `emit/routine` | the inputs of a function and their names | |
-| `emit/body` | typed statements and expressions, protected blocks and departures | |
-| `emit/slots/space`, `emit/routine` | typed bindings that require conditional initialization | which slots these are |
-| `emit/frame/source` | the selected body, its bindings, uses and events | |
-| `emit/routine`, `emit/frame/source` | the blocks of the output, and the place where the variable of a slot is declared | |
-| `emit/frame/frame` | binding identities, current native scope and statements written so far | |
-| `emit/types/typing` | the type of Rust for a value, a loan, an input and a function value | |
-| `emit/slots/operand` | an operand as an expression, and where a result goes | how a place is written |
-| `emit/operations/compute`, `emit/values/number` | arithmetic, comparison, conversion, their checks | places |
-| `emit/operations/call` | inputs, the result, the way of an error | which function: `Program` |
-| `emit/types/arrow`, `emit/types/environment` | the code of an arrow, and the struct of what it has captured | |
-| `emit/operations/closure`, `layout/environment`, `emit/adapters/plain` | environments and function values | the captures, which are in `Program` |
-| `emit/values/view`, `emit/types/interface`, `layout/view` | trait and read representations | deciding delivery or slot order |
-| `emit/control/control` | complete blocks, their results, branches, loops and jumps | releases |
-| `emit/releases/ending`, `emit/control/finalizer` | Rust blocks for the checked destinations and bound waiting entries | deriving handler eligibility |
-| `emit/operations/parts` | `Unpack`, `UnpackList` | |
-| `emit/operations/list` | `Split`, `Bound` | |
-| `emit/operations/machine`, `printer/machine` | [closed instructions](10-machine.md) | recognizing a source method |
-| `emit/module`, `emit/frame/link` | what a module contains and uses | names, which the printer chooses |
-
-See [values](02-values.md), [loans](03-loans-and-releases.md), [suspensions](05-tasks-and-threads.md) and [external calls](06-libraries.md).
+[The common outline](../../../shared/design/hld/writers.md#common-writer-outline) assigns the same form handlers to all four targets. [The Rust writer](writer.md) supplies the calling convention, cleanup and activation choices. See [output](01-output.md#1-directory-structure) for the only file inventory.
 
 ## 2. Operations
 
-Visit each reached typed construct from its parent. Match exhaustively. The names below identify meanings carried by those constructs and their proof sites. They never identify instructions for the writer to walk. One store, for example, can have selection, hold, check, write and release facts.
-
-| Checked form | Source example | Shared fact | Rust or condition |
-|---|---|---|---|
-| `Move` | `move(x)` | Place, arm and transferred duty | `let y = x` |
-| `Copy` | `const y = n` | selected view and representation permission | [Part 2 §10](02-values.md#10-copies) |
-| `Borrow` | `see(x)` | Place, access, view and support | `&a.x` |
-| `Write` | `p.x = v` | Taken, view, prefix(write), Replace and replaced | `a.x = v` |
-| `Pin` | `a[i] += f()` | Saved path, owner and indices | `Save the index in let i = index() where needed. No content access.` |
-| `Unpin` | `a[i] += f()` | Matching hold and final use | `no expression for Unpin` |
-| `Arithmetic` | `x + y` | domain, operator, policy and failure edge | `x.wrapping_add(y)` |
-| `Unary` | `-n` | operator, domain, policy and operand, only next | `n.wrapping_neg()` |
-| `Compare` | `x === y` | Relation and subject including identity | `a == b` |
-| `Not` | `!ok` | Truth operand | `!b` |
-| `Convert` | `int32(n)` | Source and target domains, conversion rule and policy | `number::convert(x,site)?` |
-| `Bound` | `xs[i]` | Below or Through, fails and acknowledged | `i < n or i <= n, then the specified failure edge. Only an exact acknowledged index has the exception above.` |
-| `Test` | `is<A>(v)` | Place, closed arms and view | `x.is_some()` |
-| `Begin` | `const p = { x: f() }` | Incomplete owner, construction and arrival order | `let first = f()` |
-| `Complete` | `const p = { x: 1 }` | Matching completed owner | `Row { x:first, y }` |
-| `ArrayBuild` | `[a, b]` | Array or list and ordered takes | `vec![a,b]` |
-| `ArrayFill` | `new uint8[16]()` | Extent and zero rule | `[0i32; 4]` |
-| `Unpack` | `const { x, y } = move(p)` | Layout order and part slots | `let Row { x, y } = row and end omitted parts` |
-| `UnpackList` | `const [a, , ...tail] = move(xs)` | Width, named indices, original count and pattern intervals | `xs.into_iter()` |
-| `Split` | `const [a, b] = s.split(i)` | Source loan, at, both results and access | `xs.split_at_mut(i) after the checked cut` |
-| `ClosureBuild` | `const f = () => x` | Closure identity, ordered captures and inside | `\|x:i32\| x.wrapping_add(x)` |
-| `InterfaceBuild` | `const r: Reader = new FileReader()` | Delivery, value, access and inside | `Box::new(x) as Box<dyn Shape>` |
-| `Widen` | `const v: A \| B = a` | conversion(widen), possible arms, payload and access | `Some(x)` |
-| `Join` | `s + t` | Ordered parts and prefix at a later Write | `key.push_str(&suffix) on a granted unique prefix at Replace` |
-| `Call` | `f(x)` | Resolved target, receiver first, prepared inputs and result | `f(a,b)` |
-| `Start` | `function* items(): Sequence<int32> { yield 1 }` | Unopened producer inputs, first request and close | `items.start().await` |
-| `Background` | `saveReport()` | Task handed to current thread | `t.background(site)?` |
-| `Await` | `await read()` | Taken task, result, error, suspension and close | `child.await at the granted wait, handle.wait().await for retained work` |
-| `Yield` | `yield item` | Taken item, ready and handoff | `items.give(x,end).await` |
-| `Advance` | `for (const i of xs) use(i)` | Source, item and end block | `iter.next()` |
-| `Scope` | `{ const x = make() }` | Scope mark, flags, body and exits | `{ let x = f(); x }` |
-| `Choose` | `if (ok) f()` | Test, yes and no blocks | `if c { a } else { b }` |
-| `Loop` | `while (ok) step()` | Mark, body, step and request | `loop { if !ok() { break } }` |
-| `Protect` | `try { f() } finally { g() }` | Body, optional handler and pending finalizer | `match f() { Ok(x)=>x, Err(e)=>recover(e) }` |
-| `Leave` | `return x` | Exit tag, result, error or loop identity | `return x` |
-| `Instance target` | `read(x)` | Closed application, signature and form | `crate::main::score(x)` |
-| `SlotTarget` | `reader.read()` | Requirement position and possible deliveries | `receiver.method(x)` |
-| `ValueTarget` | `cb(x)` | Callee slot or constant, known instance, closure, external or unknown, exclusive | `f(x)` |
-| `External target` | `hostWrite(s)` | Selected link, ExternalRules, receiver and input rules | `provider::read(x)` |
-| `MachineTarget` | `xs.add(v)` | closed operation, type, optional old view and ordered inputs | [Part 10](10-machine.md) |
-| `Kernel launch` | `launch(kernel)` | Launch, fixed function, device entry, captures, access and feature plan | `No implementation for device launch. Report the declared target limitation.` |
+Use [the statement signatures](../lld/src/emit/statements/statement.ts) and [expression signatures](../lld/src/emit/expressions/expression.ts) for every closed kind. A generated declaration, callable, constructor, hook or producer has the same read boundary. Machine operations enter through Invocation.target. The primitive receives prepared arguments and its checked premise at invocation. Use [part 10](10-machine.md) for the native boundary.
 
 ## 3. Instances
 
-Use the closed signature and form from the program tables. Ordinary enters the Rust function directly. Task enters the eager wrapper. Sequence and AsyncSequence package a synchronous or waiting producer. Constructor(receiver) uses part 2's result storage. Closures have only the first four forms. Do not recognize a form from the return type.
-
-Emit one function per closed instance. A missing slot name gets an id-based binding. Preserve every input position, including an ignored one with end work. Use this body's own ids even if another instance shares a native helper.
-
-Test `made()` before reading an instance declaration. A made copy has only its closed owner, no declaration, type arguments or quotes. Intern and name it by that type, using the supplied module and the first request site for messages. Do not attach it as a source method. Direct calls, function references and the clone edge of Resize use the same selected instance id. Its inputs, failure and release obligations follow the ordinary body convention.
+Read the form, signature, definition, owner and actuals from SelectedBody. Emit one item for each selected identity. A generated function may have no definition name. Use its selected site, signature and private identity. A closure takes the indicated captures in order. A constructor uses its selected receiver. All routines enter the root sequence through writeBody.
 
 ## 4. Order of reading
 
@@ -111,13 +40,13 @@ Start with the selected expression. Emit its children in their required order wi
 | `Slice<T>`, `mut<Slice<T>>` | `x: &[T]`, `x: &mut [T]` | a part, or the whole |
 | any of these, in an async function or a generator | [part 5](05-tasks-and-threads.md#4-await) | |
 
-- InstanceId calls the named function. SlotTarget uses the receiver trait slot. ExternalId enters part 6. MachineTarget uses part 10. Read the selected call target before dispatch. ValueTarget borrows a repeatable callee through invocation and takes a consuming one by value under part 5 §16. A known instance, closure or external can call its adapter directly. Null uses the dynamic table. Preserve the callee owner and its scheduled end in all cases.
-- The physical order of the inputs is that of the selected call’s uses. The receiver is the first one.
+- Invocation.target distinguishes a selected BodyId, ExternalId, DispatchSlot, Callable and MachineTarget. The latter selects [part 10](10-machine.md#4-machine-call-ownership). Bind a known callable directly only with its supplied receiver and environment.
+- Evaluate Call.callee, then receiver and inputs. Keep the receiver separate from input numbering when consulting Invocation.suppliers.
 - **Inputs that lend to the result** use native lifetimes where expressible. Preserve the actual receiver and contributing fields. Reborrow from the original backing for the approved interval. Only erase when necessary under part 3. The declared ABI and callers must agree.
 - **Result.** Use `T` or `Result<T,Failure>` according to the checked effect. For `borrow<X,x>` with a single external input use `fn get(x:&X)->&X`. Preserve independent origins on aggregates.
 - Use `?` only for bare propagation. A discarded native result may drop at the statement only when its permitted end is exactly there. Otherwise retain its checked storage.
 - **R3.** Use `?` where the failed departure is exactly propagation to the enclosing Rust result boundary. This includes infallible automatic ends that consume the checked owners at the required time in the required order. No outstanding guard change, explicit end, catch, lost result, suspension or closing transition may be skipped. A local immediately invoked closure returning `Result` can delimit a group of such sites only when it preserves captures, moves, borrowing and lifetimes. Otherwise use a labelled block and `match` to leave it with the pending outcome. Run its one cleanup after the block. Keep success and failure sites. Test return, discard, handler, finalization, cleanup and mandatory failure in `test/output/propagation.test.mjs`.
-- Give synchronous receiver methods with a shared verified cost of at most 64 operations the ordinary Rust `#[inline]` hint. This includes the common path of an allocator-backed list insertion even with its cold growth branch. Rust still decides whether to inline. Give no automatic hint to an exported C symbol, task or generator. Test a task beside a synchronous receiver. Keep explicit attributes separate.
+- Use SelectedBody.cost for the existing inline hint on synchronous receiver methods at or below 64. This hint never changes a boundary or forces a second visit.
 
 **R1. Local class members.** Use the checked application owner to place each
 selected local class constructor and receiver method in an inherent `impl`.
@@ -144,7 +73,7 @@ identity in `tree/expression` and `printer/frame`.
 
 Use explicit qualified calls with the receiver first. This preserves evaluation,
 passing modes and checked loans without Rust method lookup. Apply the same path
-to `emit/operations/call`, `emit/adapters/plain` and `entry`, `emit/types/interface`
+to `emit/expressions/calls`, `emit/adapters/plain` and `entry`, `emit/types/interface`
 and `struct`, `printer/code` and the selected project entry. Preserve
 the existing error, cleanup, attribute and safety decisions. Check constructed,
 read, mutable and specialized calls, trait and drop dispatch, borrowed results,
@@ -166,12 +95,12 @@ Use a Rust closure for an immediate call with a known environment. The signature
 This example needs exclusive access during each call. It has no escaping callback. Use a noncapturing adapter for a declared function requiring argument conversions. An infallible operation through a fallible table has the shared success proof. Never infer it from a source signature.
 
 - Read borrows `&Function_1`. Change borrows the slot for replacement. Only the owning handle has an end.
-- Build environment fields from Capture.value in order. Capture.source provides provenance only. For `let f=move(()=>n); n=9` transfer the prepared old n. Use the closure owner's module. Keep fields addressable while active, with part 3's storage for partial moves and replacements.
-- Use local capture storage only with the writer interface `inside` and a stable Rust lifetime through every use. Otherwise allocate. In `for(const n of rows) last=()=>n` preserve both environments until Install. End captures last first and free storage, queuing recursive ends on the current stack.
+- Build environment fields from FunctionValue.captures in order. Bind the selected Signature.captures in the referenced item. For `let f=move(()=>n); n=9` transfer the prepared old n. Use the closure owner's module. Keep fields addressable while active, with part 3's storage for partial moves and replacements.
+- Use local capture storage when Storage.escapes is false and all supplied support can remain live. An escaping capture moves to its selected environment. In `for(const n of rows) last=()=>n` preserve both environments until Install. End captures last first and free storage, queuing recursive ends on the current stack.
 
 ### Row 3. Functions without an environment
 
-For an ordinary private arrow use the writer interface `Selection.environmentFree(type)`. When proved, emit a Rust `fn` type alias.
+For an ordinary private arrow use the writer interface `facts.environmentFree(type)`. When proved, emit a Rust `fn` type alias.
 Write the function item or the zero-capture arrow's routine directly. Only an infallible entry in a fallible table needs an adapter
 that returns `Ok`. A static of this pointer type has a constant Rust initializer even for the zero-capture adapter. Use the same
 physical type when naming it and reading it. Neither lazy construction nor a fixed wrapper is needed for the pointer. Preserve the
@@ -205,32 +134,24 @@ Cover the stored constructor, execution, cleanup and mixed producers in `test/ou
 
 ### R2. Private call tables
 
-Use the writer interface `Selection.failures` once for this selection.
+Use facts.failures on this selection.
 Read `value(type)` for an arrow, `requirement(id)` for a method and
 `body(number)` for an ordinary entry, including a closure. Use the same
 body number for the routine, returns, direct calls, adapters, hook calls,
 program start, exports and manifest. Keep the verified execution and
 close contracts of delayed bodies. A Rust task adapter must start the
 task at its checked position and deliver a startup error there.
-For a table returning a Task use the existing `startsTask` answer for
-its value or requirement. Where startup is possible the Rust adapter
+For a table returning a Task keep the selected failure convention for its value or requirement and the call-specific Invocation.fails. Where startup is possible the Rust adapter
 returns the Result of `task::started`. This convention does not make a
 later execution error an invocation error.
 
 The call table and the individual call can differ. Use
-`operation(program, number, id)` at the call. A plain table needs
-neither an `Ok` nor an unwrap. A known plain operation on a mixed table
+Invocation.fails and Invocation.signature at the call. An infallible table needs no extra Ok wrapper. A known infallible call on a mixed table
 still receives its table's result. Preserve independent shortening and
 release failures, handlers, control transfers and delayed execution.
 The Rust writer must not scan suppliers to infer a failure contract.
 
-A protected block precedes its handler and finalizer in the Rust tree.
-Record the catch destinations and waiting numbers actually written into
-the block, including those reached through a failed end. Emit a handler
-only if a jump names it. Emit resume arms only for numbers saved by that
-routine. A missing invocation edge cannot leave a stray error return in
-an ordinary function with a plain result. This is a use of Rust labels,
-without a second analysis of control flow.
+Protected names its handler and finalizer. Emit each reachable child at its supplied destination, including a handler reached only through a failed end. Use native Rust labels for shared destinations.
 
 Check the private chain through a function value, both orders of mixed
 deliveries, boundary values, captures, method slots, task starts and
@@ -278,147 +199,23 @@ accept references for borrowed receivers. An owned slot takes `self: Box<Self>` 
 
 ## 8. Control flow
 
-| Operation | Rust |
-| --- | --- |
-| `Choose` | `if`, `else`; `if c { a } else { b }` as a value if both sides are short expressions |
-| ordered tests granted by the writer interface | one `match` with the selected place as subject |
-| remaining `Choose` linked by a final `Choose` in the `no` block | Follow the tests iteratively. Emit one labelled block of successive `if` statements. A taken arm that finishes locally leaves this block. Keep the false edge and preparation for the next test after that `if`. |
-| Test | evaluate the place even for an always true or false match |
-| ordinary Loop | For the body guard granted by the writer interface use `while test { … }`. Otherwise use `loop { … }`. |
-| `Loop` with a step | Put the step last in the loop. When a body continue must reach that step, label the body and use `break 'next`. A continue in the step goes directly to the loop head. |
-| `do … while (c)` | the same, with the test in the step |
-| `Leave` of a loop | `break`, `continue`, with the label if it is not the innermost one: `break 'loop_2` |
-| `switch` | save the operand once and follow the ordered `Choose` tests by the same rule |
-| Caller | `return value;` or `return Ok(value);` |
-| CallerError or Handler | `return Err(e);` or `break 'handler e;` |
+Use [the common child order](writer.md#3-children-and-effects). Preserve declared blocks, patterns and handlers even when their only reachable entry is a failed end. Use Rust if and match for equivalent tests. Dynamic cases remain ordered guarded tests. A switch default appears once. A Jump uses its target statement identity and selected continuation. Label an outer Rust loop or block when a nearer break or continue would select the wrong construct.
 
-Read the loop's initializer, test position, body and step. Emit `while` for a head test, including a block expression for any preparation with matching scope. Use `loop` for an unconditional loop and a tail test after the body for a post-test loop. Retain a diverging test inside the loop when a header would change the Rust result type. A failed test uses its own departure. A labelled block is needed only to reach a real step or a different enclosing destination.
-
-Before making a jump, inspect the checked destination and the origin of this route. For LoopStep from an empty body or the last completion or leave in the same ordinary loop body, finish all actions and fall through to the step. A trailing scope can fall through only if it too is last. A choice arm, traversal, failure or resumed transfer keeps its own destination. Count only actual jumps when deciding whether to label the step. For a local exit use plain `break` or `continue` wherever Rust reaches the checked destination. Preserve an explicit target across another loop or labelled block. Keep the traversal exit protocol of section 9. Drop an empty else. Invert the predicate when only the false arm does work. Evaluate a test with effects even when both arms are empty. Select only the reached block of a literal truth value.
-
-A label is written only where a way needs it. Labels have the names `loop`, `next`, `ok`, `failed`, `choice` and `finally` with a number. Names of labels are apart from all others in Rust.
-
-Visit a selection with its single subject and ordered arms. Emit `match` when the keys and guards preserve the exact tests, binding lifetimes and miss route. Keep effectful tests on the paths that reach them. A conditional chain remains ordinary ordered control.
-
-Use Rust integer patterns at the checked width, boolean patterns, string literals on `as_str()` and single variant patterns on a closed union or option. A variant pattern ignores the payload so the arm can still borrow or move it. Keep the checked body, start and exits of each original choice. A miss takes the final false edge to the original remainder, including its first preparation. Omit a wildcard only when the native patterns exhaust the type and the remaining edge cannot run. For a key without an equivalent Rust pattern keep ordinary control. No target search for equal tests.
-
-For `switch(f()){case 1: return a; case 2: return b; default: return c}` the result of `f()` can feed `match n { 1 => return a, 2 => return b, _ => return c }`. A subsequent case that calls another function stays on the miss path.
-
-For a chain assigning `x`, emit `'choice0: { if a { x = 1; break 'choice0; } let b = test(); if b { x = 2; break 'choice0; } x = 3; }`. Keep every edge action and outward transfer. Test 1,000 integer cases and 1,000 text cases with ordinary Rust stack settings. Neither writer recursion nor Rust nesting grows with the number of arms.
+For a loop with a step wrap the body in a labelled block when a continue must reach the step. Break to that block from the continue path after its cleanup. The step executes once and the next test follows. A post-test loop enters the body before testing, including the first iteration. An abrupt exit skips any unused step and test.
 
 ## 9. Loops over values
 
-Use the traversal child and its selected protocol. Prepare its source and backing once. Choose a native `for` for an ordinary traversal with corresponding round and close behavior. Emit an index only when needed. Preserve explicit user count and access calls. A cursor carries its selected request, absence test, delivery and close. An ordinary numeric loop stays in section 8.
-
-    // Element on a slice. The slice already includes the base offset.
-    for (i, element) in source.iter().enumerate() {
-        let at = i as u32;
-        visit(at, element);
-    }
-
-    // Scalar
-    for ch in text.as_str().chars() {
-        let value = u32::from(ch);
-        visit(value);
-    }
-
-    // Produce. Each next owns the producer.
-    'after: {
-        loop {
-            let request = producer.take().unwrap().next();
-            match wait(request).await {
-                Item(rest, value) => {
-                    producer = Some(rest);
-                    visit(value);
-                }
-                Exhausted => break,
-                Failed(e) => return Err(e),
-                Closed(c) => return close_request(c),
-            }
-        }
-        // ended block and its checked exit
-    }
-
-The wait adapter performs the first closed action under part 5. `close_request(c)` follows its outcome without ending the request again. For waits=false use part 5 §7 when the loop may consume without pausing. Otherwise match the request directly and omit Closed. A direct error return assumes bare propagation. A null item is present. Delegation uses the supplied Yield.
-
-For an explicit element or scalar request use `let Some(pattern) = iter.next() else { … };` at that request. The else block is the supplied end and leaves the round. Bind the item in the pattern and set the checked position or scalar only on success. For example, `let Some((at, item)) = iter.next() else { break 'outer0; }; index = at as u32;` keeps one binding for the reference and does not move it through a second place.
-
-The iterator holds progress. Keep the current position independently for every dependent access. Bind the relative position only if needed independently. The current item uses the iterator reference directly. Other indices still use part 2. Save the live bindings through suspension as in part 5. When an address cannot survive a pause, use a Rust loop with a saved cursor over the same backing. Nested loops have separate state. No second probe or advance occurs on resume.
-
-Initialize the round on request, including exhaustion. Where initialization or work cannot fold into `for`, use `loop { init_round(); match iter.next() { … } }`. Normal exhaustion alone runs the ended block. Enclose the loop and that block in a labelled Rust block. An outward break takes the supplied cleanup and skips the exhaustion code via `break 'after`. A local continue reaches the empty step only after its route, including any finalizer. Close only a still-held producer via the supplied action. Failure and exhaustion have consumed it.
+Select the native protocol from Traversal.protocol. Elements may use a native iterator only when source stability, access and observability permit. A changing indexed source retains its own test and saved index. Scalars iterate by the selected scalar semantics. A cursor uses its selected requests. A producer uses [part 5](05-tasks-and-threads.md#7-sequences). The four iteration helpers keep request, deliver, exhaust and close distinct. Assign the item only after successful delivery. Do not run exhaustion on an early exit. Enter the supplied close for every departure that owes it.
 
 ## 10. Taking values apart
 
-| Operation | Output |
-| --- | --- |
-| Unpack | Take a generated struct apart with its field pattern. Include unnamed destinations. A foreign layout uses its supplied fields. Free empty storage. |
-| UnpackList | Use an array pattern for a complete fixed array. For a dynamic count, gaps, a tail or remaining duties use an owning iterator. Follow the writer interface's clipped partition and destinations, including empty gaps. Keep unclaimed positions for EndRemaining. No automatic drop of observable residue. |
-| Split | take the loan and perform the indicated check. Use split_at or split_at_mut. On failure neither output exists. |
-| `SharedStep` in a place | a `match` over the arms ([part 2](02-values.md#4-absence-and-unions)) |
-| `Test` with several arms | [part 2](02-values.md#4-absence-and-unions) |
-
-For `const [a,b]=move(pair)` with the exact extent two, use `let [a,b] = pair;`. Require the closed extent, every position in order, no count, skipped or tail destination and no element conversion. For a generated struct include the layout destinations in order, omitting only an internal identity marker. Read the owner once. Keep every end on its checked route.
-
-Use a binding pattern when the unpack is at the root and each ordinary slot has that single source according to Fillers. Suppress the earlier declarations in that case only. Otherwise assign to the existing slots with a destructuring assignment. If an install needs a separate storage operation, keep its individual write. Do not introduce a shadow that disappears before a join.
-
-For `const [a,,c,...tail]=move(xs)` and length two, Rust `let mut it=xs.into_iter(); let a=it.next();` consumes the first. The second belongs to the selected gap. c is None and tail is empty. Preserve the supplied order of any ends. A failure cannot cause a second visit to a committed gap.
+Destructure reads the source once. Use a native Rust pattern for a fixed, unconditional decomposition with equivalent ownership and effect order. Otherwise bind the subject and visit each part in order. Run each selector, PatternCheck, default and acquisition at its point. Failing after an acquisition leaves only the remaining parts for their projected ends. A skipped part can still own a duty. A list rest owns a fresh list or the transferred residual allocation. For a split use split_at or split_at_mut according to mode. Keep disjoint obligations and the source backing together.
 
 ## 11. Errors
 
-- NeverFails uses the direct native result. ReleaseFailureOnly and WrittenFailurePossible use Result at the escaping body boundary. Use `fails(operation)` separately for direct errors. A failed end can be the only route to a handler.
-- Emit the first failed check's Failure with the operation origin and exact message from the language faults.
-- Apply the foreign results, at delivery to program code. Preserve the text through transfers. Keep origin and close state separate.
+Use Result and the failure disposition in [the scope rules](writer.md#4-scope-and-transfer). The ordinary PassOn path is `?`. A tail call can return its Result directly. A local handler uses a Rust match. Only an error escaping the protected region may enter that handler. A failed end can be its sole source. Keep the original failure identity and claim. Run a finally body once for normal fallthrough, return, error and loop exits as selected, with its saved value and continuation. Keep execution and close errors distinct.
 
-**A written `try` with a handler** is the form of [part 3](03-loans-and-releases.md#7-releases), and what the handler does stands where the releases stand there:
-
-    try { count = read(path); } catch (error) { log(error.message); count = 0; }
-
-    'ok_1: {
-        let failure = 'failed_1: {
-            count = match read(path) { Ok(value) => value, Err(failure) => break 'failed_1 failure };
-            break 'ok_1;
-        };
-        log(&failure.message());
-        count = 0;
-    }
-
-Use the attached departures and [scope projection](../../../shared/design/hld/bodies.md#5-one-cleanup-per-scope). The verifier's instruction starts stay private.
-
-1. Use the actual event, outcome and active waiting and closing context. The body and each block have entry and fallthrough even when empty. A proved impossible outcome produces no code. An absent required answer stops emission.
-2. Transfer to the supplied scope entry, retaining the pending reason and payload. Emit shared work once as in part 3. A failed end takes its supplied successor once. Sample guards before changing them.
-3. Adopt the arrival's context. Continue at the named child, loop phase, handler, finalizer, close, resume or caller. Never repeat a completed child. A continue from the step enters the next head test. Handler entry takes its error after initializing its scope. See part 5 for paused and closing control.
-4. Finalizer saves the given Waiting row with its parent, pending value or error, close and resume route. Use the protected statement’s bound continuations. Emit one Rust block for that finalizer. Distinguish arrivals with locals or typed variants only where native control joins them. An internal catch retains the outer reason. Only ResumeWaiting consumes the saved transfer normally. A replacement consumes the specified Lose or ends on its own route.
-5. Render Normal as ordinary flow, Returning as the held Void or Value, Raising as the error home, Breaking and Continuing as labelled destinations, ClosingBody as close with an optional error. Use `arrival` even for a route without work.
-
-For `try{return make()}finally{note()}` with no other cleanup, failure of make must still run note. If note fails after make succeeded and the result has a fallible end, the lost result goes through its own failure path. With a direct last-error route the Rust shape is
-
-    let pending = make();
-    match note() {
-        Ok(()) => pending,
-        Err(e) => match pending {
-            Ok(v) => match end(v) {
-                Ok(()) => Err(e),
-                Err(last) => Err(last),
-            },
-            Err(_) => Err(e),
-        },
-    }
-
-A waiting row names a local entry. Its inherited parent, closing context and payload location are bound on the actual incoming transfer. An inner handler binds only its error. At ResumeWaiting restore the saved parent and close and enter that activation’s resume route once. If another transfer displaces it, consume only the indicated payloads at the prescribed boundaries. An unbound entry, stale payload or mismatched return is an internal error.
-
-For `try{return make()}finally{try{note()}finally{tick()}}` take make and tick as infallible. If note fails, its error waits for tick. A successful tick restores the inner exit. Only an escaping error abandons the outer result. With simple direct exits the Rust form is
-
-    let outer = make();
-    let inner = note();
-    tick();
-    match inner {
-        Ok(()) => Ok(outer),
-        Err(e) => { end(outer); Err(e) }
-    }
-
-Here end is infallible. Reuse the inner block for a different outer reason by binding the enclosing locals at entry. The inner block never switches over all combinations of callers. A pause retains these same bindings as in part 5.
-
-No way number or unchecked unwrap is necessary here. If different pending transfers target several loops use a native enum with a variant per distinct continuation. Index the corresponding block at generation time. Do not ship the checked graph as runtime state.
+See [the Rust readings](body-readings.md) for an earlier argument ended by a later failure, a file released once on every path, a pending return and a replacement that completes after old-end failure.
 
 ## 12. Numbers
 
@@ -426,21 +223,21 @@ Use the exact numeric widths in part 2. Integer division and remainder check zer
 
 | Checked form | Source example | Shared fact | Rust or condition |
 |---|---|---|---|
-| `NumericOperator.Add` | `x+y` | Arithmetic or Unary, domain and policy | `x.wrapping_add(y)` |
-| `NumericOperator.Subtract` | `x-y` | Arithmetic or Unary, domain and policy | `x.wrapping_sub(y)` |
-| `NumericOperator.Multiply` | `x*y` | Arithmetic or Unary, domain and policy | `x.wrapping_mul(y)` |
-| `NumericOperator.Divide` | `x/y` | Arithmetic or Unary, domain and policy | `x.wrapping_div(y)` |
-| `NumericOperator.Remainder` | `x%y` | Arithmetic or Unary, domain and policy | `x.wrapping_rem(y)` |
-| `NumericOperator.Power` | `x**n` | Arithmetic or Unary, domain and policy | `x.wrapping_pow(n)` |
-| `NumericOperator.BitAnd` | `x&y` | Arithmetic or Unary, domain and policy | `x & y` |
-| `NumericOperator.BitOr` | `x\|y` | Arithmetic or Unary, domain and policy | `x \| y` |
-| `NumericOperator.BitXor` | `x^y` | Arithmetic or Unary, domain and policy | `x ^ y` |
-| `NumericOperator.ShiftLeft` | `x<<n` | Arithmetic or Unary, domain and policy | `x << n` |
-| `NumericOperator.ShiftRight` | `x>>n` | Arithmetic or Unary, domain and policy | `x >> n` |
-| `NumericOperator.ShiftRightUnsigned` | `x>>>n` | Arithmetic or Unary, domain and policy | `((x as u32) >> n) as i32` |
-| `NumericOperator.Positive` | `+x` | Arithmetic or Unary, domain and policy | `x` |
-| `NumericOperator.Negate` | `-x` | Arithmetic or Unary, domain and policy | `x.wrapping_neg()` |
-| `NumericOperator.Complement` | `~x` | Arithmetic or Unary, domain and policy | `!x` |
+| `NumericOperator.Add` | `x+y` | Scalar.operation, domain and policy | `x.wrapping_add(y)` |
+| `NumericOperator.Subtract` | `x-y` | Scalar.operation, domain and policy | `x.wrapping_sub(y)` |
+| `NumericOperator.Multiply` | `x*y` | Scalar.operation, domain and policy | `x.wrapping_mul(y)` |
+| `NumericOperator.Divide` | `x/y` | Scalar.operation, domain and policy | `x.wrapping_div(y)` |
+| `NumericOperator.Remainder` | `x%y` | Scalar.operation, domain and policy | `x.wrapping_rem(y)` |
+| `NumericOperator.Power` | `x**n` | Scalar.operation, domain and policy | `x.wrapping_pow(n)` |
+| `NumericOperator.BitAnd` | `x&y` | Scalar.operation, domain and policy | `x & y` |
+| `NumericOperator.BitOr` | `x\|y` | Scalar.operation, domain and policy | `x \| y` |
+| `NumericOperator.BitXor` | `x^y` | Scalar.operation, domain and policy | `x ^ y` |
+| `NumericOperator.ShiftLeft` | `x<<n` | Scalar.operation, domain and policy | `x << n` |
+| `NumericOperator.ShiftRight` | `x>>n` | Scalar.operation, domain and policy | `x >> n` |
+| `NumericOperator.ShiftRightUnsigned` | `x>>>n` | Scalar.operation, domain and policy | `((x as u32) >> n) as i32` |
+| `NumericOperator.Positive` | `+x` | Scalar.operation, domain and policy | `x` |
+| `NumericOperator.Negate` | `-x` | Scalar.operation, domain and policy | `x.wrapping_neg()` |
+| `NumericOperator.Complement` | `~x` | Scalar.operation, domain and policy | `!x` |
 | `ArithmeticPolicy.Exact` | `x+y` | Policy and selected width | `x + y` |
 | `ArithmeticPolicy.Wrapping` | `x+y` | Policy and selected width | `x.wrapping_add(y)` |
 | `ArithmeticPolicy.IEEE` | `x/y` | Policy and selected width | `x / y` |
@@ -512,53 +309,4 @@ Keep the registration, delivery and stop functions of a suspension on their sele
 
 ### Body, control and callable rows
 
-| Checked form | Source example | Shared fact | Rust or condition |
-|---|---|---|---|
-| `Ordinary` | `function f(): void {}` | Synchronous entry | `fn f() {}` |
-| `Terminal` | `@finish end(this: owned<X>): void {}` | Terminal receiver ends fields | `fn end(self) {}` |
-| `Constructor` | `constructor() {}` | Begin receiver held through finalizers | `Self { n }` |
-| `Task` | `async function f(): Task<void> {}` | Inner result and execution errors | `async fn work() -> Delivery<i32> { Delivered(1) }` |
-| `Sequence` | `function* f(): Sequence<int32> { yield 1 }` | Start before first request | `sequence::Sequence<T>` |
-| `AsyncSequence` | `async function* f(): AsyncSequence<int32> { yield 1 }` | Request and wait | `sequence::AsyncSequence<T>` |
-| `Declaration` | `const x = f()` | Slot and first store | `let x = f()` |
-| `Expression` | `f()` | Effects, discarded result and possible Background | `f()` |
-| `Assignment` | `x += n` | Pinned path, old read, computation and Write | `x = y` |
-| `Pattern` | `const [x] = move(xs)` | Unpack or pattern intervals | `let Row { x, y } = row` |
-| `Block` | `{ use(x) }` | Root or Scope | `{ f() }` |
-| `Statement.If` | `if (ok) a(); else b()` | Choose and reached arms | `if b { f() }` |
-| `Short circuit` | `ok && ready()` | Choose and selected arm | `p && q()` |
-| `Conditional value` | `ok ? x : y` | Condition and two result children | `if c { x } else { y }` |
-| `While` | `while (ok) f()` | Head test and body | `while ok { f(); }` |
-| `Do` | `do { f() } while (ok)` | Tail test after the body | `loop { body(); if !cond() { break } }` |
-| `For` | `for (let i = 0; i < n; i += 1) f(i)` | Initializer, guard, Loop.step | `loop { if done() { break } body(); step() }` |
-| `Traversal` | `for (const v of xs) f(v)` | Traversal and selected protocol | `for v in &xs { f(v) }` |
-| `Await traversal` | `for await (const v of stream) f(v)` | Produce.waits and frame | `stream.next().await` |
-| `Element` | `for (const v of xs) f(v)` | Relative index, one source | `iter.next()` |
-| `Scalar` | `for (const c of s) f(c)` | Unicode scalar number | `s.as_str().chars().next()` |
-| `Produce` | `for (const n of items()) f(n)` | One request, item or exhaustion | `producer.next()` |
-| `Catch` | `try { f() } catch (e) { g(e) }` | Protect.handler, including cleanup errors | `Err(e) => recover(e)` |
-| `Finally` | `try { f() } finally { g() }` | Protect.finalizer, pending and continuations | `finish()` |
-| Local owner | `let g = gate.lock()` | ordinary local and scope end | `let g = gate.lock()?;` on a direct failure route |
-| `ReturnExit` | `return v` | Pending value or void | `return x` |
-| `ThrowExit` | `throw e` | Taken error | `return Err(e)` |
-| `BreakExit` | `break` | Selected loop | `break with a label only for a nonlocal target` |
-| `ContinueExit` | `continue` | Selected step | `continue for a step-free loop, break to the step otherwise` |
-| `KnownCallable.InstanceId` | `const f = twice` | ValueTarget.known if present | `twice(x)` |
-| `KnownCallable.ClosureId` | `const f = () => x` | ValueTarget.known if present | `f(x) with its bound environment` |
-| `KnownCallable.ExternalId` | `const f = host` | ValueTarget.known if present | `provider::read(x)` |
-| `BodyId.InstanceId` | `f()` | BodyList identity | `fn f() {}` |
-| `BodyId.ClosureId` | `() => x` | BodyList identity | `let f = \|\| x` |
-| `ResultMode.Value` | `return move(x)` | ResultBinding owns the result | `let x = f()` |
-| `ResultMode.Read` | `return p.x` | Borrowed result origin | `&a.x` |
-| `ResultMode.Mut` | `return p.x` | Exclusive result origin | `&mut a.x` |
-| `ValueTarget.unknown` | `cb(x)` | No known target, keep the signature | `f(x)` |
-| `FunctionEnd.absent` | `return f` | Use full type effect | `Use the full type end and its error route` |
-| `FunctionEnd.empty` | `const f = twice` | Environment free supplier | `no environment end` |
-| `FunctionEnd.closure` | `const f = () => x` | Proved nonthrowing supplier | `release(f)` |
-| `SlotUse` | `let i = 0` | Discriminator for the five roles localSlot, constantSlot, temporarySlot, loopSlot and resultSlot. InputSlot and CaptureSlot carry positions separately. | `let i = 0` |
-| `StaticConstant` | `new uint8[N]()` | Template operand with symbolic term. Resolve before publication. A reached StaticConstant is an internal error. A closed StaticValue extent is valid. | `[0u8; 4] after resolution only` |
-| `Transfer` | `move(x)` | Move, Copy, Borrow, Write, Pin and Unpin. Use the selected place, ordered uses and rights. | `let y = x` |
-| `Compute` | `n + 1` | Arithmetic, Unary, Compare, Not, Convert, Bound, Test and Find. Read the selected domain or test. | `n.wrapping_add(1)` |
-| `Build` | `[a,b]` | Begin, Complete, ArrayBuild, ArrayFill, ClosureBuild, InterfaceBuild, Widen and Join. Preserve construction order. | `[a,b]` |
-| `Parts` | `s.split(i)` | Unpack, UnpackList and Split. Keep each output and its support. | `s.split_at_mut(i)` |
-| `Control` | `await t` | Scope, Choose, Loop, Protect, Leave, Start, Background, Await, Yield and Advance. Follow each contextual start. | `t.wait().await` |
+The [entry table](writer.md#1-entry) maps each body form and generated item to its implementation. [Rows 8–13](body-answers.md#selection-and-layout) and [rows 21–39](body-answers.md#bodies) govern executable effects. Test direct, known indirect and open calls with the same public signature, an overwritten callable input, failed conversion before handoff, cleanup-only entry to catch, a return displaced by a finalizer, and a retained callback with distinct invocation and end executor requirements.

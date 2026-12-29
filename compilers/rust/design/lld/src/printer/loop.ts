@@ -1,0 +1,22 @@
+/** [lld]
+ * Owns: Native loop syntax and labelled break or continue.
+ * Excludes: Choosing ownership, control flow or evaluation order.
+ */
+
+import { design } from "../../design.js";
+import type { mut } from "@platform/core";
+import type { Jump, Repeat } from "../tree/statement.js";
+import type { Tree } from "../tree/tree.js";
+import type { Writer } from "./writer.js";
+
+export function jump(out: mut<Writer>, row: Jump): void {
+    design();
+}
+
+export function opening(out: mut<Writer>, tree: Tree, row: Repeat): void {
+    design();
+}
+
+export function stepLabel(out: mut<Writer>, row: Repeat): void {
+    design();
+}

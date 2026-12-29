@@ -26,7 +26,9 @@ apply together. The testing obligations include both positive executions
 and deliberately rejected programs. Use the shared study for background.
 A measured prototype cannot override a rule.
 
-## Low-level design
+## Rust design
+
+The [signature tree](lld/src) is the low-level design. The chapters below describe the native contract. Use [the writer](hld/writer.md), [answers](hld/body-answers.md), [output examples](hld/body-readings.md) and [file changes](hld/files.md) together with the [common outline](../../shared/design/hld/writers.md#common-writer-outline).
 
 The first column uses the numbers of the shared LLD. Rust numbers
 refer to the following files.

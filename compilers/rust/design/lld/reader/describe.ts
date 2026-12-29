@@ -1,0 +1,100 @@
+/** [lld]
+ * Owns: Inspection of selected native packages for describe.
+ * Excludes: Visiting executable bodies.
+ */
+
+import { design } from "../design.js";
+import { Tools } from "./cargo";
+import { Marker } from "./markers";
+import { Document } from "./document";
+import { Homes } from "./homes";
+import { Crate, Library, Link, Item } from "./links";
+
+export function applicationModules(folder: string, modules: string[], reader: mut<Reader>): Library[] {
+    design();
+}
+
+export function installedSource(folder: string, alias: string, file: string, reader: mut<Reader>): Library {
+    design();
+}
+
+export function standard(root: string): boolean {
+    design();
+}
+
+export class Reader {
+    tools: Tools;
+    folder: string;
+    aliases: Map<string, string>;
+    members: Set<string>;
+    partial: boolean;
+    files: Set<string>;
+    sources: string[];
+    symbols: Set<string>;
+    crates: Crate[];
+
+    remember(this: mut<Reader>, lib: Library): void {
+        design();
+    }
+    wrapperHomes: Map<string, string>;
+
+    constructor() {
+        design();
+    }
+
+    standardHomes(this: mut<Reader>, doc: Document, homes: Homes): void {
+        design();
+    }
+
+    imports(doc: Document, homes: mut<Homes>, libraries: mut<Library[]>): void {
+        design();
+    }
+
+    index(this: mut<Reader>, folder: string, root: string): string {
+        design();
+    }
+
+    indexAliases(this: mut<Reader>, doc: Document, root: string): void {
+        design();
+    }
+
+    read(this: mut<Reader>, folder: string, specifier: string): Library {
+        design();
+    }
+
+    select(this: mut<Reader>, folder: string, specifier: string, requested: string[]): Library {
+        design();
+    }
+
+    selectFrom(this: mut<Reader>, folder: string, specifier: string, requested: string[], producer: string): Library {
+        design();
+    }
+
+    register(this: mut<Reader>, folder: string, lib: mut<Library>): void {
+        design();
+    }
+
+    marker(id: string): Marker | null {
+        design();
+    }
+
+    identifies(id: string, dependency: string, item: Item): boolean {
+        design();
+    }
+
+    forwardBinding(this: mut<Reader>, alias: string, item: string): boolean {
+        design();
+    }
+
+    requireEdge(this: mut<Reader>, lib: Library, message: string): void {
+        design();
+    }
+
+    missingEdge(id: string): string | null {
+        design();
+    }
+
+    find(id: string): Link | null {
+        design();
+    }
+}
