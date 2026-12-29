@@ -1,4 +1,4 @@
-import { endCall, endTail, releaseHeader } from "./step.js";
+import { endCall, endTail, releaseHeader, header } from "./step.js";
 import { binding, bindingAttributes, typeSpelling } from "./names.js";
 import { concat, decimal } from "../platform/format.js";
 import { type Captured, type FunctionValue, TaskStart } from "../tree/expression.js";
@@ -155,8 +155,17 @@ function bindingSignature(out: mut<Writer>, tree: Tree, row: Arrow): void {
 }
 
 function environmentBound(out: mut<Writer>, form: ArrowForm): void {
-    out.text("E: tsonic_runtime::TryRelease");
     const executor = form.executor;
+    if (form.recursive) {
+        out.text("E: 'static + ");
+        out.text(
+            executor === null
+                ? "tsonic_runtime::Step"
+                : concat("for<'a> tsonic_runtime::Step<&'a ", concat(executor, ">")),
+        );
+        return;
+    }
+    out.text("E: tsonic_runtime::TryRelease");
     if (executor !== null) {
         out.text(concat("With<", concat(executor, ">")));
     }
@@ -165,7 +174,12 @@ function environmentBound(out: mut<Writer>, form: ArrowForm): void {
 function environmentEnd(out: mut<Writer>, form: ArrowForm): void {
     out.text("fn end(self: Box<Self>");
     const executor = form.executor;
-    if (executor !== null) {
+    if (form.recursive) {
+        out.text(", steps: &mut tsonic_runtime::Steps");
+        if (executor !== null) {
+            out.text(concat("<&", concat(executor, ">")));
+        }
+    } else if (executor !== null) {
         out.text(concat(", ts0_executor: &", executor));
     }
     out.text(") -> Result<(), tsonic_runtime::Failure>");
@@ -195,9 +209,13 @@ function bindingTrait(out: mut<Writer>, tree: Tree, row: Arrow): void {
     invoke(out, row.inputs.count, row.form.consumes ? "(self.1)(self.0" : "(self.1)(&self.0", true);
     out.text(" } ");
     environmentEnd(out, row.form);
-    out.text(
-        row.form.executor === null ? " { self.0.try_release() } }" : " { self.0.try_release_with(ts0_executor) } }",
-    );
+    if (row.form.recursive) {
+        out.text(" { steps.boxed(Box::new(self.0)); Ok(()) } }");
+    } else {
+        out.text(
+            row.form.executor === null ? " { self.0.try_release() } }" : " { self.0.try_release_with(ts0_executor) } }",
+        );
+    }
     out.line();
 }
 
@@ -234,25 +252,45 @@ function suppliedCall(out: mut<Writer>, tree: Tree, row: Arrow): void {
 
 function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     const executor = row.form.executor;
-    releaseHeader(out, row.name, true, executor, false);
+    if (row.form.recursive) {
+        header(out, row.name, true, executor);
+        // Step owns the initialized enum. Read it once, moving any
+        // environment into the walk before retiring the enum storage.
+        out.text("let value = unsafe { at.read() }; ");
+        if (executor !== null) {
+            out.text("let ts0_executor = steps.executor(); ");
+        }
+    } else {
+        releaseHeader(out, row.name, true, executor, false);
+    }
     for (let i: uint32 = 0; i < row.suppliers.count; i += 1) {
         const source = tree.suppliers.at(tree.suppliers.item(row.suppliers, i));
         if (source.form.pointer) {
             continue;
         }
         out.text(concat(" if let Self::", source.tag));
-        out.text("(f) = self { return ");
+        out.text(row.form.recursive ? "(f) = value { " : "(f) = self { ");
+        if (row.form.recursive && source.form.recursive && (source.form.executor !== null) === (executor !== null)) {
+            out.text("steps.boxed(Box::new(f)); return Ok(()) }");
+            continue;
+        }
+        out.text("return ");
         out.text(endCall(true, source.form.executor !== null));
         out.text("f");
         out.text(endTail(source.form.executor !== null));
         out.text(" }");
     }
-    if (row.form.bound) {
+    if (row.form.bound && row.form.recursive) {
+        out.text(" if let Self::Bound(f) = value { return f.end(steps) }");
+    } else if (row.form.bound) {
         out.text(" if let Self::Bound(f) = self { return f.end(");
         if (executor !== null) {
             out.text("ts0_executor");
         }
         out.text(") }");
+    }
+    if (row.form.recursive) {
+        out.depth -= 1;
     }
     out.text(" Ok(()) } }");
     releaseHeader(out, row.name, false, executor, false);

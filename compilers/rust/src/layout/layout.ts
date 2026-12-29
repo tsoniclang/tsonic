@@ -196,6 +196,7 @@ export class Layout {
             program.threadQualified(type, shareable),
         );
         row.executor = this.releaseExecutor(type);
+        row.recursive = row.consumes && this.releasing.group(type) !== null;
         return row;
     }
     readonly releasing: origins<Releasing, selection>;
