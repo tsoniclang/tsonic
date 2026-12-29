@@ -302,6 +302,46 @@ export function run(input: int32): int32 {
     assert.notDeepEqual(first.observe, first.handoff);
 });
 
+function checkMeasurement(body, event, base, selector) {
+    assert.equal(api.variantCheck(event.check), "BoundCheck");
+    const bound = event.check.value;
+    assert.equal(api.variantLimit(bound.length), "MeasuredLength");
+    const measured = bound.length.value;
+    assert.deepEqual(measured.base, base.expression);
+    assert.deepEqual(measured.at.node, event.point.node);
+    assert.ok(measured.at.phase < event.point.phase);
+    assert.equal(api.phaseName(body.event(measured.at).phase), "Invoke");
+    assert.deepEqual(measured.binding.owner, base.expression.owner);
+    assert.equal(api.variantLimit(bound.index), "Location");
+    assert.deepEqual(bound.index.value.path, []);
+    assert.deepEqual(bound.index.value.root.value, selector.save);
+    assert.notDeepEqual(measured.binding, selector.save);
+    assert.deepEqual(selector.observe.node.value, selector.expression);
+}
+
+test("an effectful selector supplies one saved index before the measured bound", () => {
+    const body = compile(`
+function position(i: mut<uint32>): uint32 { i += 1; return i; }
+export function run(xs: int32[], i: mut<uint32>): int32 { return xs[position(i)]; }`)();
+    const projection = body.named("projection").find(row => row.value.part.value.bounds);
+    const part = projection.value.part.value;
+    assert.equal(body.expression(part.selector).name, "call");
+    assert.equal(body.named("call").length, 1);
+    checkMeasurement(body, body.event(part.bounds), projection.value.base, part.selector);
+});
+
+test("insertion retains its index through the last argument and measures its receiver once", () => {
+    const body = compile(`
+function value(i: mut<uint32>): int32 { i += 1; return 4; }
+export function run(xs: mut<int32[]>, i: mut<uint32>): void { xs.insert(i, value(i)); }`)();
+    const insert = body.named("call").find(row => row.value.inputs.length === 3);
+    const [base, index, value] = insert.value.inputs;
+    assert.equal(body.expression(value).name, "call");
+    const checks = insert.events.filter(event => event.check !== null);
+    assert.equal(checks.length, 1);
+    checkMeasurement(body, checks[0], base, index);
+});
+
 test("an indexed loan retains its selector and the bound belongs to its projection", () => {
     const body = compile(`
 function get(n: int32): int32 { return n; }
@@ -313,6 +353,7 @@ export function run(xs: int32[], i: uint32): int32 { return get(xs[i]); }`)();
     assert.equal(body.expression(element.selector).name, "read");
     const check = body.event(element.bounds);
     assert.ok(check.check);
+    checkMeasurement(body, check, projection.value.base, element.selector);
     assert.ok(api.hasFailure(check));
     assert.equal(projection.events.filter(event => event.check !== null).length, 1);
     assert.ok(input.selectors.length > 0 || input.place?.path.length > 0);
@@ -723,5 +764,47 @@ test("a caught throw in finally preserves the still active transfer", () => {
     for (const row of rows) {
         assert.equal(row.context.waiting.length, 1);
         assert.equal(api.variantArrival(row.left.value.transfer.arrival), "CatchAt");
+    }
+});
+
+test("replacing a whole owner preserves its first acquisition, moving it away breaks the interval", () => {
+    const select = compile(`
+        function* source(): Sequence<int32> {
+            try { yield 1; } finally { throw new Error("close"); }
+        }
+        class File {
+            n: int32;
+            items: Sequence<int32>;
+            constructor(n: int32) { this.n = n; this.items = source(); }
+        }
+        function load(n: int32): File {
+            if (n < 0) throw new Error("open");
+            return new File(n);
+        }
+        function consume(file: owned<File>): void {}
+        export function change(a: int32, b: int32): int32 {
+            let file = load(a);
+            file = load(b);
+            return file.n;
+        }
+        export function moved(a: int32, b: int32): int32 {
+            let file = load(a);
+            consume(move(file));
+            file = load(b);
+            return file.n;
+        }
+    `);
+    for (const name of ["change", "moved"]) {
+        const body = select(name);
+        const declaration = body.named("declare")[0].value;
+        const block = body.named("sequence")[0].value;
+        for (const keep of [false, true]) {
+            const plan = api.cleanupOf(body.sample, keep);
+            const ends = plan.regions[block.scope.position].form.value.ends;
+            assert.equal(ends.length, 1);
+            assert.deepEqual(ends[0].work.value.value.root.value, declaration.binding);
+            assert.ok(ends[0].fails);
+            assert.deepEqual(ends[0].activeFrom, name === "change" ? declaration.complete : null);
+        }
     }
 });

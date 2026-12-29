@@ -464,15 +464,27 @@ export class TestOnly implements ImplicitlyCopyable {}
 
 export type BoundPolicy = Proven | AlwaysCheck | TestOnly;
 
+export class MeasuredLength implements ImplicitlyCopyable {
+    readonly base: ExpressionRef;
+    readonly at: Point;
+    readonly binding: BindingRef;
+
+    constructor(base: ExpressionRef, at: Point, binding: BindingRef) {
+        this.base = base;
+        this.at = at;
+        this.binding = binding;
+    }
+}
+
 export class BoundCheck {
     readonly index: Location | ConstantId;
-    readonly length: Location | ConstantId;
+    readonly length: Location | ConstantId | MeasuredLength;
     readonly inclusive: boolean;
     readonly policy: BoundPolicy;
 
     constructor(
         index: owned<Location | ConstantId>,
-        length: owned<Location | ConstantId>,
+        length: owned<Location | ConstantId | MeasuredLength>,
         inclusive: boolean,
         policy: BoundPolicy,
     ) {
