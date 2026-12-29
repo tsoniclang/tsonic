@@ -18,11 +18,14 @@ with `verified.at` and program runs with `program.at`. Dispatch by
 action before requesting a carrier. Compare payload-free actions and
 carrier kinds with their named constants.
 Use `layout/carrier.ts` for Storage, Interior and Atomic, `selection/machine.ts`
-for selected support, `printer/machine.ts` for the instruction,
+for the closed C# instruction and `printer/machine.ts` for its spelling,
 `printer/indexed.ts` for list and slice actions and `printer/word.ts` for
 atomic instructions. Read the old view on ReplaceValue, the selected
-clone on Resize and the orders on the individual atomic action. Executable operands contain no
-type or order arguments. Apply the same rules to source and fixture input.
+clone on Resize and the orders on the individual atomic action. Selection
+and emission store only C# operations, physical types and local method
+numbers on the tree. Printer and runtime selection read that tree.
+Executable operands contain no type or order arguments. Use the same
+translation for source and fixture input.
 
 ## 1. Managed storage
 
@@ -137,13 +140,13 @@ exchange. A Through bound and a two-result Split stay separate.
 The project supplies `program.driverRoots` by declaration id. A private
 module exists exactly when a `launch` input exists. It contains plain
 and fresh and, for an application, a synchronous zero-input void start
-calling the selected launch overload with main. `selection/driver.ts`
-binds only the reached `selection.driver` identities. Start names the reached wrapper instance. Absent start enters the selected main directly. Library entry
+calling the selected launch overload with main. Entry selection and
+adapter selection consume only the reached `selection.driver` identities. Start names the reached wrapper instance. Absent start enters the selected main directly. Library entry
 uses the exported signature and caller executor. Resolve
 uncaught, host and claim by their ExternalIds to the selected adapters.
 A present slot has exactly one link, absent slots cause no discovery.
-Carry RuntimeRole through the adapter. Compare named roles by identity
-and use the key only in external text.
+Compare RuntimeRole identities in adapter selection. Carry the chosen CLR
+operation on the adapter and use the shared key only in external text.
 A suspension call uses its own external adapter and effects.needsExecutor.
 The driver carries the closed executor type. Uncaught consumes
 the pending failure. Host preserves the payload. Claim takes exclusive

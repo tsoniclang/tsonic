@@ -120,7 +120,6 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         bounded.ts
         delegate.ts
         diagnostic.ts
-        driver.ts
         exports.ts
         foreign.ts
         generic.ts
@@ -298,6 +297,7 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         memory.test.mjs
         owners.test.mjs
         places.test.mjs
+        entry.test.mjs
         programs.test.mjs
         suppliers.test.mjs
         union-storage.test.mjs
