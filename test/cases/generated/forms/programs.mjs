@@ -1,8 +1,7 @@
-import { startLog } from "../../../support/owners.mjs";
 import assert from "node:assert/strict";
 import { runSet } from "../run.mjs";
 import { Body, Random } from "./bodies.mjs";
-import { answer, copied, owned, prelude, probes, questions, sequences, unprobed } from "./values.mjs";
+import { answer, copied, makers, owned, prelude, probes, questions, sequences, unprobed } from "./values.mjs";
 
 // One random program in four forms that have to give the same result. Two are generic. In the other two each function is
 // written out for each of its types. One of each has a guard in every function: a test that could throw and never does, so
@@ -10,16 +9,16 @@ import { answer, copied, owned, prelude, probes, questions, sequences, unprobed 
 // was released once.
 const helpers = new Map([
     ["sink", "(u: owned<⟨T⟩>): void { }"],
-    ["keep", "(log: Logs, u: owned<⟨T⟩>): void { GUARD note(log, 2); const w = move(u); note(log, 5); }"],
-    ["look", "(log: Logs, u: ⟨T⟩): void { GUARD note(log, 8); }"],
+    ["keep", "(u: owned<⟨T⟩>): void { GUARD note(2); const w = move(u); note(5); }"],
+    ["look", "(u: ⟨T⟩): void { GUARD note(8); }"],
     ["later", "async (u: owned<⟨T⟩>): Task<int32> { await none(); return 1; }"],
     ["parts", "* (u: owned<⟨T⟩>): Sequence<int32> { yield 1; try { yield 2; } finally { const w = 1; } yield 3; }"],
 ]);
 const helped = /\b(sink|keep|look|later|parts|probe)<⟨T⟩>/g;
 const words = { plain: "function", async: "async function", sequence: "function*" };
-const guard = 'if (guard(log)) throw new Error("g");';
+const guard = 'if (guard()) throw new Error("g");';
 const constant = "function yes(): boolean { return true; }";
-const anyProbe = "switch (v) { case is<Bad>: note(log, 13); case is<string>: case is<int32>: note(log, 16); case has<{ id: int32 }>: note(log, 17); default: note(log, 14); }";
+const anyProbe = "switch (v) { case is<Bad>: note(13); case is<string>: case is<int32>: note(16); case has<{ id: int32 }>: note(17); default: note(14); }";
 
 function helper(name, parameters) {
     const [, async, star, rest] = /^(async )?(\* )?(.*)$/.exec(helpers.get(name));
@@ -27,8 +26,8 @@ function helper(name, parameters) {
 }
 
 function probe(name, type, { id, arm }) {
-    const note = id === null ? "" : "note(log, v.id); ";
-    return `function ${name}(log: Logs, v: ${type}): void { try { if (${id ?? "!yes()"}) { ${note}const w = 1; } else { note(log, 12); } ${arm} } finally { note(log, 15); } }`;
+    const note = id === null ? "" : "note(v.id); ";
+    return `function ${name}(v: ${type}): void { try { if (${id ?? "!yes()"}) { ${note}const w = 1; } else { note(12); } ${arm} } finally { note(15); } }`;
 }
 
 class Program {
@@ -55,13 +54,13 @@ class Program {
     value(type) { return this.copyable ? this.values[type] : `[${this.values[type]}]`; }
 
     inputs() {
-        if (this.kind === "plain") return "(log: Logs, x: mut<⟨T⟩[]>, make: (input: Logs) => ⟨T⟩): int32";
-        return `(log: owned<Logs>, xs: owned<⟨T⟩[]>, mk: owned<Owner<Maker<⟨T⟩>>>): ${this.kind === "async" ? "Task" : "Sequence"}<int32>`;
+        if (this.kind === "plain") return "(x: mut<⟨T⟩[]>, make: () => ⟨T⟩): int32";
+        return `(xs: owned<⟨T⟩[]>, mk: owned<Owner<MakerView<⟨T⟩>>>): ${this.kind === "async" ? "Task" : "Sequence"}<int32>`;
     }
 
     define(name, parameters, body) {
         const text = `${words[this.kind]} ${name}${parameters}${this.inputs()} ${body}`;
-        const invoke = this.kind === "plain" ? "make(log)" : this.fixture.handles?.invoke ?? "mk.share().f(log)";
+        const invoke = this.kind === "plain" ? "make()" : this.fixture.handles?.invoke ?? "mk.share().f()";
         return text.replaceAll("make()", invoke);
     }
 
@@ -69,31 +68,31 @@ class Program {
     run(callee) {
         const uses = this.types.map(type => this.kind === "plain" ? this.use(type, callee(type)) : this.start(type, callee(type)));
         const result = this.kind === "async" ? "Task<string>" : "string";
-        return `export ${this.kind === "async" ? "async " : ""}function run(): ${result} { ${startLog()} let out = "";
-${uses.map(use => `{ note(log, 77); try { ${use} } catch (e) { note(log, 99); out += "e "; } }`).join("\n")}
-return \`\${out}\${countOf(log.value.n)} live \${countOf(log.value.live)}\`; }`;
+        return `export ${this.kind === "async" ? "async " : ""}function run(): ${result} { let out = "";
+${uses.map(use => `{ note(77); try { ${use} } catch (e) { note(99); out += "e "; } }`).join("\n")}
+return result(out); }`;
     }
 
-    // The log is an input of the callback. A value made from it can carry that loan.
     callback(type) {
-        return `(input: Logs): ${this.shape(type)} => ${this.value(type).replace(/\blog\b/g, "input")}`;
+        return `(): ${this.shape(type)} => ${this.value(type)}`;
     }
 
     use(type, callee) {
-        return `let x: ${this.shape(type)}[] = []; x.push(${this.value(type)}); const r = ${callee}(log, x, ${this.callback(type)}); out += \`r\${r} \`;`;
+        return `let x: ${this.shape(type)}[] = []; x.push(${this.value(type)}); const r = ${callee}(x, ${this.callback(type)}); out += \`r\${r} \`;`;
     }
 
     start(type, callee) {
-        const shape = this.shape(type), value = this.value(type), call = `${callee}(log.clone(), [${value}], move(m))`;
-        const maker = `const m = new Owner<Maker<${shape}>>(new Maker<${shape}>(move(${this.callback(type)})));`;
+        const shape = this.shape(type), value = this.value(type), call = `${callee}([${value}], move(m))`;
+        const source = this.fixture.handles ? `new MakerView<${shape}>(move(${this.callback(type)}))` : `new Make${this.types.indexOf(type)}()`;
+        const maker = `const m = new Owner<MakerView<${shape}>>(${source});`;
         if (this.kind === "sequence") return `${maker} let n: int32 = 0; for (const r of ${call}) { out += \`\${r} \`; n += 1; if (n > ${this.seed % 7}) break; }`;
         if (this.seed % 5 !== 0) return `${maker} const r = await ${call}; out += \`r\${r} \`;`;
-        return `${maker} const r = ${call}; await none(); await none(); note(log, 8);${this.fixture.await("r")}`;
+        return `${maker} const r = ${call}; await none(); await none(); note(8);${this.fixture.await("r")}`;
     }
 
     // Every body with every type is also used from outside, so none is left out.
     entries(callee) {
-        const given = this.kind === "plain" ? "(log, x, make)" : "(move(log), move(xs), move(mk))";
+        const given = this.kind === "plain" ? "(x, make)" : "(move(xs), move(mk))";
         return this.bodies.flatMap((_, i) => this.types.map((type, j) =>
             `export function e${i}x${j}${this.inputs().replaceAll("⟨T⟩", this.shape(type))} { return ${callee(i, type)}${given}; }`));
     }
@@ -104,7 +103,7 @@ return \`\${out}\${countOf(log.value.n)} live \${countOf(log.value.live)}\`; }`;
         const spell = parts => parts.map(part => typeof part === "string" ? part : part.call !== undefined ? `f${part.call}<${part.arg}>`
             : `if (${questions[part.test].text}(${part.on})) { ${spell(part.yes)} } else { ${spell(part.no)} }`).join(" ");
         const last = this.bodies.length - 1;
-        return [prelude(this.fixture), constant, this.copyable ? "" : probe("probe<T>", "T", { id: "has<{ id: int32 }>(v)", arm: anyProbe }),
+        return [prelude(this.fixture), makers(this), constant, this.copyable ? "" : probe("probe<T>", "T", { id: "has<{ id: int32 }>(v)", arm: anyProbe }),
             ...[...helpers.keys()].map(name => open(helper(name, bound))),
             ...this.bodies.map((parts, i) => open(this.define(`f${i}`, bound, spell(parts)))),
             this.run(type => `f${last}<${type}>`), ...this.entries((i, type) => `f${i}<${type}>`)].join("\n");
@@ -113,7 +112,7 @@ return \`\${out}\${countOf(log.value.n)} live \${countOf(log.value.live)}\`; }`;
     written() {
         const closed = new Closed(this), last = this.bodies.length - 1;
         const uses = [this.run(type => closed.name(`f${last}`, type)), ...this.entries((i, type) => closed.name(`f${i}`, type))];
-        return [prelude(this.fixture), constant, ...closed.functions(), ...uses].join("\n");
+        return [prelude(this.fixture), makers(this), constant, ...closed.functions(), ...uses].join("\n");
     }
 }
 
@@ -165,6 +164,27 @@ export function formsOf(seed, fixture = sequences) {
     return { generic: plain(generic), "generic with guards": guarded(generic), written: plain(written), "written with guards": guarded(written) };
 }
 
+// Reconstruct the expected number from the individual observations. A missing
+// end and a double release cannot cancel each other in this model.
+function checkTrace(text, name) {
+    const match = /\[(-?\d+(?:,-?\d+)*),\] (\d+) live 0$/.exec(text);
+    assert.ok(match, name + " " + text);
+    const live = new Set();
+    let next = 1, hash = 0;
+    for (const event of match[1].split(",").map(Number)) {
+        if (event < 0) {
+            assert.equal(-event, next, name + " birth");
+            live.add(next++);
+        } else {
+            const value = Math.floor(event / 2);
+            if (event % 2) assert.ok(live.delete(value), name + " invalid release " + value);
+            hash = (31 * hash + value) % 1000003;
+        }
+    }
+    assert.equal(live.size, 0, name + " objects still live");
+    assert.equal(Number(match[2]), hash, name + " running number");
+}
+
 // The four bodies have the same trace. Closing the sequence of seed seven would suspend.
 export async function compareForms(compiler, size, options, fixture = sequences) {
     const groups = [];
@@ -175,7 +195,7 @@ export async function compareForms(compiler, size, options, fixture = sequences)
                 const name = "forms " + seed + " " + form;
                 const refused = seed !== 7 ? null : Array(form.startsWith("generic") ? 1 : 4).fill("CLOSE01");
                 group.push(name);
-                yield { name, source, turn: true, boundary: fixture.boundary, refused };
+                yield { name, source, turn: true, boundary: true, refused };
             }
             assert.equal(group.length, 4);
             if (seed !== 7) groups.push(group);
@@ -192,7 +212,7 @@ export async function compareForms(compiler, size, options, fixture = sequences)
         for (const name of group) {
             assert.ok(answers.has(name), name);
             const [result] = answers.get(name);
-            assert.match(result.gives, / live 0$/, name + " " + JSON.stringify(result));
+            checkTrace(result.gives, name);
             first ??= result;
             assert.deepEqual(result, first, name + " differs from the other forms");
         }
