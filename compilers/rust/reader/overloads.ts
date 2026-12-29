@@ -3,6 +3,10 @@ import { Forms, inputText } from "./forms";
 import { Json } from "./json";
 import { Form, nameOf, parameter } from "./signatures";
 
+function consumingWorker(input: Form): boolean {
+    return input.conversion === "FnOnce(direct)" && input.text === "() => void" && input.staticBound && input.sendBound;
+}
+
 function effects(item: mut<Item>, input: Form, position: uint32, subject: string, escapes: boolean): void {
     const conversion = input.conversion;
     if (conversion === "job" || conversion === "fresh" || input.lock === "Guard") {
@@ -43,7 +47,7 @@ function effects(item: mut<Item>, input: Form, position: uint32, subject: string
             item.reason = "a native single call needs an owned Send + 'static input";
             return;
         }
-        item.facts.push(new Fact(subject, position, "accepts", once ? "native" : "no", ""));
+        item.facts.push(new Fact(subject, position, "accepts", once || consumingWorker(input) ? "native" : "no", ""));
         for (const how of ["during", "foreign", "later", "repeated", "overlapping"]) {
             if (how === "overlapping" && input.callback !== "Fn") {
                 continue;
@@ -131,7 +135,7 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, result: mut<Form>):
         }
         item.link.inputs.push(text);
         item.link.names.push(name);
-        item.link.conversions.push(input.conversion);
+        item.link.conversions.push(consumingWorker(input) ? "worker" : input.conversion);
         const carried = carries(forms, result, input, receiver);
         if (carried) {
             providers.push(name);

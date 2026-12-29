@@ -1,3 +1,4 @@
+import { valueExecutor } from "../machine/driver.js";
 import { Suppliers, type Supplier } from "@program/targets/suppliers";
 import { pointer } from "../layout/loan.js";
 import { Id } from "@base/identity/id";
@@ -68,7 +69,7 @@ export function callbacks(
                 inputs.insert(key.position, j, 2);
                 continue;
             }
-            if (conversion !== once) {
+            if (conversion !== once && conversion !== "worker") {
                 continue;
             }
             const calls = row.rules.input(j).calls;
@@ -80,6 +81,31 @@ export function callbacks(
                 program.types.parameterCount(input.type) !== 0
             ) {
                 return new Refusal("RUST_LINK", "Expected one owned foreign call", siteOf(program, row.origin));
+            }
+            if (conversion === "worker") {
+                const form = layout.arrow(program, input.type);
+                const executor = row.rules.input(j).executor;
+                if (
+                    !form.consumes ||
+                    !form.sent ||
+                    !program.types.kind(program.types.resultType(input.type)).same(kindVoid) ||
+                    executor === null ||
+                    !executor.fresh ||
+                    form.executor !== null ||
+                    valueExecutor(layout.selection, input.type) ||
+                    link.count !== 2 ||
+                    link.unsafe() ||
+                    link.error !== "failure" ||
+                    link.waits ||
+                    row.rules.effects.needsExecutor
+                ) {
+                    return new Refusal(
+                        "RUST_LINK",
+                        "Expected a single consuming Send job with its own execution and failure result",
+                        siteOf(program, row.origin),
+                    );
+                }
+                continue;
             }
             inputs.insert(key.position, j, 1);
         }

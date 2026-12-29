@@ -379,10 +379,12 @@ export class ForeignName implements ImplicitlyCopyable {
 }
 
 export class Foreign implements ImplicitlyCopyable {
+    readonly worker: ArrowForm | null;
     readonly target: ForeignName;
     readonly inputs: Run<Expression>;
     readonly premise: string | null;
-    constructor(target: ForeignName, inputs: Run<Expression>, premise: string | null) {
+    constructor(target: ForeignName, inputs: Run<Expression>, premise: string | null, worker: ArrowForm | null) {
+        this.worker = worker;
         this.premise = premise;
         this.target = target;
         this.inputs = inputs;

@@ -365,6 +365,22 @@ function nativeMember(out: mut<Writer>, tree: Tree, row: Foreign): void {
     }
     out.text(")");
 }
+// The native closure and the rejecting caller compete for one transfer.
+// Neither invocation nor release may run under the handoff lock.
+function handoff(out: mut<Writer>, tree: Tree, row: Foreign, infallible: boolean): void {
+    out.text("{ let slot = std::sync::Arc::new(std::sync::Mutex::new(Some(");
+    expression(out, tree, tree.expressions.item(row.inputs, 0));
+    out.text("))); let worker = std::sync::Arc::clone(&slot); ");
+    out.text("match tsonic_runtime::native(move || ");
+    nativePath(out, tree, row);
+    out.text("(move || { let mut job = worker.lock().unwrap().take().unwrap(); ");
+    out.text(infallible ? "job.call(); let mut outcome = Ok(()); " : "let mut outcome = job.call(); ");
+    out.text("tsonic_runtime::remember(&mut outcome, tsonic_runtime::TryRelease::try_release(job)); outcome ");
+    out.text("})) { Ok(value) => Ok(value), Err(error) => { ");
+    out.text("let job = slot.lock().unwrap().take().unwrap(); ");
+    out.text("tsonic_runtime::TryRelease::try_release(job)?; Err(error) } } }");
+}
+
 function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreign, propagate: boolean): void {
     const groups = is<Invoke>(row) ? groupElements(out, tree, row.inputs) : null;
     const contract = !out.access && is<Invoke>(row) && row.contract;
@@ -375,6 +391,10 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
         out.access = true;
     }
     if (is<Foreign>(row)) {
+        const worker = row.worker;
+        if (worker !== null) {
+            return handoff(out, tree, row, worker.plain);
+        }
         if (row.target.access !== "call") {
             return nativeMember(out, tree, row);
         }

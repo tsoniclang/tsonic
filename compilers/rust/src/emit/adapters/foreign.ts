@@ -82,7 +82,7 @@ export function foreign(
     const condition = external.rules.effects.condition;
     const premise = link.unsafe() ? (condition === null ? external.rules.id : condition) : null;
     const place = placeText(program, external.origin);
-    const native = tree.expressions.add(new Foreign(target, args.values, premise));
+    const native = tree.expressions.add(new Foreign(target, args.values, premise, args.worker));
     let value = tree.expressions.add(new NativeResult(native, link.error, place));
     let adapter: Completion | null = null;
     if (link.waits) {
@@ -156,7 +156,7 @@ function foreignName(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Links
     }
     let infer = address;
     for (let i: uint32 = 0; i + 1 < link.count; i += 1) {
-        if (links.conversion(link, i) === once) {
+        if (links.conversion(link, i) === once || links.conversion(link, i) === "worker") {
             infer = true;
         }
     }
@@ -252,10 +252,12 @@ function fresh(tree: mut<Tree>, variable: Id<Expression>, form: ArrowForm): Id<E
 }
 
 class Arguments {
+    readonly worker: ArrowForm | null;
     readonly inputs: Run<Parameter>;
     readonly values: Run<Expression>;
 
-    constructor(inputs: Run<Parameter>, values: Run<Expression>) {
+    constructor(inputs: Run<Parameter>, values: Run<Expression>, worker: ArrowForm | null) {
+        this.worker = worker;
         this.inputs = inputs;
         this.values = values;
     }
@@ -274,6 +276,7 @@ function argumentsOf(
     const site = siteOf(program, external.origin);
     let parameters = new IdList<Parameter>();
     let argumentsList = new IdList<Expression>();
+    let worker: ArrowForm | null = null;
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
         const input = program.input(program.at(signature.inputs, i));
         if (link !== null && links.conversion(link, i) === once) {
@@ -303,6 +306,12 @@ function argumentsOf(
             continue;
         }
         const variable = tree.expressions.add(new Variable(name));
+        if (links.conversion(link, i) === "worker") {
+            worker = forms.layout.arrow(program, input.type);
+            tree.usage.invoke(arrowPath(input.type));
+            argumentsList.append(variable);
+            continue;
+        }
         const bound = external.rules.input(i).bound;
         if (bound !== null && bound.same(boundFresh)) {
             const form = forms.layout.arrow(program, input.type);
@@ -331,5 +340,5 @@ function argumentsOf(
     }
     const inputs = tree.parameters.run(parameters);
     const values = tree.expressions.run(argumentsList);
-    return new Arguments(inputs, values);
+    return new Arguments(inputs, values, worker);
 }

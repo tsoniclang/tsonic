@@ -391,3 +391,106 @@ test("public bindings identify foreign owners independently of class names", () 
     assert.equal(project.manifest.types.find(row => row.name === "Counter").nativeOwner, false);
     assert.match(project.manifest.exports[0].types[0], /Owned<tsonic_runtime::Native</);
 });
+
+function workerProject(worker = "worker") {
+    const entry = input(
+        "entry",
+        `
+        import { submit, note } from "edge";
+        import { Send } from "lang:capabilities";
+        import { drop } from "lang:classes";
+        type Job = once<() => void> & Send;
+        type Work = { run: Job };
+        class Ticket {
+            readonly fail: boolean;
+            constructor(fail: boolean) { this.fail = fail; }
+            @drop close(this: mut<Ticket>): void {
+                note(2);
+            }
+        }
+        function launch(work: owned<Work>): void {
+            const { run } = move(work);
+            submit(move(run));
+        }
+        export function run(fail: boolean): void {
+            const ticket = new Ticket(fail);
+            launch({ run: move((): void => {
+                note(1);
+                if (!ticket.fail) { throw new Error("call"); }
+            }) });
+        }`,
+    );
+    const job = { executor: "fresh", accepts: "native", calls: ["later", "foreign"], keeps: true };
+    const edge = [
+        ["submit", "job: owned<once<() => void> & Send>", job],
+        ["note", "n: int32", {}],
+    ].map(([name, args, facts]) => ({
+        name,
+        id: "edge#" + name,
+        text: "export declare function " + name + "(" + args + "): void;",
+        facts: { fails: name === "submit", thread: "any", requires: "nothing", inputs: [facts] },
+    }));
+    const checked = api.checkSource(edgeProject(entry, edge));
+    assert.ok(checked.program, JSON.stringify(checked.issue ?? checked.diagnostics));
+    const options = api.createOptions();
+    api.selectEntry(options, 0);
+    for (const [name, mode, error] of [
+        ["submit", worker, "failure"],
+        ["note", "direct", "none"],
+    ]) {
+        api.linkFunction(options, "edge#" + name, "native::" + name);
+        api.linkValue(options, mode);
+        api.linkValue(options, "direct");
+        api.linkNeeds(options, error, null, null, "safe");
+    }
+    return api.emitRust(checked.program, options);
+}
+
+test("a stored Send job is consumed on early completion or rejection and ends exactly once", () => {
+    const { project, diagnostic } = workerProject();
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    project.files.find(file => file.path === "lib.rs").text += `
+pub mod native {
+    use std::sync::atomic::{AtomicI32, Ordering::SeqCst};
+    use tsonic_runtime::{Failure, Text};
+    pub static SEEN: AtomicI32 = AtomicI32::new(0);
+    pub static OUTCOME: std::sync::Mutex<Option<Result<(), Failure>>> = std::sync::Mutex::new(None);
+    pub fn note(n: i32) { SEEN.fetch_add(n, SeqCst); }
+    pub fn submit(job: impl FnOnce() -> Result<(), Failure> + Send + 'static) -> Result<(), Failure> {
+        if SEEN.load(SeqCst) < 0 {
+            return Err(Failure::new(Text::literal("refused"), "submit"));
+        }
+        let result = std::thread::spawn(job).join().unwrap();
+        *OUTCOME.lock().unwrap() = Some(result);
+        Ok(())
+    }
+}`;
+    runClient(
+        project,
+        `
+use library::native::SEEN;
+use std::sync::atomic::Ordering::SeqCst;
+fn main() {
+    for (before, fail, expected, after) in [(-10, false, "refused", -8), (-10, true, "refused", -8),
+                                             (0, false, "call", 3), (0, true, "", 3)] {
+        SEEN.store(before, SeqCst);
+        let launch = library::run(fail);
+        let accepted = library::native::OUTCOME.lock().unwrap().take();
+        assert_eq!(accepted.is_some(), before == 0);
+        assert_eq!(launch.is_ok(), before == 0);
+        let result = accepted.unwrap_or(launch);
+        if expected.is_empty() {
+            result.unwrap();
+        } else {
+            assert_eq!(result.unwrap_err().message().as_str(), expected);
+        }
+        assert_eq!(SEEN.load(SeqCst), after);
+    }
+}`,
+    );
+});
+
+test("an ordinary native closure has no outcome path for a stored consuming job", () => {
+    const { diagnostic } = workerProject("once(direct)");
+    assert.equal(diagnostic.code, "RUST_LINK");
+});
