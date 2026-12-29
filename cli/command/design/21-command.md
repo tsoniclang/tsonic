@@ -118,7 +118,6 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
         output/
             place.ts            line and column of an offset
             finding.ts          a finding of the command
-            messages.ts         a sentence for each code
             report.ts           lines for findings
             json.ts             strings and lists in a target manifest
             line.ts             shell commands after a build
@@ -225,6 +224,7 @@ does not suppress a factory. A dependency has its own settings even when its fir
 Use the logical settings name `tsonic.json` within each package, so that `./grammar` names `grammar.ts` in
 that package's source root. Show the installed settings path in a diagnostic by looking up its package instance.
 
+Use the shared public message table for the sentence of a frontend finding.
 For an input issue caused by a finding, follow the registration and rule with
 the inner site and any related site. Show the file, one-based line and column
 and the value at each site. Label a generated driver as generated.

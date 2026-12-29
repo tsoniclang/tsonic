@@ -153,6 +153,19 @@ definition and its closed instances are separate contexts. Never use
 whichever instance was checked last. An unrelated context is an invalid
 query. An expression with no completed typing has no type answer.
 
+## Host binding
+
+Keep the owner and the original scalar positions private. The shared
+entry functions project the rows declared by the public LLD. The
+JavaScript package binding in `bootstrap/inspection.mjs` attaches opaque
+owner-scoped identities, validates reads and freezes detached records.
+It contains no lexer, type rules, candidate selection or name lookup by
+spelling. Export the public declarations in `bootstrap/inspection.d.ts`
+beside the existing program interface. Validate the private entry arities
+during the same build that checks the program entry points. Only the
+package root is the client entry. Use the sentence for each code from
+`public/messages` in the command and every other client.
+
 ## How to retain the answers
 
 1. [Scanner](../../src/syntax/tokens/scan.ts) records token boundaries and

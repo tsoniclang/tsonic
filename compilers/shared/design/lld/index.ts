@@ -372,3 +372,5 @@ export function inspectionContexts(view: InspectionView, node: uint32): List<Con
 export function inspectionType(view: InspectionView, type: uint32): TypeInfoRow | null {
     design();
 }
+
+export function inspectionMessage(code: string): string { design(); }
