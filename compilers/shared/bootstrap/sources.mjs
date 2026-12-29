@@ -228,6 +228,7 @@ export const sources = [
     "program/targets/control/projection.ts",
     "program/targets/control/order.ts",
     "program/targets/control/publication.ts",
+    "program/targets/control/reachability.ts",
     "program/targets/control/select.ts",
     "program/targets/control/stays.ts",
     "program/targets/control/storage.ts",
