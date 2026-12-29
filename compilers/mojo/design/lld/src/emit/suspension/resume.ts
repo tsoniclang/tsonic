@@ -15,7 +15,7 @@ export function suspend(reading: Reading, frame: mut<Frame>, wait: Suspension, a
     design();
 }
 
-/** [lld] Only state zero can run an unopened close or the initial observations. Receive once at the supplied ready or resumed point. A native return of a suspension signal must skip the source finalizer until actual exit or close. Restore the same context and route value, failure, request or exhaustion without reentering the prefix. */
+/** [lld] Only state zero can run an unopened close or the initial observations. Receive once at the supplied ready or resumed point. A native return of a suspension signal must skip the source finalizer until actual exit or close. Restore the same context and route value, failure, request or exhaustion without reentering the prefix. The runtime converts the close executor once at the boundary of an open frame. With that typed input run an optional close step, end the active child and guarantee the suffix in finally. An ended frame only drops its unread answer. */
 export function resume(
     reading: Reading,
     frame: mut<Frame>,

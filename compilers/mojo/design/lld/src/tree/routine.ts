@@ -25,7 +25,6 @@ export class RoutineLabels implements ImplicitlyCopyable {
 }
 
 export class Routine implements ImplicitlyCopyable {
-    generic: Parameter | null;
     readonly parameters: Run<Parameter>;
     readonly outcome: Outcome;
     readonly body: Block;

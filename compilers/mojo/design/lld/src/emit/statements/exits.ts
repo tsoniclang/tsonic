@@ -35,8 +35,8 @@ export function arrive(
     design();
 }
 
-/** [lld] Read Entry.failure directly. PassOn needs no native handler. The enclosing native try owns Handler when no entry changes intervene. EnterCleanup owns the precise first entry. Ordinary completions defer no work only along a chain of empty entries. */
-export function passThrough(reading: Reading, departure: Departure): boolean {
+/** [lld] Read Entry.failure directly. PassOn needs no native handler. The enclosing native try owns Handler when no entry changes intervene. EnterCleanup owns the precise first entry. Ordinary completions have no local work along a chain of empty entries or an ordered scope already delegated to the active frame driver. Exclude changes, sampling and installation. Return a borrowed result in the holding required by its declared output mode. */
+export function passThrough(reading: Reading, frame: Frame, departure: Departure): boolean {
     design();
 }
 

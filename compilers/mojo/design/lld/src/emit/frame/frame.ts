@@ -151,3 +151,8 @@ export function heldAs(link: Link, type: TypeId, content: PassingMode): Held {
 export function holding(link: mut<Link>, value: ExpressionId, held: Held): ExpressionId {
     design();
 }
+
+/** [lld] The inverse of holding. Read a stored pointer at the native use site, retaining its identity and mutability in the projection. Whole loans are already the value. Native parameters that bind a place directly need no conversion. */
+export function exposed(link: mut<Link>, value: ExpressionId, held: Held): ExpressionId {
+    design();
+}

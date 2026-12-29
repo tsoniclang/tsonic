@@ -227,9 +227,6 @@ export const runtimeStartTask = new RuntimeName(frameFile, "start_task", false);
  */
 export const runtimeTask = new RuntimeName(frameFile, "Task", false);
 export const runtimeAsyncSequence = new RuntimeName(frameFile, "AsyncSequence", false);
-export const runtimeWalking = new RuntimeName(producerFile, "Walking", false);
-export const runtimeWalk = new RuntimeName(producerFile, "walk", false);
-export const runtimeRequests = new RuntimeName(producerFile, "requests", false);
 export const runtimeNextnative = new RuntimeName(producerFile, "nextnative", false);
 export const runtimeEndnative = new RuntimeName(producerFile, "endnative", false);
 export const runtimeNextitem = new RuntimeName(frameFile, "nextitem", false);

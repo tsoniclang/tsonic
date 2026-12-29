@@ -36,7 +36,7 @@ export function writeStatement(reading: Reading, frame: mut<Frame>, id: Statemen
     design();
 }
 
-/** [lld] Enter the exact scope and emit its children in order. Follow fallthrough.left when the scope is exited, otherwise its completed edge. A missing edge has no continuation. Only a normal root exit completes a suspended step implicitly. On a native void or constructor fallthrough run the selected cleanup and let Mojo return implicitly. The out receiver is already the constructed result. */
+/** [lld] Enter the exact scope and emit its children in order. Follow fallthrough.left when the scope is exited, otherwise its completed edge. A missing edge has no continuation. When Event.resumesWaiting is true the native finally resumes its pending departure. Apply changes and the indicated cleanup once without reissuing the waiting return or raise. Only a normal root exit completes a suspended step implicitly. On a native void or constructor fallthrough run the selected cleanup and let Mojo return implicitly. The out receiver is already the constructed result. */
 function writeSequence(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Sequence): void {
     design();
 }
@@ -51,7 +51,7 @@ function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementRef, nod
     design();
 }
 
-/** [lld] Evaluate the subject once and take the indicated fields in order. Preserve selectors, rest, holes, acquisition events and completion. */
+/** [lld] Evaluate the subject once and take the indicated fields in order. Preserve selectors, rest, holes, acquisition events and completion. Use tailof for the owned suffix from an array or list view. A split through a loan keeps its span. A rest owner is a separate list. */
 function writeDestructure(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Destructure<Use>): void {
     design();
 }

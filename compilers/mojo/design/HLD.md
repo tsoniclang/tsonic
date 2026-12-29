@@ -71,6 +71,22 @@ Use the projected answer at each departure. Retain owners and evaluated coordina
 
 **Responsibility.** Bindings resolve native symbols. Layout chooses physical forms. Emission consumes selected children, events and cleanup entries. The printer spells the resulting tree. Dependencies within `src` point within a folder or back through `tree`, `runtime`, `printer`, `layout`, `selection`, `emit`, `project` in that order.
 
+The table lists direct imports between source folders. The entry module in `src` exposes selection and project output. References from lower layers into `src` reach only the staged `platform/format` module. They cannot use the entry module. The host replacements and native reader remain independent.
+
+| Folder | May use |
+| --- | --- |
+| host | |
+| reader | |
+| src/tree | src |
+| src/runtime | |
+| src/printer | src, src/tree |
+| src/layout | src, src/runtime, src/tree |
+| src/selection | src, src/layout, src/runtime |
+| src/emit | src, src/layout, src/runtime, src/selection, src/tree |
+| src/project | src, src/emit, src/layout, src/printer, src/runtime, src/selection, src/tree |
+| src | src/project, src/selection |
+| command | reader, src, src/project, src/selection |
+
 Trace every change of owner through all writers. For `x = fresh()` shared decides whether the old x exists, the old end and installation even if that end fails. Mojo chooses a temporary and the store instruction. The printer cannot insert a second store.
 
 ## 3. Native forms

@@ -23,7 +23,7 @@ export function installField(
     design();
 }
 
-/** [lld] A single spread uses the native extending operation. Reserve once only when the full size is available before any install without evaluating later source expressions early. Use List.extend for a whole list read, appendcopied for other read views and appendarray or appendlist for consumed owners. Event.giveTo alone never grants a move. */
+/** [lld] A single spread uses the native extending operation. Reserve once only when the full size is available before any install without evaluating later source expressions early. Use the view of a whole list for List.extend, appendcopied for other read views and appendarray or appendlist for consumed owners. Event.giveTo alone never grants a move. */
 export function appendRange(
     reading: Reading,
     frame: mut<Frame>,
