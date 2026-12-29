@@ -1107,3 +1107,54 @@ test("an unchanged present payload names the acquisition on the coalescence", ()
     assert.equal(api.phaseName(body.event(value.acquire).phase), "Acquire");
     assert.notDeepEqual(value.acquire, value.fallback.take);
 });
+
+test("the result of a nested coalescence is saved separately from the payload it takes", () => {
+    const body = compile(`
+        class Mark {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+            @drop end(this: mut<Mark>): void { this.n = 0; }
+        }
+        function maybe(on: boolean): Mark | null { return on ? new Mark(3) : null; }
+        export function run(on: boolean): int32 {
+            const got: Mark = maybe(on) ?? maybe(!on) ?? new Mark(6);
+            return got.n;
+        }
+    `)();
+    const joins = body.expressions.filter(row => api.variantExpression(row.row.kind) === "Coalesce");
+    assert.equal(joins.length, 2);
+    const outer = joins.find(row => joins.includes(body.expression(row.value.left)));
+    const use = outer.value.left;
+    const inner = body.expression(use).value;
+    assert.ok(inner.acquire);
+    assert.ok(outer.value.acquire);
+    assert.ok(use.save);
+    assert.ok(inner.left.save);
+    assert.notDeepEqual(use.save, inner.left.save);
+    for (const keep of [false, true]) {
+        const cleanup = api.cleanupOf(body.sample, keep);
+        const ends = [
+            ...cleanup.regions.flatMap(region => region?.form.value.ends ?? []),
+            ...cleanup.generals
+                .flatMap(plan => plan.steps)
+                .filter(step => api.variantStep(step) === "Action")
+                .map(step => step.value),
+        ].filter(end => api.variantWork(end.work) === "EndValue");
+        assert.ok(ends.some(end => end.work.value.value.root.value.position === use.save.position));
+    }
+});
+
+test("a delegated offer retains the acquired sequence for closing", () => {
+    const body = compile(`
+        function* items(): Sequence<int32> { yield 2; }
+        export function* run(): Sequence<int32> { yield 1; yield* items(); }
+    `)();
+    const offers = body.statements.filter(row => api.variantStatement(row.row.kind) === "Offer");
+    const delegated = offers.find(row => row.value.delegated).value;
+    assert.deepEqual(delegated.value.handoff, delegated.transfer);
+    assert.equal(api.phaseName(body.event(delegated.transfer).phase), "Acquire");
+    assert.ok(delegated.value.save);
+    assert.equal(api.bindingAt(body.sample, delegated.value.save).name, null);
+    const single = offers.find(row => !row.value.delegated).value;
+    assert.equal(single.value.save, null);
+});
