@@ -643,3 +643,22 @@ constructor and close method. Feed the complete set to the common
 `checkReadingSizes` once. Missing declarations and compilation errors
 fail the gate. Test extraction keeps the exact emitted bytes and never
 rewrites the output. The approved denominators are in [readings](readings.md).
+
+### Suppliers for called language cases
+
+The called-case adapter links the shared fixtures in addition to the
+driver and boundary modules. Give `optionsFor` a separate
+`called` argument, false by default. Only `emit` sets it. Internal
+visibility has no bearing on native linkage. `selected` continues to
+require the missing-supplier diagnostic for an uncalled library
+whose external declaration has no fixture.
+
+Use the external module, declaring class and member as published.
+`fixtureMember(site)` maps the app's `native.ts` module to the
+existing `CaseProvider` operations. Its free `pass` forwards through
+`same`, its free `get` through `forward`, and `Cell.get` keeps
+its name. The constructor and external class use `CaseProvider.Cell`.
+For `app/entry`, `foreign` is the identity operation `same` and
+boolean `read` is the boolean overload of `abs`. Use the existing
+typed callback and class suppliers. No product binding depends
+on these fixture names.
