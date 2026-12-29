@@ -232,6 +232,50 @@ export function closureUses(api) {
     }
 }
 
+// A second supplier of the same type is reached only from outer.
+// Its executor must not leak into a concrete synchronous call in run.
+export function closureExecutors(api) {
+    const actual = [];
+    const expected = [];
+    for (const mode of ["alone", "outer", "wait"]) {
+        const wait = mode === "wait";
+        const outer = mode === "outer";
+        for (const mixed of [false, true]) {
+            const source = `
+                import { later } from "./turn";
+                import { attr, native } from "lang:attributes";
+                attr(native({ fails: false, reenters: false, executor: "caller", thread: "program", requires: "nothing" }));
+                declare function tick(): int32;
+                function use(f: () => int32): int32 { return f(); }
+                export ${wait ? "async " : ""}function run(n: owned<int32>): ${wait ? "Task<int32>" : "int32"} {
+                    const g = move((): int32 => n);
+                    ${wait ? "await later();" : ""}
+                    return g() + ${mixed ? "use(g)" : "1"};
+                }
+                ${outer ? "export function outer(): int32 { const h = (): int32 => tick(); return use(h) + run(42); }" : ""}
+            `;
+            const selected = selection(api, { library: true, source, turn: true }, outer ? "outer" : "run");
+            const body = api.textBody(selected, "run", null);
+            const expression = use => api.textExpression(body, use.expression).kind.value;
+            const children = api.textStatement(body, body.root).kind.value.children;
+            const returned = api.textStatement(body, children.at(-1)).kind.value;
+            const call = expression(expression(returned.value).left);
+            const binding = api.textBinding(body, expression(call.callee).root.value.position);
+            assert.equal(binding.name, "g");
+            assert.equal(binding.storage.directCallOnly, !mixed);
+            assert.equal(binding.storage.suspended, wait);
+            assert.equal(api.variantTarget(call.target.target), "Callable");
+            assert.notEqual(call.target.target.value.known, null);
+            const caller = body.signature.implicit.some(input => api.variantPurpose(input.purpose) === "Executor");
+            const invoke = call.target.requiresExecutor;
+            actual.push({ mode, mixed, caller, invoke });
+            const uniform = mixed && (outer || wait);
+            expected.push({ mode, mixed, caller: wait || uniform, invoke: uniform });
+        }
+    }
+    assert.deepEqual(actual, expected);
+}
+
 export function inputReplacement(api) {
     const source = `
         class Pair {
