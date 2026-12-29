@@ -1,6 +1,6 @@
 # 10. The shared machine interface
 
-This chapter governs rows published by [the shared writer contract](../../../shared/design/HLD.md#8-the-program-that-backends-read)
+This chapter governs rows published by [the shared writer contract](../../../shared/design/hld/writers.md)
 and the program, ownership, failure, concurrency and public contracts. Resolve each reached call with `selection.index.target(body, operation, call)`. For a MachineTarget dispatch only on its typed operation. No second table of names participates.
 Use program.types.carrier(id) for both the type of a value and the
 carrier of a machine call. Consult the row even for a noncarrier place

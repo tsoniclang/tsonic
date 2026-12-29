@@ -87,7 +87,7 @@ Require the three identical generations described below and report file, byte an
 
 ## 3. Shared cases
 
-Follow the [package gates](../../../shared/design/HLD.md#moving-an-operation-to-a-library)
+Follow the [package gates](../../../shared/design/hld/packages.md#moving-an-operation-to-a-library)
 on the distributed packages, renamed packages and an independent package.
 Use identical compiler and writer binaries. Observe both the accepted use
 and the adjacent refusal or failure with ordered cleanup. Mutate the
@@ -250,7 +250,7 @@ Include the paired suite in the first test round. Each function has a
 Tsonic implementation and a handwritten C# implementation with the same
 inputs, checks, failure behavior and observed result. The comparison control
 orders Unicode scalars even when the fixture happens to use only ASCII.
-Apply the [shared cost rule](../../../shared/design/HLD.md#cost-on-each-target).
+Apply the [shared cost rule](../../../shared/design/hld/verification.md#cost-on-each-target).
 Target a time ratio (generated / handwritten) of at most 1.10. A case may specify up to
 1.50 with its reason beside the limit. A higher limit requires a recorded
 decision for the extra work and can never exceed 3.00. A result above

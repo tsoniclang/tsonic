@@ -1,6 +1,6 @@
 # Machine operations
 
-[Shared writer contract](../../../shared/design/HLD.md#8-the-program-that-backends-read)
+[Shared writer contract](../../../shared/design/hld/writers.md)
 and [machine actions](../../../shared/design/lld/core/operations/machine.ts)
 define the inputs. Use [public contracts](../../../shared/test/cases/public-contracts.test.mjs)
 for operand, access and lifetime contracts. The shared checker publishes

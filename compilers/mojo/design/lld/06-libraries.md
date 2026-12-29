@@ -1,6 +1,6 @@
 # 6. Libraries
 
-[The checked program](../../../shared/design/HLD.md#5-core-program) defines meaning. [The target interface](../../../shared/design/HLD.md#8-the-program-that-backends-read) supplies target queries.
+[The checked program](../../../shared/design/HLD.md#5-core-program) defines meaning. [The target interface](../../../shared/design/hld/writers.md) supplies target queries.
 
 Discovery (§§1–6) supplies declarations before checking. Emission uses the selected rows of the checked program and writer interface and native bindings.
 
@@ -365,7 +365,7 @@ A library iterator is an ordinary selected advance call and a test of the return
 
 ## 10. Selected operations
 
-Only the representation operations in [the shared boundary table](../../../shared/design/HLD.md#8-the-program-that-backends-read) have intrinsic native handling. Read the checked discriminant of the exact closed type or external id. Use one implementation per selected declaration and domain, in first-use order, including calls through values. Never request an ordinary companion for a representation operation. Reject duplicate, unknown or missing implementations at the source use.
+Only the representation operations in [the shared boundary table](../../../shared/design/hld/writers.md) have intrinsic native handling. Read the checked discriminant of the exact closed type or external id. Use one implementation per selected declaration and domain, in first-use order, including calls through values. Never request an ordinary companion for a representation operation. Reject duplicate, unknown or missing implementations at the source use.
 
 - Device and vector operations follow [part 9](09-kernels.md) and the selected vector width. Unfilled lists and arrays preserve the memory contract initialization proof.
 - [Part 6A](06a-boundaries.md#raw-addresses) owns raw addresses. A native allocator or a slice from a pointer is a regular linked call with its stated origins.

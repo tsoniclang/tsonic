@@ -1,6 +1,6 @@
 # 7. Command
 
-[The checked program](../../../shared/design/HLD.md#5-core-program) defines meaning. [The target interface](../../../shared/design/HLD.md#8-the-program-that-backends-read) supplies target queries.
+[The checked program](../../../shared/design/HLD.md#5-core-program) defines meaning. [The target interface](../../../shared/design/hld/writers.md) supplies target queries.
 
 The Mojo command configures package discovery, emission and output. Build settings and installed packages cannot change any checked row.
 

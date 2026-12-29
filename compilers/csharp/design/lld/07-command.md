@@ -428,7 +428,7 @@ publication. A missing platform operation has no implicit binary fallback.
 ### Installed source and driver inputs
 
 Keep `system` unset for portable output. Pass the registered exports
-through the shared project as [driver inputs](../../../shared/design/HLD.md#8-the-program-that-backends-read).
+through the shared project as [driver inputs](../../../shared/design/hld/writers.md).
 Resolve explicit source references once in the active import graph.
 Use `program.driverRoots` for the checked identities. Select once
 with part 1. Only a `launch` input admits the private driver module.

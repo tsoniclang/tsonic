@@ -207,7 +207,7 @@ Compare every P0 operation and built-in for identity, order and absence. Use the
 
 ## 3. Shared cases
 
-Apply the [package gates](../../../shared/design/HLD.md#moving-an-operation-to-a-library)
+Apply the [package gates](../../../shared/design/hld/packages.md#moving-an-operation-to-a-library)
 to the distributed packages, renamed packages and an independent package
 with the same compiler and writer. Exercise all fifteen compare-exchange
 pairs from [atomic order pairs](../../../../docs/language/LANGUAGE.md#atomic-access).
@@ -292,7 +292,7 @@ The shared release tests exercise long chains in both field orders through
 
 ### Time against JavaScript written by hand
 
-Apply the [shared cost limits](../../../shared/design/HLD.md#cost-on-each-target).
+Apply the [shared cost limits](../../../shared/design/hld/verification.md#cost-on-each-target).
 Check the results of `@tsonic/simd` on JavaScript without a time limit.
 Node has no native vector instructions for this API.
 

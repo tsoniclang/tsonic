@@ -322,7 +322,7 @@ A backend takes the program and the names of the functions that it has to transl
 
 ## Read a program in Tsonic
 
-A backend is written in Tsonic and is compiled together with the frontend. [The checked program](../../compilers/shared/design/HLD.md#5-core-program) defines the checked program. [The target interface](../../compilers/shared/design/HLD.md#8-the-program-that-backends-read) defines what a backend may read. The backend requests a selection for its entries and uses the shared answers for reachable code, loans and cleanup.
+A backend is written in Tsonic and is compiled together with the frontend. [The checked program](../../compilers/shared/design/HLD.md#5-core-program) defines the checked program. [The target interface](../../compilers/shared/design/hld/writers.md) defines what a backend may read. The backend requests a selection for its entries and uses the shared answers for reachable code, loans and cleanup.
 
 The [inspection example](../examples/inspect.ts) lists direct calls that receive a mutable loan in a slot. It scans the stored operations of all function instances, including operations that execution may never reach.
 

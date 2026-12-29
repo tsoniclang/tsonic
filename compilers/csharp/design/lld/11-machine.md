@@ -1,6 +1,6 @@
 # 11. C# machine operations and selected services
 
-Use the [writer interface](../../../shared/design/HLD.md#8-the-program-that-backends-read)
+Use the [writer interface](../../../shared/design/hld/writers.md)
 and [public contracts](../../../shared/test/cases/public-contracts.test.mjs).
 Dispatch an intrinsic only through `MachineTarget`. Feed it
 the selected closed type, prepared operands in Taken order, source site,
@@ -185,7 +185,7 @@ reader. Preserve identity even when two methods share an ABI.
 Imported methods, classes, cursors, structural fields and constants use
 ordinary checked bodies. Keep carrier operations distinct from package
 calls even when the caller and method share the same spelling.
-Compare package programs under [paired costs](../../../shared/design/HLD.md#moving-an-operation-to-a-library).
+Compare package programs under [paired costs](../../../shared/design/hld/packages.md#moving-an-operation-to-a-library).
 Record allocations, object counts and elapsed time. Require a median
 ratio of at most 1.10 for each moved class or explicit review of the
 regression. Fixture results alone establish no speed claim.

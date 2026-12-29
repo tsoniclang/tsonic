@@ -246,7 +246,7 @@ If a prerequisite for the entire question is missing, `describe` calls `answer.r
 `Plan` records the package folder, output folder, entries with their logical modules and the source root of each installation for `output.link`. The collector gives the reader the checked `Use.source` during description. Emit from that answer. Never derive a native filename from a Tsonic module.
 
 **Driver inputs.** Give `plan.driver(wrapper, slot, specifier, exported)` for
-each selected launcher binding of the [writer interface](../../../compilers/shared/design/HLD.md#8-the-program-that-backends-read).
+each selected launcher binding of the [writer interface](../../../compilers/shared/design/hld/writers.md).
 The installation maps each slot to an ordinary module and exported
 declaration under the same package rules as project code. Resolve from
 the installed wrapper. Register each resolved identity once with

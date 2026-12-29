@@ -1,6 +1,6 @@
 # High-level design
 
-[The checked program](../../shared/design/HLD.md#5-core-program) defines program meaning. [The target interface](../../shared/design/HLD.md#8-the-program-that-backends-read) defines the writer's queries. Parts 1–9 below are local.
+[The checked program](../../shared/design/HLD.md#5-core-program) defines program meaning. [The target interface](../../shared/design/hld/writers.md) defines the writer's queries. Parts 1–9 below are local.
 
 ## 1. Task
 

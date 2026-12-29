@@ -35,7 +35,7 @@ understands URLs and paths to fixtures.
 
 ## Visibility
 
-The public file column of the [module table](../../../compilers/shared/design/HLD.md#module-boundaries)
+The public file column of the [module table](../../../compilers/shared/design/hld/modules.md#module-boundaries)
 applies to every export, including future exports. For example, the module
 test rejects an import of `typing/calls/candidates.ts` from `typing/choices`.
 Rule 9 restricts individual declarations. Its [probes](../test/policy.test.mjs)

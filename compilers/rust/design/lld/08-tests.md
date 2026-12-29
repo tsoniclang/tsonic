@@ -222,7 +222,7 @@ Execute each Bound per the checked program, including test builds.
 
 Compare release output with handwritten Rust using the same algorithm, input, checks and observable result. For `counted` and `removals` use the two-buffer ordered map on both sides. An unordered table omits the required insertion order. For `nested` start and wait for a public task on both sides. Measure frame sizes before that adapter.
 
-Apply [the shared timing limits](../../../shared/design/HLD.md#cost-on-each-target). Keep its 1.1 default, including for full, early, delegated and recursive iteration. Rust timing exceptions follow.
+Apply [the shared timing limits](../../../shared/design/hld/verification.md#cost-on-each-target). Keep its 1.1 default, including for full, early, delegated and recursive iteration. Rust timing exceptions follow.
 
 - `words` at 1.25. The loop compares row and name. Shared permits a direct read of name. The current row still needs its checked text claim and release. Handwritten Rust compares a borrowed string.
 - `joined` at 1.5. Each element claims and releases a Text. The Rust client stores borrowed slices.

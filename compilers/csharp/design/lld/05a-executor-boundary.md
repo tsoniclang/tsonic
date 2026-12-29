@@ -1,6 +1,6 @@
 # 5a. Executor boundary
 
-Use the closed [writer contract](../../../shared/design/HLD.md#8-the-program-that-backends-read).
+Use the closed [writer contract](../../../shared/design/hld/writers.md).
 A checked callback can have both an executor convention and a bounded
 region. Each convention has its own field and lifetime.
 

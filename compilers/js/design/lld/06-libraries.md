@@ -477,7 +477,7 @@ The declaration tree of a package has its own instance. Use the real `node-types
 
 ## Runtime keys and native failure
 
-Use the closed [writer boundaries](../../../shared/design/HLD.md#8-the-program-that-backends-read). Only device, vector, unfilled memory, raw pointer, task suspension and reporting, native error transfer and system selection have representation-specific treatment. Use the checked system branch for `target.linux`. Call package services such as timers and thread creation through their selected bodies and links.
+Use the closed [writer boundaries](../../../shared/design/hld/writers.md). Only device, vector, unfilled memory, raw pointer, task suspension and reporting, native error transfer and system selection have representation-specific treatment. Use the checked system branch for `target.linux`. Call package services such as timers and thread creation through their selected bodies and links.
 
 Use the same closed shapes for memory.list and memory.array as for
 ordinary list or array construction. A byte list has data and count.

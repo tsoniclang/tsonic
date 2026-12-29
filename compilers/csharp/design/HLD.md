@@ -1,7 +1,7 @@
 # C# target for Tsonic
 
 [The checked program](../../shared/design/HLD.md#5-core-program) defines meaning.
-[The target interface](../../shared/design/HLD.md#8-the-program-that-backends-read) supplies target queries.
+[The target interface](../../shared/design/hld/writers.md) supplies target queries.
 Other part numbers refer to this design.
 
 C# is output. A CLR value copy, safe context or collector root cannot
@@ -80,7 +80,7 @@ in the manifest. Regenerate after an input changes.
 
 ## 3. What is already decided when output begins
 
-Use the [shared writer contract](../../shared/design/HLD.md#8-the-program-that-backends-read).
+Use the [shared writer contract](../../shared/design/hld/writers.md).
 Part 1 consumes a single selection including exported cleanup, driver
 demand and callable suppliers. The writer emits selected bodies, including
 structural copies with no source declaration. Parts 2–5 own CLR forms

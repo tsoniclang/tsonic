@@ -14,7 +14,10 @@ without writing anything. It ignores differences in prose and function bodies.
 The default component is `shared compilers/shared/src compilers/shared/design/lld`.
 Repeat `--component NAME SOURCE DESIGN` for other trees. Paths are relative to
 the working directory. A component supplies just these two paths under its
-name. Its high-level design is `HLD.md` beside the design source directory.
+name. The high-level design starts at `HLD.md` beside the design source
+directory. Link additional Markdown subjects in `hld/` from this page. The
+one folder table can appear in the entrance or a subject file. Check
+the same files in the working tree and in Git.
 Include shared when checking a writer that uses it.
 
 `check` reads the working files. With `--range BASE..HEAD` it reads committed
@@ -42,6 +45,10 @@ A function returning `int32` can call the supplied never-returning stub.
 Returning `"zero"` instead fails. Report invalid inputs and exhausted limits too.
 
 ## 2. Files correspond
+
+The LLD is a skeleton. Reject Markdown anywhere under its root, including
+before generation. For example, put a module policy in `hld/modules.md`.
+An `lld/base/notes.md` file fails even when all source signatures agree.
 
 Pair all `.ts` files by relative path in both directions. A pair named
 `flow/edge.ts` passes. A source alone or an orphan design fails. Only the
