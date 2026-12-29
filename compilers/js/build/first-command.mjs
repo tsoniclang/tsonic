@@ -42,12 +42,17 @@ export function installedSources(packages, projectSource = () => null) {
         if (!existsSync(selected)) {
             return null;
         }
+        const settings = settingsOf(instance, packages.get(instance));
+        const multiple = Object.keys(settings.targets ?? {}).length > 1;
+        const internal = settings.internal?.includes(module.slice(0, -3));
         files.set(path, {
             instance,
             module,
             bytes: readFileSync(selected),
             named: null,
-            autoImport: settingsOf(instance, packages.get(instance)).autoImport,
+            autoImport: settings.autoImport,
+            targetOnly: selected !== path && !existsSync(path),
+            shared: selected === path && multiple && !internal,
         });
         return files.get(path);
     }
