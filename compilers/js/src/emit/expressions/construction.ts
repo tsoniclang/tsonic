@@ -1,6 +1,6 @@
 import { complete } from "../cleanup/entries.js";
 import { IdList } from "@base/identity/list";
-import { type AppendRange, type FieldGroup, type Initializer } from "@core/bodies/expressions";
+import { type AppendRange, type Initializer } from "@core/bodies/expressions";
 import { ExpressionRef, type Point } from "@core/bodies/structure";
 import { Error, is, type mut } from "@platform/core";
 import { MoveValue, type Use } from "@program/targets/control/events";
@@ -8,7 +8,6 @@ import type { TypeId } from "@types/rows/type-rows";
 import { ArrayShape, ListShape } from "../../layout/model/shape.js";
 import { runtimeAddByte, runtimeAppendAll, runtimeAppendBytes } from "../../runtime/catalog.js";
 import { Assign, Element, type Expression } from "../../tree/expression.js";
-import { Constant } from "../../tree/statement.js";
 import { copierOf } from "../adapters/helper.js";
 import { type ExpressionId, integer, invokeMember, member, nothing } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
@@ -94,14 +93,4 @@ export function appendRange(
     const append = frame.link.invoke(packed ? runtimeAppendBytes : runtimeAppendAll, inputs);
     frame.effect(append);
     complete(frame, source, part.install);
-}
-
-export function installGroup(frame: mut<Frame>, source: Source, group: FieldGroup<Use>, value: Stored): void {
-    const binding = frame.homes.name(group.binding);
-    frame.statement(new Constant(binding, value.value));
-    const key = frame.homes.key(group.binding);
-    if (key !== null && value.key !== null) {
-        const keyName = frame.homes.keyName(group.binding);
-        frame.statement(new Constant(keyName, value.key));
-    }
 }

@@ -89,7 +89,7 @@ import { buildView } from "../values/view.js";
 import { checkBound } from "./bounds.js";
 import { handoff, invoke } from "./calls.js";
 import { closure } from "./closures.js";
-import { appendRange, installField, installGroup } from "./construction.js";
+import { appendRange, installField } from "./construction.js";
 import { observe, save } from "./places.js";
 
 export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef, passLocation: boolean): Stored {
@@ -434,7 +434,10 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
             appendRange(frame, source, receiver, part, spread);
         } else if (is<FieldGroup<Use>>(part)) {
             const value = writeUse(frame, source, part.source);
-            installGroup(frame, source, part, value);
+            const saved = part.source.save;
+            if (saved === null || saved.position !== part.binding.position) {
+                declare(frame, source, part.binding, value);
+            }
             for (let j: uint32 = 0; j < rowCount(part.fields); j += 1) {
                 const field = rowAt(part.fields, j);
                 const input = initializer(frame, source, type, field);

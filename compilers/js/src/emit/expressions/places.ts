@@ -46,13 +46,16 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: Stored)
     if (id === null) {
         return value;
     }
-    declare(frame, source, id, value);
-    if (value.key === null) {
-        return new Stored(cell(source.body.binding(id)) ? frame.homes.value(id) : frame.homes.base(id), null);
-    }
     const slot = frame.homes.key(id);
-    if (slot === null) {
-        throw new Error("Selected saved location lost its key");
+    const boxed = cell(source.body.binding(id));
+    if (value.key !== null && (slot === null || boxed)) {
+        const item = content(frame.link.tree, new Address(value.value, value.key, null, null));
+        declare(frame, source, id, new Stored(item, null));
+    } else {
+        declare(frame, source, id, value);
     }
-    return new Stored(frame.homes.base(id), slot);
+    if (boxed) {
+        return new Stored(frame.homes.value(id), null);
+    }
+    return new Stored(frame.homes.base(id), value.key === null ? null : slot);
 }
