@@ -19,7 +19,7 @@ export function withText(project, text = right) {
     const root = rootOf(project);
     if (!root || root.text === null) return project;
     const long = root.text + line, own = moduleText(text), logical = posix.join(posix.dirname(root.logical), added + ".ts");
-    const changed = { ...root, text: long, bytes: Buffer.from(long), ...root.said === root.text && { said: long } };
+    const changed = { ...root, text: long, bytes: Buffer.from(long) };
     const other = { instance: root.instance, module: added, logical, path: posix.join(posix.dirname(root.path), added + ".ts"), form: false, text: own, bytes: Buffer.from(own) };
     return { ...project, modules: [...project.modules.map(row => row === root ? changed : row), other] };
 }

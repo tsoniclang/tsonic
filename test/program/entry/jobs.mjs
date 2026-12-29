@@ -1,4 +1,4 @@
-import { nameAll } from "../../../bootstrap/statements.mjs";
+import { inlineDeclarations } from "../build.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -12,7 +12,7 @@ export function addLaunch(api, project) {
 
 export function freshJobTests(compile, client, whole) {
     const job = { executor: "fresh", accepts: "native", calls: ["later", "foreign"], keeps: true };
-    test("two descriptions of fresh jobs give the same module path in either order", () => {
+    test("fresh job declarations in either source order need no wrapper without launch", () => {
         const api = client();
         for (const names of [["z", "a"], ["a", "z"]]) {
             const project = api.createProject(false);
@@ -24,15 +24,21 @@ export function freshJobTests(compile, client, whole) {
             const entry = 'import { a } from "./a.ts"; import { z } from "./z.ts"; export function run(): void { a(() => {}); z(() => {}); }';
             api.addModule(project, "app", "entry.ts", Buffer.from(entry));
             const source = name => `export declare function ${name}(job:owned<once<()=>void> & Send>):void;`;
-            for (const name of ["a", "z"]) api.addModule(project, "app", name + ".ts", Buffer.from(source(name)));
             for (const name of names) {
-                nameAll(api, project, { instance: "app", module: name + ".ts" }, source(name),
-                    [{ name, id: name, facts: { ...whole, inputs: [job] } }]);
+                const text = inlineDeclarations(source(name), [{ name, facts: { ...whole, inputs: [job] } }]);
+                api.addModule(project, "app", name + ".ts", Buffer.from(text));
             }
             api.addRoot(project, "app", "entry.ts");
             const checked = api.checkSource(project);
             assert.ok(checked.program, JSON.stringify(checked.issue ?? checked.diagnostics));
-            assert.equal(api.jobPath(checked.program), "a.ts");
+            assert.equal(api.jobs(checked.program, false), "DD");
+        }
+    });
+
+    test("a program without a fresh callback selects no driver wrapper with or without launch", () => {
+        for (const launch of [false, true]) {
+            const program = compile("export function run(): void {}", { native: "", named: [], launch });
+            assert.equal(client().jobs(program, false), "");
         }
     });
 
@@ -54,9 +60,8 @@ export function freshJobTests(compile, client, whole) {
     }
 
     test("fresh boundaries select each job separately and keep only used adapters", () => {
-        check("submit(() => {});", "P", { wait: false, launch: false });
+        check("submit(() => {});", "D", { wait: false, launch: false });
         check("submit(() => {});", "P");
-        check("submit(() => wait());", "Missing driver launch", { launch: false });
         check("submit(() => {}); submit(() => wait());", "PF");
         check("submit(flag ? () => {} : () => wait());", "F");
     });
@@ -68,6 +73,7 @@ export function freshJobTests(compile, client, whole) {
         }`;
         check("submit(() => { const ticket = new Ticket(); });", "F", { declarations });
         check("submit(() => wait(), number());", "F", { later: true });
+        check("submit(() => wait(), number());", "D", { wait: false, launch: false, later: true });
     });
 }
 

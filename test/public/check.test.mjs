@@ -164,16 +164,6 @@ test("the text of a description declares what its row says, and has no code", ()
     }
 });
 
-test("a name in a rules file fits exactly one declaration without a body", () => {
-    const text = `export declare class S { a(x: int32): void; a(x: string): void; b(): void; constructor(); }
-export declare function b(): void;
-export function code(): void {}
-`;
-    const named = name => invalid(text, project => { api.nameItems(project, "app", "entry.ts", text); api.nameItem(project, name, "i"); });
-    for (const name of ["S", "S.a(int32)", "S.a( string )", "S.b", "S.b()", "S.constructor", "b"]) assert.equal(named(name), null, name);
-    for (const name of ["S.c", "S.a", "S.a(boolean)", "T.b", "S.", ".b", "a", "code"]) assert.deepEqual(named(name), ["IN10", "name", "i"], name);
-});
-
 test("a finding about an item of a library shows the name that it has there", () => {
     const run = "import { Outer_start } from \"files\";\nexport function run(): void { Outer_start(() => {}); }";
     const project = text => {
@@ -249,25 +239,13 @@ test("JavaScript cannot pass invalid counts, positions or truth values through a
     }
 });
 
-test("nameItems always checks text and only resolves names in files reached for parsing", () => {
-    const row = (used, text, name) => {
-        const root = (used ? 'import {g} from "./misc"; ' : "") + "export function run():void {}";
-        const file = "export declare function g():void;";
-        return described(root, p => {
-            api.addModule(p, "app", "misc.ts", Buffer.from(file));
-            api.nameItems(p, "app", "misc.ts", file + text);
-            api.nameItem(p, name, "g");
-            api.stateThread(p, "g", "any", 0);
-            api.stateRequires(p, "g", "whole", 0, "nothing", null);
-        });
-    };
-    for (const used of [false, true]) {
-        const { code, field, module } = row(used, " ", "g").issue;
-        assert.deepEqual([code, field, module], ["IN10", "text", "misc.ts"]);
-        assert.ok(row(used, "", "g").program);
-    }
-    assert.ok(row(false, "", "h").program);
-    assert.equal(row(true, "", "h").issue.field, "name");
+test("native attributes are checked in modules reached for parsing", () => {
+    const row = used => described((used ? 'import {g} from "./misc"; ' : "") + "export function run():void {}", p => {
+        const file = 'import { attr, native } from "lang:attributes"; attr(native({ thread: "wrong" })); export declare function g():void;';
+        api.addModule(p, "app", "misc.ts", Buffer.from(file));
+    });
+    assert.ok(row(false).program);
+    assert.deepEqual(row(true).diagnostics.map(d => d.code), ["ATTR03"]);
 });
 
 test("a never argument rules out none of the omitted kinds", () => {
@@ -298,18 +276,19 @@ test("a nonempty callback statement needs a time on an input or a result place",
             : "export declare function f(): (c: owned<() => void>) => void;";
         for (const library of [true, false]) {
             const row = (times, used = false) => {
-                const head = library ? 'import { f } from "m";' : declaration;
+                const calls = JSON.stringify(times[0] === "never" ? [] : times);
+                const callback = `{ accepts: "native", calls: ${calls} }`;
+                const result = input ? "" : ", result: [" + callback + "]";
+                const parameter = input ? ", { c: native(" + callback + ") }" : "";
+                const head = library ? 'import { f } from "m";' : `import { attr, native } from "lang:attributes";
+                    attr(native({ thread: "any", requires: "nothing"${result} })${parameter}); ${declaration}`;
                 const call = input ? "f(() => {});" : "f()(() => {});";
                 const text = head + " export function run(): void { " + (used ? call : "") + " }";
                 return described(text, p => {
-                    if (library) {
-                        api.describeModule(p, "lib", "m", "m", "v");
-                        api.declareItem(p, "f", "f", "f", declaration);
-                        api.mapModule(p, "app", "m", "lib", "m");
-                    } else {
-                        api.nameItems(p, "app", "entry.ts", text);
-                        api.nameItem(p, "f", "f");
-                    }
+                    if (!library) return;
+                    api.mapModule(p, "app", "m", "lib", "m");
+                    api.describeModule(p, "lib", "m", "m", "v");
+                    api.declareItem(p, "f", "f", "f", declaration);
                     api.stateThread(p, "f", "any", 0);
                     api.stateRequires(p, "f", "whole", 0, "nothing", null);
                     api.stateFact(p, "f", subject, 0, "accepts", "native");
@@ -430,17 +409,15 @@ test("an omitted input type neither declares a name nor hides a library declarat
 
 test("an owned argument containing a loan needs escapes only if the result depends on it", () => {
     const take = (type, escapes) => {
-        const text = "class View { a: borrow<int32, x>; constructor(x: int32) { this.a = x; } } "
-            + "export declare function take(v: " + type + "): void; export function run():void {}";
-        return described(text, project => {
-            api.nameItems(project, "app", "entry.ts", text);
-            api.nameItem(project, "take", "take");
-            api.stateThread(project, "take", "program", 0);
-            api.stateRequires(project, "take", "whole", 0, "nothing", null);
-            api.stateFact(project, "take", "whole", 0, "fails", "no");
-            if (type === "owned<View>") api.stateFact(project, "take", "input", 0, "keeps", "no");
-            if (escapes) api.stateFact(project, "take", "input", 0, "escapes", escapes);
-        });
+        const facts = [];
+        if (type === "owned<View>") facts.push("keeps: false");
+        if (escapes) facts.push(`escapes: "${escapes}"`);
+        const parameter = facts.length ? ", { v: native({ " + facts.join(", ") + " }) }" : "";
+        const text = `import { attr, native } from "lang:attributes";
+            class View { a: borrow<int32, x>; constructor(x: int32) { this.a = x; } }
+            attr(native({ thread: "program", requires: "nothing", fails: false })${parameter});
+            export declare function take(v: ${type}): void; export function run():void {}`;
+        return described(text, () => {});
     };
     assert.ok(take("owned<View>").program);
     assert.ok(take("owned<View>", "no").program);
@@ -475,17 +452,12 @@ test("throw converts only the native error identified by a reader, with the ordi
     assert.deepEqual(native("const e: Error = last(); throw move(e);").diagnostics.map(d => d.code), ["BODY02"]);
 });
 
-function addressSource(p, file, id) {
-    const source = 'import { Plain, Copy, ThreadBound } from "lang:capabilities"; '
-        + 'export declare class Address<T extends Plain> implements Copy, ThreadBound {}';
+function addressSource(p, file) {
+    const source = `import { Plain, Copy, ThreadBound } from "lang:capabilities";
+        import { attr, native } from "lang:attributes";
+        attr(native({ category: "handle", identity: true, runtime: "pointer.Pointer", types: [{ storage: "absent", takes: "any" }] }));
+        export declare class Address<T extends Plain> implements Copy, ThreadBound {}`;
     api.addModule(p, "app", file, Buffer.from(source));
-    api.nameItems(p, "app", file, source);
-    api.nameItem(p, "Address", id);
-    api.stateFact(p, id, "whole", 0, "category", "handle");
-    api.stateFact(p, id, "whole", 0, "identity", "yes");
-    api.stateFact(p, id, "whole", 0, "runtime", "pointer.Pointer");
-    api.stateFact(p, id, "type", 0, "storage", "absent");
-    api.stateFact(p, id, "type", 0, "takes", "any");
 }
 
 test("the native reader and a source re-export use one Pointer identity in a Plain record", () => {
@@ -501,11 +473,11 @@ test("the native reader and a source re-export use one Pointer identity in a Pla
     `;
     for (const link of ["Local<uint8>", "Local<uint8> | null"]) {
         const result = described(text, p => {
-            addressSource(p, "supplier.ts", "source-address");
+            addressSource(p, "supplier.ts");
             api.addModule(p, "app", "pass.ts", Buffer.from('export { Address as Public } from "./supplier";'));
             api.mapModule(p, "app", "socket", "sys", "socket");
             api.describeModule(p, "sys", "socket", "socket", "1");
-            api.referRole(p, "Local", "pointer.Pointer");
+            api.referSource(p, "Local", "app", "pass.ts", "Public");
             api.declareType(p, "packet", "Packet", "packet", "export declare class Packet implements Copy, Plain");
             api.stateFact(p, "packet", "whole", 0, "category", "value");
             api.declareMember(p, "packet.link", "link", "link: " + link + ";");
@@ -516,14 +488,15 @@ test("the native reader and a source re-export use one Pointer identity in a Pla
     }
 });
 
-test("source role imports reject missing, ambiguous and operation suppliers", () => {
-    for (const [count, key] of [[0, "pointer.Pointer"], [2, "pointer.Pointer"], [1, "pointer.read"]]) {
+test("a reader imports a type from a source module through the normal import rules", () => {
+    for (const [source, field] of [[null, "reference"], ["export class Other {}", "LINK03"], ["export function Value(): void {}", "LINK05"]]) {
         const issue = invalid("export function run(): void {}", p => {
-            for (let i = 0; i < count; i++) addressSource(p, "address" + i + ".ts", "owner" + i);
+            if (source !== null) api.addModule(p, "app", "types.ts", Buffer.from(source));
             api.describeModule(p, "sys", "m", "m", "1");
-            api.referRole(p, "Local", key);
+            api.referSource(p, "Local", "app", "types.ts", "Value");
+            api.declareItem(p, "use", "use", "use", "export declare function use(x: Local): void;");
         });
-        assert.deepEqual(issue, ["IN10", "reference", key]);
+        assert.deepEqual(issue, ["IN10", field, "Value"]);
     }
 });
 
@@ -541,22 +514,17 @@ test("a raw native field cannot turn a managed handle, a string or a list into P
         assert.equal(result.issue?.code, "IN10", JSON.stringify([field, result.issue, result.diagnostics]));
         assert.ok(["EXTERNAL02", "CAP03"].includes(result.issue.field), JSON.stringify(result.issue));
     }
-    const source = 'import { Plain, Copy } from "lang:capabilities"; ' + "export declare class Fake implements Copy, Plain { pad: uint8[8]; }";
-    const result = described(source, p => {
-        api.nameItems(p, "app", "entry.ts", source);
-        api.nameItem(p, "Fake", "f");
-        api.stateFact(p, "f", "whole", 0, "category", "value");
-    });
-    assert.deepEqual(result.diagnostics.map(d => d.code), ["EXTERNAL02"]);
+    const source = `import { Plain, Copy } from "lang:capabilities";
+        import { attr, native } from "lang:attributes";
+        attr(native({ category: "value" }));
+        export declare class Fake implements Copy, Plain { pad: uint8[8]; }`;
+    assert.deepEqual(described(source, () => {}).diagnostics.map(d => d.code), ["EXTERNAL02"]);
 });
 
-test("source rules cannot claim a native error identity", () => {
-    const source = 'import { Plain, Copy } from "lang:capabilities"; ' + "export declare class Failure implements Copy {}";
-    const result = described(source, p => {
-        api.nameItems(p, "app", "entry.ts", source);
-        api.nameItem(p, "Failure", "f");
-        api.stateFact(p, "f", "whole", 0, "category", "handle");
-        api.stateFact(p, "f", "whole", 0, "nativeError", "yes");
-    });
-    assert.deepEqual(result.diagnostics.map(d => d.code), ["EXTERNAL02"]);
+test("source attributes cannot claim a native error identity", () => {
+    const source = `import { Copy } from "lang:capabilities";
+        import { attr, native } from "lang:attributes";
+        attr(native({ category: "handle", nativeError: true }));
+        export declare class Failure implements Copy {}`;
+    assert.deepEqual(described(source, () => {}).diagnostics.map(d => d.code), ["ATTR03"]);
 });

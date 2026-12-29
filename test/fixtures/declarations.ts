@@ -1,5 +1,5 @@
 import {
-    Closure, type SourceProject, Syntax, bindProject, parseModule, placeItems, resolveHeaders,
+    Closure, type SourceProject, bindProject, parseModule, placeItems, resolveHeaders,
 } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { projectOf, root } from "./project.ts";
@@ -25,14 +25,14 @@ export function discovered(project: SourceProject) {
     const closure = new Closure();
     const syntax = discovery.close(admitted.catalog, admitted.paths, closure, admitted.take(), reports);
     assert.ok(syntax);
-    assert.equal(placeItems(project.input, admitted.catalog, syntax), null);
+    assert.equal(placeItems(project.input, syntax), null);
     return { closure, syntax, reports };
 }
 
 export function bound(text: string, diagnostics = 0xffff_ffff) {
     const discovery = discovered(projectOf(root(), [entry(text)], { modules: 1, diagnostics }));
     const bindings = bindProject(discovery.syntax, discovery.closure, discovery.reports);
-    if (bindings === null || bindings instanceof Syntax) assert.fail("Unexpected stop during binding");
+    if (bindings === null) assert.fail("Unexpected stop during binding");
     return { ...discovery, syntax: bindings.syntax(), bindings };
 }
 

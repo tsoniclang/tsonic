@@ -100,30 +100,6 @@ $ build
 + out/x/common.ts
 export function f(): void {}
 
-== nor rules
--- tsonic.json
-{ "main": "src/main.ts", "targets": ["x"] }
--- src/main.ts
-import { half } from "./native";
-export function main(): void { half(3.0); }
--- src/native.ts
-export declare function half(value: float64): float64;
--- src/native.native
-half
-~ src/native.rules.json ../out/x/rules.json
--- out/x/rules.json
-{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }
--- out/x/.tsonic
-x
-tsonic-x 0.9.0
-$ check
-! out/x FILE04 out/x/rules.json is in this folder, and the build uses it.
-= 1
-$ build
-! out/x FILE04 out/x/rules.json is in this folder, and the build uses it.
-= 1
-+ out/x/rules.json
-{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }
 
 == nor an explicitly imported native file
 -- tsonic.json

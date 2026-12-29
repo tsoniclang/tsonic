@@ -1,7 +1,7 @@
 import {
     Admitted, Check, Counter, ModuleId, ModuleKey, Problems, Reports, type SourceProject, addDriver, addModule, addRoot, admitLimits, budgetWork,
     createProject, limitAnalysis, limitEvaluation, limitSource, mapModule, nameModule,
-    declareItem, declareMember, declareType, describeModule, nameItem, nameItems, omitItem, omittedInput, omittedKind, referTo, stateCalls,
+    declareItem, declareMember, declareType, describeModule, omitItem, omittedInput, omittedKind, referTo, stateCalls,
     stateFact, stateNumber,
     stateRequires, stateText, stateThread, stateTruth, stateWrites,
 } from "../owners/client.mjs";
@@ -196,29 +196,30 @@ test("a mapping needs an owner, a specifier and a key, and all are counted befor
     assert.deepEqual([refusal.dimension, refusal.requested, refusal.operation], ["work", 1n, "inventory"]);
 });
 
-const declared = "export declare function use(value: string): void;\nexport declare function end(): void;\n";
 const twice = "export declare function use(value: string): void;\n";
 
-// Describes the only module as a file with two named functions, or as a library beside it.
-function named(state: (project: SourceProject) => void = () => {}, limits: Limits = {}, key = root(), text = declared): SourceProject {
-    const project = projectOf(root(), [{ key: root(), bytes: declared }], limits);
-    nameItems(project, key.instance, key.module, text);
-    nameItem(project, "use", "a");
-    nameItem(project, "end", "b");
+const nativeKey = new ModuleKey("sys", "native", 0);
+
+// Two declarations supplied by the reader.
+function named(state: (project: SourceProject) => void = () => {}, limits: Limits = {}, key = nativeKey): SourceProject {
+    const project = projectOf(root(), [main], limits);
+    describeModule(project, key.instance, key.module, "native", "1");
+    declareItem(project, "a", "use", "use", twice.trim());
+    declareItem(project, "b", "end", "end", "export declare function end(): void;");
     state(project);
     return project;
 }
 
-function wrongItem(project: SourceProject, field: string, item: string | null, key: ModuleKey | null = root()): void {
+function wrongItem(project: SourceProject, field: string, item: string | null, key: ModuleKey | null = nativeKey): void {
     assert.deepEqual(issueOf(project), { code: "IN10", field, instance: key?.instance ?? null, module: key?.module ?? null, path: null, item, native: null });
 }
 
-test("the functions of a file have ids that differ, and names", () => {
-    assert.equal(accept(named()).count(), 1);
-    wrongItem(named(project => { nameItem(project, "other", "a"); }), "id", "a");
-    wrongItem(named(project => { nameItem(project, "other", ""); }), "id", null);
-    wrongItem(named(project => { nameItem(project, "", "c"); }), "name", "c");
-    wrongItem(named(project => { referTo(project, "Other", "a"); }), "reference", null);
+test("the declarations of a reader have unique ids and nonempty names", () => {
+    assert.equal(accept(named()).count(), 2);
+    wrongItem(named(project => { declareItem(project, "a", "other", "other", twice); }), "id", "a");
+    wrongItem(named(project => { declareItem(project, "", "other", "other", twice); }), "id", null);
+    wrongItem(named(project => { declareItem(project, "c", "", "other", twice); }), "name", "c");
+    wrongItem(named(project => { referTo(project, "Other", "unknown"); }), "reference", "unknown");
     wrongItem(named(undefined, {}, new ModuleKey("", "entry", 0)), "key", null, new ModuleKey("", "entry", 0));
 });
 
@@ -240,7 +241,7 @@ test("each statement has a known name and value, and belongs to its subject", ()
         project => { stateNumber(project, "a", 0, "1"); stateNumber(project, "a", 0, "2"); },
         project => { stateTruth(project, "a", 0, true); stateTruth(project, "a", 0, false); },
     ];
-    for (const state of good) assert.equal(accept(named(state)).count(), 1);
+    for (const state of good) assert.equal(accept(named(state)).count(), 2);
     const bad: [string, (project: SourceProject) => void][] = [
         ["fails", project => { stateFact(project, "a", "whole", 0, "fails", "maybe"); }],
         ["fails", project => { stateFact(project, "a", "input", 0, "fails", "no"); }],
@@ -279,8 +280,8 @@ test("what is left out has an id, a name and a reason, and an input has a type o
         omitItem(project, "c", null, "use", count, "no form");
         state(project);
     });
-    assert.equal(accept(left(project => { omittedKind(project, "c", 0, "text"); omittedKind(project, "c", 0, "null"); })).count(), 1);
-    assert.equal(accept(left(project => { omittedKind(project, "c", 0, "text"); stateText(project, "c", 0, "x"); })).count(), 1);
+    assert.equal(accept(left(project => { omittedKind(project, "c", 0, "text"); omittedKind(project, "c", 0, "null"); })).count(), 2);
+    assert.equal(accept(left(project => { omittedKind(project, "c", 0, "text"); stateText(project, "c", 0, "x"); })).count(), 2);
     wrongItem(left(project => { omittedInput(project, "c", 0, "string"); omittedKind(project, "c", 0, "text"); }), "input", "c");
     wrongItem(left(project => { omittedKind(project, "c", 0, "text"); omittedKind(project, "c", 0, "text"); }), "input", "c");
     wrongItem(left(project => { omittedKind(project, "c", 0, "word"); }), "input", "c");
@@ -313,11 +314,11 @@ test("a described module is a source of the project and its text counts", () => 
     assert.equal(limitOf(refused(project({}, { bytes: String(main.bytes).length + twice.length - 1 }))).dimension, "bytes");
 });
 
-test("launch selects start for applications and job wrappers for fresh inputs independently", () => {
+test("only a launch input creates a private module and only applications start through it", () => {
     const driver = new ModuleKey("lib", "driver", 0);
-    for (const application of [true, false]) for (const jobs of [true, false]) {
+    for (const application of [true, false]) for (const launch of [true, false]) for (const jobs of [true, false]) {
         const project = projectOf(application ? root() : [root()], [main, { key: driver, bytes: "" }]);
-        addDriver(project, "launch", driver.instance, driver.module, "drive");
+        if (launch) addDriver(project, "launch", driver.instance, driver.module, "drive");
         if (jobs) {
             describeModule(project, "jobs", "work", "work", "1");
             declareItem(project, "work", "run", "run", "export declare function run(job:owned<once<()=>void> & Send>):void;");
@@ -326,31 +327,23 @@ test("launch selects start for applications and job wrappers for fresh inputs in
         const admitted = admit(project, new Problems());
         assert.ok(admitted);
         const source = admitted.wrappers;
-        if (!application && !jobs) assert.equal(source, null);
+        if (!launch) assert.equal(source, null);
         else {
             assert.equal(source?.registration.module, "driver");
             assert.equal(source?.start, application);
-            assert.equal(source?.jobs, jobs);
+            assert.equal(source?.launch, "drive");
         }
     }
 });
 
-test("plain jobs attribute wrapper faults to a fresh declaration regardless of description order", () => {
-    function registration(modules: string[]) {
-        const project = projectOf(root(), [main], {});
-        for (const name of modules) {
-            describeModule(project, "jobs", name, name, "1");
-            declareItem(project, name, "run", "run", "export declare function run(job:owned<once<()=>void> & Send>):void;");
-            if (name !== "other") stateFact(project, name, "input", 0, "executor", "fresh");
-        }
-        const admitted = admit(project, new Problems());
-        assert.ok(admitted);
-        return admitted.wrappers?.registration.module;
+test("an executor input needs a launch input in either order", () => {
+    const key = root();
+    for (const slots of [["executor"], ["executor", "launch"], ["launch", "executor"]]) {
+        const project = projectOf(key, [main]);
+        for (const slot of slots) addDriver(project, slot, key.instance, key.module, slot);
+        if (slots.length === 1) invalid(project, "IN10", "driver", key);
+        else assert.equal(accept(project).count(), 2);
     }
-    assert.equal(registration(["other"]), undefined);
-    assert.equal(registration(["other", "later", "first"]), "first");
-    assert.equal(registration(["first", "other", "later"]), "first");
-    assert.equal(registration(["later", "other"]), "later");
 });
 
 // Describes a class with its category.
@@ -403,7 +396,6 @@ test("what adds to the last row throws without one", () => {
     assert.throws(() => declareItem(project, "a", "a", "a", ""), /Cannot select the last row of an empty list/);
     assert.throws(() => declareType(project, "a", "a", "a", ""), /Cannot select the last row of an empty list/);
     assert.throws(() => declareMember(project, "a", "a", ""), /Cannot select the last row of an empty list/);
-    assert.throws(() => nameItem(project, "a", "a"), /Cannot select the last row of an empty list/);
     assert.throws(() => omitItem(project, "a", null, "a", 1, "b"), /Cannot select the last row of an empty list/);
 });
 

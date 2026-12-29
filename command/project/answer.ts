@@ -1,5 +1,5 @@
 // The answer of a target about its libraries. Every row goes to the frontend at once.
-import { declareItem, declareMember, declareType, describeModule, omitItem, omittedInput, omittedKind, passOn, referRole, referTo, stateCalls,
+import { declareItem, declareMember, declareType, describeModule, omitItem, omittedInput, omittedKind, passOn, referSource, referTo, stateCalls,
     stateFact, stateNumber, stateRequires, stateText, stateThread, stateTruth, stateWrites } from "@index";
 import type { SourceProject } from "@project/project";
 import { Findings } from "../output/finding";
@@ -82,7 +82,9 @@ export class Answer {
     type(this: mut<Answer>, id: string, name: string, native: string, head: string): void { declareType(this.project, id, name, native, head); }
     member(this: mut<Answer>, id: string, native: string, text: string): void { declareMember(this.project, id, native, text); }
     refer(this: mut<Answer>, name: string, id: string): void { referTo(this.project, name, id); }
-    referRole(this: mut<Answer>, name: string, key: string): void { referRole(this.project, name, key); }
+    referSource(this: mut<Answer>, name: string, instance: string, module: string, exported: string): void {
+        referSource(this.project, name, instance, module, exported);
+    }
     pass(this: mut<Answer>, name: string, id: string): void { passOn(this.project, name, id); }
 
     fact(this: mut<Answer>, id: string, subject: string, position: uint32, fact: string, value: string): void {

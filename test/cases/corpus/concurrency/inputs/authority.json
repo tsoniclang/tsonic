@@ -4,8 +4,8 @@
       "rule": "a binding cannot borrow authority from known signed minimum",
       "cases": [{
         "name": "binding-cannot-borrow-authority-from",
-        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }] }],
-        "refused": [{ "code": "UNSAFE03", "at": "-2147483648", "start": 89, "end": 100, "related": [{ "at": "x:int32", "start": 28, "end": 35 }] }]
+        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+        "refused": [{ "code": "UNSAFE03", "at": "-2147483648", "start": 275, "end": 286, "related": [{ "at": "x:int32", "start": 214, "end": 221 }] }]
       }]
     },
     {
@@ -13,13 +13,13 @@
       "cases": [
         {
           "name": "binding-cannot-borrow-authority-from-a-type-argument",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }] }],
-          "refused": [{ "code": "UNSAFE03", "at": "N", "start": 123, "end": 124, "related": [{ "at": "x:int32", "start": 28, "end": 35 }, { "at": "f<-2147483648>(1)", "start": 161, "end": 178 }] }]
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+          "refused": [{ "code": "UNSAFE03", "at": "N", "start": 309, "end": 310, "related": [{ "at": "x:int32", "start": 214, "end": 221 }, { "at": "f<-2147483648>(1)", "start": 347, "end": 364 }] }]
         },
         {
           "name": "binding-cannot-borrow-authority-behind-a-function",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "calls": ["during", "repeated"], "accepts": "passes" }, { "escapes": "no", "requires": "minimum" }] } }] }],
-          "refused": [{ "code": "UNSAFE03", "at": "N", "start": 152, "end": 153, "related": [{ "at": "x:int32", "start": 47, "end": 54 }, { "at": "f<-2147483648>(1)", "start": 190, "end": 207 }] }]
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+          "refused": [{ "code": "UNSAFE03", "at": "N", "start": 418, "end": 419, "related": [{ "at": "x:int32", "start": 313, "end": 320 }, { "at": "f<-2147483648>(1)", "start": 456, "end": 473 }] }]
         }
       ]
     },
@@ -27,48 +27,48 @@
       "rule": "a binding cannot borrow authority from escaping the precondition",
       "cases": [{
         "name": "binding-cannot-borrow-authority-from-more",
-        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }] }],
-        "refused": [{ "code": "UNSAFE01", "at": "abs", "start": 83, "end": 86, "related": [{ "at": "abs", "start": 24, "end": 27 }], "reason": "This has to hold: x: not the smallest number of its type" }]
+        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+        "refused": [{ "code": "UNSAFE01", "at": "abs", "start": 269, "end": 272, "related": [{ "at": "abs", "start": 210, "end": 213 }], "reason": "This has to hold: x: not the smallest number of its type" }]
       }]
     },
     {
       "rule": "a binding cannot borrow authority from nested input",
       "cases": [{
         "name": "binding-cannot-borrow-authority-from-more-more",
-        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }] }],
-        "refused": [{ "code": "UNSAFE01", "at": "abs(x)", "start": 96, "end": 102, "related": [{ "at": "abs", "start": 24, "end": 27 }], "reason": "This has to hold: x: not the smallest number of its type" }]
+        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+        "refused": [{ "code": "UNSAFE01", "at": "abs(x)", "start": 282, "end": 288, "related": [{ "at": "abs", "start": 210, "end": 213 }], "reason": "This has to hold: x: not the smallest number of its type" }]
       }]
     },
     {
       "rule": "a binding cannot borrow authority from nested callback",
       "cases": [{
         "name": "binding-cannot-borrow-authority-from-more-more-more",
-        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }] }],
-        "refused": [{ "code": "UNSAFE01", "at": "abs(x)", "start": 91, "end": 97, "related": [{ "at": "abs", "start": 24, "end": 27 }], "reason": "This has to hold: x: not the smallest number of its type" }]
+        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+        "refused": [{ "code": "UNSAFE01", "at": "abs(x)", "start": 277, "end": 283, "related": [{ "at": "abs", "start": 210, "end": 213 }], "reason": "This has to hold: x: not the smallest number of its type" }]
       }]
     },
     {
       "rule": "a binding cannot borrow authority from ordinary same-named operation",
       "cases": [{
         "name": "binding-cannot-borrow-authority-from-more-more-more-more",
-        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }] }],
-        "refused": [{ "code": "UNSAFE01", "at": "abs(x)", "start": 162, "end": 168, "related": [{ "at": "abs", "start": 24, "end": 27 }], "reason": "This has to hold: x: not the smallest number of its type" }]
+        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+        "refused": [{ "code": "UNSAFE01", "at": "abs(x)", "start": 348, "end": 354, "related": [{ "at": "abs", "start": 210, "end": 213 }], "reason": "This has to hold: x: not the smallest number of its type" }]
       }]
     },
     {
       "rule": "a binding cannot borrow authority from a callback variable",
       "cases": [{
         "name": "binding-cannot-borrow-authority-from-more-more-more-more-more",
-        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }] }],
-        "refused": [{ "code": "UNSAFE02", "at": "unsafe(cb)", "start": 84, "end": 94 }]
+        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+        "refused": [{ "code": "UNSAFE02", "at": "unsafe(cb)", "start": 270, "end": 280 }]
       }]
     },
     {
       "rule": "a binding cannot borrow authority from an unrelated receiver",
       "cases": [{
         "name": "binding-cannot-borrow-authority-from-more-more-more-more-more-more",
-        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }] }],
-        "refused": [{ "code": "FIELD04", "at": "abs", "start": 94, "end": 97 }]
+        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+        "refused": [{ "code": "FIELD04", "at": "abs", "start": 280, "end": 283 }]
       }]
     }
   ]

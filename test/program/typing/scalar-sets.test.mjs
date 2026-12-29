@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { nameAll } from "../../../bootstrap/statements.mjs";
-import { compileClient } from "../build.mjs";
+import { compileClient, inlineDeclarations } from "../build.mjs";
 
 let api;
 before(async () => {
@@ -18,8 +17,7 @@ function check(text, native) {
     if (native) {
         api.beginAutoImports(project, "app", "tsonic.json", 0, 100);
         api.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
-        api.addModule(project, "app", "native.ts", Buffer.from(native.text));
-        nameAll(api, project, { instance: "app", module: "native.ts" }, native.text, native.named);
+        api.addModule(project, "app", "native.ts", Buffer.from(inlineDeclarations(native.text, native.named)));
     }
     api.addModule(project, "app", "entry.ts", Buffer.from(text));
     api.addRoot(project, "app", "entry.ts");
@@ -356,6 +354,7 @@ test("the external identity of the selected declaration survives projection", ()
             export function run(x:${type}):void{forward(x);}
         `, 2, { text, named });
         assert.equal(api.externalCount(program), 1);
-        assert.equal(api.externalLink(program, 0), "write-" + type);
+        const start = inlineDeclarations(text, named).indexOf(`export declare function write(x: ${type})`);
+        assert.equal(api.externalLink(program, 0), "source:app/native.ts#" + start);
     }
 });

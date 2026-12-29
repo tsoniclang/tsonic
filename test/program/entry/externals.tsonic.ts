@@ -391,6 +391,13 @@ function endsOnFailure(code: Verified, id: Id<OperationRow>, slot: Id<Slot>): bo
     return false;
 }
 
+function deniedJobEnds(code: Verified, job: Id<Slot>): boolean {
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        if (is<Call>(code.body.row(id).operation) && endsOnFailure(code, id, job)) return true;
+    }
+    return false;
+}
+
 export function jobs(program: Program, later: boolean): string {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
@@ -401,7 +408,6 @@ export function jobs(program: Program, later: boolean): string {
     const code = selected.bodies.code(program, number);
     const plain = program.rows.plainJob;
     const fresh = program.rows.freshJob;
-    if (plain === null) return "Missing transfer";
     let result = createText();
     let direct = false;
     let wrapped = false;
@@ -412,6 +418,13 @@ export function jobs(program: Program, later: boolean): string {
         if (!is<Call>(op)) continue;
         if (pending !== null && endsOnFailure(code, id, pending)) retired = true;
         const original = op.target;
+        if (plain === null) {
+            if (!is<Id<ExternalKey>>(original) || op.inputs.count === 0) continue;
+            const job = code.body.taken(code.body.at(op.inputs, 0));
+            appendText(result, "D");
+            if (later && is<Id<Slot>>(job)) retired = deniedJobEnds(code, job);
+            continue;
+        }
         if (!is<Id<InstanceKey>>(original) || !plain.same(original)) continue;
         const target = selected.index.target(number, id, op);
         if (!is<Id<InstanceKey>>(target)) return "Expected direct job call";
@@ -426,13 +439,7 @@ export function jobs(program: Program, later: boolean): string {
         } else return "Unknown job target";
     }
     if (later && !retired) return "No cleanup on failure";
-    if (direct !== selected.index.body(selected.bodies.instance(plain))) return "Plain demand";
+    if (plain !== null && direct !== selected.index.body(selected.bodies.instance(plain))) return "Plain demand";
     if (fresh !== null && wrapped !== selected.index.body(selected.bodies.instance(fresh))) return "Fresh demand";
     return finishText(result);
-}
-
-export function jobPath(program: Program): string {
-    const plain = program.rows.plainJob;
-    if (plain === null) throw new Error("Expected the checked job");
-    return program.rows.modules.at(program.instance(plain).module).path;
 }

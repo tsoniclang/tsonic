@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { nameAll } from "../../../bootstrap/statements.mjs";
-import { compileClient } from "../build.mjs";
+import { compileClient, inlineDeclarations } from "../build.mjs";
 
 const api = await compileClient("test/program/ownership/loans.tsonic.ts", { roots: ["src/index.ts"] });
 
@@ -15,9 +14,8 @@ function compile(text, native = null) {
     const imports = 'import { finish, drop, reference } from "lang:classes";';
     api.addModule(project, "app", "entry.ts", Buffer.from(imports + "\n" + text));
     if (native !== null) {
-        api.addModule(project, "app", "native.ts", Buffer.from(native));
         const facts = { fails: false, thread: "any", requires: "nothing", inputs: [{ keeps: false, escapes: "result" }] };
-        nameAll(api, project, { instance: "app", module: "native.ts" }, native, [{ id: "native#pass", name: "pass", facts }]);
+        api.addModule(project, "app", "native.ts", Buffer.from(inlineDeclarations(native, [{ id: "native#pass", name: "pass", facts }])));
     }
     api.addRoot(project, "app", "entry.ts");
     const result = api.checkSource(project);

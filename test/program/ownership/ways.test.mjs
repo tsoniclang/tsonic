@@ -1,11 +1,10 @@
 // Project each checked departure with and without native storage.
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { nameAll } from "../../../bootstrap/statements.mjs";
 import { build } from "../../cases/current.mjs";
 import { projectOf, readCases } from "../../cases/read.mjs";
 import { build as closeBody, compileChecker } from "../../verify/bodies.mjs";
-import { compileClient } from "../build.mjs";
+import { compileClient, inlineDeclarations } from "../build.mjs";
 import { storageTests } from "./projection.mjs";
 
 let api;
@@ -40,14 +39,16 @@ test("each function without a body has the one link with its id, and two or none
     api.limitAnalysis(project, 128, 100000000, 1000);
     api.limitEvaluation(project, 10000, 128, 100000);
     api.addModule(project, "app", "entry.ts", Buffer.from('import { one, two, three } from "./native.js"; export function run(): int32 { return one() + two() + three(); }'));
-    api.addModule(project, "app", "native.ts", Buffer.from(text));
-    nameAll(api, project, { instance: "app", module: "native.ts" }, text, ["one", "two", "three"].map(name => ({ id: "native#" + name, name, facts: { fails: false, thread: "any", requires: "nothing" } })));
+    const facts = { fails: false, thread: "any", requires: "nothing" };
+    const source = inlineDeclarations(text, ["one", "two", "three"].map(name => ({ name, facts })));
+    api.addModule(project, "app", "native.ts", Buffer.from(source));
     api.addRoot(project, "app", "entry.ts");
     const { program, diagnostics } = api.checkSource(project);
     assert.deepEqual([...diagnostics].map(row => [row.code, row.site.start, row.reason]), []);
     const positions = new Map(range(api.externalCount(program)).map(row => [api.externalName(program, row), row]));
     const links = api.links();
-    for (const text of ["other", "native#two", "native#one", "native#two"]) api.addLink(links, text);
+    const id = name => "source:app/native.ts#" + source.indexOf("export declare function " + name);
+    for (const text of ["other", id("two"), id("one"), id("two")]) api.addLink(links, text);
     const supply = api.supply(program, links), found = name => [api.linkAt(supply, positions.get(name)), api.linkedTwice(supply, positions.get(name))];
     assert.deepEqual(["one", "two", "three"].map(found), [[2, false], [1, true], [null, false]]);
 });
@@ -297,8 +298,8 @@ test("an unselected signature alone does not demand its native class", () => {
                 import { Holder } from "./edge";
                 export function discarded(x: Holder<int32>): void {}
                 export function run(): int32 { return 42; }` },
-            { instance: "app", module: "edge", logical: "edge.ts", text: edge,
-                named: [{ id: "edge#0", name: "Holder", facts: { category: "owner", release: "platform" } }] },
+            { instance: "app", module: "edge", logical: "edge.ts", text: inlineDeclarations(edge,
+                [{ name: "Holder", facts: { category: "owner", release: "platform" } }]) },
         ],
     };
     const { program, diagnostics } = api.checkSource(build(api, projectOf(content)));
@@ -339,13 +340,13 @@ test("a device result and a closed argument select layouts without selecting hos
             function work(): void { const xs = cells(); bind<Record>(); }
             export function run(): void { each(i => { work(); }); }
             export function idle(): void {}` },
-        { instance: "app", module: "edge", logical: "edge.ts", named, text: `
+        { instance: "app", module: "edge", logical: "edge.ts", text: inlineDeclarations(`
             export declare function each(f: (i: uint32) => void): void;
             import { Copy } from "lang:capabilities";
             export declare class Cells implements Copy {}
             export declare class Tag implements Copy {}
             export declare function cells(): Cells;
-            export declare function bind<T>(): void;` },
+            export declare function bind<T>(): void;`, named) },
     ];
     const project = projectOf({ library: true, roots: [["app", "entry"]], modules });
     const { program, diagnostics } = api.checkSource(build(api, project));
@@ -385,7 +386,7 @@ export declare function small(): void;
 `;
     const modules = [
         { instance: "app", module: "entry", logical: "entry.ts", text: source },
-        { instance: "app", module: "edge", logical: "edge.ts", text: edge, named },
+        { instance: "app", module: "edge", logical: "edge.ts", text: inlineDeclarations(edge, named) },
     ];
     const project = projectOf({ library: true, roots: [["app", "entry"]], modules });
     const { program, diagnostics } = api.checkSource(build(api, project));
@@ -527,14 +528,14 @@ function implementedDevice({ method = "chosen", place = true, signature = "self:
         { instance: "app", module: "entry", logical: "entry.ts", text: `
             import { each } from "./edge";
             export function run(): void { ${use ? "each(x => { " + call + " });" : ""} }` },
-        { instance: "app", module: "edge", logical: "edge.ts", named, text: `
+        { instance: "app", module: "edge", logical: "edge.ts", text: inlineDeclarations(`
             import { choose as chosen } from "./helper"; import { Copy } from "lang:capabilities";
             export declare function each(f: (x: Lane) => void): void;
             export declare class Lane implements Copy {
                 readonly index: uint32;
                 pick<T extends uint32 | int32>(value: T${callback ? ", combine: (a: T, b: T) => T" : ""}): T;
             }
-            export declare function observe(site: uint32): void;` },
+            export declare function observe(site: uint32): void;`, named) },
         { instance: "app", module: "helper", logical: "helper.ts", text: `
             import { Lane, observe } from "./edge";
             export function choose<T extends uint32 | int32>(${signature}): T { ${body} }` },

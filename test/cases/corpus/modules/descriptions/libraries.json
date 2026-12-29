@@ -118,17 +118,17 @@
       "cases": [
         {
           "name": "external-operation-beside-function",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "read", "name": "read", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "library": true, "accepted": ["twice"]
         },
         {
           "name": "only-external-operations",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "read", "name": "read", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "library": true, "accepted": []
         },
         {
           "name": "run-the-export-with-a-body",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "boundary#same", "name": "read", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "library": true, "accepted": ["twice"], "calls": [{ "call": "twice", "with": [true], "gives": true, "evaluation": "CONST03" }]
         }
       ]

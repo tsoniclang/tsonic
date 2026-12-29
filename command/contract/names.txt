@@ -22,75 +22,18 @@ $ check
 import { fill } from "./native";
 export function main(): void { let data: uint8[] = [0]; unsafe(() => fill(data, 1)); }
 -- src/native.ts
+import { attr, native } from "lang:attributes";
+attr(native({ foreign: { archive: "buffer", symbol: "fill_bytes" }, thread: "any", fails: false, reenters: false, requires: { text: "Supply an exclusive buffer with the exact capacity." } }), { data: native({ byteCount: 1, escapes: "no", writes: ["contents", "none"] }) });
 export declare function fill(data: mut<Slice<uint8>>, capacity: uint64): void;
 -- src/native.native
 code
--- src/native.rules.json
-{
-    "fill": {
-        "foreign": { "archive": "buffer", "symbol": "fill_bytes" },
-        "thread": "any", "fails": false, "reenters": false,
-        "requires": { "text": "Supply an exclusive buffer with the exact capacity." },
-        "inputs": [{ "byteCount": 1, "escapes": "no", "writes": ["contents", "none"] }, {}]
-    }
-}
 $ check
 > Checked 2 modules
 = 0
--- src/native.rules.json
-{
-    "fill": {
-        "foreign": {},
-        "thread": "any", "fails": false, "requires": "nothing",
-        "inputs": [{ "escapes": "no" }, {}]
-    }
-}
-$ check
-! src/native.rules.json:3:9 SET03 A foreign link needs archive and symbol.
-= 1
--- src/native.rules.json
-{ "fill": { "foreign": { "archive": "wrong", "symbol": "fill_bytes" } } }
-$ check
-! src/native.rules.json:1:37 SET03 The package declares no archive named wrong.
-= 1
--- src/native.rules.json
-{ "fill": { "foreign": { "archive": "buffer", "symbol": "fill_bytes", "abi": "system" } } }
-$ check
-! src/native.rules.json:1:71 SET02 The field fill.foreign.abi is not known.
-= 1
 -- tsonic.json
 { "targets": ["x"], "archives": { "a": { "linux": "../bad.a" } } }
 $ check
 ! tsonic.json:1:51 SET03 An archive is a file inside the declaring package.
-= 1
-
-== a file with rules has mistakes in its fields
--- tsonic.json
-{ "main": "src/main.ts", "targets": ["x"] }
--- src/main.ts
-import { half } from "./native";
-export function main(): void { half(3.0); }
--- src/native.ts
-export declare function half(value: float64): float64;
--- src/native.rules.json
-{
-    "half": {
-        "fails": "no",
-        "thread": { "input": -1 },
-        "requires": "luck",
-        "color": 1,
-        "inputs": [{ "writes": ["none"], "calls": ["never"], "values": [[]] }, 3]
-    }
-}
-$ check
-! src/native.rules.json:3:9 SET03 The field half.fails has to be true or false.
-! src/native.rules.json:4:9 SET03 The field thread is any, program or an object with the number of an input.
-! src/native.rules.json:5:9 SET03 The field requires is nothing, minimum or an object with the field text.
-! src/native.rules.json:6:9 SET02 The field half.color is not known.
-! src/native.rules.json:7:22 SET03 The field writes has two values: after success and after an error.
-! src/native.rules.json:7:52 SET03 This cannot stand in the field calls.
-! src/native.rules.json:7:73 SET03 A value is a text, a number, true or false.
-! src/native.rules.json:7:80 SET03 The rules of an input are an object.
 = 1
 
 == the rules of a function in the result are stated
@@ -100,36 +43,20 @@ $ check
 import { half } from "./native";
 export function main(): void { half()(() => {}); }
 -- src/native.ts
+import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "any", requires: "nothing", result: [{ accepts: "native", calls: ["during"] }] }));
 export declare function half(): (work: () => void) => void;
--- src/native.rules.json
-{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "result": [{ "accepts": "native", "calls": ["during"] }] } }
 -- src/native.native
 code
 $ check
 > Checked 2 modules
 = 0
--- src/native.rules.json
-{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }
+-- src/native.ts
+import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "any", requires: "nothing" }));
+export declare function half(): (work: () => void) => void;
 $ check
 ! src/main.ts:2:32 LINK10 "half" The library has this, but it cannot be used from Tsonic, or this call could mean a form of it that cannot be used. nothing says how a function that its result gets is called
-= 1
-
-== the rules of a function in the result have mistakes
--- tsonic.json
-{ "main": "src/main.ts", "targets": ["x"] }
--- src/main.ts
-import { half } from "./native";
-export function main(): void { half(3.0); }
--- src/native.ts
-export declare function half(value: float64): float64;
--- src/native.rules.json
-{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}],
-    "result": [{ "accepts": "all", "calls": ["never"], "keeps": true }, 3] } }
-$ check
-! src/native.rules.json:2:29 SET03 The field accepts cannot be all.
-! src/native.rules.json:2:46 SET03 This cannot stand in the field calls.
-! src/native.rules.json:2:56 SET02 The field keeps is not known.
-! src/native.rules.json:2:73 SET03 The rules of an input of the result are an object.
 = 1
 
 == number lists keep fractional exponents and all the digits of an integer
@@ -139,18 +66,18 @@ $ check
 import { half } from "./native";
 export function main(): void { half(3.0); half(1.5); }
 -- src/native.ts
+import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "any", requires: "nothing" }), { value: native({ values: [3, 1.5e0] }) });
 export declare function half(value: float64): void;
--- src/native.rules.json
-{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "values": [3, 1.5e0] }] } }
 -- src/native.native
 code
 $ check
 > Checked 2 modules
 = 0
 -- src/native.ts
+import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "any", requires: "nothing" }), { value: native({ values: [18446744073709551615] }) });
 export declare function half(value: uint64): void;
--- src/native.rules.json
-{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "values": [18446744073709551615] }] } }
 -- src/main.ts
 import { half } from "./native";
 export function main(): void { half(18446744073709551615); }
@@ -162,7 +89,7 @@ import { half } from "./native";
 export function main(): void { half(18446744073709551614); }
 $ check
 ! src/main.ts:2:37 EXTERNAL03 This input needs a value from its list that is known without running a function.
-!   related src/native.ts:1:30
+!   related src/native.ts:3:30
 = 1
 
 == a module is one with and without its ending, and from every folder
@@ -195,25 +122,6 @@ export function b(): void {}
 $ check
 ! src/main.ts:1:19 LINK01 "./none" The module path does not resolve to an available source.
 ! src/main.ts:2:19 LINK01 "./folder" The module path does not resolve to an available source. A folder is no module. Write ./folder/index.ts.
-= 1
-
-== a rule for a name that the module does not have
--- tsonic.json
-{ "main": "src/main.ts", "targets": ["x"] }
--- src/main.ts
-import { half } from "./native";
-export function main(): void { half(3.0); }
--- src/native.ts
-export declare function half(value: float64): float64;
--- src/native.native
-half
--- src/native.rules.json
-{
-    "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] },
-    "hlaf": { "fails": false }
-}
-$ check
-! src/native.rules.json:3:5 IN10 The module has no declaration without a body for this name. If it has several, the types of the inputs belong to the name, as in size(string).
 = 1
 
 == a mistake in a source comes before the question to the target

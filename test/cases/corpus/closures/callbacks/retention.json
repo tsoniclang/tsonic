@@ -25,17 +25,17 @@
       "cases": [
         {
           "name": "only-nonretaining-foreign-function-can-1",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "foreign", "name": "foreign", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "result", "keeps": false }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "accepted": true
         },
         {
           "name": "only-nonretaining-foreign-function-can-2",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "foreign", "name": "foreign", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "result", "keeps": true }] } }] }],
-          "refused": [{ "code": "ORIGIN02", "at": "foreign", "start": 288, "end": 295, "related": [{ "at": "v:owned<View>", "start": 238, "end": 251 }] }]
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+          "refused": [{ "code": "ORIGIN02", "at": "foreign", "start": 472, "end": 479, "related": [{ "at": "v:owned<View>", "start": 422, "end": 435 }] }]
         },
         {
           "name": "nonretaining-foreign-forward-control", "library": true,
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "boundary#same", "name": "foreign", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "result", "keeps": false }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "accepted": ["run"], "calls": [{ "call": "run", "with": [3], "gives": 3, "evaluation": "CONST03" }]
         }
       ]

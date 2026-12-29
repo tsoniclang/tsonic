@@ -1,3 +1,5 @@
+import { attr, native } from "lang:attributes";
+attr(native({ fails: true, reenters: true, thread: "program", requires: "nothing" }));
 export declare function local():void;
 
         function close():void { try { local(); } catch (e) {} }

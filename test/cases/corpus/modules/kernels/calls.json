@@ -9,90 +9,82 @@
           "modules": [
             { "instance": "app", "module": "entry.ts" },
             {
-              "instance": "app", "module": "native.ts",
-              "named": [
-                { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-                { "id": "test#repeat", "name": "repeat", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "inputs": [{ "escapes": "no", "accepts": "native", "keeps": true, "calls": ["later"] }] } }
-              ]
+              "instance": "app", "module": "native.ts"
             }
           ],
           "roots": [["app", "entry.ts"]], "library": true,
-          "refused": [{ "code": "EXTERNAL02", "module": ["app", "native.ts"], "at": "f: owned<() => void>", "start": 91, "end": 111, "related": [{ "module": ["app", "native.ts"], "at": "export declare function repeat(f: owned<…", "start": 60, "end": 119 }] }]
+          "refused": [{ "code": "EXTERNAL02", "module": ["app", "native.ts"], "at": "f: owned<() => void>", "start": 495, "end": 515, "related": [{ "module": ["app", "native.ts"], "at": "export declare function repeat(f: owned<…", "start": 464, "end": 523 }] }]
         },
         {
           "name": "device-during-callback",
           "modules": [
             { "instance": "app", "module": "entry.ts" },
             {
-              "instance": "app", "module": "native.ts",
-              "named": [
-                { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-                { "id": "test#repeat", "name": "repeat", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "inputs": [{ "escapes": "no", "accepts": "native", "keeps": true, "calls": ["during"] }] } }
-              ]
+              "instance": "app", "module": "native.ts"
             }
           ],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
         {
           "name": "entry-needs-static-function",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "refused": [{ "code": "KERNEL03", "at": "each(f)", "start": 85, "end": 92 }]
         },
         {
           "name": "forwarded-entry-needs-static-function",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "refused": [{ "code": "KERNEL03", "at": "pass(f)", "start": 142, "end": 149 }]
         },
         {
           "name": "known-caller-does-not-bind-entry",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "refused": [{ "code": "KERNEL03", "at": "each(f)", "start": 85, "end": 92 }]
         },
         {
           "name": "entry-captured-function",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "refused": [{ "code": "KERNEL03", "at": "f", "start": 95, "end": 96 }]
         },
         {
           "name": "two-arrows",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
         {
           "name": "same-code-different-captures",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
         {
           "name": "two-forwarders",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
         {
           "name": "host-and-device",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
         {
           "name": "nested-functions",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
         {
           "name": "choice",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true,
           "refused": [{ "code": "KERNEL03", "at": "each(flag ? named : other)", "start": 146, "end": 172 }]
         },
         {
           "name": "field",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true,
           "refused": [{ "code": "KERNEL03", "at": "each(holder.f)", "start": 97, "end": 111 }]
         },
         {
           "name": "constant-arrow",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true,
           "refused": [{ "code": "CONST03", "at": "action", "start": 39, "end": 45, "related": [{ "at": "(i: uint32): void => {}", "start": 48, "end": 71 }] }]
         },
@@ -101,11 +93,7 @@
           "modules": [
             { "instance": "app", "module": "entry.ts" },
             {
-              "instance": "app", "module": "native.ts",
-              "named": [
-                { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-                { "id": "test#host", "name": "host", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [] } }
-              ]
+              "instance": "app", "module": "native.ts"
             }
           ],
           "roots": [["app", "entry.ts"]], "library": true,
@@ -116,11 +104,7 @@
           "modules": [
             { "instance": "app", "module": "entry.ts" },
             {
-              "instance": "app", "module": "native.ts",
-              "named": [
-                { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-                { "id": "test#host", "name": "host", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [] } }
-              ]
+              "instance": "app", "module": "native.ts"
             }
           ],
           "roots": [["app", "entry.ts"]], "library": true,
@@ -130,7 +114,7 @@
           "name": "other-package",
           "modules": [
             { "instance": "app", "module": "entry.ts" },
-            { "instance": "app", "module": "native.ts", "named": [{ "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } }] },
+            { "instance": "app", "module": "native.ts" },
             { "instance": "helper", "module": "index.ts" }
           ],
           "roots": [["app", "entry.ts"]], "library": true, "maps": [["app", "outside", ["helper", "index.ts"]]],

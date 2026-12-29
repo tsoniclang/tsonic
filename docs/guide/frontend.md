@@ -90,39 +90,30 @@ The same project with the same limits always stops at the same place. Time does 
 
 ### External functions
 
-A function without a body gets an id, and statements about the id say how the function behaves. `nameItems` begins with the module and its exact text. If the module has another text, as here, the result is the [issue](#issues) `IN10`.
+A source declaration carries its contract. Put facts about the operation in the first argument to `attr`. Name each input that needs its own facts in the second argument. Here `fill` can change the contents of `target` on success and keeps no loan to it.
 
 ```js
 import * as api from "@tsonic/host";
 
-const text = "export declare function fill(target: mut<int32>): void;\n";
+const text = `import { attr, native } from "lang:attributes";
+attr(native({ thread: "any", requires: "nothing", fails: false }),
+    { target: native({ writes: ["contents", "none"], escapes: "no" }) });
+export declare function fill(target: mut<int32>): void;`;
 
-function check(content) {
-    const project = api.createProject(false);
-    api.limitSource(project, 100, 1000000, 200000, 20);
-    api.limitAnalysis(project, 256, 10000000, 1000);
-    api.limitEvaluation(project, 100000, 64, 1000000);
-    api.addModule(project, "app", "native.ts", new TextEncoder().encode(content));
-    api.addRoot(project, "app", "native.ts");
-    api.nameItems(project, "app", "native.ts", text);
-    api.nameItem(project, "fill", "native.fill");
-    api.stateRequires(project, "native.fill", "whole", 0, "nothing", null);
-    api.stateThread(project, "native.fill", "any", 0);
-    api.stateFact(project, "native.fill", "whole", 0, "fails", "no");
-    api.stateWrites(project, "native.fill", "input", 0, "contents", "none");
-    api.stateFact(project, "native.fill", "input", 0, "escapes", "no");
-    return api.checkSource(project);
-}
-
-console.log(check(text).program !== null);
-const { issue } = check(text.replace("int32", "int64"));
-console.log(issue.code, issue.field, issue.module);
+const project = api.createProject(false);
+api.limitSource(project, 100, 1000000, 200000, 20);
+api.limitAnalysis(project, 256, 10000000, 1000);
+api.limitEvaluation(project, 100000, 64, 1000000);
+api.addModule(project, "app", "native.ts", new TextEncoder().encode(text));
+api.addRoot(project, "app", "native.ts");
+console.log(api.checkSource(project).program !== null);
 ```
 
 ```text
 true
-IN10 text native.ts
 ```
+
+When a target reader describes a library without Tsonic source, it supplies facts by declaration id.
 
 | Function | States |
 | --- | --- |
@@ -185,6 +176,7 @@ LINK10: it needs a class that has no form here
 | `declareItem(project, id, name, native, text)` | One function, constant or alias, with its text |
 | `declareType(project, id, name, native, head)` | A class or an interface. `head` is its text without the braces. |
 | `declareMember(project, id, native, text)` | A member of the type that was declared last |
+| `referSource(project, name, instance, module, exported)` | Import a type from a project source module under the local name `name`. The reader takes `instance` from the installed package row. |
 | `referTo(project, name, id)`, `passOn(project, name, id)` | In this module `name` is the type with this id; this module exports the declaration with this id |
 | `omitItem(project, id, owner, name, count, reason)` | Something that was left out, with the number of its inputs or `null`. `owner` is the id of the class of a member, or `null`. |
 | `omittedInput(project, id, position, type)`, `omittedKind(project, id, position, name)` | What is known of an input of it: a type, or one of the kinds `text`, `number`, `truth`, `list`, `function`, `object` and `null` |
@@ -297,7 +289,7 @@ Lines and columns begin at 0. `start` and `end` are positions in the text in uni
 
 `code` is one of the codes `IN…`, `field` names what is wrong, and `instance`, `module` and `path` say for which module, if it is about one. `item` is the id if a description is wrong. Only the first problem is reported.
 
-An error in the calling program is no issue. `nameItem` without `nameItems` before it, or a missing argument, throws.
+An error in the calling program is no issue. `declareItem` without `describeModule` before it, or a missing argument, throws.
 
 ## Pass the program on
 

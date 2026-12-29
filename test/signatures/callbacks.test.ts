@@ -1,30 +1,30 @@
-import { nameItem, nameItems, type SourceProject, stateCalls, stateFact, stateRequires, stateThread } from "../owners/client.mjs";
-import { Syntax, bindProject, resolveHeaders } from "../owners/client.mjs";
+import { admitAttributes, bindProject, resolveHeaders } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { discovered, entry } from "../fixtures/declarations.ts";
 import { projectOf, root } from "../fixtures/project.ts";
 
-type Statement = (project: SourceProject) => void;
+const overlaps = (subject: "input" | "result", position: number) => ({ subject, position });
 
-// The function that gets the statement can be called during the operation and later, and its calls can overlap.
-const overlaps = (subject: "input" | "result", position: number): Statement => project => {
-    for (const how of ["during", "later", "repeated", "overlapping"]) stateCalls(project, "op", subject, position, how);
-    stateFact(project, "op", subject, position, "accepts", "native");
-};
-
-// The findings about the last declaration, and why a program cannot use it.
-function operation(text: string, ...statements: Statement[]) {
-    const project = projectOf([root()], [entry(text)]);
-    nameItems(project, root().instance, root().module, text);
-    nameItem(project, "op", "op");
-    stateFact(project, "op", "whole", 0, "fails", "no");
-    stateThread(project, "op", "any", 0);
-    stateRequires(project, "op", "whole", 0, "nothing", null);
-    for (const state of statements) state(project);
+function operation(text: string, ...rows: ReturnType<typeof overlaps>[]) {
+    const call = '{ calls: ["during", "later", "repeated", "overlapping"], accepts: "native" }';
+    const places: string[] = [];
+    let parameter = "";
+    for (const { subject, position } of rows) {
+        if (subject === "input") parameter = ", { x: native(" + call + ") }";
+        else {
+            while (places.length < position) places.push("null");
+            places[position] = call;
+        }
+    }
+    const result = places.length ? ", result: [" + places.join(", ") + "]" : "";
+    const marker = 'attr(native({ fails: false, thread: "any", requires: "nothing"' + result + " })" + parameter + "); ";
+    const source = 'import { attr, native } from "lang:attributes"; ' + text.replace("export declare", marker + "export declare");
+    const project = projectOf([root()], [entry(source)]);
     const { closure, syntax, reports } = discovered(project);
     const bindings = bindProject(syntax, closure, reports);
-    assert.ok(bindings && !(bindings instanceof Syntax));
+    assert.ok(bindings);
+    assert.ok(admitAttributes(bindings, reports));
     const headers = resolveHeaders(bindings, reports);
     assert.ok(headers, text);
     if (reports.hasErrors()) return reports.rejection(bindings.syntax()).diagnostics.map(row => row.code);

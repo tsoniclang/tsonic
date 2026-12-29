@@ -68,7 +68,7 @@ export class Collection {
             return;
         }
         this.selected = true;
-        selectSystem(this.discovery, this.admitted, input, linux, reports);
+        selectSystem(this.discovery, this.admitted, linux, reports);
         this.requests = new Requests();
     }
 

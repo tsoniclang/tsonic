@@ -1,4 +1,3 @@
-import { CallbackExecutor } from "../source/facts.js";
 import { appendText, createText, finishText } from "../platform/unicode.js";
 import { TextIndex } from "../base/text/text-index.js";
 import { IdList } from "../base/identity/list.js";
@@ -14,13 +13,13 @@ import { validEnding, validMapping } from "../names/modules/relative.js";
 import { identifierText } from "../syntax/tokens/scan.js";
 import { byteLength, SourceText } from "../platform/text.js";
 import { isLeft, leftValue, rightValue } from "../platform/choice.js";
-import { type borrow, is, isUint32, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { type borrow, isUint32, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { byteWidth, holdBytes } from "../platform/input.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { validLabel } from "../platform/strings.js";
 import { decodeSource } from "../platform/utf8.js";
 import { Catalog, type Route } from "../source/catalog.js";
-import { type Item, Items } from "../source/items.js";
+import { Items } from "../source/items.js";
 import { type AnalysisLimits, type EvaluationLimits, ProjectLimits, type SourceLimits } from "../source/limits.js";
 import { type DriverInput, DriverSource, FormUnit, languagePath, ModuleKey, SourcePaths, validFlag } from "../source/project.js";
 import { admitDescriptions } from "./descriptions.js";
@@ -100,39 +99,18 @@ function validRoute(route: Route): boolean {
     return validLabel(route.owner) && validLabel(route.specifier) && !languagePath(route.specifier) && route.destination.valid();
 }
 
-// Attribute a plain job to a declaration that asks for it, independent of module admission order.
-function jobSource(items: Items): ModuleKey | null {
-    let source: ModuleKey | null = null;
-    for (let i: uint32 = 0; i < items.count(); i += 1) {
-        const item: borrow<Item> = items.at(i);
-        for (let j: uint32 = 0; j < item.count(); j += 1) {
-            const fact = item.at(j).fact;
-            if (!is<CallbackExecutor>(fact) || !fact.fresh) continue;
-            if (source === null || item.module.compare(source) < 0) source = item.module;
-            break;
-        }
-    }
-    return source;
-}
-
 function driverText(driver: DriverSource): string {
     const name = driver.launch;
     let source = createText();
-    if (name !== null) {
-        appendText(source, 'import { ');
-        appendText(source, name);
-        appendText(source, ' as drive } from "implementation";\n');
-        if (driver.start) appendText(source, 'import { main } from "application";\n');
-    }
+    appendText(source, 'import { ');
+    appendText(source, name);
+    appendText(source, ' as drive } from "implementation";\n');
+    if (driver.start) appendText(source, 'import { main } from "application";\n');
     if (driver.start) appendText(source, "export function start(): void { drive(main); }\n");
-    if (driver.jobs) {
-        appendText(source, 'import { move, once, owned } from "lang:ownership";\nimport { Send } from "lang:capabilities";\n');
-        appendText(source, "type Job = once<() => void> & Send;\n");
-        appendText(source, "export function plain(job: owned<Job>): Job { return move(job); }\n");
-        if (name !== null) {
-            appendText(source, "export function fresh(job: owned<Job>): Job { return move((): void => { drive(move(job)); }); }\n");
-        }
-    }
+    appendText(source, 'import { move, once, owned } from "lang:ownership";\nimport { Send } from "lang:capabilities";\n');
+    appendText(source, "type Job = once<() => void> & Send;\n");
+    appendText(source, "export function plain(job: owned<Job>): Job { return move(job); }\n");
+    appendText(source, "export function fresh(job: owned<Job>): Job { return move((): void => { drive(move(job)); }); }\n");
     return finishText(source);
 }
 
@@ -308,17 +286,19 @@ export class Admitted {
     // A project module has a nonempty name. Only the two imports
     // below can use this private package and neither points back into it.
     private driverSource(this: mut<Admitted>, input: ProjectInput, problems: mut<Problems>): boolean {
-        const job = jobSource(rowAt(this.items, 0));
-        if (job === null && !input.application) return true;
-        let registration: ModuleKey | null = job;
-        let name: string | null = null;
+        let launchInput: DriverInput | null = null;
+        let executor: DriverInput | null = null;
         for (let i: uint32 = 0; i < rowCount(input.drivers); i += 1) {
             const row = rowAt(input.drivers, i);
-            if (row.slot !== "launch") continue;
-            registration = row.key;
-            name = row.exported;
+            if (row.slot === "launch") launchInput = row;
+            if (row.slot === "executor") executor = row;
         }
-        if (registration === null) return true;
+        if (launchInput === null) {
+            if (executor === null) return true;
+            return this.refused(InputIssue.description(executor.key, null, "driver"), problems);
+        }
+        const registration = launchInput.key;
+        const name = launchInput.exported;
         let owner = "driver";
         while (this.catalog.hasPackage(owner)) {
             let pieces = createText();
@@ -327,19 +307,17 @@ export class Admitted {
             owner = finishText(pieces);
         }
         const key = new ModuleKey(owner, "", 0);
-        const driver = new DriverSource(key, registration, name, input.application, job !== null);
+        const driver = new DriverSource(key, registration, name, input.application);
         const text = driverText(driver);
         const bytes = byteLength(text);
         if (bytes === null) return this.refused(InputIssue.row("driver"), problems);
-        if (name !== null) {
-            const target = this.catalog.module(registration);
-            if (target === null) return this.refused(InputIssue.missing(registration), problems);
-            const launch = this.paths.address(new Address(owner, "implementation", true));
-            if (!this.paths.connect(launch, target, this.round)) return this.refused(InputIssue.row("driver"), problems);
-            if (driver.start) {
-                const entry = this.paths.address(new Address(owner, "application", true));
-                if (!this.paths.connect(entry, this.roots.at(0), this.round)) return this.refused(InputIssue.row("driver"), problems);
-            }
+        const target = this.catalog.module(registration);
+        if (target === null) return this.refused(InputIssue.missing(registration), problems);
+        const launch = this.paths.address(new Address(owner, "implementation", true));
+        if (!this.paths.connect(launch, target, this.round)) return this.refused(InputIssue.row("driver"), problems);
+        if (driver.start) {
+            const entry = this.paths.address(new Address(owner, "application", true));
+            if (!this.paths.connect(entry, this.roots.at(0), this.round)) return this.refused(InputIssue.row("driver"), problems);
         }
         const paths = new SourcePaths("", "", registration.module);
         this.wrappers = driver;
