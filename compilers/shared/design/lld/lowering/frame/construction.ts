@@ -4,6 +4,7 @@
  */
 
 import { design } from "../../design.js";
+import type { Quoted } from "../../core/operations/build.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import { type mut } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
@@ -19,12 +20,12 @@ export function begin(frame: mut<Frame>, node: NodeId): void {
     design();
 }
 
-/** [lld] Record a construction with a receiver and completion even with no fields. */
+/** [lld] Begin a construction with no fields. The caller supplies its shared completion. */
 export function emptyObject(frame: mut<Frame>, row: TypedExpression): SlotId {
     design();
 }
 
-/** [lld] Refer to the typed input binding of this activation by its own identity. */
-export function quotedInput(frame: mut<Frame>, row: TypedExpression, read: QuotedRead): SlotId {
+/** [lld] Return the emitted operation. Its slot and quotation are authoritative for both products. */
+export function quotedInput(frame: mut<Frame>, row: TypedExpression, read: QuotedRead): Quoted {
     design();
 }

@@ -52,6 +52,19 @@ export class Departures {
      * replace point in that context. Preserve a catch reached only by a failed
      * end. ContinueHere is internal to a construct. Impossible requires proof.
      * Null is reserved for a signal inapplicable to the phase.
+     *
+     * Follow each possible saved return through finalizers and failed ends to
+     * delivery of that same payload to the caller. Record delivered only on
+     * the originating return's leave in that context. At a completing provider
+     * task invocation use its resolved payload type, at a successful wait its
+     * result and at an offer the delivered element. Exclude impossible delivery.
+     * Preserve the originating module and full range for events and faults.
+     *
+     * Project each verified canGive prefix through its recorded links to the
+     * matching AppendRange.install and Store. Follow the proven direct or
+     * conditional sources, including nested arms, without authorizing another
+     * arm or a suffix. Give the store's selected reference only where certified.
+     * Missing, conflicting or foreign links invalidate publication.
      */
     events(node: Occurrence): List<Event> {
         design();
