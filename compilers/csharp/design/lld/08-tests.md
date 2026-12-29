@@ -167,7 +167,7 @@ that a retained fault still exposes its original immutable message.
 `npm run check` assembles the command with the shared portable inputs and
 checks it on the current JS host. `npm run build` emits that command
 in an isolated folder and prints its entry path. Set `TSONIC_WORKSPACE`
-to the parent of the host, JavaScript and node-js checkouts to use an
+to the root containing `compilers/` and `libs/` to use an
 existing host installation. The initial native input adapter consists of
 `reader/bytes.ts` with its input contract and `bytes.mjs`. Its byte list
 is already the representation of InputBytes on this host. This bootstrap

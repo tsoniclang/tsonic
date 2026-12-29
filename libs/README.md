@@ -20,10 +20,10 @@ or add the crate as a [Cargo path dependency](https://github.com/tsoniclang/tson
 
 ## Native source review
 
-Run `npm run check:native` with the shared compiler checkout beside this
-repository or set `TSONIC_ROOT` to that checkout. The test in
-`test/architecture/native-files.test.mjs` calls `checkNativeFiles` from
-the compiler's `test/architecture/native-files.mjs` under LLD 12.
+Run `node test/architecture/native-files.test.mjs` from `libs/`.
+The check uses `compilers/shared/test/architecture/native-files.mjs`
+in the same repository. Set `TSONIC_ROOT` to select another shared
+compiler root. The inventory is in `test/architecture/native-files.test.mjs`.
 It holds two literal lists covering the entire repository, including
 tests. Approved rows require the decision of all three core reviewers.
 The list starts empty. Remaining rows freeze unapproved files by path,

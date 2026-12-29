@@ -259,7 +259,7 @@ The shared runner lives in `test/support/pairs.mjs`. From node-js run
 `node test/support/pairs.mjs build js DIR node http web json` then
 `node test/support/pairs.mjs measure js DIR node http web json`.
 Use `mojo` and a new directory for the native build. The runner expects
-sibling provider and libs checkouts. Use `TSONIC_JS` for the JS compiler,
+the providers and libraries in one checkout. Use `TSONIC_JS` for the JS compiler,
 and `TSONIC_MOJO_COMMAND`, `TSONIC_DRIVER` and `TSONIC_MOJO` for the
 Mojo host, installed client support and native compiler respectively.
 The handwritten Mojo controls link the system libraries on Linux
@@ -522,10 +522,10 @@ Only a class with no public construction path uses a private constructor.
 
 ### Native source checks
 
-Run `npm run check:native` with the shared compiler checkout beside this
-repository or set `TSONIC_ROOT` to that checkout. The test in
-`test/architecture/native-files.test.mjs` calls `checkNativeFiles` from
-the compiler's `test/architecture/native-files.mjs` under LLD 12.
+Run `npm run check:native` from this provider’s package root.
+The check uses `compilers/shared/test/architecture/native-files.mjs`
+in the same repository. Set `TSONIC_ROOT` to select another shared
+compiler root. The inventory is in `test/architecture/native-files.test.mjs`.
 It holds two literal lists covering the entire repository, including
 tests. Approved rows require the decision of all three core reviewers.
 The list starts empty. Remaining rows freeze unapproved files by path,

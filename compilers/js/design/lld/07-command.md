@@ -92,7 +92,7 @@ The native files are used in place. So `dist/compiler` refers to `../../command/
 
 `build/project.mjs` builds an in-memory project, handles compiler questions and facts from programmatic readers, and writes output. Stop at the first finding. Supply the compiler functions as inputs so each generation works without npm dependencies ([rebuild.md](../../docs/rebuild.md)).
 
-The installation test packs the checkout with `dist`, `libraries` and three native files of `command`. The exported compiler functions serve the bootstrap and tests in the checkout. The [release archives](../../../../cli/command/design/21-command.md#release-archives) supply the backend entry and its matching platform executable. They expose no programmatic compiler interface.
+The installation test packs the checkout with `dist`, `reader` and three native files of `command`. The exported compiler functions serve the bootstrap and tests in the checkout. The [release archives](../../../../cli/command/design/21-command.md#release-archives) supply the backend entry and its matching platform executable. They expose no programmatic compiler interface.
 
 ### The command on a Mojo host
 
@@ -249,9 +249,9 @@ Identify the JavaScript supplier as @tsonic/platform-js in the wrapper
 metadata. The shared launcher validates the installation. The checkout
 lock follows the service edge from the Mojo and C# platform packages
 to libs/service. Discover the archives for the offline installation
-from the actual package dependencies. Resolve sibling checkouts by the
+from the actual package dependencies. Resolve local packages by the
 lock's package paths and check their identities and exact versions.
-Pack each once. A missing transitive checkout fails the trial. Never
+Pack each once. A missing transitive package fails the trial. Never
 use a fabricated package to make that trial pass.
 
 ### 8.5. Installed source closure

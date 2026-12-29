@@ -272,7 +272,7 @@ and Mojo. Each public function in
 must both be called. Missing calls fail the run. The tests in `test/refused`
 exercise diagnostics and never count towards this check. Set `TSONIC_USES`
 to the path of the JavaScript target’s `test/support/uses.mjs` and
-`TSONIC_ROOT` to the compiler root when the checkouts are not siblings.
+`TSONIC_ROOT` to the shared compiler root to override the checkout defaults.
 
 The check in `test/support/run.mjs` compares the public modules from `tsonic.json`
 and the declarations of `src/index.ts` with the package boundary above.
@@ -280,8 +280,8 @@ The only public module is `index.ts`. Every exported function starts at the
 beginning of a line. The example in `README.md` is the client in
 `test/cases/basic.ts`. Its two writes compare the complete strings.
 The full run checks the example, the signatures and the resolved calls
-together. For sibling checkouts the reader and compiler are beside `libs`,
-one level above the package's parent.
+together. The defaults are `compilers/js/test/support/uses.mjs` and
+`compilers/shared` in the same repository.
 
 | Client | Required observation |
 | --- | --- |

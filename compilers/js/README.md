@@ -44,13 +44,12 @@ covers applications, libraries and workers.
 
 ## Build and test
 
-Place matching checkouts of [tsonic](https://github.com/tsoniclang/tsonic) and
-[libs](https://github.com/tsoniclang/tsonic/tree/main/libs) beside this repository.
+Run these commands from `compilers/js` in the Tsonic checkout.
 The tests use a C compiler named `cc`.
 
 ```sh
-(cd ../tsonic && npm ci --ignore-scripts && npm run build)
-(cd ../libs/node-js && npm ci --ignore-scripts)
+(cd ../shared && npm ci --ignore-scripts && npm run build)
+(cd ../../libs/modules/node/js && npm ci --ignore-scripts)
 npm ci --ignore-scripts
 npm run build
 npm test

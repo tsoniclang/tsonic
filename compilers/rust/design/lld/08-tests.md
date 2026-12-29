@@ -398,8 +398,8 @@ In test/reader/libraries.test.mjs distinguish the io conversion on aliases, expl
 
 Use one installed wrapper in test/command/cli.mjs for the host graph
 and the thread premise check in test/command/manifest.test.mjs. Supply
-the matching common and platform sources from TSONIC_LIBS or the sibling
-libs checkout. Use the same driver installation for both. A missing installation is a setup failure. Require the
+the matching common and platform sources from TSONIC_LIBS or the
+`libs/` directory of the same checkout. Use the same driver installation for both. A missing installation is a setup failure. Require the
 positive SEND check for the imported function and SEND01 for the same
 operation under a written program-thread restriction.
 
