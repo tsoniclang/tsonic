@@ -542,6 +542,12 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
             again = requested.len() !== 0;
         }
     }
+    // A re-export supplies the public name only. Signatures in this module still need a local import.
+    for (const row of lib.references) {
+        if (row.exported) {
+            written.remove(row.name);
+        }
+    }
     importedTypes(lib, doc, homes, types, written);
 }
 

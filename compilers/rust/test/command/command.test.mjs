@@ -7,7 +7,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { execute, runtime } from "../support/build.mjs";
 import { installProvider } from "../../build/native-command.mjs";
-import { executable, commandResult, commandsForInputs } from "./cli.mjs";
+import { executable, commandResult, commandsForInputs, supplyRuntime } from "./cli.mjs";
 import { application, documentation, version } from "../../reader/tool.mjs";
 
 const markers = 'import { attr, native } from "lang:attributes";\n';
@@ -105,6 +105,39 @@ test("reached siblings share a probe, repeated package modules have one manifest
     assert.equal(check.status, 1, check.stderr);
     assert.match(check.stderr, /render\.ts:.*RUST_LINK.*result/);
     assert.equal(readFileSync(join(app, "out/rust/main.rs"), "utf8"), root);
+});
+
+test("Rust traits have separate requirement rows and re-exported types remain usable in local signatures", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rust trait "));
+    const cli = await executable();
+    const write = project(dir, true);
+    cpSync(runtime, join(dir, "node_modules/@tsonic/rust/runtime"), { recursive: true });
+    supplyRuntime(dir);
+    const manifest = readFileSync(join(dir, "Cargo.toml"), "utf8");
+    write("Cargo.toml", manifest + 'platform_rust={path="node_modules/@tsonic/platform-rust"}\nlibc="0.2"\n');
+    const lock = execute(dir, "cargo", ["generate-lockfile", "--offline"]);
+    assert.equal(lock.status, 0, lock.stderr);
+    write("tsonic.json", JSON.stringify({ targets: { rust: { exports: { "src/main.ts": ["main"] } } } }));
+    write(
+        "math/src/lib.rs",
+        `pub mod api {
+    pub struct Value(pub u32);
+    pub fn make(n: u32) -> Value { Value(n) }
+    pub trait Length { fn count(&self) -> u32; fn empty(&self) -> bool; }
+}
+pub use api::Value;
+`,
+    );
+    write(
+        "src/main.ts",
+        `import { type Length, type Value, make } from "calc::api";
+export function main(): uint32 {
+    const v: Value = make(3);
+    return 0;
+}
+`,
+    );
+    commandResult([process.execPath, cli], dir, "check", 0);
 });
 
 test("an installed package accepts a detached future but refuses one capturing its argument", async () => {

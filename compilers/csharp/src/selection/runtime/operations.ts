@@ -2,7 +2,6 @@ import {
     roleMemoryArray,
     roleMemoryList,
     roleTaskSuspend,
-    roleTaskUncaught,
     roleTargetLinux,
     roleFailureClaim,
     roleFailureHost,
@@ -63,9 +62,6 @@ function runtimeMethod(role: RuntimeRole): string | null {
     }
     if (roleTaskSuspend.same(role)) {
         return "Suspend";
-    }
-    if (roleTaskUncaught.same(role)) {
-        return "Report";
     }
     if (roleTargetLinux.same(role)) {
         return "IsLinux";

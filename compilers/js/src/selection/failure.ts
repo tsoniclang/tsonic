@@ -15,11 +15,7 @@ export function checkDriver(program: Program, selection: Selection): Refusal | n
     if (executor !== null && executor.position >= program.types.count()) {
         return new Refusal(codeTask, "Invalid executor type", null);
     }
-    if (
-        !selected(program, selection, driver.uncaught) ||
-        !selected(program, selection, driver.host) ||
-        !selected(program, selection, driver.claim)
-    ) {
+    if (!selected(program, selection, driver.host) || !selected(program, selection, driver.claim)) {
         return new Refusal(codeTask, "Missing selected driver external", null);
     }
     const start = driver.start;

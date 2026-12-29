@@ -440,7 +440,7 @@ Call the platform directly first. Write missing pure calculations once in ets. F
 | --- | --- |
 | `lib.rs` | The generated program and native providers need one crate root and the same types and traits. |
 | `fault.rs` | Rust errors carry neither a checked Tsonic site nor the report and delivery states of that failure. |
-| `async/events.rs` | Only entry status and the selected uncaught call. |
+| `async/events.rs` | Only entry status. The common frame offers unobserved failures. |
 | `async/inbox.rs` | A Rust waker needs to schedule a token on its owning loop without sharing the local task. |
 | `async/poller.rs` | std has no descriptor wait set with an interrupt and independent read and write tokens. Use the approved common boundary for the kernel operations. |
 | `async/pool.rs` | Deliver an accepted worker result or retire an unaccepted job. The package chooses workers. |

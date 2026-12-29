@@ -151,7 +151,7 @@ function hardwareOf(source: Pointer<sockaddr>, family: int32): string | null {
     }
 }
 
-export function snapshot(index: (name: string) => uint32): InterfaceAddress[] {
+export function snapshot(index: mut<(name: string) => uint32>): InterfaceAddress[] {
     let first: Pointer<ifaddrs> | null = null;
     if (unsafe(() => getifaddrs(first)) < 0) {
         throw IoError.last_os_error();

@@ -113,7 +113,6 @@ export function installedSources(packages, projectSource = () => null) {
             ["executor", "executor/driver", "Executor"],
             ["install", "tasks/install", "install"],
             ["frame", "tasks/frame", "frame"],
-            ["uncaught", "tasks", "uncaught"],
             ["host", "host-failure", "raise"],
             ["claim", "host-failure", "claim"],
         ];
