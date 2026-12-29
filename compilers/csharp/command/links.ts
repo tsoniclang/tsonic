@@ -2,40 +2,14 @@ import type { SourceType } from "@command/project/question";
 import { assemblyInstance } from "../src/layout/platform";
 import { Answer, OmittedInput, OmittedType } from "@command/project/answer";
 import { Library } from "../reader/describe";
-import { Unknown, None, Required, AboveMinimum, type ConditionEvidence } from "@source/conditions";
-import { readerCondition } from "../reader/conditions";
 import { Item } from "../reader/links";
 
-function condition(row: Item, answer: mut<Answer>, subject: string, position: uint32): void {
-    const evidence: ConditionEvidence = readerCondition(row, subject, position);
-    if (is<Unknown>(evidence)) {
-        return;
-    }
-    if (is<Required>(evidence)) {
-        answer.requires(row.id, subject, position, "required", null);
-    } else if (is<None>(evidence)) {
-        answer.requires(row.id, subject, position, "nothing", null);
-    } else {
-        const statement = evidence.condition;
-        if (is<AboveMinimum>(statement)) {
-            answer.requires(row.id, subject, position, "minimum", null);
-        } else {
-            answer.requires(row.id, subject, position, "text", statement.text);
-        }
-    }
-}
-
 function facts(row: Item, answer: mut<Answer>): void {
-    if (row.condition !== null) {
-        condition(row, answer, "whole", 0);
-    }
     for (const fact of row.facts) {
         if (fact.name === "thread") {
             answer.thread(row.id, fact.value, fact.position);
         } else if (fact.name === "requires") {
-            if (row.condition === null || fact.subject !== "whole" || fact.position !== 0) {
-                condition(row, answer, fact.subject, fact.position);
-            }
+            answer.requires(row.id, fact.subject, fact.position, fact.value, fact.other.isEmpty() ? null : fact.other);
         } else if (fact.name === "writes") {
             answer.writes(row.id, fact.subject, fact.position, fact.value, fact.other);
         } else if (fact.name === "calls") {

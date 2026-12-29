@@ -6,20 +6,22 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { dependency, host, root } from "../../build/command-package.mjs";
-import { assemble, inspectorReferences } from "../../build/target.mjs";
+import { assemble, commandLibraries, inspectorReferences } from "../../build/target.mjs";
 import { installProviders } from "../support/project.mjs";
 
 const workspace = process.env.TSONIC_WORKSPACE ?? resolve("../..");
 const providers = [
-    ["node-csharp", process.env.TSONIC_NODE_CSHARP ?? join(workspace, "libs/modules/node/native")],
-    ["globals-csharp", process.env.TSONIC_GLOBALS_CSHARP ?? join(workspace, "libs/modules/js/native")],
+    ["node-native", process.env.TSONIC_NODE_NATIVE ?? join(workspace, "libs/modules/node/native")],
+    ["globals-native", process.env.TSONIC_GLOBALS_NATIVE ?? join(workspace, "libs/modules/js/native")],
 ];
 const ours = new Map([
     ["@tsonic/csharp", root],
     ["@tsonic/host", host],
     ["@tsonic/javascript", dependency("javascript", "compilers/js")],
     ["@tsonic/node-js", dependency("node-js", "libs/modules/node/js")],
-    ...providers.map(([name, path]) => ["@tsonic/" + name, path]),
+    ["@tsonic/globals-js", dependency("globals-js", "libs/modules/js/js")],
+    ["@tsonic/platform-js", dependency("platform-js", "libs/platform/js")],
+    ...Array.from(commandLibraries(providers[0][1]), ([name, path]) => ["@tsonic/" + name, path]),
 ]);
 
 // These components belong to the selected .NET SDK. Match whole identities, never prefixes.
@@ -156,17 +158,32 @@ async function projects(list, folder) {
     installProviders(app, providers);
     const stage = join(app, "node_modules/@tsonic");
     const names = providers.map(([name]) => name);
-    const allowed = new Set(names.map(name => realpathSync(join(stage, name, name + ".csproj"))));
+    const allowed = new Set();
     for (const name of names) {
         native(list, join(stage, name));
     }
     const command = join(folder, "command");
-    await assemble(command, join(stage, "node-csharp"));
+    await assemble(command, join(stage, "node-native"));
+    const links = json(join(command, "package.json")).dependencies;
+    assert.deepEqual(Object.keys(links).sort(), [
+        "@tsonic/common",
+        "@tsonic/csharp",
+        "@tsonic/globals-native",
+        "@tsonic/node-native",
+        "@tsonic/platform-csharp",
+        "@tsonic/service",
+    ]);
+    for (const [name, version] of Object.entries(links)) {
+        const info = json(join(command, "node_modules", name, "package.json"));
+        assert.equal(info.name, name);
+        assert.equal(info.version, version);
+    }
     const roots = [
         [app, "Example"],
         [command, "Command"],
     ];
     for (const [cwd, name] of roots) {
+        assert.doesNotMatch(readFileSync(join(cwd, name + ".csproj"), "utf8"), /<ProjectReference\b/i);
         execFileSync("dotnet", ["restore", name + ".csproj", "--disable-build-servers"], {
             cwd,
             timeout: 90_000,
@@ -174,10 +191,27 @@ async function projects(list, folder) {
         });
         restored(list, cwd, allowed);
     }
-    for (const name of names) {
-        restored(list, join(stage, name), allowed);
-    }
 }
+
+test("Node and globals are installed as source packages without SDK references", () => {
+    const folder = mkdtempDisposableSync(join(tmpdir(), "tsonic-native-inputs-"));
+    try {
+        installProviders(folder.path, providers);
+        const manifest = json(join(folder.path, "package.json"));
+        for (const [name] of providers) {
+            assert.ok(manifest.dependencies["@tsonic/" + name]);
+            const target = join(folder.path, "node_modules/@tsonic", name);
+            assert.equal(json(join(target, "package.json")).name, "@tsonic/" + name);
+            assert.ok(json(join(target, "tsonic.json")).targets.includes("csharp"));
+            assert.ok(existsSync(join(target, "src")));
+        }
+        assert.ok(manifest.dependencies["@tsonic/csharp"]);
+        assert.equal(json(join(folder.path, "node_modules/@tsonic/csharp/package.json")).tsonic.target, "csharp");
+        assert.doesNotMatch(readFileSync(join(folder.path, "Example.csproj"), "utf8"), /<ProjectReference\b/i);
+    } finally {
+        folder.remove();
+    }
+});
 
 test("the compiler, runtime and supplied projects use only approved dependencies", async t => {
     const list = new Inventory();

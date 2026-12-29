@@ -1,5 +1,3 @@
-import type { ConditionEvidence } from "@source/conditions";
-
 // A source export can be described without projecting its CLR signature
 // into an ordinary source declaration. Keep the defining metadata token.
 export class SourceBinding {
@@ -89,7 +87,6 @@ export class Item {
     rank: uint32;
     vectors: boolean;
     type: boolean;
-    condition: ConditionEvidence | null;
     facts: Fact[];
     link: Link;
     reason: string;
@@ -106,7 +103,6 @@ export class Item {
         this.rank = 0;
         this.vectors = false;
         this.type = false;
-        this.condition = null;
         this.facts = [];
         this.reason = "";
     }

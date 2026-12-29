@@ -121,11 +121,9 @@ run `./publish/app`. For C# callers use `dotnet new classlib -n app -o . -f net1
 remove Class1.cs, use the same properties and exclusion, select exports
 and run `dotnet build -c Release`. No Main is emitted for that case.
 
-After installing a native Tsonic provider, for example node-csharp, add
-its reference and restore before checking.
-
-    dotnet add reference node_modules/@tsonic/node-csharp/node-csharp.csproj
-    dotnet restore
+Install @tsonic/node-native for node: and @tsonic/globals-native for js:.
+Both supply Tsonic source. Resolve common, platform-csharp and the generated
+service through the installed packages. None adds an SDK project reference.
 
 The SDK builds and publishes on the host. Cross-compilation is outside this plan.
 
@@ -289,7 +287,7 @@ checks. The shared launcher already selects Linux x64 and macOS on Apple silicon
 The C# packages still need self-build and validation on each host.
 See the [compiler build plan](../../../../docs/guide/rebuild.md).
 
-Run `node build/native-command.mjs BOOTSTRAP NODE_CSHARP FRESH_DIRECTORY`
+Run `node build/native-command.mjs BOOTSTRAP NODE_NATIVE FRESH_DIRECTORY`
 with an absolute bootstrap entry and the real node provider. This maintainer
 script prepares the SDK inspector once. It emits into three fresh
 projects, compares the full output trees and invokes the SDK separately
@@ -381,7 +379,7 @@ command reads the source runtime and refuses operations needing a missing reader
 `node build/build.mjs check --platform` with TSONIC_CSHARP_COMMAND
 pointing at the built bootstrap. Assemble and restore the command
 project and check its actual catalog through the C# target. Resolve
-the installed backend beside node-csharp or use TSONIC_CSHARP_WRAPPER
+the installed backend beside node-native or use TSONIC_CSHARP_WRAPPER
 for its package folder. Its real installation owns its dependencies. Generation comparison must still check every source and the
 manifest, and the common cases must compare diagnostics.
 
@@ -391,7 +389,9 @@ for notices on each host. Check the compiler executable's native dependencies
 on a clean host before shipping it. Copying the runtime source tree does
 not install a provider's native library for the compiler or the user.
 
-The command project references node-csharp. Package only the selected
+Stage the same source packages for the command. TSONIC_SERVICE selects a
+generated service directory for a workspace build. Check the identity
+and license of each package in the generation. Package only the selected
 runtime assets and notices admitted by HLD §9. Inspect the actual
 dependency closure and run the installed command away from the SDK
 publish directory. Never rely on an unlisted native dependency.
