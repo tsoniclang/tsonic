@@ -12,7 +12,7 @@ export function projection(symbols: Symbols, base: string, value: Reference): st
     design();
 }
 
-export function invocation(symbols: Symbols, value: Invoke, entry: string): string {
+export function invocation(symbols: Symbols, value: Invoke, entry: string, nested: string | null): string {
     design();
 }
 

@@ -13,7 +13,7 @@ The shared program supplies order, evidence, binding and lifetime. The target se
 | Forbidden names | Keep the checked source and generated-output exclusions in part 8 for all ordinary builds, including installed clients. No new exception for a shorter form. |
 | Usual forms | Choose `int?`, `HasValue` and a proved payload read for a scalar plus absence across compatible local and private direct-call uses. A field address, mutable or escaping arm, foreign signature, widening or unresolved use keeps the tagged representation throughout that connected component. |
 | List or span | Use `T[]` for fixed storage, `List<T>` for compatible growth and `ReadOnlySpan<T>` for a call-bounded read. Use the shared storage group. Preserve a backing object for projected locations that require it. Never materialize an array to pass a span. |
-| Loops | Use a counted `for` when scan and sole exhaustion break head the body. Capture extent once. Advance the index at its old point, including on continue. Keep labels, steps, interrupted state and closing edges. Other loops keep the proved while or do test, or the ordered test inside the body. |
+| Loops | Use `foreach` for a native array or read span when a bounded scan supplies exactly the one plain element binding at the head, with no other use of its position, no mutation of the binding and no step. Otherwise use a counted `for` when scan and sole exhaustion break head the body. Capture extent once. Advance the index at its old point, including on continue. Keep labels, steps, interrupted state and closing edges. Other loops keep the proved while or do test, or the ordered test inside the body. |
 | Names and expressions | Reserve generated locals actually needed by each routine. Suffix collisions only. Print the source operand at the sole adjacent use when no write, address, control transfer or change of evaluation intervenes. Return a final scalar expression directly with its check site. |
 | Invisible releases | Remove vacated storage and empty cleanup regions. Preserve catches, selector resets, partial installs, every observable end and the relative order of errors. |
 | Methods | Use a struct member for a direct unretained receiver represented by that struct. Keep explicit receivers for owner indirection, retained loans, release transfers and callable or public entry contracts. |
@@ -40,6 +40,18 @@ A missing shared fact does not authorize a second inference of ownership,
 storage, readiness or failure in the backend.
 
 ## Local forms with existing proofs
+
+Use the checked slot itself for a single stable whole-place binding of
+the same CLR type. Keep a separate reference for a rebinding, projection,
+retained location or different representation. Declare a plain local at
+its first whole initialization when that statement dominates every use
+and its block encloses them. Keep defaults across split paths and cleanup.
+Move a plain constructor result straight into its adjacent destination.
+Use an unchecked compound update for the exact integer read, operation
+and write of one stable place, without an intervening effect. Nest an
+adjacent direct scalar call at its sole argument use only when preceding
+arguments are inert and no mapping, failure boundary or release changes.
+Keep the source node for each surviving operation and site.
 
 Apply a proved ready call and wait pair even in a body with another
 suspension. Require a direct synchronous callee, matching slots and
