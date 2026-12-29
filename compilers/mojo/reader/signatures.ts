@@ -15,12 +15,12 @@ export class TypeText {
 
     // The text again, without what Mojo adds to it.
     text(): string {
-        if (this.inputs.count === 0) {
+        if (this.inputs.len() === 0) {
             return this.name;
         }
         let words: string[] = [];
         for (const input of this.inputs) {
-            words.add(input.text());
+            words.push(input.text());
         }
         return `${this.name}[${words.join(", ")}]`;
     }
@@ -32,14 +32,14 @@ class Reader {
 
     constructor(text: string) {
         this.text = text;
-        this.at = text.start;
+        this.at = text.start();
     }
 
     private stands(wanted: uint32): boolean {
-        return (this.at.code ?? 0) === wanted;
+        return (this.at.code() ?? 0) === wanted;
     }
     ended(): boolean {
-        return this.at.code === null;
+        return this.at.code() === null;
     }
 
     private next(this: mut<Reader>): void {
@@ -87,7 +87,7 @@ class Reader {
             if (input === null) {
                 return null;
             }
-            inputs.add(move(input));
+            inputs.push(move(input));
         } while (this.stands(char(",").code));
         if (!this.stands(char("]").code)) {
             return null;
@@ -101,7 +101,7 @@ class Reader {
 // Mojo writes the value of a parameter as `Int(3)`.
 function plain(word: string): string {
     return word.startsWith("Int(") && word.endsWith(")")
-        ? word.slice(word.start.after("Int(") ?? word.start).split(")")[0]
+        ? word.slice(word.start().after("Int(") ?? word.start()).split(")")[0]
         : word;
 }
 

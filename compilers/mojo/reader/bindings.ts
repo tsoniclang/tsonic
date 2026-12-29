@@ -37,7 +37,7 @@ function unique(rows: DocFunction[], method: DocFunction): boolean {
 // Reuse the direct ABI including its conversions, callback traits and boundary.
 // For an implementation with no direct form Mojo checks the exact call in the build.
 function implementation(links: mut<NativeLink[]>, path: string, owner: string, row: DocFunction, id: string): void {
-    for (let i: uint32 = 0; i < links.count; i += 1) {
+    for (let i: uint32 = 0; i < links.len(); i += 1) {
         if (links[i].module === path && links[i].owner === owner && links[i].signature === row.signature) {
             links[i].binding = id;
             return;
@@ -45,10 +45,10 @@ function implementation(links: mut<NativeLink[]>, path: string, owner: string, r
     }
     let link = new NativeLink(id, path, owner, row, new Before(0, false, ""));
     for (const input of row.inputs) {
-        link.conversions.add("");
+        link.conversions.push("");
     }
-    link.conversions.add("");
-    links.add(move(link));
+    link.conversions.push("");
+    links.push(move(link));
 }
 
 export class Bindings {
@@ -70,26 +70,26 @@ export class Bindings {
         const creating = owner !== null && row.name === "__init__";
         const form = owner === null ? "function" : creating ? "constructor" : row.fixed ? "static" : "method";
         const first: uint32 = form === "method" ? 1 : 0;
-        if (row.waits || (first === 1 && (row.inputs.count === 0 || row.inputs[0].name !== "self"))) {
+        if (row.waits || (first === 1 && (row.inputs.len() === 0 || row.inputs[0].name !== "self"))) {
             return;
         }
         const home = owner === null ? path : `${path}.${owner}`;
         const id = functionId(home, row.signature, "binding");
         const name = creating ? "constructor" : row.name;
-        this.entries.add(new Binding(id, owner, name, form, row.inputs.count - first));
+        this.entries.push(new Binding(id, owner, name, form, row.inputs.len() - first));
         implementation(links, path, owner ?? "", row, id);
     }
 
     private structure(this: mut<Bindings>, path: string, row: DocStruct, handles: mut<HandleLink[]>): void {
         const id = `${path}#binding#${row.name}`;
-        this.entries.add(new Binding(id, null, row.name, "class", 0));
-        for (let i: uint32 = 0; i < handles.count; i += 1) {
+        this.entries.push(new Binding(id, null, row.name, "class", 0));
+        for (let i: uint32 = 0; i < handles.len(); i += 1) {
             if (handles[i].module === path && handles[i].name === row.name) {
                 handles[i].binding = id;
                 return;
             }
         }
-        handles.add(new HandleLink(path, row.name, id));
+        handles.push(new HandleLink(path, row.name, id));
     }
 
     describe(
@@ -99,7 +99,7 @@ export class Bindings {
         links: mut<NativeLink[]>,
         handles: mut<HandleLink[]>,
     ): void {
-        if (name.isEmpty || name.startsWith("_") || !this.seen.add(name)) {
+        if (name.isEmpty() || name.startsWith("_") || !this.seen.insert(name)) {
             return;
         }
         for (const row of home.structs) {

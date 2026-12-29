@@ -7,7 +7,7 @@ export class Stated implements Copy {
     // Null here means the explicit above-minimum predicate.
     readonly text: string | null;
     constructor(text: string | null) {
-        if (text !== null && text.trim().isEmpty) {
+        if (text !== null && text.trim().isEmpty()) {
             throw new Error("Empty Mojo safety condition");
         }
         this.text = text;
@@ -24,7 +24,7 @@ export function evidence(proved: boolean, name: string, documentation: string): 
     let safety = false;
     for (const line of documentation.split("\n")) {
         const text = line.trim();
-        if (safety && !text.isEmpty) {
+        if (safety && !text.isEmpty()) {
             return new Stated(documentation);
         }
         if (text.startsWith("Safety:") || text.startsWith("Safety requirements:")) {
