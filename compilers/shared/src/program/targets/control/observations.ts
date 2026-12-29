@@ -4,6 +4,7 @@ import { Outline, Spot } from "../../rows/outline.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import {
     Call as Invoke,
+    Element as AtIndex,
     type ExpressionKind,
     Member,
     Projection,
@@ -27,6 +28,7 @@ import {
     Acquire,
     BindingRef,
     type BodyStamp,
+    Check,
     ExpressionRef,
     SelectPlace,
     type Phase,
@@ -49,6 +51,8 @@ import {
 } from "../../../core/bodies/verified.js";
 import { ClosureBuild } from "../../../core/operations/build.js";
 import { Call, type Target } from "../../../core/operations/call.js";
+import { Bound } from "../../../core/operations/compute.js";
+import { ListAction, MachineTarget, listInsert, listLen } from "../../../core/operations/machine.js";
 import { Advance, Element, Loop, Scalar } from "../../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import { Borrow, Copy, Move, Write } from "../../../core/operations/transfer.js";
@@ -86,6 +90,7 @@ import {
     ItemDelivery,
     Lend,
     Location,
+    MeasuredLength,
     MoveValue,
     Operand,
     PendingValues,
@@ -497,6 +502,10 @@ function modeOf(program: Program, code: Verified, points: PointUses, makers: Fil
     return new MoveValue();
 }
 
+function insertion(target: Target): boolean {
+    return is<MachineTarget>(target) && is<ListAction>(target.operation) && listInsert.same(target.operation.action);
+}
+
 export class Observations {
     readonly program: borrow<Program, program>;
     readonly selected: borrow<Facts, selected>;
@@ -574,6 +583,62 @@ export class Observations {
         }
         const root = place.root;
         return new Location(is<Id<Slot>>(root) ? this.binding(root) : root, move(path));
+    }
+
+    // Only a length invocation belonging to the check's expression needs
+    // publication. A precomputed pattern count already has its own home.
+    measured(check: Point, length: PlaceId): MeasuredLength | null {
+        const owner = check.node;
+        if (!is<ExpressionRef>(owner)) {
+            return null;
+        }
+        const slot = wholeSlot(this.code.body, length);
+        if (slot === null) {
+            throw new Error("Expected a whole bound length");
+        }
+        const maker = this.makers.source(slot);
+        if (maker === null) {
+            throw new Error("Missing bound length producer");
+        }
+        const tree = this.code.body.structure();
+        const at = tree.link(maker).point;
+        const node = at.node;
+        const call = this.code.body.row(maker).operation;
+        if (
+            !is<ExpressionRef>(node) ||
+            node.position !== owner.position ||
+            at.phase >= check.phase ||
+            !is<Call>(call) ||
+            !is<MachineTarget>(call.target) ||
+            !is<ListAction>(call.target.operation) ||
+            !listLen.same(call.target.operation.action)
+        ) {
+            throw new Error("Length is not the verified observation of this collection");
+        }
+        const row = rowAt(tree.expressions, owner.position);
+        let base: ExpressionRef;
+        if (is<Projection<Child>>(row.kind) && is<AtIndex<Child>>(row.kind.part)) {
+            base = row.kind.base.expression;
+        } else if (is<Invoke<Child, Target>>(row.kind) && insertion(row.kind.target)) {
+            base = rowAt(row.kind.inputs, 0).expression;
+        } else {
+            throw new Error("Missing collection for measured length");
+        }
+        return new MeasuredLength(this.local(base), this.point(at), this.binding(slot));
+    }
+
+    private indexSave(check: Point): BindingRef | null {
+        for (let i: uint32 = 0; i < this.points.count(check); i += 1) {
+            const op = this.code.body.row(this.points.operation(check, i)).operation;
+            if (is<Bound>(op) && is<Id<Place>>(op.index)) {
+                const slot = wholeSlot(this.code.body, op.index);
+                if (slot === null) {
+                    throw new Error("Expected a whole bound index");
+                }
+                return this.binding(slot);
+            }
+        }
+        return null;
     }
 
     place(expression: ExpressionRef): Location | null {
@@ -894,6 +959,23 @@ export class Observations {
         } else {
             const row = rowAt(tree.expressions, parent.position);
             retained = is<TypeTest<Child>>(row.kind) && is<Acquire>(rowAt(row.site.phases, take.phase));
+            if (
+                is<Projection<Child>>(row.kind) &&
+                is<AtIndex<Child>>(row.kind.part) &&
+                row.kind.part.selector.expression.position === ref.position
+            ) {
+                save = this.indexSave(row.kind.part.bounds) ?? save;
+            } else if (
+                is<Invoke<Child, Target>>(row.kind) &&
+                insertion(row.kind.target) &&
+                rowAt(row.kind.inputs, 1).expression.position === ref.position
+            ) {
+                for (let i: uint32 = 0; i < rowCount(row.site.phases); i += 1) {
+                    if (is<Check>(rowAt(row.site.phases, i))) {
+                        save = this.indexSave(new Point(parent, i)) ?? save;
+                    }
+                }
+            }
         }
         if (retained) {
             if (this.points.count(take) !== 1) {
