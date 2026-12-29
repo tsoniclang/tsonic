@@ -54,7 +54,7 @@ A library without `pixi.toml` has no additional native requirements.
 Pixi also installs native packages imported directly from Mojo.
 
 - For `acme.text`, search the project’s `.pixi/envs/default/lib/mojo` for `acme/__init__.mojo`, then `acme.mojoc`. Apply the same rule to `std.math`.
-- Identify a package by its name, version and a digest of the names and contents of its files in sorted order. Use the checked Mojo version for `std` and the installed `conda-meta` record for another package. Without a record, the version is empty and the instance name has no `@version` suffix.
+- Identify a package by its name, version and a digest of the names and contents of its files in sorted order. Use the checked Mojo version for `std` and the installed `conda-meta` record for another package. Without a record, the version is empty and the instance name has no `@version` suffix. Convert the 64 digest digits with the checked UTF-8 constructor. Propagate conversion failure through the file reader.
 - **One version for each name.** An environment of pixi has one version of each package, and every package of a build uses the environment of the application.
 - Report a missing environment separately from a missing package. In the second case name the search folder.
 
