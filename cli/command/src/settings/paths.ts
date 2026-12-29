@@ -5,8 +5,8 @@ import { isAbsolute } from "node:path";
 export function cleaned(path: string): string {
     let parts: string[] = [];
     for (const part of path.split("/")) {
-        if (!part.isEmpty && part !== ".") {
-            parts.add(part);
+        if (!part.isEmpty() && part !== ".") {
+            parts.push(part);
         }
     }
     return parts.join("/");
@@ -26,37 +26,37 @@ export function staysInside(path: string): boolean {
 
 // Whether a path is a folder or something in it.
 export function holds(folder: string, path: string): boolean {
-    return folder.isEmpty || path === folder || path.startsWith(`${folder}/`);
+    return folder.isEmpty() || path === folder || path.startsWith(`${folder}/`);
 }
 
 // The rest of a path in a folder.
 export function within(folder: string, path: string): string {
-    if (folder.isEmpty) {
+    if (folder.isEmpty()) {
         return path;
     }
-    const start = path.start.after(`${folder}/`);
-    return start === null ? path : path.slice(start);
+    const first = path.start().after(`${folder}/`);
+    return first === null ? path : path.slice(first);
 }
 
 export function joined(folder: string, path: string): string {
-    if (folder.isEmpty) {
+    if (folder.isEmpty()) {
         return path;
     }
-    return path.isEmpty ? folder : `${folder}/${path}`;
+    return path.isEmpty() ? folder : `${folder}/${path}`;
 }
 
 // What stands between two texts, or `null` if there is nothing or something else.
 export function between(text: string, before: string, after: string): string | null {
-    const start = text.start.after(before);
-    if (start === null) {
+    const first = text.start().after(before);
+    if (first === null) {
         return null;
     }
-    const rest = text.slice(start);
-    const end = after.isEmpty ? rest.end : rest.findLast(after);
-    if (end === null || end === rest.start || !rest.endsWith(after)) {
+    const rest = text.slice(first);
+    const last = after.isEmpty() ? rest.end() : rest.findLast(after);
+    if (last === null || last.compare(rest.start()) === 0 || !rest.endsWith(after)) {
         return null;
     }
-    return rest.slice(rest.start, end);
+    return rest.slice(rest.start(), last);
 }
 
 export function replaced(text: string, part: string, by: string): string {

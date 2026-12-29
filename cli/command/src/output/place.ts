@@ -1,7 +1,7 @@
 import { width16 } from "@platform/text";
 
 // The line and the column of an offset. Both begin with 0 and count as the frontend does.
-export class Place implements ImplicitlyCopyable {
+export class Place implements Copy {
     readonly line: uint32;
     readonly column: uint32;
 

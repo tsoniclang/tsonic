@@ -248,6 +248,32 @@ The driver package owns waiting, ports, timers, idle accounting, shutdown
 and listeners. Its ordinary call edges select only the implementation
 actually used. No hidden second event loop.
 
+### Installed driver inputs
+
+The JavaScript, C#, Rust and Mojo wrappers each install `@tsonic/common`
+as a direct dependency. It installs `@tsonic/platform-js`,
+`@tsonic/platform-csharp`, `@tsonic/platform-rust` and
+`@tsonic/platform-mojo`. Only the package for the selected target supplies
+`platform:` in that installation. Keep the same instance through ordinary
+imports and re-exports.
+
+| Slot | Import from the wrapper | Export | Declaration and check |
+| --- | --- | --- | --- |
+| `launch` | `common:executor/driver` | `launch` | Two common overloads accept the synchronous and asynchronous entry respectively. |
+| `install` | `common:tasks/install` | `install` | One common function owns the [suspension handoff](#suspension-on-the-owner). |
+| `uncaught` | `common:tasks` | `uncaught` | Common declares the external with role `task.uncaught`. |
+| `host` | `common:host-failure` | `raise` | Re-export of `platform:diagnostics` with role `failure.host`. |
+| `claim` | `common:host-failure` | `claim` | Re-export of `platform:diagnostics` with role `failure.claim`. |
+| `executor` | `common:executor/driver` | `Executor` | Re-export of the `platform:loop` class with a receiver callback. |
+
+These names describe the distributed installation. A replacement can
+supply other modules and export names with the same contracts. The
+command resolves each wrapper import and registers its slot, instance,
+module and export with `addDriver` before the first discovery round.
+Two slots may use the same module. An ordinary native binding alone
+cannot supply a required runtime role. Shared checks the resolved
+declarations and writers consume only the selected identities.
+
 ### Suspension on the owner
 
 The project registers the slot `install` by module identity and exported

@@ -150,3 +150,57 @@ test("a repeated driver slot and an unknown driver slot are refused on admission
         assert.equal(result.issue?.field, "driver");
     }
 });
+
+test("each installation supplies its own factory with its first modules, even in later rounds", () => {
+    const p = project('import { word } from "words:first"; export function run():string { return word(); }');
+    const requests = () => api.wantedModules(p).rows.map(r => [r.instance, r.specifier, r.path, r.names]);
+    assert.deepEqual(requests(), [["app", "words:first", null, ["word"]]]);
+    setting(p, "copy-one", "./grammar");
+    add(
+        p,
+        "copy-one",
+        "first.ts",
+        `
+        import { other } from "words:second";
+        export function word():string { return /first/ + other(); }
+    `,
+    );
+    api.mapModule(p, "app", "words:first", "copy-one", "first.ts");
+    const first = [
+        ["copy-one", "./grammar", "cfg/grammar.ts", ["literal"]],
+        ["copy-one", "words:second", null, ["other"]],
+    ];
+    assert.deepEqual(requests(), first);
+    assert.deepEqual(requests(), first);
+    add(p, "copy-one", "cfg/grammar.ts", factory.replace("function parse", "function literal"));
+    add(p, "copy-two", "second.ts", "export function other():string { return /second/; }");
+    setting(p, "copy-two", "./grammar");
+    api.mapModule(p, "copy-one", "words:second", "copy-two", "second.ts");
+    assert.deepEqual(requests(), [["copy-two", "./grammar", "cfg/grammar.ts", ["literal"]]]);
+    add(p, "copy-two", "cfg/grammar.ts", factory.replace("function parse", "function literal"));
+    assert.deepEqual(requests(), []);
+    const result = check(p);
+    assert.deepEqual(result.diagnostics, []);
+    assert.ok(result.program);
+});
+
+test("a setting supplied in the closing round is checked and a later settings-path collision is refused", () => {
+    for (const collision of [false, true]) {
+        const p = project('import { word } from "words:first"; export function run():string { return word(); }');
+        api.wantedModules(p);
+        setting(p, "words", "./grammar");
+        add(p, "words", "first.ts", "export function word():string { return /word/; }");
+        add(p, "words", "cfg/grammar.ts", factory.replace("function parse", "function literal"));
+        api.mapModule(p, "app", "words:first", "words", "first.ts");
+        if (collision) {
+            assert.deepEqual(api.wantedModules(p).rows, []);
+            add(p, "words", "cfg/tsonic.json", "");
+            const { issue } = api.checkSource(p);
+            assert.deepEqual([issue.code, issue.instance, issue.module], ["IN04", "words", "cfg/tsonic.json"]);
+        } else {
+            const result = check(p);
+            assert.deepEqual(result.diagnostics, []);
+            assert.ok(result.program);
+        }
+    }
+});

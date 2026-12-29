@@ -318,7 +318,6 @@ export class ProjectInput {
     }
 
     slash(this: mut<ProjectInput>, row: SlashInput): void {
-        this.fixed("slash");
         this.source("slash");
         appendRow(this.slashes, row);
     }

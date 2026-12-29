@@ -83,10 +83,10 @@ export class Answer {
     }
 
     found(this: mut<Answer>, row: uint32, instance: string, module: string): void {
-        this.replies.add(new Reply(row, instance, module, null));
+        this.replies.push(new Reply(row, instance, module, null));
     }
     missing(this: mut<Answer>, row: uint32, reason: string): void {
-        this.replies.add(new Reply(row, "", "", reason));
+        this.replies.push(new Reply(row, "", "", reason));
     }
 
     // The replies so far. They are not in it any more.
@@ -97,7 +97,7 @@ export class Answer {
             if (last === null) {
                 return move(replies);
             }
-            replies.add(move(last));
+            replies.push(move(last));
         }
     }
 
@@ -175,8 +175,8 @@ export class Answer {
         const choices = new Choices(inputs);
         for (let number: uint32 = 0; number < choices.count; number += 1) {
             const own = number === 0 ? id : `${id}.${number}`;
-            omitItem(this.project, own, owner, name, inputs.count, reason);
-            for (let position: uint32 = 0; position < inputs.count; position += 1) {
+            omitItem(this.project, own, owner, name, inputs.len(), reason);
+            for (let position: uint32 = 0; position < inputs.len(); position += 1) {
                 know(this.project, own, position, choices.at(inputs, number, position));
             }
         }
@@ -232,12 +232,12 @@ class Choices {
         let count: uint32 = 1;
         for (const input of inputs) {
             const size = alternatives(input);
-            lists.add(size);
+            lists.push(size);
             count = count > mostChoices ? count : count * size;
         }
         // With too many of them, the kinds of all types stand for an input. This can rule out more, but never less.
         const wide = count > mostChoices;
-        for (let position: uint32 = 0; wide && position < lists.count; position += 1) {
+        for (let position: uint32 = 0; wide && position < lists.len(); position += 1) {
             lists[position] = 1;
         }
         this.lists = move(lists);
@@ -262,7 +262,7 @@ class Choices {
                 }
                 index += 1;
             }
-            if (input.types.count === 0) {
+            if (input.types.len() === 0) {
                 return new OmittedType("never", [], []);
             }
             return new OmittedType(null, [], kindsOf(input, true));
@@ -278,13 +278,13 @@ function alternatives(input: OmittedInput): uint32 {
             texts += 1;
         }
     }
-    return texts === input.types.count && texts > 0 ? texts : texts + 1;
+    return texts === input.types.len() && texts > 0 ? texts : texts + 1;
 }
 
 function copied(row: OmittedType): OmittedType {
     let values: Constant[] = [];
     for (const value of row.values) {
-        values.add(value);
+        values.push(value);
     }
     return new OmittedType(row.text, move(values), []);
 }
@@ -298,8 +298,8 @@ function kindsOf(input: OmittedInput, unwritten: boolean): string[] {
             continue;
         }
         for (const kind of row.kinds) {
-            if (known.add(kind)) {
-                kinds.add(kind);
+            if (known.insert(kind)) {
+                kinds.push(kind);
             }
         }
     }
