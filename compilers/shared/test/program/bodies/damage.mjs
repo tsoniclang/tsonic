@@ -110,3 +110,30 @@ export function rejectDamaged(api, damage) {
     assert.ok(issue.site, "missing location");
     assert.ok(issue.reason.length > 0, "missing reason");
 }
+
+// A named move acquires the value before Observe. Remove that acquisition
+// from the typed site while retaining the noncopyable place and its type.
+export function missingAccess(api) {
+    const source = `
+        class Item { n: int32; constructor(n: int32) { this.n = n; } }
+        export function run(a: owned<Item>): int32 {
+            const items = [move(a)];
+            return items[0].n;
+        }
+    `;
+    const project = projectOf({ library: true, source, ambient: { app: ["lang:all"] } });
+    const result = api.checkSource(build(api, project));
+    assert.deepEqual(result.diagnostics, []);
+    const assembly = result.assembly;
+    assert.equal(api.publicationIssue(assembly), null);
+    const rows = api.entryStructure(assembly).expressions;
+    const phases = rows.flatMap(row => row.site.phases);
+    const install = phases.find(phase => api.phaseName(phase) === "Install");
+    assert.ok(install);
+    const read = rows.find(row => api.phaseName(row.site.phases[0]) === "Acquire");
+    assert.ok(read);
+    read.site.phases[0] = install;
+    const issue = api.publicationIssue(assembly);
+    assert.equal(issue?.reason, "Missing verified operand access");
+    assert.equal(source.slice(issue.site.start, issue.site.end), "move(a)");
+}

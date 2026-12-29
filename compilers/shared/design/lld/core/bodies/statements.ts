@@ -336,7 +336,11 @@ export class Scalars implements ImplicitlyCopyable {}
 
 /** [lld] Use the selected cursor implementation. */
 export class Cursor<U> {
-    /** [lld] Call that advances this cursor once per request. */
+    /** [lld]
+     * Call once per request. Its mutable receiver selects the same whole
+     * cursor binding initialized by the traversal source. Reuse it on
+     * continue, after suspension and on every later request.
+     */
     readonly advance: origins<U, advance>;
 
     constructor(advance: owned<U>) {
@@ -369,7 +373,11 @@ export class TraversalBounds<D extends ImplicitlyCopyable> implements Implicitly
 
 /** [lld] Bind each delivery once and preserve the exit paths. */
 export class Traversal<U, W, D extends ImplicitlyCopyable> {
-    /** [lld] Iterable evaluated once. */
+    /** [lld]
+     * Evaluate once. With Cursor this is the iterator-producing call.
+     * Its selected Use.save names the owned cursor binding initialized on
+     * success. It differs from the backing iterable and the delivered item.
+     */
     readonly source: origins<U, source>;
     /** [lld] Selected form of advancement. */
     readonly protocol: origins<Protocol<U>, protocol>;
