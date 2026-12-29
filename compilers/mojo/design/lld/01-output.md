@@ -290,6 +290,9 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       self/
         self.test.mjs         self compilation
       programs/               one folder for each program: sources, expected output, order of releases (fixtures)
+        installed/              cases importing the installed common library (fixtures)
+          programs.mjs          modules and calls of each installed case group
+          programs.test.mjs     run groups and inspect the suspension sites
         entry.test.mjs          synchronous entry and uncaught failure
         installation.test.mjs   installer, stop and case driver lifetimes
         programs.test.mjs       whole programs

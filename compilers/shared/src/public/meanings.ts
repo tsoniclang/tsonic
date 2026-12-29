@@ -1,9 +1,10 @@
+import type { Arena } from "../base/identity/arena.js";
 import { Id } from "../base/identity/id.js";
 import { typeParameters } from "../names/bindings/inputs.js";
 import { definitionName, spelling, type DeclarationId } from "../names/declarations/declaration.js";
 import type { Bindings } from "../names/resolution/scopes.js";
 import type { Program } from "../program/rows/program.js";
-import type { Sources } from "../program/templates/sources.js";
+import type { Sources, ObservedBody } from "../program/templates/sources.js";
 import type { Source } from "../program/applications/translation.js";
 import { Contract } from "../syntax/nodes/declaration.js";
 import { Identifier } from "../syntax/nodes/production.js";
@@ -33,12 +34,20 @@ import { move, is, type borrow, type mut, type uint32, type owned } from "../pla
 import { appendRow, createList, type List } from "../platform/list.js";
 
 export class ContextRow {
+    instance: uint32 | null;
+    specialized: boolean;
+    receiver: uint32 | null;
+    actuals: List<uint32>;
     readonly index: uint32;
     readonly owner: uint32;
     readonly type: uint32;
     readonly call: CallRow | null;
 
     constructor(index: uint32, owner: uint32, type: uint32, call: owned<CallRow | null>) {
+        this.instance = null;
+        this.specialized = false;
+        this.receiver = null;
+        this.actuals = createList<uint32>();
         this.index = index;
         this.owner = owner;
         this.type = type;
@@ -47,6 +56,7 @@ export class ContextRow {
 }
 
 export class CallRow {
+    instance: uint32 | null;
     readonly dispatch: string;
     readonly declaration: uint32 | null;
     readonly signature: uint32;
@@ -54,6 +64,7 @@ export class CallRow {
     actuals: List<uint32>;
 
     constructor(dispatch: string, declaration: uint32 | null, signature: uint32, receiver: uint32 | null) {
+        this.instance = null;
         this.dispatch = dispatch;
         this.declaration = declaration;
         this.signature = signature;
@@ -159,28 +170,143 @@ class Display implements TypeSource {
     }
 }
 
-function callRow(source: Source, bound: Bindings, types: Types, expression: TypedExpression): CallRow | null {
-    const meaning = expression.meaning;
-    if (is<ValueCall>(meaning)) {
-        const signature = source.rows().expressions.at(meaning.callee).type;
-        return new CallRow("value", null, signature.position, null);
+// The only substitution available here is the one the compiler actually made.
+// An open type absent from a pruned branch has no closed answer.
+class ContextReader {
+    private readonly absent: null;
+    private readonly types: borrow<Types, types>;
+    private readonly bound: borrow<Bindings, bound>;
+    private readonly sources: borrow<Sources, sources>;
+
+    constructor(types: Types, bound: Bindings, sources: Sources) {
+        this.types = types;
+        this.bound = bound;
+        this.sources = sources;
+        this.absent = null;
     }
-    if (!is<DirectCall>(meaning)) {
-        return null;
+
+    private type(id: TypeId, body: ObservedBody | null): uint32 | null {
+        if (body === null || body.relocation === null || !this.types.open(id)) {
+            return id.position;
+        }
+        return body.relocation.lookup(id.position, 0);
     }
-    const selected = meaning.target;
-    const receiver = selected.owner;
-    const name = bound.nameNode(selected.declaration);
-    let row = new CallRow(
-        selected.bound === null ? "direct" : "requirement",
-        name.position,
-        selected.header.signature.position,
-        receiver === null ? null : receiver.position,
-    );
-    for (let i: uint32 = 0; i < selected.actuals.count; i += 1) {
-        appendRow(row.actuals, types.argument(selected.actuals, i).position);
+
+    private callee(body: ObservedBody | null, node: uint32): borrow<ObservedBody | null, this> {
+        if (body === null || body.calls.lookup(node, 1) !== null || this.sources.applications === null) {
+            return this.absent;
+        }
+        const target = body.calls.lookup(node, 0);
+        if (target === null) {
+            return this.absent;
+        }
+        for (let i: uint32 = 0; i < this.sources.applications.count(); i += 1) {
+            const row = this.sources.applications.at(new Id<ObservedBody>(i));
+            if (row.instance === target) {
+                return row;
+            }
+        }
+        return this.absent;
     }
-    return move(row);
+
+    private call(source: Source, expression: TypedExpression, body: ObservedBody | null): CallRow | null {
+        const meaning = expression.meaning;
+        const callee = this.callee(body, expression.node.position);
+        if (is<ValueCall>(meaning)) {
+            const signature = this.type(source.rows().expressions.at(meaning.callee).type, body);
+            if (signature === null) {
+                return null;
+            }
+            let value = new CallRow("value", null, signature, null);
+            value.instance = callee === null ? null : callee.instance;
+            return move(value);
+        }
+        if (!is<DirectCall>(meaning)) {
+            return null;
+        }
+        const selected = meaning.target;
+        const name = this.bound.nameNode(selected.declaration);
+        const receiver = selected.owner;
+        const signature = callee === null ? this.type(selected.header.signature, body) : callee.signature.position;
+        if (signature === null) {
+            return null;
+        }
+        let row = new CallRow(
+            selected.bound === null ? "direct" : "requirement",
+            name.position,
+            signature,
+            receiver === null ? null : this.type(receiver, body),
+        );
+        row.instance = callee === null ? null : callee.instance;
+        const actuals = callee === null ? selected.actuals : callee.key.actuals;
+        for (let i: uint32 = 0; i < actuals.count; i += 1) {
+            const actual = this.type(this.types.argument(actuals, i), body);
+            if (actual === null) {
+                return null;
+            }
+            appendRow(row.actuals, actual);
+        }
+        return move(row);
+    }
+
+    private context(
+        index: uint32,
+        source: Source,
+        expression: TypedExpression,
+        body: ObservedBody | null,
+    ): ContextRow | null {
+        const type = this.type(expression.type, body);
+        if (type === null) {
+            return null;
+        }
+        const name = this.bound.nameNode(source.declaration);
+        let context = new ContextRow(index, name.position, type, this.call(source, expression, body));
+        if (body !== null) {
+            context.instance = body.instance;
+            context.specialized = body.relocation !== null;
+            const owner = body.key.owner;
+            context.receiver = owner === null ? null : owner.position;
+            const actuals = body.key.actuals;
+            for (let i: uint32 = 0; i < actuals.count; i += 1) {
+                appendRow(context.actuals, this.types.argument(actuals, i).position);
+            }
+        }
+        return move(context);
+    }
+
+    private definition(source: Source): borrow<ObservedBody | null, this> {
+        const applications: borrow<Arena<ObservedBody> | null> = this.sources.applications;
+        if (applications !== null) {
+            for (let i: uint32 = 0; i < applications.count(); i += 1) {
+                const body = applications.at(new Id<ObservedBody>(i));
+                if (body.key.declaration().position === source.declaration.position && body.relocation === null) {
+                    return body;
+                }
+            }
+        }
+        return this.absent;
+    }
+
+    collect(index: uint32, source: Source, expression: TypedExpression, results: mut<List<ContextRow>>): void {
+        const applications: borrow<Arena<ObservedBody> | null> = this.sources.applications;
+        const definition = this.context(index, source, expression, this.definition(source));
+        if (definition !== null) {
+            appendRow(results, move(definition));
+        }
+        if (applications === null) {
+            return;
+        }
+        for (let i: uint32 = 0; i < applications.count(); i += 1) {
+            const body = applications.at(new Id<ObservedBody>(i));
+            if (body.key.declaration().position !== source.declaration.position || body.relocation === null) {
+                continue;
+            }
+            const closed = this.context(this.sources.retainedCount() + i, source, expression, body);
+            if (closed !== null) {
+                appendRow(results, move(closed));
+            }
+        }
+    }
 }
 
 export function inspectionContexts(view: InspectionView, node: uint32): List<ContextRow> | null {
@@ -191,6 +317,7 @@ export function inspectionContexts(view: InspectionView, node: uint32): List<Con
         return null;
     }
     let results = createList<ContextRow>();
+    const reader = new ContextReader(types, bound, sources);
     for (let i: uint32 = 0; i < sources.retainedCount(); i += 1) {
         const source = sources.retained(i);
         const owner = bound.definition(source.declaration);
@@ -203,9 +330,7 @@ export function inspectionContexts(view: InspectionView, node: uint32): List<Con
             if (expression.node.position !== node || expression.type.position >= types.count()) {
                 continue;
             }
-            const call = callRow(source, bound, types, expression);
-            const name = bound.nameNode(source.declaration);
-            appendRow(results, new ContextRow(i, name.position, expression.type.position, move(call)));
+            reader.collect(i, source, expression, results);
         }
     }
     return move(results);

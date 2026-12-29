@@ -397,13 +397,11 @@ test("an owner of a native file holds values of the program, moves, and supplies
 });
 
 test("a native owner cannot hide a value that still needs explicit finish", () => {
+    // A constructor call would already fail the shared check on type arguments
+    // given to a library. Select the closed owner without calling the library.
     nativeDeque(
         `class Work { constructor() {} @finish end(this: owned<Work>): void {} }
-        export function run(): uint32 {
-            let deque = new Deque<Work>();
-            deque.push(new Work());
-            return move(deque).close();
-        }`,
+        export function run(deque: Deque<Work>): uint32 { return 1; }`,
         "Source<T>",
         {
             names: ["run"],
@@ -411,6 +409,42 @@ test("a native owner cannot hide a value that still needs explicit finish", () =
             reject: /^deque\.ts:10:\d+ JS_PROVIDER Deque holds a value that needs explicit finish in private native storage\n$/,
         },
     );
+});
+
+test("an explicit clone of a native owner makes an independent object", () => {
+    const output = compile(
+        {
+            "main.ts": `import { Counter } from "./counter";
+                export function run(): int32 {
+                    let first = new Counter(7);
+                    let second = first.clone();
+                    const n = second.next();
+                    return n * 10 + first.next();
+                }`,
+            "counter.ts": `import { attr, native } from "lang:attributes";
+                import { operators } from "lang:arithmetic";
+                import { Clone } from "lang:capabilities";
+                import { Counter as HostCounter } from "./provided.js";
+                attr(native({ binds: HostCounter, category: "owner", release: "platform" }), {
+                    constructor: [${marker(quiet)}, { start: ${marker(lent)} }],
+                    clone: ${marker({ ...quiet, receiver: lent })},
+                    next: ${marker({ ...quiet, receiver: { ...lent, writes: ["contents", "none"] } })}
+                });
+                export declare class Counter implements Clone {
+                    constructor(start: int32);
+                    [operators.clone](this: Counter): Counter;
+                    next(this: mut<Counter>): int32;
+                }`,
+            "provided.js": `export class Counter {
+                #n;
+                constructor(start) { this.#n = start; }
+                clone() { return new Counter(this.#n); }
+                next() { return ++this.#n; }
+            }`,
+        },
+        { names: ["run"], settings: { autoImport: ["lang:all"] } },
+    );
+    exercise(output, "assert.equal(api.run(), 88);");
 });
 
 test("a native file can have a place of its own, with any characters in its path", () => {

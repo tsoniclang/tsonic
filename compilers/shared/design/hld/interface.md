@@ -215,6 +215,16 @@ lifetime queries through every built package root.
    the result binding's ordered origin paths and access without inferring
    them again from the declaration. Never duplicate the symbol or type table. Normal compilation
    incurs no retention of tokens, syntax or typed bodies for clients.
+   For an inspection move the existing type relocation of a specialization
+   with its projected group until verification. Keep only groups delivered
+   to the program. Record their instance identities, selected keys and
+   signatures, and link reached calls by operation origin to concrete
+   instance targets. Include arrow bodies in that walk. Do not rerun
+   specialization, infer an instance by name, or expose a trial or a
+   private request. Keep one definition context for an ordinary body and
+   a separate ordered context for each published generic application.
+   A missing projection of an open type has no closed answer. The instance
+   on the call and on the corresponding context is one identity.
 6. Print from [TypeWriter](../../src/types/relations/type-text.ts) and
    the same signature formatting rules used for findings. Keep ownership,
    origins and generic parameters visible. A diagnostic abbreviation must

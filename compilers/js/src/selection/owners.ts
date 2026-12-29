@@ -93,9 +93,6 @@ export function checkOwners(program: Program, layout: Layout): Refusal | null {
         if (unfinished) {
             problem = " holds a value that needs explicit finish in private native storage";
         }
-        if (program.copies(type)) {
-            problem = " cannot implement Clone because JavaScript does not copy a library object";
-        }
         if (problem !== null) {
             return new Refusal(codeProvider, concat(row.name, problem), siteOf(program, row.origin));
         }
