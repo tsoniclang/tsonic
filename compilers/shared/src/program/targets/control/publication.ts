@@ -760,6 +760,19 @@ export function publishBody(
     }
     const exits = new Departures(view, ready);
     if (!exits.complete()) {
+        const conflict = exits.conflict;
+        if (conflict !== null) {
+            const owner = conflict.node;
+            const origin = is<ExpressionRef>(owner)
+                ? rowAt(tree.expressions, owner.position).site.origin
+                : rowAt(tree.statements, owner.position).site.origin;
+            return new SelectionIssue(
+                null,
+                "Unassigned or conflicting effect at body exit",
+                siteOf(view.program, origin),
+                null,
+            );
+        }
         return new SelectionIssue(
             null,
             "Missing control transfer or unsupported continuation in selected body",
