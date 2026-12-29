@@ -1,14 +1,14 @@
 import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { execute, runtime } from "../support/build.mjs";
 import { installProvider } from "../../build/native-command.mjs";
 import { executable, commandResult, commandsForInputs, supplyRuntime } from "./cli.mjs";
-import { application, documentation, version } from "../../reader/tool.mjs";
+import { application, documentation } from "../../reader/tool.mjs";
 
 const markers = 'import { attr, native } from "lang:attributes";\n';
 const plain = 'attr(native({ thread: "any", requires: "nothing", fails: false, reenters: false }));\n';
@@ -32,35 +32,14 @@ tsonic_runtime={path="node_modules/@tsonic/rust/runtime"}
 calc={path="math",package="reader-math"}
 `,
     );
-    write(
-        "Cargo.lock",
-        `version=4
-[[package]]
-name="app"
-version="0.1.0"
-dependencies=["reader-math","tsonic_runtime"]
-[[package]]
-name="reader-math"
-version="1.2.3"
-[[package]]
-name="tsonic_runtime"
-version="${version()}"
-`,
-    );
-    write(
-        "node_modules/@tsonic/rust/runtime/Cargo.toml",
-        `[package]
-name="tsonic_runtime"
-edition="2024"
-version="${version()}"`,
-    );
-    write("node_modules/@tsonic/rust/runtime/src/lib.rs", "");
     write("math/Cargo.toml", '[package]\nname="reader-math"\nversion="1.2.3"\nedition="2024"');
     write(
         "math/src/lib.rs",
         "pub fn twice(n:i32)->i32 {n*2} pub fn take<T: Clone>(value:T)->T { value } pub mod more {pub fn inc(n:i32)->i32 {n+1}}",
     );
     supplyRuntime(folder);
+    const lock = execute(folder, "cargo", ["generate-lockfile", "--offline"]);
+    assert.equal(lock.status, 0, lock.stderr);
     nativeFiles(write);
     write(
         "src/main.ts",
@@ -112,7 +91,6 @@ test("Rust traits have separate requirement rows and re-exported types remain us
     const dir = temporaryDirectory("rust trait ");
     const cli = await executable();
     const write = project(dir, true);
-    cpSync(runtime, join(dir, "node_modules/@tsonic/rust/runtime"), { recursive: true });
     const manifest = readFileSync(join(dir, "Cargo.toml"), "utf8");
     write("Cargo.toml", manifest + 'platform_rust={path="node_modules/@tsonic/platform-rust"}\nlibc="0.2"\n');
     const lock = execute(dir, "cargo", ["generate-lockfile", "--offline"]);
@@ -300,7 +278,6 @@ export declare function width<T extends int32 | int64>(): uint32;`,
 test("a native closure can borrow a function during the call", async () => {
     const app = temporaryDirectory("rust callback ");
     const write = project(app);
-    write("node_modules/@tsonic/rust/runtime/src/lib.rs", "pub struct Failure; pub struct Text;");
     write(
         "src/run.ts",
         markers +
@@ -474,7 +451,6 @@ export declare function set(flag: owned<boolean | null>, size: owned<uint32 | nu
 test("native Text distinguishes a shared read from a consumed handle", async () => {
     const app = temporaryDirectory("rust owned text ");
     const write = project(app);
-    write("node_modules/@tsonic/rust/runtime/src/lib.rs", "pub struct Text;");
     write(
         "src/path.ts",
         markers +
@@ -604,6 +580,8 @@ tsonic_runtime.workspace=true
         write("src/main.ts", "export function main(): void {}");
         write("Cargo.toml", member);
         writeFileSync(file, parent);
+        const lock = execute(root, "cargo", ["generate-lockfile", "--offline"]);
+        assert.equal(lock.status, 0, lock.stderr);
         commandResult(command, child, "check", 0);
         commandResult(command, child, "build", 0);
         const generated = join(child, "out/rust/main.rs");
@@ -617,7 +595,7 @@ tsonic_runtime.workspace=true
         ]) {
             // The wrong path leads to a real crate with the same identity.
             write("other/Cargo.toml", readFileSync(join(root, runtime, "Cargo.toml"), "utf8"));
-            write("other/src/lib.rs", "");
+            write("other/lib.rs", "");
             writeFileSync(file, wrong);
             const report = commandResult(command, child, "build", 1);
             assert.match(report, /RUST_VERSION/);
@@ -825,9 +803,6 @@ test("a native file beside a folder and two paths with one Rust spelling keep th
     for (const command of await commandsForInputs()) {
         const dir = temporaryDirectory("rust paths ");
         const write = project(dir);
-        cpSync(runtime, join(dir, "node_modules/@tsonic/rust/runtime"), { recursive: true });
-        const lock = execute(dir, "cargo", ["generate-lockfile", "--offline"]);
-        assert.equal(lock.status, 0, lock.stderr);
         const imports = [];
         for (const [i, path] of ["pair", "pair/item", "pair_item"].entries()) {
             write(`src/${path}.ts`, markers + plain + "export declare function read(): int32;");

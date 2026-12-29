@@ -57,28 +57,41 @@ export function checkOwners(program: Program, layout: Layout): Refusal | null {
         // A native owner can describe private storage by its type arguments
         // alone. There is no field to project when releasing that storage.
         let hidden = false;
+        let unfinished = false;
         for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
             const storage = program.types.hiddenArgument(type, i);
-            if (storage !== null && storage.stored() && layout.releasing.has(program.types.argument(type, i))) {
-                hidden = true;
+            if (storage === null || !storage.stored()) {
+                continue;
             }
+            const argument = program.types.argument(type, i);
+            hidden = hidden || layout.releasing.has(argument);
+            unfinished = unfinished || layout.selection.contents.finish(argument);
         }
         const cleanup = program.cleanup(type);
         if (is<Cleanup>(cleanup)) {
             for (let i: uint32 = 0; i < cleanup.parts.count; i += 1) {
                 const part = program.part(program.at(cleanup.parts, i));
-                if (!is<FieldPart>(part) || !layout.releasing.has(part.type)) {
+                if (!is<FieldPart>(part)) {
                     continue;
                 }
                 const field = program.field(program.at(row.fields, part.position));
                 if (field.restricted) {
-                    hidden = true;
+                    hidden = hidden || layout.releasing.has(part.type);
                 }
             }
         }
         let problem: string | null = null;
         if (hidden) {
             problem = " holds a value with a release in private native storage";
+        }
+        for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+            const field = program.field(program.at(row.fields, i));
+            if (field.restricted && field.content.owned() && layout.selection.contents.finish(field.type)) {
+                unfinished = true;
+            }
+        }
+        if (unfinished) {
+            problem = " holds a value that needs explicit finish in private native storage";
         }
         if (program.copies(type)) {
             problem = " cannot implement Clone because JavaScript does not copy a library object";

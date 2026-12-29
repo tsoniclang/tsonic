@@ -56,7 +56,16 @@ function cancellation(out: mut<Writer>, stop: DriverAction): void {
     out.line();
 }
 
-function frameCall(out: mut<Writer>, row: FrameCall, retain: boolean): void {
+function retention(out: mut<Writer>, independent: boolean): void {
+    out.text(independent ? "pub fn independent" : "pub(crate) fn retain");
+    out.text("<T: 'static>(task: Task<T>, executor: &Executor) -> Result<Task<T>, Failure> { ");
+    out.text(independent ? "task.retain(true, " : "task.retain(false, ");
+    out.text("|poll, end, independent| { let rights = admit(poll, end, independent, executor)?; ");
+    out.text("Ok(rights.map_stop(|action| cancellation(action, executor))) }) }");
+    out.line();
+}
+
+function frameCall(out: mut<Writer>, row: FrameCall, retain: boolean, independent: boolean, background: boolean): void {
     out.text("type Action = ");
     out.text(row.stop.action.path);
     out.text(";");
@@ -84,15 +93,18 @@ function frameCall(out: mut<Writer>, row: FrameCall, retain: boolean): void {
     out.text(")) }");
     out.line();
     if (retain) {
-        out.text("pub(crate) fn retain<T: 'static>(task: Task<T>, executor: &Executor) -> Result<Task<T>, Failure> { ");
-        out.text("task.retain(false, |poll, end, independent| { ");
-        out.text("let rights = admit(poll, end, independent, executor)?; ");
-        out.text("Ok(rights.map_stop(|action| cancellation(action, executor))) }) }");
+        retention(out, false);
+    }
+    if (independent) {
+        retention(out, true);
+    }
+    if (background) {
+        out.text(
+            "pub(crate) fn background<T: 'static>(task: Task<T>, executor: &Executor) -> Result<Action, Failure> { ",
+        );
+        out.text("task.detach(|poll, end, independent| admit(poll, end, independent, executor)) }");
         out.line();
     }
-    out.text("pub(crate) fn background<T: 'static>(task: Task<T>, executor: &Executor) -> Result<Action, Failure> { ");
-    out.text("task.detach(|poll, end, independent| admit(poll, end, independent, executor)) }");
-    out.line();
 }
 
 // The task has already closed the child on refusal. Report only the final failure.
@@ -127,14 +139,22 @@ function installCall(out: mut<Writer>, tree: Tree, row: InstallCall): void {
 }
 
 export function driverModule(out: mut<Writer>, tree: Tree, calls: DriverCalls): void {
+    const independent = tree.usage.invokes("crate::tsonic_driver::independent");
+    const retain = tree.usage.invokes("crate::tsonic_driver::retain");
+    const background = calls.report !== null || tree.usage.invokes("crate::tsonic_driver::background");
+    if (independent) {
+        out.text("pub ");
+    }
     out.text("mod tsonic_driver { use tsonic_runtime::{task::*, Failure}; type Executor = ");
     out.text(calls.executor);
     out.text(";");
     out.line();
-    cancellation(out, calls.stop);
+    if (independent || retain || calls.install !== null || calls.report !== null) {
+        cancellation(out, calls.stop);
+    }
     const frame = calls.frame;
-    if (frame !== null) {
-        frameCall(out, frame, tree.usage.invokes("crate::tsonic_driver::retain"));
+    if (frame !== null && (independent || retain || background)) {
+        frameCall(out, frame, retain, independent, background);
     }
     const report = calls.report;
     if (report !== null) {

@@ -18,7 +18,7 @@ import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import { Outside } from "../../types/outside.js";
 import { CapturePart, DeliveryPart, ImplementationPart, TypeContents } from "../../types/type-contents.js";
 import { TypeNames } from "../../types/public-names.js";
-import type { Demand, DemandIndex } from "../../rows/demand.js";
+import { type Demand, DemandGraph, type DemandIndex } from "../../rows/demand.js";
 import { Dispatch } from "./dispatch.js";
 import { SelectedEnds } from "./ends.js";
 import { Failures } from "./failures.js";
@@ -67,16 +67,17 @@ export class SelectionIssue implements ImplicitlyCopyable {
 // Demand records the operation that selected each body. Walk only that
 // chain. A callback or recursive call may have many unrelated callers.
 function locatedIssue(
-    program: Program,
-    entries: List<Entry>,
-    demand: List<Demand>,
+    graph: DemandGraph,
     index: DemandIndex,
     origin: Origin,
     source: uint32 | null,
     reason: string,
 ): SelectionIssue {
-    const failed = siteOf(program, origin);
-    const owner = rowCount(entries) === 0 ? failed.instance : program.module(rowAt(entries, 0).root).packageInstance;
+    const failed = siteOf(graph.program, origin);
+    const owner =
+        rowCount(graph.entries) === 0
+            ? failed.instance
+            : graph.program.module(rowAt(graph.entries, 0).root).packageInstance;
     let body = source;
     if (failed.instance !== owner) {
         while (body !== null) {
@@ -84,8 +85,8 @@ function locatedIssue(
             if (cause === null) {
                 break;
             }
-            const row = rowAt(demand, cause);
-            const caller = siteOf(program, row.origin);
+            const row = rowAt(graph.rows, cause);
+            const caller = siteOf(graph.program, row.origin);
             if (caller.instance === owner) {
                 return new SelectionIssue(null, reason, caller, failed);
             }
@@ -217,26 +218,19 @@ export class Selection {
             }
         }
         discovery.attributes(program, attributes);
+        const graph = new DemandGraph(program, entries, demand);
         const job = discovery.jobs.issue;
         const source = job ?? discovery.requests.site;
         const reason = job === null ? discovery.requests.reason : "Unresolved fresh job supplier";
         if (reason !== null && source !== null) {
-            this.issue = locatedIssue(program, entries, demand, index, source.origin, source.body, reason);
+            this.issue = locatedIssue(graph, index, source.origin, source.body, reason);
         } else {
             const wake = wakeIssue(program, index, executor);
             const frame = index.driver.frame;
             this.issue =
                 wake === null || frame === null
                     ? null
-                    : locatedIssue(
-                          program,
-                          entries,
-                          demand,
-                          index,
-                          program.instance(frame).origin,
-                          bodies.instance(frame),
-                          wake,
-                      );
+                    : locatedIssue(graph, index, program.instance(frame).origin, bodies.instance(frame), wake);
         }
         this.attributes = move(attributes);
         this.demand = move(demand);
@@ -259,7 +253,8 @@ export class Selection {
 
     // Follow the same first-demand chain as for a missing job supplier or driver.
     providerIssue(program: Program, demand: Demand, reason: string): SelectionIssue {
-        return locatedIssue(program, this.entries, this.demand, this.index, demand.origin, demand.body, reason);
+        const graph = new DemandGraph(program, this.entries, this.demand);
+        return locatedIssue(graph, this.index, demand.origin, demand.body, reason);
     }
 
     needsExecutor(body: uint32): boolean {

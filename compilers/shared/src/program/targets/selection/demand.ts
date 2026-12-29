@@ -59,7 +59,7 @@ import { kindTask } from "../../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { Entry, ExportedAlias } from "../../rows/boundary.js";
 import { DriverBodies } from "../../rows/driver.js";
-import { Demand, DemandIndex, Source, type Subject, UseSite } from "../../rows/demand.js";
+import { Demand, DemandGraph, DemandIndex, Source, type Subject, UseSite } from "../../rows/demand.js";
 import type { KernelInstance, KernelLaunch } from "../../rows/kernels.js";
 import { Operands } from "../../rows/operands.js";
 import { written } from "../../rows/order.js";
@@ -581,7 +581,8 @@ export class Discovery {
             this.frame,
             this.report,
         );
-        let index = new DemandIndex(context.program, context.bodies, entries, this.rows, driver, this.retained);
+        const graph = new DemandGraph(context.program, entries, this.rows);
+        let index = new DemandIndex(graph, context.bodies, driver, this.retained);
         this.jobs.install(index);
         return move(index);
     }

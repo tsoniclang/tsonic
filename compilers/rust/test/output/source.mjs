@@ -10,7 +10,7 @@ export function emit(text, application = false, testBuild = false, imports = [])
     const options = api.createOptions();
     collect(source, options);
     const checked = api.checkSource(source);
-    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
+    assert.ok(checked.program, JSON.stringify([checked.issue, checked.limit, checked.diagnostics]));
     options.test = testBuild;
     if (!application) {
         api.programEntries(checked.program).forEach((_, index) => api.selectEntry(options, index));

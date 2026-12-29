@@ -166,6 +166,13 @@ during the same build that checks the program entry points. Only the
 package root is the client entry. Use the sentence for each code from
 `public/messages` in the command and every other client.
 
+Use the same list of frontend functions for the seed compiler and for
+a command that builds its own engine. Keep the private projection names
+and arities in the shared builder. The command selects them along with
+ordinary entry functions. Check the final engine against that list before
+installing the binding. Exercise the same checking, refusal and owner
+lifetime queries through every built package root.
+
 ## How to retain the answers
 
 1. [Scanner](../../src/syntax/tokens/scan.ts) records token boundaries and
