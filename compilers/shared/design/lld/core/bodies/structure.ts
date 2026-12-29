@@ -96,6 +96,11 @@ export class Point implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Compare points by body, occurrence kind, position and phase. */
+export function samePoint(left: Point, right: Point): boolean {
+    design();
+}
+
 /** [lld] Start a region before its first child. */
 export class Enter implements ImplicitlyCopyable {}
 

@@ -269,6 +269,11 @@ export class Observations {
      * Read it for the supplying input's node, independently of whether
      * this body captures the input binding or lets the loan escape.
      * Use occupancy evidence and exact live parts for conditional and partial.
+     * A presence guard on the end of a whole binding proves conditional
+     * occupancy even without a later replacement. Read the verified
+     * release before choosing a cleanup projection. Include storage-only
+     * ends. A guard on an individual part alone does not prove absence of
+     * the containing binding, nor does readiness of an offered item.
      * For replacesInput propagate LoanFlow.replaced to the mutable inputs
      * along selected paths preserving the whole referent, including reborrows,
      * calls, receiver dispatch and declared external writes on success or

@@ -8,6 +8,7 @@ import {
     Empty,
     EndRemaining,
     FailedEnd,
+    FirstStore,
     Flag,
     FlagChange,
     Install,
@@ -22,13 +23,16 @@ import {
     type StartId,
     Suspend,
 } from "../../../src/core/bodies/release.js";
+import type { Child } from "../../../src/core/bodies/links.js";
+import { Store, Update } from "../../../src/core/bodies/statements.js";
+import { StatementRef } from "../../../src/core/bodies/structure.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
 import { Value } from "../../../src/core/bodies/ways.js";
 import type { OperationRow } from "../../../src/core/operations/operation.js";
 import { Cleanup } from "../../../src/core/storage/layout.js";
 import { type ScopeId, ScopeMark } from "../../../src/core/storage/marks.js";
 import { Place } from "../../../src/core/storage/place.js";
-import { is, type mut, type uint32 } from "../../../src/platform/core.js";
+import { is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { type List, rowAt, rowCount } from "../../../src/platform/list.js";
 import type { Outline } from "../../../src/program/rows/outline.js";
 import type { Program } from "../../../src/program/rows/program.js";
@@ -103,15 +107,112 @@ function mark(rows: mut<Uint32Vector>, pos: uint32): boolean {
     return true;
 }
 
+// Start at the normal edge of the write. A first store can contribute
+// changes there only in the same wait and close, with one immediate
+// installation and no separate store, failure or intervening end.
+function sameContext(a: Start, b: Start): boolean {
+    const w = a.waiting;
+    const v = b.waiting;
+    const c = a.closing;
+    const d = b.closing;
+    return (w === null ? v === null : v !== null && w.same(v)) && (c === null ? d === null : d !== null && c.same(d));
+}
+
+function installations(code: Verified, starts: mut<Uint32Vector>, actions: mut<Uint32Vector>): void {
+    const tree = code.body.structure();
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        const id = new Id<Start>(i);
+        const completed = code.start(id);
+        const edge = completed.site;
+        if (!is<Edge>(edge) || !edge.way.same(wayCompleted) || !is<Possible>(code.answer(id))) {
+            continue;
+        }
+        const siblings = code.starts(edge.operation);
+        for (let j: uint32 = 0; j < siblings.count; j += 1) {
+            const other = code.at(siblings, j);
+            const before = code.start(other);
+            const site = before.site;
+            if (!is<Replace>(site) || !sameContext(before, completed) || !is<FirstStore>(code.replaced(other))) {
+                continue;
+            }
+            const answer = code.answer(other);
+            if (!is<Possible>(answer) || code.exits(other).count !== 0) {
+                continue;
+            }
+            const first = code.route(answer.route).first;
+            if (first === null) {
+                continue;
+            }
+            const step = code.action(first);
+            const work = step.work;
+            if (
+                !is<Install>(work) ||
+                !work.write.same(edge.operation) ||
+                step.then !== null ||
+                is<Possible>(step.failure)
+            ) {
+                continue;
+            }
+            const node = tree.link(site.write).point.node;
+            if (
+                is<StatementRef>(node) &&
+                is<Store<Child> | Update<Child>>(rowAt(tree.statements, node.position).kind)
+            ) {
+                continue;
+            }
+            starts.replace(other.position, i + 1);
+            actions.replace(first.position, i + 1);
+        }
+    }
+}
+
+// Compare the actual destination of each change and its original order
+// within the entering snapshot, including a start and install joined there.
+class ChangeOrder {
+    private readonly starts: Uint32Vector;
+    private readonly actions: Uint32Vector;
+    private readonly order: Uint32Vector;
+
+    constructor(code: Verified) {
+        let starts = zeros(code.startCount());
+        let actions = zeros(code.actionCount());
+        installations(code, starts, actions);
+        this.starts = move(starts);
+        this.actions = move(actions);
+        let order = zeros(code.changeCount());
+        let index = code.changeCount();
+        for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
+            const run = code.action(new Id<Action>(i)).changes;
+            for (let j: uint32 = 0; j < run.count; j += 1) {
+                index += 1;
+                order.replace(code.at(run, j).position, index);
+            }
+        }
+        this.order = move(order);
+    }
+
+    owner(at: StartId | ActionId): StartId | ActionId {
+        const to = is<Id<Start>>(at) ? this.starts.at(at.position) : this.actions.at(at.position);
+        return to === 0 ? at : new Id<Start>(to - 1);
+    }
+
+    position(id: Id<FlagChange>): uint32 {
+        const rank = this.order.at(id.position);
+        return rank === 0 ? id.position : rank;
+    }
+}
+
 // Revisit the original rows until no new obligation survives. This uses no
 // target graph, no projection indices and no assumptions about action order.
 class Expected {
+    private readonly placements: ChangeOrder;
     private work: Uint32Vector;
     private suffix: Uint32Vector;
     private flags: Uint32Vector;
     private starts: Uint32Vector;
 
     constructor(program: Program, code: Verified, list: List<Retained>) {
+        this.placements = new ChangeOrder(code);
         this.work = zeros(code.actionCount());
         this.suffix = zeros(code.actionCount());
         this.flags = zeros(code.flagCount());
@@ -133,7 +234,7 @@ class Expected {
                 if (guard !== null && mark(this.flags, guard.position)) {
                     changed = true;
                 }
-                const at = change.at;
+                const at = this.placements.owner(change.at);
                 if (is<Id<Action>>(at)) {
                     if (mark(this.suffix, at.position)) {
                         changed = true;
@@ -254,32 +355,30 @@ class Expected {
                 continue;
             }
             expected += 1;
-            const at = change.at;
+            const at = this.placements.owner(change.at);
             const rows = view.changes(at);
             let rank: uint32 = 0;
-            let passed = false;
-            const run = is<Id<Action>>(at) ? code.action(at).changes : null;
-            const n = run === null ? code.changeCount() : run.count;
-            for (let j: uint32 = 0; j < n; j += 1) {
-                const other = run === null ? new Id<FlagChange>(j) : code.at(run, j);
-                if (other.same(id)) {
-                    passed = true;
-                    continue;
-                }
+            for (let j: uint32 = 0; j < code.changeCount(); j += 1) {
+                const other = new Id<FlagChange>(j);
                 const peer = code.change(other);
-                const point = peer.at;
-                if (is<Id<Start>>(at) && (!is<Id<Start>>(point) || !point.same(at))) {
+                const point = this.placements.owner(peer.at);
+                if (
+                    is<Id<Start>>(at)
+                        ? !is<Id<Start>>(point) || !point.same(at)
+                        : !is<Id<Action>>(point) || !point.same(at)
+                ) {
                     continue;
                 }
                 if (!this.read(peer.flag)) {
                     continue;
                 }
                 const guarded = change.unless !== null;
-                if ((peer.unless !== null) === guarded ? !passed : !guarded) {
+                const earlier = this.placements.position(other) < this.placements.position(id);
+                if ((peer.unless !== null) === guarded ? earlier : !guarded) {
                     rank += 1;
                 }
             }
-            if (!passed || rank >= rows.count() || !rows.at(rank).same(id)) {
+            if (rank >= rows.count() || !rows.at(rank).same(id)) {
                 return false;
             }
         }

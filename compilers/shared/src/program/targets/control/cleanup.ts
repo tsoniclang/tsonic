@@ -20,6 +20,7 @@ import {
     type BodyStamp,
     type Enter,
     type Point,
+    samePoint,
     type ScopeRef,
 } from "../../../core/bodies/structure.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
@@ -46,7 +47,6 @@ import {
     SavedIndex,
     sameContinuation,
     sameLocalTransfer,
-    samePoint,
 } from "./events.js";
 
 export class PassOn implements ImplicitlyCopyable {}

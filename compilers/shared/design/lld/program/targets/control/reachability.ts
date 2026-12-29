@@ -1,9 +1,15 @@
 /** [lld]
- * Owns: Entry of a statement or expression in selected control.
- * Excludes: Normal completion, individual departures and native layout.
+ * Owns: Occurrence entry, reached phases and crossed finalizers in selected control.
+ * Excludes: Computing operation outcomes, individual departures and native layout.
  */
 import { design } from "../../../design.js";
-import type { Occurrence } from "../../../core/bodies/structure.js";
+import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
+import type { Start } from "../../../core/bodies/release.js";
+import type { OperationId } from "../../../core/operations/operation.js";
+import type { LoopId } from "../../../core/storage/marks.js";
+import type { mut, uint32 } from "../../../platform/core.js";
+import type { Outline } from "../../rows/outline.js";
+import type { Occurrence, StatementRef } from "../../../core/bodies/structure.js";
 import type { Observations } from "./observations.js";
 
 /** [lld]
@@ -28,4 +34,37 @@ export class Reachability {
     entered(node: Occurrence): boolean {
         design();
     }
+
+    /** [lld]
+     * One mark per phase in occurrence order. A linked phase is reached
+     * exactly when some linked operation is reached. An unlinked phase
+     * needs a continuing prefix and every required child accepted there.
+     * Use verified completion, never the declared result type. Propagate
+     * a missing result through Child.take, leaving earlier work intact.
+     * An alternative alone cannot block its join. Use the checked decision.
+     * A later reached operation witnesses its own path independently.
+     */
+    phases(view: Observations, node: Occurrence, count: uint32): Uint32Vector {
+        design();
+    }
+
+    /** [lld] Resolve the verified loop for an arrival or a finalizer crossing. */
+    loop(id: LoopId): OperationId {
+        design();
+    }
+
+    /** [lld] Mark every crossed finalizer on a possible originating leave. Stop at an internal loop. */
+    cross(this: mut<Reachability>, view: Observations, blocks: Outline, start: Start): void {
+        design();
+    }
+
+    /** [lld] Whether any reached leave displaces this finalizer's saved transfer. */
+    leaves(finalizer: StatementRef | null): boolean {
+        design();
+    }
+}
+
+/** [lld] Identify the checked protected statement for a handler, finalizer or crossing. */
+export function protect(view: Observations, id: OperationId): StatementRef {
+    design();
 }
