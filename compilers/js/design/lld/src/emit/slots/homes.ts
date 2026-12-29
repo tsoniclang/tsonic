@@ -44,6 +44,9 @@ export class Homes {
     fieldAt(end: OperationId, index: uint32): uint32 {
         design();
     }
+    literalObject(rows: Body, id: OperationId): SlotId | null {
+        design();
+    }
     literal(id: OperationId): boolean {
         design();
     }
