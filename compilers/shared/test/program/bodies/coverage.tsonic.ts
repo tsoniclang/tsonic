@@ -1,6 +1,5 @@
 import { Id } from "../../../src/base/identity/id.js";
 import type { IdList } from "../../../src/base/identity/list.js";
-import { zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { Body } from "../../../src/core/bodies/body.js";
 import { Call } from "../../../src/core/bodies/expressions.js";
 import type { Site, Structure } from "../../../src/core/bodies/links.js";
@@ -146,13 +145,16 @@ class Reading {
         const id = body.id;
         const list: borrow<BodyList> = selected.facts.bodies;
         const at = is<Id<InstanceKey>>(id) ? list.instance(id) : list.closure(id);
-        if (at !== number || is<Device>(body.domain) !== is<Device>(domain)) {
+        const source = is<Device>(domain)
+            ? rowAt(program.kernels.devices, selected.facts.kernels.devices.at(number).position).body
+            : number;
+        if (at !== source || body.number !== number || is<Device>(body.domain) !== is<Device>(domain)) {
             throw new Error("Selection returned a different body or domain");
         }
         if (selected.body(number, domain).owner.serial !== body.owner.serial) {
             throw new Error("Repeated body read changed its stamp");
         }
-        const code: borrow<Body> = list.code(program, number).body;
+        const code: borrow<Body> = list.code(program, source).body;
         compare(code, body);
         this.number = number;
         this.device = is<Device>(domain);
@@ -193,13 +195,13 @@ export function readings(assembly: mut<Assembly>, root: uint32 | null): List<Rea
         }
     }
     const devices: borrow<IdList<KernelInstance>> = facts.kernels.devices;
-    let seen = zeros(facts.bodies.count);
+    // Device numbers identify bindings. Two deliveries of the same closed
+    // proof with different suppliers must each get an independent reading.
     for (let i: uint32 = 0; i < devices.count(); i += 1) {
-        const number = rowAt(assembly.program.kernels.devices, devices.at(i).position).body;
-        if (seen.at(number) === 0) {
-            seen.replace(number, 1);
-            appendRow(result, new Reading(assembly.program, selected, number, new Device()));
+        if (facts.kernels.deviceNumber(devices.at(i).position) !== i) {
+            throw new Error("Device number does not identify its selected kernel instance");
         }
+        appendRow(result, new Reading(assembly.program, selected, i, new Device()));
     }
     return move(result);
 }
