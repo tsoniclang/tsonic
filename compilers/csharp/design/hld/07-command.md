@@ -231,6 +231,7 @@ a record of the checked inputs in the manifest.
 Create this target only for selected raw primitives of [part 10](10-target-access.md#approval-boundary),
 selected typed pointer bridges or the explicit sources of part 6 §21.
 Use the existing Tsonic.targets even when no package image is required.
+The SDK imports it into referenced projects too. Apply every item group and the storage target only when MSBuildProjectFullPath matches the selected project. Resolve its name relative to the targets file so the output can move with the project.
 Verify each input against its inspected or emitted SHA-256 before
 compiling. Use the SDK Csc task with no default response file and unsafe
 support only on that task. A generated-only unit uses platform references.
