@@ -1,8 +1,6 @@
 /** [lld]
  * Owns: Reachable layouts, fields, hooks and cleanup parts in the program
  * Include exposed argument layouts without propagating any duty from their values.
- * For a closed class request its stated unconditional thread proofs. Leave derived
- * capabilities and conditional promises to uses that require them.
  * Excludes: Physical representation
  */
 

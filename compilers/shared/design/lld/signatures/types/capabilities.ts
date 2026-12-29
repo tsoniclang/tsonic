@@ -1,6 +1,5 @@
 /** [lld]
  * Data and work: Declared capabilities, plain storage, copy, drop and finish eligibility
- * Mark unconditional Send and Sync declarations. Still validate every ordinary claim.
  * Excludes: computing cleanup
  */
 
