@@ -363,7 +363,11 @@ In each shape write the boolean `implicit` from Shape.implicit beside
 `open`. This is the checked implicit-copy permission. A foreign
 storage choice such as `nativeOwner` cannot supply that permission.
 Write `aliases` from checkedAliases with module, instance, name and
-type id. Include each selected alias and externally exposed failure type as an ordinary shape root. Preserve the checked native type and the platform error identity. Use the shared JSON encoder without reconstructing types from names.
+type id. Include each selected alias and externally exposed failure type
+as an ordinary shape root. Preserve the checked native type and the
+platform error identity. The projection has no separate `failurePlan`
+field. Follow the same ids as for any other alias or operation.
+Use the shared JSON encoder without reconstructing types from names.
 
 `test/command/host-graph.test.mjs` checks separate staging and projection
 including repeated shapes and failures. Check a real native import
@@ -405,12 +409,18 @@ In `command/target.ts` read the installation's driver bindings. Register the wra
 
 `command/describe.ts` reads `Question.libraries` in discovery order. Each row gives the instance and folder of an installed package that supplied a module. Resolve its native manifest under that folder. Key paths and dependencies by that instance, preserving two installations with the same name. Use `Question.uses` for requested names and exact native paths, `members` for the member spellings and `library` for the output kind. An installation alone demands no emitted call.
 
+For the native reader request the exported `Pointer` from
+`common:pointers` using `plan.sourceType` on this wrapper. Publish
+the resolved instance, module and export through `answer.referSource`
+only in descriptions with a pointer. A second installation in the
+application never supplies the wrapper's type.
+
 Check one synchronous application, a plain job without launch, a job whose end needs an executor, both suspend overloads, one application with a driving wrapper and a library that requires a caller. Inspect the manifest and source. Only a reached wrapper or helper is emitted. Check two installations with distinct native sources and a missing registered export.
 
 ## 11. Platform functions are ordinary imports
 
 Use a Rust import with its native name or a source alias. Shared
-the module and external contracts own discovery, overload selection and the operation
+module and external contracts own discovery, overload selection and the operation
 contract. In command/describe.ts publish the same reader item as for
 any Rust import. In command/links.ts close that identity with the
 selected actuals. A rule for a foreign archive continues to name its
