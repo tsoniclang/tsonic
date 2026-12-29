@@ -15,6 +15,10 @@ export class Outside {
         design();
     }
 
+    taskRoot(): boolean {
+        design();
+    }
+
     retained(type: TypeId): boolean {
         design();
     }

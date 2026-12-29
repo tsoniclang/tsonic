@@ -337,9 +337,21 @@ export function frame(
 ): origins<Rights, never>
 ```
 
-Select its instance on reaching a Background, an Await or an Advance
-whose Produce waits. Report a missing entry at the first such operation.
-An ordinary call to the function does not select the slot. Close its
+Register one frame per independently driven root, once in its lifetime.
+The main task, a background task and work independently awaited by an
+outside caller have roots. The launch package can transfer its main
+completion task through Background. That transfer is the main root,
+not an additional registration. Do not allocate a frame for each child
+await, item request, forwarding call or change of waiting point. For
+example, a main loop awaiting mid which awaits a timer has one frame
+for the whole loop. Each new timer still owns its own subscription.
+
+Select the instance for a reached Background, an asynchronous main
+with its launch, or a task or asynchronous sequence passed out to an
+independent caller. Follow the directions of the checked boundary,
+including results inside records. An ordinary call to the function or
+an Await or Advance inside another task does not select the slot.
+Report a missing entry when needed. Close its
 body, dependencies and both result ends in the same selection. Poll
 and end cross into the package. The two rights cross back. Reject an
 executor requirement on invoking or ending the wake right. Use the
@@ -358,9 +370,10 @@ Use independent for an independent liveness claim. Launch already holds
 the main claim. Background transfers the prepared task without such a
 claim. Use producer while this registration awaits a foreign publication.
 A producer explains where a wake can come from. It does not keep a
-background task alive on its own. A change of pending operation gets a
-distinct registration. Keep typed results, loans and continuations on
-the owner. Publish a foreign result before invoking wake. Only that
+background task alive on its own. Keep a child in its parent's native task or continuation.
+Each pending leaf retains its own invalidation state and signals the
+root. Discard stale outcomes at the leaf before they can touch a later
+waiting point. Keep typed results, loans and continuations on the owner. Publish a foreign result before invoking wake. Only that
 Send right goes to the notifying thread. It contains no frame, result
 or executor loan. Submission of a job still uses the ordinary selected
 call and its plain or fresh job choice.
