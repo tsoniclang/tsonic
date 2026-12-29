@@ -3,14 +3,15 @@ import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.j
 import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import type { Body } from "../../../core/bodies/body.js";
-import { ClosureBuild } from "../../../core/operations/build.js";
+import { ClosureBuild, Widen } from "../../../core/operations/build.js";
 import { CallableConstant, type Constant } from "../../../core/storage/constant.js";
 import { type DeliveryKey, type ExternalId, InstanceKey } from "../../../core/storage/key.js";
 import type { Requirement } from "../../../core/storage/layout.js";
 import type { Taken } from "../../../core/storage/place.js";
 import type { Slot } from "../../../core/storage/slot.js";
 import { type ImplicitlyCopyable, is, move, type uint32 } from "../../../platform/core.js";
-import type { TypeId } from "../../../types/rows/type-rows.js";
+import { kindCallable } from "../../../types/domains/domains.js";
+import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { BodyList } from "../../rows/body-list.js";
 import type { DemandIndex } from "../../rows/demand.js";
 import type { Program } from "../../rows/program.js";
@@ -65,11 +66,13 @@ export function valueType(program: Program, rows: Body, value: Taken): TypeId | 
 export class Dispatch {
     readonly nodes: Nodes;
     private readonly links: PairIndex;
+    private readonly callables: PairIndex;
     private readonly indirect: Uint32Vector;
 
     constructor(program: Program, bodies: BodyList, selected: DemandIndex | null) {
         const nodes = new Nodes(program, bodies);
         let links = new PairIndex();
+        let callables = new PairIndex();
         for (let i: uint32 = 0; i < program.values(); i += 1) {
             const id = new Id<Constant>(i);
             if (selected !== null && !selected.constant(id)) {
@@ -101,10 +104,16 @@ export class Dispatch {
             const code = bodies.code(program, i);
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
                 const build = code.body.row(id).operation;
-                if (!is<ClosureBuild>(build)) {
-                    continue;
+                if (is<ClosureBuild>(build)) {
+                    links.insert(bodies.closure(build.body), nodes.value(code.body.slot(build.result).type), 0);
+                } else if (
+                    is<Widen>(build) &&
+                    !build.from.same(build.to) &&
+                    program.types.kind(build.from).same(kindCallable) &&
+                    program.types.kind(build.to).same(kindCallable)
+                ) {
+                    callables.insert(build.from.position, build.to.position, 0);
                 }
-                links.insert(bodies.closure(build.body), nodes.value(code.body.slot(build.result).type), 0);
             }
         }
         let indirect = zeros(bodies.count);
@@ -117,6 +126,7 @@ export class Dispatch {
         this.indirect = move(indirect);
         this.nodes = nodes;
         this.links = move(links);
+        this.callables = move(callables);
     }
 
     supplies(source: uint32, type: TypeId): boolean {
@@ -134,5 +144,15 @@ export class Dispatch {
     }
     target(link: uint32): uint32 {
         return this.links.rightAt(link);
+    }
+
+    callableCount(): uint32 {
+        return this.callables.count();
+    }
+    supplierType(pair: uint32): TypeId {
+        return new Id<TypeRow>(this.callables.leftAt(pair));
+    }
+    seenType(pair: uint32): TypeId {
+        return new Id<TypeRow>(this.callables.rightAt(pair));
     }
 }
