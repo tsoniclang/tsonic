@@ -19,12 +19,16 @@ test("an empty branch survives exactly on the chosen edge, after any evaluation"
         }
     }
 });
+test("a false branch without an else retains its condition scope at the original evaluation", () => {
+    assert.equal(client.foldedBoundary(), true);
+});
 test("bare declarations depend on live uses, captures and later writes before numbering", () => {
     assert.equal(client.declared(0), true, "no unused statement, binding or slot");
     assert.equal(client.declared(1), true, "the initializer still runs");
     assert.equal(client.declared(2), true, "a typed read needs its binding");
     assert.equal(client.declared(3), true, "a capture needs its binding");
     assert.equal(client.declared(4), true, "a proof write needs the destination slot");
+    assert.equal(client.declared(5), true, "an initializer with no installation keeps its evaluation alone");
 });
 test("compaction closes gaps in ordinals and splits a converted use before its consumer", () => {
     assert.equal(client.compact(false), true);
@@ -69,6 +73,10 @@ test("quotation relocation and operandless array fill survive both passes", () =
     assert.equal(client.forms(), true);
 });
 
+test("switch constants follow surviving equalities and disappear on an effect-only prefix", () => {
+    assert.equal(client.labelConstants(false), true);
+    assert.equal(client.labelConstants(true), true);
+});
 test("switch labels preserve the reached effects, decision owner, shared miss and group-local false", () => {
     for (const guard of [true, false]) {
         for (const effect of [true, false]) {

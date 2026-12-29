@@ -14,7 +14,7 @@ import {
     Replace,
     type Support as ProofSupport,
 } from "../../../core/bodies/release.js";
-import { type StatementKind, Traversal } from "../../../core/bodies/statements.js";
+import { Choose, type StatementKind, Traversal } from "../../../core/bodies/statements.js";
 import {
     BindingRef,
     type BodyStamp,
@@ -26,6 +26,8 @@ import {
 } from "../../../core/bodies/structure.js";
 import { PointUses } from "../../../core/bodies/uses.js";
 import {
+    Callee,
+    Thread,
     type Subject,
     Use as ProofUse,
     useChange,
@@ -49,7 +51,7 @@ import {
     SharedStep,
     type Step,
 } from "../../../core/storage/place.js";
-import { isResult, Slot, type SlotId, SlotUse, constantSlot } from "../../../core/storage/slot.js";
+import { isLocal, isResult, Slot, type SlotId, SlotUse, constantSlot } from "../../../core/storage/slot.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import { readPassing } from "../../../types/rows/type-rows.js";
@@ -185,9 +187,6 @@ function storageFacts(code: Verified, selected: Facts, number: uint32, points: P
         const node = selected.loans.nodes.slot(number, slot);
         let state = new State();
         state.address = selected.loans.compared(node);
-        if (!code.body.slot(slot).content.owned() && selected.loans.firstFrom(node) !== 0) {
-            state.address = true;
-        }
         state.written = selected.loans.changed(node) || selected.loans.replaced(node);
         appendRow(states, move(state));
     }
@@ -198,11 +197,22 @@ function storageFacts(code: Verified, selected: Facts, number: uint32, points: P
         if (at !== null) {
             appendRow(editRow(states, at.position).rights, right);
         }
-        if (backing !== null) {
+        if (backing === null || at === null || at.same(backing)) {
+            continue;
+        }
+        const destination = code.body.slot(at);
+        const returned = isResult(destination);
+        if (returned) {
+            editRow(states, backing.position).escapes = true;
+        }
+        // Support keeps the backing alive. Only a whole binding whose
+        // address is observable needs a stable home of its own.
+        if (
+            right.through.count === 0 &&
+            wholeSlot(code.body, right.backing) !== null &&
+            (returned || isLocal(destination) || selected.loans.compared(selected.loans.nodes.slot(number, at)))
+        ) {
             editRow(states, backing.position).address = true;
-            if (at !== null && isResult(code.body.slot(at))) {
-                editRow(states, backing.position).escapes = true;
-            }
         }
     }
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
@@ -224,18 +234,19 @@ function storageFacts(code: Verified, selected: Facts, number: uint32, points: P
             continue;
         }
         const target = use.recipient;
-        const lent = !code.body.slot(source).content.owned();
-        if (lent && (is<Id<Slot>>(target) || is<Id<Place>>(target))) {
-            const slot = slotOf(code, target);
-            if (slot !== null && !code.body.slot(slot).content.owned()) {
-                editRow(states, source.position).address = true;
-                if (isResult(code.body.slot(slot))) {
-                    editRow(states, source.position).escapes = true;
+        if (use.action.same(useTake) && !use.access.owned()) {
+            const slot = is<Id<Slot> | Id<Place>>(target) ? slotOf(code, target) : null;
+            const stored = slot !== null && (isLocal(code.body.slot(slot)) || isResult(code.body.slot(slot)));
+            const passed = is<Thread>(target) || (is<Callee>(target) && use.access.mutable());
+            if (stored || passed) {
+                for (let j: uint32 = 0; j < use.support.count; j += 1) {
+                    const right = code.support(code.at(use.support, j));
+                    const whole = wholeSlot(code.body, right.backing);
+                    if (right.through.count === 0 && whole !== null && !whole.same(source)) {
+                        editRow(states, whole.position).address = true;
+                    }
                 }
             }
-        }
-        if (use.action.same(useLend)) {
-            editRow(states, source.position).address = true;
         }
         const subject = use.subject;
         if (
@@ -262,7 +273,7 @@ function inspectOperation(code: Verified, id: OperationId, states: mut<List<Stat
             if (slot !== null) {
                 let state: mut<State> = editRow(states, slot.position);
                 state.captured = true;
-                if (!code.body.slot(capture.value).content.owned()) {
+                if (!code.body.slot(capture.value).content.owned() && wholeSlot(code.body, capture.source) !== null) {
                     state.address = true;
                 }
             }
@@ -779,6 +790,22 @@ export class Observations {
         }
         if (activation === null && is<Lend>(action)) {
             activation = new Immediate();
+        }
+        const parent = child.take.node;
+        if (is<StatementRef>(parent)) {
+            const row = rowAt(this.code.body.structure().statements, parent.position);
+            if (is<Choose<Child>>(row.kind) && row.kind.subject.expression.position === ref.position) {
+                const acquire = row.kind.subject.take;
+                if (this.points.count(acquire) !== 1) {
+                    throw new Error("Missing switch subject acquisition");
+                }
+                const op = this.code.body.row(this.points.operation(acquire, 0)).operation;
+                const slot = is<Write>(op) ? wholeSlot(this.code.body, op.place) : null;
+                if (slot === null) {
+                    throw new Error("Missing switch subject storage");
+                }
+                save = this.binding(slot);
+            }
         }
         const observed = this.point(this.points.observed(ref));
         const test = child.decision;

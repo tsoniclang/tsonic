@@ -75,6 +75,7 @@ import {
     Advance,
     Await,
     Loop as Repeat,
+    Leave,
     Produce,
     Start as StartProducer,
     Yield,
@@ -177,30 +178,47 @@ class AlternativesAt {
         this.replacement = null;
     }
 
-    include(this: mut<AlternativesAt>, code: Verified, id: StartId): void {
+    include(this: mut<AlternativesAt>, code: Verified, id: StartId): boolean {
+        let prior: StartId | null = null;
         const at = code.start(id).site;
         if (is<Replace>(at) || is<Shorten>(at)) {
             this.replacement = id;
         } else if (is<Edge>(at)) {
             const way = at.way;
             if (way.same(wayCompleted)) {
+                prior = this.completed;
                 this.completed = id;
             } else if (way.same(wayFailed)) {
+                prior = this.failed;
                 this.failed = id;
             } else if (way.same(wayLeft)) {
+                prior = this.left;
                 this.left = id;
             } else if (way.same(wayYes)) {
+                prior = this.yes;
                 this.yes = id;
             } else if (way.same(wayNo)) {
+                prior = this.no;
                 this.no = id;
             } else if (way.same(wayEnded)) {
+                prior = this.exhausted;
                 this.exhausted = id;
             } else if (way.same(wayClosed)) {
+                prior = this.closed;
                 this.closed = id;
             }
         } else if (is<EnterBody | Empty>(at)) {
             this.completed = id;
         }
+        if (prior !== null && is<Edge>(at)) {
+            const earlier = code.start(prior).site;
+            // Several internal operations can finish at one phase. A
+            // repeated signal of the same operation has no second owner.
+            if (is<Edge>(earlier) && (at.same(earlier) || at.way.same(wayFailed))) {
+                return false;
+            }
+        }
+        return true;
     }
 }
 
@@ -239,19 +257,46 @@ class Starts {
         return rowAt(this.rows, this.position(point));
     }
 
-    include(this: mut<Starts>, code: Verified, at: Point, id: StartId): void {
+    include(this: mut<Starts>, code: Verified, at: Point, id: StartId): boolean {
         const index = this.position(at);
         let rows: mut<List<AlternativesAt>> = editRow(this.rows, index);
         for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
             if (same(code.start(rowAt(rows, i).first), code.start(id))) {
-                editRow(rows, i).include(code, id);
-                return;
+                return editRow(rows, i).include(code, id);
             }
         }
         let item = new AlternativesAt(id);
-        item.include(code, id);
+        const valid = item.include(code, id);
         appendRow(rows, move(item));
+        return valid;
     }
+}
+
+// Validate the link in the opposite direction as well. A missing failure
+// cannot be represented as a phase on which failure is inapplicable.
+function coversSignals(code: Verified): boolean {
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const run = code.starts(id);
+        let complete = false;
+        let failed = false;
+        for (let i: uint32 = 0; i < run.count; i += 1) {
+            const at = code.start(code.at(run, i)).site;
+            if (is<Edge>(at)) {
+                if (!at.operation.same(id)) {
+                    return false;
+                }
+                complete = complete || at.way.same(wayCompleted);
+                failed = failed || at.way.same(wayFailed);
+            }
+        }
+        if (
+            (!complete && code.completes(id)) ||
+            (!failed && code.fails(id) && !is<Leave>(code.body.row(id).operation))
+        ) {
+            return false;
+        }
+    }
+    return true;
 }
 
 function proofPoint(view: Observations, op: OperationId): Point {
@@ -687,7 +732,9 @@ export class Departures {
                 }
                 failed.replace(at.action.position, i + 1);
             } else if (point !== null) {
-                starts.include(code, point, id);
+                if (!starts.include(code, point, id)) {
+                    valid = false;
+                }
             } else {
                 valid = false;
             }
@@ -947,7 +994,7 @@ export class Departures {
     }
 
     complete(): boolean {
-        if (!this.valid) {
+        if (!this.valid || !coversSignals(this.view.code)) {
             return false;
         }
         const code: borrow<Verified> = this.view.code;

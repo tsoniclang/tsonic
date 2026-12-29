@@ -3,11 +3,11 @@ import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { type borrow, is, move, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 import { Widen } from "../operations/build.js";
-import { Test as Presence } from "../operations/compute.js";
+import { Not, Test as Presence } from "../operations/compute.js";
 import type { Target } from "../operations/call.js";
 import type { OperationRow } from "../operations/operation.js";
 import type { Parts } from "../operations/parts.js";
-import { Borrow, Copy, Write } from "../operations/transfer.js";
+import { Borrow, Copy, Move, Write } from "../operations/transfer.js";
 import type { Constant } from "../storage/constant.js";
 import type { Place, PlaceId, Taken } from "../storage/place.js";
 import { isTemporary, type Slot, type SlotId } from "../storage/slot.js";
@@ -127,6 +127,46 @@ export class OperandSources {
         return is<Write>(op) && is<Id<Slot>>(op.value) ? op.value : null;
     }
 
+    // Presence can be formed by negating a test of the absent alternatives.
+    // Both observations must belong to this coalescence.
+    private observation(code: Verified, parent: ExpressionRef, result: SlotId): PlaceId | null {
+        const tree = code.body.structure();
+        const row = rowAt(tree.expressions, parent.position);
+        let slot = result;
+        let before = rowCount(row.site.phases);
+        for (let i: uint32 = 0; i < 2; i += 1) {
+            if (!isTemporary(code.body.slot(slot)) || !code.body.slot(slot).content.owned()) {
+                return null;
+            }
+            const id = this.makers.source(slot);
+            if (id === null || !code.reached(id)) {
+                return null;
+            }
+            const point = tree.link(id).point;
+            if (
+                !sameNode(point.node, parent) ||
+                point.phase >= before ||
+                !is<Observe>(rowAt(row.site.phases, point.phase))
+            ) {
+                return null;
+            }
+            const op = code.body.row(id).operation;
+            if (is<Presence>(op)) {
+                return op.place;
+            }
+            if (!is<Not>(op) || !is<Id<Place>>(op.operand)) {
+                return null;
+            }
+            const observed = wholeSlot(code.body, op.operand);
+            if (observed === null) {
+                return null;
+            }
+            slot = observed;
+            before = point.phase;
+        }
+        return null;
+    }
+
     // The question asked by ?? belongs to the coalescence, while its
     // left input owns both the loan and the decision that consumes it.
     private presence(
@@ -155,34 +195,43 @@ export class OperandSources {
         ) {
             return false;
         }
-        const id = this.makers.source(result);
-        if (id === null || !code.reached(id)) {
+        const observed = this.observation(code, parent, result);
+        if (observed === null) {
             return false;
         }
-        const point = tree.link(id).point;
-        const op = code.body.row(id).operation;
-        if (!is<Presence>(op) || !sameNode(point.node, parent) || !is<Observe>(rowAt(row.site.phases, point.phase))) {
+        const direct = wholeSlot(code.body, observed);
+        const slot = direct ?? behind(code.body, observed);
+        if (slot === null || !isTemporary(code.body.slot(slot))) {
             return false;
         }
-        const loan = behind(code.body, op.place);
-        if (loan === null || code.body.place(op.place).steps.count !== 1 || !isTemporary(code.body.slot(loan))) {
-            return false;
-        }
-        const source = this.makers.source(loan);
+        const source = this.makers.source(slot);
         if (source === null || !code.reached(source)) {
             return false;
         }
         const held = code.body.row(source).operation;
         const start = tree.link(source).point;
         const input = rowAt(tree.expressions, edge.expression.position);
-        return (
-            is<Borrow>(held) &&
-            sameNode(start.node, edge.expression) &&
-            start.phase < test.phase &&
-            is<Acquire>(rowAt(input.site.phases, start.phase)) &&
-            held.access.same(edge.mode) &&
-            matchesRead(code, read, held.place)
-        );
+        if (
+            !sameNode(start.node, edge.expression) ||
+            start.phase >= test.phase ||
+            !is<Acquire>(rowAt(input.site.phases, start.phase))
+        ) {
+            return false;
+        }
+        if (direct !== null) {
+            if (!edge.mode.owned()) {
+                return false;
+            }
+            if (is<Move>(held)) {
+                return matchesRead(code, read, held.place);
+            }
+            return is<Copy>(held) && matchesRead(code, read, held.place);
+        }
+        if (!is<Borrow>(held) || code.body.place(observed).steps.count !== 1) {
+            return false;
+        }
+        const moduleRead = !is<BindingRef>(read.root) && edge.mode.owned() && held.access.read();
+        return (held.access.same(edge.mode) || moduleRead) && matchesRead(code, read, held.place);
     }
 
     // An open scalar update reads its old destination once. Its left
@@ -263,6 +312,9 @@ export class OperandSources {
                     return false;
                 }
                 if (is<Read>(kind)) {
+                    if (is<Move>(op)) {
+                        return matchesRead(code, kind, op.place);
+                    }
                     return is<Copy>(op) && matchesRead(code, kind, op.place);
                 }
                 return (
@@ -297,6 +349,20 @@ export class OperandSources {
         const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
         const subject = use.subject;
         if (is<Id<Constant>>(subject)) {
+            const test = edge.decision;
+            if (
+                test !== null &&
+                is<ExpressionRef>(parent) &&
+                sameNode(test.node, edge.expression) &&
+                sameNode(test.node, edge.take.node) &&
+                test.phase === edge.take.phase
+            ) {
+                const outer = rowAt(tree.expressions, parent.position);
+                if (is<Coalesce<Child>>(outer.kind) && sameNode(outer.kind.left.expression, edge.expression)) {
+                    // Assembly checks the constant boolean against the left literal's presence.
+                    return true;
+                }
+            }
             return !is<Literal>(kind) || kind.constant.same(subject);
         }
         if (is<Id<Place>>(subject)) {
