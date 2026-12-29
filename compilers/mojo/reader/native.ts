@@ -4,8 +4,7 @@
 import { replace } from "lang:storage";
 import { DocFunction, DocInput, DocModule, DocParameter, DocStruct } from "./document";
 import { acceptsSpan } from "./forms";
-import { has } from "./homes";
-import { Before, CallbackLink, NativeLink, Requirement } from "./links";
+import { CallbackLink, NativeLink, Requirement } from "./links";
 import { TypeText, typeText } from "./signatures";
 
 // An input or the result of a declaration as its native file has to write it. An empty type has no form there.
@@ -157,28 +156,6 @@ function fits(found: string, wanted: string, parameters: DocParameter[], match: 
     return left !== null && right !== null && same(left, right, parameters, match, []);
 }
 
-// `count` inputs of the function from `start` on are more than the declaration has: the loop, then one state. Null if they are
-// something else.
-function before(row: DocFunction, start: uint32, count: uint32, module: DocModule): Before | null {
-    let next = start;
-    const looped = count > 0 && row.inputs[next].type === "Loop" && row.inputs[next].convention === "mut";
-    if (looped) {
-        next += 1;
-    }
-    if (next === start + count) {
-        return new Before(count, looped, "");
-    }
-    if (next + 1 !== start + count || row.inputs[next].convention !== "mut") {
-        return null;
-    }
-    for (const struct of module.structs) {
-        if (struct.name === row.inputs[next].type && has(struct.traits, "Defaultable")) {
-            return new Before(count, looped, struct.name);
-        }
-    }
-    return null;
-}
-
 // `ref` is a loan for reading that keeps its place, and `deinit` an input that is used up.
 function takes(input: DocInput, wanted: Expected): boolean {
     if (input.convention === wanted.convention) {
@@ -266,11 +243,7 @@ function linked(row: DocFunction, declaration: Declaration, module: DocModule, h
     if (declaration.method && (row.inputs.len() === 0 || !takes(row.inputs[0], declaration.inputs[0]))) {
         return null;
     }
-    if (row.waits || row.inputs.len() < declaration.inputs.len()) {
-        return null;
-    }
-    const ahead = before(row, declaration.method ? 1 : 0, row.inputs.len() - declaration.inputs.len(), module);
-    if (ahead === null) {
+    if (row.waits || row.inputs.len() !== declaration.inputs.len()) {
         return null;
     }
     let match = new Matching();
@@ -283,9 +256,9 @@ function linked(row: DocFunction, declaration: Declaration, module: DocModule, h
     } else {
         match.chosen.set("Self", declaration.owner);
     }
-    let link = new NativeLink(declaration.id, home, declaration.owner, row, ahead);
+    let link = new NativeLink(declaration.id, home, declaration.owner, row);
     for (let position: uint32 = declaration.method ? 1 : 0; position < declaration.inputs.len(); position += 1) {
-        const input: borrow<DocInput> = row.inputs[ahead.count + position];
+        const input: borrow<DocInput> = row.inputs[position];
         const wanted: borrow<Expected> = declaration.inputs[position];
         if (!takes(input, wanted)) {
             return null;
@@ -319,10 +292,10 @@ function linked(row: DocFunction, declaration: Declaration, module: DocModule, h
                   : row.result;
         const lent = result.split("] ");
         const type = row.result.startsWith("ref[") ? lent.slice(1).join("] ") : result;
-        if (row.result.startsWith("ref[") && !borrows(row, declaration, ahead.count, lent[0])) {
+        if (row.result.startsWith("ref[") && !borrows(row, declaration, lent[0])) {
             return null;
         }
-        if (!spanOrigin(row, declaration, ahead.count)) {
+        if (!spanOrigin(row, declaration)) {
             return null;
         }
         if (
@@ -338,18 +311,17 @@ function linked(row: DocFunction, declaration: Declaration, module: DocModule, h
 
 // A projected place keeps the origin of its root. Mojo doc calls a
 // subscript ["element"]. An unsafe or untracked origin names no input.
-function borrows(row: DocFunction, declaration: Declaration, hidden: uint32, origin: string): boolean {
+function borrows(row: DocFunction, declaration: Declaration, origin: string): boolean {
     const root = origin.split(".")[0].split("[")[0];
     for (const slot of declaration.providers) {
-        const position = slot === 0 && declaration.method ? 0 : slot + hidden;
-        if (row.inputs[position].name === root) {
+        if (row.inputs[slot].name === root) {
             return true;
         }
     }
     return false;
 }
 
-function spanOrigin(row: DocFunction, declaration: Declaration, hidden: uint32): boolean {
+function spanOrigin(row: DocFunction, declaration: Declaration): boolean {
     if (!declaration.result.type.startsWith("Span[") && !declaration.result.type.startsWith("MutSpan[")) {
         return true;
     }
@@ -362,8 +334,7 @@ function spanOrigin(row: DocFunction, declaration: Declaration, hidden: uint32):
         return declaration.rawSpan;
     }
     for (const slot of declaration.providers) {
-        const position = slot === 0 && declaration.method ? 0 : slot + hidden;
-        const input = typeText(row.inputs[position].type);
+        const input = typeText(row.inputs[slot].type);
         if (input !== null && input.inputs.len() === 2 && input.inputs[1].name === origin) {
             return true;
         }
@@ -415,7 +386,7 @@ export function implement(declaration: Declaration, module: DocModule, home: str
         if (link === null) {
             continue;
         }
-        // The loop and state are invisible to the caller. A second matching signature is ambiguous even if only one raises.
+        // A second matching signature is ambiguous even if only one raises.
         if (match !== null) {
             return `has several implementations of ${declaration.text()}`;
         }

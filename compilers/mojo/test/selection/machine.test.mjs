@@ -184,7 +184,7 @@ test("source scalar and error actions preserve values and failure routes in Mojo
     const options = api.createOptions();
     api.linkClass(options, "F", "std.ffi", "ErrNo");
     api.linkFunction(options, "L", "std.ffi", "", "get_errno");
-    api.linkNeeds(options, false, false, "");
+    api.linkNeeds(options, false);
     runApplication(program, "machine-source", options, ["checkedscalar", "conversion", "makefailure", "fromnative"]);
 });
 

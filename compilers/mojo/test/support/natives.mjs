@@ -5,7 +5,6 @@ const row = (module, name, parameters, link = name) => ({
     parameters: parameters.map(name => ({ name })),
     name,
     link: [module, "", link],
-    looped: name !== "print",
     facts: { ...facts, inputs: Array(parameters.length).fill({ escapes: "no", keeps: false }) },
 });
 
