@@ -29,7 +29,9 @@ export function followCleanup(api, cleanup, key, result, end, pending = null) {
                 key = entry.onFailure.entry;
                 continue;
             }
-        } else assert.ok(start === "StepRef" || start === "NoWork", start);
+        } else {
+            assert.ok(start === "StepRef" || start === "NoWork", start);
+        }
         let ref = start === "StepRef" ? entry.start.value : null;
         const seen = new Set();
         while (ref !== null) {

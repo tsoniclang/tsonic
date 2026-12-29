@@ -37,7 +37,9 @@ export function execution(api, assembly, selection) {
                                 ...script,
                                 inputs: args,
                                 request() {
-                                    if (!first) return false;
+                                    if (!first) {
+                                        return false;
+                                    }
                                     first = false;
                                     return true;
                                 },
@@ -66,7 +68,9 @@ export function execution(api, assembly, selection) {
                 assert.equal(typeof value.close, "function");
                 log.push("end items");
                 const result = value.close();
-                if (result.raised) return result;
+                if (result.raised) {
+                    return result;
+                }
                 assert.ok(result.closed);
                 return null;
             },

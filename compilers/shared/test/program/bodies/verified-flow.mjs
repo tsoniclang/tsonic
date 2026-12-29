@@ -175,8 +175,9 @@ export function verifiedFlow(api, code, literal, script) {
                 const destination = rows.places.rows[op.place.position];
                 const path = positions(destination.steps);
                 const value = taken(op.value);
-                if (path.length === 0) slots.set(destination.root.value.position, value);
-                else {
+                if (path.length === 0) {
+                    slots.set(destination.root.value.position, value);
+                } else {
                     assert.equal(path.length, 1);
                     const field = rows.steps.rows[path[0]].value.position;
                     assert.ok(Number.isInteger(field));

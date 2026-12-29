@@ -9,7 +9,9 @@ export function selectedFlow(api, body, literal, script) {
         values.set(body.signature.receiver.position, script.receiver);
     }
     const constructing = api.variantForm(body.form) === "ConstructorBody";
-    if (constructing) values.set(body.form.value.receiver.position, { fields: [] });
+    if (constructing) {
+        values.set(body.form.value.receiver.position, { fields: [] });
+    }
     function get(ref) {
         api.textBinding(body, ref.position);
         assert.ok(values.has(ref.position), "absent selected binding " + ref.position);
@@ -41,7 +43,9 @@ export function selectedFlow(api, body, literal, script) {
     let closing = null;
     function exits(event) {
         const contexts = event.outcomes;
-        if (api.variantContexts(contexts) === "Outcomes") return contexts.value;
+        if (api.variantContexts(contexts) === "Outcomes") {
+            return contexts.value;
+        }
         const matches = contexts.value.filter(row =>
             closing === null
                 ? row.context.closing.length === 0

@@ -62,7 +62,9 @@ class Environment {
         const site = "end " + value.sequence;
         this.events.push(site);
         const result = value.close();
-        if (result.raised) return this.fail(site, result.raised);
+        if (result.raised) {
+            return this.fail(site, result.raised);
+        }
         assert.ok(result.closed);
         return null;
     }

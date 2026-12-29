@@ -16,9 +16,13 @@ class Script {
         const name = this.runtime.names[target.position];
         const result = this.runtime.call(target, args);
         assert.ok("returned" in result);
-        if (name === "more" || name === "keep") this.log.push(name + " " + result.returned);
-        else if (name === "f") this.log.push(name + " " + args.join(" "));
-        else this.log.push(name);
+        if (name === "more" || name === "keep") {
+            this.log.push(name + " " + result.returned);
+        } else if (name === "f") {
+            this.log.push(name + " " + args.join(" "));
+        } else {
+            this.log.push(name);
+        }
         return name === "step" ? { result: result.returned } : result.returned;
     }
     request() {

@@ -19,7 +19,9 @@ class Calls {
         const name = this.runtime.names[target.position];
         this.events.push("call " + name);
         const result = this.runtime.call(target, args, file => this.release(file, "callee"));
-        if (result.returned?.fields) this.held.add(result.returned);
+        if (result.returned?.fields) {
+            this.held.add(result.returned);
+        }
         return result;
     }
 
