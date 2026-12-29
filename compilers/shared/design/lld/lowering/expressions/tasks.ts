@@ -21,12 +21,26 @@ import { Segment } from "../places/places.js";
 import { Fork } from "../values/conditions.js";
 import type { Frame } from "../frame/frame.js";
 
+/** [lld]
+ * A queued visit has no identity until it actually starts. A test visit
+ * reserves a decision immediately before closing its evaluating occurrence.
+ */
 export class Visit implements ImplicitlyCopyable {
     readonly id: ExpressionId;
     readonly mode: PassingMode | null;
 
     readonly statement: boolean;
     readonly invoked: boolean;
+    /** [lld] Whether a controlling use needs a decision at this evaluation. */
+    readonly tested: boolean;
+
+    /** [lld]
+     * Request a boolean result that controls one choice, including the
+     * left operand of a short circuit and each reached switch key.
+     */
+    static test(id: ExpressionId): Visit {
+        design();
+    }
 
     static value(id: ExpressionId, mode: PassingMode | null): Visit {
         design();
@@ -36,11 +50,15 @@ export class Visit implements ImplicitlyCopyable {
         design();
     }
 
-    constructor(id: ExpressionId, mode: PassingMode | null, statement: boolean, invoked: boolean) {
+    constructor(id: ExpressionId, mode: PassingMode | null, statement: boolean, invoked: boolean, tested: boolean) {
         design();
     }
 }
 
+/** [lld]
+ * Resume the open occurrence after its direct children. A converted input,
+ * retained projection or call receives its own occurrence before completion.
+ */
 export class Finish implements ImplicitlyCopyable {
     readonly visit: Visit;
 
@@ -49,6 +67,10 @@ export class Finish implements ImplicitlyCopyable {
     }
 }
 
+/** [lld]
+ * Suspend the parent while evaluating each branch. Preserve the completed
+ * test and its decision in the fork across both arms, including empty ones.
+ */
 export class Arm implements ImplicitlyCopyable {
     readonly visit: Visit;
     readonly fork: Fork;
@@ -129,6 +151,10 @@ export class IndexInput implements ImplicitlyCopyable {
     }
 }
 
+/** [lld]
+ * Evaluate selectors in source order under the corresponding projection.
+ * Retain their checked results across later inputs and separate uses.
+ */
 export function scheduleIndices(
     frame: Frame,
     rows: TypedRows,

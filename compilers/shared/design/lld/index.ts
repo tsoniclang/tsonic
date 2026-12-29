@@ -319,6 +319,7 @@ export function stateTruth(project: mut<SourceProject>, id: string, position: ui
     design();
 }
 
+/** [lld] Transfer the successful assembly into Check. Program queries borrow its immutable program. */
 export function checkSource(project: mut<SourceProject>): Check {
     design();
 }

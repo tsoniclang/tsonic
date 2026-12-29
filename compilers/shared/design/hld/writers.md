@@ -1,6 +1,6 @@
 # Interface for the four writers
 
-[Typed bodies](bodies.md) · [Internal Program rows](../lld/program/rows/program.ts) · [Queries and selection](../lld/program/targets/selection/selection.ts) · [Source contracts](../../test/cases/public-contracts.test.mjs)
+[Typed bodies](bodies.md) · [Internal Program rows](../lld/program/rows/program.ts) · [Queries and selection](../lld/program/targets/control/select.ts) · [Source contracts](../../test/cases/public-contracts.test.mjs)
 
 Use this interface for JavaScript, C#, Rust and Mojo. Program owns closed
 meaning and all possible routes. Selection owns the reachable subset and
@@ -136,14 +136,17 @@ remains reusable when its full key still matches.
    project. Resolve the active source edges under [module resolution](../../../../docs/language/LANGUAGE.md#project-and-names)
    before native discovery. Bind once. The same selected declarations feed
    verification, constant evaluation, emission and linking.
-2. Obtain the immutable program handle from the [frontend](../../../../docs/guide/frontend.md).
+2. Obtain the assembly and its immutable program from the [frontend](../../../../docs/guide/frontend.md).
    A writer can read selected declarations and layouts. For a body it
    uses only the [typed interface](bodies.md#2-interface), including for
    generated code, kernels, waits and producers. The shared compiler alone
    indexes proof operations and reads verification pools. No open instance,
    slash factory or inferred foreign effect crosses this boundary.
-3. Call `select(program, choices)` once per output. The shared compiler owns that
-   fixed point. Use `selection.bodies` for body numbers, `index` for
+3. Call `select(assembly, choices)` once per output. Selection closes
+   [Facts](../lld/program/targets/selection/facts.ts) before publishing
+   any body. Use `selection.body(number, domain)` for executable meaning.
+   Read the following fields on `selection.facts`. Use `bodies` only for
+   body numbers, `index` for
    membership, `demand` for home, reason and first site, `dispatch` for
    indirect suppliers, `outside` for crossing direction, `contents` for
    exposure, `loans` for backing, `ends` and `failures` for the chosen
@@ -180,7 +183,7 @@ Order         = Relaxed | Acquire | Release | AcqRel | SeqCst
 
 Read the target on the selected call expression. A machine call carries its
 closed action. Use `program.driverRoots` for the checked inputs and
-`selection.driver` for the reached subset. The call owns its result and
+`selection.facts.driver` for the reached subset. The call owns its result and
 ordered input uses. The type is the closed carrier for the first
 three families, the storage or scalar operand type for list, slice and
 scalar, the constructed Error for error conversion and the declared place
@@ -290,7 +293,7 @@ starts after these layouts and may rely on their facts.
 ```text
 Driver = (start: InstanceId?, install: InstanceId?, frame: InstanceId?, report: InstanceId?,
           host: ExternalId?, claim: ExternalId?, executor: TypeId?)
-Selection.driver = Driver
+Selection.facts.driver = Driver
 ```
 
 `executor` names the described class whose method has the `receiver`
@@ -369,10 +372,10 @@ thread exit.
 
 Supply the calling executor as a hidden argument exactly on selected
 calls with `needsExecutor`. Read that Boolean on the closed external
-effects, `selection.needsExecutor(body)` on BodyList indices,
-`selection.needsExecutorValue(type)` on closed callable types for indirect
-calls and forwarded values, `selection.needsExecutorRequirement(id)` on
-interface requirements and `selection.needsExecutorRelease(type)` on
+effects, `selection.facts.needsExecutor(body)` on BodyList indices,
+`selection.facts.needsExecutorValue(type)` on closed callable types for indirect
+calls and forwarded values, `selection.facts.needsExecutorRequirement(id)` on
+interface requirements and `selection.facts.needsExecutorRelease(type)` on
 closed ends. Each query reads the same invocation graph. Seed it
 from suspension, background and described caller-executor work,
 even a zero-input call. Propagate over direct calls, all possible indirect
@@ -438,7 +441,7 @@ entering the package and the returned stop crossing back to its caller.
 A normal call to the package function alone does not select the driver
 slot. No package name, method search or second scheduler is involved.
 
-Use `selection.driver.install` as an instance id. Pass the caller executor
+Use `selection.facts.driver.install` as an instance id. Pass the caller executor
 when its body requires it. Supply null for a missing question. Invoke
 once and keep the returned stop action on the waiting frame. The adapter
 keeps the typed result and continuation. The package owns registration,
@@ -579,7 +582,7 @@ Register `report` as a private synchronous function with a body, no
 receiver, no type or quoted inputs and the signature
 `(error: owned<Error>, task: boolean) => void`. Check the registration
 even when unused. Only a reached core `Background` requests
-`selection.driver.report`. A missing binding fails selection at that
+`selection.facts.driver.report`. A missing binding fails selection at that
 statement. A retained call, an explicit `task.background` or an
 ordinary call to the same package function alone leaves the slot empty.
 On failed admission, finish cleanup and pass the final error, including

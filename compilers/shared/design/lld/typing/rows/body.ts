@@ -37,7 +37,7 @@ import { type SharedMember, SharedName, type SourceField } from "./field-rows.js
 import { Known } from "./known.js";
 import { Locals } from "./locals.js";
 import { Places } from "./paths.js";
-import { type Action, Sequence, type StatementId, TypedStatement } from "./statements.js";
+import { type Action, type CaseArm, Sequence, type StatementId, TypedStatement } from "./statements.js";
 import type { Returned, Way } from "./returned.js";
 import type { Requirement, Selected } from "./targets.js";
 
@@ -46,6 +46,8 @@ export class Boundary implements ImplicitlyCopyable {
     readonly declarations: uint32;
     readonly expressions: uint32;
     readonly statements: uint32;
+    /** [lld] Arm lists committed before the speculative suffix. */
+    readonly switches: uint32;
     readonly arguments: uint32;
     readonly actions: uint32;
     readonly known: uint32;
@@ -77,6 +79,8 @@ export class TypedRows {
     hasRequests: boolean;
     expressions: Arena<TypedExpression>;
     statements: Arena<TypedStatement>;
+    /** [lld] The arm lists move with this typing round. They never outlive its ids. */
+    switches: Arena<List<CaseArm>>;
     parts: List<RecordPart>;
     fields: List<SourceField>;
     members: List<SharedMember>;
@@ -89,10 +93,15 @@ export class TypedRows {
         design();
     }
 
+    /** [lld] Remember the unpublished suffix of every arena, including switch arms. */
     boundary(): Boundary {
         design();
     }
 
+    /** [lld]
+     * Drop speculative arm lists with their tests, statements and local ids.
+     * Only the committed round can be handed to the body producer.
+     */
     rewind(this: mut<TypedRows>, mark: Boundary): void {
         design();
     }

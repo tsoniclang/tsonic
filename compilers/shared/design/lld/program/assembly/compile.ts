@@ -12,7 +12,7 @@ import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type mut } from "../../platform/core.js";
 import { type Roots } from "../applications/entries.js";
-import { Program } from "../rows/program.js";
+import { Assembly } from "../rows/program.js";
 
 export class Evidence {
     headers: InspectedHeaders;
@@ -23,11 +23,17 @@ export class Evidence {
     }
 }
 
+/** [lld]
+ * Allocate one BodyStamps before building any body. Lend it to Bodies for
+ * all compilation rounds, generated bodies, proofs and nested evaluations.
+ * After validation move the advanced counter beside the immutable Program
+ * into Assembly. Inspection sources keep no reference to the counter.
+ */
 export function compile(
     bindings: mut<Bindings>,
     roots: Roots,
     reports: mut<Reports>,
     evidence: mut<Evidence>,
-): Program | null {
+): Assembly | null {
     design();
 }

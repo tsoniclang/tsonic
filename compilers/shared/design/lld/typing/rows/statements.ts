@@ -5,7 +5,8 @@
 
 import { design } from "../../design.js";
 import type { Id } from "../../base/identity/id.js";
-import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
+import { type ImplicitlyCopyable, type owned, type uint32 } from "../../platform/core.js";
+import type { List } from "../../platform/list.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { SelectedOperation } from "../../types/builtins/open-numbers.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
@@ -158,6 +159,56 @@ export class Branch implements ImplicitlyCopyable {
     }
 }
 
+/** [lld]
+ * A written label keeps both its narrowed subject operand and its actual
+ * checked test. Lower the operand from the single retained switch subject.
+ * The label site is for diagnostics, never a key into a later body.
+ */
+export class CaseKey implements ImplicitlyCopyable {
+    /** [lld] Narrowed subject operand used by this particular test. */
+    readonly subject: ExpressionId;
+    /** [lld] Boolean test evaluated only if the earlier labels miss. */
+    readonly test: ExpressionId;
+
+    constructor(subject: ExpressionId, test: ExpressionId) {
+        design();
+    }
+}
+
+/** [lld]
+ * One body shared by successive labels. A default following a value label
+ * still allows that label to run first. Exhaustiveness alone adds no default.
+ */
+export class CaseArm {
+    /** [lld] Clause site for diagnostics. */
+    readonly node: NodeId;
+    /** [lld] Tests in written order, empty for an ungrouped default. */
+    readonly keys: List<CaseKey>;
+    /** [lld] Whether default also reaches this body. */
+    readonly otherwise: boolean;
+    /** [lld] One statement shared by every matching label in this arm. */
+    readonly body: StatementId;
+
+    constructor(node: NodeId, keys: owned<List<CaseKey>>, otherwise: boolean, body: StatementId) {
+        design();
+    }
+}
+
+/** [lld]
+ * A committed switch owns its ordered arms in the same typing arena as the
+ * statements. Keep an ordinary conditional chain as Branch throughout.
+ */
+export class SwitchChoice implements ImplicitlyCopyable {
+    /** [lld] The single subject evaluated before reaching any labels. */
+    readonly subject: ExpressionId;
+    /** [lld] Ordered clauses in this typing round, including any default. */
+    readonly arms: Id<List<CaseArm>>;
+
+    constructor(subject: ExpressionId, arms: Id<List<CaseArm>>) {
+        design();
+    }
+}
+
 export class Loop implements ImplicitlyCopyable {
     readonly initializer: StatementId | null;
     readonly test: ExpressionId | null;
@@ -285,6 +336,7 @@ export type Action =
     | Combine
     | Evaluation
     | Branch
+    | SwitchChoice
     | Loop
     | Iteration
     | Return

@@ -118,6 +118,11 @@ export class Relocation {
         design();
     }
 
+    /** [lld] Look up a retained literal in the same constant map as a Taken operand. Reject an absent entry. */
+    constant(id: ConstantId): ConstantId {
+        design();
+    }
+
     taken(value: Taken): Taken {
         design();
     }

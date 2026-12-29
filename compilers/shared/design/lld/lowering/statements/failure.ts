@@ -12,10 +12,12 @@ import type { Handler, Throw } from "../../typing/rows/statements.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Frame } from "../frame/frame.js";
 
+/** [lld] Record a ThrowValue with the evaluated error and the exact Leave point. */
 export function thrown(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Throw): void {
     design();
 }
 
+/** [lld] Bind the received error in the handler scope. Keep an omitted name absent. */
 export function caught(frame: mut<Frame>, rows: TypedRows, handler: Handler, type: TypeId): SlotId {
     design();
 }

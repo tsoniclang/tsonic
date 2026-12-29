@@ -5,6 +5,7 @@
 
 import type { OperatorBound } from "../types/formation/bounds.js";
 import { design } from "../design.js";
+import type { BodyStamps } from "../core/bodies/structure.js";
 import type { Arena } from "../base/identity/arena.js";
 import { IdList } from "../base/identity/list.js";
 import { Uint32Vector } from "../base/identity/uint32-vector.js";
@@ -85,6 +86,11 @@ export class References {
         design();
     }
 
+    /**
+     * [lld] Include retained expression types, arm views, test types, deliveries and function values through the
+     * existing reference sets. Literal and arrow marks come from Uses. Keep question-only types separate from layout
+     * demands. A call and its linked operation are one demand with the original diagnostic site.
+     */
     collect(this: mut<References>, body: Body): void {
         design();
     }
@@ -128,6 +134,10 @@ export class Part implements Codes {
     body(position: uint32): borrow<Body, this> {
         design();
     }
+    /** [lld] Lend one body and its corresponding paths together to substitute. Never pair two closure indices. */
+    code(position: uint32): borrow<Code, this> {
+        design();
+    }
     ways(position: uint32): borrow<Ways, this> {
         design();
     }
@@ -149,11 +159,16 @@ export class Selection {
         design();
     }
 
+    /**
+     * [lld] Trim each reached body with its own Retained and numbering before collecting references. Preserve the
+     * relative order of reached closures and the template constant range. A vanished use cannot demand a witness.
+     */
     part<C extends Codes>(
         codes: C,
         closures: IdList<ClosureKey>,
         constants: Arena<Constant>,
         range: Run<Constant, DirectRows>,
+        stamps: mut<BodyStamps>,
     ): Part {
         design();
     }

@@ -5,10 +5,11 @@
  */
 
 import { design } from "../../design.js";
+import type { BodyStamps } from "../../core/bodies/structure.js";
 import { type Body } from "../../core/bodies/body.js";
 import type { InstanceId } from "../../core/storage/key.js";
 import type { Origin } from "../../core/storage/origin.js";
-import { type uint32 } from "../../platform/core.js";
+import { type mut, type uint32 } from "../../platform/core.js";
 import { type TypeId } from "../../types/rows/type-rows.js";
 
 export interface Components {
@@ -18,6 +19,19 @@ export interface Components {
     target(position: uint32): InstanceId | null;
 }
 
-export function cloneBody(origin: Origin, type: TypeId, parts: Components, logical: TypeId | null): Body {
+/** [lld]
+ * Take a fresh stamp and preserve the requesting origin. Build an ordinary
+ * sequence and return with one construction. For each live component create
+ * a projection, its chosen call or copy, conversion if required, and install.
+ * Record the point of each handoff and completed prefix before the next
+ * field. Complete the receiver once, including for an empty structure.
+ */
+export function cloneBody(
+    stamps: mut<BodyStamps>,
+    origin: Origin,
+    type: TypeId,
+    parts: Components,
+    logical: TypeId | null,
+): Body {
     design();
 }

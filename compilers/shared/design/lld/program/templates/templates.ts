@@ -8,12 +8,13 @@
 
 import type { DriverSource } from "../../source/project.js";
 import { design } from "../../design.js";
+import type { BodyStamps } from "../../core/bodies/structure.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { Requests } from "./requests.js";
 import { Sources } from "./sources.js";
 import { Arena } from "../../base/identity/arena.js";
 import { IdList } from "../../base/identity/list.js";
-import type { Constant } from "../../core/storage/constant.js";
+import type { BodyOutput } from "../applications/translation.js";
 import { type BodyId, type InstanceId, InstanceKey } from "../../core/storage/key.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { Range, Template } from "../../instances/template.js";
@@ -26,13 +27,18 @@ import { Demand } from "../applications/demand.js";
 import { Shared } from "../applications/instantiate.js";
 import { Pending, type Projected } from "../applications/pending.js";
 
+/** [lld] Temporary work for one template group. The completed Proof never holds the project allocator. */
 class ProofWork {
+    /** [lld] Use this source for ordinary definitions, required operands and every retained template body. */
+    stamps: mut<BodyStamps, stamps>;
+
     operands: Requests;
     pending: Pending;
     roots: IdList<InstanceKey>;
     ranges: Arena<Range>;
 
-    constructor() {
+    /** [lld] Borrow through the end of this group's verification and initial selection only. */
+    constructor(stamps: mut<BodyStamps>) {
         design();
     }
 }
@@ -71,6 +77,11 @@ export class Proof {
         design();
     }
 
+    /**
+     * [lld] Pair shared.constants with work.stamps when collecting definitions or lowering required operands.
+     * After the group check consume each GroupCode with templatePart, then construct Template from the surviving
+     * part, original range and types. Keep the temporary paths only for later selection.
+     */
     prove(
         this: mut<Proof>,
         headers: mut<Headers>,
@@ -102,7 +113,14 @@ export class Templates {
         design();
     }
 
-    prove(this: mut<Templates>, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
+    /** [lld] Run the group's ProofWork with the assembly's source, including when proof stops early. */
+    prove(
+        this: mut<Templates>,
+        bindings: Bindings,
+        headers: mut<Headers>,
+        reports: mut<Reports>,
+        stamps: mut<BodyStamps>,
+    ): boolean {
         design();
     }
 
@@ -114,26 +132,36 @@ export class Templates {
         design();
     }
 
+    /** [lld] Supply the same source to an on-demand proof. A cache hit alone constructs no body. */
     require(
         this: mut<Templates>,
         bindings: Bindings,
         headers: mut<Headers>,
         id: DeclarationId,
         reports: mut<Reports>,
+        stamps: mut<BodyStamps>,
     ): boolean {
         design();
     }
 
-    review(headers: mut<Headers>, demand: mut<Demand>, index: uint32, reports: mut<Reports>): void {
+    /** [lld] A review expansion consumes fresh stamps even when its temporary constants and bodies are discarded. */
+    review(
+        headers: mut<Headers>,
+        demand: mut<Demand>,
+        index: uint32,
+        reports: mut<Reports>,
+        stamps: mut<BodyStamps>,
+    ): void {
         design();
     }
 
+    /** [lld] Use output directly for an ordinary source, or lend its stamps to require then Expansion. */
     body(
         this: mut<Templates>,
         headers: mut<Headers>,
         demand: mut<Demand>,
         index: uint32,
-        output: mut<Arena<Constant>>,
+        output: mut<BodyOutput>,
         reports: mut<Reports>,
     ): Projected | null {
         design();

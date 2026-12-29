@@ -1,0 +1,34 @@
+/** [lld]
+ * Check the executable occurrences against closed verification evidence.
+ * This check cannot manufacture a missing point or infer a different tree.
+ */
+
+import { design } from "../../design.js";
+import type { Verified } from "../../core/bodies/verified.js";
+
+/** [lld]
+ * Require one rooted sequence, one parent role per evaluation, scoped declarations
+ * and bindings, enclosing jump targets and exact proof scopes, including empty
+ * blocks. A switch miss may target an existing arm without another execution.
+ * Require each key and guard to own its decision point and both outcomes.
+ * Check every reference before following it. Reject cycles, orphans,
+ * open choices, mismatched types, modes, phases and invalid PointUses.
+ *
+ * Walk the named children in their specified order. Consume each phase's links
+ * in ordinal order against the proof block, operand and successor it must have.
+ * Check tests and skipped children on their own edges, acquisition before each
+ * install, the completed argument prefix on failure and all takes at handoff.
+ * Require a nonempty Prefix at the original child. Its effects keep their
+ * order, support and ends, and cannot cross an earlier sibling's failure.
+ * Constants and empty phases may advance without an operation. A proof-only
+ * link cannot account for a required check, effect, delivery or transfer.
+ *
+ * Pair each reachable start with its typed continuation including waiting and
+ * closing context. Check the first visit and each back edge against the loop
+ * test, step or request. Revisit a pair only on a changed incoming fact. Cover
+ * each route through failed ends, finalizers, resume and close. Reject an extra
+ * execution, an unmatched start or an omission without verified exclusion.
+ */
+export function validPoints(code: Verified): boolean {
+    design();
+}

@@ -8,12 +8,29 @@
  */
 
 import { design } from "../design.js";
+import type { BodyStamps } from "../core/bodies/structure.js";
 import type { Ways } from "../core/bodies/ways.js";
 import { Body } from "../core/bodies/body.js";
 import { type mut } from "../platform/core.js";
+import type { Code } from "./part.js";
 import type { Relocation } from "./relocate.js";
 import type { SharedFields } from "./shared-fields.js";
 
-export function substitute(fields: SharedFields, body: Body, map: Relocation, ways: Ways, selected: mut<Ways>): Body {
+/**
+ * [lld] Create BodyRows(stamps.next()) and plan Occurrences from code.body with the same
+ * Specialization(fields, map) before appending.
+ * Close each operation once at its original id. Pass the result and link(id, 0) together to BodyRows.record.
+ * Resolve the typed operator, test, target or conversion from that same decision through its recorded link.
+ * Call sealStructure before constructing the Body. Project path positions from code.ways.
+ * Hand the same Kept to withoutIdleRows for dropped writes, erased background work and inserted union conversions.
+ * Each further compaction consumes another owner. The returned body still requires the closed verifier.
+ */
+export function substitute(
+    fields: SharedFields,
+    code: Code,
+    map: Relocation,
+    selected: mut<Ways>,
+    stamps: mut<BodyStamps>,
+): Body {
     design();
 }

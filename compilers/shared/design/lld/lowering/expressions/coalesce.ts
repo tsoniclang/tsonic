@@ -23,6 +23,10 @@ export function retained(
     design();
 }
 
+/** [lld]
+ * Refer to the retained left observation of Coalesce. Only the absent
+ * outcome evaluates the fallback. Keep the original support in either case.
+ */
 export function presentArm(
     frame: mut<Frame>,
     rows: TypedRows,

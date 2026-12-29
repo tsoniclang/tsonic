@@ -11,22 +11,54 @@ import type { TypedRows } from "../../typing/rows/body.js";
 import { type ExpressionId } from "../../typing/rows/expressions.js";
 import type { Frame } from "../frame/frame.js";
 
+/** [lld]
+ * Keep the place and checked selectors for the whole store. A later
+ * observation through the same location never evaluates the base again.
+ */
 export function destinationRoot(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): Taken | null {
     design();
 }
 
+/** [lld]
+ * Preserve the evaluated child and any effects even for void, discarded or
+ * non-returning expressions. No use is inferred from a missing proof value.
+ */
 export function discard(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): void {
     design();
 }
 
+/** [lld]
+ * Read an already bound first input once for this use. Its original
+ * evaluation and the subsequent read have distinct expression identities.
+ */
 export function supplied(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, first: Taken): Taken | null {
     design();
 }
 
+/** [lld] Evaluate one ordinary value with the access chosen by typing. */
 export function expression(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): Taken | null {
     design();
 }
 
+/** [lld]
+ * Evaluate a controlling child through a test visit. Its Child.decision
+ * is the point for the eventual choice, including a known boolean.
+ */
+export function condition(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): Taken | null {
+    design();
+}
+
+/** [lld]
+ * Open a fresh occurrence in the iterative visit stack. Build its typed
+ * alternative with ordered direct children as the proof value is prepared.
+ * A literal or named read has a site even with no proof operations. Keep
+ * independent observations of repeated places and the conversions on their
+ * actual uses. A deferred request is a call until replaced by its constant.
+ * A statically selected child retains required test effects exactly once.
+ * When a known expression still needs prior effects, use a nonempty Prefix
+ * at that operand. Never hoist it ahead of an earlier argument or its failure.
+ * With no surviving effects use the selected result directly.
+ */
 export function granted(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, mode: PassingMode | null): Taken | null {
     design();
 }

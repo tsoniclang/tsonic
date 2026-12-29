@@ -4,19 +4,29 @@
  */
 
 import { design } from "../design.js";
+import type { BodyStamps } from "../core/bodies/structure.js";
 import { Body } from "../core/bodies/body.js";
 import { type owned } from "../platform/core.js";
 import { type Kept } from "./kept.js";
 import { Uses } from "./uses.js";
 
-export function tidy(body: Body, kept: Kept, uses: Uses): Body {
+/**
+ * [lld] Allocate a fresh owner even for an unchanged selection. Build one Renumbering for storage, blocks,
+ * scope marks, operations and Structure. Plan Occurrences before the loop. Skip width zero. Pass link(id, 0)
+ * to record with the surviving operation. At width two record the second operation with link(id, 1). Give
+ * the read its storage type and temporary, preserving the original output, scope and passing rights for Widen.
+ * Call sealStructure after writing the destination rows, before the body can be observed.
+ */
+export function tidy(body: Body, kept: Kept, uses: Uses, stamps: mut<BodyStamps>): Body {
     design();
 }
 
-export function withoutIdleNames(body: owned<Body>): Body {
+/** [lld] Only moving an already sealed freshly lowered body can retain its stamp. Pass stamps to any tidy. */
+export function withoutIdleNames(body: owned<Body>, stamps: mut<BodyStamps>): Body {
     design();
 }
 
-export function withoutIdleRows(body: owned<Body>, kept: Kept): Body {
+/** [lld] Move an unchanged body or reissue all references together under the next project stamp. */
+export function withoutIdleRows(body: owned<Body>, kept: Kept, stamps: mut<BodyStamps>): Body {
     design();
 }

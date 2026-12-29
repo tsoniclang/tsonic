@@ -1,0 +1,112 @@
+/** [lld]
+ * Bind contextual starts and their continuations to the points that own them.
+ * Suspension and cleanup use the same outcomes as ordinary execution.
+ */
+
+import { design } from "../../../design.js";
+import type { Pause } from "../../../core/bodies/links.js";
+import type { ActionId, StartId } from "../../../core/bodies/release.js";
+import type { Occurrence, Point } from "../../../core/bodies/structure.js";
+import type { borrow, uint32 } from "../../../platform/core.js";
+import type { List } from "../../../platform/list.js";
+import type { ReadyTasks } from "../selection/ready.js";
+import type { Departure, EntryKey, Event, Suspension } from "./events.js";
+import type { Actions } from "./exits.js";
+import type { Flags } from "./flags.js";
+import type { Observations } from "./observations.js";
+
+/** [lld]
+ * Partition starts by occurrence, phase, complete waiting and closing chains
+ * and signal. Preserve the pending reason, payload and rights at each nesting
+ * level, innermost first. Resolve each destination from its linked occurrence,
+ * including an empty block, step, loop exit, handler, finalizer and caller.
+ * Reserve entry keys before following failed ends or saved continuations.
+ */
+export class Departures {
+    /** [lld] All references use this one binding and point map. */
+    readonly view: borrow<Observations, view>;
+    /** [lld] Account for every candidate storage release and the selected effects of each duty. */
+    readonly actions: Actions;
+    /** [lld] Preserve the verifier's ordering of changes, including guarded writes before presence changes. */
+    readonly flags: Flags;
+
+    /** [lld] A reached operation has a Suspend start with a Possible answer. Independent of ReadyTasks.completes. */
+    readonly canSuspend: boolean;
+
+    /** [lld] Join the selected local effect and immediate-delivery proofs with the verified starts. */
+    constructor(view: Observations, ready: ReadyTasks) {
+        design();
+    }
+
+    /** [lld]
+     * Publish one event at each exact recorded point. Keep the original site
+     * even for a local failure in a total function. For a bound preserve its
+     * evaluated operands and inclusive comparison. A nonfailing bound is
+     * Proven. A possible failure is TestOnly when acknowledged and AlwaysCheck
+     * otherwise. Changing test mode never changes the verifier's answer.
+     *
+     * Publish a single Outcomes directly, including the empty context in a
+     * body without waits or protected transfers. Only distinct contexts need
+     * a list. Name the yes and no answers on the deciding child, the failed
+     * answer on the invoking call and the replacement entry on the store's
+     * replace point in that context. Preserve a catch reached only by a failed
+     * end. ContinueHere is internal to a construct. Impossible requires proof.
+     * Null is reserved for a signal inapplicable to the phase.
+     */
+    events(node: Occurrence): List<Event> {
+        design();
+    }
+
+    /** [lld]
+     * Resolve the pause and resume without replaying the completed prefix.
+     * Map ReadyTasks.at to the producing call expression, closed BodyId and
+     * inline resumption requirement. Preserve any required scheduling turn and
+     * cancellation opportunity on immediate success.
+     * For each frame match its own Outcomes row. Request and value select
+     * completed, error selects failed, exhaustion selects exhausted. Close
+     * uses closed in the same row, even inside a suspended finalizer.
+     */
+    suspension(pause: Pause): Suspension {
+        design();
+    }
+
+    /** [lld] Resolve the applicable contextual entry for a replacement at its exact store point. */
+    replacement(point: Point, context: uint32): EntryKey | null {
+        design();
+    }
+
+    /** [lld] A producer's unopened frame accepts the first request or closes its owned inputs. */
+    initial(): Suspension | null {
+        design();
+    }
+
+    /** [lld]
+     * Number the inner entry and each checked outward transition by crossed
+     * scope position. Reserve preceding work at its own entry and give an
+     * exit without a scope a direct entry. Keep these keys stable across
+     * storage projections of the selected body.
+     */
+    entry(start: StartId, position: uint32): EntryKey {
+        design();
+    }
+
+    /** [lld]
+     * Follow the failed-end answer from the precise start and action. Preserve
+     * the surviving context, replace the pending transfer and start at the
+     * residual entry. Null requires proof that this action cannot fail here.
+     */
+    failure(start: StartId, action: ActionId): Departure | null {
+        design();
+    }
+
+    /** [lld]
+     * Require complete, unique signals per context, matching changes, reachable
+     * arrivals and continuations, replacement entries, delivery cases,
+     * failed-end tails and close. Confirm every event's owner, node and phase
+     * against its actual position and every bound against its checked inputs.
+     * Refuse a missing or conflicting answer before exposing a body.
+     */
+    complete(): boolean {
+        design();
+    }
+}

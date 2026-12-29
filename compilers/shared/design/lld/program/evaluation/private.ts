@@ -71,6 +71,11 @@ export function requestsIn(bindings: Bindings, headers: Headers, helpers: IdList
     design();
 }
 
+/** [lld]
+ * Use Bodies.searchFragment and searchDefinition for trial activation,
+ * and Bodies.lowerOperand for each committed operand. Both paths borrow
+ * the project stamp source. Keep evaluation on the same verified operations.
+ */
 export class PrivateGroup {
     constructor(bindings: Bindings, inputs: Initializers, reached: Reached, asked: Asked | null) {
         design();

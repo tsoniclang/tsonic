@@ -9,10 +9,11 @@
 import type { Sources } from "../templates/sources.js";
 import type { DriverSource } from "../../source/project.js";
 import { design } from "../../design.js";
+import type { BodyStamps } from "../../core/bodies/structure.js";
 import type { IdList } from "../../base/identity/list.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
 import type { Activations } from "./activations.js";
-import { type AppliedOperand } from "../templates/requests.js";
+import { type AppliedOperand, type Origin } from "../templates/requests.js";
 import type { Body } from "../../core/bodies/body.js";
 import { type List } from "../../platform/list.js";
 import { type Source } from "../applications/translation.js";
@@ -26,6 +27,19 @@ import type { Headers } from "../../signatures/contracts/completed.js";
 import { Demand } from "../applications/demand.js";
 import { ProgramRows } from "../rows/program.js";
 
+/** [lld] One written operand in a stored definition or in a separately supplied fragment. */
+export class OperandSource {
+    /** [lld] The exact expression selected by the request. */
+    readonly input: Origin;
+    /** [lld] A constant or question supplies its source. Null uses the input owner's stored definition. */
+    readonly fragment: borrow<Source | null, fragment>;
+
+    /** [lld] Lend the fragment only for the duration of lowering this operand. */
+    constructor(input: Origin, fragment: Source | null) {
+        design();
+    }
+}
+
 export class Bodies {
     observe(this: mut<Bodies>): void {
         design();
@@ -33,7 +47,14 @@ export class Bodies {
     intoSources(this: owned<Bodies>): Sources {
         design();
     }
-    constructor(driver: DriverSource | null) {
+    /** [lld]
+     * Borrow the assembly's counter until publication. Lend it to Templates
+     * for prove, require and review, to BodyOutput with the current constants
+     * for body and fragment, to generated for synthetic bodies and to Expansion for applied operands. Use the
+     * same counter for waitingIn and Activations. A discarded search, error,
+     * trial or change of group never restores a serial.
+     */
+    constructor(driver: DriverSource | null, stamps: mut<BodyStamps>) {
         design();
     }
 
@@ -71,6 +92,44 @@ export class Bodies {
     }
 
     begin(this: mut<Bodies>): void {
+        design();
+    }
+
+    /** [lld] Start a private group's trial from an initializer or a question using this project's stamps. */
+    searchFragment(
+        this: mut<Bodies>,
+        search: mut<Activations>,
+        headers: mut<Headers>,
+        source: Source,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+
+    /** [lld] Lend the stored definition and the disjoint stamp source to the same activation search. */
+    searchDefinition(
+        this: mut<Bodies>,
+        search: mut<Activations>,
+        headers: mut<Headers>,
+        id: DeclarationId,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+
+    /** [lld]
+     * Lower the private group's operand into its current constants with the
+     * project counter. Use the supplied fragment or the stored owner for a
+     * declaration. Keep the group of arrows with the resulting body.
+     */
+    lowerOperand(
+        this: mut<Bodies>,
+        headers: mut<Headers>,
+        group: mut<Demand>,
+        operand: OperandSource,
+        rows: mut<ProgramRows>,
+        reports: mut<Reports>,
+    ): List<Body> | null {
         design();
     }
 
@@ -134,7 +193,8 @@ export class Bodies {
         design();
     }
 
-    review(headers: mut<Headers>, demand: mut<Demand>, index: uint32, reports: mut<Reports>): void {
+    /** [lld] A review can build temporary bodies and therefore consumes serials even on rejection. */
+    review(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, index: uint32, reports: mut<Reports>): void {
         design();
     }
 

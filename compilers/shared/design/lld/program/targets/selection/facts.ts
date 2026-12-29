@@ -1,9 +1,8 @@
 /** [lld]
- * Owns: Resolve entry requests and construct one selection
+ * Owns: Resolve entry requests and close reachability before publishing selected bodies
  * Excludes: Choosing the public platform facade
  */
 
-import type { Domain, SelectedBody } from "../control/bodies.js";
 import { design } from "../../../design.js";
 import type { Requirement } from "../../../core/storage/layout.js";
 import { Driver } from "../../rows/driver.js";
@@ -25,34 +24,41 @@ import { SelectedEnds } from "./ends.js";
 import { Failures } from "./failures.js";
 import { SelectedKernels } from "./demand.js";
 
-export type { Entry } from "../../rows/boundary.js";
-export type { Demand, Subject, Source } from "../../rows/demand.js";
-export type { SelectedKernels } from "./demand.js";
-
+/** [lld] Select by the existing application entry position. */
 export class ById implements ImplicitlyCopyable {
+    /** [lld] The requested program entry. */
     readonly entry: Id<Entry>;
     constructor(entry: Id<Entry>) {
         design();
     }
 }
 
+/** [lld] Resolve one library name in its specified root. */
 export class ByName implements ImplicitlyCopyable {
+    /** [lld] Root module of this library. */
     readonly root: ModuleId;
+    /** [lld] Exact exported spelling. */
     readonly name: string;
     constructor(root: ModuleId, name: string) {
         design();
     }
 }
 
+/** [lld] Disjoint supported forms of entry request. */
 export type Choice = ById | ByName;
 
+/** [lld] Locate an invalid request or unsatisfied demand before exposing any body. */
 export class SelectionIssue implements ImplicitlyCopyable {
     // Only an entry lookup has a choice position. A demand failure belongs
     // to the requesting package call, with the failed operation related.
+    /** [lld] Index of the invalid entry choice when applicable. */
     readonly position: uint32 | null;
+    /** [lld] Reason the selection cannot be delivered. */
     readonly reason: string;
 
+    /** [lld] Requesting site when one exists. */
     readonly site: SourceSite | null;
+    /** [lld] Corresponding failed operation, when distinct. */
     readonly related: SourceSite | null;
 
     constructor(position: uint32 | null, reason: string, site: SourceSite | null, related: SourceSite | null) {
@@ -60,69 +66,91 @@ export class SelectionIssue implements ImplicitlyCopyable {
     }
 }
 
-export class Selection {
+/** [lld] One owner for all demand, target, effect and support decisions. Never reads published bodies. */
+export class Facts {
+    /** [lld] Resolved entry points in caller order. */
     readonly entries: List<Entry>;
+    /** [lld] Closed demand chain, including implicit requests. */
     readonly demand: List<Demand>;
+    /** [lld] Reached subjects and dispatch chosen for each invocation. */
     readonly index: DemandIndex;
+    /** [lld] Selected type contents used to close duties. */
     readonly contents: TypeContents;
+    /** [lld] Number functions and closures once in the frozen program. */
     readonly bodies: BodyList;
+    /** [lld] Selected invocation and result loan flow. */
     readonly loans: LoanFlow;
+    /** [lld] Types reaching the native boundary. */
     readonly outside: Outside;
+    /** [lld] Selected implementations for each reachable receiver. */
     readonly dispatch: Dispatch;
+    /** [lld] Local and escaping failure answers. */
     readonly failures: Failures;
+    /** [lld] Observable end effects under this demand. */
     readonly ends: SelectedEnds;
+    /** [lld] Public names for types in the selected set. */
     readonly names: TypeNames;
+    /** [lld] Selected device entries with their execution domains. */
     readonly kernels: SelectedKernels;
+    /** [lld] Selected declaration attributes. */
     readonly attributes: List<uint32>;
 
+    /** [lld] First failed reachability obligation, if any. */
     readonly issue: SelectionIssue | null;
+    /** [lld] Host execution facilities actually required. */
     readonly driver: Driver;
 
+    /** [lld] Close demand including cleanup, callbacks, device reachability and executor needs. */
     constructor(program: Program, entries: owned<List<Entry>>) {
         design();
     }
 
-    // The selected number must be reached in this domain. A failed coverage
-    // check withholds the selection before any writer can request its body.
-    body(number: uint32, domain: Domain): borrow<SelectedBody, this> {
-        design();
-    }
-
     // Follow the same first-demand chain as for a missing job supplier or driver.
+    /** [lld] Follow the demand chain back to the originating call. */
     providerIssue(program: Program, demand: Demand, reason: string): SelectionIssue {
         design();
     }
 
     // Includes calls and cleanup. An executor loan alone does not tie a body to the program thread.
+    /** [lld] Include actual call and end dependencies on the program thread. */
     needsProgramThread(body: uint32): boolean {
         design();
     }
+    /** [lld] Include direct and transitive executor demand for this body. */
     needsExecutor(body: uint32): boolean {
         design();
     }
+    /** [lld] Executor required when invoking this callable type. */
     needsExecutorValue(type: TypeId): boolean {
         design();
     }
+    /** [lld] Executor required by this interface requirement. */
     needsExecutorRequirement(id: Id<Requirement>): boolean {
         design();
     }
+    /** [lld] Executor required by this type’s selected end. */
     needsExecutorRelease(type: TypeId): boolean {
         design();
     }
+    /** [lld] The body participates in indirect invocation. */
     indirectCaller(body: uint32): boolean {
         design();
     }
+    /** [lld] Selected observable work when this type ends. */
     endWork(type: TypeId): boolean {
         design();
     }
+    /** [lld] Selected closures of this type need no environment. */
     environmentFree(type: TypeId): boolean {
         design();
     }
+    /** [lld] A selected value of this type can require an end. */
     hasDuty(type: TypeId): boolean {
         design();
     }
 }
 
-export function select(program: Program, choices: List<Choice>): Selection | SelectionIssue {
+/** [lld] Resolve each application or library entry once in request order, rejecting ambiguity and repeats. */
+export function entriesOf(program: Program, choices: List<Choice>): List<Entry> | SelectionIssue {
     design();
 }

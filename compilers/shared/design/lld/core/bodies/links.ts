@@ -17,20 +17,27 @@ import type { ExpressionKind } from "./expressions.js";
 import type { StatementKind } from "./statements.js";
 import type { BindingRef, BodyStamp, ExpressionRef, Phase, Point, ScopeRef, StatementRef } from "./structure.js";
 
-// The containing field identifies a role. Repeated fields keep source order.
-
+/** [lld] One input at a named position on a parent. */
 export class Child implements ImplicitlyCopyable {
+    /** [lld] Evaluation owned by the child. */
     readonly expression: ExpressionRef;
+    /** [lld] Selected rights at this input. */
     readonly mode: PassingMode;
+    /** [lld] Point where the parent accepts the result. */
     readonly take: Point;
+    /** [lld] Test point on this child if it selects a control path. */
+    readonly decision: Point | null;
 
-    constructor(expression: ExpressionRef, mode: PassingMode, take: Point) {
+    constructor(expression: ExpressionRef, mode: PassingMode, take: Point, decision: Point | null) {
         design();
     }
 }
 
+/** [lld] Pair diagnostic origin with ordered semantic phases. */
 export class Site {
+    /** [lld] Location for diagnostics even after cloning. */
     readonly origin: Origin;
+    /** [lld] Phase names indexed by Point.phase. */
     readonly phases: List<Phase>;
 
     constructor(origin: Origin, phases: owned<List<Phase>>) {
@@ -38,9 +45,13 @@ export class Site {
     }
 }
 
+/** [lld] Boundaries kept through substitution before frame evidence exists. */
 export class Pause implements ImplicitlyCopyable {
+    /** [lld] Start of suspension. */
     readonly suspend: Point;
+    /** [lld] Position after delivery. */
     readonly resume: Point;
+    /** [lld] Point where closing is handled. */
     readonly close: Point;
 
     constructor(suspend: Point, resume: Point, close: Point) {
@@ -48,18 +59,25 @@ export class Pause implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Committed statement before selection. */
 export class StatementRow {
+    /** [lld] Origin and owned phases. */
     readonly site: Site;
-    readonly kind: StatementKind<Child, Pause>;
+    /** [lld] Named children with private use and pause references. */
+    readonly kind: StatementKind<Child, Pause, Point>;
 
-    constructor(site: owned<Site>, kind: owned<StatementKind<Child, Pause>>) {
+    constructor(site: owned<Site>, kind: owned<StatementKind<Child, Pause, Point>>) {
         design();
     }
 }
 
+/** [lld] Retain typed operands until the generic operation closes. */
 export class OpenScalar {
+    /** [lld] Symbolic operation to resolve. */
     readonly operation: OpenOperation;
+    /** [lld] First typed child. */
     readonly left: Child;
+    /** [lld] Second child for binary operations. */
     readonly right: Child | null;
 
     constructor(operation: OpenOperation, left: Child, right: Child | null) {
@@ -67,11 +85,13 @@ export class OpenScalar {
     }
 }
 
-// An open operator has typed operands in its committed child list. Replace it
-// with the selected expression and its phases during substitution.
+/** [lld] Committed expression before selection. */
 export class ExpressionRow {
+    /** [lld] Origin and owned phases. */
     readonly site: Site;
+    /** [lld] Result type subject to closure. */
     readonly type: TypeId;
+    /** [lld] Executable shape or an operation awaiting substitution. */
     readonly kind: ExpressionKind<Child, Target, Pause> | OpenScalar;
 
     constructor(site: owned<Site>, type: TypeId, kind: owned<ExpressionKind<Child, Target, Pause> | OpenScalar>) {
@@ -79,11 +99,17 @@ export class ExpressionRow {
     }
 }
 
+/** [lld] Associate one source or generated binding with proof storage. */
 export class Local implements ImplicitlyCopyable {
+    /** [lld] Identity of the binding. */
     readonly binding: BindingRef;
+    /** [lld] Declaring statement when present. */
     readonly declaration: StatementRef | null;
+    /** [lld] Original spelling when available. */
     readonly name: string | null;
+    /** [lld] Scope responsible for this binding. */
     readonly scope: ScopeRef;
+    /** [lld] Storage used privately for verification. */
     readonly slot: SlotId;
 
     constructor(
@@ -97,9 +123,13 @@ export class Local implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Relate lexical nesting to verification. */
 export class ScopeRow implements ImplicitlyCopyable {
+    /** [lld] Current executable scope. */
     readonly scope: ScopeRef;
+    /** [lld] Enclosing scope, absent at root. */
     readonly parent: ScopeRef | null;
+    /** [lld] Private scope identity used by the verifier. */
     readonly proof: ScopeId;
 
     constructor(scope: ScopeRef, parent: ScopeRef | null, proof: ScopeId) {
@@ -107,10 +137,11 @@ export class ScopeRow implements ImplicitlyCopyable {
     }
 }
 
-// Index once by OperationId. Position is the ordinal within this phase.
-
+/** [lld] Each operation has exactly one owner and phase. */
 export class Link implements ImplicitlyCopyable {
+    /** [lld] Semantic point assigned when the operation was made. */
     readonly point: Point;
+    /** [lld] Order among operations at that same point. */
     readonly position: uint32;
 
     constructor(point: Point, position: uint32) {
@@ -118,13 +149,21 @@ export class Link implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Sealed executable columns of a single body. */
 export class Structure {
+    /** [lld] Fresh stamp for all local references. */
     readonly owner: BodyStamp;
+    /** [lld] Root sequence even for an empty body. */
     readonly root: StatementRef;
+    /** [lld] Statements in reserved reference order. */
     readonly statements: List<StatementRow>;
+    /** [lld] Expression evaluations in reserved reference order. */
     readonly expressions: List<ExpressionRow>;
+    /** [lld] Local and synthetic storage associations. */
     readonly bindings: List<Local>;
+    /** [lld] Scope nesting with proof correspondence. */
     readonly scopes: List<ScopeRow>;
+    /** [lld] Forward links indexed by operation identity. */
     readonly links: List<Link>;
 
     constructor(
@@ -139,6 +178,7 @@ export class Structure {
         design();
     }
 
+    /** [lld] Return the recorded association without searching nearby operations. */
     link(operation: OperationId): Link {
         design();
     }

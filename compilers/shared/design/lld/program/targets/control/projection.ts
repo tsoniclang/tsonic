@@ -1,0 +1,51 @@
+/** [lld]
+ * Prove the common cleanup of each selected scope and project the work
+ * required for retained native storage. Departures owns the transfers.
+ */
+
+import { design } from "../../../design.js";
+import type { BindingRef } from "../../../core/bodies/structure.js";
+import type { owned, uint32 } from "../../../platform/core.js";
+import type { List } from "../../../platform/list.js";
+import type { Cleanup } from "./cleanup.js";
+
+/** [lld]
+ * One private plan for this selected body. Keep the verified work, its scope
+ * boundaries and the disposition of each incoming error if no work survives.
+ * Retain no operations, proof arena, borrowed selection or projected result.
+ */
+export class CleanupPlan {
+    /** [lld] Take the checked unfiltered duties, including guard dependencies, without retaining Departures. */
+    constructor(all: owned<Cleanup>, bindingCount: uint32) {
+        design();
+    }
+
+    /** [lld]
+     * Check every binding's owner and range before treating retained as a set.
+     * Omit only unretained ReleaseStorage and its dependent changes. Preserve
+     * observable infallible ends, independent changes, samples and destinations.
+     * Drop a choice only when both resulting arms agree. Keep keys stable and
+     * return a fresh projection on each call.
+     *
+     * Build the form from the remaining duties. Prove Ordered when all entries
+     * take suffixes of one order, each end is unconditional or tested by one
+     * named snapshot, and both outcomes continue through the same enabled ends.
+     * A failed suffix must differ only in the pending error and have one
+     * onward failure departure for that entry. Conditional order or divergent
+     * tails require General. Allocate a GeneralRef per surviving general plan.
+     * Resolve StepRef against that plan directly, including a local install
+     * with its own key in a scope whose lexical exit is Ordered. Give every
+     * empty suffix NoWork. No duties or guard state means a null region.
+     *
+     * Resolve incoming failures outward once. EnterCleanup names the first
+     * effective scope and its exact entry. Bypass only entries with no work,
+     * changes or samples. PassOn requires an unchanged error going straight
+     * to the caller, with no changes, displaced payload, pending context or
+     * intervening handler, finalizer or close. Handler keeps all other local
+     * transfers on the attached departure. Never infer this from signature
+     * failure alone. Recompute this decision for the retained set.
+     */
+    project(retained: List<BindingRef>): Cleanup {
+        design();
+    }
+}
