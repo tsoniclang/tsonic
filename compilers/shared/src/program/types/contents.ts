@@ -20,7 +20,8 @@ import { type Duty, dutyFinish, dutyRelease } from "../../verify/state/evidence.
 import type { Layouts } from "./layouts.js";
 
 // What a value of the type holds directly.
-export function inside(headers: Headers, layouts: Layouts, type: TypeId): IdList<TypeRow> {
+// Include hidden arguments for containment and obligations. A host call exposes only visible parts.
+export function inside(headers: Headers, layouts: Layouts, type: TypeId, hidden: boolean): IdList<TypeRow> {
     const types: borrow<Types> = headers.types();
     const kind = types.kind(type);
     let found = new IdList<TypeRow>();
@@ -32,7 +33,7 @@ export function inside(headers: Headers, layouts: Layouts, type: TypeId): IdList
                 found.append(field.type);
             }
         }
-        for (let slot: uint32 = 0; slot < types.argumentCount(type); slot += 1) {
+        for (let slot: uint32 = 0; hidden && slot < types.argumentCount(type); slot += 1) {
             const storage = types.hiddenArgument(type, slot);
             if (storage === null || !storage.present()) {
                 continue;
@@ -77,7 +78,7 @@ export class Contents {
             if (only !== null && only.same(dutyRelease) && headers.types().kind(holder).same(kindBlock)) {
                 continue;
             }
-            const found = inside(headers, layouts, holder);
+            const found = inside(headers, layouts, holder, true);
             for (let position: uint32 = 0; position < found.count(); position += 1) {
                 const part = found.at(position);
                 if (

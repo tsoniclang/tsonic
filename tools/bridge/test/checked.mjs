@@ -1,3 +1,4 @@
+import { diagnostics, readerDependencies } from "./platform.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -11,25 +12,6 @@ const outside = new URL("../examples/outside/", import.meta.url);
 const settings = JSON.parse(readFileSync(new URL("tsonic.json", outside)));
 const pkg = JSON.parse(readFileSync(new URL("package.json", outside)));
 const selection = Object.entries(settings.targets.rust.exports);
-const libraries = new URL("../../../libs/", import.meta.url);
-const platform = new URL("platform/rust/src/", libraries);
-
-function diagnostics(project) {
-    api.nativeEnding(project, ".rs");
-    const path = "native/diagnostics.rs";
-    api.addModule(project, "platform", "diagnostics.ts", readFileSync(new URL("diagnostics.ts", platform)));
-    api.mapModule(project, "platform", "./" + path, "native", path);
-    api.addDriver(project, "host", "platform", "diagnostics.ts", "raise");
-    api.describeModule(project, "native", path, path, readFileSync(new URL(path, platform), "utf8"));
-    api.declareBinding(project, "host.Fault", null, "Fault", "class", 0);
-    for (const name of ["kind", "code", "name"]) {
-        api.declareBinding(project, "host.Fault." + name, "Fault", name, "method", 0);
-    }
-    for (const name of ["fault", "damaged", "stack"]) {
-        api.declareBinding(project, "host." + name, null, name, "function", name === "stack" ? 0 : 1);
-    }
-}
-
 const packaging = authorSettings(["linux", "macos"]);
 export const options = {
     ...packaging,
@@ -54,7 +36,7 @@ function example(extra = {}) {
         api.addModule(project, options.instance, file, Buffer.from(text));
         api.addRoot(project, options.instance, file);
     }
-    diagnostics(project);
+    diagnostics(api, project);
     const checked = api.checkSource(project);
     assert(checked.program, JSON.stringify(checked.diagnostics[0] ?? checked.issue));
     return checked.program;
@@ -270,12 +252,6 @@ async function checkClient(output, main, modules, denied = false) {
     api.limitSource(project, 50, 1000000, 200000, 100);
     api.limitAnalysis(project, 1000, 3000000, 1000);
     api.limitEvaluation(project, 100000, 100, 500000);
-    api.mapModule(project, "sample", "platform:diagnostics", "platform", "diagnostics.ts");
-    for (const unit of ["utf8", "utf16", "units"]) {
-        const path = "text/" + unit + ".ts";
-        api.addModule(project, "common", path, readFileSync(new URL("common/src/" + path, libraries)));
-    }
-    api.mapModule(project, "sample", "common:text/utf8", "common", "text/utf8.ts");
     for (const [path, text] of output.shared) {
         if (!path.endsWith(".ts")) {
             continue;
@@ -289,7 +265,7 @@ async function checkClient(output, main, modules, denied = false) {
         api.mapModule(project, "app", "sample:" + file, "sample", file + ".ts");
     }
     api.addRoot(project, "app", "main.ts");
-    diagnostics(project);
+    readerDependencies(api, project, "sample");
     const result = api.checkSource(project);
     if (denied) {
         assert.equal(result.program, null);

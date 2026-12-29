@@ -127,6 +127,46 @@ export function workerTests(compile, whole) {
         }
     });
 
+    test("only the stored receiver argument is returned without a new host callback", () => {
+        const native = `export declare class Cell<T> implements Copy {
+            constructor(value: owned<T>);
+            value(): borrow<T, this>;
+            take(): origins<T, never>;
+            other(): origins<() => void, never>;
+        }`;
+        const method = {
+            ...whole,
+            requires: { text: "Keep the stored value live." },
+            reenters: false,
+            callsThroughResult: "none",
+            inputs: [],
+        };
+        const named = [
+            { name: "Cell", id: "cell", facts: { category: "handle", types: [{ takes: "any", storage: "stored" }] } },
+            {
+                name: "Cell.constructor",
+                id: "create",
+                facts: { ...whole, reenters: false, inputs: [{ keeps: true, calls: [] }] },
+            },
+            { name: "Cell.value", id: "read", facts: { ...method, receiver: { escapes: "result" } } },
+            { name: "Cell.take", id: "take", facts: { ...method, receiver: { escapes: "no" } } },
+            { name: "Cell.other", id: "other", facts: { ...method, receiver: { escapes: "no" } } },
+        ];
+        function use(member, refused) {
+            const entry = `import { Cell } from "./native.ts";
+                export function make(): once<() => void> & Send {
+                    return move((): void => {
+                        const cell = new Cell<() => void>(() => {});
+                        unsafe(() => cell.${member}())();
+                    });
+                }`;
+            compile(entry, { native, named, refused });
+        }
+        use("value", []);
+        use("take", []);
+        use("other", ["SEND01"]);
+    });
+
     test("a library can supply a tied value through a result, an input or a nested callback", () => {
         function outside(declaration, body, inputs, refused) {
             const source = `export declare function give${declaration};`;

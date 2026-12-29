@@ -344,6 +344,7 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32, tail: strin
     const member = !item.owner.isEmpty();
     const prefix = !member ? "export declare function " : item.link.receiver ? "" : "static ";
     if (member && item.name === "new" && result.text === forms.owner && generic.isEmpty() && !item.link.receiver) {
+        item.constructs = true;
         item.text = "constructor(" + args + ");";
     } else {
         item.text = prefix + item.name + generic + "(" + args + "): " + result.text + ";";

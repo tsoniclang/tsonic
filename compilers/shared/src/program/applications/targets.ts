@@ -15,7 +15,7 @@ import { Error, type borrow, type mut, type uint32 } from "../../platform/core.j
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { type Kind, kindCallable, kindInterface } from "../../types/domains/domains.js";
+import { type Kind, kindCallable, kindInterface, kindNominal, kindVariable } from "../../types/domains/domains.js";
 import { type TypeRow, type Input, PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import type { Selected } from "../../typing/rows/targets.js";
 import { selectedKey } from "../projection/applications.js";
@@ -229,7 +229,7 @@ class Crossing {
                     }
                 }
             } else {
-                const parts = inside(headers, demand.layouts, type);
+                const parts = inside(headers, demand.layouts, type, false);
                 for (let i: uint32 = 0; i < parts.count(); i += 1) {
                     this.add(parts.at(i), incoming);
                 }
@@ -239,13 +239,36 @@ class Crossing {
     }
 }
 
+function storedResult(headers: Headers, demand: Demand, external: ExternalId): boolean {
+    const key = demand.externals.at(external);
+    const owner = key.owner;
+    const types = headers.types();
+    if (owner === null || !types.kind(owner).same(kindNominal) || demand.externals.rules(external).receiver === null) {
+        return false;
+    }
+    const result = headers.bodyResult(key.declaration());
+    if (result === null || !types.kind(result).same(kindVariable)) {
+        return false;
+    }
+    const variable = types.variable(result);
+    if (!variable.declaration.same(types.nominalOwner(owner))) {
+        return false;
+    }
+    const storage = types.hiddenArgument(owner, variable.position);
+    return storage !== null && storage.present() && !storage.pending();
+}
+
+// A stored receiver parameter returned as itself is data from the program.
+// A concrete callback in the declaration still comes from the host, even at the same closed type.
 export function supplies(headers: Headers, demand: Demand, external: ExternalId): boolean {
     const header = demand.externals.header(external);
     const signature = header.signature;
     const rules = demand.externals.rules(external);
     const types = headers.types();
     let crossing = new Crossing();
-    crossing.add(types.resultType(signature), true);
+    if (!storedResult(headers, demand, external)) {
+        crossing.add(types.resultType(signature), true);
+    }
     const owner = demand.externals.at(external).owner;
     if (rules.receiver !== null && owner !== null) {
         const receiver = rules.input(0);

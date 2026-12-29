@@ -1,3 +1,4 @@
+import { readerDependencies } from "../../../../tools/bridge/test/platform.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -20,7 +21,8 @@ const options = {
     consumers: ["csharp", "mojo"],
     provider: "sample:",
     consumerPackage: "@example/network",
-    resources: [{ retire: "io.close", closed: { kind: "Other", code: "EBADF", message: "Closed endpoint" } }],
+    dependencies: ["node_modules/@tsonic/platform-rust"],
+    resources: [{ retire: "io.close", closed: { kind: 0, code: "EBADF", message: "Closed endpoint" } }],
 };
 
 function write(path, text) {
@@ -74,6 +76,7 @@ async function checkPackage(directory) {
     }
     api.addModule(checked, "sample", "check.ts", load(fixture, "check.ts"));
     api.addRoot(checked, "sample", "check.ts");
+    readerDependencies(api, checked, "sample");
     const result = api.checkSource(checked);
     assert(result.program, JSON.stringify(result.diagnostics[0] ?? result.issue ?? result.limit));
 }

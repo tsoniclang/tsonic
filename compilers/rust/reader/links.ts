@@ -115,6 +115,23 @@ export class InputShape implements Copy {
     }
 }
 
+// The authored contract and an ordinary import can select the same Rust link.
+export class Binding implements Copy {
+    readonly id: string;
+    readonly owner: string | null;
+    readonly name: string;
+    readonly form: string;
+    readonly arity: uint32;
+
+    constructor(id: string, owner: string | null, name: string, form: string, arity: uint32) {
+        this.id = id + "#binding";
+        this.owner = owner;
+        this.name = name;
+        this.form = form;
+        this.arity = arity;
+    }
+}
+
 export class Item {
     readonly id: string;
     readonly name: string;
@@ -129,6 +146,8 @@ export class Item {
     dependencies: string[];
     facts: Fact[];
     nativeFile: boolean;
+    binding: Binding | null;
+    constructs: boolean;
     link: Link;
     reason: string;
     signature: InputShape[] | null;
@@ -147,6 +166,8 @@ export class Item {
         this.dependencies = [];
         this.facts = [];
         this.nativeFile = false;
+        this.binding = null;
+        this.constructs = false;
         this.link = new Link(path);
         this.reason = "";
         this.signature = null;

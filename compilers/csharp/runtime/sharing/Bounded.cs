@@ -11,6 +11,14 @@ public abstract class Owner : IDisposable
     public abstract void Dispose();
 }
 
+public interface IHostFailure
+{
+    uint? Kind { get; }
+    int? Number { get; }
+    string? Code { get; }
+    string? Place { get; }
+}
+
 // Copies still refer to the one claim on the caller's stack. Only managed
 // environments, never these references, are handed to a worker.
 public readonly ref struct ScopeBody<T> where T : Owner

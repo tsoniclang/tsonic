@@ -4,10 +4,17 @@
 
 Follow shared part 21 section 12 and the [author tool](../../../tools/bridge/design/HLD.md).
 C# and Mojo pin one installation of `@tsonic/service` at 0.3.0. It supplies
-`service:`. Rust and JavaScript do not depend on it. This package never
-imports common. One checked Rust project supplies the public operations.
-Keep the generator independent of the platform. Its checked export and
-failure plans govern the readers, signatures, lifetimes and errors.
+`service:`. Rust and JavaScript do not depend on it. Generated readers may import
+only `common:text/utf8` and `common:host-failure` from common. Use the
+library codec and the platform diagnostic contract. Keep the reader
+independent of any library operation implemented through the service.
+
+One checked Rust project supplies the public operations. Its producer
+uses the existing common implementations for child processes, file
+watches, signals, process settings and OS queries. The restriction on
+reader imports applies only to the generated package. Keep the
+generator independent of the platform. The checked exports, roles and
+shapes govern the readers, signatures, lifetimes and errors.
 
 ## Selection
 
@@ -88,7 +95,10 @@ accepting a release.
 ## Build procedure
 
 Call `createProducer` in `producer.mjs` with a fresh path. Install the
-pinned inputs from its manifest in that project.
+pinned inputs from its manifest in that project. In that fresh install
+resolve the platform's Cargo dependency to the sibling Rust runtime.
+Use this single runtime for both the platform and the producer, including
+the failure type. Keep the distributed platform manifest unchanged.
 Use the [author command](../../../tools/bridge/README.md) to emit the writer manifest,
 project graph and Rust sources together. In a clean checkout on each
 system import `prepareService` from `stage.mjs` and call it with the
