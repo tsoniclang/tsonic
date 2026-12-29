@@ -5,7 +5,7 @@ import { mismatch } from "../reader/cargo";
 import { dependency } from "../reader/tool";
 import { Reader, applicationModules, installedSource, standard } from "../reader/describe";
 import { Binding, Fact, Forward, InputShape, Item, Library, Omission } from "../reader/links";
-import { handbook } from "./project";
+import { CargoEdges, handbook } from "./project";
 
 function state(answer: mut<Answer>, id: string, fact: Fact): void {
     const subject = fact.subject;
@@ -83,6 +83,7 @@ class Request {
 
 class Sources {
     private readonly application: string;
+    private edges: CargoEdges;
     private pending: uint32[];
     private lookup: Map<string, uint32>;
     private queue: Request[];
@@ -90,6 +91,7 @@ class Sources {
 
     constructor(application: string) {
         this.application = application;
+        this.edges = new CargoEdges(application);
         this.pending = [];
         this.lookup = new Map<string, uint32>();
         this.queue = [];
@@ -251,15 +253,35 @@ class Sources {
         }
     }
 
+    private load(this: mut<Sources>, reader: mut<Reader>, index: uint32): Library {
+        const folder = this.queue[index].folder;
+        const module = this.queue[index].module;
+        const all = this.queue[index].all;
+        if (folder === this.application || standard(module.split("::")[0])) {
+            return all ? reader.read(folder, module) : reader.select(folder, module, this.queue[index].names);
+        }
+        const request = this.edges.resolve(folder, module);
+        if (!request.error.isEmpty()) {
+            let lib = new Library(module);
+            lib.code = "RUST_LINK";
+            lib.error = request.error;
+            return move(lib);
+        }
+        const empty: string[] = [];
+        const names: borrow<string[]> = all ? empty : this.queue[index].names;
+        let lib = reader.selectFrom(request.folder, request.module, names, request.producer);
+        if (!request.missing.isEmpty()) {
+            reader.requireEdge(lib, request.missing);
+        }
+        return move(lib);
+    }
+
     read(this: mut<Sources>, reader: mut<Reader>, answer: mut<Answer>): boolean {
         for (let step: uint32 = 0; step < this.pending.len(); step += 1) {
             const i = this.pending[step];
             this.queue[i].queued = false;
             const folder = this.queue[i].folder;
-            const module = this.queue[i].module;
-            let lib = this.queue[i].all
-                ? reader.read(folder, module)
-                : reader.select(folder, module, this.queue[i].names);
+            let lib = this.load(reader, i);
             if (!lib.error.isEmpty()) {
                 answer.refuse(lib.code, lib.error);
                 return false;

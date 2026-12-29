@@ -73,15 +73,19 @@ Append these tables to Cargo.toml.
 
 Cargo’s default panic profile works. The optional release setting `panic = "abort"` can reduce binary size. The runtime guards calls into native code under either profile.
 
-Add the runtime with `cargo add --path node_modules/@tsonic/rust/runtime`.
+Add the runtime, the platform crate and the crate used directly by generated platform calls.
+
+    cargo add --path node_modules/@tsonic/rust/runtime
+    cargo add --path node_modules/@tsonic/platform-rust
+    cargo add libc@0.2
 
 For a Rust library output use `cargo init --lib` and [lib] with
 `path = "out/rust/lib.rs"` in place of [[bin]]. Substitute the configured
 output folder where applicable. Pure source libraries need no Cargo files
 for distribution. See [part 1](01-output.md#9-files-of-a-build).
 
-Check and build identify version and dependency problems with RUST_VERSION,
-and missing output paths with RUST_LINK. Give the exact
+Check and build identify tool and runtime version problems with RUST_VERSION,
+and missing crate edges or output paths with RUST_LINK. Give the exact
 command or manifest lines. Neither command changes the Cargo project.
 Build writes target files, prints the next command and stops. Users run
 Cargo separately for setup, fetching, compiling, running and publishing.
@@ -221,7 +225,6 @@ the [native compiler build](../../../../docs/guide/rebuild.md) for that host.
 
 After the setup in section 3 run
 
-    cargo add --path node_modules/@tsonic/rust/runtime
     cargo fetch
     npx tsonic check
     npx tsonic build
@@ -251,8 +254,9 @@ Use the same Rust toolchain and command project as the native build.
 Run `node build/notices.mjs COMMAND/Cargo.lock INSTALL [CARGO_HOME ...]`.
 The script reads the standard library notices from the installed Rust
 documentation and the crate archives from the local Cargo caches. It
-verifies each archive against its lock checksum before reading license
-and attribution files with tar. The full lock includes dependencies for
+takes the inventory from locked offline Cargo metadata for all targets
+and features. Match each archive to its complete Cargo lock record as in
+[part 6](06-libraries.md#2-finding) before reading license and attribution files with tar. The full lock includes dependencies for
 other platforms. Set extra cache roots if needed. Missing source texts,
 unknown packages or unexpected lock entries stop collection for review.
 The script writes LICENSE and NOTICE-rust.txt into INSTALL.
@@ -297,12 +301,12 @@ the packed npm backend and native libraries into a clean client.
 | --- | --- |
 | packages that `check` and `build` accept and refuse; the files, the messages, the exit code; the printed line builds the program | command |
 | `new` in an empty folder, in one after `cargo init`, and for a library. Keep Cargo files unchanged. Check the setup text and the single handbook link for both `new` and `help`. | command |
-| Check a source library without Cargo files, then import a Rust crate in it. Only the second needs Cargo. With the same empty imports an application and a library with exports must both diagnose absent Cargo files. | command |
+| Check a source library without Cargo files, then import a Rust crate in it. Both need the tools. Only the second needs a Cargo project. With the same empty imports an application and a library with exports must both diagnose absent Cargo files. | command |
 | each check of versions. Run `--version` and help without platform tools or a Cargo project. | command |
 | Remove the tools from PATH for a Rust import and for a reached native file. Substitute an older compiler. Require RUST_VERSION and a location in each case. | command |
 | no `Cargo.lock`, a crate that is not fetched, a crate that does not build | command |
 | every finding of `build` comes from `check` too, such as a function that is missing in a native file | command |
-| a second `check` reuses a current answer. A feature change triggers a fresh inspection. Check file changes are confined to the inspection cache. When cargo is absent, a plain check reports the skipped manifest check once and build gives the setup message. A broken cargo or malformed manifest always fails | command |
+| a second `check` reuses a current answer. A feature change triggers a fresh inspection. Check file changes are confined to the inspection cache. When cargo or rustc is absent, both check and build give one setup message naming the missing tool and the install command. A broken cargo or malformed manifest always fails | command |
 | a source nested 128 deep is accepted by the finished command on the stack of an ordinary process, and 129 is refused at its place, in the dev profile too. If the stack is too small, the command does its work in a thread with a larger one. | self |
 | the finished command checks and builds a package in a folder in which `node` and `npm` cannot be found | self |
 | the compiler that Rust built gives the same output as the one on Node, and the compiler built from that result gives the same output again | self |

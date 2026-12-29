@@ -90,6 +90,17 @@ fn metadata(root: &Path, triple: &str) -> Checked<Json> {
     let data = run(root, "cargo", &["metadata", "--format-version", "1", "--locked", "--offline", "--filter-platform", triple], false)?;
     Ok(serde_json::from_str(&data)?)
 }
+pub fn cargoGraph(folder: &str) -> Rows {
+    let read = || -> Checked<Rows> {
+        let root = Path::new(folder).canonicalize()?;
+        let graph = metadata(&root, &target(&run(&root, "rustdoc", &["-vV"], false)?)?)?;
+        let mut rows = vec![text("")];
+        flatten(&mut rows, "", &graph, 1);
+        Ok(rows)
+    };
+    read().unwrap_or_else(problem)
+}
+
 fn array(value: &Json) -> Checked<&[Json]> {
     value.as_array().map(Vec::as_slice).ok_or_else(|| "Expected an array in Cargo metadata".into())
 }
@@ -373,28 +384,44 @@ impl Sources {
     fn paths(&self) -> Vec<PathBuf> { self.entries.iter().map(|(file,_)| file.clone()).collect() }
 }
 
+fn registry_checksum(home: &Path, pkg: &Json, lock: &Path) -> Checked<String> {
+    let name = string(&pkg["name"])?;
+    let version = string(&pkg["version"])?;
+    let archive = format!("{name}-{version}.crate");
+    if Path::new(&archive).file_name().and_then(|s| s.to_str()) != Some(archive.as_str()) {
+        return Err("Invalid Cargo registry identity".into());
+    }
+    let record = format!("\n[[package]]\nname = {}\nversion = {}\nsource = {}\n",
+        pkg["name"], pkg["version"], pkg["source"]);
+    let locked = fs::read_to_string(lock)?;
+    for index in fs::read_dir(home.join("registry/cache"))? {
+        let file = index?.path().join(&archive);
+        if file.is_file() {
+            let checksum = digest(fs::read(file)?);
+            if locked.contains(&format!("{record}checksum = \"{checksum}\"\n")) { return Ok(checksum); }
+        }
+    }
+    Err(format!("No cached archive matches Cargo.lock for {archive}").into())
+}
+
 fn snapshot(root: &Path, graph: &Json, pkg: &Json, compiler: &str, triple: &str) -> Checked<(Sources, String, String)> {
     let workspace = Path::new(string(&graph["workspace_root"])?);
     let lock = workspace.join("Cargo.lock");
-    let locked: Table = fs::read_to_string(&lock)?.parse()?;
-    let row = locked.get("package").and_then(Toml::as_array).and_then(|list| list.iter().find(|p| {
-        ["name", "version", "source"].iter().all(|&key| p.get(key).and_then(Toml::as_str) == pkg[key].as_str())
-    })).ok_or("Missing Cargo.lock entry")?;
+    let home = env::var_os("CARGO_HOME").map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env::var_os("HOME").unwrap_or_default()).join(".cargo"));
     let mut files = Sources::default();
     files.file(&lock)?;
     files.visit(graph, pkg, &mut BTreeSet::new())?;
     let folder = Path::new(string(&pkg["manifest_path"])?).parent().ok_or("Missing package directory")?;
-    let checksum = match row.get("checksum").and_then(Toml::as_str) {
-        Some(sum) => sum.to_owned(),
-        None => {
-            let own: Vec<_> = files.entries.iter().filter_map(|(file, hash)| {
-                if file == &lock { return None; }
-                Some((file.strip_prefix(folder).ok()?, hash))
-            }).collect();
-            digest(serde_json::to_vec(&own)?)
-        }
+    let checksum = if pkg["source"].as_str().is_some_and(|s| s.starts_with("registry+")) {
+        registry_checksum(&home, pkg, &lock)?
+    } else {
+        let own: Vec<_> = files.entries.iter().filter_map(|(file, hash)| {
+            if file == &lock { return None; }
+            Some((file.strip_prefix(folder).ok()?, hash))
+        }).collect();
+        digest(serde_json::to_vec(&own)?)
     };
-    let home = env::var_os("CARGO_HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(env::var_os("HOME").unwrap_or_default()).join(".cargo"));
     for dir in std::iter::once(home).chain(root.ancestors().map(|p| p.join(".cargo"))) {
         for name in ["config", "config.toml"] {
             let file = dir.join(name);
@@ -407,9 +434,9 @@ fn snapshot(root: &Path, graph: &Json, pkg: &Json, compiler: &str, triple: &str)
     Ok((files, key, checksum))
 }
 
-fn inspect(root: &Path, alias: &str, compiler: &str, triple: &str) -> Checked<Rows> {
+fn inspect(root: &Path, producer: &Path, alias: &str, compiler: &str, triple: &str) -> Checked<Rows> {
     let graph = metadata(root, triple)?;
-    let (pkg, lib, features) = selected(&graph, root, alias)?;
+    let (pkg, lib, features) = selected(&graph, producer, alias)?;
     let (files, key, checksum) = snapshot(root, &graph, pkg, compiler, triple)?;
     let base = root.join("target/tsonic/read").join(&key);
     let cached = base.join("signature-private.json");
@@ -432,7 +459,7 @@ fn inspect(root: &Path, alias: &str, compiler: &str, triple: &str) -> Checked<Ro
         let doc = work.path().join(triple).join("doc").join(format!("{}.json", string(&lib["name"])?));
         let contents = fs::read_to_string(&doc)?;
         let next = metadata(root, triple)?;
-        let (after, later, _) = snapshot(root, &next, selected(&next, root, alias)?.0, compiler, triple)?;
+        let (after, later, _) = snapshot(root, &next, selected(&next, producer, alias)?.0, compiler, triple)?;
         if key != later { return Err("Dependency inputs changed during documentation inspection".into()); }
         if !files.uncertain && !after.uncertain {
             serde_json::from_str::<Json>(&contents)?;
@@ -529,7 +556,7 @@ fn standard(folder: &Path, name: &str, compiler: &str, triple: &str) -> Checked<
     result(format!("{name}#{key}"), &files.paths(), &data, [name, release, &digest(&data)])
 }
 
-pub fn documentation(folder: &str, alias: &str) -> Rows {
+pub fn documentation(folder: &str, alias: &str, producer: &str) -> Rows {
     let builtin = matches!(alias, "std" | "alloc" | "core");
     let read = || -> Checked<Rows> {
         let root = fs::canonicalize(folder)?;
@@ -537,7 +564,7 @@ pub fn documentation(folder: &str, alias: &str) -> Rows {
         let compiler = run(&root, &tool, &["-vV"], false)?;
         let triple = target(&compiler)?;
         if builtin { standard(&root, alias, &compiler, &triple) }
-        else { inspect(&root, alias, &compiler, &triple) }
+        else { inspect(&root, Path::new(producer), alias, &compiler, &triple) }
     };
     read().unwrap_or_else(|err| {
         let hint = if builtin { "" } else { "\nCheck Cargo.toml and run cargo fetch for missing locked dependencies." };

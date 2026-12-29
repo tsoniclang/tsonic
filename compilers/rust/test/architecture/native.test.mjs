@@ -16,6 +16,12 @@ const approved = [
         "Claude 511, Ada A-2901 and A-2902, Rust LLD 8. SIMD operations without raw access.",
     ],
     [
+        "reader/tool.rs",
+        626,
+        "8b12d4d04b727cb35a08db64200cf5cc32a6a7d38e0991f9d7900f4e1271d4ca",
+        "Claude 560, Ada A-2940, Rust LLD 6. Inspect producer edges and validate registry archives against Cargo.lock.",
+    ],
+    [
         "runtime/async/sequence.rs",
         416,
         "89c3d57bc632ab2b9032eebc3fb73fad7421967ecbe23a9740acbeed50c8661d",
@@ -164,7 +170,6 @@ const approved = [
 const remaining = [
     ["reader/packages/memory/src/index.rs", 47, "50fe7cd13fb0854dab3f1addb71c29ac096f535a23ebdc2c42a972021bc403c5"],
     ["reader/packages/pointers/src/index.rs", 101, "296e70456884348bce5b4602483bcd2fe1f5c1ec60d14cd8e35d6c3d70ed5ad4"],
-    ["reader/tool.rs", 599, "54d6f8d633454db023b2bd945402da40adce296cf3d67da64b6e88baf4d0f0e7"],
     ["reader/workspace.rs", 137, "ca644d00c58f95f09c19b049f14412354beea96b796957987e855a0d5944d2c0"],
     ["runtime/async/traversal.rs", 295, "8da833457f122188c44909ba8b60b80c60475e95ee3d088214bc33accfa3e424"],
     ["runtime/collections/list.rs", 211, "811b7f7840280867e804237aa3e506dacbb604262c22bc2625b2af3b6c214c65"],

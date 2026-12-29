@@ -28,7 +28,6 @@
   "devDependencies": {
     "@tsonic/host": "file:../shared",
     "@tsonic/javascript": "file:../js",
-    "@tsonic/node-js": "file:../../libs/modules/node/js",
-    "smol-toml": "1.9.1"
+    "@tsonic/node-js": "file:../../libs/modules/node/js"
   }
 }

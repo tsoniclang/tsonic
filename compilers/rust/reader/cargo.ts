@@ -29,7 +29,7 @@ function compatible(text: string): boolean {
     return parts.len() === 3 || different;
 }
 
-// Pure programs require no cargo or rustc invocation.
+// Cargo has applied workspace inheritance before these checks.
 export function mismatch(folder: string, files: mut<Set<string>>): string | null {
     const fields = manifest(folder);
     if (!fields[0].isEmpty()) {
@@ -57,8 +57,7 @@ export function mismatch(folder: string, files: mut<Set<string>>): string | null
     return null;
 }
 
-// Toolchains can differ by working directory. A standard library document
-// can be read without Cargo. A later crate still needs the other tools.
+// Toolchains can differ by working directory. Crate inspection also needs Rustdoc.
 export class Tools {
     private compilers: Set<string>;
     private projects: Set<string>;
@@ -74,16 +73,16 @@ export class Tools {
             const words = report.split(" ");
             if (words.len() < 2 || words[0] !== "rustc" || words[1].isEmpty() || !compatible(words[1].split("-")[0])) {
                 const found = report.isEmpty() ? "unavailable" : report;
-                return `rustc is ${found}. Install Rust ${pinned} or later and check RUSTC and PATH.`;
+                return `rustc is ${found}. Run rustup toolchain install ${pinned} and check RUSTC and PATH.`;
+            }
+            if (toolVersion(folder, "cargo").isEmpty()) {
+                return `Cannot run cargo. Run rustup toolchain install ${pinned} and check PATH.`;
             }
             this.compilers.insert(folder);
         }
         if (project && !this.projects.contains(folder)) {
             if (toolVersion(folder, "rustdoc").isEmpty()) {
-                return "Cannot run rustdoc. Install Rust with rustdoc on PATH.";
-            }
-            if (toolVersion(folder, "cargo").isEmpty()) {
-                return "Cannot run cargo. Install Cargo and check PATH.";
+                return `Cannot run rustdoc. Run rustup toolchain install ${pinned} and check PATH.`;
             }
             this.projects.insert(folder);
         }
