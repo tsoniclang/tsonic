@@ -334,6 +334,14 @@ export class Program {
     }
 }
 
+// Evaluates a function whose result has the type. `write` gives the place or the slot with the result.
+export function result(program, type, write, limits) {
+    const code = program.code(), out = code.output(type), from = write(code);
+    code.leave(out, Array.isArray(from) ? code.copy(code.temporary(type), from) : from);
+    return program.value(code.done("result", out), limits);
+}
+export const constant = (program, type, value) => ({ constant: program.number(value, type) });
+
 const plenty = 4_000_000_000;
 
 export class Evaluation {
