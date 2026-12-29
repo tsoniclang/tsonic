@@ -347,9 +347,6 @@ export class Frame {
     }
 
     declare(this: mut<Frame>, id: LocalId, local: Local): void {
-        if (id.position < this.locals.count()) {
-            throw new Error("Unexpected order of local declarations");
-        }
         const inner = this.scope();
         const scope = this.naming ?? inner;
         const slot =
@@ -365,8 +362,20 @@ export class Frame {
                           this.occurrences.enclosing(),
                       ),
                   );
+        this.register(id, slot);
+    }
+
+    private register(this: mut<Frame>, id: LocalId, slot: SlotId): void {
+        if (id.position < this.locals.count()) {
+            throw new Error("Unexpected order of local declarations");
+        }
         this.locals.extend(id.position);
         this.locals.append(slot.position + 1);
+    }
+
+    bindPart(this: mut<Frame>, id: LocalId, input: LocalId): void {
+        const slot = this.slot(input);
+        this.register(id, slot);
     }
 
     slot(local: LocalId): SlotId {

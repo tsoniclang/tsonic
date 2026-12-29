@@ -731,7 +731,6 @@ export function selectedSuspension(assembly: mut<Assembly>, traversal: boolean):
                 pause.point.phase !== at.phase ||
                 pause.pending.phase === at.phase ||
                 !pause.cancellable ||
-                !pause.turnRequired ||
                 rowCount(pause.cases) !== 1 ||
                 !is<Outcomes>(event.outcomes)
             ) {

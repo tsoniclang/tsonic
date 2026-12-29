@@ -50,6 +50,7 @@ export function through(frame: mut<Frame>, slot: SlotId): PlaceId {
  * Preserve the checked arm, the selected cell or its dereference, and the single
  * evaluated index with its bounds point. Each access has its own occurrence.
  * A retained selector is used from its saved binding without repeating the check.
+ * A present payload uses the same ArmValue step as a narrowed view.
  */
 export function projected(
     frame: mut<Frame>,
