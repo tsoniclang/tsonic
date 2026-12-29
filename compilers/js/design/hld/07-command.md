@@ -124,7 +124,6 @@ The compiler as a project selects the functions of `index.ts` of the frontend an
 | build/compiler/generate.mjs | emitting the compiler with its platform |
 | build/compiler/build-frontend.mjs, check-frontend.mjs | the commands of [rebuild.md](../../docs/rebuild.md): the first uses the installed package, the second an emitted compiler |
 | build/load-compiler.mjs | the functions of an emitted compiler, by its manifest |
-| build/join.mjs | Link named exports of several generated modules into one file. Initialize each module once and preserve its live imports. |
 | build/platform/files.mjs, build/platform/verify.mjs | comparing the platform files with `runtime/node.json`, and showing that loading them does nothing |
 | build/platform/inputs.mjs | the files that the build reads, also those of the frontend and of `node-js` |
 | build/check-dist.mjs | that `dist` was built from these files, before packing |
@@ -200,7 +199,7 @@ the default, as in the installed command. For example a request for
 cases. Apply this to installed relative dependencies too. For an
 installed pair only the selected file enters the project. The common
 file establishes portability by its presence. Do not read its body,
-follow its imports or add a form. Restrict a target-only file. Mark
+follow its imports or add a form. Supply the file and address targets per command 21 §6. Mark
 a common-only public module of a multi-target library for the shared
 form check. The command still checks both files for the root project
 under [part 21](../../../../cli/command/design/21-command.md). A literal
@@ -364,7 +363,8 @@ map keyed by written parameter name. A class states its capabilities in
 `implements`. The shared frontend binds each marker to its subject and
 checks all declarations, including unused ones. The JavaScript writer
 consumes the checked `external(id)` and the selected provider steps.
-The marker supplies no JavaScript binding and emits no runtime call.
+The `binds` field selects an explicit JavaScript import. The marker
+itself emits no runtime call.
 
 Pass the selected source bytes once in the first build, the installed
 command and dependency collection. Retain directives when placing

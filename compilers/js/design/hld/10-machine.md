@@ -14,7 +14,12 @@ load. Consume operands once in source order. A projection returns its
 actual owner and previously evaluated key. No action dispatch, order
 tag, type test or source lookup belongs to the generated program.
 
-`emit/operations/machine.ts` maps the closed action and layout to an instruction.
+`emit/operations/machine.ts` maps actions that require a runtime call to
+their helper after layout selection. Do not request a helper for a local
+initial value, an interior address, a length, a slice descriptor, the
+code of a character or a whole-place replacement. List removal writes
+a bounds check and a splice for ordinary arrays. Only packed removal
+needs a helper. The slice writer owns swap and range checks.
 `emit/operations/machine-call.ts` reads ordered operands, validates the shared shape,
 executes the instruction and delivers the result. Dispatch on action before
 asking `program.types.carrier(target.type)` for a carrier. Whole-place
@@ -109,7 +114,9 @@ gives the hidden argument and fresh-job conventions.
 ## Fixture boundary
 
 Compile the typed client with the pinned shared machine fixture once.
-Exercise every closed action, bad order pairs, rejected shapes, actual
+Validate every closed action. Exercise direct instructions through emitted
+programs and linked operations through their selected helpers. Check
+bad order pairs, rejected shapes, actual
 slot mutations, prefix failure, cleanup and identity. Run the selected
 JavaScript bodies with the same runtime modules the linker supplies.
 Report these results separately from compiling a source project.

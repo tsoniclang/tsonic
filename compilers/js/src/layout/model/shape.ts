@@ -56,7 +56,6 @@ export const formBoolean = new Form("boolean");
 export const formString = new Form("string");
 export const formFunction = new Form("function");
 export const formObject = new Form("object");
-// An `Unknown` can be anything, so no test tells it apart.
 
 // A truth value, a text, a character, an index or absence, or an object of the runtime that never changes: a position, a pattern, a match.
 // An entry of a map is one too.
@@ -135,7 +134,7 @@ export class SliceShape implements ImplicitlyCopyable {
     }
 }
 
-// An object of a library, or an `Unknown`. The program only passes it on.
+// An opaque object. Only the provider can read its contents.
 export class HandleShape implements ImplicitlyCopyable {
     constructor() {}
 }
@@ -230,7 +229,7 @@ function nullable(types: Types, union: TypeId): boolean {
     return false;
 }
 
-// Two arms with the same form need a tag, and so does every arm beside an `Unknown`.
+// Two arms with the same form need a tag.
 function ambiguous(types: Types, union: TypeId): boolean {
     const count = types.alternativeCount(union);
     for (let left: uint32 = 1; left < count; left += 1) {
