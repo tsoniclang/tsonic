@@ -4,7 +4,7 @@
 
 import { design } from "../../design.js";
 import type { BodyForm } from "../../core/bodies/function.js";
-import type { ClosureId, InstanceId } from "../../core/storage/key.js";
+import type { BodyId, ClosureId, InstanceId } from "../../core/storage/key.js";
 import { type SlotId } from "../../core/storage/slot.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import type { borrow, uint32 } from "../../platform/core.js";
@@ -22,6 +22,11 @@ export class BodyList {
         design();
     }
     closure(id: ClosureId): uint32 {
+        design();
+    }
+
+    /** [lld] Recover the original instance or closure identity from its number in this list. */
+    identity(body: uint32): BodyId {
         design();
     }
 
