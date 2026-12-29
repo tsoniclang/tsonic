@@ -1,3 +1,4 @@
+import { retainLocal } from "../statements/iteration.js";
 import { completeAt, completedAt, enterCleanup } from "../cleanup/entries.js";
 import { armType } from "../../layout/shape.js";
 import { deliverValue, unionRead } from "../values/union.js";
@@ -110,7 +111,14 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
     let declaration = new Declare(index, initial, false);
     const address = addressable(source, use);
     declaration.materialized = !address && frame.routine.variables[index].mode === "in ";
-    frame.emit(move(declaration));
+    if (address && destination.storage.suspended && !frame.routine.variables[index].mode.isEmpty()) {
+        frame.type = target;
+        frame.type.address = true;
+        const descriptor = frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Of(() => ref ", ")"], [initial]));
+        retainLocal(frame, index, descriptor);
+    } else {
+        frame.emit(move(declaration));
+    }
     frame.type = frame.routine.variables[index].type;
     return frame.add(new Reference(index));
 }

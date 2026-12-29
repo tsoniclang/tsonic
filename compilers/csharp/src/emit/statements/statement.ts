@@ -33,11 +33,10 @@ import { mark } from "../frame/frame.js";
 import { writeUse, writeInto, writeStoredLoan, finishNever } from "../expressions/expression.js";
 import { checkBound } from "../expressions/places.js";
 import { storePlace, replace as replaceValue } from "./stores.js";
-import { request, exhaust, close, deliver, retainLocal, traversalElement } from "./iteration.js";
+import { request, exhaust, close, deliver, retainLocal, traversalElement, traversalSource } from "./iteration.js";
 import { operation } from "../values/number.js";
 import { protectedStarts, suffix } from "../cleanup/ordered.js";
-import { depart, leaving } from "./exits.js";
-import { distinct } from "../../tree/item.js";
+import { depart, leaving, overriding, loopExit } from "./exits.js";
 import { Type } from "../../tree/type.js";
 import { FieldAccess, Reference, Syntax, AsyncReader } from "../../tree/expression.js";
 import {
@@ -55,7 +54,6 @@ import {
     Return,
     Raise,
     Break,
-    Continue,
     Yield,
 } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
@@ -585,7 +583,7 @@ export function writeTraversal(
     id: StatementRef,
     node: Traversal<Use, Suspension, ItemDelivery>,
 ): void {
-    const sourceValue = writeUse(frame, source, node.source);
+    const sourceValue = traversalSource(frame, source, node);
     const item = frame.homes.local(node.item);
     const protocol: borrow<Protocol<Use>> = node.protocol;
     const unchanged = node.deliver.sourceUnchanged;
@@ -696,7 +694,9 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
     const last = node.finalizer;
     const live = handler !== null && source.body.statement(handler.body).reachable;
     const finish = last !== null && source.body.statement(last).reachable;
-    if (!live && !finish) {
+    if (node.leavesFinalizer && finish && last !== null) {
+        overriding(frame, source, node, last);
+    } else if (!live && !finish) {
         writeStatement(frame, source, node.body);
     } else {
         const body = child(frame, source, node.body);
@@ -706,13 +706,7 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
         const finalizer = last === null || !finish ? null : child(frame, source, last);
         frame.emit(new Try(body, fault, caught, finalizer));
     }
-    const after = eventAt(source.body, node.after);
-    if (after.reachable && !after.resumesWaiting) {
-        const outcome: borrow<Outcome | null> = outcomesAt(after, frame.context).completed;
-        if (is<Path>(outcome)) {
-            depart(frame, source, outcome.transfer);
-        }
-    }
+    completeAt(frame, source, node.after);
 }
 
 export function writeReturnValue(frame: mut<Frame>, source: Source, id: StatementRef, node: ReturnValue<Use>): void {
@@ -753,7 +747,11 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
     const mode = source.body.signature.result.mode;
     const byRef = !frame.routine.result.refReturn.isEmpty();
     const access = byRef ? (mode.read() ? "in " : "ref ") : "";
-    const result = leaving(frame, source, id, index, access);
+    const exit = leaving(frame, source, id, index, access);
+    if (exit.redirected) {
+        return;
+    }
+    const result = exit.value;
     if (is<SequenceBody | AsyncSequence>(source.body.form)) {
         frame.emit(new Yield(null));
     } else {
@@ -763,7 +761,7 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
 
 export function writeThrowValue(frame: mut<Frame>, source: Source, id: StatementRef, node: ThrowValue<Use>): void {
     const value = writeUse(frame, source, node.error);
-    const result = leaving(frame, source, id, value, "");
+    const result = leaving(frame, source, id, value, "").value;
     if (result === null) {
         throw new Error("Missing error payload");
     }
@@ -774,19 +772,25 @@ export function writeThrowValue(frame: mut<Frame>, source: Source, id: Statement
 }
 
 export function writeBreakLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: BreakLoop): void {
-    leaving(frame, source, id, null, "");
+    if (leaving(frame, source, id, null, "").redirected) {
+        return;
+    }
     const exit = loopExit(frame, node.loop, true);
     frame.emit(move(exit));
 }
 
 export function writeContinueLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: ContinueLoop): void {
-    leaving(frame, source, id, null, "");
+    if (leaving(frame, source, id, null, "").redirected) {
+        return;
+    }
     const exit = loopExit(frame, node.loop, false);
     frame.emit(move(exit));
 }
 
 export function writeCloseBody(frame: mut<Frame>, source: Source, id: StatementRef, node: CloseBody): void {
-    leaving(frame, source, id, null, "");
+    if (leaving(frame, source, id, null, "").redirected) {
+        return;
+    }
     frame.emit(new Yield(null));
 }
 
@@ -817,37 +821,6 @@ export function child(frame: mut<Frame>, source: Source, id: StatementRef): uint
     writeStatement(frame, source, id);
     frame.routine.leave();
     return block;
-}
-
-function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolean): Break | Continue {
-    let i = frame.loops.len();
-    while (i !== 0) {
-        i -= 1;
-        if (frame.loops[i] !== loop.position) {
-            continue;
-        }
-        const count = frame.switches.len();
-        const intercepted = breaking && count !== 0 && frame.switches[count - 1] > i;
-        const block = frame.loopBlocks[i];
-        const explicitStep = !breaking && frame.routine.blocks[block].advanceAt !== null;
-        if (explicitStep) {
-            if (frame.routine.blocks[block].advance.isEmpty()) {
-                const name = distinct("nextIteration", frame.routine.taken);
-                frame.routine.blocks[block].advance = name;
-            }
-            return new Continue(frame.routine.blocks[block].advance, true);
-        }
-        let label = "";
-        if (intercepted || i + 1 !== frame.loops.len()) {
-            if (frame.routine.blocks[block].label.isEmpty()) {
-                const name = distinct("outer", frame.routine.taken);
-                frame.routine.blocks[block].label = name;
-            }
-            label = frame.routine.blocks[block].label;
-        }
-        return breaking ? new Break(label) : new Continue(label, false);
-    }
-    throw new Error("Loop exit outside its target");
 }
 
 function testInBody(frame: mut<Frame>, block: uint32, test: uint32): void {

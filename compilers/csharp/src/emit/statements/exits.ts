@@ -1,6 +1,25 @@
+import type { ImplicitlyCopyable } from "@platform/core";
+import { distinct } from "../../tree/item.js";
 import { rowAt, rowCount, type List } from "@platform/list";
 import { type StatementRef, Leave } from "@core/bodies/structure";
-import { outcomesAt } from "../frame/events.js";
+import { Sequence, type StatementKind, type Protected } from "@core/bodies/statements";
+import {
+    type Use,
+    type Suspension,
+    type ItemDelivery,
+    FinalizeAt,
+    type Waiting,
+    Outcomes,
+    Normal,
+    BreakTo,
+    ContinueAt,
+} from "@program/targets/control/events";
+import { FinalizerJoin } from "../frame/frame.js";
+import { child, writeStatement } from "./statement.js";
+import { Break, Continue, Declare, Assign, If, Try, BlockStatement, Goto, Label } from "../../tree/statement.js";
+import { Syntax, DefaultValue } from "../../tree/expression.js";
+import { Type } from "../../tree/type.js";
+import { eventAt, outcomesAt } from "../frame/events.js";
 import { type Event, type Outcome, Path } from "@program/targets/control/events";
 import { Finish, ReturnResult, Raise, Closing } from "@program/targets/control/events";
 import { Return, Raise as Throw, Yield } from "../../tree/statement.js";
@@ -17,6 +36,10 @@ export function depart(frame: mut<Frame>, source: Source, departure: Departure):
 
 export function arrive(frame: mut<Frame>, source: Source, transfer: Transfer): void {
     const arrival = transfer.arrival;
+    if (is<FinalizeAt>(arrival) && is<Normal>(transfer.pending.reason)) {
+        redirect(frame, arrival, null, null, null);
+        return;
+    }
     if (!is<Finish>(arrival)) {
         // A local point resumes in its block. CLR protection owns handler and finally arrivals.
         return;
@@ -43,7 +66,7 @@ export function leaving(
     id: StatementRef,
     payload: uint32 | null,
     mode: string,
-): uint32 | null {
+): WrittenExit {
     const events: borrow<List<Event>> = source.body.statement(id).events;
     for (let i: uint32 = 0; i < rowCount(events); i += 1) {
         const event = rowAt(events, i);
@@ -54,14 +77,269 @@ export function leaving(
                 frame.routine.enter(prefix);
                 enterCleanup(frame, source, outcome.transfer, null);
                 frame.routine.leave();
+                const destination = outcome.transfer.arrival;
+                const pending = outcome.transfer.pending;
+                const saved = pending.payload;
+                if (is<FinalizeAt>(destination) && !is<Raise>(pending.reason)) {
+                    const target = saved === null ? null : frame.homes.local(saved);
+                    if (redirect(frame, destination, payload, target, prefix)) {
+                        return new WrittenExit(null, true);
+                    }
+                }
                 if (frame.routine.blocks[prefix].nodes.len() === 0) {
-                    return payload;
+                    return new WrittenExit(payload, false);
                 }
                 const result = payload === null ? null : frame.hold(payload, mode);
                 frame.routine.appendPrefix(prefix);
-                return result;
+                return new WrittenExit(result, false);
             }
         }
     }
-    return payload;
+    return new WrittenExit(payload, false);
+}
+
+export class WrittenExit implements ImplicitlyCopyable {
+    readonly value: uint32 | null;
+    readonly redirected: boolean;
+    constructor(value: uint32 | null, redirected: boolean) {
+        this.value = value;
+        this.redirected = redirected;
+    }
+}
+
+export function overriding(frame: mut<Frame>, source: Source, node: Protected, last: StatementRef): void {
+    const sequence: borrow<StatementKind<Use, Suspension, ItemDelivery>> = source.body.statement(last).kind;
+    if (!is<Sequence>(sequence)) {
+        throw new Error("A projected finalizer requires a sequence");
+    }
+    const entry = eventAt(source.body, sequence.enter);
+    openJoin(frame, last, entry);
+    const fault = protectedBody(frame, source, node, entry);
+    const join = frame.joins.pop();
+    if (join === null) {
+        throw new Error("Missing C# finalizer join");
+    }
+    if (join.jumped) {
+        frame.emit(new Label(join.label));
+    }
+    const block = child(frame, source, last);
+    frame.emit(new BlockStatement(block));
+    if (eventAt(source.body, sequence.fallthrough).reachable) {
+        finishJoin(frame, source, join, entry, fault);
+    }
+}
+
+function openJoin(frame: mut<Frame>, last: StatementRef, entry: Event): void {
+    const rows: borrow<Outcomes | List<Outcomes>> = entry.outcomes;
+    const count: uint32 = is<Outcomes>(rows) ? 1 : rowCount(rows);
+    let selector: uint32 | null = null;
+    if (count > 1) {
+        const home = frame.temporary(new Type("uint"), "pending");
+        const zero = frame.add(new Syntax(["0U"], []));
+        frame.emit(new Declare(home, zero, false));
+        selector = home;
+    }
+    let join = new FinalizerJoin(last.position, frame.nextLabel, selector);
+    frame.nextLabel += 1;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const wait = waiting(entry, i);
+        const payload = wait.pending.payload;
+        if (!is<ReturnResult>(wait.pending.reason) || payload === null) {
+            continue;
+        }
+        const home = frame.homes.local(payload);
+        if (!join.results.insert(home)) {
+            continue;
+        }
+        let live = false;
+        for (const outer of frame.joins) {
+            if (outer.results.contains(home)) {
+                live = true;
+            }
+        }
+        if (!live) {
+            const outer = frame.type;
+            frame.type = frame.routine.variables[home].type;
+            const initial = frame.add(new DefaultValue());
+            frame.emit(new Declare(home, initial, false));
+            frame.type = outer;
+        }
+    }
+    frame.joins.push(move(join));
+}
+
+function redirect(
+    frame: mut<Frame>,
+    destination: FinalizeAt,
+    payload: uint32 | null,
+    result: uint32 | null,
+    prefix: uint32 | null,
+): boolean {
+    let i = frame.joins.len();
+    while (i !== 0) {
+        i -= 1;
+        if (frame.joins[i].body !== destination.body.position) {
+            continue;
+        }
+        if (payload !== null && result !== null) {
+            const place = frame.add(new Reference(result));
+            frame.emit(new Assign(place, payload, "="));
+        }
+        if (prefix !== null) {
+            frame.routine.appendPrefix(prefix);
+        }
+        const selector = frame.joins[i].selector;
+        if (selector !== null) {
+            const place = frame.add(new Reference(selector));
+            const choice = frame.add(new Syntax([`${destination.context}U`], []));
+            frame.emit(new Assign(place, choice, "="));
+        }
+        if (prefix !== null) {
+            frame.joins[i].jumped = true;
+            const label = frame.joins[i].label;
+            frame.emit(new Goto(label));
+        }
+        return true;
+    }
+    return false;
+}
+
+function protectedBody(frame: mut<Frame>, source: Source, node: Protected, entry: Event): uint32 | null {
+    const handler = node.handler;
+    const rows: borrow<Outcomes | List<Outcomes>> = entry.outcomes;
+    const count: uint32 = is<Outcomes>(rows) ? 1 : rowCount(rows);
+    let raised: uint32 | null = null;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (is<Raise>(waiting(entry, i).pending.reason)) {
+            raised = i;
+        }
+    }
+    const outside = frame.routine.child();
+    frame.routine.enter(outside);
+    if (handler !== null && source.body.statement(handler.body).reachable) {
+        const body = child(frame, source, node.body);
+        const error = handler.error;
+        const fault = error === null ? null : frame.homes.local(error);
+        const caught = child(frame, source, handler.body);
+        frame.emit(new Try(body, fault, caught, null));
+    } else {
+        writeStatement(frame, source, node.body);
+    }
+    frame.routine.leave();
+    if (raised === null) {
+        frame.emit(new BlockStatement(outside));
+        return null;
+    }
+    frame.requests.runtime.faults = true;
+    const fault = frame.temporary(new Type("global::Tsonic.Runtime.Fault"), "pendingFault");
+    const empty = frame.add(new Syntax(["null!"], []));
+    frame.emit(new Declare(fault, empty, false));
+    const local = frame.temporary(new Type("global::Tsonic.Runtime.ErrorValue"), "caught");
+    const block = frame.routine.child();
+    frame.routine.enter(block);
+    const held = frame.add(new Reference(local));
+    const error = frame.add(new Syntax(["", ".Exception"], [held]));
+    const target = frame.add(new Reference(fault));
+    frame.emit(new Assign(target, error, "="));
+    const last = node.finalizer;
+    if (last !== null) {
+        redirect(frame, new FinalizeAt(last, raised), null, null, null);
+    }
+    frame.routine.leave();
+    frame.emit(new Try(outside, local, block, null));
+    return fault;
+}
+
+function waiting(entry: Event, index: uint32): borrow<Waiting, entry> {
+    return rowAt(entry.at(index).context.waiting, 0);
+}
+
+function finishJoin(frame: mut<Frame>, source: Source, join: FinalizerJoin, entry: Event, fault: uint32 | null): void {
+    const rows: borrow<Outcomes | List<Outcomes>> = entry.outcomes;
+    const count: uint32 = is<Outcomes>(rows) ? 1 : rowCount(rows);
+    const selector = join.selector;
+    let normal = false;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const wait = waiting(entry, i);
+        if (is<Normal>(wait.pending.reason)) {
+            normal = true;
+            continue;
+        }
+        if (selector === null) {
+            resumeWaiting(frame, source, wait, fault);
+            return;
+        }
+        const subject = frame.add(new Reference(selector));
+        const condition = frame.add(new Syntax(["", ` == ${i}U`], [subject]));
+        const block = frame.routine.child();
+        frame.routine.enter(block);
+        resumeWaiting(frame, source, wait, fault);
+        frame.routine.leave();
+        frame.emit(new If(condition, block, null));
+    }
+    if (!normal) {
+        const invalid = frame.add(new Syntax(["new global::System.Diagnostics.UnreachableException()"], []));
+        frame.emit(new Throw(invalid));
+    }
+}
+
+function resumeWaiting(frame: mut<Frame>, source: Source, pending: Waiting, fault: uint32 | null): void {
+    const reason = pending.pending.reason;
+    const slot = pending.pending.payload;
+    const home = slot === null ? null : frame.homes.local(slot);
+    const result = home === null ? null : frame.add(new Reference(home));
+    if (!is<Raise>(reason) && rowCount(pending.resume) !== 0) {
+        const next = rowAt(pending.resume, 0);
+        if (is<FinalizeAt>(next)) {
+            const prefix = frame.routine.child();
+            if (redirect(frame, next, result, home, prefix)) {
+                return;
+            }
+        }
+    }
+    if (is<ReturnResult>(reason)) {
+        frame.emit(new Return(result, !frame.routine.result.refReturn.isEmpty()));
+    } else if (is<BreakTo>(reason)) {
+        const exit = loopExit(frame, reason.loop, true);
+        frame.emit(move(exit));
+    } else if (is<ContinueAt>(reason)) {
+        const exit = loopExit(frame, reason.loop, false);
+        frame.emit(move(exit));
+    } else if (is<Closing>(reason)) {
+        frame.emit(new Yield(null));
+    } else if (is<Raise>(reason) && fault !== null) {
+        const error = frame.add(new Reference(fault));
+        frame.emit(new Throw(error));
+    }
+}
+
+export function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolean): Break | Continue {
+    let i = frame.loops.len();
+    while (i !== 0) {
+        i -= 1;
+        if (frame.loops[i] !== loop.position) {
+            continue;
+        }
+        const count = frame.switches.len();
+        const intercepted = breaking && count !== 0 && frame.switches[count - 1] > i;
+        const block = frame.loopBlocks[i];
+        const explicitStep = !breaking && frame.routine.blocks[block].advanceAt !== null;
+        if (explicitStep) {
+            if (frame.routine.blocks[block].advance.isEmpty()) {
+                const name = distinct("nextIteration", frame.routine.taken);
+                frame.routine.blocks[block].advance = name;
+            }
+            return new Continue(frame.routine.blocks[block].advance, true);
+        }
+        let label = "";
+        if (intercepted || i + 1 !== frame.loops.len()) {
+            if (frame.routine.blocks[block].label.isEmpty()) {
+                const name = distinct("outer", frame.routine.taken);
+                frame.routine.blocks[block].label = name;
+            }
+            label = frame.routine.blocks[block].label;
+        }
+        return breaking ? new Break(label) : new Continue(label, false);
+    }
+    throw new Error("Loop exit outside its target");
 }

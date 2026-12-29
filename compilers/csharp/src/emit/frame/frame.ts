@@ -36,6 +36,7 @@ export class Frame {
     nextLabel: uint32;
     switches: uint32[];
     protectedScopes: Set<uint32>;
+    joins: FinalizerJoin[];
 
     emit(this: mut<Frame>, item: owned<Statement>): void {
         this.requests.runtime.statement(item);
@@ -75,6 +76,7 @@ export class Frame {
         this.nextLabel = 0;
         this.switches = [];
         this.protectedScopes = new Set<uint32>();
+        this.joins = [];
     }
 
     value(this: mut<Frame>, expression: owned<Expression>, site: Line): uint32 {
@@ -137,4 +139,20 @@ export function mark(program: Program, root: string, site: SourceSite): Line {
         }
     }
     return new Line("", 1, 1, true);
+}
+
+export class FinalizerJoin {
+    readonly body: uint32;
+    readonly label: uint32;
+    readonly selector: uint32 | null;
+    results: Set<uint32>;
+    jumped: boolean;
+
+    constructor(body: uint32, label: uint32, selector: uint32 | null) {
+        this.body = body;
+        this.label = label;
+        this.selector = selector;
+        this.results = new Set<uint32>();
+        this.jumped = false;
+    }
 }
