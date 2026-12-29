@@ -167,6 +167,12 @@ export function activeType(program: Program, type: TypeId, value: ConstantId): T
     design();
 }
 
+// [lld] True for a native handle that is Copy. It names storage, so its stored
+// arguments count for escape, finish and thread checks but not for its release.
+export function copiedHandle(program: Program, type: TypeId): boolean {
+    design();
+}
+
 export function optionalPayload(program: Program, type: TypeId): TypeId | null {
     design();
 }
