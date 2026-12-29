@@ -25,7 +25,7 @@ import { operatorOr, operatorEqual } from "../../tree/operator.js";
 import { enterCleanup } from "../cleanup/entries.js";
 import { eventAt } from "../frame/events.js";
 import type { Reading } from "../frame/source.js";
-import { arrive, loopJump } from "../statements/exits.js";
+import { arrive, follow, loopJump } from "../statements/exits.js";
 import { movedOut, followed } from "../slots/moved.js";
 
 export function preserve(
@@ -101,7 +101,7 @@ export function nativeSelector(
         throw new Error("Expected a lexical finalizer sequence");
     }
     const exit = eventAt(reading.body, suite.kind.fallthrough);
-    if (!exit.reachable || !exit.resumesWaiting) {
+    if (!exit.reachable) {
         return null;
     }
     const groups = reading.cleanup.nativeGroups(exit);
@@ -164,7 +164,9 @@ export function finishWaiting(reading: Reading, frame: mut<Frame>, id: Statement
             frame.emission.handle(event, group, signalCompleted, disposition(edge));
         }
         frame.begin();
-        if (edge !== null && is<Path>(edge)) {
+        if (!event.resumesWaiting) {
+            follow(reading, frame, edge);
+        } else if (edge !== null && is<Path>(edge)) {
             enterCleanup(reading, frame, edge.transfer, null);
         }
         const body = frame.end();

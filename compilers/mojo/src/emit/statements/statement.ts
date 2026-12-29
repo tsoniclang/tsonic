@@ -10,7 +10,7 @@ import {
     finishLoop,
     loopJump,
 } from "./exits.js";
-import { samePoint, type StatementRef } from "@core/bodies/structure";
+import { sameNode, samePoint, type StatementRef } from "@core/bodies/structure";
 import { inlinePhases, handled, disposition } from "../frame/signals.js";
 import {
     signalLeft,
@@ -229,10 +229,13 @@ function writeSequence(reading: Reading, frame: mut<Frame>, id: StatementRef, no
             const stop = invoke0(frame.link.tree, callee);
             frame.statement(new Discard(stop, true));
         }
-        if (!exit.resumesWaiting && edge !== null) {
+        const depth = rowCount(frame.nativeRoutes);
+        const grouped =
+            depth !== 0 && sameNode(rowAt(frame.nativeRoutes, depth - 1).target, id) && answers.left === null;
+        if (!exit.resumesWaiting && !grouped && edge !== null) {
             handled(reading, frame, exit, answers.left === null ? signalCompleted : signalLeft, disposition(edge));
         }
-        if (exit.resumesWaiting) {
+        if (exit.resumesWaiting || grouped) {
             finishWaiting(reading, frame, id, exit);
         } else if (
             root &&
@@ -502,13 +505,13 @@ function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node
         }
         complete(reading, frame, node.subject.observe);
         complete(reading, frame, node.subject.handoff);
-        labelChain(reading, frame, node, name, 0);
+        labelChain(reading, frame, id, name, 0);
         return;
     }
     const value = required(reading, frame, node.subject);
     complete(reading, frame, node.subject.handoff);
     if (constants) {
-        labelChain(reading, frame, node, value, 0);
+        labelChain(reading, frame, id, value, 0);
         return;
     }
     const initial = truth(frame.link.tree, false);
@@ -823,7 +826,11 @@ function constantChoice(node: Choose<Use>): boolean {
     return true;
 }
 
-function labelChain(reading: Reading, frame: mut<Frame>, node: Choose<Use>, subject: ExpressionId, at: uint32): void {
+function labelChain(reading: Reading, frame: mut<Frame>, id: StatementRef, subject: ExpressionId, at: uint32): void {
+    const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(id).kind;
+    if (!is<Choose<Use>>(node)) {
+        throw new Error("Expected the selected constant switch");
+    }
     if (at === rowCount(node.arms)) {
         const miss = node.miss;
         if (miss !== null) {
@@ -837,6 +844,7 @@ function labelChain(reading: Reading, frame: mut<Frame>, node: Choose<Use>, subj
         writeStatement(reading, frame, arm.body);
         return;
     }
+    frame.emission.labels(reading.body, reading.cleanup, id, at);
     const first = constantOperand(frame.link, reading.program, rowAt(labels, 0));
     let test = binary(frame.link.tree, operatorEqual, subject, first);
     for (let i: uint32 = 1; i < rowCount(labels); i += 1) {
@@ -846,7 +854,7 @@ function labelChain(reading: Reading, frame: mut<Frame>, node: Choose<Use>, subj
     }
     const yes = inside(reading, frame, arm.body);
     frame.begin();
-    labelChain(reading, frame, node, subject, at + 1);
+    labelChain(reading, frame, id, subject, at + 1);
     const no = frame.end();
     frame.statement(new If(test, yes, no.count === 0 ? null : no));
 }
