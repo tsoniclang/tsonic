@@ -8,7 +8,7 @@ import { ClosureBuild } from "../../../core/operations/build.js";
 import { Call, SlotTarget, ValueTarget } from "../../../core/operations/call.js";
 import { AggregateConstant, type Constant, FilledConstant } from "../../../core/storage/constant.js";
 import { Background, Advance, Await, Produce, Yield } from "../../../core/operations/control.js";
-import { type DeliveryKey, ExternalKey, InstanceKey } from "../../../core/storage/key.js";
+import { type DeliveryKey, ExternalKey, type InstanceId, InstanceKey } from "../../../core/storage/key.js";
 import {
     type ClassLayout,
     type Cleanup,
@@ -109,6 +109,7 @@ export class Invocations {
     private starts: Uint32Vector;
 
     private executor: Uint32Vector;
+    private readonly frame: InstanceId | null;
 
     constructor(program: Program, scope: CallScope, selected: DemandIndex | null, walks: Walks | null) {
         const nodes = scope.dispatch.nodes;
@@ -118,6 +119,7 @@ export class Invocations {
         this.unknown = zeros(nodes.count);
         this.starts = zeros(nodes.count);
         this.executor = zeros(nodes.count);
+        this.frame = scope.callerDemand && selected !== null ? selected.driver.frame : null;
         this.deliveries(scope.dispatch);
         // Native reachability includes every retained callback. A platform release does
         // not inherit the caller executor of unrelated work retained by the host.
@@ -146,6 +148,20 @@ export class Invocations {
         }
     }
 
+    // The writer supplies poll and end. Each invokes the work on its owner.
+    // Their ordinary indirect callers already use the checked value nodes.
+    private frameInputs(this: mut<Invocations>, program: Program, work: uint32): void {
+        const frame = this.frame;
+        if (frame === null) {
+            return;
+        }
+        const inputs = program.instance(frame).signature.inputs;
+        for (let i: uint32 = 0; i < 2; i += 1) {
+            const input = program.input(program.at(inputs, i));
+            this.graph.connect(work, this.nodes.value(input.type));
+        }
+    }
+
     private build(
         this: mut<Invocations>,
         program: Program,
@@ -163,10 +179,13 @@ export class Invocations {
             }
             const code = bodies.code(program, body);
             const rows: borrow<Body> = code.body;
+            const waits = bodies.form(program, body).waits;
+            let drives = waits;
             let walks: Uint32Vector | null = null;
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
                 const operation = rows.row(id).operation;
-                if (selected !== null && selected.retainsTask(body, id)) {
+                if (is<Background>(operation) || (selected !== null && selected.retainsTask(body, id))) {
+                    drives = true;
                     this.executor.replace(body, 1);
                 }
                 if (is<Advance>(operation) && is<Produce>(operation.item)) {
@@ -191,7 +210,10 @@ export class Invocations {
                 }
                 this.read(program, operands, rows, body, operation);
             }
-            this.released(program, bodies, code, body, walks);
+            this.released(code, body, walks, waits);
+            if (drives) {
+                this.frameInputs(program, body);
+            }
         }
     }
 
@@ -376,11 +398,10 @@ export class Invocations {
 
     private released(
         this: mut<Invocations>,
-        program: Program,
-        bodies: BodyList,
         code: Verified,
         body: uint32,
         walks: Uint32Vector | null,
+        waits: boolean,
     ): void {
         for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
             const work = code.action(new Id<Action>(i)).work;
@@ -397,8 +418,7 @@ export class Invocations {
                 this.graph.connect(this.nodes.release(type), body);
             }
         }
-        const form = bodies.form(program, body);
-        if (!form.waits) {
+        if (!waits) {
             return;
         }
         this.starts.replace(body, 1);
@@ -414,7 +434,6 @@ export class Invocations {
             this.call(program, rows, body, operation);
         } else if (is<Background>(operation)) {
             this.starts.replace(body, 1);
-            this.executor.replace(body, 1);
         } else if (is<Await>(operation)) {
             this.unknown.replace(body, 1);
             this.executor.replace(body, 1);
@@ -478,7 +497,11 @@ export class Invocations {
                 this.executor.replace(node, 1);
             }
             const signature = external.signature;
-            if (roleTaskBackground.same(external.rules.effects.runtime) || contents.starts(signature.result)) {
+            const background = roleTaskBackground.same(external.rules.effects.runtime);
+            if (background) {
+                this.frameInputs(program, node);
+            }
+            if (background || contents.starts(signature.result)) {
                 this.starts.replace(node, 1);
             }
             for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
