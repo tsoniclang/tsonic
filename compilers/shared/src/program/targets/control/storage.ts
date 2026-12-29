@@ -5,12 +5,21 @@ import {
     Cast,
     type ExpressionKind,
     Field,
+    Interpolate,
+    Scalar,
     Projection,
     Read,
 } from "../../../core/bodies/expressions.js";
 import type { Child, OpenScalar, OpenQuotation, Pause } from "../../../core/bodies/links.js";
 import { Choose } from "../../../core/bodies/statements.js";
-import { Acquire, BindingRef, ExpressionRef, SelectPlace, StatementRef } from "../../../core/bodies/structure.js";
+import {
+    Acquire,
+    BindingRef,
+    ExpressionRef,
+    SelectPlace,
+    StatementRef,
+    sameNode,
+} from "../../../core/bodies/structure.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import { rowAt, rowCount } from "../../../platform/list.js";
 import { Widen } from "../../../core/operations/build.js";
@@ -729,16 +738,71 @@ export function stableRead(code: Verified, outline: Outline, source: OperationId
     return true;
 }
 
+// Find the immediate child containing this operation. A call nested in a
+// later argument belongs to that argument, not to the enclosing call.
+function containingChild(points: PointUses, owner: ExpressionRef, at: ExpressionRef): ExpressionRef | null {
+    let current = at;
+    while (true) {
+        const parent = points.parent(current);
+        if (!is<ExpressionRef>(parent)) {
+            return null;
+        }
+        if (sameNode(parent, owner)) {
+            return current;
+        }
+        current = parent;
+    }
+}
+
+function laterSibling(
+    code: Verified,
+    points: PointUses,
+    maker: OperationId,
+    site: OperationId,
+    next: OperationId,
+): boolean {
+    const tree = code.body.structure();
+    const start = tree.link(maker).point;
+    const earlier = start.node;
+    const owner = tree.link(site).point.node;
+    const work = tree.link(next).point.node;
+    if (!is<ExpressionRef>(earlier) || !is<ExpressionRef>(owner) || !is<ExpressionRef>(work)) {
+        return false;
+    }
+    const edge = points.edge(earlier);
+    if (
+        !sameNode(points.parent(earlier), owner) ||
+        !sameNode(edge.take.node, owner) ||
+        start.phase > points.observed(earlier).phase ||
+        edge.decision !== null ||
+        edge.convert !== null
+    ) {
+        return false;
+    }
+    const row = rowAt(tree.expressions, owner.position);
+    if (!is<Scalar<Child> | Comparison<Child> | Invoke<Child, Target> | Interpolate<Child>>(row.kind)) {
+        return false;
+    }
+    // The interval visits only later operations in this block. Strict
+    // operands run in order, so a distinct child here is a later sibling.
+    const later = containingChild(points, owner, work);
+    if (later === null || sameNode(later, earlier)) {
+        return false;
+    }
+    const sibling = points.edge(later);
+    return sibling.decision === null && sameNode(sibling.take.node, owner);
+}
+
 export function requiresSave(
     code: Verified,
     outline: Outline,
     maker: OperationId,
     site: OperationId,
-    suspended: boolean,
+    operands: PointUses | null,
 ): boolean {
     const from = outline.spot(maker);
     const to = outline.spot(site);
-    if (from.block !== to.block || to.position <= from.position || suspended) {
+    if (from.block !== to.block || to.position <= from.position) {
         return true;
     }
     for (let i = from.position + 1; i < to.position; i += 1) {
@@ -747,7 +811,13 @@ export function requiresSave(
             continue;
         }
         const op = code.body.row(next).operation;
-        if (code.fails(next) || !code.completes(next) || !is<Copy | Borrow>(op)) {
+        if (!code.completes(next) || suspends(op) || is<Branch | Loop | Scope | Protect>(op)) {
+            return true;
+        }
+        if (is<Copy | Borrow>(op) && !code.fails(next)) {
+            continue;
+        }
+        if (operands === null || !laterSibling(code, operands, maker, site, next)) {
             return true;
         }
     }

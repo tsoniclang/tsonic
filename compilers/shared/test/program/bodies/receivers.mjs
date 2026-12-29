@@ -150,6 +150,8 @@ export function receiverReplacement(api) {
     const key = replacement.outcomes.value.replacement;
     const plan = api.textFullCleanup(body);
     assert.deepEqual(plan.entries[key.position].install.at, last.kind.value.install);
+    assert.ok(last.kind.value.value.save);
+    assert.deepEqual(plan.entries[key.position].install.source.value, last.kind.value.value.save);
     // Success and failure of the old end share the same completing installation.
     const writes = plan.generals
         .flatMap(group => group.steps)
