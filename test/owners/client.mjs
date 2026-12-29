@@ -2,12 +2,12 @@ import { owners } from "./views.mjs";
 
 export const {
     AnalysisLimits, Check, EvaluationLimits, ModuleKey, ProjectLimits, SourceLimits, addModule, addRoot, addDriver, createProject, limitAnalysis, limitEvaluation, limitSource, mapModule, nameModule,
-    describeModule, declareItem, declareType, declareMember, referTo, passOn, omitItem, omittedInput, omittedKind, nameItems, nameItem, stateFact, stateWrites,
+    describeModule, declareItem, declareType, declareMember, referTo, passOn, omitItem, omittedInput, omittedKind, stateFact, stateWrites,
     stateCalls, stateRequires, stateThread, stateText, stateNumber, stateTruth,
     PrerequisiteAnswer, arithmeticFails, conversionFails, numericTerm, unaryFails, Calculation, Catalog, Charge, Closure, Components, Counter, DeclarationId, Extents, Finding, Items, Literal, MadePlaces, MadeTexts, ModuleId,
     NodeId, NumericBits, NumericConversion, NumericOperation, OrderedPositions, PairIndex, ParameterList, Problems, RecordFields, Reports, Scanner,
     SourceCursor, SourcePaths, Substitutions, Syntax, TextIndex, TypeId, TypeList, Types, Uint32Vector, UnitSource, Admitted, admitLimits,
-    appendRow, bindProject, budgetBytes, budgetDiagnostics, budgetModules, budgetNodes,
+    admitAttributes, appendRow, bindProject, budgetBytes, budgetDiagnostics, budgetModules, budgetNodes,
     budgetWork, chargeFunction, chargeModule, comparison,
     createFloatCodec, createList, decodeSource, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, domainInt16,
     domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32, domainUInt64, domainUInt8,

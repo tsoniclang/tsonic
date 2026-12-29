@@ -12,13 +12,17 @@ spec: ["lld/13-modules.md", "lld/14-descriptions.md", "BOUNDARIES.md"]
 
 For the C# or Rust version of each project, use the [C#](../csharp/native-files.md)
 or [Rust](../rust/native-files.md) setup. Choose just that target in
-`tsonic.json`. Keep the Tsonic declarations, the rules file and the caller.
+`tsonic.json`. Keep the annotated Tsonic declarations and the caller.
 Use the implementation for that target and the corresponding
 [platform run command](../command-line/build.md).
 
 A native file contains the implementation of [external declarations](external.md). On JavaScript use an ES module with the same name and the extension `.mjs`. On Mojo use `.mojo` and add `__init__.mojo` to the package folder. Here a scanner takes a line of text and calls a function once for each nonempty word.
 
 ```ts {file="scan.ts" project="words"}
+import { attr, native } from "lang:attributes";
+attr(native({ thread: "program", requires: "nothing" }), {
+    visit: native({ escapes: "no", calls: ["during", "repeated"], accepts: "passes" })
+});
 export declare function scan(
     line: string,
     visit: (word: string) => void
@@ -70,7 +74,7 @@ JavaScript loads the module when the program starts. Mojo compiles its native fi
 
 In Mojo, `Visit` describes how to call the borrowed function. Pass the current loop to `invoke`. The callback reports a `Failure`, so the native function passes its text back as a Mojo `Error`.
 
-For C# put `scan.ts`, `scan.rules.json`, `scan.cs` and `main.ts`
+For C# put `scan.ts`, `scan.cs` and `main.ts`
 in `src/chapter/` and set `main` to `src/chapter/main.ts`. The folder
 prefix keeps the class name separate from its method `scan`.
 For Rust keep the files in `src`. The callback returns a result.
@@ -116,24 +120,7 @@ pub fn scan(
 
 ## Describe the callback
 
-`scan` calls `visit` during the call, possibly many times, on the program thread. It never saves the callback. It lets an error from `visit` escape. These choices determine the second entry in `inputs`.
-
-```json {file="src/scan.rules.json" project="words"}
-{
-    "scan": {
-        "thread": "program",
-        "requires": "nothing",
-        "inputs": [
-            {},
-            {
-                "escapes": "no",
-                "calls": ["during", "repeated"],
-                "accepts": "passes"
-            }
-        ]
-    }
-}
-```
+`scan` calls `visit` during the call, possibly many times, on the program thread. It never saves the callback. It lets an error from `visit` escape. These choices determine the attribute for `visit`.
 
 A callback that can run `"later"` must be safe to keep. Pass it by ownership. `"overlapping"` allows calls before a previous call ends, so the callback cannot rely on exclusive access to a capture. A callback marked `"foreign"` could run on another thread. The compiler currently refuses that handoff.
 
@@ -212,21 +199,16 @@ A borrowed slice is available only during the call. Check [JavaScript representa
 A byte slice lets the native function read just the requested region. Each loop counts line breaks without keeping the array. Mojo uses a read-only span of bytes.
 
 ```ts {file="lines.ts" project="bytes"}
+import { attr, native } from "lang:attributes";
+attr(native({ thread: "any", requires: "nothing" }), {
+    bytes: native({ escapes: "no" })
+});
 export declare function countBreaks(bytes: Slice<uint8>): uint32;
 
 export function main(): void {
     const data: uint8[] = [65, 10, 66, 10];
     if (countBreaks(data.slice(0)) !== 2) {
         throw new Error("Lines");
-    }
-}
-```
-
-```json {file="src/lines.rules.json" project="bytes"}
-{
-    "countBreaks": {
-        "thread": "any", "requires": "nothing",
-        "inputs": [{ "escapes": "no" }]
     }
 }
 ```
@@ -308,4 +290,4 @@ pixi run mojo build -I out/mojo out/mojo/start.mojo -o app
 ./app
 ```
 
-Keep the native file in its original location when running the JavaScript output or compiling the generated Mojo. The native executable includes the compiled code. A [package setting](settings.md) can move native files into target folders. The rules file stays beside the declaration.
+Keep the native file in its original location when running the JavaScript output or compiling the generated Mojo. The native executable includes the compiled code. A [package setting](settings.md) can move native files into target folders. The declaration keeps its native attribute.

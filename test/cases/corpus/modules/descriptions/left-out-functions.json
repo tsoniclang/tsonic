@@ -310,75 +310,49 @@
       ]
     },
     {
-      "rule": "the functions of a file are named with exactly its text",
+      "rule": "a declaration carries its own native facts",
       "cases": [
         {
           "name": "both-named",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "a", "name": "a", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }, { "id": "b", "name": "b", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }],
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "library": true, "accepted": []
         },
         {
           "name": "one-that-is-not-named",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "a", "name": "a", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }] }],
-          "library": true, "refused": [{ "code": "EXTERNAL01", "at": "export declare function b(): void;", "start": 45, "end": 79 }]
-        },
-        {
-          "name": "another-text",
-          "modules": [{
-            "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "a", "name": "a", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }, { "id": "b", "name": "b", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }],
-            "said": "export declare function a(x: boolean): void;"
-          }],
-          "library": true, "invalid": { "code": "IN10", "instance": "app", "module": "entry", "field": "text" }
-        },
-        {
-          "name": "a-name-that-does-not-exist",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "a", "name": "a", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }, { "id": "b", "name": "c", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }],
-          "library": true, "invalid": { "code": "IN10", "instance": "app", "module": "entry", "field": "name", "item": "b" }
-        },
-        {
-          "name": "one-function-twice",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "a", "name": "a", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }, { "id": "b", "name": "a", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }],
-          "library": true, "invalid": { "code": "IN10", "instance": "app", "module": "entry", "field": "name", "item": "b" }
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+          "library": true, "refused": [{ "code": "EXTERNAL01", "at": "export declare function b(): void;", "start": 161, "end": 195 }]
         },
         {
           "name": "overload-by-its-types",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "a", "name": "a( boolean )", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }, { "id": "b", "name": "a(int32)", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }] }],
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "library": true, "accepted": []
         },
         {
-          "name": "overload-without-types",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "a", "name": "a", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }] }],
-          "library": true, "invalid": { "code": "IN10", "instance": "app", "module": "entry", "field": "name", "item": "a" }
-        },
-        {
           "name": "a-condition-needs-a-text",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "a", "name": "a", "facts": { "fails": false, "thread": "any", "requires": { "text": "" }, "inputs": [{}] } }, { "id": "b", "name": "b", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }],
-          "library": true, "invalid": { "code": "IN10", "instance": "app", "module": "entry", "field": "requires", "item": "a" }
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+          "library": true, "refused": [{ "code": "EXTERNAL02", "at": "\"\"", "start": 109, "end": 111 }]
         },
         {
           "name": "a-condition-of-an-input",
           "modules": [{
-            "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts",
-            "named": [{ "id": "a", "name": "a", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "requires": { "text": "x is true" } }] } }, { "id": "b", "name": "b", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }]
+            "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"
           }],
           "library": true, "accepted": true
         },
         {
           "name": "a-condition-that-nobody-acknowledged",
           "modules": [{
-            "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts",
-            "named": [{ "id": "a", "name": "a", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "requires": { "text": "x is true" } }] } }, { "id": "b", "name": "b", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }]
+            "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"
           }],
           "library": true,
-          "refused": [{ "code": "UNSAFE01", "at": "a(true)", "start": 108, "end": 115, "related": [{ "at": "a", "start": 24, "end": 25 }], "reason": "This has to hold: x: x is true" }]
+          "refused": [{ "code": "UNSAFE01", "at": "a(true)", "start": 344, "end": 351, "related": [{ "at": "a", "start": 192, "end": 193 }], "reason": "This has to hold: x: x is true" }]
         },
         {
           "name": "name-and-call-both-overloads", "library": true,
           "modules": [
             { "instance": "app", "module": "entry.ts" },
             {
-              "instance": "app", "module": "native.ts",
-              "named": [{ "id": "boundary#abs(boolean)", "name": "abs( boolean )", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }, { "id": "boundary#abs(int32)", "name": "abs(int32)", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }]
+              "instance": "app", "module": "native.ts"
             }
           ],
           "roots": [["app", "entry.ts"]], "accepted": ["run"], "calls": [{ "call": "run", "gives": 21, "evaluation": "CONST03" }]

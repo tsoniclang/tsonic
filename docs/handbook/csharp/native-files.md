@@ -9,6 +9,10 @@ spec: ["BOUNDARIES.md", "lld/13-modules.md", "lld/14-descriptions.md"]
 In the [application project](build.md), put this declaration in `src/render.ts`.
 
 ```ts sketch
+import { attr, native } from "lang:attributes";
+attr(native({ thread: "any", requires: "nothing", fails: false }), {
+    n: native({ keeps: false, escapes: "no" })
+});
 export declare function half(n: int32): int32;
 ```
 
@@ -24,20 +28,9 @@ public static class render
 }
 ```
 
-In `src/render.rules.json`, say which threads may call the operation
+The attribute on `half` states which threads may call the operation
 and what it requires, retains and returns. This operation keeps
 nothing, has no precondition and cannot fail.
-
-```json
-{
-    "half": {
-        "thread": "any",
-        "requires": "nothing",
-        "fails": false,
-        "inputs": [{ "keeps": false, "escapes": "no" }]
-    }
-}
-```
 
 Replace `src/main.ts` with this caller.
 
@@ -73,7 +66,7 @@ For a record with two to seven fields, use a C# tuple in declaration
 order. Apply the same rule inside the tuple. For example, suppose a
 `Point` has two `int32` fields, `x` and `y`, and a `Pair` has two
 `Point` fields, `a` and `b`. Both declarations describe values with
-`"category": "value"` in the rules file.
+`category: "value"` in the native attribute.
 
 The C# type of the pair is `((int x, int y) a, (int x, int y) b)`.
 Returning `((1, 2), (3, 4))` gives the caller `pair.a.y` equal to `2`
@@ -90,7 +83,7 @@ A shop packs twelve items in each box. The package returns the number
 of completely filled boxes. Create a folder called `box-count` alongside
 the application and work in that folder.
 
-Use this `package.json`. Include the Tsonic source, rules and the files
+Use this `package.json`. Include the Tsonic source and the files
 the platform needs after installation.
 
 ```json
@@ -113,22 +106,15 @@ Create `tsonic.json` with the same package name.
 The package entry is `src/index.ts`.
 
 ```ts sketch
+import { attr, native } from "lang:attributes";
+attr(native({ thread: "any", requires: "nothing", fails: false }), {
+    items: native({ escapes: "no", keeps: false })
+});
 export declare function count(items: uint32): uint32;
 ```
 
-In `src/index.rules.json`, describe the operation. The divisor is always
+The divisor is always
 twelve. A nonnegative input in range always produces a result in range.
-
-```json
-{
-    "count": {
-        "thread": "any",
-        "requires": "nothing",
-        "fails": false,
-        "inputs": [{ "escapes": "no", "keeps": false }]
-    }
-}
-```
 
 ### Derive the package namespace
 

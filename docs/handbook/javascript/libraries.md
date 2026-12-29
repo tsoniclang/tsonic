@@ -89,7 +89,7 @@ On JavaScript a bare import of `fs` uses Node's own module and needs its type de
 
 ## Implement a native operation
 
-Export the implementation by name from the corresponding `.mjs` file. Keep the [rules file](../modules/external.md) beside the declaration. For a function with a callback, check whether the callback can throw and whether the operation keeps it beyond the call. Use the [native value representations](limits.md#use-the-javascript-representation) when passing arguments. A mismatch in what the provider exports can give `JS_PROVIDER`.
+Export the implementation by name from the corresponding `.mjs` file. Write the [native attribute](../modules/external.md) immediately before the declaration. For a function with a callback, check whether the callback can throw and whether the operation keeps it beyond the call. Use the [native value representations](limits.md#use-the-javascript-representation) when passing arguments. A mismatch in what the provider exports can give `JS_PROVIDER`.
 
 ## Native values and owners
 

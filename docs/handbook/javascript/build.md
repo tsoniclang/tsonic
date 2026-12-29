@@ -64,7 +64,7 @@ For an application the output includes `start.mjs`, the generated modules, a run
 
 ## Install program dependencies
 
-Keep `package.json` at the project root. Install only the [libraries](libraries.md) the application uses. For example, `npm install @tsonic/node-js` supplies `node:fs`. A [native file](../modules/native-files.md) such as `src/scan.mjs` exports the implementation of a declaration in `src/scan.ts`. Its contract goes in `src/scan.rules.json`.
+Keep `package.json` at the project root. Install only the [libraries](libraries.md) the application uses. For example, `npm install @tsonic/node-js` supplies `node:fs`. A [native file](../modules/native-files.md) such as `src/scan.mjs` exports the implementation of a declaration in `src/scan.ts`. Write its contract directly above the declaration with `attr(native({ … }))`.
 
 Keep these files and the installed dependencies where the generated imports can reach them. A build may refer to a file by its path when the installed package does not export it. Rebuild after relocating such a package. The runtime environment here is Node. Browser compatibility is outside this target's contract.
 

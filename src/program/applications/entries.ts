@@ -333,11 +333,9 @@ export class DriverBindings {
         }
         const driver = roots.wrappers;
         if (driver === null) return true;
-        if (driver.jobs) {
-            rows.plainJob = wrapper(driver.key, "plain", headers, demand, reports);
-            demand.plainJob = rows.plainJob;
-            if (driver.launch !== null) rows.freshJob = wrapper(driver.key, "fresh", headers, demand, reports);
-        }
+        rows.plainJob = wrapper(driver.key, "plain", headers, demand, reports);
+        demand.plainJob = rows.plainJob;
+        rows.freshJob = wrapper(driver.key, "fresh", headers, demand, reports);
         if (driver.start) this.start = wrapper(driver.key, "start", headers, demand, reports);
         return true;
     }

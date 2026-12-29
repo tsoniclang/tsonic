@@ -1,8 +1,7 @@
 import { addExecutor } from "./executor.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { nameAll } from "../../../bootstrap/statements.mjs";
-import { compileClient } from "../build.mjs";
+import { compileClient, inlineDeclarations } from "../build.mjs";
 import { traversalTests } from "./traversals.mjs";
 import { endTests } from "./ends.mjs";
 import { failureTests } from "./failures.mjs";
@@ -18,9 +17,8 @@ function compile(files, roots = ["entry.ts"], forms = {}, named = {}, instances 
     api.beginAutoImports(project, "app", "tsonic.json", 0, 100);
     api.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
     for (const [path, text] of Object.entries(files)) {
-        api.addModule(project, "app", path, Buffer.from(text));
+        api.addModule(project, "app", path, Buffer.from(named[path] ? inlineDeclarations(text, named[path]) : text));
         api.nameModule(project, path.replace(".t.ts", ".ts"), path, path);
-        if (named[path]) nameAll(api, project, { instance: "app", module: path }, text, named[path]);
     }
     for (const [path, text] of Object.entries(forms)) {
         api.addForm(project, "app", path, Buffer.from(text));

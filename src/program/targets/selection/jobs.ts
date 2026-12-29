@@ -308,10 +308,7 @@ export class Jobs {
                 return;
             }
             const target = needed ? context.program.rows.freshJob : context.program.rows.plainJob;
-            if (target === null) {
-                this.issue = "Missing driver launch";
-                return;
-            }
+            if (target === null) throw new Error("Expected both admitted job wrappers");
             appendRow(this.choices, target);
         }
     }

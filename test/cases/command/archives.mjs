@@ -57,7 +57,7 @@ export function archives(command, folder, contract, write) {
         const page = await readFile(join(contract, "../../docs/handbook/modules/platform-bindings.md"), "utf8");
         const blocks = kind => [...page.matchAll(new RegExp("^```" + kind + "\\n([^]*?)^```", "gm"))].map(m => m[1]);
         const [declaration, caller, query] = blocks("ts sketch");
-        const [rules, settings, system] = blocks("json").map(text => JSON.parse(text));
+        const [settings] = blocks("json").map(text => JSON.parse(text));
         assert.deepEqual(settings.targets, ["rust", "csharp", "mojo"]);
         const at = join(folder, "book-bindings");
         await write(at, {
@@ -66,9 +66,7 @@ export function archives(command, folder, contract, write) {
             "src/main.ts": caller,
             "packages/device/tsonic.json": JSON.stringify({ ...settings, targets: ["x"] }),
             "packages/device/src/buffer.ts": declaration,
-            "packages/device/src/buffer.rules.json": JSON.stringify(rules),
             "packages/device/src/system.ts": query,
-            "packages/device/src/system.rules.json": JSON.stringify(system),
         });
         const check = async source => {
             await write(at, { "src/main.ts": source });

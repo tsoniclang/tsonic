@@ -19,7 +19,6 @@ export async function write(root, files) {
     }
 }
 
-const rules = name => JSON.stringify({ [name]: { fails: false, thread: "any", requires: "nothing", inputs: [{}] } });
 const sources = {
     "tsonic.json": '{ "main": "src/main.ts", "targets": { "x": { "links": true } } }',
     "src/main.ts": 'import { half } from "./native";\nexport function main(): void { half(3.0); }\n',
@@ -115,8 +114,10 @@ function installedLibraries(command, folder) {
             "src/functions.ts": "export declare function half(value: float64): float64;"
         });
         const run = async foreign => {
-            const half = { ...JSON.parse(rules("half")).half, foreign };
-            await write(at, { "src/functions.rules.json": JSON.stringify({ half }) });
+            const fields = Object.entries(foreign).map(([key, value]) => key + ": " + JSON.stringify(value));
+            await write(at, { "src/functions.ts": `import { attr, native } from "lang:attributes";
+                attr(native({ thread: "any", requires: "nothing", fails: false, foreign: { ${fields.join(", ")} } }));
+                export declare function half(value: float64): float64;` });
             return command(at, ["check"]);
         };
         const pair = { module: "std.math", name: "sqrt" };
@@ -124,7 +125,7 @@ function installedLibraries(command, folder) {
             { ...pair, module: "" }, { ...pair, name: 3 }, { ...pair, extra: "bad" }]) {
             const result = await run(bad);
             assert.notEqual(result.code, 0, JSON.stringify(bad));
-            assert.match(result.errors, /functions\.rules\.json/);
+            assert.match(result.errors, /functions\.ts/);
         }
     });
     test("explicit native sources use the active importer, canonical file and owning package", async () => {

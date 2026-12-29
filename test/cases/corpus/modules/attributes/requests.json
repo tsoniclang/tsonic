@@ -33,9 +33,9 @@
       },
       {
         "name": "a-named-function-is-not-a-described-marker",
-        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "app", "module": "mapping", "logical": "mapping.ts", "path": "src/mapping.ts", "named": [{ "id": "Table", "name": "Table", "facts": { "markerSite": ["class"], "markerNamed": ["schema:string"] } }] }],
+        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "app", "module": "mapping", "logical": "mapping.ts", "path": "src/mapping.ts" }],
         "library": true,
-        "refused": [{ "code": "EXTERNAL02", "module": ["app", "mapping"], "at": "export declare function Table(name: stri…", "start": 0, "end": 50 }]
+        "refused": [{ "code": "ATTR03", "module": ["app", "mapping"], "at": "[\"class\"]", "start": 74, "end": 83 }]
       },
       {
         "name": "wrong-place", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],

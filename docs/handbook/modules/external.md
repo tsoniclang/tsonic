@@ -16,13 +16,15 @@ For a symbol in an archive, a runtime key or a raw pointer input, see [Binding a
 
 For the C# or Rust version of each project, use the [C#](../csharp/native-files.md)
 or [Rust](../rust/native-files.md) setup. Choose just that target in
-`tsonic.json`. Keep the Tsonic declarations, the rules file and the caller.
+`tsonic.json`. Keep the annotated Tsonic declarations and the caller.
 Use the implementation for that target and the corresponding
 [platform run command](../command-line/build.md).
 
-This project removes space from the start and end of a label. Put the declaration, rules and implementation for your target together in `src`.
+This project removes space from the start and end of a label. Put the annotated declaration and implementation for your target together in `src`.
 
 ```ts {file="label.ts" project="trim"}
+import { attr, native } from "lang:attributes";
+attr(native({ thread: "any", requires: "nothing", reenters: false, fails: false }));
 export declare function trimLabel(label: string): string;
 ```
 
@@ -62,18 +64,7 @@ pub fn trimLabel(label: &str) -> String {
 
 ## State what the implementation does
 
-A signature alone tells the compiler nothing about failures or [threads](../concurrency/threads.md). The rules below say that this operation works on any thread and requires no extra check by its caller. It calls no Tsonic code and cannot fail for a string.
-
-```json {file="src/label.rules.json" project="trim"}
-{
-    "trimLabel": {
-        "thread": "any",
-        "requires": "nothing",
-        "reenters": false,
-        "fails": false
-    }
-}
-```
+A signature alone tells the compiler nothing about failures or [threads](../concurrency/threads.md). The attribute on `trimLabel` says that this operation works on any thread and requires no extra check by its caller. It calls no Tsonic code and cannot fail for a string.
 
 The compiler checks that the contract fits the declaration and that each caller obeys it. The author of the [native file](native-files.md) is responsible for making the promises true.
 
@@ -127,22 +118,18 @@ Each function needs a thread and a condition. The other facts have conservative 
 | `fails` | The call can throw unless this is false |
 | `ends` | False for a call that never returns to its caller |
 | `reenters` | The implementation can call back into the program before returning unless this is false |
-| `inputs` | One object for each parameter, in order |
+| Second argument to `attr` | A map from parameter names to their `native` attributes |
 | `receiver` | The same information for the object of a method |
 | `result` | Callback rules for the inputs of a returned function |
 
-If a name has several [overloads](../functions/overloads.md), each needs its own rule. Put the input types in parentheses after its name. JavaScript uses one function for both declarations. Mojo uses two overloads. Their callers can pass either a number or a string.
+If a name has several [overloads](../functions/overloads.md), each needs its own rule. Place the attribute immediately before each declaration. JavaScript uses one function for both declarations. Mojo uses two overloads. Their callers can pass either a number or a string.
 
 ```ts {file="tag.ts" project="tags"}
+import { attr, native } from "lang:attributes";
+attr(native({ thread: "any", requires: "nothing" }));
 export declare function tag(value: string): string;
+attr(native({ thread: "any", requires: "nothing" }));
 export declare function tag(value: int32): string;
-```
-
-```json {file="src/tag.rules.json" project="tags"}
-{
-    "tag(string)": { "thread": "any", "requires": "nothing" },
-    "tag(int32)": { "thread": "any", "requires": "nothing" }
-}
 ```
 
 ```js {file="src/tag.mjs" project="tags" target="js"}
@@ -164,8 +151,7 @@ def tag(value: Int32) -> String:
 ```
 
 In C# a method and its containing class cannot share the same name.
-Put the files of this example under `src/chapter/`, including `tag.ts`,
-`tag.rules.json` and `main.ts`. Set `main` to `src/chapter/main.ts`.
+Put the files of this example under `src/chapter/`, including `tag.ts` and `main.ts`. Set `main` to `src/chapter/main.ts`.
 The folder makes the class name `chapter_tag`. In Rust keep the files in
 `src` and number additional overloads in declaration order, starting with
 `_1` for the second declaration.

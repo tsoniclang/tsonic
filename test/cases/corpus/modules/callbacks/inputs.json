@@ -92,60 +92,55 @@
       "cases": [
         {
           "name": "a-field-without-a-statement", "library": true,
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "take", "name": "take", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]],
           "refused": [{ "code": "LINK10", "at": "take(new Box(() => { }))", "start": 69, "end": 93, "spelling": "take", "reason": "nothing says when and where it calls a function that it gets: calls is missing" }]
         },
         {
           "name": "a-field-with-a-statement", "library": true,
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "take", "name": "take", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true, "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "accepted": true
         },
         {
           "name": "a-class-that-stands-after-the-function", "library": true,
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "take", "name": "take", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]],
           "refused": [{ "code": "LINK10", "at": "take(new Box(() => { }))", "start": 69, "end": 93, "spelling": "take", "reason": "nothing says when and where it calls a function that it gets: calls is missing" }]
         },
         {
           "name": "a-type-argument-that-no-field-uses", "library": true,
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "take", "name": "take", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "accepted": true
         },
         {
           "name": "a-type-argument-of-a-field", "library": true,
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "take", "name": "take", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]],
           "refused": [{ "code": "LINK10", "at": "take<() => void>(new Hold<() => void>(()…", "start": 70, "end": 119, "spelling": "take", "reason": "nothing says when and where it calls a function that it gets: calls is missing" }]
         },
         {
           "name": "a-class-that-contains-itself", "library": true,
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "take", "name": "take", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "accepted": true
         },
         {
           "name": "a-class-that-contains-itself-with-a-function", "library": true,
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "take", "name": "take", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]],
           "refused": [{ "code": "LINK10", "at": "take<() => void>(new Link<() => void>(()…", "start": 70, "end": 119, "spelling": "take", "reason": "nothing says when and where it calls a function that it gets: calls is missing" }]
         },
         {
           "name": "a-statement-for-a-class-that-holds-none", "library": true,
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "take", "name": "take", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true, "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]],
-          "refused": [{ "code": "EXTERNAL02", "module": ["app", "native.ts"], "at": "x: owned<Point>", "start": 92, "end": 107, "related": [{ "module": ["app", "native.ts"], "at": "export declare function take(x: owned<Po…", "start": 63, "end": 115 }] }]
+          "refused": [{ "code": "EXTERNAL02", "module": ["app", "native.ts"], "at": "x: owned<Point>", "start": 314, "end": 329, "related": [{ "module": ["app", "native.ts"], "at": "export declare function take(x: owned<Po…", "start": 285, "end": 337 }] }]
         },
         {
           "name": "the-returned-class-has-a-callable-field", "library": true,
           "modules": [
             { "instance": "app", "module": "entry.ts" },
             {
-              "instance": "app", "module": "native.ts",
-              "named": [
-                { "id": "boundary#same", "name": "pass", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": false, "escapes": "result", "calls": ["during", "repeated"], "accepts": "native" }] } },
-                { "id": "boundary#record", "name": "record", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } },
-                { "id": "boundary#drain", "name": "drain", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }
-              ]
+              "instance": "app", "module": "native.ts"
             }
           ],
           "roots": [["app", "entry.ts"]], "accepted": ["run"], "calls": [{ "call": "run", "gives": 9, "evaluation": "CONST03" }]
@@ -157,24 +152,24 @@
       "cases": [
         {
           "name": "without-a-statement", "library": true,
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "take", "name": "take", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]],
           "refused": [{ "code": "LINK10", "at": "take(new One())", "start": 139, "end": 154, "spelling": "take", "reason": "nothing says when and where it calls a function that it gets: calls is missing" }]
         },
         {
           "name": "one-after-the-other", "library": true,
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "take", "name": "take", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": false, "calls": ["during", "repeated"], "accepts": "native" }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "accepted": true
         },
         {
           "name": "overlapping", "library": true,
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "take", "name": "take", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true, "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]],
           "refused": [{ "code": "LINK10", "at": "take(new One())", "start": 139, "end": 154, "spelling": "take", "reason": "an interface value whose methods can be called while one of them runs is not supported yet" }]
         },
         {
           "name": "use-a-method-and-lend-the-interface-to-a-native-operation", "library": true,
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "name": "first", "id": "boundary#first", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }, { "escapes": "no", "calls": ["during", "repeated"], "accepts": "native" }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "accepted": ["run"], "calls": [{ "call": "run", "gives": 3, "evaluation": "CONST03" }]
         }
       ]

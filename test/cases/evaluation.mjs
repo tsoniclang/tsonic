@@ -150,7 +150,7 @@ export function evaluated(content, by = current) {
         sites.set(text.length, "checked" + index);
         text += `checked${index}: boolean = check${index}();\n`;
     }
-    const extended = { ...root, text, bytes: Buffer.from(text), said: root.said === root.text ? text : root.said };
+    const extended = { ...root, text, bytes: Buffer.from(text) };
     const outcome = by.check({ ...project, modules: project.modules.map(row => row === root ? extended : row) });
     if (outcome.accepted === undefined && outcome.refused === undefined) throw new Error(JSON.stringify(outcome));
     return (outcome.refused ?? []).map(({ code, module: [owner, file], start, end }) => {

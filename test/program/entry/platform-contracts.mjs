@@ -1,3 +1,4 @@
+import { inlineDeclarations } from "../build.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -119,7 +120,9 @@ export function platformContracts(client, compile, whole, range, use) {
         const program = compile(entry, { native, named });
         assert.equal(client().externalCount(program), 0);
         const entries = range(client().typeCount(program)).map(i => range(3).map(field => client().classField(program, i, field)).join("/"));
-        for (const expected of ["reader#ptr/pointer.Pointer/open", "reader#time//closed", "local//closed", "none/none/none"])
+        const source = inlineDeclarations(native, named);
+        const link = name => "source:app/native.ts#" + source.indexOf("export declare class " + name);
+        for (const expected of [link("Address") + "/pointer.Pointer/open", link("Calendar") + "//closed", "local//closed", "none/none/none"])
             assert.ok(entries.includes(expected), expected);
     });
 
@@ -127,7 +130,7 @@ export function platformContracts(client, compile, whole, range, use) {
         const native = "export declare function root(value: float64): float64;";
         const foreign = { module: "std.math", name: "sqrt" };
         const named = [{ name: "root", id: "root", facts: { ...whole, foreign, inputs: [{}] } }];
-        compile('import { root } from "./native"; export function run(): void {}', { native, named, refused: ["IN10"] });
+        compile('import { root } from "./native"; export function run(): void {}', { native, named, refused: ["ATTR03"] });
     });
 
     test("a foreign link preserves symbol, package archive key and count slots on the actual operation", () => {
@@ -161,10 +164,10 @@ export function platformContracts(client, compile, whole, range, use) {
             compile(use, { native: invalid, named: named({}), refused: ["EXTERNAL02"] });
         }
         for (const change of [{ symbol: "copy bytes" }, { archive: "" }, { abi: "system" }, { archives: { linux: "../bad.a" } }, { archives: { macos: "/bad.a" } }]) {
-            compile(use, { native, named: named({ foreign: { ...foreign, ...change } }), refused: ["IN10"] });
+            compile(use, { native, named: named({ foreign: { ...foreign, ...change } }), refused: ["ATTR03"] });
         }
         for (const byteCount of [-1, 1.5, 4294967296]) {
-            compile(use, { native, named: named({ inputs: [{ escapes: "no", byteCount }, ...inputs.slice(1)] }), refused: ["IN10"] });
+            compile(use, { native, named: named({ inputs: [{ escapes: "no", byteCount }, ...inputs.slice(1)] }), refused: ["ATTR03"] });
         }
     });
 

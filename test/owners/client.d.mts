@@ -164,7 +164,7 @@ export class Admitted {
     private readonly brand: void; constructor();
     admit(this: mut<Admitted>, input: ProjectInput, last: boolean, problems: mut<Problems>, reports: mut<Reports>): boolean;
     take(this: mut<Admitted>): Items;
-    readonly wrappers: { readonly registration: ModuleKey, readonly start: boolean, readonly jobs: boolean } | null;
+    readonly wrappers: { readonly registration: ModuleKey, readonly start: boolean, readonly launch: string } | null;
     readonly catalog: Catalog;
     readonly paths: ModulePaths;
     readonly roots: ModuleIds;
@@ -536,7 +536,7 @@ export class ValueBinding {
     constant(): DeclarationId | null;
 }
 
-export function placeItems(input: ProjectInput, catalog: Catalog, syntax: mut<Syntax>): InputIssue | null;
+export function placeItems(input: ProjectInput, syntax: mut<Syntax>): InputIssue | null;
 export function createProject(application: boolean): SourceProject;
 export function limitSource(project: mut<SourceProject>, modules: uint32, bytes: uint32, nodes: uint32, diagnostics: uint32): void;
 export function limitAnalysis(project: mut<SourceProject>, depth: uint32, work: uint32, instances: uint32): void;
@@ -555,8 +555,6 @@ export function passOn(project: mut<SourceProject>, name: string, id: string): v
 export function omitItem(project: mut<SourceProject>, id: string, owner: string | null, name: string, count: uint32 | null, reason: string): void;
 export function omittedInput(project: mut<SourceProject>, id: string, position: uint32, type: string): void;
 export function omittedKind(project: mut<SourceProject>, id: string, position: uint32, name: string): void;
-export function nameItems(project: mut<SourceProject>, instance: string, module: string, text: string): void;
-export function nameItem(project: mut<SourceProject>, name: string, id: string): void;
 export function stateFact(project: mut<SourceProject>, id: string, subject: string, position: uint32, fact: string, value: string): void;
 export function stateWrites(project: mut<SourceProject>, id: string, subject: string, position: uint32, success: string, error: string): void;
 export function stateCalls(project: mut<SourceProject>, id: string, subject: string, position: uint32, how: string): void;
@@ -566,7 +564,8 @@ export function stateText(project: mut<SourceProject>, id: string, position: uin
 export function stateNumber(project: mut<SourceProject>, id: string, position: uint32, value: string): void;
 export function stateTruth(project: mut<SourceProject>, id: string, position: uint32, value: boolean): void;
 export function admitLimits(input: ProjectInput, problems: mut<Problems>): ProjectLimits | null;
-export function bindProject(syntax: owned<Syntax>, closure: mut<Closure>, reports: mut<Reports>): Bindings | Syntax | null;
+export function admitAttributes(bindings: mut<Bindings>, reports: mut<Reports>): boolean;
+export function bindProject(syntax: owned<Syntax>, closure: mut<Closure>, reports: mut<Reports>): Bindings | null;
 export function supportsPlain(types: Types, type: TypeId, reports: mut<Reports>, site: Span): boolean;
 export function supportsCopy(types: Types, type: TypeId, requirement: CopyRequirement, reports: mut<Reports>, site: Span): boolean;
 export function comparison(operator: NumericOperator): boolean;

@@ -8,11 +8,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#sync", "name": "sync", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": [] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true, "accepted": true
@@ -22,11 +18,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#sync", "name": "sync", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": [] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true, "accepted": true
@@ -36,11 +28,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#sync", "name": "sync", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": [] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true,
@@ -51,11 +39,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#sync", "name": "sync", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": [] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true, "accepted": true
@@ -65,11 +49,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#sync", "name": "sync", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": [] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true,
@@ -80,11 +60,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#sync", "name": "sync", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": [] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true,
@@ -95,11 +71,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#sync", "name": "sync", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": [] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true, "accepted": true
@@ -109,11 +81,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#sync", "name": "sync", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": [] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true, "accepted": true
@@ -123,11 +91,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#sync", "name": "sync", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": [] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true, "accepted": true
@@ -137,11 +101,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#sync", "name": "sync", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": [] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true, "accepted": true
@@ -151,11 +111,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#sync", "name": "sync", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": [] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true, "accepted": true
@@ -165,13 +121,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#sync", "name": "sync", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": [] } },
-              { "id": "test#At", "name": "At", "facts": { "category": "value", "device": true } },
-              { "id": "test#At.group", "name": "At.group", "facts": { "deviceRole": "uniform" } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true, "accepted": true
@@ -181,12 +131,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#sync", "name": "sync", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": [] } },
-              { "id": "test#same", "name": "same", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "uniform", "inputs": [{}] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true, "accepted": true
@@ -196,11 +141,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#sync", "name": "sync", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": [] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true, "accepted": true
@@ -210,11 +151,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#sync", "name": "sync", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": [] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true,
@@ -225,11 +162,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#sync", "name": "sync", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": [] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true,
@@ -240,11 +173,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#sync", "name": "sync", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": [] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true,
@@ -255,11 +184,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#sync", "name": "sync", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": [] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true,
@@ -270,11 +195,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#sync", "name": "sync", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": [] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true,
@@ -285,11 +206,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#sync", "name": "sync", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": [] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true,
@@ -300,12 +217,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#sync", "name": "sync", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": [] } },
-              { "id": "test#check", "name": "check", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "inputs": [] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true,
@@ -316,11 +228,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#sync", "name": "sync", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": [] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true,
@@ -331,11 +239,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#sync", "name": "sync", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": [] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true,
@@ -346,12 +250,7 @@
         "modules": [
           { "instance": "app", "module": "entry.ts" },
           {
-            "instance": "app", "module": "native.ts",
-            "named": [
-              { "id": "test#each", "name": "each", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"] }] } },
-              { "id": "test#sync", "name": "sync", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": [] } },
-              { "id": "test#repeat", "name": "repeat", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "inputs": [{ "escapes": "no", "accepts": "native", "calls": ["during", "repeated"] }] } }
-            ]
+            "instance": "app", "module": "native.ts"
           }
         ],
         "roots": [["app", "entry.ts"]], "library": true,

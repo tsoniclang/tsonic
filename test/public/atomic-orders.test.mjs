@@ -9,15 +9,10 @@ function check(text, expected = []) {
     api.limitEvaluation(project, 1000, 64, 10000);
     if (text.includes('from "./address"')) {
         const address = `import { Copy, Plain, ThreadBound } from "lang:capabilities";
+            import { attr, native } from "lang:attributes";
+            attr(native({ category: "handle", identity: true, runtime: "pointer.Pointer", types: [{ storage: "absent", takes: "any" }] }));
             export declare class Address<T extends Plain> implements Copy, ThreadBound {}`;
         api.addModule(project, "app", "address.ts", Buffer.from(address));
-        api.nameItems(project, "app", "address.ts", address);
-        api.nameItem(project, "Address", "address");
-        api.stateFact(project, "address", "whole", 0, "category", "handle");
-        api.stateFact(project, "address", "whole", 0, "identity", "yes");
-        api.stateFact(project, "address", "whole", 0, "runtime", "pointer.Pointer");
-        api.stateFact(project, "address", "type", 0, "storage", "absent");
-        api.stateFact(project, "address", "type", 0, "takes", "any");
     }
     const source = text;
     api.addModule(project, "app", "entry.ts", Buffer.from(source));

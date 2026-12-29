@@ -518,15 +518,16 @@ test("storage describes hidden class arguments only", () => {
 
 test("a reader cannot assign conflicting storage to one type position", () => {
     for (const repeated of ["pending", "absent"]) {
-        const project = begin('import { Box } from "./n"; export function f(b:Box<int32>):void {}',
-            ["lang:all"], { "n.ts": "export declare class Box<T> {}" });
-        api.nameItems(project, "app", "n.ts", "export declare class Box<T> {}");
-        api.nameItem(project, "Box", "box");
+        const project = begin('import { Box } from "n"; export function f(b:Box<int32>):void {}', ["lang:all"]);
+        api.mapModule(project, "app", "n", "lib", "n");
+        api.describeModule(project, "lib", "n", "n", "1");
+        api.declareType(project, "box", "Box", "Box", "export declare class Box<T>");
         api.stateFact(project, "box", "whole", 0, "category", "owner");
         api.stateFact(project, "box", "whole", 0, "release", "platform");
         api.stateFact(project, "box", "type", 0, "storage", "pending");
         api.stateFact(project, "box", "type", 0, "storage", repeated);
-        check(project, "EXTERNAL02");
+        const issue = api.checkSource(project).issue;
+        assert.deepEqual([issue?.code, issue?.field, issue?.item], ["IN10", "EXTERNAL02", "box"]);
     }
 });
 
