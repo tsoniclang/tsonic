@@ -130,6 +130,7 @@ export function answerMissing(project: SourceProject, instance: string, path: st
 export function answerUnknown(project: SourceProject, instance: string, specifier: string, reason: string): void;
 export function answerSeveral(project: SourceProject, instance: string, specifier: string, reason: string): void;
 export function describeModule(project: SourceProject, instance: string, module: string, native: string, content: string): void;
+export function declareBinding(project: SourceProject, id: string, owner: string | null, name: string, form: string, arity: number): void;
 export function declareItem(project: SourceProject, id: string, name: string, native: string, text: string): void;
 export function declareType(project: SourceProject, id: string, name: string, native: string, head: string): void;
 export function declareMember(project: SourceProject, id: string, native: string, text: string): void;
