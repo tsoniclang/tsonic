@@ -1,4 +1,3 @@
-import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { AppendRange, Cast, Coalesce, Conditional, Construct, Prefix } from "../../../core/bodies/expressions.js";
 import type { Child, Structure } from "../../../core/bodies/links.js";
@@ -15,26 +14,12 @@ import { Arm, type Verified } from "../../../core/bodies/verified.js";
 import { Call } from "../../../core/operations/call.js";
 import { Choose } from "../../../core/operations/control.js";
 import { listAppend, ListAction, MachineTarget } from "../../../core/operations/machine.js";
-import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
+import type { OperationId } from "../../../core/operations/operation.js";
 import { Copy, Write } from "../../../core/operations/transfer.js";
 import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount } from "../../../platform/list.js";
 
-function matches(point: Point, at: Point): boolean {
-    const first = point.node;
-    const second = at.node;
-    if (point.phase !== at.phase) {
-        return false;
-    }
-    if (is<StatementRef>(first)) {
-        return (
-            is<StatementRef>(second) && first.owner.serial === second.owner.serial && first.position === second.position
-        );
-    }
-    return (
-        is<ExpressionRef>(second) && first.owner.serial === second.owner.serial && first.position === second.position
-    );
-}
+import { samePoint } from "./events.js";
 
 // A conversion can surround a conditional, or surround the construction on one arm.
 function valueOf(tree: Structure, input: ExpressionRef): ExpressionRef {
@@ -62,7 +47,7 @@ function branch(tree: Structure, value: ExpressionRef, source: Arm): ExpressionR
         : is<Coalesce<Child>>(row.kind)
           ? row.kind.left.decision
           : null;
-    if (test === null || !matches(test, tree.link(source.choice).point)) {
+    if (test === null || !samePoint(test, tree.link(source.choice).point)) {
         throw new Error("Wrong list prefix test");
     }
     const subject = test.node;
@@ -107,8 +92,7 @@ export class Growth {
         this.proof = code.body.structure().owner;
         this.owner = owner;
         this.stores = new PairIndex();
-        for (let i: uint32 = 0; i < code.body.operationCount(); i += 1) {
-            const write = new Id<OperationRow>(i);
+        for (let write = code.nextReached(0); write !== null; write = code.nextReached(write.position + 1)) {
             const steps = code.prefix(write);
             for (let j: uint32 = 0; j < steps.count; j += 1) {
                 const step = code.prefixRow(code.at(steps, j));
@@ -135,7 +119,7 @@ export class Growth {
         const row = rowAt(tree.statements, store.position);
         if (
             !is<Store<Child>>(row.kind) ||
-            !matches(row.kind.install, at) ||
+            !samePoint(row.kind.install, at) ||
             !is<Install>(rowAt(row.site.phases, at.phase))
         ) {
             throw new Error("Wrong list destination installation");
@@ -222,7 +206,7 @@ export class Growth {
         const first = rowAt(row.kind.parts, 0);
         if (
             !is<AppendRange<Child>>(first) ||
-            !matches(first.install, at) ||
+            !samePoint(first.install, at) ||
             this.stores.insert(value.position, at.phase, store.position) !== null
         ) {
             throw new Error("Missing or conflicting leading spread");

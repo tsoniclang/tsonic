@@ -1,3 +1,4 @@
+import { sameNode } from "../../../core/bodies/uses.js";
 import { type borrow, Error, is, move } from "../../../platform/core.js";
 import type { ImplicitlyCopyable, owned, uint32 } from "../../../platform/core.js";
 import { createList, type List, rowAt, rowCount } from "../../../platform/list.js";
@@ -6,7 +7,7 @@ import type { Fault } from "../../../types/domains/operators.js";
 import {
     type BindingRef,
     type BodyStamp,
-    ExpressionRef,
+    type ExpressionRef,
     type Phase,
     Point,
     type ScopeRef,
@@ -520,17 +521,7 @@ export class EventSite implements ImplicitlyCopyable {
 }
 
 export function samePoint(left: Point, right: Point): boolean {
-    if (left.phase !== right.phase) {
-        return false;
-    }
-    if (is<ExpressionRef>(left.node)) {
-        return (
-            is<ExpressionRef>(right.node) &&
-            left.node.owner.serial === right.node.owner.serial &&
-            left.node.position === right.node.position
-        );
-    }
-    return !is<ExpressionRef>(right.node) && sameStatement(left.node, right.node);
+    return left.phase === right.phase && sameNode(left.node, right.node);
 }
 
 function sameBinding(left: BindingRef | null, right: BindingRef | null): boolean {
@@ -539,29 +530,25 @@ function sameBinding(left: BindingRef | null, right: BindingRef | null): boolean
         : right !== null && left.owner.serial === right.owner.serial && left.position === right.position;
 }
 
-function sameStatement(a: StatementRef, b: StatementRef): boolean {
-    return a.owner.serial === b.owner.serial && a.position === b.position;
-}
-
 function sameArrival(left: Arrival, right: Arrival): boolean {
     if (is<Point>(left)) {
         return is<Point>(right) && samePoint(left, right);
     }
     if (is<CatchAt>(left)) {
-        return is<CatchAt>(right) && sameStatement(left.handler, right.handler) && sameBinding(left.error, right.error);
+        return is<CatchAt>(right) && sameNode(left.handler, right.handler) && sameBinding(left.error, right.error);
     }
     if (is<FinalizeAt>(left)) {
-        return is<FinalizeAt>(right) && sameStatement(left.body, right.body) && left.context === right.context;
+        return is<FinalizeAt>(right) && sameNode(left.body, right.body) && left.context === right.context;
     }
     return is<Finish>(right);
 }
 
 function sameReason(a: Reason, b: Reason): boolean {
     if (is<BreakTo>(a)) {
-        return is<BreakTo>(b) && sameStatement(a.loop, b.loop);
+        return is<BreakTo>(b) && sameNode(a.loop, b.loop);
     }
     if (is<ContinueAt>(a)) {
-        return is<ContinueAt>(b) && sameStatement(a.loop, b.loop);
+        return is<ContinueAt>(b) && sameNode(a.loop, b.loop);
     }
     if (is<Normal>(a)) {
         return is<Normal>(b);

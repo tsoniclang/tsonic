@@ -83,6 +83,8 @@ import {
 import { Value } from "./ways.js";
 import { PatternCheck, Store, Update, type StatementKind } from "./statements.js";
 
+export { observedPresence, sameNode } from "./operands.js";
+
 // The operation fixes the access. Loan analysis supplies support and duration for this occurrence.
 export class OperandUse implements ImplicitlyCopyable {
     readonly action: UseAction;

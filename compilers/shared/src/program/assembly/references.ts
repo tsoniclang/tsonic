@@ -27,7 +27,7 @@ import { Id } from "../../base/identity/id.js";
 import { fits } from "../../base/order/range.js";
 import type { Body } from "../../core/bodies/body.js";
 import { behind, Fillers, wholeSlot } from "../../core/bodies/fillers.js";
-import { observedPresence, sameNode } from "../../core/bodies/operands.js";
+import { observedPresence, sameNode } from "../../core/bodies/uses.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import type { PlaceId } from "../../core/storage/place.js";
 import { isTemporary } from "../../core/storage/slot.js";

@@ -1,4 +1,3 @@
-import { sameNode } from "../../../core/bodies/operands.js";
 import type { StorageUses } from "../selection/storage.js";
 import { Id } from "../../../base/identity/id.js";
 import { Outline } from "../../rows/outline.js";
@@ -36,7 +35,7 @@ import {
     ScopeRef,
     StatementRef,
 } from "../../../core/bodies/structure.js";
-import { PointUses } from "../../../core/bodies/uses.js";
+import { PointUses, sameNode } from "../../../core/bodies/uses.js";
 import { Use as ProofUse, useEnd, usePut, useRead, useTake, type Verified } from "../../../core/bodies/verified.js";
 import { ClosureBuild } from "../../../core/operations/build.js";
 import { Call, type Target } from "../../../core/operations/call.js";

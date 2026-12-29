@@ -92,7 +92,8 @@ export class Reachability {
         let statements = zeros(rowCount(tree.statements));
         let expressions = zeros(rowCount(tree.expressions));
         // Each occurrence advances at most twice, even for a deep operand chain.
-        for (let i: uint32 = 0; i < view.code.body.operationCount(); i += 1) {
+        const allOperations = view.code.body.operationCount();
+        for (let i: uint32 = 0; i < allOperations; i += 1) {
             const id = new Id<OperationRow>(i);
             const mark = view.code.reached(id) ? reached : excluded;
             let node = tree.link(id).point.node;
