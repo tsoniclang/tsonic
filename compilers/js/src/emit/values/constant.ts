@@ -128,7 +128,7 @@ function part(link: mut<Link>, program: Program, layout: Layout, id: ConstantId,
     }
     if (is<CallableConstant>(constant)) {
         const target = constant.target;
-        if (is<Id<InstanceKey>>(target) && program.kernels.deviceOnly(layout.bodies.instance(target))) {
+        if (is<Id<InstanceKey>>(target) && program.kernels.deviceOnly(layout.selection.facts.bodies.instance(target))) {
             return integer(link.tree, 0);
         }
         const callee = is<Id<InstanceKey>>(target) ? link.instance(program, target) : link.external(program, target);

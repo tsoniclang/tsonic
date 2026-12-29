@@ -3,16 +3,11 @@ import type { DeliveryId } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import type { mut, uint32 } from "@platform/core";
 import type { Layout } from "../../layout/layout.js";
-import { memberName, releaseName, stepName, valueName } from "../../layout/model/view.js";
-import { Binding } from "../../tree/binding.js";
-import { Assign, FieldValue } from "../../tree/expression.js";
-import { keywordThis } from "../../tree/literal.js";
-import { FunctionItem, StartItem } from "../../tree/module.js";
-import { plainRoutine, Routine } from "../../tree/routine.js";
-import { Evaluate, type Statement } from "../../tree/statement.js";
-import type { Tree } from "../../tree/tree.js";
+import { memberName, releaseName, stepName } from "../../layout/model/view.js";
+import { FieldValue } from "../../tree/expression.js";
+import { ConstantItem } from "../../tree/module.js";
 import { Closed } from "../frame/closed.js";
-import { type ExpressionId, member, object, reference } from "../frame/expression.js";
+import { type ExpressionId, object, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { releaseEntry } from "../cleanup/unwind.js";
 import { viewName } from "../values/view.js";
@@ -36,29 +31,9 @@ function table(link: mut<Link>, program: Program, layout: Layout, id: DeliveryId
     return object(link.tree, fields);
 }
 
-// An input of a constructor, and the statement that stores it in the field of this name.
-function stored(tree: mut<Tree>, name: string, inputs: mut<IdList<Binding>>, statements: mut<IdList<Statement>>): void {
-    const input = tree.bindings.add(new Binding(name));
-    inputs.append(input);
-    const made: ExpressionId = tree.expressions.add(keywordThis);
-    const target = member(tree, made, name);
-    const value = reference(tree, input);
-    const assign: ExpressionId = tree.expressions.add(new Assign(target, value));
-    statements.append(tree.addStatement(new Evaluate(assign)));
-}
-
-// Writes the constructor of the interface values of a class. The table is its prototype.
+// One immutable method table per delivery, shared by all receiver values.
 export function writeView(link: mut<Link>, program: Program, layout: Layout, id: DeliveryId): void {
     const binding = link.view(id, viewName(program, id));
-    let inputs = new IdList<Binding>();
-    let statements = new IdList<Statement>();
-    stored(link.tree, valueName, inputs, statements);
-    const parameters = link.tree.bindings.run(inputs);
-    const body = link.tree.block(statements);
-    link.item(new FunctionItem(binding, plainRoutine, new Routine(parameters, body)));
-    const callee = reference(link.tree, binding);
-    const prototype = member(link.tree, callee, "prototype");
     const functions = table(link, program, layout, id);
-    const assign: ExpressionId = link.tree.expressions.add(new Assign(prototype, functions));
-    link.item(new StartItem(assign));
+    link.item(new ConstantItem(binding, functions));
 }

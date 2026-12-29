@@ -331,7 +331,7 @@ function later(link: mut<Link>, types: Closed, way: Passage, value: ExpressionId
     let promise = value;
     if (way.taking) {
         promise = intrinsic1(link.tree, intrinsicResolve, value);
-    } else if (types.layout.selection.driver.frame !== null && types.program.types.kind(way.type).same(kindTask)) {
+    } else if (types.layout.selection.facts.driver.frame !== null && types.program.types.kind(way.type).same(kindTask)) {
         promise = link.invoke1(runtimeTakeTask, value);
     }
     if (!changes(link, types, item)) {
@@ -509,7 +509,7 @@ function between(link: mut<Link>, types: Closed, way: Passage, value: Expression
     }
     // Native callbacks pass the caller after all source arguments and any result key.
     // A rest adapter belongs to a JavaScript library whose remaining arguments all go in the list.
-    if (!rest && types.layout.selection.needsExecutorValue(way.type)) {
+    if (!rest && types.layout.selection.facts.needsExecutorValue(way.type)) {
         const executor = link.tree.bindings.add(new Binding("executor"));
         parameters.append(executor);
         inputs.append(reference(link.tree, executor));

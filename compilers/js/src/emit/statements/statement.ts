@@ -1,0 +1,577 @@
+import {
+    Sequence,
+    Evaluate,
+    Declare,
+    Destructure,
+    PatternCheck,
+    Store,
+    Update,
+    Split,
+    Branch,
+    Choose,
+    Loop,
+    Traversal,
+    Protected,
+    ReturnValue,
+    ThrowValue,
+    BreakLoop,
+    ContinueLoop,
+    CloseBody,
+    Offer,
+} from "@core/bodies/statements";
+import { type BindingRef, type StatementRef, Leave, type Point } from "@core/bodies/structure";
+import { Error, is, type mut, type uint32 } from "@platform/core";
+import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+
+import type { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import { rowAt, rowCount } from "@platform/list";
+import { Literal } from "@core/bodies/expressions";
+
+import { cell } from "../../layout/loans/forms.js";
+import { Binding, Label } from "../../tree/binding.js";
+import type { Block } from "../../tree/block.js";
+import { Assign, Element, type Expression, YieldValue } from "../../tree/expression.js";
+import { TruthLiteral } from "../../tree/literal.js";
+import { operatorEqual, operatorNot } from "../../tree/operator.js";
+import {
+    ArrayPattern, Break, Case, Caught, Constant, Finalized, Group, If, Protect, Raise, Repeat, Return, Switch, Variable,
+} from "../../tree/statement.js";
+import { applyChanges, initialize } from "../cleanup/ends.js";
+import { onExit } from "../cleanup/entries.js";
+import { bounds, writeUse } from "../expressions/expression.js";
+import { selectPlace } from "../expressions/places.js";
+import { binding, named } from "../frame/bindings.js";
+import { eventAt, outcomesAt } from "../frame/events.js";
+import { binary, type ExpressionId, integer, list, member, reference, unary } from "../frame/expression.js";
+import { FaultSite } from "../frame/frame.js";
+import { closePaused } from "../suspension/close.js";
+import { activeCase, resume, suspend } from "../suspension/resume.js";
+import { arithmetic } from "../values/number.js";
+import { type Address, content, fieldRow, Stored } from "../values/place.js";
+import { Whole } from "../values/slice.js";
+import { present } from "../values/union.js";
+import { jump, label } from "./exits.js";
+import { request } from "./iteration.js";
+import { replace } from "./stores.js";
+
+
+export function writeStatement(frame: mut<Frame>, source: Source, id: StatementRef): void {
+    const row = source.body.statement(id);
+    frame.enterLevel(row.site);
+    frame.link.from(source.program, row.site);
+    if (frame.depth <= 384) {
+        selected(frame, source, id);
+    }
+    frame.leaveLevel();
+}
+
+export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRef, node: Sequence): void {
+    initialize(frame, node.scope);
+    changes(frame, source, node.enter);
+    for (let i: uint32 = 0; i < rowCount(node.children); i += 1) {
+        const child = rowAt(node.children, i);
+        const kind = source.body.statement(child).kind;
+        if (is<Sequence>(kind)) {
+            const nested = block(frame, source, child);
+            frame.statement(new Group(null, nested));
+        } else {
+            writeStatement(frame, source, child);
+        }
+    }
+    const end = eventAt(source.body, node.fallthrough);
+    if (end.reachable) {
+        applyChanges(frame, end.changes);
+        const exits = outcomesAt(end, frame.context);
+        onExit(frame, source, exits.completed);
+    }
+}
+
+export function writeEvaluate(frame: mut<Frame>, source: Source, id: StatementRef, node: Evaluate<Use>): void {
+    const value = writeUse(frame, source, node.value);
+    frame.effect(value.value);
+}
+
+export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef, node: Declare<Use>): void {
+    const initial = node.initial;
+    const input = initial === null ? null : writeUse(frame, source, initial);
+    declare(frame, source, node.binding, input);
+    changes(frame, source, node.complete);
+}
+
+export function writeDestructure(frame: mut<Frame>, source: Source, id: StatementRef, node: Destructure<Use>): void {
+    const input = writeUse(frame, source, node.source);
+    const type = source.body.expression(node.source.expression).type;
+    let native = true;
+    let rest = false;
+    let names = new IdList<Binding>();
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        const part = rowAt(node.parts, i);
+        const slot = part.binding;
+        if (part.field !== null || part.selector !== null || slot === null || frame.homes.key(slot) !== null ||
+            source.body.binding(slot).mutable || rowCount(eventAt(source.body, part.acquire).changes) !== 0) {
+            native = false;
+            break;
+        }
+        rest = part.rest;
+        names.append(named(frame.link, frame.homes.base(slot)));
+    }
+    if (native) {
+        const run = frame.link.tree.bindings.run(names);
+        frame.statement(new ArrayPattern(run, rest, input.value));
+    } else {
+        const from = frame.keep(input.value, "parts");
+        for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+            const part = rowAt(node.parts, i);
+            const select = part.selector;
+            const index = select === null ? integer(frame.link.tree, i) : writeUse(frame, source, select).value;
+            const field = part.field;
+            const slot = part.binding;
+            if (slot !== null) {
+                let value: ExpressionId;
+                if (field !== null) {
+                    value = member(frame.link.tree, from, fieldRow(source, type, field).name);
+                } else if (part.rest) {
+                    const whole = new Whole(frame, source, type, from);
+                    value = whole.after(frame, index, null);
+                } else {
+                    value = frame.link.tree.expressions.add(new Element(from, index));
+                }
+                declare(frame, source, slot, new Stored(value, null));
+            }
+            changes(frame, source, part.acquire);
+        }
+    }
+    changes(frame, source, node.complete);
+}
+
+export function writePatternCheck(frame: mut<Frame>, source: Source, id: StatementRef, node: PatternCheck<Use>): void {
+    const limit = writeUse(frame, source, node.limit);
+    frame.effect(limit.value);
+    bounds(frame, source, node.check);
+    changes(frame, source, node.check);
+}
+
+export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, node: Store<Use>): void {
+    const destination = selectedAddress(frame, source, node.place);
+    const condition = node.condition;
+    if (condition === null) {
+        const value = writeUse(frame, source, node.value);
+        replace(frame, source, node, destination, value);
+        return;
+    }
+    const old = content(frame.link.tree, destination);
+    const test = condition.presence ? present(frame.link.tree, old) : old;
+    const branch = condition.when ? test : unary(frame.link.tree, operatorNot, test);
+    changes(frame, source, condition.old);
+    changes(frame, source, condition.decision);
+    frame.enter();
+    const value = writeUse(frame, source, node.value);
+    replace(frame, source, node, destination, value);
+    const items = frame.leave();
+    const yes = frame.link.tree.block(items);
+    frame.statement(new If(branch, yes, null));
+}
+
+export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef, node: Update<Use>): void {
+    const target = selectedAddress(frame, source, node.place);
+    const before = content(frame.link.tree, target);
+    const old = frame.keep(before, "old");
+    changes(frame, source, node.old);
+    const input = writeUse(frame, source, node.right);
+    const point = eventAt(source.body, node.compute);
+    const site = point.check === null ? null : new FaultSite("Update", point.site);
+    const value = arithmetic(frame, node.operation, old, input.value, site);
+    applyChanges(frame, point.changes);
+    replace(frame, source, node, target, new Stored(value, null));
+}
+
+export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, node: Split<Use>): void {
+    const sourceValue = writeUse(frame, source, node.source);
+    const base = frame.keep(sourceValue.value, "source");
+    const boundary = writeUse(frame, source, node.at);
+    const at = frame.keep(boundary.value, "boundary");
+    const type = source.body.expression(node.source.expression).type;
+    const whole = new Whole(frame, source, type, base);
+    bounds(frame, source, node.begin);
+    const first = whole.before(frame, at);
+    declare(frame, source, node.left, new Stored(first, null));
+    changes(frame, source, node.begin);
+    const second = whole.after(frame, at, null);
+    declare(frame, source, node.right, new Stored(second, null));
+    changes(frame, source, node.end);
+}
+
+export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef, node: Branch<Use>): void {
+    const test = writeUse(frame, source, node.test);
+    const yes = block(frame, source, node.yes);
+    const other = node.no;
+    const no = other === null ? null : block(frame, source, other);
+    frame.statement(new If(test.value, yes, no));
+}
+
+export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef, node: Choose<Use>): void {
+    const given = writeUse(frame, source, node.subject);
+    const subject = frame.keep(given.value, "subject");
+    if (!simple(source, node)) {
+        return guarded(frame, source, node, subject);
+    }
+    const miss = node.miss;
+    const other = miss === null ? null : block(frame, source, miss);
+    let next: Id<Case> | null = null;
+    for (let i = rowCount(node.arms); i > 0; i -= 1) {
+        const arm = rowAt(node.arms, i - 1);
+        const body = block(frame, source, arm.body);
+        for (let j = rowCount(arm.keys); j > 0; j -= 1) {
+            const key = writeUse(frame, source, rowAt(arm.keys, j - 1));
+            next = frame.link.tree.cases.add(new Case(key.value, body, next));
+        }
+    }
+    if (next === null) {
+        if (other !== null) {
+            frame.statement(new Group(null, other));
+        }
+    } else {
+        frame.statement(new Switch(subject, next, other));
+    }
+}
+
+export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: Loop<Use>): void {
+    const initial = node.initial;
+    if (initial !== null) {
+        writeStatement(frame, source, initial);
+    }
+    const loop = label(frame, id, false);
+    const step = node.step;
+    const test = node.test;
+    const again = step !== null || node.testAfterBody ? label(frame, id, true) : null;
+    frame.enter();
+    if (test !== null && !node.testAfterBody) {
+        stopUnless(frame, source, test);
+    }
+    if (again !== null) {
+        const body = block(frame, source, node.body);
+        frame.statement(new Group(again, body));
+    } else {
+        writeStatement(frame, source, node.body);
+    }
+    changes(frame, source, node.onContinue);
+    if (step !== null) {
+        writeStatement(frame, source, step);
+    }
+    if (test !== null && node.testAfterBody) {
+        stopUnless(frame, source, test);
+    }
+    const items = frame.leave();
+    const code = frame.link.tree.block(items);
+    frame.statement(new Repeat(loop, null, null, code, null));
+    changes(frame, source, node.onBreak);
+}
+
+export function writeTraversal(
+    frame: mut<Frame>,
+    source: Source,
+    id: StatementRef,
+    node: Traversal<Use, Suspension, ItemDelivery>,
+): void {
+    const input = writeUse(frame, source, node.source);
+    const collection = frame.keep(input.value, "items");
+    request(frame, source, node, new Stored(collection, input.key));
+}
+
+export function writeProtected(frame: mut<Frame>, source: Source, id: StatementRef, node: Protected): void {
+    const body = block(frame, source, node.body);
+    const handler = node.handler;
+    const last = node.finalizer;
+    const finalizer = last === null ? null : block(frame, source, last);
+    if (handler !== null) {
+        const error = handler.error;
+        const name = error === null ? null : named(frame.link, frame.homes.base(error));
+        const code = block(frame, source, handler.body);
+        frame.statement(new Protect(body, new Caught(name, code, finalizer)));
+    } else if (finalizer !== null) {
+        frame.statement(new Protect(body, new Finalized(finalizer)));
+    } else {
+        frame.statement(new Group(null, body));
+    }
+    changes(frame, source, node.after);
+}
+
+export function writeReturnValue(frame: mut<Frame>, source: Source, id: StatementRef, node: ReturnValue<Use>): void {
+    const value = node.value;
+    if (value === null) {
+        leave(frame, source, id);
+        frame.statement(new Return(null));
+        return;
+    }
+    const result = writeUse(frame, source, value);
+    const key = result.key;
+    const output = frame.outputKey;
+    if (key !== null && output !== null) {
+        const keys = reference(frame.link.tree, output);
+        const zero = integer(frame.link.tree, 0);
+        const dest = frame.link.tree.expressions.add(new Element(keys, zero));
+        const write = frame.link.tree.expressions.add(new Assign(dest, key));
+        frame.effect(write);
+    }
+    frame.enter();
+    leave(frame, source, id);
+    const cleanup = frame.leave();
+    const returned = cleanup.count() === 0 ? result.value : frame.keep(result.value, "result");
+    for (let i: uint32 = 0; i < cleanup.count(); i += 1) {
+        frame.include(cleanup.at(i));
+    }
+    frame.statement(new Return(returned));
+}
+
+export function writeThrowValue(frame: mut<Frame>, source: Source, id: StatementRef, node: ThrowValue<Use>): void {
+    const error = writeUse(frame, source, node.error);
+    const held = frame.keep(error.value, "error");
+    leave(frame, source, id);
+    frame.statement(new Raise(held));
+}
+
+export function writeBreakLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: BreakLoop): void {
+    leave(frame, source, id);
+    jump(frame, node.loop, false);
+}
+
+export function writeContinueLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: ContinueLoop): void {
+    leave(frame, source, id);
+    jump(frame, node.loop, true);
+}
+
+export function writeCloseBody(frame: mut<Frame>, source: Source, id: StatementRef, node: CloseBody): void {
+    leave(frame, source, id);
+    frame.statement(new Return(null));
+}
+
+export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, node: Offer<Use, Suspension>): void {
+    const value = writeUse(frame, source, node.value);
+    const waiting = node.waiting;
+    const index = activeCase(frame, source, waiting);
+    const active = rowAt(waiting.cases, index);
+    changes(frame, source, node.transfer);
+    suspend(frame, source, waiting);
+    const offer = frame.link.tree.expressions.add(new YieldValue(value.value, node.delegated));
+    frame.enter();
+    closePaused(frame, source, waiting, active);
+    const end = frame.leave();
+    if (end.count() === 0) {
+        frame.effect(offer);
+    } else {
+        const resumed = frame.link.tree.bindings.add(new Binding("resumed"));
+        const no = frame.link.tree.expressions.add(new TruthLiteral(false));
+        frame.statement(new Variable(resumed, no));
+        const flag = reference(frame.link.tree, resumed);
+        frame.enter();
+        frame.effect(offer);
+        const yes = frame.link.tree.expressions.add(new TruthLiteral(true));
+        const write = frame.link.tree.expressions.add(new Assign(flag, yes));
+        frame.effect(write);
+        const items = frame.leave();
+        const body = frame.link.tree.block(items);
+        frame.enter();
+        const closing = unary(frame.link.tree, operatorNot, flag);
+        const cleanup = frame.link.tree.block(end);
+        frame.statement(new If(closing, cleanup, null));
+        const final = frame.leave();
+        const after = frame.link.tree.block(final);
+        frame.statement(new Protect(body, new Finalized(after)));
+    }
+    resume(frame, source, waiting, active);
+}
+
+function selected(frame: mut<Frame>, source: Source, id: StatementRef): void {
+    const row = source.body.statement(id);
+    const kind = row.kind;
+    if (is<Sequence>(kind)) {
+        return writeSequence(frame, source, id, kind);
+    }
+    if (is<Evaluate<Use>>(kind)) {
+        return writeEvaluate(frame, source, id, kind);
+    }
+    if (is<Declare<Use>>(kind)) {
+        return writeDeclare(frame, source, id, kind);
+    }
+    if (is<Destructure<Use>>(kind)) {
+        return writeDestructure(frame, source, id, kind);
+    }
+    if (is<PatternCheck<Use>>(kind)) {
+        return writePatternCheck(frame, source, id, kind);
+    }
+    if (is<Store<Use>>(kind)) {
+        return writeStore(frame, source, id, kind);
+    }
+    if (is<Update<Use>>(kind)) {
+        return writeUpdate(frame, source, id, kind);
+    }
+    if (is<Split<Use>>(kind)) {
+        return writeSplit(frame, source, id, kind);
+    }
+    if (is<Branch<Use>>(kind)) {
+        return writeBranch(frame, source, id, kind);
+    }
+    if (is<Choose<Use>>(kind)) {
+        return writeChoose(frame, source, id, kind);
+    }
+    if (is<Loop<Use>>(kind)) {
+        return writeLoop(frame, source, id, kind);
+    }
+    if (is<Traversal<Use, Suspension, ItemDelivery>>(kind)) {
+        return writeTraversal(frame, source, id, kind);
+    }
+    if (is<Protected>(kind)) {
+        return writeProtected(frame, source, id, kind);
+    }
+    if (is<ReturnValue<Use>>(kind)) {
+        return writeReturnValue(frame, source, id, kind);
+    }
+    if (is<ThrowValue<Use>>(kind)) {
+        return writeThrowValue(frame, source, id, kind);
+    }
+    if (is<BreakLoop>(kind)) {
+        return writeBreakLoop(frame, source, id, kind);
+    }
+    if (is<ContinueLoop>(kind)) {
+        return writeContinueLoop(frame, source, id, kind);
+    }
+    if (is<CloseBody>(kind)) {
+        return writeCloseBody(frame, source, id, kind);
+    }
+    if (is<Offer<Use, Suspension>>(kind)) {
+        return writeOffer(frame, source, id, kind);
+    }
+    throw new Error("Unknown selected statement");
+}
+
+export function block(frame: mut<Frame>, source: Source, id: StatementRef): Block {
+    frame.enter();
+    writeStatement(frame, source, id);
+    const items = frame.leave();
+    return frame.link.tree.block(items);
+}
+
+function changes(frame: mut<Frame>, source: Source, point: Point): void {
+    const event = eventAt(source.body, point);
+    if (event.reachable) {
+        applyChanges(frame, event.changes);
+    }
+}
+
+function leave(frame: mut<Frame>, source: Source, id: StatementRef): void {
+    const events = source.body.statement(id).events;
+    for (let i: uint32 = 0; i < rowCount(events); i += 1) {
+        const event = rowAt(events, i);
+        if (is<Leave>(event.phase) && event.reachable) {
+            applyChanges(frame, event.changes);
+            const outcomes = outcomesAt(event, frame.context);
+            onExit(frame, source, outcomes.left);
+        }
+    }
+}
+
+export function declare(frame: mut<Frame>, source: Source, id: BindingRef, input: Stored | null): void {
+    const local = binding(source.body, id);
+    const name = named(frame.link, frame.homes.base(id));
+    if (cell(local)) {
+        let items = new IdList<Expression>();
+        if (input !== null) {
+            items.append(input.value);
+        }
+        const box = list(frame.link.tree, items);
+        frame.statement(new Constant(name, box));
+        return;
+    }
+    if (input === null) {
+        frame.statement(new Variable(name, null));
+        return;
+    }
+    frame.statement(local.mutable ? new Variable(name, input.value) : new Constant(name, input.value));
+    const key = frame.homes.key(id);
+    const given = input.key;
+    if (key !== null && given !== null) {
+        const second = named(frame.link, key);
+        frame.statement(local.mutable ? new Variable(second, given) : new Constant(second, given));
+    }
+}
+
+function selectedAddress(frame: mut<Frame>, source: Source, use: Use): Address {
+    const place = use.place;
+    if (place === null) {
+        throw new Error("Missing assignment location");
+    }
+    // Visiting the selected operand emits selector saves and checks without loading the final location.
+    writeUse(frame, source, use);
+    return selectPlace(frame, source, place);
+}
+
+function stopUnless(frame: mut<Frame>, source: Source, condition: Use): void {
+    const test = writeUse(frame, source, condition);
+    const done = unary(frame.link.tree, operatorNot, test.value);
+    frame.enter();
+    frame.statement(new Break(null));
+    const items = frame.leave();
+    const body = frame.link.tree.block(items);
+    frame.statement(new If(done, body, null));
+}
+
+function simple(source: Source, node: Choose<Use>): boolean {
+    for (let i: uint32 = 0; i < rowCount(node.arms); i += 1) {
+        const arm = rowAt(node.arms, i);
+        if (arm.guard !== null) {
+            return false;
+        }
+        for (let j: uint32 = 0; j < rowCount(arm.keys); j += 1) {
+            const key = rowAt(arm.keys, j);
+            if (key.save !== null || !is<Literal>(source.body.expression(key.expression).kind)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+function guarded(frame: mut<Frame>, source: Source, node: Choose<Use>, subject: ExpressionId): void {
+    const done = frame.link.tree.labels.add(new Label());
+    frame.enter();
+    for (let i: uint32 = 0; i < rowCount(node.arms); i += 1) {
+        const arm = rowAt(node.arms, i);
+        const matched = frame.link.tree.bindings.add(new Binding("matched"));
+        const no = frame.link.tree.expressions.add(new TruthLiteral(false));
+        frame.statement(new Variable(matched, no));
+        const flag = reference(frame.link.tree, matched);
+        for (let j: uint32 = 0; j < rowCount(arm.keys); j += 1) {
+            frame.enter();
+            const key = writeUse(frame, source, rowAt(arm.keys, j));
+            const equal = binary(frame.link.tree, operatorEqual, subject, key.value);
+            const set = frame.link.tree.expressions.add(new Assign(flag, equal));
+            frame.effect(set);
+            const items = frame.leave();
+            const assign = frame.link.tree.block(items);
+            const test = unary(frame.link.tree, operatorNot, flag);
+            frame.statement(new If(test, assign, null));
+        }
+        frame.enter();
+        const guard = arm.guard;
+        const test = guard === null ? null : writeUse(frame, source, guard);
+        frame.enter();
+        writeStatement(frame, source, arm.body);
+        frame.statement(new Break(done));
+        const body = frame.leave();
+        const selected = frame.link.tree.block(body);
+        frame.statement(test === null ? new Group(null, selected) : new If(test.value, selected, null));
+        const branch = frame.leave();
+        const take = frame.link.tree.block(branch);
+        frame.statement(new If(flag, take, null));
+    }
+    const miss = node.miss;
+    if (miss !== null) {
+        writeStatement(frame, source, miss);
+    }
+    const items = frame.leave();
+    const result = frame.link.tree.block(items);
+    frame.statement(new Group(done, result));
+}

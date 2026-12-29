@@ -45,6 +45,11 @@ export class Links {
         design();
     }
 
+    /** [lld] Export each selected private specialization by the same number used at every referring call. */
+    variant(number: uint32): string {
+        design();
+    }
+
     launcher(id: InstanceId): ImportLink {
         design();
     }

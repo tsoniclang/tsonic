@@ -17,7 +17,7 @@ import {
     UnionShape,
     ViewShape,
 } from "../../layout/model/shape.js";
-import { stepName } from "../../layout/model/view.js";
+import { methodsName, stepName } from "../../layout/model/view.js";
 import { runtimeCutList, runtimeUnwind } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { Element, type Expression } from "../../tree/expression.js";
@@ -349,10 +349,8 @@ function releaseHidden(
     work: ExpressionId | null,
 ): IdList<Statement> {
     const view = is<ViewShape>(types.layout.shapes.at(type));
-    if (view && types.layout.classes.delivery(type) !== null) {
-        return new IdList<Statement>();
-    }
-    const callee = member(link.tree, value, work === null ? "release" : stepName);
+    const table = view ? member(link.tree, value, methodsName) : value;
+    const callee = member(link.tree, table, work === null ? "release" : stepName);
     const missing = view ? link.tree.expressions.add(keywordNull) : link.tree.expressions.add(keywordEmpty);
     const test = binary(link.tree, operatorNotEqual, callee, missing);
     let inputs = new IdList<Expression>();

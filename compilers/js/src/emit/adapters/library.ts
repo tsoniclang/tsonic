@@ -317,7 +317,7 @@ function startBackground(link: mut<Link>, types: Closed): Routine {
     let inputs = new IdList<Expression>();
     inputs.append(parameter(link, parameters));
     inputs.append(nothing(link.tree));
-    inputs.append(link.taskFrame(types.program, types.layout.selection.driver.frame));
+    inputs.append(link.taskFrame(types.program, types.layout.selection.facts.driver.frame));
     inputs.append(parameter(link, parameters));
     inputs.append(link.tree.expressions.add(new TruthLiteral(true)));
     const result = link.invoke(runtimeBackground, inputs);

@@ -44,7 +44,7 @@ import { named } from "../frame/bindings.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { binary, type ExpressionId, integer, member, object, reference, unary } from "../frame/expression.js";
 import { FaultSite } from "../frame/frame.js";
-import { resume, suspend } from "../suspension/resume.js";
+import { activeCase, resume, suspend } from "../suspension/resume.js";
 import { emptyArray, emptyList, zeroArray } from "../values/array.js";
 import { constantValue } from "../values/constant.js";
 import { arithmetic, convert, relation, single } from "../values/number.js";
@@ -385,11 +385,12 @@ export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     const driver = source.layout.selection.facts.driver;
     const promise = driver.frame === null ? task.value : frame.link.invoke1(runtimeTakeTask, task.value);
     const waiting = node.waiting;
+    const position = activeCase(frame, source, waiting);
     suspend(frame, source, waiting);
     const value = unary(frame.link.tree, operatorAwait, promise);
     const result = delivery(frame, source, eventAt(source.body, waiting.point), new Stored(value, null));
     const saved = held(frame, result);
-    resume(frame, source, waiting, rowAt(waiting.cases, 0));
+    resume(frame, source, waiting, rowAt(waiting.cases, position));
     return saved;
 }
 

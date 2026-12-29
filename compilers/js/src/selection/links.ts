@@ -1,3 +1,4 @@
+import { Host } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import type { InstanceId, InstanceKey, ModuleConstantId, ModuleConstantKey } from "@core/storage/key";
 import { appendRow, createList, editRow, type List, replaceRow, rowAt, rowCount } from "@platform/list";
@@ -5,7 +6,7 @@ import type { Entry } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import type { JavaScriptRequest } from "./request.js";
 import type { ModuleId } from "@source/project";
-import { type borrow, Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "@platform/core";
+import { type borrow, Error, is, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 import { callable, ExportedNames } from "./exports.js";
 import type { FunctionLinks } from "./library.js";
@@ -66,6 +67,8 @@ export class Links {
     readonly functions: FunctionLinks;
     private instances: List<Home>;
     private constants: List<Home>;
+    private variants: List<Home>;
+    private offset: uint32;
     // By output module.
     private exported: List<List<ExportLink>>;
     private names: ExportedNames;
@@ -81,6 +84,8 @@ export class Links {
         this.functions = move(functions);
         this.instances = createList<Home>();
         this.constants = createList<Home>();
+        this.variants = createList<Home>();
+        this.offset = request.selection.facts.bodies.count;
         this.exported = createList<List<ExportLink>>();
         this.names = new ExportedNames();
         const files = this.modules.count();
@@ -97,6 +102,17 @@ export class Links {
             this.publish(rowAt(publications, position));
         }
         this.linkInstances(program, request);
+        const kernels = request.selection.facts.kernels;
+        for (let i: uint32 = 0; i < kernels.hosts.count(); i += 1) {
+            const number = kernels.hostNumber(kernels.hosts.at(i).position);
+            const id = request.selection.body(number, new Host()).id;
+            if (!is<Id<InstanceKey>>(id) || number !== this.offset + i) {
+                throw new Error("Missing selected host definition");
+            }
+            const row = program.instance(id);
+            const name = this.free(row.module, row.name);
+            appendRow(this.variants, new Home(row.module, name, false));
+        }
         this.linkConstants(program, request);
     }
 
@@ -111,7 +127,7 @@ export class Links {
     }
 
     private linkInstances(this: mut<Links>, program: Program, request: JavaScriptRequest): void {
-        const driver = request.selection.driver;
+        const driver = request.selection.facts.driver;
         const start = driver.start;
         const install = driver.install;
         const frame = driver.frame;
@@ -181,8 +197,18 @@ export class Links {
         return rowAt(this.instances, id.position).publicEntry;
     }
 
-    instance(from: ModuleId, id: InstanceId): ImportLink | null {
-        return this.find(from, rowAt(this.instances, id.position));
+    host(from: ModuleId, number: uint32): ImportLink | null {
+        return number < this.offset
+            ? this.find(from, rowAt(this.instances, number))
+            : this.find(from, rowAt(this.variants, number - this.offset));
+    }
+
+    variant(number: uint32): string {
+        const name = rowAt(this.variants, number - this.offset).name;
+        if (name === null) {
+            throw new Error("Missing host export");
+        }
+        return name;
     }
 
     // Null if the constant is defined in the module itself.

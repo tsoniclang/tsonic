@@ -335,7 +335,7 @@ export class Link {
         const source = this.tree.expressions.add(new TextLiteral(origin.source));
         fields.append(this.tree.fields.add(new FieldValue("source", source)));
         const run = this.tree.fields.run(fields);
-        const value: Id<Expression> = this.tree.expressions.add(new ObjectBuild(run, null));
+        const value: Id<Expression> = this.tree.expressions.add(new ObjectBuild(run));
         this.item(new ConstantItem(binding, value));
         return binding;
     }
@@ -373,11 +373,24 @@ export class Link {
         if (known !== null) {
             return known;
         }
-        const link = this.links.instance(this.id, id);
+        const link = this.links.host(this.id, id.position);
         const row = program.instance(id);
-        const type = row.form.receiver === null ? null : program.classLayout(row.signature.result);
-        const binding = this.use(type === null ? row.name : type.name, link);
+        const binding = this.use(row.name, link);
         this.instances.add(id.position, binding);
+        return binding;
+    }
+
+    host(this: mut<Link>, program: Program, number: uint32): Id<Binding> {
+        if (number < program.instances()) {
+            return this.instance(program, new Id<InstanceKey>(number));
+        }
+        const known = this.instances.at(number);
+        if (known !== null) {
+            return known;
+        }
+        const external = this.links.host(this.id, number);
+        const binding = this.use(this.links.variant(number), external);
+        this.instances.add(number, binding);
         return binding;
     }
 

@@ -340,7 +340,7 @@ export class Code {
     }
 
     private suspend(this: mut<Code>, row: YieldValue): void {
-        this.out.text("yield");
+        this.out.text(row.delegated ? "yield*" : "yield");
         const value = row.value;
         if (value === null) {
             return;
@@ -370,18 +370,12 @@ export class Code {
     }
 
     private object(this: mut<Code>, row: ObjectBuild): void {
-        const prototype = row.prototypeOf;
-        if (row.fields.count === 0 && prototype === null) {
+        if (row.fields.count === 0) {
             return this.out.text("{}");
         }
         this.out.text("{ ");
-        if (prototype !== null) {
-            this.out.text("__proto__: Object.getPrototypeOf(");
-            this.expression(prototype, assignmentStrength);
-            this.out.text(")");
-        }
         for (let position: uint32 = 0; position < row.fields.count; position += 1) {
-            if (position !== 0 || prototype !== null) {
+            if (position !== 0) {
                 this.out.text(", ");
             }
             const field = this.tree.fields.at(this.tree.fields.item(row.fields, position));

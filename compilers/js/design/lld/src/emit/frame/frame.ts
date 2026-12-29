@@ -39,6 +39,12 @@ export class Frame {
     /** [lld] Exact active waiting and closing case, saved across nested regions. */
     context: Context;
     labels: PairIndex;
+    /** [lld] Native booleans indexed by scope and flag. */
+    guards: PairIndex;
+    /** [lld] Snapshots valid only in the current cleanup entry. */
+    samples: PairIndex;
+    /** [lld] Caller-provided trailing key destination for a returned address. */
+    outputKey: Id<Binding> | null;
     /** [lld] Actual nesting at the current child, including the depth of an enclosing closure creation. */
     depth: uint32;
     executor: Id<Binding> | null;

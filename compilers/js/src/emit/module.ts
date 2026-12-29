@@ -7,24 +7,22 @@ import { attrCname } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { textOfInstance, textOfType } from "@program/types/type-text";
-import { type borrow, type Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
+import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import type { Layout } from "../layout/layout.js";
 import { concat } from "../platform/format.js";
 import type { RuntimeFiles } from "../runtime/files.js";
-import { codeAttribute, codeInternal, codeLimit, inInstance, InternalError } from "../selection/diagnostic.js";
+import { codeAttribute, codeInternal, InternalError } from "../selection/diagnostic.js";
 import { constantName, type ExportLink, type Links } from "../selection/links.js";
 import type { OutputModule } from "../selection/modules.js";
 import { ClassItem, Method, ConstantItem, Export, FunctionItem, Reexport } from "../tree/module.js";
 import { Tree } from "../tree/tree.js";
 import { functionNote, typeNotes } from "./attributes.js";
-import { writeBody } from "./body.js";
+import { Host } from "@program/targets/control/bodies";
+import { Anonymous, Arrow } from "../tree/expression.js";
+import { routineForm, writeBody } from "./body.js";
 import { newConstant } from "./values/constant.js";
-import { atEntry } from "./control/suspend.js";
-import { tooDeep } from "./control/depth.js";
-import { Frame } from "./frame/frame.js";
 import { writeHelpers } from "./adapters/helper.js";
-import { itemOrigin, Link } from "./frame/link.js";
-import { Plan } from "./slots/plan.js";
+import { itemSite, Link } from "./frame/link.js";
 import { Source } from "./frame/source.js";
 
 export function checkAttributes(program: Program, attributes: List<uint32>): Refusal | null {
@@ -39,39 +37,49 @@ export function checkAttributes(program: Program, attributes: List<uint32>): Ref
     return null;
 }
 
-function limited(program: Program, layout: Layout, module: OutputModule): Refusal | null {
-    for (let position: uint32 = 0; position < module.functions.count(); position += 1) {
-        const id = module.functions.at(position);
-        const origin = tooDeep(program, layout.bodies, id);
-        if (origin !== null) {
-            return inInstance(
-                program,
-                id,
-                new Refusal(codeLimit, "Statements are nested too deep", siteOf(program, origin)),
-            );
+function closures(link: mut<Link>, program: Program, layout: Layout): void {
+    for (let number = link.nextClosure(); number !== null; number = link.nextClosure()) {
+        const domain = new Host();
+        const source = new Source(program, layout, layout.selection.body(number, domain));
+        const routine = writeBody(link, program, layout, number, domain);
+        const site = link.creation();
+        if (site === null) {
+            throw new Error("Missing lexical creation");
         }
+        const expression = site.expression;
+        const form = routineForm(source);
+        const value = form.star ? new Anonymous(form, routine) : new Arrow(routine, false, form.waits);
+        link.tree.completeFunction(expression, value);
     }
-    return null;
 }
 
 function routineOf(link: mut<Link>, program: Program, source: Source, id: InstanceId): FunctionItem {
     link.begin(program, id);
-    const plan = new Plan(source);
-    let frame = new Frame(link, source.code.body.slotCount());
-    const written = writeBody(frame, source, plan);
-    const binding = link.instance(program, id);
+    const body = source.body;
+    const routine = writeBody(link, program, source.layout, body.number, body.domain);
+    const binding = link.host(program, body.number);
     functionNote(link.tree, program, id, binding);
-    const routine = link.links.published(id) ? atEntry(link, source, written.routine) : written.routine;
-    return new FunctionItem(binding, written.form, routine);
+    closures(link, program, source.layout);
+    return new FunctionItem(binding, routineForm(source), routine);
 }
 
-function writeFunction(link: mut<Link>, program: Program, layout: Layout, id: InstanceId): void {
-    if (layout.classes.method(id.position)) {
+function writeFunction(link: mut<Link>, program: Program, layout: Layout, number: uint32): void {
+    const selected = layout.selection.body(number, new Host());
+    const id = selected.id;
+    if (!is<Id<InstanceKey>>(id)) {
+        throw new Error("Lexical closure scheduled as a module definition");
+    }
+    if (layout.classes.method(number)) {
         return;
     }
     const row = program.instance(id);
-    const source = new Source(program, layout, row.code, id.position, row.form);
+    const source = new Source(program, layout, selected);
     const maker = routineOf(link, program, source, id);
+    if (number >= layout.selection.facts.bodies.count) {
+        link.item(maker);
+        link.item(new Export(maker.binding, link.links.variant(number)));
+        return;
+    }
     if (!layout.classes.constructs(program, id)) {
         return link.item(maker);
     }
@@ -87,8 +95,7 @@ function writeFunction(link: mut<Link>, program: Program, layout: Layout, id: In
     let methods = new IdList<Method>();
     for (let cursor = layout.classes.first(type); cursor !== 0; cursor = layout.classes.after(cursor)) {
         const method = new Id<InstanceKey>(cursor - 1);
-        const member = program.instance(method);
-        const inside = new Source(program, layout, member.code, method.position, member.form);
+        const inside = new Source(program, layout, layout.selection.body(method.position, new Host()));
         const body = routineOf(link, program, inside, method);
         methods.append(link.tree.methods.add(new Method(layout.classes.name(program, method), body)));
     }
@@ -113,7 +120,7 @@ function writeExport(link: mut<Link>, program: Program, module: OutputModule, ro
         link.item(new Export(constant, row.name));
         return;
     }
-    const other = link.links.instance(module.module, target);
+    const other = link.links.host(module.module, target.position);
     if (other !== null) {
         link.item(new Reexport(other.specifier, other.name, row.name));
         return;
@@ -146,7 +153,7 @@ function writeAll(
 // A mistake in this repository. It names what was written, so that it can be found.
 function failed(program: Program, link: Link, cause: owned<Error>): InternalError {
     const item = link.cause();
-    const origin = item === null ? null : itemOrigin(program, item);
+    const origin = item === null ? null : itemSite(program, item);
     const type = link.subject;
     const name =
         item === null
@@ -157,7 +164,7 @@ function failed(program: Program, link: Link, cause: owned<Error>): InternalErro
     const whole = type === null ? name : concat(concat(name, ", for the type "), textOfType(program, type));
     const text = concat("Internal error in the output of ", whole);
     return new InternalError(
-        new Refusal(codeInternal, text, origin === null ? null : siteOf(program, origin)),
+        new Refusal(codeInternal, text, origin),
         move(cause),
     );
 }
@@ -171,10 +178,6 @@ export function emitModule(
     runtime: mut<RuntimeFiles>,
 ): Tree | Refusal | InternalError {
     const module: borrow<OutputModule> = links.modules.at(file);
-    const deep = limited(program, layout, module);
-    if (deep !== null) {
-        return deep;
-    }
     let link = new Link(program, links, file);
     const exports = links.exports(file);
     try {

@@ -3,7 +3,6 @@ import { Binding } from "../../tree/binding.js";
 import { Routine } from "../../tree/routine.js";
 import type { Id } from "@base/identity/id";
 import { runtimeAbandon, runtimeReturnIterator } from "../../runtime/catalog.js";
-import { Unary } from "../../tree/expression.js";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { libraryAsyncSequence, librarySequence, libraryTask } from "@names/declarations/standard";

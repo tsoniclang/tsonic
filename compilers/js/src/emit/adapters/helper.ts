@@ -90,7 +90,7 @@ function taggedCopy(link: mut<Link>, layout: Layout, arm: TypeId, value: Express
     const next = copied(link, layout, arm, old);
     fields.append(link.tree.fields.add(new FieldValue("value", next)));
     const run = link.tree.fields.run(fields);
-    return link.tree.expressions.add(new ObjectBuild(run, null));
+    return link.tree.expressions.add(new ObjectBuild(run));
 }
 
 // An arm whose value is its own copy needs no test, because the union never changes: a write replaces it.
@@ -121,7 +121,7 @@ function writeCopy(link: mut<Link>, program: Program, layout: Layout, type: Type
     let result = value;
     if (is<ObjectShape>(shape)) {
         const fields = copyFields(link, program, layout, shape, value);
-        result = link.tree.expressions.add(new ObjectBuild(fields, layout.classes.maker(type) === null ? null : value));
+        result = link.tree.expressions.add(new ObjectBuild(fields));
     } else if (is<ArrayShape>(shape)) {
         result = copied(link, layout, type, value);
     } else if (is<UnionShape>(shape)) {

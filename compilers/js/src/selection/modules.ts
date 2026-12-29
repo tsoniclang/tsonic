@@ -4,7 +4,8 @@ import { appendRow, createList, editRow, type List, rowAt, rowCount } from "@pla
 import { attrClass, attrDeprecated, attrField, attrRecord } from "@program/rows/attributes";
 import { IdList } from "@base/identity/list";
 import type { InstanceKey, ModuleConstantKey } from "@core/storage/key";
-import type { Selection } from "@program/targets/selection/selection";
+import { Host } from "@program/targets/control/bodies";
+import type { Selection } from "@program/targets/control/select";
 import type { Program } from "@program/rows/program";
 import type { ModuleId, ModuleKey } from "@source/project";
 import { type borrow, Error, is, type uint32 } from "@platform/core";
@@ -16,7 +17,7 @@ export class OutputModule {
     readonly stem: string;
     readonly types: string;
     readonly path: string;
-    functions: IdList<InstanceKey>;
+    functions: Uint32Vector;
     constants: IdList<ModuleConstantKey>;
     notes: Uint32Vector;
 
@@ -25,7 +26,7 @@ export class OutputModule {
         this.stem = concat("module", decimal(position));
         this.path = concat(this.stem, ".mjs");
         this.types = concat(this.stem, ".d.ts");
-        this.functions = new IdList<InstanceKey>();
+        this.functions = new Uint32Vector(0xffff_ffff);
         this.constants = new IdList<ModuleConstantKey>();
         this.notes = new Uint32Vector(0xffff_ffff);
     }
@@ -41,11 +42,11 @@ export class OutputModules {
         const count = program.modules();
         this.rows = createList<OutputModule>();
         this.positions = zeros(count);
-        for (let i: uint32 = 0; i < rowCount(selection.entries); i += 1) {
-            this.positions.replace(rowAt(selection.entries, i).root.position, 1);
+        for (let i: uint32 = 0; i < rowCount(selection.facts.entries); i += 1) {
+            this.positions.replace(rowAt(selection.facts.entries, i).root.position, 1);
         }
-        for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
-            const row = rowAt(selection.demand, i);
+        for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
+            const row = rowAt(selection.facts.demand, i);
             const subject = row.subject;
             if (row.reason === "Code" && is<Id<InstanceKey>>(subject)) {
                 this.positions.replace(program.instance(subject).module.position, 1);
@@ -61,19 +62,28 @@ export class OutputModules {
             appendRow(this.rows, new OutputModule(new Id<ModuleKey>(position), file));
             this.positions.replace(position, file + 1);
         }
-        for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
-            const row = rowAt(selection.demand, i);
+        for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
+            const row = rowAt(selection.facts.demand, i);
             const subject = row.subject;
             if (row.reason === "Code" && is<Id<InstanceKey>>(subject)) {
                 const file = this.positions.at(program.instance(subject).module.position) - 1;
-                editRow(this.rows, file).functions.append(subject);
+                editRow(this.rows, file).functions.append(selection.facts.bodies.instance(subject));
             } else if (row.reason === "Constant" && is<Id<ModuleConstantKey>>(subject)) {
                 const file = this.positions.at(program.constant(subject).module.position) - 1;
                 editRow(this.rows, file).constants.append(subject);
             }
         }
-        for (let i: uint32 = 0; i < rowCount(selection.attributes); i += 1) {
-            const index = rowAt(selection.attributes, i);
+        const kernels = selection.facts.kernels;
+        for (let i: uint32 = 0; i < kernels.hosts.count(); i += 1) {
+            const number = kernels.hostNumber(kernels.hosts.at(i).position);
+            const id = selection.body(number, new Host()).id;
+            if (is<Id<InstanceKey>>(id)) {
+                const file = this.positions.at(program.instance(id).module.position) - 1;
+                editRow(this.rows, file).functions.append(number);
+            }
+        }
+        for (let i: uint32 = 0; i < rowCount(selection.facts.attributes); i += 1) {
+            const index = rowAt(selection.facts.attributes, i);
             const row = program.attributes.at(index);
             if (row.core === null || !row.core.same(attrDeprecated)) {
                 continue;

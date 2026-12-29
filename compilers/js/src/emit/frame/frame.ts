@@ -56,6 +56,7 @@ export class Frame {
     private starts: Uint32Vector;
     private keyArray: Id<Binding> | null;
     executor: Id<Binding> | null;
+    outputKey: Id<Binding> | null;
 
     constructor(link: mut<Link>, homes: owned<Homes>, cleanup: owned<Cleanup>) {
         this.link = link;
@@ -72,6 +73,7 @@ export class Frame {
         this.starts = new Uint32Vector(0xffff_ffff);
         this.keyArray = null;
         this.executor = null;
+        this.outputKey = null;
     }
 
     enterLevel(this: mut<Frame>, site: SourceSite): void {

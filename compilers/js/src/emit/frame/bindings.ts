@@ -77,7 +77,10 @@ export class Homes {
                 if (keyed) {
                     key = creation.captures.at(captured);
                 }
-            } else if (is<ConstructorBody>(form) && form.receiver.position === i) {
+            } else if ((is<ConstructorBody>(form) && form.receiver.position === i &&
+                source.layout.classes.maker(row.type) !== null) ||
+                (source.layout.classes.method(body.number) && body.signature.receiver !== null &&
+                body.signature.receiver.position === i)) {
                 base = link.tree.expressions.add(keywordThis);
             } else {
                 base = allocate(link, row.name, boxed || !row.mutable);

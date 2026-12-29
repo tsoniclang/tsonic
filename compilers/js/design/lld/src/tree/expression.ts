@@ -147,7 +147,9 @@ export class Anonymous implements ImplicitlyCopyable {
 export class YieldValue implements ImplicitlyCopyable {
     readonly value: Id<Expression> | null;
 
-    constructor(value: Id<Expression> | null) {
+    /** [lld] Preserve the selected delegation on a native yield. */
+    readonly delegated: boolean;
+    constructor(value: Id<Expression> | null, delegated: boolean) {
         design();
     }
 }
