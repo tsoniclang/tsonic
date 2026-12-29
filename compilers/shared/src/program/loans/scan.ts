@@ -21,7 +21,7 @@ import {
     type Quoted,
     Widen,
 } from "../../core/operations/build.js";
-import { Call, elementUse, SlotTarget, ValueTarget } from "../../core/operations/call.js";
+import { Call, elementUse, externalOfTarget, SlotTarget, ValueTarget } from "../../core/operations/call.js";
 import {
     type Arithmetic,
     type Bound,
@@ -68,6 +68,7 @@ import { type borrow, Error, is, move, type mut, type origins, type uint32 } fro
 import { rowAt, rowCount } from "../../platform/list.js";
 import { hasSeparateElements, kindAbsence, kindCallable } from "../../types/domains/domains.js";
 import { compareIdentity, PlainSubject } from "../../types/domains/operators.js";
+import type { ResultBinding } from "../../types/rows/origins.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { BodyList } from "../rows/body-list.js";
 import { inputCount, type LoanNodes } from "./nodes.js";
@@ -166,6 +167,41 @@ function mixed(at: LoanBody, call: Call, outside: Outside): boolean {
     return at.nodes.view(type) !== null && outside.gives(type);
 }
 
+// An external result can name its supplying loan without joining
+// unrelated actuals via the shared outside node.
+function returnedLoan(
+    table: mut<LoanTable>,
+    binding: ResultBinding,
+    row: uint32,
+    source: uint32 | null,
+    result: uint32,
+): void {
+    if (source === null) {
+        return;
+    }
+    const origin = binding.at(row);
+    if (origin.carried || origin.fieldCount() !== 0) {
+        table.part(source, result, false);
+    } else {
+        table.same(source, result);
+    }
+}
+
+function returnedActuals(table: mut<LoanTable>, at: LoanBody, call: Call, result: uint32): void {
+    const external = externalOfTarget(call.target);
+    if (external === null) {
+        return;
+    }
+    const signature = at.program.external(external).signature;
+    const binding = at.program.types.binding(signature.origins);
+    const offset: uint32 = signature.receiver ? 1 : 0;
+    for (let i: uint32 = 0; i < binding.count(); i += 1) {
+        const parameter = binding.at(i).parameter;
+        const position: uint32 = parameter === null ? 0 : parameter + offset;
+        returnedLoan(table, binding, i, at.loan(at.taken(call, position)), result);
+    }
+}
+
 function scanCall(table: mut<LoanTable>, at: LoanBody, call: Call, outside: Outside): void {
     const both = mixed(at, call, outside);
     for (let position: uint32 = 0; position < call.inputs.count; position += 1) {
@@ -183,6 +219,7 @@ function scanCall(table: mut<LoanTable>, at: LoanBody, call: Call, outside: Outs
         const loan = at.loan(result);
         if (loan !== null) {
             table.same(at.output(call), loan);
+            returnedActuals(table, at, call, loan);
             if (both) {
                 table.same(at.nodes.outside, loan);
             }
@@ -496,7 +533,19 @@ class LoanProgram {
             table.unify(this.nodes.functionInput(type, position), own);
         }
         const result = body === null ? this.nodes.outside : this.nodes.slots.result(this.program, this.bodies, body);
-        table.unify(this.nodes.functionResult(this.program, type), result);
+        const output = this.nodes.functionResult(this.program, type);
+        table.unify(output, result);
+        if (body === null) {
+            const binding = this.program.types.resultBinding(type);
+            if (!binding.access.value()) {
+                for (let i: uint32 = 0; i < binding.count(); i += 1) {
+                    const parameter = binding.at(i).parameter;
+                    if (parameter !== null) {
+                        returnedLoan(table, binding, i, this.nodes.functionInput(type, parameter), output);
+                    }
+                }
+            }
+        }
     }
 
     // Outside code can supply a function value or call one, even inside another value.

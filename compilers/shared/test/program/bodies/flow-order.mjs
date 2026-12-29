@@ -102,6 +102,26 @@ export async function compareWaitingReturns(api) {
         return first.yes !== null && first.no !== null;
     });
     assert.ok(decision);
+    const shared = [{ representative: 0, indices: [0, 1, 2] }];
+    assert.deepEqual(api.nativeGroups(cleanup, start), shared);
+    assert.deepEqual(api.nativeGroups(cleanup, decision), shared);
+    assert.equal(finish.resumesWaiting, true);
+    const endings = api.nativeGroups(cleanup, finish);
+    assert.deepEqual(
+        endings,
+        [0, 1, 2].map(i => ({ representative: i, indices: [i] })),
+    );
+    // A changed destination still distinguishes equal projected entry work.
+    const changed = structuredClone(decision);
+    const [first, second] = changed.outcomes.value;
+    second.yes.value.transfer.arrival = first.no.value.transfer.arrival;
+    assert.deepEqual(
+        api.nativeGroups(cleanup, changed).map(row => row.indices),
+        [[0, 2], [1]],
+    );
+    const foreign = structuredClone(decision);
+    foreign.point.node.value.owner.serial++;
+    assert.throws(() => api.nativeGroups(cleanup, foreign), /outside this cleanup projection/);
     const traces = [];
     const results = [];
     for (const test of branches) {

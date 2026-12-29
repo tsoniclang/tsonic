@@ -13,7 +13,7 @@ import {
     type Statement,
 } from "../../../src/program/targets/control/bodies.js";
 import type { Context, Event, Outcomes } from "../../../src/program/targets/control/events.js";
-import type { Cleanup } from "../../../src/program/targets/control/cleanup.js";
+import type { Cleanup, NativeGroup } from "../../../src/program/targets/control/cleanup.js";
 import {
     ById,
     type Choice,
@@ -108,6 +108,10 @@ export function eventAt(event: Event, index: uint32): borrow<Outcomes, event> {
 
 export function eventIndex(event: Event, active: Context): uint32 {
     return event.index(active);
+}
+
+export function nativeGroups(cleanup: Cleanup, event: Event): List<NativeGroup> {
+    return cleanup.nativeGroups(event);
 }
 
 export function textCleanup(body: SelectedBody): Cleanup {

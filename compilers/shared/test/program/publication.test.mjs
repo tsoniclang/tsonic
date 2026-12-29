@@ -542,6 +542,27 @@ test("coalescing observes one call and converts only an expanded present payload
     }
 });
 
+test("the present payload of a bare coalescence has its own acquisition", () => {
+    const program = candidate(
+        choices +
+            `
+        export function run(on: boolean): A {
+            return first(on) ?? new A();
+        }
+    `,
+    );
+    const row = rows => rows.state.value.expressions.find(item => item.kind.value.fallback);
+    const join = row(runRows(program)).kind.value;
+    assert.ok(join.acquire);
+    assert.notDeepEqual(join.acquire, join.left.decision);
+    for (const replace of [() => null, value => value.left.decision, value => value.fallback.take]) {
+        damage(program, "run", rows => {
+            const value = row(rows).kind.value;
+            value.acquire = replace(value);
+        });
+    }
+});
+
 test("a bare coalescence cannot silently add an alternative to the present payload", () => {
     const program = candidate(
         choices +

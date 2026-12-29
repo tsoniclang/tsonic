@@ -171,7 +171,7 @@ class Reading {
         this.device = is<Device>(domain);
         this.stamp = body.owner.serial;
         this.scopes = code.scopeCount();
-        this.projections = new Projections(body, code.slotCount(), code.scopeCount());
+        this.projections = new Projections(body, code);
     }
 }
 

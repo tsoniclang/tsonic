@@ -11,7 +11,7 @@ import type { ConstantId } from "../../../core/storage/constant.js";
 import type { InstanceId, ExternalId } from "../../../core/storage/key.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { SourceSite } from "../../rows/program.js";
-import type { Change, Departure, EntryKey, Guard, Location } from "./events.js";
+import type { Change, Departure, EntryKey, Event, Guard, Location } from "./events.js";
 
 /** [lld] Propagate this incoming failure unchanged. No local work or transfer handling is required. */
 export class PassOn implements ImplicitlyCopyable {}
@@ -397,6 +397,18 @@ export function startsHere(
     design();
 }
 
+/** [lld] One local action sequence shared by these rows of a single event in a native finalizer. */
+export class NativeGroup {
+    /** [lld] First member. Its local work applies to the group, never its pending transfer. */
+    readonly representative: uint32;
+    /** [lld] Indices into this Event.at, in original order. */
+    readonly indices: List<uint32>;
+
+    constructor(representative: uint32, indices: owned<List<uint32>>) {
+        design();
+    }
+}
+
 /** [lld] Own the projection for one retained set without modifying the selection. */
 export class Cleanup {
     /** [lld] Body stamp against which references were checked. */
@@ -430,4 +442,58 @@ export class Cleanup {
     first(key: EntryKey): EntryKey | Arrive {
         design();
     }
+
+    /** [lld]
+     * Partition this event's rows by the work a native finalizer must
+     * perform with this retained set. Check the event's owner. Return
+     * nonempty groups in order of first occurrence, covering each index
+     * exactly once. Keep the exact contexts and continuations on Event.
+     *
+     * Compare corresponding signals after first, including applicability,
+     * replacement, delivered type and receiver completion. Compare effective
+     * work through both successors, including samples, changes, end order,
+     * installations, failures and local destinations. Distinct keys alone
+     * do not distinguish work. Equal first keys alone do not prove it.
+     *
+     * A native finally preserves each incoming transfer. Treat resumption
+     * of that row's own pending transfer as one terminal after all local
+     * work agrees. Preserve intervening cleanup, displaced payloads, catches,
+     * nested finalizer entries, escaping overrides and closing paths.
+     * Never substitute the representative's waiting or closing chain.
+     *
+     * Write the lexical finalizer once. One group needs no selector.
+     * Otherwise select at this event using its checked index. Explicit
+     * transfer dispatch still uses the exact original row.
+     */
+    nativeGroups(event: Event): List<NativeGroup> {
+        design();
+    }
+}
+
+/** [lld] Compare guard identity in this projection, including absence. */
+export function sameGuard(a: Guard | null, b: Guard | null): boolean {
+    design();
+}
+
+/** [lld] Compare end work, origin, changes and fallibility. An installation is separate work. */
+export function sameEnd(a: Action, b: Action): boolean {
+    design();
+}
+
+/** [lld] Compare exact escaping errors, allowing the specified count of already crossed scopes. */
+export function compatible(left: Departure, right: Departure, skip: uint32): boolean {
+    design();
+}
+
+/** [lld]
+ * Compare both successors of the remaining cleanup by effect, with no
+ * substitution for the saved transfer. During ordering, forbid crossing
+ * an installation by its site. In nativeGroups compare the actual
+ * installation and compare transfers relative to their event rows.
+ * Event.resumesWaiting makes only the terminal resumption independent
+ * of the active row. Include the whole completed entry chain, even the
+ * residual ends beyond ResumeWaiting. Distinct ends need distinct groups.
+ */
+export function sameResidual(all: Cleanup, left: uint32, right: uint32): boolean {
+    design();
 }

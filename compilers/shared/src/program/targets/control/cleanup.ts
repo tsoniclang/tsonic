@@ -1,12 +1,53 @@
-import { Error, is, move } from "../../../platform/core.js";
-import type { ImplicitlyCopyable, owned, uint32 } from "../../../platform/core.js";
-import { type List, rowAt, rowCount } from "../../../platform/list.js";
-import type { BindingRef, BodyStamp, Enter, Point, ScopeRef } from "../../../core/bodies/structure.js";
+import { Id } from "../../../base/identity/id.js";
+import { PairIndex } from "../../../base/identity/pair-index.js";
+import { zeros } from "../../../base/identity/uint32-vector.js";
+import { SharedField } from "../../../core/bodies/expressions.js";
+import {
+    Error,
+    is,
+    move,
+    type borrow,
+    type mut,
+    type ImplicitlyCopyable,
+    type owned,
+    type uint32,
+} from "../../../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
+import {
+    BindingRef,
+    StatementRef,
+    ExpressionRef,
+    type BodyStamp,
+    type Enter,
+    type Point,
+    type ScopeRef,
+} from "../../../core/bodies/structure.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
-import type { InstanceId, ExternalId } from "../../../core/storage/key.js";
-import type { TypeId } from "../../../types/rows/type-rows.js";
+import { InstanceKey, type InstanceId, type ExternalId } from "../../../core/storage/key.js";
+import { sameTypeId, type TypeId } from "../../../types/rows/type-rows.js";
 import type { SourceSite } from "../../rows/program.js";
-import type { Change, Departure, EntryKey, Guard, Location } from "./events.js";
+import {
+    ArmPath,
+    type Change,
+    type Component,
+    type Context,
+    ContinueHere,
+    type Departure,
+    Deref,
+    EntryKey,
+    type Event,
+    FieldPath,
+    type Guard,
+    Impossible,
+    type Location,
+    type Outcome,
+    Outcomes,
+    Raise,
+    SavedIndex,
+    sameContinuation,
+    sameLocalTransfer,
+    samePoint,
+} from "./events.js";
 
 export class PassOn implements ImplicitlyCopyable {}
 
@@ -294,6 +335,16 @@ export function startsHere(
     return !is<NoWork>(start) || install !== null || guards;
 }
 
+export class NativeGroup {
+    readonly representative: uint32;
+    readonly indices: List<uint32>;
+
+    constructor(representative: uint32, indices: owned<List<uint32>>) {
+        this.representative = representative;
+        this.indices = move(indices);
+    }
+}
+
 export class Cleanup {
     readonly owner: BodyStamp;
     readonly entries: List<Entry>;
@@ -321,4 +372,434 @@ export class Cleanup {
         const guards = rowCount(entry.sample) !== 0 || rowCount(entry.changes) !== 0;
         return startsHere(entry.start, entry.install, guards) ? entry.key : entry.success;
     }
+
+    nativeGroups(event: Event): List<NativeGroup> {
+        const node = event.point.node;
+        const local = is<StatementRef>(node)
+            ? node.owner.serial === this.owner.serial
+            : is<ExpressionRef>(node) && node.owner.serial === this.owner.serial;
+        if (!local) {
+            throw new Error("Event outside this cleanup projection");
+        }
+        const rows: borrow<Outcomes | List<Outcomes>> = event.outcomes;
+        const count: uint32 = is<Outcomes>(rows) ? 1 : rowCount(rows);
+        let groups = createList<NativeGroup>();
+        let assigned = zeros(count);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            if (assigned.at(i) !== 0) {
+                continue;
+            }
+            let indices = createList<uint32>();
+            appendRow(indices, i);
+            const first = event.at(i);
+            for (let j = i + 1; j < count; j += 1) {
+                if (assigned.at(j) === 0 && sameSignals(this, first, event.at(j), event.resumesWaiting)) {
+                    assigned.replace(j, 1);
+                    appendRow(indices, j);
+                }
+            }
+            appendRow(groups, new NativeGroup(i, move(indices)));
+        }
+        return move(groups);
+    }
+}
+
+// The error may change, but a different waiting context or continuation
+// cannot be represented by a single ordered failure destination.
+export function compatible(left: Departure, right: Departure, skip: uint32): boolean {
+    if (
+        !is<Raise>(left.pending.reason) ||
+        !is<Raise>(right.pending.reason) ||
+        !sameContinuation(left, right) ||
+        rowCount(left.crossed) !== rowCount(right.crossed) + skip
+    ) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(right.crossed); i += 1) {
+        if (rowAt(left.crossed, i + skip).position !== rowAt(right.crossed, i).position) {
+            return false;
+        }
+    }
+    return true;
+}
+
+export function sameGuard(a: Guard | null, b: Guard | null): boolean {
+    return a === null ? b === null : b !== null && a.scope.position === b.scope.position && a.position === b.position;
+}
+
+function sameNumber(a: uint32 | null, b: uint32 | null): boolean {
+    return a === null ? b === null : b !== null && a === b;
+}
+
+function component(a: Component, b: Component): boolean {
+    if (is<FieldPath>(a)) {
+        return is<FieldPath>(b) && a.type.same(b.type) && a.index === b.index;
+    }
+    if (is<ArmPath>(a)) {
+        return is<ArmPath>(b) && a.type.same(b.type);
+    }
+    if (is<Deref>(a)) {
+        return is<Deref>(b) && a.type.same(b.type);
+    }
+    if (is<SavedIndex>(a)) {
+        if (!is<SavedIndex>(b) || !a.type.same(b.type) || !sameNumber(a.bound, b.bound)) {
+            return false;
+        }
+        const left = a.index;
+        const right = b.index;
+        if (is<BindingRef>(left)) {
+            return is<BindingRef>(right) && left.position === right.position;
+        }
+        return !is<BindingRef>(right) && left.same(right);
+    }
+    if (
+        !is<SharedField>(b) ||
+        !a.type.same(b.type) ||
+        a.name !== b.name ||
+        rowCount(a.members) !== rowCount(b.members)
+    ) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(a.members); i += 1) {
+        const left = rowAt(a.members, i);
+        const right = rowAt(b.members, i);
+        if (!left.type.same(right.type) || !sameNumber(left.field, right.field)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function sameLocation(a: Location, b: Location): boolean {
+    if (rowCount(a.path) !== rowCount(b.path)) {
+        return false;
+    }
+    const left = a.root;
+    const right = b.root;
+    if (is<BindingRef>(left)) {
+        if (!is<BindingRef>(right) || left.position !== right.position) {
+            return false;
+        }
+    } else if (is<BindingRef>(right) || !left.same(right)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(a.path); i += 1) {
+        if (!component(rowAt(a.path, i), rowAt(b.path, i))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function sameWork(a: Work, b: Work): boolean {
+    if (is<EndValue>(a)) {
+        if (!is<EndValue>(b) || !a.type.same(b.type) || !sameLocation(a.value, b.value)) {
+            return false;
+        }
+        const left = a.hook;
+        const right = b.hook;
+        if (left === null || right === null) {
+            return left === null && right === null;
+        }
+        if (is<Id<InstanceKey>>(left)) {
+            return is<Id<InstanceKey>>(right) && left.same(right);
+        }
+        return !is<Id<InstanceKey>>(right) && left.same(right);
+    }
+    if (is<EndRange>(a)) {
+        return (
+            is<EndRange>(b) &&
+            a.source.position === b.source.position &&
+            samePoint(a.bounds, b.bounds) &&
+            a.element.same(b.element)
+        );
+    }
+    if (is<EndOffer>(a)) {
+        return is<EndOffer>(b) && a.value.position === b.value.position;
+    }
+    return is<ReleaseStorage>(a) && is<ReleaseStorage>(b) && a.binding.position === b.binding.position;
+}
+
+function sameSite(a: SourceSite, b: SourceSite): boolean {
+    return a.instance === b.instance && a.source === b.source && a.start === b.start && a.end === b.end;
+}
+
+export function sameEnd(a: Action, b: Action): boolean {
+    return (
+        sameSite(a.site, b.site) &&
+        (a.failure === null) === (b.failure === null) &&
+        sameChanges(a.before, b.before) &&
+        sameWork(a.work, b.work)
+    );
+}
+
+function sameChanges(a: List<Change>, b: List<Change>): boolean {
+    if (rowCount(a) !== rowCount(b)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(a); i += 1) {
+        const left = rowAt(a, i);
+        const right = rowAt(b, i);
+        if (
+            !sameGuard(left.guard, right.guard) ||
+            left.value !== right.value ||
+            !sameGuard(left.unless, right.unless)
+        ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function sameInstallation(a: InstallValue | null, b: InstallValue | null): boolean {
+    if (a === null || b === null) {
+        return a === null && b === null;
+    }
+    if (!samePoint(a.at, b.at) || !sameLocation(a.destination, b.destination)) {
+        return false;
+    }
+    const x = a.source;
+    const y = b.source;
+    if (x === null || y === null) {
+        return x === null && y === null;
+    }
+    if (is<BindingRef>(x)) {
+        return is<BindingRef>(y) && x.position === y.position;
+    }
+    return !is<BindingRef>(y) && x.same(y);
+}
+
+function sameScope(a: ScopeRef | null, b: ScopeRef | null): boolean {
+    return a === null ? b === null : b !== null && a.position === b.position;
+}
+
+function link(pairs: mut<PairIndex>, a: StepRef | null, b: StepRef | null): boolean {
+    if (a === null || b === null) {
+        return a === null && b === null;
+    }
+    pairs.insert(a.position, b.position, 1);
+    return true;
+}
+
+// Before projection, order compares an escaping error exactly. After
+// projection a native event can preserve each row's own incoming wait.
+class Comparison {
+    private readonly all: borrow<Cleanup, all>;
+    private readonly left: borrow<Context | null, left>;
+    private readonly right: borrow<Context | null, right>;
+
+    constructor(all: Cleanup, left: Context | null, right: Context | null) {
+        this.all = all;
+        this.left = left;
+        this.right = right;
+    }
+
+    private next(pairs: mut<PairIndex>, x: EntryKey | Arrive, y: EntryKey | Arrive): boolean {
+        if (is<Arrive>(x) || is<Arrive>(y)) {
+            return is<Arrive>(x) && is<Arrive>(y);
+        }
+        if (x.position !== y.position) {
+            pairs.insert(x.position, y.position, 1);
+        }
+        return true;
+    }
+
+    private failure(a: Failure | null, b: Failure | null): boolean {
+        if (a === null || b === null) {
+            return a === null && b === null;
+        }
+        if (is<EnterCleanup>(a)) {
+            return is<EnterCleanup>(b) && sameScope(a.scope, b.scope);
+        }
+        return is<PassOn>(a) ? is<PassOn>(b) : is<Handler>(b);
+    }
+
+    private enter(pairs: mut<PairIndex>, x: EntryKey, y: EntryKey): boolean {
+        if (this.left === null) {
+            return this.next(pairs, x, y);
+        }
+        const a = this.all.first(x);
+        const b = this.all.first(y);
+        return (
+            this.failure(rowAt(this.all.entries, x.position).failure, rowAt(this.all.entries, y.position).failure) &&
+            this.next(pairs, a, b)
+        );
+    }
+
+    private transfer(pairs: mut<PairIndex>, x: Departure | null, y: Departure | null): boolean {
+        if (x === null || y === null) {
+            return x === null && y === null;
+        }
+        const a: borrow<Context | null> = this.left;
+        const b: borrow<Context | null> = this.right;
+        if (a !== null && b !== null) {
+            if (!sameLocalTransfer(x, y, a, b)) {
+                return false;
+            }
+        } else if (!compatible(x, y, 0)) {
+            return false;
+        }
+        return this.enter(pairs, x.entry, y.entry);
+    }
+
+    private action(a: Action, b: Action): boolean {
+        const x: borrow<Work> = a.work;
+        const y: borrow<Work> = b.work;
+        if (!is<Install>(x)) {
+            return sameEnd(a, b);
+        }
+        if (this.left === null || !is<Install>(y) || !sameSite(a.site, b.site) || !sameChanges(a.before, b.before)) {
+            return false;
+        }
+        const first = rowAt(this.all.entries, x.entry.position);
+        const second = rowAt(this.all.entries, y.entry.position);
+        return first.install !== null && sameInstallation(first.install, second.install);
+    }
+
+    // Each pair of plans uses its own step indices. A failed end can
+    // return to another entry, so enqueue it in the outer comparison.
+    private steps(entries: mut<PairIndex>, a: StepRef, b: StepRef): boolean {
+        if (a.plan.position === b.plan.position && a.position === b.position) {
+            return true;
+        }
+        if (this.left === null && a.plan.position !== b.plan.position) {
+            return false;
+        }
+        let pairs = new PairIndex();
+        pairs.insert(a.position, b.position, 1);
+        const left: borrow<List<Step>> = rowAt(this.all.generals, a.plan.position).steps;
+        const right: borrow<List<Step>> = rowAt(this.all.generals, b.plan.position).steps;
+        for (let i: uint32 = 0; i < pairs.count(); i += 1) {
+            const x = rowAt(left, pairs.leftAt(i));
+            const y = rowAt(right, pairs.rightAt(i));
+            if (is<Guarded>(x)) {
+                if (
+                    !is<Guarded>(y) ||
+                    !sameGuard(x.sample, y.sample) ||
+                    !link(pairs, x.yes, y.yes) ||
+                    !link(pairs, x.no, y.no)
+                ) {
+                    return false;
+                }
+            } else if (
+                !is<Action>(y) ||
+                !this.action(x, y) ||
+                !link(pairs, x.success, y.success) ||
+                !this.transfer(entries, x.failure, y.failure)
+            ) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private entry(pairs: mut<PairIndex>, a: Entry, b: Entry): boolean {
+        if (this.left === null && (a.install !== null || a.onFailure !== null)) {
+            return false;
+        }
+        if (
+            !sameInstallation(a.install, b.install) ||
+            !this.failure(a.failure, b.failure) ||
+            rowCount(a.sample) !== rowCount(b.sample) ||
+            !sameChanges(a.changes, b.changes) ||
+            !this.transfer(pairs, a.onFailure, b.onFailure) ||
+            !this.next(pairs, a.success, b.success)
+        ) {
+            return false;
+        }
+        for (let j: uint32 = 0; j < rowCount(a.sample); j += 1) {
+            if (!sameGuard(rowAt(a.sample, j), rowAt(b.sample, j))) {
+                return false;
+            }
+        }
+        const u = a.start;
+        const v = b.start;
+        if (is<StepRef>(u)) {
+            return is<StepRef>(v) && this.steps(pairs, u, v);
+        }
+        if (is<OrderedStart>(u)) {
+            // A scope identifies its ordered list. An empty crossing
+            // carries no such work, even when its source names a scope.
+            return is<OrderedStart>(v) && sameScope(a.scope, b.scope) && u.index === v.index;
+        }
+        return is<NoWork>(v);
+    }
+
+    residual(pairs: mut<PairIndex>): boolean {
+        for (let i: uint32 = 0; i < pairs.count(); i += 1) {
+            const a = rowAt(this.all.entries, pairs.leftAt(i));
+            const b = rowAt(this.all.entries, pairs.rightAt(i));
+            if (!this.entry(pairs, a, b)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    replacement(pairs: mut<PairIndex>, a: EntryKey | null, b: EntryKey | null): boolean {
+        if (a === null || b === null) {
+            return a === null && b === null;
+        }
+        return this.enter(pairs, a, b);
+    }
+
+    signal(pairs: mut<PairIndex>, a: Outcome | null, b: Outcome | null, resumes: boolean): boolean {
+        if (a === null || b === null) {
+            return a === null && b === null;
+        }
+        if (is<Impossible>(a) || is<Impossible>(b)) {
+            return is<Impossible>(a) && is<Impossible>(b);
+        }
+        if (is<ContinueHere>(a)) {
+            return is<ContinueHere>(b) && samePoint(a.next, b.next);
+        }
+        if (is<ContinueHere>(b)) {
+            return false;
+        }
+        const x = a.fault;
+        const y = b.fault;
+        if (x === null ? y !== null : y === null || !sameSite(x, y)) {
+            return false;
+        }
+        // Only the terminal pending transfer is implicit. Even an
+        // unchanged ResumeWaiting can lead to different remaining ends.
+        if (resumes) {
+            return this.enter(pairs, a.transfer.entry, b.transfer.entry);
+        }
+        return this.transfer(pairs, a.transfer, b.transfer);
+    }
+}
+
+export function sameResidual(all: Cleanup, left: uint32, right: uint32): boolean {
+    if (left === right) {
+        return true;
+    }
+    let pairs = new PairIndex();
+    pairs.insert(left, right, 1);
+    const none: Context | null = null;
+    const comparison = new Comparison(all, none, none);
+    return comparison.residual(pairs);
+}
+
+function sameSignals(all: Cleanup, a: Outcomes, b: Outcomes, resumes: boolean): boolean {
+    if (
+        a.completesReceiver !== b.completesReceiver ||
+        a.conditionalReceiver !== b.conditionalReceiver ||
+        !sameTypeId(a.delivered, b.delivered)
+    ) {
+        return false;
+    }
+    const compare = new Comparison(all, a.context, b.context);
+    let pairs = new PairIndex();
+    return (
+        compare.replacement(pairs, a.replacement, b.replacement) &&
+        compare.signal(pairs, a.completed, b.completed, resumes) &&
+        compare.signal(pairs, a.failed, b.failed, false) &&
+        compare.signal(pairs, a.left, b.left, false) &&
+        compare.signal(pairs, a.yes, b.yes, false) &&
+        compare.signal(pairs, a.no, b.no, false) &&
+        compare.signal(pairs, a.exhausted, b.exhausted, false) &&
+        compare.signal(pairs, a.closed, b.closed, false) &&
+        compare.residual(pairs)
+    );
 }

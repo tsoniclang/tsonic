@@ -9,6 +9,7 @@ import type { CopyTarget } from "../../core/operations/call.js";
 import type { InstanceId } from "../../core/storage/key.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
+import type { Point } from "../../core/bodies/structure.js";
 import type { Block } from "../../core/storage/block.js";
 import type { Taken } from "../../core/storage/place.js";
 import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
@@ -91,9 +92,11 @@ export class Arm implements ImplicitlyCopyable {
     readonly visit: Visit;
     readonly fork: Fork;
     readonly yes: Block | null;
+    /** [lld] Capture the present transfer before lowering any fallback loan. */
+    readonly acquire: Point | null;
     readonly selection: Selection | null;
 
-    constructor(visit: Visit, fork: Fork, yes: Block | null, selection: Selection | null) {
+    constructor(visit: Visit, fork: Fork, yes: Block | null, selection: Selection | null, acquire: Point | null) {
         design();
     }
 }

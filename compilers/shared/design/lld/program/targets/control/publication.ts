@@ -69,8 +69,12 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
  * sequence. A writer can choose a native finally at the protected statement
  * without walking its children. FinalizeAt.context still selects the
  * incoming transfer and does not decide whether the finalizer can leave.
- * Map each Read.acquire and Projection.acquire to its exact selected
- * Acquire event on that occurrence. Check the point's owner and phase.
+ * Map Read.acquire, Projection.acquire and Coalesce.acquire to their
+ * exact selected Acquire events. Coalesce.acquire belongs only to the
+ * present arm, after testing the single observation of the left operand.
+ * Check owner, occurrence and phase. Require every selected Acquire to
+ * be named by its responsible operation or operand edge. Reject an
+ * unnamed acquisition before a writer can read the selected body.
  * An acquisition that moves a value before the parent's observation must
  * remain visible even when no temporary is needed. Reject a lost or
  * repeated acquisition. Never substitute observation or handoff for it.
@@ -90,8 +94,9 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
  * an input used only after a wait. Check both stamps and a single
  * initialization per destination. Do not infer pairs from names or types.
  * Require the source save to identify the actual owner for every owned
- * traversal. Check the binding against requests and any source cleanup,
- * including a general end after break with no explicit closing child.
+ * Traversal.source and every delegated Offer.value. Check the binding
+ * filled at acquisition against requests and any source cleanup, including
+ * a general end after break or suspended close without a closing child.
  * For Cursor require the source save and an advance receiver whose place
  * has that binding as root and an empty path. Keep its backing through
  * the last request and cursor cleanup. Never synthesize a second cursor.

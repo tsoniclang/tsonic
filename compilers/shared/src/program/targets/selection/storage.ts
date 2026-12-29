@@ -12,6 +12,7 @@ import type { OperationId } from "../../../core/operations/operation.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../../core/operations/transfer.js";
 import { CallableConstant, type Constant, storedType } from "../../../core/storage/constant.js";
 import { type ExternalId, ExternalKey, type InstanceKey } from "../../../core/storage/key.js";
+import type { Field } from "../../../core/storage/layout.js";
 import { ElementStep, type Place, type PlaceId, TargetStep, type Taken } from "../../../core/storage/place.js";
 import {
     CaptureSlot,
@@ -49,8 +50,17 @@ import {
     listSwap,
 } from "../../../core/operations/machine.js";
 import { rolePointerAddress } from "../../../source/facts.js";
-import { kindArray, kindCallable, kindList, kindSlice } from "../../../types/domains/domains.js";
-import type { TypeRow } from "../../../types/rows/type-rows.js";
+import {
+    kindArray,
+    kindBoolean,
+    kindCallable,
+    kindChar,
+    kindList,
+    kindSlice,
+    kindString,
+} from "../../../types/domains/domains.js";
+import type { ResultBinding } from "../../../types/rows/origins.js";
+import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import { valueType } from "./dispatch.js";
 import type { LoanFlow } from "../../loans/flow.js";
 import type { LoanNodes } from "../../loans/nodes.js";
@@ -88,6 +98,7 @@ export class StorageNeeds implements ImplicitlyCopyable {
 const needsBacking: uint32 = 1;
 const needsAddress: uint32 = 2;
 const replacesWhole: uint32 = 4;
+const storesLoan: uint32 = 8;
 
 export class StorageUses {
     private readonly groups: Uint32Vector;
@@ -126,6 +137,10 @@ export class StorageUses {
 
     requiresAddress(node: uint32): boolean {
         return (this.locations.at(node) & needsAddress) !== 0;
+    }
+
+    storedLoan(node: uint32): boolean {
+        return (this.locations.at(node) & storesLoan) !== 0;
     }
 
     requiresBacking(node: uint32): boolean {
@@ -251,9 +266,42 @@ function replacesArgument(program: Program, external: ExternalId, position: uint
     return input.normal.whole() || input.failure.whole();
 }
 
-// Outside is a shared sink, so propagating from it would join unrelated
-// calls. Keep each possible external write on the callable input instead.
-function boundaryWrites(program: Program, selected: Facts): Uint32Vector {
+// A value returned by an external supplier may keep an actual in
+// one of its fields. Returning the loan itself is a transfer instead.
+function storedInput(binding: ResultBinding, receiver: boolean, row: uint32): uint32 | null {
+    const origin = binding.at(row);
+    if (!binding.access.value() || origin.carried || origin.access.value()) {
+        return null;
+    }
+    const parameter = origin.parameter;
+    return parameter === null ? 0 : receiver ? parameter + 1 : parameter;
+}
+
+// A keyed scalar field has one representation for every instance.
+// Even a read-only use must retain the actual location.
+function keyed(program: Program, type: TypeId): uint32 {
+    const kind = program.types.kind(type);
+    if (kind.numeric() || kind.same(kindBoolean) || kind.same(kindChar) || kind.same(kindString)) {
+        return storesLoan | needsAddress;
+    }
+    return storesLoan;
+}
+
+function storedOrigins(program: Program, type: TypeId, nodes: LoanNodes, stored: mut<Uint32Vector>): void {
+    const binding = program.types.resultBinding(type);
+    for (let i: uint32 = 0; i < binding.count(); i += 1) {
+        const position = storedInput(binding, false, i);
+        if (position !== null) {
+            stored.replace(
+                nodes.functionInput(type, position),
+                keyed(program, program.types.parameterType(type, position)),
+            );
+        }
+    }
+}
+
+// Outside is a shared sink. Keep each effect on the callable input.
+function boundaryEffects(program: Program, selected: Facts, stored: mut<Uint32Vector>): Uint32Vector {
     const nodes: borrow<LoanNodes> = selected.loans.nodes;
     let writes = zeros(nodes.count());
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
@@ -261,6 +309,7 @@ function boundaryWrites(program: Program, selected: Facts): Uint32Vector {
         if (!selected.outside.gives(type) || program.types.open(type) || !program.types.kind(type).same(kindCallable)) {
             continue;
         }
+        storedOrigins(program, type, nodes, stored);
         for (let j: uint32 = 0; j < program.types.parameterCount(type); j += 1) {
             const input = program.types.input(type, j);
             if (input.access.mutable() && !program.types.kind(input.type).same(kindSlice)) {
@@ -275,6 +324,7 @@ function boundaryWrites(program: Program, selected: Facts): Uint32Vector {
         }
         const value = program.value(id);
         if (is<CallableConstant>(value) && is<Id<ExternalKey>>(value.target)) {
+            storedOrigins(program, value.type, nodes, stored);
             for (let j: uint32 = 0; j < program.types.parameterCount(value.type); j += 1) {
                 if (replacesArgument(program, value.target, j)) {
                     writes.replace(nodes.functionInput(value.type, j), 1);
@@ -292,22 +342,26 @@ function boundaryWrites(program: Program, selected: Facts): Uint32Vector {
             }
         }
         links.spread(writes);
+        links.spread(stored);
     }
     return move(writes);
 }
 
-// These two demands apply to a whole referent. Unlike list backing,
-// neither can travel from a projected element to the container.
+// Storage may follow a projection. Address and whole replacement
+// concern only the referent itself.
 class Referents {
     address: Uint32Vector;
     replaced: Uint32Vector;
+    stored: Uint32Vector;
 
     readonly boundary: Uint32Vector;
 
     constructor(program: Program, selected: Facts) {
-        this.boundary = boundaryWrites(program, selected);
         const loans: borrow<LoanFlow> = selected.loans;
         const count = loans.nodes.count();
+        let stored = zeros(count);
+        this.boundary = boundaryEffects(program, selected, stored);
+        this.stored = move(stored);
         let replaced = zeros(count);
         for (let i: uint32 = 0; i < count; i += 1) {
             if (loans.replaced(i)) {
@@ -318,16 +372,16 @@ class Referents {
         this.replaced = move(replaced);
     }
 
-    close(this: mut<Referents>, loans: LoanFlow): void {
+    close(this: mut<Referents>, loans: LoanFlow, program: Program): void {
         let stops = zeros(loans.edgeCount());
+        let outside = zeros(loans.edgeCount());
         for (let i: uint32 = 0; i < loans.edgeCount(); i += 1) {
             const edge = loans.edge(i);
             const place = edge.place;
-            if (
-                edge.to === loans.nodes.outside ||
-                edge.from === loans.nodes.outside ||
-                (!edge.same && (place === null || !place.whole))
-            ) {
+            if (edge.to === loans.nodes.outside || edge.from === loans.nodes.outside) {
+                outside.replace(i, 1);
+                stops.replace(i, 1);
+            } else if (!edge.same && (place === null || !place.whole)) {
                 stops.replace(i, 1);
             }
         }
@@ -335,17 +389,29 @@ class Referents {
         // boundary needs an address for that replacement. A write inside
         // a capturing closure can use its shared home directly.
         loans.towardsOrigins(this.replaced, stops);
+        for (let i: uint32 = 0; i < program.rows.fields.count(); i += 1) {
+            const id = new Id<Field>(i);
+            const field = program.rows.fields.at(id);
+            if (!field.content.owned()) {
+                this.stored.replace(loans.nodes.field(id), keyed(program, field.type));
+            }
+        }
         for (let i: uint32 = 0; i < this.address.count(); i += 1) {
-            if (this.replaced.at(i) === 0) {
+            if ((this.stored.at(i) & needsAddress) !== 0) {
+                this.address.replace(i, 1);
+            } else if (this.replaced.at(i) === 0) {
                 this.address.replace(i, 0);
             }
         }
+        loans.towardsOrigins(this.stored, outside);
         loans.towardsOrigins(this.address, stops);
     }
 
     needs(node: uint32): uint32 {
         const address: uint32 = this.address.at(node) === 0 ? 0 : needsAddress;
-        return this.replaced.at(node) === 0 ? address : address | replacesWhole;
+        const stored: uint32 = this.stored.at(node) === 0 ? 0 : storesLoan;
+        const replaced: uint32 = this.replaced.at(node) === 0 ? 0 : replacesWhole;
+        return address | stored | replaced;
     }
 }
 
@@ -444,9 +510,28 @@ class Lists {
         return false;
     }
 
+    private externalStores(call: Call, external: ExternalId, stored: mut<Uint32Vector>): void {
+        const signature = this.program.external(external).signature;
+        const binding = this.program.types.binding(signature.origins);
+        for (let i: uint32 = 0; i < binding.count(); i += 1) {
+            const position = storedInput(binding, signature.receiver, i);
+            if (position !== null) {
+                const value = this.code.body.taken(this.code.body.at(call.inputs, position));
+                if (is<Id<Slot>>(value)) {
+                    const node = this.selected.loans.nodes.slot(this.number, value);
+                    stored.replace(node, keyed(this.program, this.code.body.slot(value).type));
+                }
+            }
+        }
+    }
+
     private call(groups: mut<Groups>, call: Call, lasting: mut<Uint32Vector>, referents: mut<Referents>): void {
         const target = call.target;
         const body: borrow<Body> = this.code.body;
+        const external = externalOfTarget(target);
+        if (external !== null) {
+            this.externalStores(call, external, referents.stored);
+        }
         for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
             const value = body.taken(body.at(call.inputs, i));
             if (!is<Id<Slot>>(value)) {
@@ -458,7 +543,6 @@ class Lists {
                 }
                 continue;
             }
-            const external = externalOfTarget(target);
             if (body.slot(value).content.mutable()) {
                 const node = this.selected.loans.nodes.slot(this.number, value);
                 referents.address.replace(node, 1);
@@ -590,6 +674,9 @@ class Lists {
             if (kind.same(kindList) || kind.same(kindArray)) {
                 owners.replace(node, 1);
             }
+            if (is<CaptureSlot>(row.role) && !row.content.owned()) {
+                referents.stored.replace(node, 1);
+            }
             if (row.content.mutable() && (is<InputSlot>(row.role) || isLocal(row) || isResult(row))) {
                 referents.address.replace(node, 1);
             }
@@ -686,7 +773,7 @@ export function storage(program: Program, selected: Facts): StorageUses {
         }
     }
     loans.towardsOrigins(lasting, zeros(loans.edgeCount()));
-    referents.close(loans);
+    referents.close(loans, program);
     for (let i: uint32 = 0; i < nodes.count(); i += 1) {
         const backing: uint32 = lasting.at(i) !== 0 && owners.at(i) !== 0 ? needsBacking : 0;
         owners.replace(i, backing | referents.needs(i));

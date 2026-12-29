@@ -246,8 +246,14 @@ export class Coalesce<U> {
     readonly left: origins<U, left>;
     /** [lld] Value evaluated on the absent arm. */
     readonly fallback: origins<U, fallback>;
+    /** [lld]
+     * Exact Acquire of the present payload, null when that arm has none.
+     * Apply its transfer and duty changes once after the presence decision
+     * and before delivering the value. Never run it on the fallback path.
+     */
+    readonly acquire: Point | null;
 
-    constructor(left: owned<U>, fallback: owned<U>) {
+    constructor(left: owned<U>, fallback: owned<U>, acquire: Point | null) {
         design();
     }
 }
