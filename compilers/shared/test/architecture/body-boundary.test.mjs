@@ -159,7 +159,9 @@ test("count only calls on the selected shared receivers", () => {
 const native = [
     [
         "compilers/js/src/tree/tree.ts",
-        "export class Tree {items:any; expressions:any;} export class Routine {statements:any;}",
+        `import type {PairIndex as Addresses} from "@base/identity/pair-index";
+         export class Tree {items:any; expressions:any; constants:Addresses;}
+         export class Routine {statements:any;}`,
     ],
     [
         "compilers/js/src/printer/module.ts",
@@ -187,6 +189,8 @@ test("only the printer can enumerate output rows", () => {
         'tree["expressions"].forEach(visit);',
         "for (const row of method.statements) visit(row);",
         "inspect(tree.items);",
+        "tree.items.lookup(1, 0);",
+        "tree.items.insert(1, 0, 3);",
         "tree.items=[];",
         "for (let i=0; i<tree.expressions.len(); i++) inspect(tree.expressions[i]);",
         "tree.expressions[0] = replacement;",
@@ -202,6 +206,8 @@ test("only the printer can enumerate output rows", () => {
             const id = t.expressions.add(make(t.expressions.at(child)));
             t.items.add(make(id));
             inspect(t.expressions[child]);
+            t.constants.insert(1, 0, 2);
+            inspect(t.constants.lookup(1, 0));
             printItems(t.items);
             return render(t);
         }
