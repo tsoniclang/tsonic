@@ -216,8 +216,10 @@ compiler and writer. Put the author inputs outside the release list.
 The private producer depends on common. For process and bridge/signal
 bind platform signalSource to common:process/native-code.nativeCode.
 Both exported forms take only number of type int32. In process return
-the service Endpoint. In bridge/signal return the fresh int32 descriptor
-and re-export that reader from transfer. Only process exports
+the service Endpoint. Only bridge/signal imports signalDescriptor from
+common:process/subscriptions. It uses the same process registration as
+the local endpoint and returns the fresh int32 descriptor. Re-export
+that reader from transfer. Only process exports
 releaseSignal. Both sources and the release take their thread rules from
 the matching process contract. The classifier can run inside the
 subscription. No callback or additional dependency reaches the reader.
