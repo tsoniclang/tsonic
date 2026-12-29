@@ -85,7 +85,9 @@ test("every admitted root publishes both cleanup projections in each reached dom
     }
     await context.test("call order and replacement failures", () => compareCalls(api));
     await context.test("reject an end linked only to ProofOnly", () => rejectHiddenEnd(api));
-    for (const n of [1, 2]) await context.test("reading 11, visit(" + n + ")", () => compareScope(api, n));
+    for (const n of [1, 2]) {
+        await context.test("reading 11, visit(" + n + ")", () => compareScope(api, n));
+    }
     for (const entry of ["loop", "values", "run"]) {
         await context.test("control order " + entry, () => compareFlow(api, entry));
     }

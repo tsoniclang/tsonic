@@ -233,17 +233,33 @@ export function bodyText(api, body) {
     }
 
     function render(value, kind) {
-        if (value === null) return "-";
-        if (Array.isArray(value)) return "[" + value.map(item => render(item, kind)).join(", ") + "]";
-        if (typeof value !== "object") return typeof value === "bigint" ? value + "n" : JSON.stringify(value);
-        if (families.has(kind)) return ref(kind, value);
-        if (kind === "Point") return ref(api.variantOccurrence(value.node), value.node.value) + "." + value.phase;
-        if (kind === "Phase") return api.phaseName(value);
+        if (value === null) {
+            return "-";
+        }
+        if (Array.isArray(value)) {
+            return "[" + value.map(item => render(item, kind)).join(", ") + "]";
+        }
+        if (typeof value !== "object") {
+            return typeof value === "bigint" ? value + "n" : JSON.stringify(value);
+        }
+        if (families.has(kind)) {
+            return ref(kind, value);
+        }
+        if (kind === "Point") {
+            return ref(api.variantOccurrence(value.node), value.node.value) + "." + value.phase;
+        }
+        if (kind === "Phase") {
+            return api.phaseName(value);
+        }
         if (kind?.startsWith("?")) {
             const variant = api["variant" + kind.slice(1)](value);
             assert.ok(Object.hasOwn(value, "value"), kind);
-            if (variant === "Contexts") return render(value.value, "Outcomes");
-            if (families.has(variant) || variant === "Point") return render(value.value, variant);
+            if (variant === "Contexts") {
+                return render(value.value, "Outcomes");
+            }
+            if (families.has(variant) || variant === "Point") {
+                return render(value.value, variant);
+            }
             const text = render(value.value, variant);
             return text === "{}" ? variant : variant + text;
         }
@@ -253,8 +269,12 @@ export function bodyText(api, body) {
             "Unclassified reference in " + kind,
         );
         const fields = Object.entries(value);
-        if (fields.length === 1 && fields[0][0] === "label") return value.label;
-        if (fields.length === 1 && fields[0][0] === "position") return "#" + value.position;
+        if (fields.length === 1 && fields[0][0] === "label") {
+            return value.label;
+        }
+        if (fields.length === 1 && fields[0][0] === "position") {
+            return "#" + value.position;
+        }
         return "{" + fields.map(([key, item]) => key + "=" + render(item, schema[kind]?.[key])).join(" ") + "}";
     }
 
@@ -269,7 +289,9 @@ export function bodyText(api, body) {
     function node(name, row, kind) {
         const { events, ...data } = row;
         lines.push(name + " " + render(data, kind));
-        for (const event of events) lines.push("  " + render(event, "Event"));
+        for (const event of events) {
+            lines.push("  " + render(event, "Event"));
+        }
     }
     function expand(start) {
         for (let next = start; next < queue.length; next++) {
@@ -293,7 +315,9 @@ export function bodyText(api, body) {
                 case "ScopeRef": {
                     const region = plan.regions[id.position];
                     assert.notEqual(region, undefined, "missing region");
-                    if (region !== null) assert.equal(region.scope.position, id.position);
+                    if (region !== null) {
+                        assert.equal(region.scope.position, id.position);
+                    }
                     lines.push(name + " " + render(region, "Region"));
                     break;
                 }
@@ -316,7 +340,9 @@ export function bodyText(api, body) {
         ["EntryKey", plan.entries],
         ["GeneralRef", plan.generals],
     ]) {
-        for (let position = 0; position < rows.length; position++) ref(kind, { owner: body.owner, position });
+        for (let position = 0; position < rows.length; position++) {
+            ref(kind, { owner: body.owner, position });
+        }
         assert.equal(ids.get(kind).size, rows.length, kind);
     }
     expand(first);

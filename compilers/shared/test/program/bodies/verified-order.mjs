@@ -48,11 +48,15 @@ export function runVerified(code, names, inputs, calls) {
             const op = rows.operations.rows[index].operation.value;
             if (op.body && op.mark) {
                 const result = block(op.body);
-                if (result) return result;
+                if (result) {
+                    return result;
+                }
             } else if (op.target && op.inputs) {
                 const args = positions(op.inputs).map(i => read(rows.taken.rows[i].value.position));
                 const result = calls.invoke(names[op.target.value.position], args);
-                if ("raised" in result) return failed(index, result);
+                if ("raised" in result) {
+                    return failed(index, result);
+                }
                 slots.set(op.result.position, result.returned);
             } else if (op.place && op.result) {
                 slots.set(op.result.position, read(root(op.place)));

@@ -25,7 +25,9 @@ export function verifiedFlow(api, code, names, literal, script) {
                 script.log.push("observe " + value);
             } else if (part.position !== undefined) {
                 value = value.fields[part.position];
-            } else assert.ok(part.type, "expected a dereference");
+            } else {
+                assert.ok(part.type, "expected a dereference");
+            }
         }
         return value;
     }
@@ -41,7 +43,9 @@ export function verifiedFlow(api, code, names, literal, script) {
         const at = facts.starts.rows.findIndex(
             ({ site }) => site.value.operation?.position === index && site.value.way?.label === way,
         );
-        if (at < 0) return result;
+        if (at < 0) {
+            return result;
+        }
         const answer = facts.answers.facts[at].value;
         assert.ok(answer.route, "impossible executed departure");
         let path = facts.routes.rows[answer.route.position];
@@ -57,9 +61,13 @@ export function verifiedFlow(api, code, names, literal, script) {
                 result = failure;
                 path = facts.routes.rows[action.failure.value.route.position];
                 next = path.first;
-            } else next = action.then;
+            } else {
+                next = action.then;
+            }
         }
-        if (result?.raised) assert.ok(path.to.value.error);
+        if (result?.raised) {
+            assert.ok(path.to.value.error);
+        }
         return result;
     }
     function pause(index, op) {
@@ -71,18 +79,26 @@ export function verifiedFlow(api, code, names, literal, script) {
                 assert.ok(api.proofConstant(op.value));
                 script.log.push("offer " + taken(op.value));
             }
-            if (script.pauseOnOffer && frame.ready !== null) return { close: closeFrame };
+            if (script.pauseOnOffer && frame.ready !== null) {
+                return { close: closeFrame };
+            }
             return closeFrame();
             function closeFrame() {
-                if (script.request()) return null;
+                if (script.request()) {
+                    return null;
+                }
                 const finish = route(frame.close);
                 if (finish.waiting) {
                     const waiting = facts.waiting.rows[finish.waiting.position];
                     assert.equal(facts.closings.rows[waiting.closing.position].point.position, index);
                     const protect = opAt(waiting.protect.position);
                     const replacement = block(protect.finalizer.body);
-                    if (replacement) return replacement;
-                } else assert.equal(finish.error, null);
+                    if (replacement) {
+                        return replacement;
+                    }
+                } else {
+                    assert.equal(finish.error, null);
+                }
                 return { closed: true };
             }
         }
@@ -124,19 +140,29 @@ export function verifiedFlow(api, code, names, literal, script) {
                         result = null;
                         break;
                     }
-                    if (result) break;
+                    if (result) {
+                        break;
+                    }
                     assert.equal(block(op.step), null);
                 }
             } else if (op.body) {
                 result = block(op.body);
-                if (!result && op.finalizer) result = block(op.finalizer.body);
-                if (!result && script.end && op.mark) result = depart(index, "completed", null);
+                if (!result && op.finalizer) {
+                    result = block(op.finalizer.body);
+                }
+                if (!result && script.end && op.mark) {
+                    result = depart(index, "completed", null);
+                }
             } else if (op.test) {
                 result = block(place(op.test.value) ? op.yes : op.no);
             } else if (op.exit) {
                 const exit = op.exit.value;
-                if (exit.loop) return { stop: exit.loop.position };
-                if (exit.error) return { raised: taken(exit.error) };
+                if (exit.loop) {
+                    return { stop: exit.loop.position };
+                }
+                if (exit.error) {
+                    return { raised: taken(exit.error) };
+                }
                 const returned = exit.value === null ? undefined : read(exit.value);
                 return script.end ? depart(index, "left", { returned }) : { returned };
             } else if (op.place && op.value) {
@@ -150,8 +176,9 @@ export function verifiedFlow(api, code, names, literal, script) {
                 let value;
                 if (type === "MachineTarget") {
                     const action = op.target.value.operation.value.action;
-                    if (action.label === "Error") value = args[0];
-                    else {
+                    if (action.label === "Error") {
+                        value = args[0];
+                    } else {
                         assert.equal(action.value.label, "Len");
                         value = args[0].length;
                     }
@@ -161,16 +188,23 @@ export function verifiedFlow(api, code, names, literal, script) {
                     assert.equal(type, "Instance");
                     value = script.invoke(names[op.target.value.position], args);
                 }
-                if (op.result !== null) slots.set(op.result.position, value);
+                if (op.result !== null) {
+                    slots.set(op.result.position, value);
+                }
             } else if (op.relation) {
                 assert.equal(op.relation.label, "equal");
                 assert.ok(api.proofConstant(op.right));
                 slots.set(op.result.position, place(op.left.value) === literal(op.right.value));
             } else if (op.comparison) {
-                if (!script.check(place(op.index.value), place(op.length.value)))
+                if (!script.check(place(op.index.value), place(op.length.value))) {
                     return { raised: "The index is out of range" };
-            } else assert.ok(op.pin, "unknown control fixture operation " + index);
-            if (result) return result;
+                }
+            } else {
+                assert.ok(op.pin, "unknown control fixture operation " + index);
+            }
+            if (result) {
+                return result;
+            }
         }
         return null;
     }

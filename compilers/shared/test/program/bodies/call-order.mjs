@@ -21,7 +21,9 @@ class Calls {
         const [first, second] = args;
         switch (name) {
             case "load": {
-                if (first === 0) return { raised: "load" };
+                if (first === 0) {
+                    return { raised: "load" };
+                }
                 const file = { n: first };
                 this.held.add(file);
                 return { returned: file };

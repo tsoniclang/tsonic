@@ -32,7 +32,9 @@ function hookScript(run, n) {
         pauseOnOffer: true,
 
         invoke(name, args) {
-            if (name === "constructor") return { fields: args };
+            if (name === "constructor") {
+                return { fields: args };
+            }
             assert.equal(name, "pending");
             log.push("pending");
             return {
@@ -92,8 +94,11 @@ export function fileExecution(api, assembly, selection) {
             assert.equal(api.variantTarget(hook), "Instance");
             body = api.textInstance(selection, hook.value);
             assert.equal(body.definition.name, name);
-        } else if (name === "close") body = api.textMethod(selection, name, "entry");
-        else body = api.textBody(selection, name, "entry");
+        } else if (name === "close") {
+            body = api.textMethod(selection, name, "entry");
+        } else {
+            body = api.textBody(selection, name, "entry");
+        }
         return selectedFlow(api, body, names, literal, script);
     }
     return {
@@ -131,11 +136,17 @@ export function rejectHiddenEnd(api) {
     const rows = api.entryStructure(assembly);
     const starts = facts.starts.rows.flatMap((start, i) => {
         const site = start.site.value;
-        if (site.way?.label !== "left") return [];
+        if (site.way?.label !== "left") {
+            return [];
+        }
         const route = facts.answers.facts[i].value.route;
-        if (!route) return [];
+        if (!route) {
+            return [];
+        }
         const first = facts.routes.rows[route.position].first;
-        if (!first || !facts.actions.rows[first.position].work.value.step) return [];
+        if (!first || !facts.actions.rows[first.position].work.value.step) {
+            return [];
+        }
         return [site.operation.position];
     });
     assert.equal(starts.length, 1);

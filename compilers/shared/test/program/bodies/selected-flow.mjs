@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 // Use the exact suspended live set instead of keeping the whole activation.
 export function selectedFlow(api, body, names, literal, script) {
     let values = new Map(body.signature.parameters.map((ref, i) => [ref.position, script.inputs[i]]));
-    if (body.signature.receiver !== null) values.set(body.signature.receiver.position, script.receiver);
+    if (body.signature.receiver !== null) {
+        values.set(body.signature.receiver.position, script.receiver);
+    }
     function get(ref) {
         api.textBinding(body, ref.position);
         assert.ok(values.has(ref.position), "absent selected binding " + ref.position);
@@ -24,7 +26,9 @@ export function selectedFlow(api, body, names, literal, script) {
     // A visible departure may cross several cleanup entries. Never hunt
     // through unnamed events for work omitted by the published departure.
     function depart(outcome, result) {
-        if (!outcome || api.variantOutcome(outcome) === "ContinueHere") return result;
+        if (!outcome || api.variantOutcome(outcome) === "ContinueHere") {
+            return result;
+        }
         assert.equal(api.variantOutcome(outcome), "Path");
         const cleanup = api.textCleanup(body);
         let key = outcome.value.transfer.entry;
@@ -49,8 +53,12 @@ export function selectedFlow(api, body, names, literal, script) {
                         result = failure;
                     }
                 }
-            } else assert.equal(start, "NoWork");
-            if (api.variantSuccess(entry.success) === "Arrive") return result;
+            } else {
+                assert.equal(start, "NoWork");
+            }
+            if (api.variantSuccess(entry.success) === "Arrive") {
+                return result;
+            }
             key = entry.success.value;
         }
     }
@@ -61,7 +69,9 @@ export function selectedFlow(api, body, names, literal, script) {
     }
     function observe(use, value) {
         assert.ok(event(use.observe));
-        if (use.save !== null) values.set(use.save.position, value);
+        if (use.save !== null) {
+            values.set(use.save.position, value);
+        }
         return value;
     }
     const rangeError = { raised: "The index is out of range" };
@@ -82,7 +92,9 @@ export function selectedFlow(api, body, names, literal, script) {
                 assert.equal(op.relation.label, "equal");
                 return expression(op.left) === expression(op.right);
             case "Projection": {
-                if (api.variantPart(op.part) === "Field") return expression(op.base).fields[op.part.value.position];
+                if (api.variantPart(op.part) === "Field") {
+                    return expression(op.base).fields[op.part.value.position];
+                }
                 assert.equal(api.variantPart(op.part), "Element");
                 const list = expression(op.base);
                 const { selector, bounds } = op.part.value;
@@ -105,7 +117,9 @@ export function selectedFlow(api, body, names, literal, script) {
                     assert.equal(op.target.target.value.operation.value.action.label, "Error");
                     return args[0];
                 }
-                if (targetKind === "External") return script.external(op.target.target.value, args);
+                if (targetKind === "External") {
+                    return script.external(op.target.target.value, args);
+                }
                 assert.equal(targetKind, "Instance");
                 return script.invoke(
                     names[op.target.target.value.position],
@@ -124,7 +138,9 @@ export function selectedFlow(api, body, names, literal, script) {
                 if (!script.ready || wait.turnRequired) {
                     const saved = new Map();
                     for (const ref of state.live) {
-                        if (values.has(ref.position)) saved.set(ref.position, get(ref));
+                        if (values.has(ref.position)) {
+                            saved.set(ref.position, get(ref));
+                        }
                     }
                     values = saved;
                     script.log.push("turn");
@@ -144,15 +160,21 @@ export function selectedFlow(api, body, names, literal, script) {
         const [state] = wait.cases;
         assert.equal(wait.cases.length, 1);
         assert.ok(state.deliveries.some(d => api.variantDelivery(d) === "RequestDelivery"));
-        if (script.request()) return null;
+        if (script.request()) {
+            return null;
+        }
         const closed = event(wait.point).outcomes.value.closed;
         assert.equal(api.variantOutcome(closed), "Path");
         const { arrival, continuation } = closed.value.transfer;
         if (api.variantArrival(arrival) === "FinalizeAt") {
             const replacement = statement(arrival.value.body);
-            if (replacement) return replacement;
+            if (replacement) {
+                return replacement;
+            }
             assert.deepEqual(continuation.map(api.variantArrival), ["Finish"]);
-        } else assert.equal(api.variantArrival(arrival), "Finish");
+        } else {
+            assert.equal(api.variantArrival(arrival), "Finish");
+        }
         return { closed: true };
     }
 
@@ -164,7 +186,9 @@ export function selectedFlow(api, body, names, literal, script) {
             case "Sequence":
                 for (const child of op.children) {
                     const result = statement(child);
-                    if (result) return result;
+                    if (result) {
+                        return result;
+                    }
                 }
                 if (script.end) {
                     const exits = event(op.fallthrough).outcomes.value;
@@ -183,7 +207,9 @@ export function selectedFlow(api, body, names, literal, script) {
                 return { raised: expression(op.error) };
             case "Protected": {
                 const result = statement(op.body);
-                if (result) return result;
+                if (result) {
+                    return result;
+                }
                 return statement(op.finalizer);
             }
             case "Offer": {
@@ -191,7 +217,9 @@ export function selectedFlow(api, body, names, literal, script) {
                 assert.ok(event(op.transfer));
                 assert.ok(op.transfer.phase < op.waiting.point.phase);
                 script.log.push("offer " + value);
-                if (script.pauseOnOffer) return { close: () => request(op.waiting) };
+                if (script.pauseOnOffer) {
+                    return { close: () => request(op.waiting) };
+                }
                 return request(op.waiting);
             }
             case "Loop":
@@ -200,7 +228,9 @@ export function selectedFlow(api, body, names, literal, script) {
                 assert.equal(op.step, null);
                 while (test(op.test)) {
                     const result = statement(op.body);
-                    if (result) return result;
+                    if (result) {
+                        return result;
+                    }
                 }
                 break;
             case "Evaluate":
@@ -208,7 +238,9 @@ export function selectedFlow(api, body, names, literal, script) {
                 break;
             case "ReturnValue": {
                 const result = { returned: expression(op.value) };
-                if (!script.end) return result;
+                if (!script.end) {
+                    return result;
+                }
                 const exits = events.filter(e => api.phaseName(e.phase) === "Leave" && e.outcomes.value.left);
                 assert.equal(exits.length, 1);
                 return depart(exits[0].outcomes.value.left, result);
@@ -221,11 +253,15 @@ export function selectedFlow(api, body, names, literal, script) {
     try {
         if (body.initial !== null) {
             const closed = request(body.initial);
-            if (closed) return closed;
+            if (closed) {
+                return closed;
+            }
         }
         return statement(body.root) ?? { returned: undefined };
     } catch (error) {
-        if (error === rangeError) return error;
+        if (error === rangeError) {
+            return error;
+        }
         throw error;
     }
 }

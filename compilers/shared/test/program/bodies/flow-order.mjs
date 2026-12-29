@@ -55,9 +55,13 @@ class Script {
         return index < length;
     }
     complete(result) {
-        if (result.closed) this.log.push("closed");
-        else if (result.raised) this.log.push("raise " + result.raised);
-        else this.log.push(result.returned === undefined ? "return" : "return " + result.returned);
+        if (result.closed) {
+            this.log.push("closed");
+        } else if (result.raised) {
+            this.log.push("raise " + result.raised);
+        } else {
+            this.log.push(result.returned === undefined ? "return" : "return " + result.returned);
+        }
         assert.equal(this.more?.length ?? 0, 0);
         assert.equal(this.keep?.length ?? 0, 0);
         assert.equal(this.requests ?? 0, 0);
