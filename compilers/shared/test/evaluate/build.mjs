@@ -32,7 +32,7 @@ class Code {
         this.program = program;
         this.first = program.origins;
         program.origins += 1000;
-        this.draft = client.createDraft(this.first);
+        this.draft = client.createDraft(program.builder, this.first);
         this.types = [];
         this.known = new Map();
     }

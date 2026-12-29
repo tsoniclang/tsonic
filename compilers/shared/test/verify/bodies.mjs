@@ -47,7 +47,7 @@ export function returned(body, row) {
 // Bodies as plain objects. A slot is { kind, type, scope }, a place is a slot or [slot, ...fields], and a block is a list of
 // operations. A body without a result gets the return at its end, as lowering writes it, except if it is `open`.
 export function build(client, known, body) {
-    const draft = prepareDraft(client, body);
+    const draft = prepareDraft(client, known, body);
     function write(row) {
         add[row.kind](row);
         row.id = client.operations(draft) - 1;
@@ -63,8 +63,8 @@ export function build(client, known, body) {
     return client.finish(draft, block(body.operations));
 }
 
-function prepareDraft(client, body) {
-    const draft = client.createDraft();
+function prepareDraft(client, known, body) {
+    const draft = client.createDraft(known);
     const returns = body.operations.at(-1)?.kind === "return",
         results = body.slots.some(({ kind }) => kind === "result");
     if (!body.open && !returns && !results) {

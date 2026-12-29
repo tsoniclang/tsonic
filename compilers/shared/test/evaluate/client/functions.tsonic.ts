@@ -1,3 +1,4 @@
+import { proofBody } from "../../lowering/proof.tsonic.js";
 import type { Types } from "../../../src/types/formation/formation.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
@@ -48,11 +49,11 @@ export function written(code: owned<BodyRows>, draft: Draft, result: uint32): Bo
     const captures = code.pool.run(draft.captureSlots);
     const slot = result === 0 ? null : code.slots.at(slotAt(result - 1));
     const given = slot === null ? null : new Result(slot.type, slot.content);
-    return new Body(move(code), inputs, captures, given, root);
+    return proofBody(move(code), inputs, captures, given, root);
 }
 
 function finish(draft: owned<Draft>, result: uint32, rows: ProgramRows, types: Types): Verified {
-    const empty = new BodyRows();
+    const empty = new BodyRows(draft.code.owner);
     const code = move(draft.code);
     draft.code = move(empty);
     const body = written(move(code), draft, result);

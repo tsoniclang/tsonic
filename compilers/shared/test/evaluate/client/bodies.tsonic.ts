@@ -1,3 +1,4 @@
+import { BodyStamps } from "../../../src/core/bodies/structure.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { BodyRows } from "../../../src/core/bodies/body.js";
@@ -34,7 +35,7 @@ import { Uint32Vector } from "../../../src/base/identity/uint32-vector.js";
 import { createList, type List } from "../../../src/platform/list.js";
 import type { TypeRow } from "../../../src/types/rows/type-rows.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../../../src/platform/core.js";
-import { passing, slotAt, typeAt } from "./builder.tsonic.js";
+import { type Builder, passing, slotAt, typeAt } from "./builder.tsonic.js";
 
 // Tests prescribe effects in execution order, independent of analysis.
 export class Branch implements ImplicitlyCopyable {
@@ -120,7 +121,7 @@ export class Draft {
     previous: Uint32Vector;
     completes: Uint32Vector;
 
-    constructor(first: uint32) {
+    constructor(first: uint32, stamps: mut<BodyStamps>) {
         this.first = first;
         this.pieces = createList<Piece>();
         this.batches = createList<Run<Piece, DirectRows>>();
@@ -136,7 +137,7 @@ export class Draft {
         this.counts = new Uint32Vector(0xffff_ffff);
         this.operands = createList<Operand>();
         this.form = 0;
-        this.code = new BodyRows();
+        this.code = new BodyRows(stamps.next());
         this.scopes = new IdList<ScopeMark>();
         this.scopes.append(this.code.scopes.add(new ScopeMark()));
         this.steps = new IdList<Step>();
@@ -151,8 +152,8 @@ export class Draft {
     }
 }
 
-export function createDraft(first: uint32): Draft {
-    return new Draft(first);
+export function createDraft(builder: mut<Builder>, first: uint32): Draft {
+    return new Draft(first, builder.stamps);
 }
 
 // Slots and places.
