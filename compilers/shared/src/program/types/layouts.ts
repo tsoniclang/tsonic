@@ -26,7 +26,6 @@ import type { Run, ProgramPool } from "../../core/storage/run.js";
 import { chargePublication } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type DeclarationId, spelling } from "../../names/declarations/declaration.js";
-import { sendable, shareable } from "../../names/declarations/standard.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { Error, is, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt } from "../../platform/list.js";
@@ -689,14 +688,6 @@ export class Layouts {
         const form = declarationForm(this.bindings, owner, header, rows);
         if (header.rule !== null) {
             rows.nativeArguments(types, owner, types.actuals(type));
-        }
-        if (!types.open(type)) {
-            if (types.bounds.statesThread(owner, sendable)) {
-                rows.requestBound(type, sendable);
-            }
-            if (types.bounds.statesThread(owner, shareable)) {
-                rows.requestBound(type, shareable);
-            }
         }
         let layout = new ClassLayout(origin, type, text, form, fields);
         layout.requiresFinish = headers.requiresFinish(owner);

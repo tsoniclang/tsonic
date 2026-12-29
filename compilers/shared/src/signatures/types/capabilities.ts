@@ -195,7 +195,6 @@ function threadClaim(
     }
     const syntax = bindings.syntax();
     if (!externalClass(syntax.production(bindings.definition(owner)))) {
-        types.bounds.stateThread(owner, thread);
         return true;
     }
     const hint = thread.send
