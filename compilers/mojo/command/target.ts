@@ -14,7 +14,7 @@ import { installed } from "@command/package/npm";
 import { Installed, Target } from "@command/target";
 import { arch, platform } from "node:process";
 import { readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join as joinPath } from "node:path";
 import { createOptions, selectName } from "../src/index";
 import { Refusal } from "@program/targets/refusal";
 import { emitSelected, MojoProject } from "../src/project/emission";
@@ -143,10 +143,10 @@ function write(
         const file = rowAt(project.files, position);
         output.text(file.path, file.text);
     }
-    const source = join(runtime(), "tsonic_runtime");
+    const source = joinPath(runtime(), "tsonic_runtime");
     for (const name of readdirSync(source)) {
         if (name.endsWith(".mojo")) {
-            output.copy(`tsonic_runtime/${name}`, join(source, name));
+            output.copy(`tsonic_runtime/${name}`, joinPath(source, name));
         }
     }
     output.text("manifest.json", manifestText(project.manifest, program(), pinned, packages));

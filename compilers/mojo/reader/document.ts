@@ -2,7 +2,7 @@
 // Not here: the form of the text (`json`), what a type means (`signatures`), a name as a name of Tsonic (`homes`).
 // Design: LLD 06 section 3.
 import { existsSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join as joinPath } from "node:path";
 import { documentation } from "./tool";
 import { modulePath } from "./homes";
 import { ObjectValue, Value, jsonOf } from "@command/package/metadata";
@@ -292,7 +292,7 @@ function collect(row: ObjectValue, folder: string | null, modules: mut<DocModule
 function sourcePackage(path: string): string {
     let folder = dirname(path);
     let prefix = "";
-    while (existsSync(join(folder, "__init__.mojo"))) {
+    while (existsSync(joinPath(folder, "__init__.mojo"))) {
         const parts = folder.split("/");
         const parent = dirname(folder);
         if (parent === folder) {
