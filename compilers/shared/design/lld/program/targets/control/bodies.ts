@@ -784,10 +784,11 @@ export const impossibleSignal = new Disposition(24);
 
 /** [lld]
  * One writer's handling of one selected body. Index statement and
- * expression phases, then their exact contextual rows, in published
- * order. Derive the required eight bits per row from non-null answers
- * in the selection, independently of any visit by the writer. Retain
- * the recorded dispositions separately. No mutation of the body,
+ * expression phases in published order. Only events with Event.reachable
+ * contribute rows. Derive the required eight bits per contextual row
+ * from its non-null answers, including Impossible, independently of
+ * any visit by the writer. Retain the recorded dispositions separately.
+ * No mutation of the body,
  * cleanup projection or generated program.
  */
 export class Emission {
@@ -799,9 +800,10 @@ export class Emission {
      * Record just this signal at the operation that emits its work,
      * delegates its effect to native control, or checks impossibility.
      * Accept a single checked index or exactly the indices of this
-     * event's native group. Reject a foreign owner, point, invalid
-     * row, absent signal or wrong disposition for Impossible. Several
-     * emitted paths can handle the same signal. No other signal is
+     * event's native group. Reject an unreachable event, a foreign
+     * owner or point, an invalid row, an absent signal or a wrong
+     * disposition for Impossible. Several emitted paths can handle
+     * the same signal. No other signal is
      * covered by this operation, including at the same point.
      */
     handle(this: mut<Emission>, event: Event, row: uint32 | NativeGroup, signal: Signal, how: Disposition): void {
