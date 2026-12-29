@@ -36,14 +36,16 @@ function check(project, expected) {
 }
 
 test("language exports keep their identity through aliases, stars and namespaces", () => {
-    const source = 'import { checked as bounded } from "lang:arithmetic"; import * as n from "./n"; '
-        + 'export function f(x: n.Word): n.uint32 { return bounded(x + 1); }';
+    const source = 'import { uint32 as Word } from "lang:numbers"; import * as n from "./n"; '
+        + 'export function f(x: n.Word): n.uint32 { return Word(x + 1); }';
     const project = begin(source, [], { "n.ts": 'export * from "lang:numbers"; export { uint32 as Word } from "lang:numbers";' });
     assert.deepEqual(api.wantedModules(project).rows, []);
     check(project);
     check(begin('import { Task as Job } from "lang:basics"; export function f(x: owned<Job<string>>): Task<string> { return move(x); }'));
     check(begin('import type { int32 as I } from "lang:numbers"; export function f(): I {return I(2);}', []), "LINK06");
     check(begin('import { Map } from "lang:missing";'), "LINK07");
+    check(begin('import { checked } from "lang:arithmetic";'), "LINK03");
+    check(begin('import { copy } from "lang:ownership";'), "LINK03");
     check(begin('import { Map } from "lang:collections";'), "LINK03");
     check(begin('import { Slice as View } from "lang:collections"; export function f(x: View<string>): uint32 { return x.len(); }'));
     check(begin('import { reference as ref } from "lang:classes"; @ref export class C { constructor() {} }'));

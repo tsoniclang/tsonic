@@ -1,4 +1,4 @@
-import { Atomic, cloneOf, MachineTarget } from "../core/operations/machine.js";
+import { Atomic, cloneOf, ListAction, MachineTarget, Resize } from "../core/operations/machine.js";
 import type { Arena } from "../base/identity/arena.js";
 import { Id } from "../base/identity/id.js";
 import { IdList } from "../base/identity/list.js";
@@ -6,7 +6,7 @@ import { PairIndex } from "../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
 import type { Body, BodyRows } from "../core/bodies/body.js";
 import { ArrayBuild, ArrayFill, Begin, InterfaceBuild, Quoted, Widen } from "../core/operations/build.js";
-import { Call, EvaluationTarget, openTarget, RequirementTarget } from "../core/operations/call.js";
+import { Call, CopyTarget, EvaluationTarget, openTarget, RequirementTarget } from "../core/operations/call.js";
 import { OpenCompute, Test } from "../core/operations/compute.js";
 import { AbsentConstant, CallableConstant, type Constant, ScalarConstant, TypeKeyConstant, StaticConstant, TextConstant } from "../core/storage/constant.js";
 import { type ClosureKey, type DeliveryKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/storage/key.js";
@@ -59,6 +59,18 @@ export class RequirementUse implements ImplicitlyCopyable {
     }
 }
 
+export class CopyUse implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly list: boolean;
+    readonly origin: Origin;
+
+    constructor(type: TypeId, list: boolean, origin: Origin) {
+        this.type = type;
+        this.list = list;
+        this.origin = origin;
+    }
+}
+
 // What the bodies of a part name outside of themselves, each once. Only these ids need a translation, also in a group whose
 // functions call each other.
 export class References {
@@ -66,6 +78,7 @@ export class References {
     // The types that only a question of verify names. The type of the place has a layout with all of their members.
     asked: IdList<TypeRow>;
     calls: List<BodyUse>;
+    copies: List<CopyUse>;
     externals: List<ExternalUse>;
     deliveries: IdList<DeliveryKey>;
     evaluations: List<EvaluationTarget>;
@@ -78,6 +91,7 @@ export class References {
         this.types = new IdList<TypeRow>();
         this.asked = new IdList<TypeRow>();
         this.calls = createList<BodyUse>();
+        this.copies = createList<CopyUse>();
         this.externals = createList<ExternalUse>();
         this.deliveries = new IdList<DeliveryKey>();
         this.evaluations = createList<EvaluationTarget>();
@@ -102,12 +116,19 @@ export class References {
                 const clone = cloneOf(target.operation);
                 if (clone !== null) appendRow(this.calls, new BodyUse(clone, row.origin));
                 const action = target.operation;
+                if (is<ListAction>(action) && is<Resize>(action.action) && clone === null) {
+                    appendRow(this.copies, new CopyUse(target.type, true, row.origin));
+                }
                 if (is<Atomic>(action)) {
                     if (is<Id<TypeRow>>(action.order)) this.type(action.order);
                     if (is<Id<TypeRow>>(action.failure)) this.type(action.failure);
                 }
             }
             const open = openTarget(target);
+            if (is<CopyTarget>(open)) {
+                this.type(open.type);
+                appendRow(this.copies, new CopyUse(open.type, false, row.origin));
+            }
             if (is<RequirementTarget>(open)) appendRow(this.requirements, new RequirementUse(open, row.origin));
             if (is<EvaluationTarget>(open)) appendRow(this.evaluations, open);
         } else if (is<Test>(op)) {

@@ -438,7 +438,7 @@ export function run(): uint32 {
     let list: View[] = [new View(one)];
     list.push(new View(two));
     let plain: string[] = [];
-    plain.push(copy(other));
+    plain.push(other.clone());
     return list.len() + plain.len();
 }
 `);

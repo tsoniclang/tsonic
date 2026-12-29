@@ -47,14 +47,14 @@ attr(native({ category: "handle", identity: true }), {
     issue: native({ thread: "program", requires: "nothing" }),
     count: native({ thread: "program", requires: "nothing" })
 });
-export declare class Printer implements ImplicitlyCopyable {
+export declare class Printer implements Copy {
     constructor(prefix: string);
     issue(): string;
     count(): int32;
 }
 ```
 
-`ImplicitlyCopyable` lets a caller bind a second name without writing `copy`. The class attribute gives both names the same identity. That means issuing a ticket through either handle advances the same counter.
+`Copy` lets a caller bind a second name without writing `clone()`. The class attribute gives both names the same identity. That means issuing a ticket through either handle advances the same counter.
 
 ## Describe the class and its members
 
@@ -101,7 +101,7 @@ struct Counter(Movable):
     var prefix: String
     var last: Int32
 
-struct Printer(ImplicitlyCopyable, Identifiable):
+struct Printer(Copy, Identifiable):
     var state: ArcPointer[Counter]
 
     def __init__(out self, prefix: String):
@@ -237,7 +237,7 @@ pixi run mojo build -I out/mojo out/mojo/start.mojo -o app
 ./app
 ```
 
-A library can keep the handle in a private field of a class that implements [`Copyable`](../ownership/copying.md). The caller then writes `copy(front)` to give another owner access to the same printer.
+A library can keep the handle in a private field of a class that implements [`Clone`](../ownership/copying.md). The caller then writes `front.clone()` to give another owner access to the same printer.
 
 ## Choose the right category
 
@@ -261,7 +261,7 @@ attr(native({ category: "value" }), {
     constructor: native({ thread: "any", requires: "nothing" }),
     sum: native({ thread: "any", requires: "nothing" })
 });
-export declare class Point implements ImplicitlyCopyable {
+export declare class Point implements Copy {
     x: int32;
     y: int32;
     constructor(x: int32, y: int32);
@@ -290,7 +290,7 @@ For Mojo, put these two files in `src`. The first marks the folder as a Mojo pac
 ```
 
 ```mojo {file="src/point.mojo" project="point" target="mojo"}
-struct Point(ImplicitlyCopyable):
+struct Point(Copy):
     var x: Int32
     var y: Int32
 

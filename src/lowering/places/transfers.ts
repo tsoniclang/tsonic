@@ -1,3 +1,4 @@
+import { Call } from "../../core/operations/call.js";
 import { Id } from "../../base/identity/id.js";
 import { Origin, roleArgument, roleImplicitCopy, roleReceiver, roleTransfer } from "../../core/storage/origin.js";
 import type { PlaceId, Taken } from "../../core/storage/place.js";
@@ -5,7 +6,7 @@ import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { Borrow, Copy, Move } from "../../core/operations/transfer.js";
 import { is, type mut } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
+import { type PassingMode, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { Frame } from "../frame/frame.js";
 import { through } from "./places.js";
 
@@ -33,10 +34,25 @@ export function viewed(frame: mut<Frame>, node: NodeId, place: PlaceId, mode: Pa
 export function explicit(frame: mut<Frame>, node: NodeId, place: PlaceId, moving: boolean): SlotId {
     const type: TypeId = frame.builder.rows.places.at(place).type;
     const result = frame.temporary(type);
-    const origin = new Origin(node, roleTransfer);
-    if (moving) frame.emit(origin, new Move(result, place));
-    else frame.emit(origin, new Copy(result, place));
+    transfer(frame, new Origin(node, roleTransfer), place, result, moving);
     return result;
+}
+
+export function transfer(frame: mut<Frame>, origin: Origin, place: PlaceId, result: SlotId, moving: boolean): void {
+    if (moving) {
+        frame.emit(origin, new Move(result, place));
+        return;
+    }
+    const type = frame.builder.rows.slots.at(result).type;
+    const target = frame.targets.copy(type);
+    if (target === null) {
+        frame.emit(origin, new Copy(result, place));
+        return;
+    }
+    const input = viewed(frame, origin.node, place, readPassing, type);
+    const given = frame.builder.rows.taken.add(input);
+    const args = frame.builder.rows.pool.single(given);
+    frame.emit(origin, new Call(result, target, args));
 }
 
 // A null mode requests the original temporary, for a later place projection.

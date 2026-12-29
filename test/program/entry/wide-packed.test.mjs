@@ -24,7 +24,7 @@ function check(text, code = null) {
     return result.program;
 }
 
-test("integer limits, sign, unsigned reduction, checked faults and direct floating rounding", () => {
+test("integer limits, sign, unsigned reduction, division by zero and direct floating rounding", () => {
     for (const signed of [true, false]) {
         const limit = 1n << (signed ? 127n : 128n);
         const min = signed ? -limit : 0n;

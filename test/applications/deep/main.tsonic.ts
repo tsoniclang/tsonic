@@ -72,7 +72,7 @@ function hidden(): void {
 function owners(): void {
     let owner = new Shared<Owned>(new Owned(0, null));
     for (let i: int32 = 1; i < depth; i += 1) owner = new Shared<Owned>(new Owned(i, move(owner)));
-    const other = copy(owner);
+    const other = owner.clone();
     print("two owners");
 }
 

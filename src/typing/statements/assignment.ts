@@ -58,7 +58,7 @@ export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeI
     if (annotation !== null && !resolve(context, annotation, reports)) return null;
     const required = annotation === null ? null : declaredType(context, annotation);
     const first = rows.expressions.count();
-    const checked = checkExpression(context, rows, new Request(source, required, false,false), reports);
+    const checked = checkExpression(context, rows, new Request(source, required, false), reports);
     if (checked === null) return null;
     const written = annotation === null ? ownedPassing : new PassingMode(context.headers.loanAccess(annotation));
     const expression = required === null ? checked : held(context, rows, Grant.binding(written, required), checked, reports);
@@ -145,7 +145,7 @@ export function assign(context: mut<Context>, rows: mut<TypedRows>, node: NodeId
     }
     const type = rows.expressions.at(place.id).type;
     const written = data.value.of(node);
-    const source = checkExpression(context, rows, new Request(written, type, false, false), reports);
+    const source = checkExpression(context, rows, new Request(written, type, false), reports);
     return source === null ? null : place.take(context, rows, source, written, reports);
 }
 

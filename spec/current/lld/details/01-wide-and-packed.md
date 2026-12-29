@@ -73,23 +73,21 @@ A reached fault in a required constant is a compile error. Optional
 folding keeps the failing operation and its execution point.
 
 * Compute the mathematical integer before reducing modulo 2^128.
-  For a signed result subtract 2^128 when bit 127 is set. For checked
-  arithmetic reject a result outside the destination first. Preserve
-  carry through the full product and check before dropping any word.
+  For a signed result subtract 2^128 when bit 127 is set. Preserve
+  carry through the full product.
   Integer power takes a uint32 exponent. Use repeated squaring without
   unbounded intermediate growth. Stop before an unused final square.
 * Divide toward zero. The remainder has the dividend's sign or is zero.
   Division and remainder by zero fault. Minimum divided by −1 wraps to
-  minimum or faults under checked arithmetic. The remainder is zero in
-  both policies. Avoid a host division that would trap on that pair.
+  minimum and its remainder is zero. Avoid a host division that would trap on that pair.
 * Complement and bitwise operations use exactly 128 bits. Right shift
   propagates the sign only for signed `>>`. Interpret `>>>` through the
   unsigned bits and restore the result domain, including count zero.
   Shifts take uint32 in 0 through 127. Reject an invalid constant count
-  and fault on a dynamic one before performing the shift. Checked left
-  shift tests the unbounded product. No host masking of counts.
+  and fault on a dynamic one before performing the shift. No
+  host masking of counts.
 * For integer conversion first interpret the source at its own width.
-  Apply the destination range check or its modular reduction. Sign
+  Apply the modular reduction of the destination. Sign
   extension of a negative value and zero extension of an unsigned
   value therefore work through the same operation.
 * Round an integer once to the destination floating format from its
@@ -143,8 +141,8 @@ Reject a producer and consumer that disagree about this shape.
 | Boundary | Required representation |
 | --- | --- |
 | JavaScript | A bigint for either integer. Construct from exact bits or exact integer text. Normalize to 128 bits at the specified cuts. Emit bigint in declarations and check type and range on ingress. Never silently accept a Number as a 128-bit argument. |
-| C# | System.Int128 or System.UInt128 with explicit policy, signed interpretation and checked fault translation. |
-| Rust | i128 or u128. Preserve the specified wrapping and checked cases independently of build settings. |
+| C# | System.Int128 or System.UInt128 with wrapping arithmetic, signed interpretation and the faults of a zero divisor and a shift count. |
+| Rust | i128 or u128. Preserve wrapping independently of build settings. |
 | Mojo | Signed or unsigned scalar with the full width. A pair of words is internal to the writer if required. No tuple type crosses a public declaration. |
 | Typed value bridge | Exactly sixteen bytes, little-endian, two's complement for signed values. Preserve the domain in the checked signature. Reject a short value or extra payload. |
 
@@ -333,7 +331,7 @@ recognizes packing by the text of the marker.
   radix. Include direct signs, contextual operands, both default
   widths, an open bound and different instances with equal low 64 bits.
 * Compare required constants and runtime results around bits 31, 32,
-  63, 64, 95, 96 and 127. Include minimum divided by −1, both policies,
+  63, 64, 95, 96 and 127. Include minimum divided by −1,
   remainder, divide by zero, shifts 0, 64, 127 and 128, and failed
   conversion with a visible cleanup. Include wrapped and checked power.
 * Convert 2^64 + 2^11 + 1 to float64. Round upward from just beyond

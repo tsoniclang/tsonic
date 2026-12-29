@@ -128,27 +128,14 @@ A class can [define](../types/operators.md) binary `+`, `-`, `*`, `/` and `%`. A
 
 ## Check integer overflow
 
-The built-in integer operations normally wrap at their width. `checked` applies to eligible arithmetic and [integer conversions](../basics/conversions.md) written inside the parentheses. A function call alone supplies no operation to check.
-
-```ts {file="outside.ts" refused="NUM03"}
-function next(n: uint8): uint8 { return n + 1; }
-
-export function ticket(n: uint8): uint8 {
-    return checked(next(n));
-}
-```
-
-```errors
-return checked(next(n));
-       ^ NUM03 This arithmetic scope has no applicable operation.
-```
-
-Put the request around the operation inside the function. A callback or a user-defined operator likewise needs any check in its own body.
+Integer arithmetic wraps at the width of the result. The functions of `common:checked` report overflow for arithmetic and [integer conversions](../basics/conversions.md). Each function checks its own operation. Use nested calls to check both a product and a sum, as in `add(total, multiply(price, count))`.
 
 ```ts {file="inside.ts" call='ticket(255)' throws="The result does not fit the type"}
-function next(n: uint8): uint8 { return checked(n + 1); }
+import { add } from "common:checked";
+
+function next(n: uint8): uint8 { return add(n, 1); }
 
 export function ticket(n: uint8): uint8 { return next(n); }
 ```
 
-A checked left shift also tests whether the shifted value fits. Bounds, shift counts and division by zero have their [own checks](../errors/fallible.md) in either mode.
+`shiftLeft` also tests whether the shifted value fits. Bounds, shift counts and division by zero have their [own checks](../errors/fallible.md).

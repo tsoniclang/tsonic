@@ -125,7 +125,7 @@ class Editor { value: mut<Plain, value>; constructor(value: mut<Plain>) { this.v
 export function run(a: Plain, b: Written, c: Small, d: View, e: CopiedView, f: Editor, g: { a: Plain }, h: { a: Written }, i: { a: View },
     j: { a: CopiedView }, k: { a: Editor }, l: Written | Small | null, m: Written | Plain, n: Written | null, o: { a: Written | null, b: int32 },
     p: int32[], q: { a: int32[] }, r: Plain[2], s: () => int32): Written | null {
-    if (is<Written>(m)) return copy(m);
+    if (is<Written>(m)) return m.clone();
     return null;
 }
 `;

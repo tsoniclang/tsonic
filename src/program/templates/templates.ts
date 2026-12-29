@@ -289,8 +289,8 @@ export class Templates {
     // Checks an application of the evaluation again, with the values that are there now.
     review(headers: mut<Headers>, demand: mut<Demand>, index: uint32, reports: mut<Reports>): void {
         const key = demand.key(index);
-        const proof = this.at(key.declaration);
-        let expansion = new Expansion(proof.template(key.declaration), proof.shared, demand.requested(index));
+        const proof = this.at(key.declaration());
+        let expansion = new Expansion(proof.template(key.declaration()), proof.shared, demand.requested(index));
         let output = new Arena<Constant>();
         expansion.build(headers, key, demand, output, reports);
     }
@@ -298,7 +298,7 @@ export class Templates {
     body(this: mut<Templates>, headers: mut<Headers>, demand: mut<Demand>, index: uint32, output: mut<Arena<Constant>>,
         reports: mut<Reports>): Projected | null {
         const key = demand.key(index);
-        const id = key.declaration;
+        const id = key.declaration();
         if (!generic(demand.bindings, headers, id)) return direct(this.sources.translate(headers, demand, id, output, reports));
         if (!this.require(demand.bindings, headers, id, reports)) return null;
         const proof = this.at(id);

@@ -8,8 +8,9 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, Error, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
+import type { CallableHeader } from "../../signatures/types/publication.js";
 import type { Span } from "../../source/span.js";
-import { constructedType } from "../projection/applications.js";
+import { constructedType, generatedHeader } from "../projection/applications.js";
 import { finishedSignature } from "../../types/relations/origin-projection.js";
 import { PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import { OriginPromise } from "../../verify/state/evidence.js";
@@ -119,8 +120,29 @@ export class Promises {
         return position;
     }
 
-    // The owned result of a zero-input request has no caller origin.
-    fragment(this: mut<Promises>): void { this.rows.append(createList<OriginPromise>()); }
+    // A private calculation has no caller.
+    fragment(this: mut<Promises>, headers: mut<Headers>, result: TypeId): CallableHeader {
+        this.rows.append(createList<OriginPromise>());
+        return generatedHeader(headers, result, null);
+    }
+
+    // A structural copy carries the loans of its argument.
+    copy(this: mut<Promises>, bindings: Bindings, headers: mut<Headers>, result: TypeId, site: Span,
+        reports: mut<Reports>): CallableHeader | null {
+        if (!this.loans.include(bindings, headers, result, site, reports)) return null;
+        let binding = headers.types().ownedBinding();
+        if (this.loans.count(result) !== 0) {
+            const origins = this.loans.at(result).copyBinding(reports, site);
+            if (origins === null) return null;
+            binding = headers.editTypes().internBinding(move(origins));
+        }
+        const header = generatedHeader(headers, result, binding);
+        const contract = new Contract(header.signature, null, result);
+        const selected = contract.project(headers, this.loans, site, reports);
+        if (selected === null) return null;
+        this.rows.append(move(selected));
+        return header;
+    }
 
     declare(this: mut<Promises>, bindings: Bindings, headers: Headers, target: Selected, reports: mut<Reports>): boolean {
         const site = bindings.syntax().span(bindings.nameNode(target.declaration));

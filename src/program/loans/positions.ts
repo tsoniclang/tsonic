@@ -12,7 +12,7 @@ import { FieldHeader } from "../../signatures/types/publication.js";
 import type { Span } from "../../source/span.js";
 import { kindCallable, kindInterface, kindNominal, kindRecord, kindUnion, insideAt } from "../../types/domains/domains.js";
 import { expandOrigins, selectsLoan } from "../../types/relations/origin-projection.js";
-import type { LoanPath, ResultBinding } from "../../types/rows/origins.js";
+import { type LoanPath, Provider, ResultBinding, valueMode } from "../../types/rows/origins.js";
 import { declaredField, recordPosition, type StepId } from "../../types/domains/steps.js";
 import { PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import type { Layouts } from "../types/layouts.js";
@@ -112,6 +112,19 @@ class Positions {
     }
 
     field(position: uint32, depth: uint32): uint32 { return this.fields.at(this.offsets.at(position) + depth); }
+
+    // A made clone reads the same path of its input for every loan of the result.
+    copyBinding(reports: mut<Reports>, site: Span): ResultBinding | null {
+        let binding = new ResultBinding(valueMode);
+        for (let i: uint32 = 0; i < rowCount(this.paths); i += 1) {
+            const path = rowAt(this.paths, i);
+            const depth = path.fields.count();
+            if (!reports.admitWork(chargePublication, depth + 1, site)) return null;
+            const source = new Provider(0, true, depth, null);
+            binding.append(i, path.fields, source, path.access, path.shape);
+        }
+        return move(binding);
+    }
 
     result(binding: ResultBinding, row: uint32): uint32 {
         let prefix: uint32 = 0;

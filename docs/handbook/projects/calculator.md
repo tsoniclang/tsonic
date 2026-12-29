@@ -41,10 +41,12 @@ export function afterPlus(input: string): string {
 In `2 + 3 * 4`, the second term is the whole product `3 * 4`. An expression adds or subtracts terms. Each term combines factors by multiplication or [integer division](../basics/arithmetic.md). Division drops a fractional part towards zero. A factor is a number or another expression in parentheses.
 
 ```ts {file="order.ts" call="amount()" gives="14"}
+import { add, multiply } from "common:checked";
+
 export function amount(): int32 {
     const firstTerm = 2;
-    const secondTerm = checked(3 * 4);
-    return checked(firstTerm + secondTerm);
+    const secondTerm = multiply(3, 4);
+    return add(firstTerm, secondTerm);
 }
 ```
 
@@ -53,6 +55,8 @@ export function amount(): int32 {
 Save the following files under `src` of a [program](../modules/programs.md) with the [globals library](../libraries/globals.md). The parser holds the input and its current position. Each method that consumes text takes [write access](../types/methods.md) to the parser.
 
 ```ts {file="calculator.ts" project="calculate"}
+import { add, divide, multiply, subtract } from "common:checked";
+
 class Parser {
     private readonly text: string;
     private at: Position;
@@ -130,8 +134,8 @@ class Parser {
             }
             try {
                 result = times
-                    ? checked(result * right)
-                    : checked(result / right);
+                    ? multiply(result, right)
+                    : divide(result, right);
             } catch (error) {
                 throw new Error(this.message(operator, error.message));
             }
@@ -150,8 +154,8 @@ class Parser {
             const right = this.term();
             try {
                 result = plus
-                    ? checked(result + right)
-                    : checked(result - right);
+                    ? add(result, right)
+                    : subtract(result, right);
             } catch (error) {
                 throw new Error(this.message(operator, error.message));
             }

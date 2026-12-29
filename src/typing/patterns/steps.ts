@@ -79,8 +79,8 @@ export class Facing implements ImplicitlyCopyable {
 
 // The type of the place, which its value has to fit. The place itself is evaluated after all values.
 function destined(context: mut<Context>, rows: mut<TypedRows>, target: NodeId, reports: mut<Reports>): TypeId | null {
-    const probe = new Probe(context, rows, 0, reports);
-    const checked = checkExpression(context, rows, new Request(target, null, false, false), reports);
+    const probe = new Probe(context, rows, reports);
+    const checked = checkExpression(context, rows, new Request(target, null, false), reports);
     let type: TypeId | null = null;
     if (checked !== null) {
         const row = rows.expressions.at(checked);
@@ -171,7 +171,7 @@ export class Steps {
 
     // A value without a name is evaluated and released.
     private dropped(this: mut<Steps>, context: mut<Context>, rows: mut<TypedRows>, value: NodeId, reports: mut<Reports>): void {
-        const id = checkExpression(context, rows, new Request(value, null, false, false), reports);
+        const id = checkExpression(context, rows, new Request(value, null, false), reports);
         if (id === null || is<Faulty>(rows.expressions.at(id).meaning)) this.sound = false;
         else this.add(context, rows, value, new Evaluation(id), reports);
     }
@@ -180,7 +180,7 @@ export class Steps {
     private keep(this: mut<Steps>, context: mut<Context>, rows: mut<TypedRows>, target: NodeId, value: NodeId, reports: mut<Reports>): void {
         const nested = is<Parts>(context.bindings.syntax().production(target));
         const expected = this.taker.writes && !nested ? destined(context, rows, target, reports) : null;
-        const id = checkExpression(context, rows, new Request(value, expected, false, false), reports);
+        const id = checkExpression(context, rows, new Request(value, expected, false), reports);
         if (id === null || !present(context, rows, id, target, reports)) {
             this.sound = false;
             return;

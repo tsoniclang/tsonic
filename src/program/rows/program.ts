@@ -28,7 +28,7 @@ import type { ModuleId, ModuleKey } from "../../source/project.js";
 import type { Node } from "../../syntax/nodes/node.js";
 import { Descriptions } from "../../types/rows/described.js";
 import type { Types } from "../../types/formation/formation.js";
-import { explicitCopy, offersCopy } from "../../types/relations/relations.js";
+import { explicitCopy, implicitCopy, offersCopy } from "../../types/relations/relations.js";
 import { type Entry, type ExportedAlias, type External, type Module, type ModuleConstant, Site } from "./boundary.js";
 
 // The rows of a program while it is put together. All lists have the order of the sources.
@@ -331,7 +331,13 @@ export class Program {
     sendable(type: TypeId): boolean { return this.rows.requested(type, sendable); }
     shareable(type: TypeId): boolean { return this.rows.requested(type, shareable); }
 
-    // Whether `copy(x)` is allowed for a value of this closed type.
+    // Only an implicit copy can duplicate the representation without calling a body.
+    implicit(type: TypeId): boolean {
+        if (laidOut(this.types.kind(type))) return this.rows.implicit(type);
+        return offersCopy(this.types, type, implicitCopy);
+    }
+
+    // Whether an explicit copy is allowed for a value of this closed type.
     copies(type: TypeId): boolean {
         if (laidOut(this.types.kind(type))) return this.rows.layoutCopies(type);
         return offersCopy(this.types, type, explicitCopy);

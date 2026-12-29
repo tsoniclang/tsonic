@@ -10,6 +10,11 @@ function receiver(key: InstanceKey): uint32 {
     return key.owner === null ? 0 : key.owner.position + 1;
 }
 
+// A made body has a family of its own for each closed owner.
+function definitionOf(key: InstanceKey): uint32 {
+    return key.made() ? 0 : key.declaration().position + 1;
+}
+
 // Each table owns its ids. The argument domain is already interned by Types, including kind and static inputs.
 export class Keys {
     private families: PairIndex;
@@ -31,7 +36,7 @@ export class Keys {
 
     lookup(key: InstanceKey): InstanceId | null {
         const quotes = key.quotes;
-        const definition = this.families.lookup(key.declaration.position, receiver(key));
+        const definition = this.families.lookup(definitionOf(key), receiver(key));
         const family = definition === null || quotes === null ? definition : this.quoted.lookup(definition, quotes.position);
         if (family === null) return null;
         const position = this.instances.lookup(family, key.actuals.domain);
@@ -44,7 +49,7 @@ export class Keys {
     private family(this: mut<Keys>, key: InstanceKey): uint32 {
         const quotes = key.quotes;
         const next = this.families.count() + this.quoted.count();
-        const definition = this.families.insert(key.declaration.position, receiver(key), next) ?? next;
+        const definition = this.families.insert(definitionOf(key), receiver(key), next) ?? next;
         if (quotes === null) return definition;
         const inner = this.families.count() + this.quoted.count();
         return this.quoted.insert(definition, quotes.position, inner) ?? inner;

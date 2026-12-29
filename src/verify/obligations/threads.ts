@@ -1,4 +1,4 @@
-import { MachineTarget } from "../../core/operations/machine.js";
+import { cloneOf, MachineTarget } from "../../core/operations/machine.js";
 import { type InputSink, type SlotInput, visitInputs } from "../../core/bodies/inputs.js";
 import type { Constant, ConstantId } from "../../core/storage/constant.js";
 import { Id } from "../../base/identity/id.js";
@@ -257,6 +257,8 @@ class Reader {
             const target = operation.target;
             if (is<Id<InstanceKey> | Id<ExternalKey>>(target)) this.runs(target, site);
             else if (is<MachineTarget>(target)) {
+                const clone = cloneOf(target.operation);
+                if (clone !== null) this.runs(clone, site);
                 const access = elementUse(target);
                 const element = access !== null && access.use.releases ? this.course.evidence.element(access.type) : null;
                 if (element !== null) this.clean(element);

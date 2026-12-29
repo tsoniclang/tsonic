@@ -104,6 +104,8 @@ export function unit(label: string): string {
 Use `findAll` to visit successive matches. The loop asks for each match as it goes, so it can stop early. Each entry here records whole hours, minutes or both. The pattern allows one or more spaces between the amount and the unit.
 
 ```ts {file="hours.ts" call='worked("Meetings 2 h, review 35 min, mail 5 min")' gives='"2 h 40 min"'}
+import { add, multiply } from "common:checked";
+
 function minutes(entry: Match): uint32 {
     const digits = entry.group(1) ?? "";
     const amount = uint32.parse(digits);
@@ -112,7 +114,7 @@ function minutes(entry: Match): uint32 {
         throw new Error("Time is too large");
     }
     if ((entry.group(2) ?? "") === "h") {
-        return checked(amount * 60);
+        return multiply(amount, 60);
     }
     return amount;
 }
@@ -126,7 +128,7 @@ function format(total: uint32): string {
 export function worked(sheet: string): string {
     let total: uint32 = 0;
     for (const entry of /(\d+) +(h|min)\b/.findAll(sheet)) {
-        total = checked(total + minutes(entry));
+        total = add(total, minutes(entry));
     }
     return format(total);
 }

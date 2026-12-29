@@ -36,8 +36,6 @@ class Known implements ImplicitlyCopyable {
 export class Stack {
     private pending: List<Task>;
     results: IdList<TypedExpression>;
-    // How many checked operations there have been.
-    checks: uint32;
     peers: Peers;
     // The receiver of the member that is being read.
     base: NodeId | null;
@@ -45,7 +43,6 @@ export class Stack {
     constructor() {
         this.pending = createList<Task>();
         this.results = new IdList<TypedExpression>();
-        this.checks = 0;
         this.peers = new Peers();
         this.base = null;
     }
@@ -142,9 +139,8 @@ export class Stack {
             this.results.append(faulty(context, rows, node));
             return;
         }
-        const invocation = new Invocation(node, node, data.elements, request.checked, null);
-        const prior = this.checks;
-        this.push(new Apply(invocation, target, prior));
+        const invocation = new Invocation(node, node, data.elements, null);
+        this.push(new Apply(invocation, target));
         const lent = is<SpreadList>(target) ? target.lent : null;
         const inside = is<SpreadList>(target) ? target.input.type : target.input.type;
         for (let i = data.elements.count; i > 0; i -= 1) {

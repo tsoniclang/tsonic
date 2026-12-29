@@ -52,7 +52,6 @@ export const issueCALL03 = new Code<Difference>("CALL03", 36);
 export const issueCALL04 = new DiagnosticCode("CALL04", 37);
 export const issueNUM01 = new Code<Difference>("NUM01", 38);
 export const issueNUM02 = new Code<Difference>("NUM02", 39);
-export const issueNUM03 = new DiagnosticCode("NUM03", 40);
 export const issueNUM04 = new Code<Difference>("NUM04", 41);
 export const issueBIND05 = new Code<Decorator>("BIND05", 42);
 export const issueCALL05 = new Code<ExpectedName>("CALL05", 43);

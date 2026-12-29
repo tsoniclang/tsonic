@@ -120,7 +120,7 @@ export class PrivateGroup {
         if (position < this.count()) return this.inputs.at(position);
         const asked: borrow<Asked | null> = this.asked;
         if (position === this.end() && asked !== null) return asked.owner;
-        return position < this.operands.end() ? this.operands.at(position).origin.owner : this.applied.at(position).application.key.declaration;
+        return position < this.operands.end() ? this.operands.at(position).origin.owner : this.applied.at(position).application.key.declaration();
     }
 
     site(bindings: Bindings, position: uint32): NodeId {

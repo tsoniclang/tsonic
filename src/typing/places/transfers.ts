@@ -20,9 +20,9 @@ import { term } from "./findings.js";
 import { calledSignature, mayLend, rights } from "./places.js";
 
 const onlyMove = "Write move(…) to give it away. A return does not do that by itself either.";
-const moveOrCopy = "Write move(…) to give it away, or copy(…) to keep it. A return does not do that by itself either.";
-const onlyCopy = "It cannot be given away from here. Write copy(…).";
-const openType = "T can be a type that is not copied. Write <T extends Clone> and copy(…), lend it with borrow<T>, or take it as owned<T>.";
+const moveOrCopy = "Write move(…) to give it away, or value.clone() to keep it. A return does not do that by itself either.";
+const onlyCopy = "It cannot be given away from here. Write value.clone().";
+const openType = "T can be a type that is not copied. Write <T extends Clone> and value.clone(), lend it with borrow<T>, or take it as owned<T>.";
 const made = "The value is made here, and only a place that exists longer can be lent. Give the value itself.";
 const maybePlace = "A place that may be missing cannot be lent for change. Give the test and the place in two functions, or give the position of the item or null.";
 const neither = "It can neither be given away from here nor copied. Lend it with borrow<T>, or make a new value.";

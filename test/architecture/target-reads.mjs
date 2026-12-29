@@ -48,9 +48,9 @@ allow("types/domains/domains", `Kind kindChar kindInt8 kindInt16 kindInt32 kindI
     produces insideAt scalarDomain libraryKind atomicDomain convertPreserve convertIntegerModulo convertRoundInteger
     convertTruncateOrFault convertRoundFloat floating conversionRule ConversionRule`);
 allow("types/domains/integers", "whole");
-allow("types/domains/numbers", `widthOf signedInteger within fractionOf biasOf widen16 narrow16 floatBits encodeLiteral numberIn`);
-allow("types/domains/operators", `faultOverflow faultZeroDivisor faultShiftRange faultConversionRange faultBounds faultOrder
-    faultThrow modeExact modeWrapping modeChecked modeIEEE policy
+allow("types/domains/numbers", `widthOf signedInteger fractionOf biasOf widen16 narrow16 floatBits encodeLiteral numberIn`);
+allow("types/domains/operators", `faultZeroDivisor faultShiftRange faultConversionRange faultBounds faultOrder
+    faultThrow modeExact modeWrapping modeIEEE policy
     NumericOperation platformPower NumericConversion convertingTo relationEqual relationNotEqual relationLess
     relationLessEqual relationGreater relationGreaterEqual compareTruth compareText compareIdentity compareExternal
     CompareSubject orderOf Fault ArithmeticPolicy PlainSubject Relation`);

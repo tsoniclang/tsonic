@@ -90,8 +90,8 @@ test("word element admission covers every integer width, boolean and registered 
         check(words + `export function bad(w: Word<${type}>): void {}`, ["RESOURCE01"]);
     }
     check(words + `export function bad(): void { init<string>("x"); }`, ["RESOURCE01"]);
-    check(words + `import { copy } from "lang:ownership";
-        export function bad(w: Word<int32>): Word<int32> { return copy(w); }`, ["CAP04"]);
+    check(words + `import { clone } from "lang:ownership";
+        export function bad(w: Word<int32>): Word<int32> { return w.clone(); }`, ["CAP04"]);
 });
 
 test("generic declarations cannot hide invalid word fields or a noninteger addition", () => {

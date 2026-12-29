@@ -90,7 +90,7 @@ import { schedulerWait } from "node:timers/promises";
 
 export async function main(): Task<void> {
     const done = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    const signal = copy(done);
+    const signal = done.clone();
     setTimeout(move((): void => {
         console.log("Done");
         signal.value.store(true);

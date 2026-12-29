@@ -79,10 +79,10 @@ function transfers(rows: BodyRows): boolean {
 function computations(rows: mut<BodyRows>): boolean {
     const add = new NumericOperation(opAdd, domainInt32, modeWrapping);
     const negate = new NumericOperation(opNegate, domainInt32, modeWrapping);
-    const convert = convertingTo(domainInt32, domainInt64, false);
+    const convert = convertingTo(domainInt32, domainInt64);
     const arms = rows.pool.single(type);
     return matches(rows, new Arithmetic(result, add, a, b, false), 2, true)
-        && matches(rows, new Unary(result, negate, a, false), 1, true)
+        && matches(rows, new Unary(result, negate, a), 1, true)
         && matches(rows, new Compare(result, relationLess, domainInt32, a, b), 2, true)
         && matches(rows, new Not(result, a), 1, true)
         && matches(rows, new Convert(result, convert, a, false), 1, true)
@@ -178,7 +178,7 @@ function builtin(operation: BuiltIn, x: PassingMode | null, y: PassingMode | nul
     let typed = new ResourceCall(operation, type, 0, args.count, null);
     if (operation.same(builtLoad) || operation.same(builtStore)) typed.orders = new OrderChoice(relaxed, null);
     if (operation.same(builtCompareExchange)) typed.orders = new OrderChoice(relaxed, relaxed);
-    const target = resourceTarget(typed);
+    const target = resourceTarget(typed, null);
     const call = new Call(null, target, args);
     let inputs = new Inputs();
     inputs.read(rows, call);

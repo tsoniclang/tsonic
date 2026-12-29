@@ -1,3 +1,6 @@
+import { chargeBodies } from "../../diagnostics/dimensions.js";
+import { cloneBody, type Components } from "../../lowering/places/clones.js";
+import { kindBoolean, kindNominal, kindUnion } from "../../types/domains/domains.js";
 import { IdList } from "../../base/identity/list.js";
 import type { SubstitutionMark } from "../../types/relations/requirements.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
@@ -11,7 +14,7 @@ import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type ImplicitlyCopyable, type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount, swapRows } from "../../platform/list.js";
-import type { InstanceKey } from "../../core/storage/key.js";
+import type { InstanceId, InstanceKey } from "../../core/storage/key.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { CallableHeader } from "../../signatures/types/publication.js";
 import { inferred, type ReturnSource } from "../../signatures/types/results.js";
@@ -41,8 +44,8 @@ export function generic(bindings: Bindings, headers: Headers, id: DeclarationId)
 
 // The definition of something generic. It stands for every application, and only its template has a body.
 export function symbolic(bindings: Bindings, headers: Headers, key: InstanceKey): boolean {
-    if (key.quotes === null && bindings.quotedCount(key.declaration) !== 0) return true;
-    if (key.actuals.open || key.actuals.count !== bindings.typeCount(key.declaration)) return true;
+    if (key.quotes === null && bindings.quotedCount(key.declaration()) !== 0) return true;
+    if (key.actuals.open || key.actuals.count !== bindings.typeCount(key.declaration())) return true;
     return key.owner !== null && headers.types().open(key.owner);
 }
 
@@ -251,4 +254,71 @@ export function check(bindings: Bindings, headers: mut<Headers>, id: Declaration
     }
     traces.keep(headers, reports);
     return body === null ? null : new Source(id, move(body));
+}
+
+class Parts implements Components {
+    private readonly headers: borrow<Headers, headers>;
+    private readonly demand: borrow<Demand, demand>;
+    private readonly owner: TypeId;
+    private readonly union: boolean;
+
+    constructor(headers: Headers, demand: Demand, owner: TypeId) {
+        this.headers = headers;
+        this.demand = demand;
+        this.owner = owner;
+        this.union = headers.types().kind(owner).same(kindUnion);
+    }
+
+    count(): uint32 {
+        if (this.union) return this.headers.types().alternativeCount(this.owner);
+        return this.demand.layouts.fieldCount(this.headers, this.owner);
+    }
+
+    type(position: uint32): TypeId {
+        if (this.union) return this.headers.types().alternative(this.owner, position);
+        return this.demand.layouts.field(this.headers, this.owner, position).type;
+    }
+
+    lent(position: uint32): boolean {
+        return !this.union && !this.demand.layouts.field(this.headers, this.owner, position).content.owned();
+    }
+
+    target(position: uint32): InstanceId | null {
+        return this.lent(position) ? null : this.demand.followed.clones.at(this.type(position));
+    }
+}
+
+export function components(headers: mut<Headers>, demand: mut<Demand>, position: uint32, reports: mut<Reports>): boolean {
+    const owner = demand.key(position).owner;
+    if (owner === null) throw new Error("A copy body needs a type");
+    const node = demand.followed.clones.origin(position).node;
+    const site = demand.span(node);
+    const nominal = headers.types().kind(owner).same(kindNominal);
+    const count = new Parts(headers, demand, owner).count();
+    if (!reports.admitWork(chargeBodies, count, site)) return false;
+    demand.layouts.include(headers, owner);
+    if (headers.types().kind(owner).same(kindUnion)) demand.layouts.include(headers, headers.types().existingPrimitive(kindBoolean));
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (nominal) {
+            const field = demand.bindings.fieldAt(headers.types().nominalOwner(owner), i);
+            if (headers.resolveComponent(demand.bindings, owner, field, site, reports) === null) return false;
+        }
+        const parts = new Parts(headers, demand, owner);
+        if (parts.lent(i)) continue;
+        const child = parts.type(i);
+        if (!demand.copy(headers, child, node, reports)) return false;
+    }
+    return true;
+}
+
+export function generated(headers: mut<Headers>, demand: mut<Demand>, position: uint32, reports: mut<Reports>): List<Body> | null {
+    if (!components(headers, demand, position, reports)) return null;
+    const owner = demand.key(position).owner;
+    if (owner === null) throw new Error("A copy body needs a type");
+    const origin = demand.followed.clones.origin(position);
+    const parts = new Parts(headers, demand, owner);
+    const logical = headers.types().kind(owner).same(kindUnion) ? headers.types().existingPrimitive(kindBoolean) : null;
+    let result = createList<Body>();
+    appendRow(result, cloneBody(origin, owner, parts, logical));
+    return move(result);
 }

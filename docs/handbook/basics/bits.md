@@ -45,11 +45,13 @@ export function high(value: uint8): uint8 {
 }
 ```
 
-Use `checked` to report the loss of a number that would no longer fit after a left shift.
+Use `shiftLeft` from `common:checked` to report a result that no longer fits after a left shift.
 
 ```ts {file="byte.ts" call="high(16)" throws="The result does not fit the type"}
+import { shiftLeft } from "common:checked";
+
 export function high(value: uint8): uint8 {
-    return checked(value << 4);
+    return shiftLeft(value, 4);
 }
 ```
 

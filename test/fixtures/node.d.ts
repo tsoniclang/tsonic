@@ -53,7 +53,7 @@ declare module "node:fs" {
     export function readFileSync(file: string | URL, encoding: "utf8"): string;
     export function statSync(path: string): Kind;
     export function statSync(path: string, options: { throwIfNoEntry: false }): Kind | undefined;
-    export function readdirSync(path: string, options: { recursive: true, encoding?: "utf8", withFileTypes: true }): Entry[];
+    export function readdirSync(path: string, options: { recursive?: boolean, encoding?: "utf8", withFileTypes: true }): Entry[];
     export function readdirSync(path: string, options: { recursive: true, encoding: "utf8" }): string[];
 }
 

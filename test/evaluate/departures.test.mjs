@@ -131,7 +131,7 @@ const departures = {
     "break of the outer loop": pair => jump(pair, "break", pair.loops.at(-2)),
     "continue of the outer loop": pair => jump(pair, "continue", pair.loops.at(-2)),
     throw: pair => pair.raise(),
-    fault: pair => { pair.code.compute(pair.code.temporary(pair.program.int32), "Add", 2147483647, 1); return () => { throw new Failure("Overflow"); }; },
+    fault: pair => { pair.code.compute(pair.code.temporary(pair.program.int32), "Divide", 1, 0); return () => { throw new Failure("ZeroDivisor"); }; },
     "failed call": pair => { pair.code.call(pair.failing, []); return () => { throw new Failure("ShiftRange"); }; },
     // The new value is there although the release of the old one fails.
     replacement: pair => pair.scope(owners => {

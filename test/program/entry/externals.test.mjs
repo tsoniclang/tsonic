@@ -23,8 +23,8 @@ function compile(entry, { native, named, refused = [], linux = null, extra = nul
     api.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
     api.addModule(project, "app", "entry.ts", Buffer.from(entry));
     api.addModule(project, "app", "native.ts", Buffer.from(inlineDeclarations(native, named)));
-    if (launch || executor) addLaunch(api, project);
     if (executor) addExecutor(api, project);
+    else if (launch) addLaunch(api, project);
     api.addRoot(project, "app", "entry.ts");
     if (publicNative) api.addRoot(project, "app", "native.ts");
     if (extra !== null) api.addModule(project, "app", "other.ts", Buffer.from(extra));
@@ -334,9 +334,10 @@ test("a library query asks for the caller executor through its declaration", () 
     const facts = { ...whole, thread: "program", executor: "caller", reenters: false, fails: true };
     const entry = 'import { elapsed } from "./native.ts"; export function read(): int64 { return elapsed(); }';
     const native = "export declare function elapsed(): int64;";
-    const named = [{ name: "elapsed", id: "idle", facts }];
+    const named = [{ name: "elapsed", facts }];
     const program = compile(entry, { native, named, executor: true });
     const query = range(api.externalCount(program)).find(i => api.externalName(program, i) === "elapsed");
+    assert.notEqual(query, undefined);
     assert.equal(api.runtimeRole(program, query), null);
     assert.equal(api.needsExecutor(program), true);
     assert.equal(api.startsTask(program), false);

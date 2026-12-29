@@ -18,7 +18,6 @@ import { binaryLogicalAnd, binaryLogicalOr, binaryStrictEqual, binaryStrictNotEq
 import { opAdd } from "../../syntax/tokens/operators.js";
 import { TextLiteral } from "../../syntax/nodes/production.js";
 import { kindChar, Kind, kindAbsence, kindBoolean, kindFloat64, kindInt32, kindString, kindUnion, kindVoid } from "../../types/domains/domains.js";
-import { unaryFails } from "../../types/builtins/faults.js";
 import { OpenNumber, OpenOperation } from "../../types/builtins/open-numbers.js";
 import { relationEqual, relationNotEqual } from "../../types/domains/operators.js";
 import { Scalar, truth } from "../../types/domains/value.js";
@@ -47,21 +46,19 @@ const calledOnly = "`code` is not a value. It can only be called.";
 export class Request implements ImplicitlyCopyable {
     readonly node: NodeId;
     readonly expected: Expectation;
-    readonly checked: boolean;
     // An argument whose parameter is not known yet.
     readonly waits: boolean;
     changing: boolean;
 
-    constructor(node: NodeId, expected: Expectation, checked: boolean, waits: boolean) {
+    constructor(node: NodeId, expected: Expectation, waits: boolean) {
         this.node = node;
         this.expected = expected;
-        this.checked = checked;
         this.waits = waits;
         this.changing = false;
     }
 
     static destination(node: NodeId): Request {
-        let place = new Request(node, null, false, false);
+        let place = new Request(node, null, false);
         place.changing = true;
         return place;
     }
@@ -69,10 +66,10 @@ export class Request implements ImplicitlyCopyable {
     // Change reaches the base of a projection. It never reaches its key.
     receiver(node: NodeId): Request { return this.changing ? Request.destination(node) : this.child(node, null); }
 
-    child(node: NodeId, expected: Expectation): Request { return new Request(node, expected, this.checked, false); }
+    child(node: NodeId, expected: Expectation): Request { return new Request(node, expected, false); }
 
     // Something whose value becomes the value of this expression.
-    arm(node: NodeId, expected: Expectation): Request { return new Request(node, expected, this.checked, this.waits && expected === null); }
+    arm(node: NodeId, expected: Expectation): Request { return new Request(node, expected, this.waits && expected === null); }
 
     number(context: Context, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId {
         const types = context.headers.types();
@@ -253,16 +250,15 @@ export class Request implements ImplicitlyCopyable {
         }
         const operator = unaryOperator(data.operator);
         if (operator === null) throw new Error("Expected a numeric operator");
-        const request = new ArithmeticRequest(this.node, operator, this.expected, this.checked);
+        const request = new ArithmeticRequest(this.node, operator, this.expected);
         const operation = arithmetic(context, request, operand, null, reports);
         if (operation === null) return faulty(context, rows, this.node);
         if (is<OpenOperation>(operation)) {
-            const open = new OpenCalculation(operation, input, null, canFail(types, operation, null, null));
+            const open = new OpenCalculation(operation, input, null, false);
             return rows.expression(this.node, operation.type, open);
         }
         const result = types.existingPrimitive(new Kind(operation.domain));
-        const fails = unaryFails(operation, rows.known.bits(rows.expressions, input));
-        return rows.expression(this.node, result, new UnaryCalculation(operation, input, fails));
+        return rows.expression(this.node, result, new UnaryCalculation(operation, input));
     }
 }
 
@@ -298,7 +294,7 @@ export class Operands implements ImplicitlyCopyable {
         if (subject === null) return faulty(context, rows, node);
         const relation = equal ? relationEqual : relationNotEqual;
         if (is<Id<TypeRow>>(subject)) {
-            const operation = new OpenOperation(relation, subject, false);
+            const operation = new OpenOperation(relation, subject);
             return rows.expression(node, logical, new OpenCalculation(operation, this.left, this.right, false));
         }
         return rows.expression(node, logical, new Comparison(relation, subject, this.left, this.right));
@@ -330,7 +326,7 @@ export class Operands implements ImplicitlyCopyable {
         if (relation !== null && types.kind(first.type).same(kindChar) && first.type.same(second.type)) {
             return rows.expression(node, logical, new Comparison(relation, domainUInt32, this.left, this.right));
         }
-        const calculation = new ArithmeticRequest(node, operator, request.expected, request.checked);
+        const calculation = new ArithmeticRequest(node, operator, request.expected);
         const operation = arithmetic(context, calculation, first, second, reports);
         if (operation === null) return faulty(context, rows, node);
         const outOfRange = shiftInRange(context, operation, rows, node, this.right);
@@ -338,12 +334,11 @@ export class Operands implements ImplicitlyCopyable {
             reports.report(move(outOfRange));
             return faulty(context, rows, node);
         }
-        const left = rows.known.bits(rows.expressions, this.left);
         const right = rows.known.bits(rows.expressions, this.right);
         // A comparison cannot fail.
-        const fails = relation === null && canFail(types, operation, left, right);
+        const fails = relation === null && canFail(types, operation, right);
         if (is<OpenOperation>(operation)) {
-            const open = relation === null ? operation : new OpenOperation(relation, operation.type, false);
+            const open = relation === null ? operation : new OpenOperation(relation, operation.type);
             const type = relation === null ? operation.type : logical;
             return rows.expression(node, type, new OpenCalculation(open, this.left, this.right, fails));
         }

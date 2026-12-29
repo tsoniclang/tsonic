@@ -98,7 +98,7 @@ export class Naming {
             this.face(context, rows, reports);
             return;
         }
-        const id = checkExpression(context, rows, new Request(given.source, given.required, false, false), reports);
+        const id = checkExpression(context, rows, new Request(given.source, given.required, false), reports);
         if (id === null) this.steps.sound = false;
         else this.apart(context, rows, given, id, reports);
     }
@@ -119,7 +119,7 @@ export class Naming {
     halved(this: mut<Naming>, context: mut<Context>, rows: mut<TypedRows>, given: Given, call: NodeId, reports: mut<Reports>): void {
         const outer = context.halves;
         context.halves = call;
-        const id = checkExpression(context, rows, new Request(given.source, given.required, false, false), reports);
+        const id = checkExpression(context, rows, new Request(given.source, given.required, false), reports);
         context.halves = outer;
         if (id === null) this.steps.sound = false;
         else if (splits(rows, id)) {
@@ -201,21 +201,21 @@ export class Naming {
             return;
         }
         const written = other.of(node);
-        const choice = coalesce(context, rows, id, new Request(written, null, false, false), reports);
+        const choice = coalesce(context, rows, id, new Request(written, null, false), reports);
         const test = choice === null ? null : rows.expressions.at(choice.test).meaning;
         if (choice === null) this.steps.sound = false;
         else if (is<Tested>(test) && test.known !== null && test.known) this.steps.refuse(context, issuePATTERN02, written, reports);
         else {
             const type = rows.expressions.at(choice.present).type;
             const expected = context.headers.types().kind(type).same(kindNever) ? null : type;
-            const fallback = new Request(written, expected, false, false);
+            const fallback = new Request(written, expected, false);
             this.chosen(context, rows, node, new Coalesce(choice.test, choice.present, fallback), reports);
         }
     }
 
     // The part or its default.
     private chosen(this: mut<Naming>, context: mut<Context>, rows: mut<TypedRows>, node: NodeId, choice: Coalesce, reports: mut<Reports>): void {
-        const whole = new Request(node, null, false, false);
+        const whole = new Request(node, null, false);
         const id = checkExpression(context, rows, new Fallback(choice, whole), reports);
         if (id === null) this.steps.sound = false;
         else this.target(context, rows, node, id, reports);

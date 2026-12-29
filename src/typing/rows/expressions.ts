@@ -425,12 +425,10 @@ export class OpenCalculation implements ImplicitlyCopyable {
 export class UnaryCalculation implements ImplicitlyCopyable {
     readonly operation: NumericOperation;
     readonly operand: ExpressionId;
-    readonly fails: boolean;
 
-    constructor(operation: NumericOperation, operand: ExpressionId, fails: boolean) {
+    constructor(operation: NumericOperation, operand: ExpressionId) {
         this.operation = operation;
         this.operand = operand;
-        this.fails = fails;
     }
 }
 

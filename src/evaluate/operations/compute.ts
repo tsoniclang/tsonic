@@ -27,19 +27,19 @@ function number(machine: mut<Machine>, slot: SlotId, domain: NumericDomain, bits
 function arithmetic(machine: mut<Machine>, source: Source, code: Verified, operation: Arithmetic): Fault | null {
     const left = scalarAt(machine, source, code, operation.left).bits;
     const right = scalarAt(machine, source, code, operation.right).bits;
-    const bits = machine.calculation.calculate(operation.operator, operation.domain, operation.policy, left, right);
+    const bits = machine.calculation.calculate(operation.operator, operation.domain, left, right);
     return number(machine, operation.result, operation.domain, bits, operation.fails);
 }
 
 function unary(machine: mut<Machine>, source: Source, code: Verified, operation: Unary): Fault | null {
     const value = scalarAt(machine, source, code, operation.operand).bits;
-    const bits = machine.calculation.calculate(operation.operator, operation.domain, operation.policy, value, null);
-    return number(machine, operation.result, operation.domain, bits, operation.fails);
+    const bits = machine.calculation.calculate(operation.operator, operation.domain, value, null);
+    return number(machine, operation.result, operation.domain, bits, false);
 }
 
 function convert(machine: mut<Machine>, source: Source, code: Verified, operation: Convert): Fault | null {
     const value = scalarAt(machine, source, code, operation.operand).bits;
-    const bits = machine.calculation.convert(value, operation.from, operation.to, operation.policy);
+    const bits = machine.calculation.convert(value, operation.from, operation.to);
     return number(machine, operation.result, operation.to, bits, operation.fails);
 }
 

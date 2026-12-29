@@ -82,7 +82,7 @@ function operation(sample: Sample, name: string, rows: mut<BodyRows>, place: Id<
     if (name === "Widen") return new Widen(slot, one, two, value);
     if (name === "Write") return new Write(place, value, one);
     if (name === "Borrow") return new Borrow(slot, place, readPassing, one);
-    if (name === "OpenCompute") return new OpenCompute(slot, new OpenOperation(opAdd, one, false), place, place, false);
+    if (name === "OpenCompute") return new OpenCompute(slot, new OpenOperation(opAdd, one), place, place, false);
     if (name === "MachineTarget") return new Call(slot, new MachineTarget(new ReplaceValue(), one, two), none);
     if (name === "ElementAccess") return new Call(slot, new MachineTarget(new ListAction(new Push(), null), one, null), none);
     let arms = new IdList<TypeRow>();

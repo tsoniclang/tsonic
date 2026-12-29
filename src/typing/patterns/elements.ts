@@ -44,7 +44,7 @@ function exists(context: Context, rows: mut<TypedRows>, node: NodeId, position: 
 function fallback(context: Context, rows: TypedRows, node: NodeId, present: ExpressionId): Request {
     const item = context.bindings.syntax().production(node);
     if (!is<Part>(item) || item.other === null) throw new Error("Expected a default");
-    return new Request(item.other.of(node), rows.expressions.at(present).type, false, false);
+    return new Request(item.other.of(node), rows.expressions.at(present).type, false);
 }
 
 // A part of a pattern of positions on a place.

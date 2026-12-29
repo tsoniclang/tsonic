@@ -68,7 +68,7 @@ For more than one owner, put the cell in [`Shared`](shared.md). A copy of the ha
 ```ts {file="progress.ts" call="latest()" gives="75"}
 export function latest(): int32 {
     const writer = new Shared<Atomic<int32>>(new Atomic<int32>(0));
-    const reader = copy(writer);
+    const reader = writer.clone();
     writer.value.store(75);
     return reader.value.load();
 }

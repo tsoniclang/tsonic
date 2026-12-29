@@ -261,8 +261,8 @@ class Description {
     }
 }
 
-// Null if a reference is wrong. The problem says which.
-function compose(input: ProjectInput, position: uint32, items: mut<Items>, batch: Batch, catalog: Catalog, problems: mut<Problems>): Description | null {
+// Return the first bad reference before publishing the module.
+function compose(input: ProjectInput, position: uint32, items: mut<Items>, batch: Batch, catalog: Catalog): Description | InputIssue {
     const row = rowAt(input.descriptions, position);
     let text = new Description(row.key);
     text.declare(row, items);
@@ -276,9 +276,7 @@ function compose(input: ProjectInput, position: uint32, items: mut<Items>, batch
     for (let slot: uint32 = 0; slot < rowCount(row.references); slot += 1) {
         const reference = rowAt(row.references, slot);
         text.begin(reference.id, items);
-        if (text.refer(reference, items, batch, catalog)) continue;
-        problems.invalid(invalid(row, reference.id, "reference"));
-        return null;
+        if (!text.refer(reference, items, batch, catalog)) return invalid(row, reference.id, "reference");
     }
     return move(text);
 }
@@ -327,8 +325,12 @@ export function admitDescriptions(input: ProjectInput, catalog: mut<Catalog>, de
         const row = rowAt(input.descriptions, position);
         const native = row.native;
         const module = batch.module(position);
-        const text = compose(input, position, items, batch, catalog, problems);
-        if (text === null || !publish(move(text), row, native, catalog, problems)) return move(items);
+        const text = compose(input, position, items, batch, catalog);
+        if (is<InputIssue>(text)) {
+            problems.invalid(move(text));
+            return move(items);
+        }
+        if (!publish(move(text), row, native, catalog, problems)) return move(items);
         described.append(module);
     }
     return move(items);

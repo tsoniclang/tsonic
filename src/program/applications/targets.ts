@@ -1,7 +1,7 @@
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { IdList } from "../../base/identity/list.js";
 import { contractConversion } from "../../types/relations/relations.js";
-import { EvaluationTarget, RequirementTarget, SlotTarget, type Target } from "../../core/operations/call.js";
+import { CopyTarget, EvaluationTarget, RequirementTarget, SlotTarget, type Target } from "../../core/operations/call.js";
 import { CallableConstant, type Constant, type ConstantId, ScalarConstant } from "../../core/storage/constant.js";
 import type { DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../../core/storage/key.js";
 import type { Targets } from "../../lowering/frame/frame.js";
@@ -39,6 +39,15 @@ export class ResolvedTargets implements Targets {
         const type = term === null ? null : this.headers.types().staticDomain(term);
         if (term !== null && type !== null) return new ScalarConstant(type, this.headers.types().staticValue(term));
         return this.demand.asks ? new EvaluationTarget(node, false) : this.demand.answers.at(node, null);
+    }
+
+    copy(type: TypeId): InstanceId | CopyTarget | null {
+        return this.demand.symbolic ? new CopyTarget(type) : this.demand.followed.clones.at(type);
+    }
+
+    resize(list: TypeId): InstanceId | null {
+        if (this.demand.symbolic) return null;
+        return this.demand.followed.clones.at(this.headers.types().argument(list, 0));
     }
 
     call(target: Selected, quotes: NodeId | null): Target {

@@ -297,7 +297,7 @@ function run(ctx, block, states, open) {
 }
 const taken = row => ({ write: () => [row.value], call: () => row.inputs ?? [], value: () => [row.callee, ...row.inputs ?? []],
     throw: () => [row.error], advance: () => [row.sequence], await: () => [row.task], yield: () => [row.value] })[row.kind]?.() ?? [];
-const read = row => ({ sum: () => [row.left, row.right], choose: () => [row.test] })[row.kind]?.() ?? [];
+const read = row => ({ arithmetic: () => [row.left, row.right], choose: () => [row.test] })[row.kind]?.() ?? [];
 
 const suspends = row => ["start", "await", "yield"].includes(row.kind) || row.waits === true;
 const always = (slots, slot) => ["pending", "result", "loan", "kept"].includes(slots[slot].kind) || duty(slots[slot].type) === "release";
@@ -374,7 +374,7 @@ function one(ctx, row, states, open) {
         depart(ctx, pass(ctx, states, row, "closed"), { row, way: "closed", open, goal: { kind: "close", closing: true } });
     }
     if (row.kind === "advance") return advance(ctx, row, states, open, lacking);
-    const call = row.kind === "call" ? ctx.instances[row.instance] : { fails: row.kind === "value" || row.kind === "await" || row.checked === true, completes: true };
+    const call = row.kind === "call" ? ctx.instances[row.instance] : { fails: row.kind === "value" || row.kind === "await" || row.divide === true, completes: true };
     if (call.fails) depart(ctx, pass(ctx, states, row, "failed"), { row, way: "failed", open, goal: { kind: "throw" } });
     if (!call.completes) return settleOutcome(ctx, row, call.fails, null);
     return settleOutcome(ctx, row, call.fails, pass(ctx, give(ctx, row, states, refused), row, "completed"));

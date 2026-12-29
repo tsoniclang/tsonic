@@ -6,12 +6,12 @@ spec: ["LANGUAGE.md", "OWNERSHIP.md", "GENERICS.md", "RESOURCES.md", "lld/22-ast
 
 ## Find the declaration a name selects
 
-Local declarations come first, then declarations and imports of the file, then the names of the language. A function that you call `checked` behaves like the function you wrote.
+Local declarations come first, then declarations and imports of the file, then the names of the language. A function that you call `move` behaves like the function you wrote.
 
 ```ts {file="stamp.ts" call='receipt()' gives='"Checked order 21"'}
-function checked(order: int32): string { return `Checked order ${order}`; }
+function move(order: int32): string { return `Checked order ${order}`; }
 
-export function receipt(): string { return checked(21); }
+export function receipt(): string { return move(21); }
 ```
 
 To give a language name a second spelling, [export it under that name](../modules/reexports.md) and import it. The new name still selects the original operation. These files go side by side.
@@ -38,17 +38,18 @@ The words `boolean`, `string`, `null`, `void` and `never` are part of the [type 
 | `int8`, `int16`, `int32`, `int64` | `int64(count)` | [Signed number types](../basics/numbers.md) and their conversions |
 | `uint8`, `uint16`, `uint32`, `uint64` | `uint32(code)` | [Unsigned number types](../basics/numbers.md) and their conversions |
 | `float16`, `bfloat16`, `float32`, `float64` | `float64(total)` | [Floating types and conversions](../basics/conversions.md) |
-| `checked` | `checked(count + 1)` | [Report overflow](operators.md#check-integer-overflow) |
 | `operators` | `static [operators.add]` | [Define a binary operation](../types/operators.md) on a class |
 | `add`, `subtract`, `multiply`, `divide`, `remainder` | `operators.remainder` | Members of `operators` for `+`, `-`, `*`, `/` and `%` respectively |
 
 A numeric name in a type position selects the type. In a call it converts one number. In `int32.parse(text)` it selects a parser that can also report absence.
 
 ```ts {file="packs.ts" call='[packs("23"),packs("none")]' gives='[46,null]'}
+import { multiply } from "common:checked";
+
 export function packs(text: string): int32 | null {
     const pairs = int32.parse(text);
     if (pairs === null) { return null; }
-    return checked(pairs * 2);
+    return multiply(pairs, 2);
 }
 ```
 
@@ -61,7 +62,7 @@ export function packs(text: string): int32 | null {
 | `borrow` | `borrow<string, jobs>` | [Return read access](../ownership/returns.md) |
 | `origins` | `origins<View, jobs>` | [Name a source](../ownership/origins.md) of stored borrows |
 | `move` | `move(jobs)` | [Transfer an owner](../ownership/values.md) |
-| `copy` | `copy(point)` | Request a [copy](../ownership/copying.md) |
+| `clone` | `point.clone()` | Request a [copy](../ownership/copying.md) |
 | `replace` | `replace(jobs, [])` | [Exchange a value](../ownership/replace.md) and receive the old one |
 | `is` | `is<int32>(id)` | [Test a type](../types/patterns.md) |
 | `has` | `has<{ id: int32 }>(row)` | [Test for public fields](../types/patterns.md) |
@@ -72,8 +73,8 @@ export function packs(text: string): int32 | null {
 | --- | --- | --- |
 | `Plain` | `T extends Plain` | Store elements of this type in [device memory](../gpu/values.md) |
 | `Movable` | `T extends Movable` | [Transfer](../generics/capabilities.md) the owner |
-| `Copyable` | `class Point implements Copyable` | Allow `copy` when the [fields permit it](../ownership/copying.md) |
-| `ImplicitlyCopyable` | `T extends ImplicitlyCopyable` | Allow a copy [without an explicit request](../generics/capabilities.md) |
+| `Clone` | `class Point implements Clone` | Allow `clone()` when the [fields permit it](../ownership/copying.md) |
+| `Copy` | `T extends Copy` | Allow a copy [without an explicit request](../generics/capabilities.md) |
 | `once` | `once<() => int32>` | [Consuming a function](../ownership/move-closures.md) |
 | `ThreadBound` | `class Window implements ThreadBound {}` | [Thread affinity](../concurrency/threads.md) |
 | `Sendable` | `T extends Sendable` | [Transfer to another thread](../concurrency/threads.md) |

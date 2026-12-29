@@ -2,20 +2,31 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 export function outsideSlots(client, compile, typesOf, at) {
-    test("outside owners can use every slot but the program receives only reached results", () => {
+    test("an incoming interface supplies results only at reached calls", () => {
         for (const [result, call, enters] of [["P[]", "", false], ["P[]", "r.get();", true],
             ["P[] | null", "r.get();", true], ["P[][]", "r.get();", true]]) {
             const program = compile(`class P {} interface R { get(): ${result}; }
-    export function round(r: owned<R>): R { ${call} return move(r); }`, { library: true });
+    export function read(r: R): void { ${call} }`, { library: true });
             const payload = at(typesOf(program), "P");
             assert.equal(client().cross(client().owners(program, client().selectedEntries(program, null)), payload), enters, result);
             assert.equal(client().outsideGives(program, payload), enters, result);
         }
     });
 
+    test("returning an incoming interface exposes its results without receiving them", () => {
+        const program = compile(`class P {} interface R { get(): P[]; }
+    export function round(r: owned<R>): R { return move(r); }`, { library: true });
+        const payload = at(typesOf(program), "P");
+        const selected = client().selectedEntries(program, null);
+        assert.equal(client().cross(client().owners(program, selected), payload), true);
+        assert.equal(client().outsideGives(program, payload), false);
+    });
+
     test("an interface handed to the caller exposes all declared results without a local call", () => {
-        const program = compile(`class P {} interface R { get(): Shared<P>; }
-    class Box implements R { get(): Shared<P> { return new Shared<P>(new P()); } }
+        const program = compile(`class P {}
+    class Parcel { readonly item: P; constructor(item: owned<P>) { this.item = move(item); } }
+    interface R { get(): Parcel; }
+    class Box implements R { get(): Parcel { return new Parcel(new P()); } }
     export function make(): R { return new Box(); }`, { library: true });
         const payload = at(typesOf(program), "P");
         const selected = client().selectedEntries(program, null);

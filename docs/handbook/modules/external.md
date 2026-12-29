@@ -24,7 +24,9 @@ This project removes space from the start and end of a label. Put the annotated 
 
 ```ts {file="label.ts" project="trim"}
 import { attr, native } from "lang:attributes";
-attr(native({ thread: "any", requires: "nothing", reenters: false, fails: false }));
+attr(native({
+    thread: "any", requires: "nothing", reenters: false, fails: false
+}));
 export declare function trimLabel(label: string): string;
 ```
 

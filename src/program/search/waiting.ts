@@ -113,7 +113,7 @@ export class Progress {
         let position = first === null ? null : first.position;
         while (position !== null) {
             const key = followed.keys.at(position);
-            if (!generic(bindings, headers, key.declaration)) break;
+            if (key.made() || !generic(bindings, headers, key.declaration())) break;
             const reason = followed.requests.at(new Id<InstanceKey>(position));
             appendRow(result, new Application(appliedText(bindings, headers, key, this.reader), reason.place));
             position = reason.asker;
@@ -177,7 +177,7 @@ export function waitingIn(roots: Roots, headers: mut<Headers>, templates: mut<Te
         if (bindings.hasAssociated() && waitingForOwner(headers, application)) { appendRow(resume, position); continue; }
         const site = missing(headers, application.key);
         if (site !== null) {
-            appendRow(sizes, new Waiting(site, application.key.declaration, application, false, position + 1));
+            appendRow(sizes, new Waiting(site, application.key.declaration(), application, false, position + 1));
             appendRow(resume, position);
             continue;
         }
@@ -192,7 +192,7 @@ export function waitingIn(roots: Roots, headers: mut<Headers>, templates: mut<Te
         }
         for (let i: uint32 = 0; i < rowCount(requests); i += 1) {
             const target = rowAt(requests, i);
-            if (target.made) progress.texts.add(new Waiting(target.fragment, application.key.declaration, application, true, position + 1));
+            if (target.made) progress.texts.add(new Waiting(target.fragment, application.key.declaration(), application, true, position + 1));
         }
     }
     progress.pending = move(resume);
@@ -212,7 +212,7 @@ function waitingForOwner(headers: mut<Headers>, application: Applied): boolean {
     const owner = application.key.owner;
     if (owner === null) return false;
     const actuals = headers.types().actuals(owner);
-    headers.editTypes().calculations.require(application.key.declaration, actuals, application.site);
+    headers.editTypes().calculations.require(application.key.declaration(), actuals, application.site);
     return headers.types().calculations.waiting();
 }
 
@@ -232,7 +232,7 @@ function ordered(rows: List<Waiting>): List<Waiting> {
 // The operands may depend on earlier sizes in the same function.
 function missing(headers: Headers, key: InstanceKey): NodeId | null {
     for (let i: uint32 = 0; ; i += 1) {
-        const term = headers.types().calculation(key.declaration, i);
+        const term = headers.types().calculation(key.declaration(), i);
         if (term === null) return null;
         if (headers.calculated(term.site, key.owner, key.actuals.domain) === null) return new Id<Node>(term.site);
     }

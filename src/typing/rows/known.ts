@@ -43,7 +43,7 @@ function calculate(operation: NumericOperation, left: Scalar, right: Scalar | nu
     if (platformPower(operation.operator, operation.domain)) return null;
     let arithmetic = new Arithmetic();
     const second = right === null ? null : right.bits;
-    const result = arithmetic.calculate(operation.operator, operation.domain, operation.policy, left.bits, second);
+    const result = arithmetic.calculate(operation.operator, operation.domain, left.bits, second);
     return result === null ? null : Scalar.number(operation.domain, result);
 }
 
@@ -304,7 +304,7 @@ export class Known {
             if (!is<Scalar>(operand)) return null;
             let arithmetic = new Arithmetic();
             const operation = meaning.operation;
-            const bits = arithmetic.convert(operand.bits, operation.from, operation.to, operation.policy);
+            const bits = arithmetic.convert(operand.bits, operation.from, operation.to);
             return bits === null ? null : Scalar.number(operation.to, bits);
         }
         return unknown(meaning);

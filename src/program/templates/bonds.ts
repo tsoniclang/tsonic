@@ -64,13 +64,13 @@ export class Bonds {
 
     // Null if the work is refused.
     private target(headers: Headers, demand: mut<Demand>, key: InstanceKey, reports: mut<Reports>): InstanceId | null {
-        if (symbolic(demand.bindings, headers, key)) return demand.reserveDefinition(headers, key.declaration, reports);
+        if (symbolic(demand.bindings, headers, key)) return demand.reserveDefinition(headers, key.declaration(), reports);
         return demand.reserve(key, reports);
     }
 
     define(this: mut<Bonds>, headers: Headers, demand: mut<Demand>, proof: Proof, position: uint32, reports: mut<Reports>): boolean {
         const caller = new Id<InstanceKey>(position);
-        const reach = proof.reach(proof.root(demand.key(position).declaration));
+        const reach = proof.reach(proof.root(demand.key(position).declaration()));
         const reason = reach.reason;
         if (reason !== null) appendRow(this.ties, new Tie(caller, reason));
         for (let i: uint32 = 0; i < reach.calls.count(); i += 1) {

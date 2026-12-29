@@ -240,7 +240,7 @@ export class Execution {
         // The operands of a function have its key.
         const key = this.calls.key(failed.position);
         const id = this.calls.instance(key);
-        if (id === null || !generic(this.bindings, headers, key.declaration) || symbolic(this.bindings, headers, key)) return false;
+        if (id === null || key.made() || !generic(this.bindings, headers, key.declaration()) || symbolic(this.bindings, headers, key)) return false;
         if (this.bodies.blamed(key)) return true;
         const start = reports.findingCount();
         this.bodies.review(headers, this.calls, id.position, reports);

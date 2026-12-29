@@ -25,8 +25,8 @@ import { domainInt32 } from "../../src/names/declarations/standard.js";
 import { type borrow, move, type mut, type owned, type uint32 } from "../../src/platform/core.js";
 import { rowAt } from "../../src/platform/list.js";
 import type { Node } from "../../src/syntax/nodes/node.js";
-import { opAdd } from "../../src/syntax/tokens/operators.js";
-import { modeChecked, modeWrapping, NumericOperation } from "../../src/types/domains/operators.js";
+import { opAdd, opDivide } from "../../src/syntax/tokens/operators.js";
+import { NumericOperation } from "../../src/types/domains/operators.js";
 import { ownedPassing, type TypeId, type TypeRow } from "../../src/types/rows/type-rows.js";
 import { modeOf, type Shape, names, slotAt, type Types, typeAt, at } from "./model.tsonic.js";
 
@@ -215,11 +215,11 @@ export function begin(draft: mut<Draft>, object: uint32): void {
 
 export function complete(draft: mut<Draft>, object: uint32): void { draft.add(new Complete(slotAt(object))); }
 
-export function sum(draft: mut<Draft>, result: uint32, left: uint32, right: uint32, checked: boolean): void {
+export function arithmetic(draft: mut<Draft>, result: uint32, left: uint32, right: uint32, divide: boolean): void {
     const first = place(draft, left);
     const second = place(draft, right);
-    const operation = new NumericOperation(opAdd, domainInt32, checked ? modeChecked : modeWrapping);
-    draft.add(new Arithmetic(slotAt(result), operation, first, second, checked));
+    const operation = NumericOperation.select(divide ? opDivide : opAdd, domainInt32);
+    draft.add(new Arithmetic(slotAt(result), operation, first, second, divide));
 }
 
 export function tests(draft: mut<Draft>, result: uint32): void {

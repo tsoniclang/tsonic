@@ -149,7 +149,7 @@ export function coverShift(): string {
 
 ## Keep the original measurements
 
-An array has one owner, even if each of its elements is a number. Giving the array a second name would require a copy. A fixed array allows neither an automatic copy nor `copy(sides)`.
+An array has one owner, even if each of its elements is a number. Giving the array a second name would require a copy. A fixed array allows neither an automatic copy nor `sides.clone()`.
 
 ```ts {file="packing.ts" refused="BODY04"}
 export function boxedWidth(): int32 {
@@ -162,7 +162,7 @@ export function boxedWidth(): int32 {
 
 ```errors
 let box = sides;
-          ^ BODY04 expected ImplicitlyCopyable found int32[3] This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
+          ^ BODY04 expected Copy found int32[3] This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
 ```
 
 If you are done with `sides`, write `let box = move(sides)`. That hands the array to `box`. You cannot read `sides` afterwards.

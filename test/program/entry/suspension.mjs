@@ -36,7 +36,8 @@ export function suspensionTests(compile, client, whole) {
         ];
         const prefix = 'import { spawn } from "./native.ts"; ';
         const program = compile(prefix + "export function run():int32 {const t=spawn<int32>(()=>42);return move(t).join();}", { native, named });
-        assert.equal(client().hiddenContent(program, "thread"), "pending");
+        const id = "source:app/native.ts#" + inlineDeclarations(native, named).indexOf("export declare class Thread");
+        assert.equal(client().hiddenContent(program, id), "pending");
         compile(prefix + "export function run():void {const t=spawn<void>(()=>{});move(t).join();}", { native, named });
         compile(prefix + "export function run():void {const t=spawn<void>(()=>{});move(t).join();move(t).join();}",
             { native, named, refused: ["LOCAL01"] });

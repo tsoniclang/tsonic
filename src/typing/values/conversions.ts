@@ -30,13 +30,11 @@ export class ScalarCall implements ImplicitlyCopyable {
     readonly site: NodeId;
     readonly callee: NodeId;
     readonly target: NumericDomain;
-    readonly checked: boolean;
 
-    constructor(site: NodeId, callee: NodeId, target: NumericDomain, checked: boolean) {
+    constructor(site: NodeId, callee: NodeId, target: NumericDomain) {
         this.site = site;
         this.callee = callee;
         this.target = target;
-        this.checked = checked;
     }
 
     // A fractional operand of an integer conversion is a float before it is truncated.
@@ -54,7 +52,7 @@ export class ScalarCall implements ImplicitlyCopyable {
         const result = types.existingPrimitive(new Kind(this.target));
         const set = types.openNumbers(value.type);
         if (set !== null) {
-            const open = new OpenOperation(this.target, value.type, this.checked);
+            const open = new OpenOperation(this.target, value.type);
             return rows.expression(this.site, result, new OpenCalculation(open, operand, null, open.fails(set, null)));
         }
         const from = numeric(kind);
@@ -64,7 +62,7 @@ export class ScalarCall implements ImplicitlyCopyable {
                 "Numeric", term(context, value.type)));
             return null;
         }
-        const selected = conversion(rows, convertingTo(from, this.target, this.checked), operand);
+        const selected = conversion(rows, convertingTo(from, this.target), operand);
         return rows.expression(this.site, result, selected);
     }
 }

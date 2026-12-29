@@ -27,12 +27,14 @@ export function count(line: string): uint32 {
 Make each word lowercase before looking it up in a [map](../collections/maps.md). Start at zero when the word has no entry. The [checked addition](../basics/arithmetic.md) reports a count too large for `uint32`.
 
 ```ts {file="tea.ts" call='tea("Tea, RICE, tea")' gives="2"}
+import { add } from "common:checked";
+
 export function tea(line: string): uint32 {
     let counts = new Map<string, uint32>();
     for (const word of /[A-Za-z]+/.findAll(line)) {
         const name = word.text.lower();
         const previous = counts.get(name) ?? 0;
-        counts.set(name, checked(previous + 1));
+        counts.set(name, add(previous, 1));
     }
     return counts.get("tea") ?? 0;
 }
@@ -43,9 +45,11 @@ export function tea(line: string): uint32 {
 Give a function permission to [change](../ownership/ownership.md) a map owned by its caller. Passing the same map twice keeps the first count for the second call.
 
 ```ts {file="combine.ts" call="combined()" gives="3"}
+import { add as checkedAdd } from "common:checked";
+
 function add(counts: mut<Map<string, uint32>>, name: string): void {
     const previous = counts.get(name) ?? 0;
-    counts.set(name, checked(previous + 1));
+    counts.set(name, checkedAdd(previous, 1));
 }
 
 export function combined(): uint32 {
@@ -68,7 +72,7 @@ function boundary(from: uint32, width: uint32, count: uint32): uint32 {
     return width >= count - from ? count : from + width;
 }
 
-export function sort<T extends ImplicitlyCopyable>(
+export function sort<T extends Copy>(
     items: mut<T[]>, before: (a: T, b: T) => boolean
 ): void {
     let width: uint32 = 1;
@@ -104,6 +108,8 @@ export function sort<T extends ImplicitlyCopyable>(
 The report reads one file at a time, then transfers each word and count to a list. The comparison puts larger counts first. The loop stops at the requested number or the end of the list, whichever comes first.
 
 ```ts {file="report.ts" project="words"}
+import { add } from "common:checked";
+
 import { readFileSync } from "node:fs";
 import { sort } from "./sort.ts";
 
@@ -113,7 +119,7 @@ function addText(counts: mut<Map<string, uint32>>, text: string): void {
     for (const word of /[A-Za-z]+/.findAll(text)) {
         const name = word.text.lower();
         const previous = counts.get(name) ?? 0;
-        counts.set(name, checked(previous + 1));
+        counts.set(name, add(previous, 1));
     }
 }
 

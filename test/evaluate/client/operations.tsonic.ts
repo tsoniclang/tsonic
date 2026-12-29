@@ -20,8 +20,8 @@ import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../../src/core/operati
 import { appendRow, popRow } from "../../../src/platform/list.js";
 import { type NumericOperator, opAdd, opBitAnd, opBitOr, opBitXor, opComplement, opDivide, opMultiply, opNegate, opPositive, opPower, opRemainder,
     opShiftLeft, opShiftRight, opShiftRightUnsigned, opSubtract } from "../../../src/syntax/tokens/operators.js";
-import { arithmeticFails, conversionFails, unaryFails } from "../../../src/types/builtins/faults.js";
-import { compareIdentity, type CompareSubject, compareText, compareTruth, modeChecked, modeWrapping, NumericConversion, NumericOperation, policy,
+import { arithmeticFails, conversionFails } from "../../../src/types/builtins/faults.js";
+import { compareIdentity, type CompareSubject, compareText, compareTruth, convertingTo, NumericOperation,
     type Relation, relationEqual, relationGreater, relationGreaterEqual, relationLess, relationLessEqual,
     relationNotEqual } from "../../../src/types/domains/operators.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
@@ -126,22 +126,22 @@ function subject(name: string): CompareSubject {
     if (name === "text") return compareText;
     return name === "identity" ? compareIdentity : domain(name);
 }
-export function computes(draft: mut<Draft>, result: uint32, name: string, type: string, checked: boolean): void {
+export function computes(draft: mut<Draft>, result: uint32, name: string, type: string): void {
     const right = popRow(draft.operands);
     const left = popRow(draft.operands);
     const known = operator(name);
-    const operation = new NumericOperation(known, domain(type), policy(known, domain(type), checked));
-    add(draft, new Arithmetic(slotAt(result), operation, left, right, arithmeticFails(operation, null, null)));
+    const operation = NumericOperation.select(known, domain(type));
+    add(draft, new Arithmetic(slotAt(result), operation, left, right, arithmeticFails(operation, null)));
 }
-export function computesOne(draft: mut<Draft>, result: uint32, name: string, type: string, checked: boolean): void {
+export function computesOne(draft: mut<Draft>, result: uint32, name: string, type: string): void {
     const operand = popRow(draft.operands);
     const known = operator(name);
-    const operation = new NumericOperation(known, domain(type), policy(known, domain(type), checked));
-    add(draft, new Unary(slotAt(result), operation, operand, unaryFails(operation, null)));
+    const operation = NumericOperation.select(known, domain(type));
+    add(draft, new Unary(slotAt(result), operation, operand));
 }
-export function converts(draft: mut<Draft>, result: uint32, from: string, to: string, checked: boolean): void {
+export function converts(draft: mut<Draft>, result: uint32, from: string, to: string): void {
     const operand = popRow(draft.operands);
-    const conversion = new NumericConversion(domain(from), domain(to), checked ? modeChecked : modeWrapping);
+    const conversion = convertingTo(domain(from), domain(to));
     add(draft, new Convert(slotAt(result), conversion, operand, conversionFails(conversion, null)));
 }
 export function bounds(draft: mut<Draft>): void {

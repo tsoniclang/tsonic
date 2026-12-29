@@ -9,12 +9,14 @@ spec: ["lld/05-generics.md", "lld/17-arrays.md", "lld/02-functions.md"]
 A bakery sells three products. A row gives how many of each product a customer orders. A column gives how many grams of flour go into one of each product. Multiply corresponding entries and add them to get the flour for that order.
 
 ```ts {file="flour.ts" call="flour()" gives="350"}
+import { add, multiply } from "common:checked";
+
 export function flour(): int32 {
     const order = [2, 1, 0];
     const grams = [100, 150, 50];
     let total = 0;
     for (let i: uint32 = 0; i < 3; i++) {
-        total = checked(total + order[i] * grams[i]);
+        total = add(total, multiply(order[i], grams[i]));
     }
     return total;
 }
@@ -39,12 +41,14 @@ export function lastProduct(): int32 {
 A quantity without a recipe would give a wrong total. Use one [size parameter](../generics/values.md) for the number of quantities and the number of recipes. Here the compiler finds two different values for `Products`.
 
 ```ts {file="mismatch.ts" refused="CALL06"}
+import { add, multiply } from "common:checked";
+
 function grams<Products extends comptime<uint32>>(
     order: int32[Products], flour: int32[Products]
 ): int32 {
     let total = 0;
     for (let i: uint32 = 0; i < Products; i++) {
-        total = checked(total + order[i] * flour[i]);
+        total = add(total, multiply(order[i], flour[i]));
     }
     return total;
 }
@@ -68,6 +72,8 @@ The complete calculation includes the third recipe. It has two columns, one for 
 Put the two files below in `src` of a [program](../modules/programs.md). The three size parameters stand for counts known at compile time. The inputs can contain quantities received later. The innermost loop calculates one cell of the result. The [checked expression](../basics/arithmetic.md) covers the multiplication and addition.
 
 ```ts {file="matrix.ts" project="bakery"}
+import { add, multiply as checkedMultiply } from "common:checked";
+
 export function multiply<
     Rows extends comptime<uint32>,
     SharedSize extends comptime<uint32>,
@@ -81,7 +87,8 @@ export function multiply<
         for (let col: uint32 = 0; col < Columns; col++) {
             let total = 0;
             for (let k: uint32 = 0; k < SharedSize; k++) {
-                total = checked(total + left[row][k] * right[k][col]);
+                const term = checkedMultiply(left[row][k], right[k][col]);
+                total = add(total, term);
             }
             result[row][col] = total;
         }
