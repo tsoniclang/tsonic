@@ -5,6 +5,7 @@ import { Child, ExpressionRow, type Pause, Site, StatementRow } from "../core/bo
 import {
     SplitBindings,
     LoopControl,
+    LoopTest,
     TraversalBounds,
     Arm,
     Branch,
@@ -241,12 +242,13 @@ function statement(ids: Occurrences, id: StatementRef, extra: mut<Additions>): S
     }
     if (is<Loop<Child>>(value)) {
         const test = value.test;
+        const exhausted = value.exhausted;
         const body = selected(ids, value.body);
         const origin = rowAt(ids.source.statements, value.body.position).site.origin;
         return new Loop<Child>(
             selected(ids, value.initial),
             test === null ? null : extra.predicate(ids, test),
-            value.testAfterBody,
+            new LoopTest(value.testAfterBody, exhausted === null ? null : ids.point(exhausted)),
             new LoopControl(
                 body === null ? extra.empty(ids.statement(id).owner, origin) : body,
                 ids.point(value.onContinue),

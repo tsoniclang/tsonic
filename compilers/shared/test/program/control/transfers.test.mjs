@@ -478,6 +478,32 @@ test("a loop enters its first child even after specialization removes the false 
     }
 });
 
+test("the false test has its own departure before the break destination", () => {
+    const select = compile(`
+        export function before(x: boolean): void { while (x) { break; } }
+        export function after(x: boolean): void { do { continue; } while (x); }
+        export function counted(x: boolean): void { for (let i = 0; x; i += 1) { break; } }
+        export function always(): void { for (;;) { break; } }
+    `);
+    for (const name of ["before", "after", "counted"]) {
+        const body = select(name);
+        const loop = body.named("loop")[0].value;
+        assert.ok(loop.test.decision);
+        assert.notDeepEqual(loop.exhausted, loop.onBreak);
+        const exit = body.event(loop.exhausted);
+        assert.equal(api.phaseName(exit.phase), "Leave");
+        const transfer = exit.outcomes.value.left.value.transfer;
+        assert.equal(api.variantReason(transfer.pending.reason), "BreakTo");
+        assert.deepEqual(transfer.arrival.value, loop.onBreak);
+        if (name !== "after") {
+            assert.notDeepEqual(leaveEvent(body, "BreakLoop").point, loop.exhausted);
+        }
+    }
+    const always = select("always").named("loop")[0].value;
+    assert.equal(always.test, null);
+    assert.equal(always.exhausted, null);
+});
+
 test("a retained evaluation enters its child when the proof scope is empty", () => {
     const select = compile(`
         function choose<B extends comptime<boolean>>(): int32 { if (B) return 1; return 2; }
