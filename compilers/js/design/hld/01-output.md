@@ -69,7 +69,7 @@ Each file has at most 1,050 lines, preferably 500. Each folder has at most 20 di
 | `examples/resources` | `examples/resources/account.ts`, `examples/resources/meter.ts`, `examples/resources/readings.ts`, `examples/resources/reservation.ts`, `examples/resources/session.ts` |
 | `reader` | `reader/describe.mjs`, `reader/find.mjs`, `reader/forms.mjs`, `reader/homes.mjs`, `reader/inputs.mjs`, `reader/origins.mjs`, `reader/package.mjs`, `reader/program.mjs` |
 | `runtime` | `runtime/fault.mjs`, `runtime/node.json`, `runtime/release.mjs` |
-| `build` | `build/build.mjs`, `build/check-dist.mjs`, `build/command-package.mjs`, `build/first-command.mjs`, `build/join.mjs`, `build/load-compiler.mjs`, `build/project.mjs`, `build/target.mjs`, `build/target.d.ts` |
+| `build` | `build/build.mjs`, `build/check-dist.mjs`, `build/command-package.mjs`, `build/first-command.mjs`, `build/load-compiler.mjs`, `build/project.mjs`, `build/target.mjs`, `build/target.d.ts` |
 | `build/compiler` | `build/compiler/build-frontend.mjs`, `build/compiler/check-frontend.mjs`, `build/compiler/compiler-project.mjs`, `build/compiler/generate.mjs` |
 | `build/platform` | `build/platform/files.mjs`, `build/platform/inputs.mjs`, `build/platform/verify.mjs` |
 | `runtime/async` | `runtime/async/iterable.mjs`, `runtime/async/library.mjs`, `runtime/async/suspension.mjs` |

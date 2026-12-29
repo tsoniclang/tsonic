@@ -255,7 +255,10 @@ It is used for every call and wherever the program uses the function as a value.
 - Apply part 4 at synchronous receipt or delivering await. Forward rejection unchanged through fulfillment conversions. An observer never snapshots a message.
 - **A function of the program** that a library gets is passed itself if nothing has to be converted, for example `(index: float64) => void`. Else it is an arrow that converts, a new one each time it is passed. So a library cannot find it again by its identity then. If the last input is `...args`, the arrow takes the rest in the same way, and the program gets one list.
 - **A function of a library** that the program gets is an arrow in every case, because what it throws has to be converted.
-- Convert null and undefined to absence for the declared nullable result. A nested payload follows its own descriptor.
+- Convert null and undefined to absence for the declared nullable result. A nested payload follows its own descriptor. The public
+  `unknown` conversion applies to an opaque handle. It does not introduce
+  another absence state. Resolve a declared class named `Unknown` through
+  the same declaration lookup as any other class.
 - The backend still checks conversion descriptions supplied directly through its public interface. The declaration reader only supplies nullable choices.
 
 ## 8. Native files

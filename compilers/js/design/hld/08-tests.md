@@ -13,6 +13,13 @@ Single-source tests write native facts on the declarations before checking.
 Use the shared executor and frame fixtures for emitted library roots. Exercise
 reference counts, mutex guards and atomics with the installed common library.
 Check observable cleanup order, including the last failure on each path.
+For authored bindings import an explicit JavaScript provider and attach
+`binds` to the declared subject. Exercise an unbound declaration separately.
+Use the common collections for map and set iteration, including removal
+and reinsertion across a cleanup. The compiler emits their ordinary
+iteration methods. Check both null and undefined on entry and the selected spelling on exit.
+Use an opaque handle for direct link tests and
+`common:interop` for the public Unknown class.
 
 | File | Owns | Excludes |
 | --- | --- | --- |
@@ -143,7 +150,7 @@ Check observable cleanup order, including the last failure on each path.
 | `test/programs/corpus/selection` | `test/programs/corpus/selection/absence-is-one-arm-distinct-from-zero-false-and.json`, `test/programs/corpus/selection/copyable-fields-are-independent-while-transfer.json` |
 | `test/programs/corpus/selection/specificity` | `test/programs/corpus/selection/specificity/ambiguous-narrow.json`, `test/programs/corpus/selection/specificity/ambiguous-wide.json` |
 | `test/programs/corpus/shared` | `test/programs/corpus/shared/generic-construction-copy-upgrade-and-drop.json`, `test/programs/corpus/shared/posting-nested-handles-moves-the-record-once.json`, `test/programs/corpus/shared/shared-count-serializes-final-release-and.json`, `test/programs/corpus/shared/strong-copies-transfer-live-upgrade-and-final.json` |
-| `test/programs/corpus/specialization` | `test/programs/corpus/specialization/c01-nested-constructors-and-a-unary-alias.json`, `test/programs/corpus/specialization/c04-empty-storage-bounded-indices-and-checked.json`, `test/programs/corpus/specialization/c05-each-sample-demand-shares-code-by-width-and.json`, `test/programs/corpus/specialization/ordinary-calls-and-user-operators-only-fault.json` |
+| `test/programs/corpus/specialization` | `test/programs/corpus/specialization/c01-nested-constructors-and-a-unary-alias.json`, `test/programs/corpus/specialization/c05-each-sample-demand-shares-code-by-width-and.json`, `test/programs/corpus/specialization/ordinary-calls-and-user-operators-only-fault.json` |
 | `test/programs/corpus/suspension` | `test/programs/corpus/suspension/closed-guard-can-precede-a-yield-and-the-next.json`, `test/programs/corpus/suspension/generator-consumes-its-input-before-entry-and.json`, `test/programs/corpus/suspension/moved-closure-carries-transferable-state-in-a.json`, `test/programs/corpus/suspension/suspended-parent-closes-the-child-before-its.json`, `test/programs/corpus/suspension/synchronous-borrowed-prefix-movable-state-and.json` |
 | `test/programs/corpus/worker-locks` | `test/programs/corpus/worker-locks/a-contending-worker-reaches-the-wait-wakes.json`, `test/programs/corpus/worker-locks/nonworker-locking-and-unsupported-worker-2.json`, `test/programs/corpus/worker-locks/nonworker-locking-and-unsupported-worker.json`, `test/programs/corpus/worker-locks/packed-wide-class.json`, `test/programs/corpus/worker-locks/the-worker-path-packs-records-and-every-active-2.json`, `test/programs/corpus/worker-locks/the-worker-path-packs-records-and-every-active.json` |
 | `test/programs/examples` | `test/programs/examples/examples.test.mjs`, `test/programs/examples/recorder.test.mjs` |
