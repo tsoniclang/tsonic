@@ -10,7 +10,10 @@ checks printed diagnostics as well as codes on this target.
 Keep tests under their subject. Group generated code under `output/` and complete clients under `programs/`. Builders belong in `support/`. Test selected roots under `selection/` and installation under `command/`. The inventory includes command inputs, client files, fixtures and whole programs. Project names omit `.json` under `test/programs/corpus`. Check every example recursively. Resolve imports in generated cases and workers relative to their temporary project. Test imports use this tree.
 
 Single-source tests write native facts on the declarations before checking.
-Use the shared executor and frame fixtures for emitted library roots. Exercise
+Use the shared executor and frame fixtures for emitted library roots.
+Call two distinct loaded libraries, including concurrent calls and native
+reentry. Check the same slot across idle time, late end of an owner, a
+returned callable, an iterator and a rejected completion. Exercise
 reference counts, mutex guards and atomics with the installed common library.
 Check observable cleanup order, including the last failure on each path.
 Use a failing division when a path must fail at a machine operation.
@@ -207,7 +210,7 @@ Use an opaque handle for direct link tests and
 
 ### Observations
 
-Use Tsonic source for the generated controls, owners and mixed values of part 4 section 14. For the interpreter comparison, use the shared evaluator on the accepted entry and its module constants. Read events from the returned record in evaluation memory and compare each numeric value and escaped fault with Node. The test client does not construct bodies, exits or evidence. The scope tests independently predict events from the live owners of each entered block.
+Use Tsonic source for the generated controls, owners and mixed values of part 4 section 14. For the interpreter comparison, use the shared evaluator on the accepted entry and its module constants. Read events from the returned record in evaluation memory and compare each numeric value and escaped fault with Node. Use one disposable Node worker per emitted module graph so cached modules of earlier seeds cannot accumulate. Keep all seeds and compare each guarded call with its unguarded twin. The test client does not construct bodies, exits or evidence. The scope tests independently predict events from the live owners of each entered block.
 
 Shared refuses a copy of a type that has no copy. Test the internal guards in `test/output/layout/copies.ts` by requesting a copy helper directly for a type in an accepted program. Keep the requesting function, source position, type and cause on failure. Run the union helper on both a mutable copyable arm and an uncopyable arm. Require an independent value in the first case and an internal error in the second. Construct no program facts.
 

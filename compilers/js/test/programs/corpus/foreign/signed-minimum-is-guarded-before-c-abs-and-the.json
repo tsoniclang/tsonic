@@ -4,13 +4,13 @@
     "build"
   ],
   "files": {
-    "foreign.ts": "import { abs as host_abs } from \"./foreign.mjs\";\nimport { attr, native } from \"lang:attributes\";\nattr(native({ binds: host_abs, fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }), { x: native({ escapes: \"no\", requires: \"minimum\" }) });\nexport declare function abs(x:int32):int32;\n",
-    "main.ts": "\n        import { abs } from \"./foreign.js\";\n        export function magnitude(x:int32):int32|null {\n            if (x === -2147483648) return null;\n            return unsafe(() => abs(x));\n        }\n",
+    "foreign.ts": "import { abs as host_abs } from \"./bridge.js\";\nimport { attr, native } from \"lang:attributes\";\nattr(native({ binds: host_abs, fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }), { x: native({ escapes: \"no\", requires: \"minimum\" }) });\nexport declare function abs(x:int32):int32;\n",
+    "main.ts": "import { unsafe } from \"lang:unsafe\";\n        import { abs } from \"./foreign.js\";\n        export function magnitude(x:int32):int32|null {\n            if (x === -2147483648) return null;\n            return unsafe(() => abs(x));\n        }\n",
     "provider.mjs": "\n        export let calls=0;\n        export function abs(x) {\n            calls++;\n            if (x === -2147483648) throw new Error(\"no such magnitude\");\n            return x < 0 ? -x : x;\n        }\n    ",
     "run1.mjs": "import \"./out/module0.mjs\";",
     "run2.mjs": "await import(\"./out/module0.mjs\");",
     "run3.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        import { calls } from \"./provider.mjs\";\n        assert.equal(api.magnitude(-2147483648),null);\n        assert.equal(calls,0);\n        assert.equal(api.magnitude(-42),42);\n        assert.equal(calls,1);\n        assert.equal(api.magnitude(2147483647),2147483647);\n        assert.equal(calls,2);\n    ",
-    "foreign.mjs": "export { abs } from \"./provider.mjs\";\n",
+    "bridge.js": "export { abs } from \"./provider.mjs\";\n",
     "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"magnitude\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
@@ -54,9 +54,9 @@
       ],
       "bindings": [
         {
-          "id": "project/foreign.ts#abs",
+          "id": "8f7f8689e953df6271e088675b7425be",
           "name": "abs",
-          "specifier": "../foreign.mjs"
+          "specifier": "../bridge.js"
         }
       ]
     },

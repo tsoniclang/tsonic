@@ -4,7 +4,7 @@ import { List, rowAt, rowCount } from "@platform/list";
 import { width16 } from "@platform/text";
 import { Check } from "@public/check";
 import { ApplicationRow, DiagnosticRow, SiteRow, TextRow } from "@public/diagnostic";
-import { IssueRow } from "@public/issue";
+import { IssueRow, IssueSiteRow } from "@public/issue";
 import { LimitRow, TrailRow } from "@public/limit";
 import { readFileSync } from "node:fs";
 import { join as joinPath } from "node:path";
@@ -33,7 +33,7 @@ export function checkLines(lines: mut<string[]>, check: Check, collecting: Colle
     const libraries: borrow<Libraries> = collecting.libraries;
     const issue: borrow<IssueRow | null> = check.issue;
     if (issue !== null) {
-        issueLines(lines, issue);
+        issueLines(lines, issue, libraries);
     }
     const limit: borrow<LimitRow | null> = check.limit;
     if (limit !== null) {
@@ -44,7 +44,13 @@ export function checkLines(lines: mut<string[]>, check: Check, collecting: Colle
     }
 }
 
-function issueLines(lines: mut<string[]>, issue: IssueRow): void {
+function issueSite(lines: mut<string[]>, label: string, row: IssueSiteRow, libraries: Libraries): void {
+    const place = siteText(row.site, libraries);
+    const value = row.value;
+    lines.push(value === null || value === "" ? `  ${label} ${place}` : `  ${label} ${place} ${value}`);
+}
+
+function issueLines(lines: mut<string[]>, issue: IssueRow, libraries: Libraries): void {
     const item = issue.item;
     let parts = [issue.path ?? issue.module ?? "The project", issue.code, issue.field];
     let words: string[] = [];
@@ -60,6 +66,14 @@ function issueLines(lines: mut<string[]>, issue: IssueRow): void {
     }
     words.push(sentenceOf(issue.code));
     lines.push(words.join(" "));
+    const site: borrow<IssueSiteRow | null> = issue.site;
+    if (site !== null) {
+        issueSite(lines, "at", site, libraries);
+    }
+    const related: borrow<IssueSiteRow | null> = issue.related;
+    if (related !== null) {
+        issueSite(lines, "related", related, libraries);
+    }
 }
 
 // The first place is the one where the limit was reached, and the next ones led there. A recursion gives the same place many times.

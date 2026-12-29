@@ -1,5 +1,5 @@
 {
-  "rule": "JS 2 §9 and 5. Use a shared lock only for an exposed transferable payload",
+  "rule": "JS 5 §10. A lock protects the payload in the agent that created it.",
   "arguments": [
     "build"
   ],
@@ -27,7 +27,13 @@
           "takeBack": []
         }
       ],
-      "bindings": []
+      "bindings": [
+        {
+          "id": "553df4f8a1635a1bf13b4893251f0eed",
+          "name": "constructor",
+          "specifier": "@tsonic/platform-js/src/native/threads.js"
+        }
+      ]
     }
   }
 }

@@ -169,6 +169,13 @@ capability or lifetime guarantee from an unsupported form.
 
 ## 7. Links and calls
 
+The JavaScript caller supplies only the declared arguments. A selected
+library entry or callable with a hidden executor argument obtains its
+missing executor from the loaded program's entry module. Preserve a passed
+argument. Keep the public declaration and manifest free of executor
+parameters. Calling a library never runs an application launcher. The owner
+and its lifetime follow [part 5](05-tasks-and-threads.md#library-entries).
+
 A link says how the output reaches a function of a library. The frontend never sees it. The reader makes one for each declaration, with the id that the frontend got.
 
 Pass [part 1](01-output.md#8-selection) requests to the reader in application order. Use P24 `Supply` for link positions. Validate conversions and accessible fields for each application before sharing the emitted binding.

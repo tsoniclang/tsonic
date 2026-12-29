@@ -27,6 +27,7 @@ import { Diagnostic, Diagnostics } from "./diagnostics.js";
 import { Finding } from "./finding.js";
 import { LimitIssue, Usage } from "./refusal.js";
 import type { SourceIndex } from "./location.js";
+import { InputCause, InputSite } from "./input.js";
 import { type Application, MadePlaces, type MadeText, MadeTexts } from "./made.js";
 
 function compareFindings(first: Finding, second: Finding): int32 {
@@ -236,6 +237,25 @@ export class Reports {
             throw new Error("Missing failure diagnostic");
         }
         return rowAt(this.findings, count - 1).code();
+    }
+
+    private inputSite(
+        span: Span,
+        made: MadePlaces,
+        lines: SourceIndex,
+        read: (span: Span) => string | null,
+    ): InputSite {
+        const value = span.key().text() === null ? read(span) : this.made.piece(span);
+        return new InputSite(made.locate(span, lines), value);
+    }
+
+    causeAt(position: uint32, lines: SourceIndex, read: (span: Span) => string | null): InputCause {
+        const finding = rowAt(this.findings, position);
+        const made = new MadePlaces(this.made);
+        const related = finding.related();
+        const site = this.inputSite(finding.span, made, lines, read);
+        const reason = related === null ? null : this.inputSite(related, made, lines, read);
+        return new InputCause(finding.code().name, site, reason);
     }
 
     spanAt(position: uint32): Span {

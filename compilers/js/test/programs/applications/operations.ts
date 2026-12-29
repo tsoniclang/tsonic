@@ -20,6 +20,7 @@ import { Error, move, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList } from "@platform/list";
 import { validateProgram } from "@program/assembly/validation";
 import { Entry, Module, Site } from "@program/rows/boundary";
+import { EntryPoints, noDriver } from "@program/rows/driver";
 import { Program, ProgramRows } from "@program/rows/program";
 import { Lines } from "@source/position";
 import type { ModuleKey } from "@source/project";
@@ -147,7 +148,7 @@ export function programFor(input: owned<Inputs>, code: owned<Verified>): Program
     const noRows = new ProgramRows();
     const rows = move(input.rows);
     input.rows = move(noRows);
-    const program = new Program(move(types), move(rows), move(sites), move(lines), null);
+    const program = new Program(move(types), move(rows), move(sites), move(lines), new EntryPoints(null, noDriver));
     if (!validateProgram(program)) {
         throw new Error("Invalid arithmetic fixture");
     }

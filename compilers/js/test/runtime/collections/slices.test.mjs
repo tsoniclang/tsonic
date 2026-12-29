@@ -12,7 +12,7 @@ test("a slice is a view on an array or a list, and a part of a slice too", () =>
         }
         export function open(lo: uint32): int32 {
             const row: int32[] = [1, 2, 3, 4];
-            const all: Slice<int32> = row.slice(0);
+            const all = row.slice(0);
             return first(all.slice(lo));
         }`;
     const output = compile({ "main.ts": program }, { names: ["parts", "open"] });

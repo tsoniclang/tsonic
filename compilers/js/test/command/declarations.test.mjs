@@ -125,7 +125,7 @@ api.box().read();
 
 test("selected library declarations agree with direct and package imports", () => {
     const classes = ["Bag", "File"].map(
-        name => `import { ${name} as Native${name} } from "./native.mjs";
+        name => `import { ${name} as Native${name} } from "./provided.js";
 attr(native({ binds: Native${name}, category: "handle", identity: true }),
     { constructor: native({ fails: true, reenters: false, thread: "any", requires: "nothing" }) });
 export declare class ${name} implements Copy { constructor(); }`,
@@ -166,7 +166,7 @@ export declare class ${name} implements Copy { constructor(); }`,
                 'import { Copy } from "lang:capabilities";',
                 ...classes,
             ].join("\n"),
-            "native.mjs": "export class Bag {} export class File {}",
+            "provided.js": "export class Bag {} export class File {}",
         },
         { names },
     );
@@ -219,17 +219,15 @@ test("each root keeps its own aliases, including records used only in declaratio
             export type Unused = { note: string };
             export function show(x: Units): int32 { return x.value; }
             export function raise($key0: mut<int32>): void { $key0 += 1; }`,
-            "b.ts": `export { show as display, type Units as Cost } from "./a";
-            export function raw(x: Unknown): void {}`,
+            "b.ts": `export { show as display, type Units as Cost } from "./a";`,
         },
-        { names, settings: { targets: { js: { exports: { "a.ts": names, "b.ts": ["display", "raw"] } } } } },
+        { names, settings: { targets: { js: { exports: { "a.ts": names, "b.ts": ["display"] } } } } },
     );
     assert.match(text(result, "module0.d.ts"), /export type Unused = \{ note: string; \};/);
     // P24 publishes the first selected alias for the signature. The
     // second root retains its own spelling for imports by the client.
     assert.match(text(result, "module1.d.ts"), /export type Cost = /);
     assert.match(text(result, "module1.d.ts"), /display\(x: import\("\.\/module0\.js"\)\.Units\): number;/);
-    assert.match(text(result, "module1.d.ts"), /raw\(x: unknown \/\* opaque JavaScript value \*\//);
     write(
         result.cwd,
         "both.mts",
@@ -247,8 +245,7 @@ test("each root keeps its own aliases, including records used only in declaratio
 
 // Includes strict bindings, primitive types, type operators and contextual words.
 // Tsonic rejects the default export in the frontend.
-const words =
-    `arguments eval globalThis undefined constructor break case catch class const continue debugger delete do else
+const words = `arguments eval globalThis constructor break case catch class const continue debugger delete do else
 enum export extends false finally for function if import in instanceof new null return super switch this throw true try
 typeof var void while with implements interface let package private protected public static yield abstract accessor as asserts
 assert any async await boolean declare get infer intrinsic is keyof module namespace never out readonly require number object

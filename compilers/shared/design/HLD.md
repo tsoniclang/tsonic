@@ -206,6 +206,12 @@ A supplied root whose module is absent gives `IN06`. A repeated root gives `IN07
 Invalid limits and rows give `IN02–03`, duplicate module keys `IN04`, invalid UTF-8
 `IN05` and invalid mappings `IN08`. Use `IN10` for malformed descriptions, input
 outside its phase, repeated answers and submissions to a consumed project.
+When a finding in a description or a generated driver causes `IN10`,
+keep the registration and inner code. Include the original finding site
+and the related site, if present, each with its source value. Apply the
+same position and generated text rules as for ordinary findings. Identify
+the generated driver separately from the module that registered it.
+An admission error without an inner finding has neither site.
 Preserve the order of items, references and omissions. Keep unknown facts as null
 statements and diagnose them when admission reaches that row. This keeps the first
 reported error independent of the caller. Only [source facts](lld/source/facts.ts)
