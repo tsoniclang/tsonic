@@ -40,6 +40,7 @@ const cases = process.argv[3] === "--cases";
 const fixtures = new Map();
 if (cases) {
     for (const [unit, name] of [
+        ["ticket-frame", null],
         ["ticket-uses", null],
         ["ticket", "ticketProgram"],
         ["ending", "failingTicketProgram"],
