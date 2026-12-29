@@ -47,7 +47,7 @@ test("R459: a function can have several exported names", () => {
 
 test("a position that is not an unsigned number of 32 bits is refused in the call that gets it", () => {
     const options = api.createOptions(false);
-    api.linkFunction(options, "id", "function", "library", "named", "run");
+    api.linkFunction(options, "id", "function", api.libraryExport("library", "named", "run"));
     const choices = api.createChoices();
     const invalid = error =>
         error instanceof Error &&
@@ -65,11 +65,11 @@ test("a position that is not an unsigned number of 32 bits is refused in the cal
 test("a link with an unknown word is refused in the call that gets it", () => {
     const options = api.createOptions(false);
     assert.throws(
-        () => api.linkFunction(options, "id", "method", "library", "named", "run"),
+        () => api.linkFunction(options, "id", "method", api.libraryExport("library", "named", "run")),
         /Unknown form of a link: method/,
     );
     assert.throws(
-        () => api.linkFunction(options, "id", "function", "library", "star", "run"),
+        () => api.linkFunction(options, "id", "function", api.libraryExport("library", "star", "run")),
         /Unknown access of a link: star/,
     );
     assert.throws(() => api.linkValue(options, "map", 1), /Unknown conversion: map/);
@@ -227,7 +227,7 @@ test("an alias selected by name and id is refused on the second request in eithe
         api,
         await collect(api, false, [{ instance: "app", module: "main.ts", bytes, named: null }], {}),
     );
-    const entries = api.programEntries(program),
+    const entries = api.programEntries(program.program),
         id = entries.findIndex(row => row.name === "g");
     assert.notEqual(id, -1);
     for (const byName of [true, false]) {

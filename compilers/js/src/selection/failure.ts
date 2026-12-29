@@ -1,7 +1,8 @@
+import type { Demand } from "@program/rows/demand";
 import { Id } from "@base/identity/id";
 import type { ExternalKey } from "@core/storage/key";
-import { is, type uint32 } from "@platform/core";
-import { rowAt, rowCount } from "@platform/list";
+import { type borrow, is, type uint32 } from "@platform/core";
+import { type List, rowAt, rowCount } from "@platform/list";
 import { siteOf } from "@program/rows/program";
 import { rolePointerAddress } from "@source/facts";
 import type { ExternalId } from "@core/storage/key";
@@ -39,14 +40,18 @@ export function checkDriver(program: Program, selection: Selection): Refusal | n
 }
 
 export function checkDevice(program: Program, selection: Selection): Refusal | null {
-    const demands = selection.facts.demand;
+    const demands: borrow<List<Demand>> = selection.facts.demand;
     for (let i: uint32 = 0; i < rowCount(demands); i += 1) {
         const row = rowAt(demands, i);
         const id = row.subject;
         if (row.reason === "External" && is<Id<ExternalKey>>(id)) {
             const external = program.external(id);
             if (rolePointerAddress.same(external.rules.effects.runtime)) {
-                return new Refusal(codeProvider, "JavaScript cannot expose a raw native address", siteOf(program, row.origin));
+                return new Refusal(
+                    codeProvider,
+                    "JavaScript cannot expose a raw native address",
+                    siteOf(program, row.origin),
+                );
             }
         }
     }

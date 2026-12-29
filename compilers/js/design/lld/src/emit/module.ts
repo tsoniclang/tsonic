@@ -1,8 +1,9 @@
+import type { Source } from "./frame/source.js";
 import { design } from "../../design.js";
 import { type List } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
-import { type mut, type uint32 } from "@platform/core";
+import { type origins, type mut, type uint32 } from "@platform/core";
 import type { Layout } from "../layout/layout.js";
 import type { RuntimeFiles } from "../runtime/files.js";
 import { InternalError } from "../selection/diagnostic.js";
@@ -21,5 +22,10 @@ export function emitModule(
     file: uint32,
     runtime: mut<RuntimeFiles>,
 ): Tree | Refusal | InternalError {
+    design();
+}
+
+/** [lld] Select one host body and attach its single GC cleanup projection before native writes begin. */
+export function routineSource(program: Program, layout: Layout, number: uint32): origins<Source, program | layout> {
     design();
 }

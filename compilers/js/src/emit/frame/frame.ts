@@ -12,10 +12,9 @@ import { FloatLiteral, IntegerLiteral, TextLiteral, TruthLiteral, WideLiteral } 
 import { Caught, Constant, Evaluate, If, Protect, Raise, type Statement } from "../../tree/statement.js";
 import { type ExpressionId, integer, list, nothing, reference, text } from "./expression.js";
 import type { Link } from "./link.js";
-import { createList } from "@platform/list";
+import { createList, type List } from "@platform/list";
 import type { Point } from "@core/bodies/structure";
 import { Context, type Waiting } from "@program/targets/control/events";
-import type { Cleanup } from "@program/targets/control/cleanup";
 import type { SourceSite } from "@program/rows/program";
 import type { Homes } from "./bindings.js";
 
@@ -44,11 +43,10 @@ export function receipt(link: mut<Link>, body: Block): Protect {
 export class Frame {
     link: mut<Link>;
     readonly homes: Homes;
-    readonly cleanup: Cleanup;
     context: Context;
     labels: PairIndex;
     guards: PairIndex;
-    samples: PairIndex;
+    samples: List<PairIndex>;
     depth: uint32;
     private marks: Uint32Vector;
     private statements: IdList<Statement>;
@@ -57,16 +55,16 @@ export class Frame {
     executor: Id<Binding> | null;
     outputKey: Id<Binding> | null;
 
-    constructor(link: mut<Link>, homes: owned<Homes>, cleanup: owned<Cleanup>) {
+    constructor(link: mut<Link>, homes: owned<Homes>) {
+        const creation = link.creation();
+        const depth: uint32 = creation === null ? 0 : creation.depth;
         this.link = link;
         this.homes = move(homes);
-        this.cleanup = move(cleanup);
         this.context = new Context(createList<Waiting>(), createList<Point>());
         this.labels = new PairIndex();
         this.guards = new PairIndex();
-        this.samples = new PairIndex();
-        const creation = link.creation();
-        this.depth = creation === null ? 0 : creation.depth;
+        this.samples = createList<PairIndex>();
+        this.depth = depth;
         this.marks = new Uint32Vector(0xffff_ffff);
         this.statements = new IdList<Statement>();
         this.starts = new Uint32Vector(0xffff_ffff);

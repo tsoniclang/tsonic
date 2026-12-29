@@ -27,7 +27,7 @@ function emit(program, names) {
         [...names].sort(),
     );
     for (const { id, name } of api.externals(request)) {
-        api.linkFunction(options, id, "native", "../ticket.mjs", "named", name);
+        api.linkFunction(options, id, "native", api.libraryExport("../ticket.mjs", "named", name));
     }
     const output = api.emitJavaScript(request, options);
     assert.equal(output.internal, null);

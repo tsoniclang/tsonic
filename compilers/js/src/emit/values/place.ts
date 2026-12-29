@@ -1,8 +1,9 @@
+import type { ConstantId } from "@core/storage/constant";
 import type { TypeId } from "@types/rows/type-rows";
 import { rowAt, rowCount } from "@platform/list";
 import { BindingRef } from "@core/bodies/structure";
 import { SharedField } from "@core/bodies/expressions";
-import { ArmPath, Deref, FieldPath, type Location } from "@program/targets/control/events";
+import { ArmPath, Deref, FieldPath, Location } from "@program/targets/control/events";
 import type { Field } from "@core/storage/layout";
 import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { fieldAt } from "../../layout/model/place.js";
@@ -111,9 +112,12 @@ export function placeAddress(frame: mut<Frame>, source: Source, place: Location)
         if (is<FieldPath>(part)) {
             const field = fieldRow(source, type, part.index);
             companion = fieldKeyed(source, type, part.index)
-                ? member(frame.link.tree, object, keyField(source, type, part.index)) : null;
+                ? member(frame.link.tree, object, keyField(source, type, part.index))
+                : null;
             address = new Address(object, null, field.name);
+            type = part.type;
         } else if (is<Deref>(part)) {
+            type = part.type;
             if (companion !== null) {
                 address = new Address(object, companion, null);
                 companion = null;
@@ -121,10 +125,12 @@ export function placeAddress(frame: mut<Frame>, source: Source, place: Location)
         } else if (is<SharedField>(part)) {
             const base = source.layout.shapes.tagged(type) ? member(frame.link.tree, object, "value") : object;
             address = new Address(base, null, part.name);
+            type = part.type;
         } else if (is<ArmPath>(part)) {
             if (source.layout.shapes.encloses(type, part.type)) {
                 address = new Address(object, null, "value");
             }
+            type = part.type;
         } else {
             const key = part.index;
             let index = is<BindingRef>(key)
@@ -140,8 +146,16 @@ export function placeAddress(frame: mut<Frame>, source: Source, place: Location)
                 index = binary(frame.link.tree, operatorAdd, start, index);
             }
             address = new Address(base, index, null);
+            type = part.type;
         }
-        type = part.type;
     }
     return address;
+}
+
+export function coordinate(frame: mut<Frame>, source: Source, input: Location | ConstantId): ExpressionId {
+    if (is<Location>(input)) {
+        const address = placeAddress(frame, source, input);
+        return content(frame.link.tree, address);
+    }
+    return constantValue(frame.link, source.program, source.layout, input);
 }

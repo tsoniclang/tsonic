@@ -11,7 +11,7 @@ The [common outline](https://github.com/tsoniclang/tsonic/blob/9befefcc987f39861
 
 ## Every executable definition
 
-`emit/module.emitModule` owns module assembly. `emit/body.writeBody` is the sole entry for a program body. It uses `layout.selection`, a selected number and the domain. Every row below uses the same binding, statement, expression, event and cleanup reads. There is no path from the CLI, provider, printer or helper generation to a different program reader.
+`emit/module.emitModule` owns module assembly. `emit/body.writeBody` is the sole entry for a program body. Its Source holds the body selected by number and domain, its layout and a single cleanup projection. Every row below uses the same binding, statement, expression, event and cleanup reads. There is no path from the CLI, provider, printer or helper generation to a different program reader.
 
 | Definition | Writer and placement |
 | --- | --- |
@@ -41,7 +41,7 @@ For each request `writeBody` starts with the inherited depth and maps the new si
 
 ## Entering a body
 
-`emit/body.writeBody` takes one Link, program, layout, number and domain. Read the selected body using that lookup key. Use its stamp for all local references. A position in a different family or body never denotes this binding or site.
+`emit/body.writeBody` takes a mutable Link and a read-only Source. At module entry use number and domain once to select the body. Pass its projected cleanup into the same Source. This keeps entry and region reads independent of mutations to the native frame. Use its stamp for all local references. A position in a different family or body never denotes this binding or site.
 
 * Choose Homes from `SelectedBody.bindings` in order. Give each parameter, capture, local, generated save, error and implicit input its JS representation. Reserve only native names and locations here. Declare a local at the declaring child and enter its guard state at the supplied scope. Verification-only storage creates no JS declaration.
 * Pass the actual retained storage to `body.cleanup` once. For JS the set is empty because the engine reclaims physical storage. A class hook, end of a held offer, lost result, unlock or weak expiry can still be observable. Keep its work and origin.

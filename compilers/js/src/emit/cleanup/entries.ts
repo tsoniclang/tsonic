@@ -1,13 +1,13 @@
 import { PairIndex } from "@base/identity/pair-index";
-import { Error, is, move, type mut, type uint32 } from "@platform/core";
-import { rowAt, rowCount } from "@platform/list";
+import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
+import { appendRow, popRow, rowAt, rowCount } from "@platform/list";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import { type Cleanup, type Entry, Ordered, OrderedStart, StepRef } from "@program/targets/control/cleanup";
 import { Departure, EntryKey, type Outcome, Path } from "@program/targets/control/events";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Caught, Protect, Raise } from "../../tree/statement.js";
-import { type Homes, retained } from "../frame/bindings.js";
+import { retained } from "../frame/bindings.js";
 import { reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -15,8 +15,8 @@ import { applyChanges, capture } from "./ends.js";
 import { writeGeneral } from "./general.js";
 import { writeOrdered } from "./ordered.js";
 
-export function projectCleanup(body: SelectedBody, homes: Homes): Cleanup {
-    const keep = retained(homes);
+export function projectCleanup(body: SelectedBody): Cleanup {
+    const keep = retained();
     return body.cleanup(keep);
 }
 
@@ -28,7 +28,11 @@ export function onExit(frame: mut<Frame>, source: Source, outcome: Outcome | nul
 
 // The old error survives if the residual work completes normally.
 export function protectedWork(
-    frame: mut<Frame>, source: Source, body: Block, failure: Departure, install: Block | null,
+    frame: mut<Frame>,
+    source: Source,
+    body: Block,
+    failure: Departure,
+    install: Block | null,
 ): void {
     const error = frame.link.tree.bindings.add(new Binding("error"));
     frame.enter();
@@ -45,11 +49,11 @@ function ordered(frame: mut<Frame>, source: Source, entry: Entry, start: Ordered
     if (scope === null) {
         throw new Error("Ordered end without region");
     }
-    const region = rowAt(frame.cleanup.regions, scope.position);
+    const region = rowAt(source.cleanup.regions, scope.position);
     if (region === null || !is<Ordered>(region.form)) {
         throw new Error("Ordered end outside its selected scope");
     }
-    const failure = entry.onFailure;
+    const failure: borrow<Departure | null> = entry.onFailure;
     if (failure === null) {
         writeOrdered(frame, source, region.form, start);
         return;
@@ -62,17 +66,19 @@ function ordered(frame: mut<Frame>, source: Source, entry: Entry, start: Ordered
 }
 
 export function enterCleanup(
-    frame: mut<Frame>, source: Source, start: Departure | EntryKey, installation: Block | null,
+    frame: mut<Frame>,
+    source: Source,
+    start: Departure | EntryKey,
+    installation: Block | null,
 ): void {
     let key: EntryKey | null = is<Departure>(start) ? start.entry : start;
     let first = true;
     while (key !== null) {
-        if (key.owner.serial !== frame.cleanup.owner.serial) {
+        if (key.owner.serial !== source.cleanup.owner.serial) {
             throw new Error("Departure belongs to another selected body");
         }
-        const entry = rowAt(frame.cleanup.entries, key.position);
-        let prior = move(frame.samples);
-        frame.samples = new PairIndex();
+        const entry = rowAt(source.cleanup.entries, key.position);
+        appendRow(frame.samples, new PairIndex());
         for (let i: uint32 = 0; i < rowCount(entry.sample); i += 1) {
             capture(frame, rowAt(entry.sample, i));
         }
@@ -87,7 +93,7 @@ export function enterCleanup(
         } else if (is<StepRef>(at)) {
             writeGeneral(frame, source, entry, at, installation);
         }
-        frame.samples = move(prior);
+        popRow(frame.samples);
         const next = entry.success;
         key = is<EntryKey>(next) ? next : null;
     }

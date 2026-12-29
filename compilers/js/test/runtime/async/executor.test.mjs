@@ -46,7 +46,12 @@ async function execute(source) {
     const options = api.createOptions(false);
     for (const site of providers(api, request)) {
         if (site.runtime === null) {
-            api.linkFunction(options, site.id, "native", "./probe.mjs", site.method ? "object" : "named", site.name);
+            api.linkFunction(
+                options,
+                site.id,
+                "native",
+                api.libraryExport("./probe.mjs", site.method ? "object" : "named", site.name),
+            );
         }
     }
     const result = emitted(api, request, options);

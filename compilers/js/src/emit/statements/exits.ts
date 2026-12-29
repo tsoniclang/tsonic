@@ -1,7 +1,16 @@
 import { Id } from "@base/identity/id";
 import type { StatementRef } from "@core/bodies/structure";
 import { Error, is, type mut } from "@platform/core";
-import { type Arrival, BreakTo, Closing, ContinueAt, type Departure, type Pending, Raise, ReturnResult } from "@program/targets/control/events";
+import {
+    type Arrival,
+    BreakTo,
+    Closing,
+    ContinueAt,
+    type Departure,
+    type Pending,
+    Raise,
+    ReturnResult,
+} from "@program/targets/control/events";
 import { Label } from "../../tree/binding.js";
 import { Break, Continue, Raise as Throw, Return } from "../../tree/statement.js";
 import { enterCleanup } from "../cleanup/entries.js";
@@ -42,11 +51,13 @@ export function arrive(frame: mut<Frame>, source: Source, target: Arrival, pendi
     } else if (is<ContinueAt>(reason)) {
         jump(frame, reason.loop, true);
     } else if (is<ReturnResult>(reason) || is<Closing>(reason)) {
-        frame.statement(new Return(id === null ? null : frame.homes.value(id)));
+        const result = id === null ? null : frame.homes.value(id);
+        frame.statement(new Return(result));
     } else if (is<Raise>(reason)) {
         if (id === null) {
             throw new Error("Missing thrown payload");
         }
-        frame.statement(new Throw(frame.homes.value(id)));
+        const error = frame.homes.value(id);
+        frame.statement(new Throw(error));
     }
 }

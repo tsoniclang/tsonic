@@ -1,10 +1,11 @@
+import type { Facts } from "@program/targets/selection/facts";
 import type { Releasing } from "@program/targets/releasing";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { AggregateConstant, CallableConstant, type Constant } from "@core/storage/constant";
 import type { DeliveryKey, InstanceId, InstanceKey } from "@core/storage/key";
 import { Cleanup } from "@core/storage/layout";
-import { is, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { ConstructorBody, Host } from "@program/targets/control/bodies";
@@ -43,7 +44,7 @@ export class Classes {
     private suffix: Uint32Vector;
 
     constructor(program: Program, selection: Selection, releasing: Releasing) {
-        const selected = selection.facts;
+        const selected: borrow<Facts> = selection.facts;
         const count = program.instances();
         this.constructors = zeros(program.types.count());
         this.heads = zeros(program.types.count());
@@ -97,8 +98,12 @@ export class Classes {
                 if (shown === null || shown.form.category !== null || selected.outside.crosses(type)) {
                     continue;
                 }
-                for (let k: uint32 = 0; k < shown.fields.count; k += 1) {
-                    if (program.field(program.at(shown.fields, k)).name === "constructor") {
+                const fields = program.fieldsOf(type);
+                if (fields === null) {
+                    continue;
+                }
+                for (let k: uint32 = 0; k < fields.count; k += 1) {
+                    if (program.field(program.at(fields, k)).name === "constructor") {
                         plain.replace(type.position, 1);
                     }
                 }
@@ -117,7 +122,10 @@ export class Classes {
             const id = new Id<InstanceKey>(i);
             const row = program.instance(id);
             const owner = row.application.owner;
-            if (owner === null || !row.signature.receiver || selected.index.entry(id) || reserved(row.name)) {
+            if (owner === null) {
+                continue;
+            }
+            if (!row.signature.receiver || selected.index.entry(id) || reserved(row.name)) {
                 continue;
             }
             const made = this.maker(owner);
@@ -128,7 +136,8 @@ export class Classes {
             if (
                 !input.type.same(owner) ||
                 input.content.owned() ||
-                input.content.mutable() || selected.indirectCaller(i)
+                input.content.mutable() ||
+                selected.indirectCaller(i)
             ) {
                 continue;
             }

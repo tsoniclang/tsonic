@@ -24,7 +24,7 @@ export function selected(program, names) {
             api.selectName(choices, 0, name);
         }
     } else {
-        for (const [position] of api.programEntries(program).entries()) {
+        for (const [position] of api.programEntries(program.program).entries()) {
             api.selectEntry(choices, position);
         }
     }
@@ -36,7 +36,7 @@ export async function compile(source, { names, rules, worker = false } = {}) {
     const request = selected(program, names);
     const options = api.createOptions(worker);
     for (const { id, name } of providers(api, request)) {
-        api.linkFunction(options, id, "native", "../provided.mjs", "named", name);
+        api.linkFunction(options, id, "native", api.libraryExport("../provided.mjs", "named", name));
     }
     return emitted(api, request, options);
 }

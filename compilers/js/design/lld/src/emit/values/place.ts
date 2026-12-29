@@ -1,3 +1,4 @@
+import type { ConstantId } from "@core/storage/constant";
 /** [lld] Native representations of selected addresses and values. This unit never traverses a projection expression. */
 import { design } from "../../../design.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
@@ -62,5 +63,10 @@ export function keyField(source: Source, type: TypeId, position: uint32): string
 
 /** [lld] Spell each supplied path component using the chosen layout and saved keys. Never repeat a bound check. */
 export function placeAddress(frame: mut<Frame>, source: Source, place: Location): Address {
+    design();
+}
+
+/** [lld] Read an already selected constant or saved place for both range cleanup and bounds. */
+export function coordinate(frame: mut<Frame>, source: Source, input: Location | ConstantId): ExpressionId {
     design();
 }

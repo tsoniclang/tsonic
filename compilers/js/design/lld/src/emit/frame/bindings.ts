@@ -37,6 +37,6 @@ export class Homes {
 }
 
 /** [lld] Return the empty list for GC storage. Never discard an observable hook, unlock, release of a loan or guard change. */
-export function retained(homes: Homes): List<BindingRef> {
+export function retained(): List<BindingRef> {
     design();
 }

@@ -253,10 +253,10 @@ function checked(text) {
     client.nameModule(project, "main.ts", "main.ts", "main.ts");
     client.addRoot(project, "app", "main.ts");
     const result = client.checkSource(project);
-    if (result.program === null) {
+    if (result.assembly === null) {
         throw Error(JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
     }
-    return result.program;
+    return result.assembly;
 }
 
 async function runApplication(text, name) {

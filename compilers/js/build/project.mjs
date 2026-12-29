@@ -113,9 +113,9 @@ export async function collect(
 
 // The checked program. The scripts compile sources without a mistake, so a finding ends them.
 export function accepted(api, project) {
-    const { program, issue, limit, diagnostics } = api.checkSource(project);
-    if (program !== null) {
-        return program;
+    const { assembly, issue, limit, diagnostics } = api.checkSource(project);
+    if (assembly !== null) {
+        return assembly;
     }
     const rows = diagnostics.map(({ code, site, spelling, reason }) => [
         site.path + ":" + (site.line + 1) + ":" + (site.column + 1),
@@ -131,16 +131,18 @@ export function accepted(api, project) {
 }
 
 // The position of a module in the program. The functions that select an export take it as the root.
-export function position(api, program, instance, module) {
-    const found = api.programModules(program).findIndex(row => row.instance === instance && row.module === module);
+export function position(api, assembly, instance, module) {
+    const found = api
+        .programModules(assembly.program)
+        .findIndex(row => row.instance === instance && row.module === module);
     if (found === -1) {
         throw new Error("The program has no module " + module);
     }
     return found;
 }
 
-export function prepared(api, program, choices) {
-    const { request, issue } = api.prepareJavaScript(program, choices);
+export function prepared(api, assembly, choices) {
+    const { request, issue } = api.prepareJavaScript(assembly, choices);
     if (issue !== null) {
         throw new Error("Entry selection " + issue.reason + " at " + issue.position);
     }

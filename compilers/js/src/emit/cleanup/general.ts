@@ -1,6 +1,7 @@
-import { Error, is, type mut } from "@platform/core";
+import type { Departure } from "@program/targets/control/events";
+import { type borrow, Error, is, type mut } from "@platform/core";
 import { rowAt } from "@platform/list";
-import { type Entry, Guarded, Install, type StepRef } from "@program/targets/control/cleanup";
+import { type Work, type Entry, Guarded, Install, type StepRef } from "@program/targets/control/cleanup";
 import type { Block } from "../../tree/block.js";
 import { Group, If } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
@@ -18,14 +19,18 @@ function arm(frame: mut<Frame>, source: Source, entry: Entry, step: StepRef | nu
 }
 
 export function writeGeneral(
-    frame: mut<Frame>, source: Source, entry: Entry, start: StepRef, installation: Block | null,
+    frame: mut<Frame>,
+    source: Source,
+    entry: Entry,
+    start: StepRef,
+    installation: Block | null,
 ): void {
     let next: StepRef | null = start;
     while (next !== null) {
-        if (next.plan.owner.serial !== frame.cleanup.owner.serial) {
+        if (next.plan.owner.serial !== source.cleanup.owner.serial) {
             throw new Error("Foreign cleanup plan");
         }
-        const plan = rowAt(frame.cleanup.generals, next.plan.position);
+        const plan = rowAt(source.cleanup.generals, next.plan.position);
         const step = rowAt(plan.steps, next.position);
         if (is<Guarded>(step)) {
             const test = sampled(frame, step.sample);
@@ -35,10 +40,13 @@ export function writeGeneral(
             return;
         }
         applyChanges(frame, step.before);
-        const work = step.work;
-        const failure = step.failure;
+        const work: borrow<Work> = step.work;
+        const failure: borrow<Departure | null> = step.failure;
         if (is<Install>(work)) {
-            if (installation === null || work.entry.owner.serial !== entry.key.owner.serial) {
+            if (installation === null) {
+                throw new Error("Missing prepared replacement");
+            }
+            if (work.entry.owner.serial !== entry.key.owner.serial) {
                 throw new Error("Missing prepared replacement");
             }
             frame.statement(new Group(null, installation));

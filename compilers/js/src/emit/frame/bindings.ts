@@ -36,16 +36,17 @@ export function named(link: Link, value: ExpressionId): Id<Native> {
 
 // Captures are in signature order. Binding positions need not be contiguous.
 function captures(source: Source): Uint32Vector {
-    const inputs = source.body.signature.captures;
+    const inputs: borrow<List<BindingRef>> = source.body.signature.captures;
     let positions = zeros(rowCount(source.body.bindings));
     let index: uint32 = 1;
     for (let i: uint32 = 0; i < rowCount(inputs); i += 1) {
         const id = rowAt(inputs, i);
         const row = binding(source.body, id);
         positions.replace(id.position, index);
-        index += replaceable(source.program.types, row.type, row.mode.local()) ? 2 : 1;
+        const width: uint32 = replaceable(source.program.types, row.type, row.mode.local()) ? 2 : 1;
+        index += width;
     }
-    return positions;
+    return move(positions);
 }
 
 export class Homes {
@@ -55,7 +56,7 @@ export class Homes {
     private readonly keys: Uint32Vector;
 
     constructor(link: mut<Link>, source: Source) {
-        const body = source.body;
+        const body: borrow<SelectedBody> = source.body;
         const form = body.form;
         const slots = captures(source);
         let values = new IdList<Expression>();
@@ -77,10 +78,14 @@ export class Homes {
                 if (keyed) {
                     key = creation.captures.at(captured);
                 }
-            } else if ((is<ConstructorBody>(form) && form.receiver.position === i &&
-                source.layout.classes.maker(row.type) !== null) ||
-                (source.layout.classes.method(body.number) && body.signature.receiver !== null &&
-                body.signature.receiver.position === i)) {
+            } else if (
+                (is<ConstructorBody>(form) &&
+                    form.receiver.position === i &&
+                    source.layout.classes.maker(row.type) !== null) ||
+                (source.layout.classes.method(body.number) &&
+                    body.signature.receiver !== null &&
+                    body.signature.receiver.position === i)
+            ) {
                 base = link.tree.expressions.add(keywordThis);
             } else {
                 base = allocate(link, row.name, boxed || !row.mutable);
@@ -126,7 +131,7 @@ export class Homes {
     }
 }
 
-export function retained(homes: Homes): List<BindingRef> {
+export function retained(): List<BindingRef> {
     // GC owns all JS backing storage. Observable work stays in the projection.
     return createList<BindingRef>();
 }

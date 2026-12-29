@@ -1,3 +1,4 @@
+import type { SelectedKernels } from "@program/targets/selection/demand";
 import { Host } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import type { InstanceId, InstanceKey, ModuleConstantId, ModuleConstantKey } from "@core/storage/key";
@@ -6,7 +7,16 @@ import type { Entry } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import type { JavaScriptRequest } from "./request.js";
 import type { ModuleId } from "@source/project";
-import { type borrow, Error, is, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "@platform/core";
+import {
+    type borrow,
+    Error,
+    is,
+    type ImplicitlyCopyable,
+    move,
+    type mut,
+    type owned,
+    type uint32,
+} from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 import { callable, ExportedNames } from "./exports.js";
 import type { FunctionLinks } from "./library.js";
@@ -102,7 +112,7 @@ export class Links {
             this.publish(rowAt(publications, position));
         }
         this.linkInstances(program, request);
-        const kernels = request.selection.facts.kernels;
+        const kernels: borrow<SelectedKernels> = request.selection.facts.kernels;
         for (let i: uint32 = 0; i < kernels.hosts.count(); i += 1) {
             const number = kernels.hostNumber(kernels.hosts.at(i).position);
             if (number < this.offset) {

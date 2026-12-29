@@ -32,7 +32,11 @@ function set(frame: mut<Frame>, destination: ExpressionId, value: ExpressionId):
 }
 
 export function installField(
-    frame: mut<Frame>, source: Source, receiver: ExpressionId, part: Initializer<Use>, value: Stored,
+    frame: mut<Frame>,
+    source: Source,
+    receiver: ExpressionId,
+    part: Initializer<Use>,
+    value: Stored,
 ): void {
     const type = owner(source, part.install);
     const shape = source.layout.shapes.at(type);
@@ -66,23 +70,30 @@ export function installField(
 }
 
 export function appendRange(
-    frame: mut<Frame>, source: Source, receiver: ExpressionId, part: AppendRange<Use>, value: Stored,
+    frame: mut<Frame>,
+    source: Source,
+    receiver: ExpressionId,
+    part: AppendRange<Use>,
+    value: Stored,
 ): void {
     const shape = source.layout.shapes.at(owner(source, part.install));
     if (!is<ListShape>(shape) && !is<ArrayShape>(shape)) {
         throw new Error("Spread requires a selected collection");
     }
+    const packed = is<ListShape>(shape) ? shape.packed : shape.packed;
+    const element = is<ListShape>(shape) ? shape.element : shape.element;
     const from = source.body.expression(part.source.expression).type;
     const items = frame.keep(value.value, "items");
     const whole = new Whole(frame, source, from, items);
     let inputs = whole.behind(frame, receiver);
-    if (shape.packed) {
+    if (packed) {
         inputs.append(integer(frame.link.tree, part.remaining));
     } else {
-        inputs.append(is<MoveValue>(part.source.access)
-            ? nothing(frame.link.tree) : copierOf(frame.link, source.layout, shape.element));
+        inputs.append(
+            is<MoveValue>(part.source.access) ? nothing(frame.link.tree) : copierOf(frame.link, source.layout, element),
+        );
     }
-    const append = frame.link.invoke(shape.packed ? runtimeAppendBytes : runtimeAppendAll, inputs);
+    const append = frame.link.invoke(packed ? runtimeAppendBytes : runtimeAppendAll, inputs);
     frame.effect(append);
     applyChanges(frame, eventAt(source.body, part.install).changes);
 }
@@ -92,6 +103,7 @@ export function installGroup(frame: mut<Frame>, source: Source, group: FieldGrou
     frame.statement(new Constant(binding, value.value));
     const key = frame.homes.key(group.binding);
     if (key !== null && value.key !== null) {
-        frame.statement(new Constant(named(frame.link, key), value.key));
+        const keyName = named(frame.link, key);
+        frame.statement(new Constant(keyName, value.key));
     }
 }

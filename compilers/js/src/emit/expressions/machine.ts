@@ -1,8 +1,8 @@
 import { type List, rowAt, rowCount } from "@platform/list";
-import { Call } from "@core/bodies/expressions";
+import { type ExpressionKind, Call } from "@core/bodies/expressions";
 import { ExpressionRef } from "@core/bodies/structure";
 import type { Invocation } from "@program/targets/control/bodies";
-import type { Event, Use } from "@program/targets/control/events";
+import type { Suspension, Event, Use } from "@program/targets/control/events";
 import { Closed } from "../frame/closed.js";
 import { IdList } from "@base/identity/list";
 import {
@@ -36,7 +36,7 @@ import {
     errorNativeError,
 } from "@core/operations/machine";
 import type { Carrier } from "@types/rows/carrier";
-import { Error, is, move, type mut, type uint32 } from "@platform/core";
+import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import { ListShape } from "../../layout/model/shape.js";
 import type { RuntimeFunction } from "../../runtime/catalog.js";
 import type { InstanceId } from "@core/storage/key";
@@ -92,7 +92,13 @@ function addressed(frame: mut<Frame>, source: Source, inputs: List<Stored>, help
     return new Stored(frame.link.invoke(helper, parts), null);
 }
 
-function block(frame: mut<Frame>, source: Source, inputs: List<Stored>, target: MachineTarget, carrier: Carrier): Stored {
+function block(
+    frame: mut<Frame>,
+    source: Source,
+    inputs: List<Stored>,
+    target: MachineTarget,
+    carrier: Carrier,
+): Stored {
     const op = target.operation;
     if (!is<Storage>(op)) {
         throw new Error("Expected a storage action");
@@ -108,12 +114,18 @@ function block(frame: mut<Frame>, source: Source, inputs: List<Stored>, target: 
     }
     const value = frame.link.invoke(helper, parts);
     if (storageRead.same(op.action) || storageEdit.same(op.action)) {
-        return new Stored( value, parts.at(1));
+        return new Stored(value, parts.at(1));
     }
     return new Stored(value, null);
 }
 
-function carrierCall(frame: mut<Frame>, source: Source, inputs: List<Stored>, target: MachineTarget, carrier: Carrier): Stored {
+function carrierCall(
+    frame: mut<Frame>,
+    source: Source,
+    inputs: List<Stored>,
+    target: MachineTarget,
+    carrier: Carrier,
+): Stored {
     const op = target.operation;
     if (is<Storage>(op)) {
         return block(frame, source, inputs, target, carrier);
@@ -125,7 +137,7 @@ function carrierCall(frame: mut<Frame>, source: Source, inputs: List<Stored>, ta
             if (key === null) {
                 throw new Error("Missing interior address");
             }
-            return new Stored( place.value, key);
+            return new Stored(place.value, key);
         }
         return new Stored(load(frame, rowAt(inputs, 0)), null);
     }
@@ -200,11 +212,12 @@ function list(
         if (!is<ExpressionRef>(node)) {
             throw new Error("List append without an invocation point");
         }
-        const call = source.body.expression(node).kind;
+        const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(node).kind;
         if (!is<Call<Use, Invocation>>(call)) {
             throw new Error("Missing selected list inputs");
         }
-        const other = source.body.expression(rowAt(call.inputs, call.receiver === null ? 2 : 1).expression).type;
+        const position: uint32 = call.receiver === null ? 2 : 1;
+        const other = source.body.expression(rowAt(call.inputs, position).expression).type;
         const whole = new Whole(frame, source, other, parts.at(2));
         let args = whole.behind(frame, first);
         if (packed) {
@@ -243,7 +256,13 @@ function list(
     return frame.link.invoke(helper, parts);
 }
 
-function scalar(frame: mut<Frame>, source: Source, event: Event, inputs: List<Stored>, target: MachineTarget): ExpressionId {
+function scalar(
+    frame: mut<Frame>,
+    source: Source,
+    event: Event,
+    inputs: List<Stored>,
+    target: MachineTarget,
+): ExpressionId {
     const op = target.operation;
     let parts = values(frame, inputs);
     if (is<SliceAction>(op)) {
@@ -275,7 +294,11 @@ function scalar(frame: mut<Frame>, source: Source, event: Event, inputs: List<St
 }
 
 export function emitMachine(
-    frame: mut<Frame>, source: Source, target: MachineTarget, inputs: List<Stored>, event: Event,
+    frame: mut<Frame>,
+    source: Source,
+    target: MachineTarget,
+    inputs: List<Stored>,
+    event: Event,
 ): Stored {
     const carrier = source.program.types.carrier(target.type);
     if (carrier !== null) {

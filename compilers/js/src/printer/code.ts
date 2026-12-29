@@ -518,7 +518,8 @@ export class Code {
                 this.declare(row.binding);
             } else if (is<ArrayPattern>(row)) {
                 for (let i: uint32 = 0; i < row.bindings.count; i += 1) {
-                    this.declare(this.tree.bindings.item(row.bindings, i));
+                    const binding = this.tree.bindings.item(row.bindings, i);
+                    this.declare(binding);
                 }
             } else if (is<Variable>(row)) {
                 this.declare(row.binding);
@@ -634,7 +635,8 @@ export class Code {
         for (let i: uint32 = 0; i < row.bindings.count; i += 1) {
             if (i !== 0) this.out.text(", ");
             if (row.rest && i + 1 === row.bindings.count) this.out.text("...");
-            this.name(this.tree.bindings.item(row.bindings, i));
+            const binding = this.tree.bindings.item(row.bindings, i);
+            this.name(binding);
         }
         this.out.text("] = ");
         this.expression(row.value, assignmentStrength);

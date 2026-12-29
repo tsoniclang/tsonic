@@ -355,7 +355,7 @@ export class Link {
         return number;
     }
 
-    creation(): borrow<ClosureSite, this> | null {
+    creation(): borrow<ClosureSite | null, this> {
         return this.writing;
     }
 
@@ -389,7 +389,8 @@ export class Link {
             return known;
         }
         const external = this.links.host(this.id, number);
-        const binding = this.use(this.links.variant(number), external);
+        const name = this.links.variant(number);
+        const binding = this.use(name, external);
         this.instances.add(number, binding);
         return binding;
     }

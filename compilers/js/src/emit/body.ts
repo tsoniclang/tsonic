@@ -1,30 +1,47 @@
+import type { Suspension } from "@program/targets/control/events";
 import { IdList } from "@base/identity/list";
 import type { BindingRef } from "@core/bodies/structure";
-import { is, move, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import type { Program } from "@program/rows/program";
-import { AsyncSequence, ConstructorBody, type Domain, Executor, SequenceBody, Task } from "@program/targets/control/bodies";
-import type { Layout } from "../layout/layout.js";
+import {
+    type Signature,
+    type SelectedBody,
+    AsyncSequence,
+    ConstructorBody,
+    Executor,
+    SequenceBody,
+    Task,
+} from "@program/targets/control/bodies";
 import { cell } from "../layout/loans/forms.js";
 import { replaceable } from "../layout/model/shape.js";
 import { runtimeGuardInputs, runtimeLibraryExecutor } from "../runtime/catalog.js";
 import { Binding } from "../tree/binding.js";
 import { Anonymous, Arrow, Assign, type Expression, type FieldValue } from "../tree/expression.js";
 import { operatorCoalesce } from "../tree/operator.js";
-import { asyncGeneratorRoutine, asyncRoutine, generatorRoutine, plainRoutine, Routine, type RoutineForm } from "../tree/routine.js";
+import {
+    asyncGeneratorRoutine,
+    asyncRoutine,
+    generatorRoutine,
+    plainRoutine,
+    Routine,
+    type RoutineForm,
+} from "../tree/routine.js";
 import { Constant, Return } from "../tree/statement.js";
 import { inputNote } from "./attributes.js";
-import { projectCleanup } from "./cleanup/entries.js";
 import { Homes, named } from "./frame/bindings.js";
 import { binary, list, nothing, object, reference, returning } from "./frame/expression.js";
 import { Frame } from "./frame/frame.js";
 import type { Link } from "./frame/link.js";
-import { selectedBody, Source } from "./frame/source.js";
+import { Source } from "./frame/source.js";
 import { writeStatement } from "./statements/statement.js";
 import { closeUnopened } from "./suspension/close.js";
 
 function parameter(
-    frame: mut<Frame>, source: Source, inputs: mut<IdList<Binding>>, id: BindingRef, index: uint32,
+    frame: mut<Frame>,
+    source: Source,
+    inputs: mut<IdList<Binding>>,
+    id: BindingRef,
+    index: uint32,
 ): void {
     const base = named(frame.link, frame.homes.base(id));
     const row = source.body.binding(id);
@@ -47,7 +64,7 @@ function parameter(
 }
 
 function parameters(frame: mut<Frame>, source: Source): IdList<Binding> {
-    const signature = source.body.signature;
+    const signature: borrow<Signature> = source.body.signature;
     let inputs = new IdList<Binding>();
     const receiver = signature.receiver;
     if (receiver !== null && !source.layout.classes.method(source.body.number)) {
@@ -92,23 +109,21 @@ export function routineForm(source: Source): RoutineForm {
     return is<SequenceBody>(form) ? generatorRoutine : plainRoutine;
 }
 
-export function writeBody(link: mut<Link>, program: Program, layout: Layout, number: uint32, domain: Domain): Routine {
-    const body = selectedBody(layout.selection, number, domain);
-    const source = new Source(program, layout, body);
-    link.from(program, body.definition.site);
+export function writeBody(link: mut<Link>, source: Source): Routine {
+    const body: borrow<SelectedBody> = source.body;
+    link.from(source.program, body.definition.site);
     const homes = new Homes(link, source);
-    const cleanup = projectCleanup(body, homes);
-    let frame = new Frame(link, move(homes), move(cleanup));
+    let frame = new Frame(link, move(homes));
     const inputs = parameters(frame, source);
     const params = frame.link.tree.bindings.run(inputs);
     frame.enter();
-    const initial = body.initial;
+    const initial: borrow<Suspension | null> = body.initial;
     if (initial !== null) {
         closeUnopened(frame, source, initial);
     }
     const owed = frame.leave();
     const form = body.form;
-    const plain = is<ConstructorBody>(form) && layout.classes.maker(body.signature.result.type) === null;
+    const plain = is<ConstructorBody>(form) && source.layout.classes.maker(body.signature.result.type) === null;
     if (plain && is<ConstructorBody>(form)) {
         const receiver = named(frame.link, frame.homes.base(form.receiver));
         const empty = object(frame.link.tree, new IdList<FieldValue>());
@@ -116,7 +131,8 @@ export function writeBody(link: mut<Link>, program: Program, layout: Layout, num
     }
     writeStatement(frame, source, body.root);
     if (plain && is<ConstructorBody>(form)) {
-        frame.statement(new Return(frame.homes.value(form.receiver)));
+        const result = frame.homes.value(form.receiver);
+        frame.statement(new Return(result));
     }
     const result = frame.finish();
     if (owed.count() === 0) {

@@ -1,12 +1,20 @@
+import type { Types } from "@types/formation/formation";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Call } from "@core/bodies/expressions";
 import { MachineTarget } from "@core/operations/machine";
 import type { ClosureKey, ExternalKey, InstanceKey } from "@core/storage/key";
 import { CallSignature } from "@core/storage/signature";
-import { Error, is, type mut, type uint32 } from "@platform/core";
+import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
-import { Callable, DispatchSlot, Forward, type Invocation, Submissions } from "@program/targets/control/bodies";
+import {
+    type Target,
+    Callable,
+    DispatchSlot,
+    Forward,
+    type Invocation,
+    Submissions,
+} from "@program/targets/control/bodies";
 import type { Use } from "@program/targets/control/events";
 import { returnsPlace } from "../../layout/loans/forms.js";
 import { replaceable } from "../../layout/model/shape.js";
@@ -32,20 +40,25 @@ function resultKey(source: Source, target: Invocation): boolean {
     if (is<CallSignature>(signature)) {
         return returnsPlace(source.program, signature);
     }
-    const types = source.program.types;
+    const types: borrow<Types> = source.program.types;
     return replaceable(types, types.resultType(signature), types.resultBinding(signature).access);
 }
 
 function nativeTarget(
-    frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, inputs: List<Stored>, forward: Forward | null,
+    frame: mut<Frame>,
+    source: Source,
+    call: Call<Use, Invocation>,
+    inputs: List<Stored>,
+    forward: Forward | null,
 ): ExpressionId {
-    const target = call.target.target;
+    const target: borrow<Target> = call.target.target;
     if (forward !== null) {
         const helper = frame.link.host(source.program, forward.number);
         return reference(frame.link.tree, helper);
     }
     if (is<DispatchSlot>(target)) {
-        const receiver = rowAt(inputs, call.callee === null ? 0 : 1).value;
+        const first: uint32 = call.callee === null ? 0 : 1;
+        const receiver = rowAt(inputs, first).value;
         const table = member(frame.link.tree, receiver, methodsName);
         return member(frame.link.tree, table, memberName(target.position));
     }
@@ -61,7 +74,8 @@ function nativeTarget(
     }
     if (is<Id<InstanceKey>>(target)) {
         if (source.layout.classes.method(target.position)) {
-            const receiver = rowAt(inputs, call.callee === null ? 0 : 1).value;
+            const first: uint32 = call.callee === null ? 0 : 1;
+            const receiver = rowAt(inputs, first).value;
             return member(frame.link.tree, receiver, source.layout.classes.name(source.program, target));
         }
         const name = frame.link.instance(source.program, target);
@@ -71,9 +85,13 @@ function nativeTarget(
 }
 
 export function invoke(
-    frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, inputs: List<Stored>, kernel: Forward | Submissions | null,
+    frame: mut<Frame>,
+    source: Source,
+    call: Call<Use, Invocation>,
+    inputs: List<Stored>,
+    kernel: Forward | Submissions | null,
 ): Stored {
-    const target = call.target.target;
+    const target: borrow<Target> = call.target.target;
     const event = eventAt(source.body, call.invoke);
     if (is<MachineTarget>(target)) {
         return emitMachine(frame, source, target, inputs, event);

@@ -1,5 +1,14 @@
+import type { Fault } from "@types/domains/operators";
 import {
-    Literal, Element, Field, SharedField, ArmValue, FieldGroup, AppendRange,
+    type ExpressionKind,
+    type ThroughLoan,
+    Literal,
+    Element,
+    Field,
+    SharedField,
+    ArmValue,
+    FieldGroup,
+    AppendRange,
     Read,
     Projection,
     TypeTest,
@@ -20,22 +29,29 @@ import {
     Wait,
 } from "@core/bodies/expressions";
 import { BindingRef, type ExpressionRef, type Point } from "@core/bodies/structure";
-import { Error, is, move, type mut, type uint32 } from "@platform/core";
-import type { Suspension, Use } from "@program/targets/control/events";
+import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
+import type { Outcome, Location, Change, Suspension, Use } from "@program/targets/control/events";
 import { Forward, type Invocation, type Submissions } from "@program/targets/control/bodies";
 import { Address, content, fieldRow, Stored } from "../values/place.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
 import { IdList } from "@base/identity/list";
-import { appendRow, createList, popRow, rowAt, rowCount } from "@platform/list";
+import { type List, appendRow, createList, popRow, rowAt, rowCount } from "@platform/list";
 import { NoWork } from "@program/targets/control/cleanup";
 import { BoundCheck, EntryKey, type Event, Path } from "@program/targets/control/events";
 import { ArrayShape, ListShape, SliceShape } from "../../layout/model/shape.js";
 import { runtimeBackground, runtimeTakeTask } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { Assign, Choice, Element as Index, type Expression, type FieldValue } from "../../tree/expression.js";
-import { operatorAdd, operatorAnd, operatorAwait, operatorCoalesce, operatorNot, operatorOr } from "../../tree/operator.js";
+import {
+    operatorAdd,
+    operatorAnd,
+    operatorAwait,
+    operatorCoalesce,
+    operatorNot,
+    operatorOr,
+} from "../../tree/operator.js";
 import { Constant, Evaluate, If, type Statement, Variable } from "../../tree/statement.js";
 import { applyChanges } from "../cleanup/ends.js";
 import { onExit, protectedWork } from "../cleanup/entries.js";
@@ -56,7 +72,6 @@ import { handoff, invoke } from "./calls.js";
 import { closure } from "./closures.js";
 import { appendRange, installField, installGroup } from "./construction.js";
 import { observe, save } from "./places.js";
-
 
 export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef): Stored {
     const site = source.body.expression(id).site;
@@ -93,7 +108,7 @@ export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, 
 export function writeProjection(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Projection<Use>): Stored {
     const base = writeUse(frame, source, node.base);
     const type = source.body.expression(node.base.expression).type;
-    const part = node.part;
+    const part: borrow<Field | SharedField | ArmValue | Element<Use> | ThroughLoan> = node.part;
     let value = load(frame, base);
     if (is<Field>(part)) {
         value = member(frame.link.tree, value, fieldRow(source, type, part.position).name);
@@ -159,32 +174,42 @@ export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef
     // Left spines can be much deeper than native or compiler recursion permits.
     let parents = createList<ExpressionRef>();
     let current = id;
-    let child = node.left;
+    let child = node.left.expression;
     while (true) {
-        const nested = source.body.expression(child.expression).kind;
+        const nested: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(child).kind;
         if (!is<Scalar<Use>>(nested)) {
             break;
         }
         appendRow(parents, current);
-        current = child.expression;
-        child = nested.left;
+        current = child;
+        child = nested.left.expression;
     }
-    let left = writeUse(frame, source, child);
+    const first: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(current).kind;
+    if (!is<Scalar<Use>>(first)) {
+        throw new Error("Expected a scalar at the base of the operand chain");
+    }
+    let left = writeUse(frame, source, first.left);
     let height: uint32 = 0;
     while (true) {
         const row = source.body.expression(current);
         frame.link.from(source.program, row.site);
-        const operation = row.kind;
+        const operation: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
         if (!is<Scalar<Use>>(operation)) {
             throw new Error("Invalid pending scalar");
         }
-        const right = operation.right;
+        const right: borrow<Use | null> = operation.right;
         let value: ExpressionId;
         if (right === null) {
             value = single(frame, operation.operation, left.value);
         } else {
             const args = pair(frame, source, left.value, right);
-            value = arithmetic(frame, operation.operation, args.at(0), args.at(1), fault(source, current, "Arithmetic"));
+            value = arithmetic(
+                frame,
+                operation.operation,
+                args.at(0),
+                args.at(1),
+                fault(source, current, "Arithmetic"),
+            );
         }
         height += 1;
         if (height === 100) {
@@ -196,7 +221,7 @@ export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef
             return left;
         }
         current = popRow(parents);
-        const parent = source.body.expression(current).kind;
+        const parent: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(current).kind;
         if (!is<Scalar<Use>>(parent)) {
             throw new Error("Invalid scalar parent");
         }
@@ -271,7 +296,8 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
     } else {
         initial = object(frame.link.tree, new IdList<FieldValue>());
     }
-    frame.statement(new Constant(named(frame.link, receiver), initial));
+    const receiverName = named(frame.link, receiver);
+    frame.statement(new Constant(receiverName, initial));
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         if (is<AppendRange<Use>>(part)) {
@@ -325,9 +351,13 @@ export function writeFunctionValue(
     for (let i: uint32 = 0; i < rowCount(node.captures); i += 1) {
         const use = rowAt(node.captures, i);
         const item = writeUse(frame, source, use);
-        const place = use.place;
-        if (place !== null && is<BindingRef>(place.root) && rowCount(place.path) === 0 &&
-            source.body.binding(place.root).storage.sharedCell) {
+        const place: borrow<Location | null> = use.place;
+        if (
+            place !== null &&
+            is<BindingRef>(place.root) &&
+            rowCount(place.path) === 0 &&
+            source.body.binding(place.root).storage.sharedCell
+        ) {
             appendRow(captures, new Stored(frame.homes.base(place.root), null));
         } else {
             appendRow(captures, held(frame, item));
@@ -344,17 +374,17 @@ export function writeCall(
     kernel: Forward | Submissions | null,
 ): Stored {
     let args = createList<Stored>();
-    const callee = node.callee;
+    const callee: borrow<Use | null> = node.callee;
     if (callee !== null) {
         const name = writeUse(frame, source, callee);
         appendRow(args, held(frame, name));
     }
-    const receiver = node.receiver;
+    const receiver: borrow<Use | null> = node.receiver;
     if (receiver !== null) {
         const item = writeUse(frame, source, receiver);
         appendRow(args, held(frame, item));
     }
-    const changes = eventAt(source.body, node.handoff).changes;
+    const changes: borrow<List<Change>> = eventAt(source.body, node.handoff).changes;
     for (let i: uint32 = 0; i < rowCount(node.inputs); i += 1) {
         const item = writeUse(frame, source, rowAt(node.inputs, i));
         const save = i + 1 < rowCount(node.inputs) || rowCount(changes) !== 0;
@@ -384,7 +414,7 @@ export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     const task = writeUse(frame, source, node.task);
     const driver = source.layout.selection.facts.driver;
     const promise = driver.frame === null ? task.value : frame.link.invoke1(runtimeTakeTask, task.value);
-    const waiting = node.waiting;
+    const waiting: borrow<Suspension> = node.waiting;
     const position = activeCase(frame, source, waiting);
     suspend(frame, source, waiting);
     const value = unary(frame.link.tree, operatorAwait, promise);
@@ -396,7 +426,7 @@ export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, 
 
 function selected(frame: mut<Frame>, source: Source, id: ExpressionRef): Stored {
     const row = source.body.expression(id);
-    const kind = row.kind;
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
     if (is<Literal>(kind)) {
         return writeLiteral(frame, source, id, kind);
     }
@@ -469,7 +499,7 @@ function held(frame: mut<Frame>, value: Stored): Stored {
 
 export function bounds(frame: mut<Frame>, source: Source, point: Point): void {
     const event = eventAt(source.body, point);
-    const check = event.check;
+    const check: borrow<Fault | BoundCheck | null> = event.check;
     if (event.reachable && is<BoundCheck>(check)) {
         checkBound(frame, source, check, event.site);
     }
@@ -539,7 +569,7 @@ function shortcut(frame: mut<Frame>, source: Source, left: Use, right: Use, deci
     assign(frame, items, result, alternative);
     const body = frame.link.tree.block(items);
     const test = decisive === null ? present(frame.link.tree, result.value) : result.value;
-    const enter = decisive === false ? test : unary(frame.link.tree, operatorNot, test);
+    const enter = decisive !== null && !decisive ? test : unary(frame.link.tree, operatorNot, test);
     frame.statement(new If(enter, body, null));
     return result;
 }
@@ -549,12 +579,16 @@ function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored
         return value;
     }
     const outcomes = outcomesAt(event, frame.context);
-    const failed = outcomes.failed;
+    const failed: borrow<Outcome | null> = outcomes.failed;
     let result = value;
     if (is<Path>(failed)) {
-        const entry = rowAt(frame.cleanup.entries, failed.transfer.entry.position);
-        if (!is<NoWork>(entry.start) || is<EntryKey>(entry.success) ||
-            rowCount(failed.transfer.changes) !== 0 || rowCount(entry.changes) !== 0) {
+        const entry = rowAt(source.cleanup.entries, failed.transfer.entry.position);
+        if (
+            !is<NoWork>(entry.start) ||
+            is<EntryKey>(entry.success) ||
+            rowCount(failed.transfer.changes) !== 0 ||
+            rowCount(entry.changes) !== 0
+        ) {
             result = temporary(frame, value.key !== null);
             let items = new IdList<Statement>();
             assign(frame, items, result, value);

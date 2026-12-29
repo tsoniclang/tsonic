@@ -1,3 +1,4 @@
+import type { SelectedKernels } from "@program/targets/selection/demand";
 import { Id } from "@base/identity/id";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "@platform/list";
@@ -73,7 +74,7 @@ export class OutputModules {
                 editRow(this.rows, file).constants.append(subject);
             }
         }
-        const kernels = selection.facts.kernels;
+        const kernels: borrow<SelectedKernels> = selection.facts.kernels;
         for (let i: uint32 = 0; i < kernels.hosts.count(); i += 1) {
             const number = kernels.hostNumber(kernels.hosts.at(i).position);
             if (number < selection.facts.bodies.count) {

@@ -1,7 +1,8 @@
+import type { Types } from "@types/formation/formation";
 import { IdList } from "@base/identity/list";
 import type { Source } from "../frame/source.js";
 import type { TypeId } from "@types/rows/type-rows";
-import { Error, is, type mut, type uint32 } from "@platform/core";
+import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import type { Layout } from "../../layout/layout.js";
 import { formNull, formObject, UnionShape } from "../../layout/model/shape.js";
 import { Choice, FieldValue } from "../../tree/expression.js";
@@ -72,8 +73,10 @@ function tagged(tree: mut<Tree>, arm: uint32, value: ExpressionId): ExpressionId
 
 // An untagged source may need a test per possible arm. Unwrapping needs a test only for absence.
 export function widensByArm(layout: Layout, from: TypeId, to: TypeId): boolean {
-    return layout.shapes.tagged(from) !== layout.shapes.tagged(to) &&
-        (layout.shapes.nullable(from) || is<UnionShape>(layout.shapes.at(from)));
+    return (
+        layout.shapes.tagged(from) !== layout.shapes.tagged(to) &&
+        (layout.shapes.nullable(from) || is<UnionShape>(layout.shapes.at(from)))
+    );
 }
 
 export function untagged(tree: mut<Tree>, value: ExpressionId, nullable: boolean): ExpressionId {
@@ -108,7 +111,7 @@ export function inUnion(
 }
 
 export function widen(tree: mut<Tree>, source: Source, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
-    const layout = source.layout;
+    const layout: borrow<Layout> = source.layout;
     if (layout.shapes.tagged(from) === layout.shapes.tagged(to)) {
         return value;
     }
@@ -119,7 +122,7 @@ export function widen(tree: mut<Tree>, source: Source, from: TypeId, to: TypeId,
     if (!is<UnionShape>(shape)) {
         return inUnion(tree, layout, to, from, value);
     }
-    const types = source.program.types;
+    const types: borrow<Types> = source.program.types;
     let result = widenArm(tree, layout, types.alternative(from, shape.count - 1), value);
     for (let i = shape.count - 1; i > 0; i -= 1) {
         const arm = types.alternative(from, i - 1);

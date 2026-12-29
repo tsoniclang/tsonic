@@ -3,8 +3,20 @@ import { Error, type borrow, is, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import {
-    type Arrival, BreakTo, CatchAt, Closing, type Context, ContinueAt, type Event,
-    FinalizeAt, Finish, Normal, Outcomes, Raise, type Reason, ReturnResult,
+    type Arrival,
+    BreakTo,
+    CatchAt,
+    Closing,
+    type Context,
+    ContinueAt,
+    type Event,
+    FinalizeAt,
+    Finish,
+    Normal,
+    Outcomes,
+    Raise,
+    type Reason,
+    ReturnResult,
 } from "@program/targets/control/events";
 
 export function eventAt(body: SelectedBody, point: Point): borrow<Event, body> {
@@ -16,8 +28,15 @@ export function eventAt(body: SelectedBody, point: Point): borrow<Event, body> {
 }
 
 function samePoint(left: Point, right: Point): boolean {
-    return left.phase === right.phase && left.node.owner.serial === right.node.owner.serial &&
-        is<StatementRef>(left.node) === is<StatementRef>(right.node) && left.node.position === right.node.position;
+    const a = left.node;
+    const b = right.node;
+    if (left.phase !== right.phase) {
+        return false;
+    }
+    if (is<StatementRef>(a)) {
+        return is<StatementRef>(b) && a.owner.serial === b.owner.serial && a.position === b.position;
+    }
+    return !is<StatementRef>(b) && a.owner.serial === b.owner.serial && a.position === b.position;
 }
 
 function sameClosing(left: List<Point>, right: List<Point>): boolean {
@@ -39,8 +58,12 @@ function sameReason(left: Reason, right: Reason): boolean {
     if (is<ContinueAt>(left)) {
         return is<ContinueAt>(right) && left.loop.position === right.loop.position;
     }
-    return (is<Closing>(left) && is<Closing>(right)) || (is<Raise>(left) && is<Raise>(right)) ||
-        (is<ReturnResult>(left) && is<ReturnResult>(right)) || (is<Normal>(left) && is<Normal>(right));
+    return (
+        (is<Closing>(left) && is<Closing>(right)) ||
+        (is<Raise>(left) && is<Raise>(right)) ||
+        (is<ReturnResult>(left) && is<ReturnResult>(right)) ||
+        (is<Normal>(left) && is<Normal>(right))
+    );
 }
 
 function sameArrival(left: Arrival, right: Arrival): boolean {
@@ -70,10 +93,14 @@ export function matches(left: Context, right: Context): boolean {
         const y = rowAt(right.waiting, i);
         const a = x.pending.payload;
         const b = y.pending.payload;
-        if (!samePoint(x.protect, y.protect) || !sameClosing(x.closing, y.closing) ||
-            !sameReason(x.pending.reason, y.pending.reason) || !x.pending.mode.same(y.pending.mode) ||
+        if (
+            !samePoint(x.protect, y.protect) ||
+            !sameClosing(x.closing, y.closing) ||
+            !sameReason(x.pending.reason, y.pending.reason) ||
+            !x.pending.mode.same(y.pending.mode) ||
             (a === null ? b !== null : b === null || a.position !== b.position) ||
-            rowCount(x.resume) !== rowCount(y.resume)) {
+            rowCount(x.resume) !== rowCount(y.resume)
+        ) {
             return false;
         }
         for (let j: uint32 = 0; j < rowCount(x.resume); j += 1) {
@@ -86,7 +113,7 @@ export function matches(left: Context, right: Context): boolean {
 }
 
 export function outcomesAt(event: Event, active: Context): borrow<Outcomes, event> {
-    const variants = event.outcomes;
+    const variants: borrow<Outcomes | List<Outcomes>> = event.outcomes;
     if (is<Outcomes>(variants)) {
         return variants;
     }

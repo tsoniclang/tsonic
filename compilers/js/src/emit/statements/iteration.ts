@@ -1,8 +1,8 @@
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { Cursor, Elements, Scalars, type Traversal } from "@core/bodies/statements";
+import { type Protocol, Cursor, Elements, Scalars, type Traversal } from "@core/bodies/statements";
 import { StatementRef } from "@core/bodies/structure";
-import { Error, is, type mut } from "@platform/core";
+import { type borrow, Error, is, type mut } from "@platform/core";
 import { CopyValue, type ItemDelivery, type Suspension, type Use } from "@program/targets/control/events";
 import { ListShape, SliceShape } from "../../layout/model/shape.js";
 import { Binding } from "../../tree/binding.js";
@@ -31,7 +31,7 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
         throw new Error("Traversal request outside its statement");
     }
     const name = label(frame, target, false);
-    const protocol = loop.protocol;
+    const protocol: borrow<Protocol<Use>> = loop.protocol;
     const type = source.body.expression(loop.source.expression).type;
     const shape = source.layout.shapes.at(type);
     const explicit = loop.close !== null && is<Cursor<Use>>(protocol);
@@ -46,9 +46,12 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
     const sequence = collection.value;
     if (is<Elements>(protocol)) {
         const native = protocol.index;
-        index = native === null ? frame.link.tree.bindings.add(new Binding("index"))
-            : named(frame.link, frame.homes.base(native));
-        const i = reference(frame.link.tree, index);
+        const binding =
+            native === null
+                ? frame.link.tree.bindings.add(new Binding("index"))
+                : named(frame.link, frame.homes.base(native));
+        index = binding;
+        const i = reference(frame.link.tree, binding);
         const count = countOf(frame, source, type, sequence);
         test = binary(frame.link.tree, operatorLess, i, count);
         let base = sequence;
@@ -111,7 +114,8 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
 export function deliver(frame: mut<Frame>, source: Source, loop: Walk, value: Stored): void {
     const type = source.body.binding(loop.item).type;
     const item = is<CopyValue>(loop.deliver.access)
-        ? new Stored(copied(frame.link, source.layout, type, value.value), null) : value;
+        ? new Stored(copied(frame.link, source.layout, type, value.value), null)
+        : value;
     declare(frame, source, loop.item, item);
     applyChanges(frame, eventAt(source.body, loop.deliver.point).changes);
 }
@@ -126,7 +130,7 @@ export function exhaust(frame: mut<Frame>, source: Source, loop: Walk): void {
 }
 
 export function close(frame: mut<Frame>, source: Source, loop: Walk): void {
-    const release = loop.close;
+    const release: borrow<Use | null> = loop.close;
     if (release !== null) {
         const result = writeUse(frame, source, release);
         frame.effect(result.value);

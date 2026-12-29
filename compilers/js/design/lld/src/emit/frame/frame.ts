@@ -1,3 +1,4 @@
+import type { List } from "@platform/list";
 import { design } from "../../../design.js";
 import { PairIndex } from "@base/identity/pair-index";
 import type { Id } from "@base/identity/id";
@@ -11,7 +12,6 @@ import { Protect, type Statement } from "../../tree/statement.js";
 import { type ExpressionId } from "./expression.js";
 import type { Link } from "./link.js";
 import type { Homes } from "./bindings.js";
-import type { Cleanup } from "@program/targets/control/cleanup";
 import type { Context } from "@program/targets/control/events";
 import type { SourceSite } from "@program/rows/program";
 
@@ -34,23 +34,21 @@ export class Frame {
     link: mut<Link>;
     /** [lld] Stable native locations for this body only. */
     readonly homes: Homes;
-    /** [lld] Single projection indexed by the body's own entries. */
-    readonly cleanup: Cleanup;
     /** [lld] Exact active waiting and closing case, saved across nested regions. */
     context: Context;
     labels: PairIndex;
     /** [lld] Native booleans indexed by scope and flag. */
     guards: PairIndex;
     /** [lld] Snapshots valid only in the current cleanup entry. */
-    samples: PairIndex;
+    samples: List<PairIndex>;
     /** [lld] Caller-provided trailing key destination for a returned address. */
     outputKey: Id<Binding> | null;
     /** [lld] Actual nesting at the current child, including the depth of an enclosing closure creation. */
     depth: uint32;
     executor: Id<Binding> | null;
 
-    /** [lld] Enter an empty native block with the prepared homes and cleanup. */
-    constructor(link: mut<Link>, homes: owned<Homes>, cleanup: owned<Cleanup>) {
+    /** [lld] Enter an empty native block with the prepared homes and a stack of snapshots for nested cleanup entries. */
+    constructor(link: mut<Link>, homes: owned<Homes>) {
         design();
     }
 

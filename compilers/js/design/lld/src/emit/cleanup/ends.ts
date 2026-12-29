@@ -1,3 +1,9 @@
+import type { ScopeRef } from "@core/bodies/structure";
+/** [lld] Initialize only the guards selected for this scope at its lexical entrance. */
+export function initialize(frame: mut<Frame>, source: Source, scope: ScopeRef): void {
+    design();
+}
+
 /** [lld] Emit the actual observable work and the guard changes on its own edge. */
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";

@@ -1,7 +1,8 @@
+import type { Fault } from "@types/domains/operators";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { Error, is, type mut, type uint32 } from "@platform/core";
-import { type List, rowAt, rowCount } from "@platform/list";
+import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
+import { editRow, type List, rowAt, rowCount } from "@platform/list";
 import type { ScopeRef } from "@core/bodies/structure";
 import type { SourceSite } from "@program/rows/program";
 import { type End, EndOffer, EndRange, EndValue } from "@program/targets/control/cleanup";
@@ -12,17 +13,17 @@ import { TruthLiteral } from "../../tree/literal.js";
 import { operatorNot } from "../../tree/operator.js";
 import { Constant, If, Variable } from "../../tree/statement.js";
 import { runtimeCutList } from "../../runtime/catalog.js";
-import { coordinate } from "../expressions/bounds.js";
+
 import { Closed } from "../frame/closed.js";
 import { eventAt } from "../frame/events.js";
 import { type ExpressionId, reference, unary } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { content, placeAddress } from "../values/place.js";
+import { coordinate, content, placeAddress } from "../values/place.js";
 import { endAction, released } from "./release.js";
 
-export function initialize(frame: mut<Frame>, scope: ScopeRef): void {
-    const region = rowAt(frame.cleanup.regions, scope.position);
+export function initialize(frame: mut<Frame>, source: Source, scope: ScopeRef): void {
+    const region = rowAt(source.cleanup.regions, scope.position);
     if (region === null) {
         return;
     }
@@ -47,11 +48,16 @@ export function capture(frame: mut<Frame>, guard: Guard): void {
     const id = frame.link.tree.bindings.add(new Binding("wasLive"));
     const value = flag(frame, guard);
     frame.statement(new Constant(id, value));
-    frame.samples.insert(guard.scope.position, guard.position, id.position);
+    const top = rowCount(frame.samples) - 1;
+    editRow(frame.samples, top).insert(guard.scope.position, guard.position, id.position);
 }
 
 export function sampled(frame: mut<Frame>, guard: Guard): ExpressionId {
-    const id = frame.samples.lookup(guard.scope.position, guard.position);
+    const count = rowCount(frame.samples);
+    if (count === 0) {
+        return flag(frame, guard);
+    }
+    const id = rowAt(frame.samples, count - 1).lookup(guard.scope.position, guard.position);
     return id === null ? flag(frame, guard) : reference(frame.link.tree, new Id<Binding>(id));
 }
 
@@ -94,7 +100,7 @@ export function writeEnd(frame: mut<Frame>, source: Source, work: End, site: Sou
         const value = content(frame.link.tree, address);
         result = released(frame.link, types, work.type, value);
     } else if (is<EndRange>(work)) {
-        const bounds = eventAt(source.body, work.bounds).check;
+        const bounds: borrow<Fault | BoundCheck | null> = eventAt(source.body, work.bounds).check;
         if (!is<BoundCheck>(bounds)) {
             throw new Error("Shortening without selected interval");
         }

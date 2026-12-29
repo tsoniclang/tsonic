@@ -357,7 +357,7 @@ test("UTF-8 and UTF-16 hosts print the same identifiers, escapes, columns and di
     const { withCaseDriver, frameSource } = await import(new URL("../program/entry/executor.mjs", cases));
     const check = (api, text) => api.checkSource(build(withCaseDriver(api, frameSource), projectOf({ source: text })));
     function files(api) {
-        const { program, diagnostics } = check(api, source);
+        const { assembly: program, diagnostics } = check(api, source);
         assert.ok(program, JSON.stringify(diagnostics));
         const { request, issue } = api.prepareJavaScript(program, api.createChoices());
         assert.equal(issue, null);

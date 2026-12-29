@@ -7,7 +7,7 @@ import { attrCname } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { textOfInstance, textOfType } from "@program/types/type-text";
-import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
+import { type origins, type borrow, Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import type { Layout } from "../layout/layout.js";
 import { concat } from "../platform/format.js";
 import type { RuntimeFiles } from "../runtime/files.js";
@@ -17,13 +17,14 @@ import type { OutputModule } from "../selection/modules.js";
 import { ClassItem, Method, ConstantItem, Export, FunctionItem, Reexport } from "../tree/module.js";
 import { Tree } from "../tree/tree.js";
 import { functionNote, typeNotes } from "./attributes.js";
-import { Host } from "@program/targets/control/bodies";
+import { type SelectedBody, Host } from "@program/targets/control/bodies";
 import { Anonymous, Arrow } from "../tree/expression.js";
 import { routineForm, writeBody } from "./body.js";
 import { newConstant } from "./values/constant.js";
 import { writeHelpers } from "./adapters/helper.js";
 import { itemSite, Link } from "./frame/link.js";
-import { Source } from "./frame/source.js";
+import { projectCleanup } from "./cleanup/entries.js";
+import { selectedBody, Source } from "./frame/source.js";
 
 export function checkAttributes(program: Program, attributes: List<uint32>): Refusal | null {
     for (let index: uint32 = 0; index < rowCount(attributes); index += 1) {
@@ -37,26 +38,33 @@ export function checkAttributes(program: Program, attributes: List<uint32>): Ref
     return null;
 }
 
+export function routineSource(program: Program, layout: Layout, number: uint32): origins<Source, program | layout> {
+    const body = selectedBody(layout.selection, number, new Host());
+    const cleanup = projectCleanup(body);
+    return new Source(program, layout, body, move(cleanup));
+}
+
 function closures(link: mut<Link>, program: Program, layout: Layout): void {
     for (let number = link.nextClosure(); number !== null; number = link.nextClosure()) {
-        const domain = new Host();
-        const source = new Source(program, layout, layout.selection.body(number, domain));
-        const routine = writeBody(link, program, layout, number, domain);
+        const source = routineSource(program, layout, number);
+        const routine = writeBody(link, source);
         const site = link.creation();
         if (site === null) {
             throw new Error("Missing lexical creation");
         }
         const expression = site.expression;
         const form = routineForm(source);
-        const value = form.star ? new Anonymous(form, routine) : new Arrow(routine, false, form.waits);
+        const value: Anonymous | Arrow = form.star
+            ? new Anonymous(form, routine)
+            : new Arrow(routine, false, form.waits);
         link.tree.completeFunction(expression, value);
     }
 }
 
 function routineOf(link: mut<Link>, program: Program, source: Source, id: InstanceId): FunctionItem {
     link.begin(program, id);
-    const body = source.body;
-    const routine = writeBody(link, program, source.layout, body.number, body.domain);
+    const body: borrow<SelectedBody> = source.body;
+    const routine = writeBody(link, source);
     const binding = link.host(program, body.number);
     functionNote(link.tree, program, id, binding);
     closures(link, program, source.layout);
@@ -64,20 +72,20 @@ function routineOf(link: mut<Link>, program: Program, source: Source, id: Instan
 }
 
 function writeFunction(link: mut<Link>, program: Program, layout: Layout, number: uint32): void {
-    const selected = layout.selection.body(number, new Host());
-    const id = selected.id;
-    if (!is<Id<InstanceKey>>(id)) {
-        throw new Error("Lexical closure scheduled as a module definition");
-    }
     if (layout.classes.method(number)) {
         return;
     }
+    const source = routineSource(program, layout, number);
+    const id = source.body.id;
+    if (!is<Id<InstanceKey>>(id)) {
+        throw new Error("Lexical closure scheduled as a module definition");
+    }
     const row = program.instance(id);
-    const source = new Source(program, layout, selected);
     const maker = routineOf(link, program, source, id);
     if (number >= layout.selection.facts.bodies.count) {
         link.item(maker);
-        link.item(new Export(maker.binding, link.links.variant(number)));
+        const name = link.links.variant(number);
+        link.item(new Export(maker.binding, name));
         return;
     }
     if (!layout.classes.constructs(program, id)) {
@@ -95,7 +103,7 @@ function writeFunction(link: mut<Link>, program: Program, layout: Layout, number
     let methods = new IdList<Method>();
     for (let cursor = layout.classes.first(type); cursor !== 0; cursor = layout.classes.after(cursor)) {
         const method = new Id<InstanceKey>(cursor - 1);
-        const inside = new Source(program, layout, layout.selection.body(method.position, new Host()));
+        const inside = routineSource(program, layout, method.position);
         const body = routineOf(link, program, inside, method);
         methods.append(link.tree.methods.add(new Method(layout.classes.name(program, method), body)));
     }
@@ -163,10 +171,7 @@ function failed(program: Program, link: Link, cause: owned<Error>): InternalErro
               : constantName(program, item);
     const whole = type === null ? name : concat(concat(name, ", for the type "), textOfType(program, type));
     const text = concat("Internal error in the output of ", whole);
-    return new InternalError(
-        new Refusal(codeInternal, text, origin),
-        move(cause),
-    );
+    return new InternalError(new Refusal(codeInternal, text, origin), move(cause));
 }
 
 // Writes the output module at this position of `links.modules`, and adds the runtime files that it uses.

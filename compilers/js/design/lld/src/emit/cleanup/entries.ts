@@ -7,10 +7,9 @@ import type { SelectedBody } from "@program/targets/control/bodies";
 import type { Cleanup } from "@program/targets/control/cleanup";
 import type { Block } from "../../tree/block.js";
 import type { Departure, EntryKey } from "@program/targets/control/events";
-import type { Homes } from "../frame/bindings.js";
 
-/** [lld] Call body.cleanup(retained(homes)) once. Preserve null regions, nonempty scope entries, local installations and all successors. */
-export function projectCleanup(body: SelectedBody, homes: Homes): Cleanup {
+/** [lld] Call body.cleanup(retained()) once. Preserve null regions, nonempty scope entries, local installations and all successors. */
+export function projectCleanup(body: SelectedBody): Cleanup {
     design();
 }
 

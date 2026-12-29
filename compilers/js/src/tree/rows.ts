@@ -21,13 +21,13 @@ export class Rows<Row extends ImplicitlyCopyable> {
     }
     add(this: mut<Rows<Row>>, row: Row): Id<Row> {
         const id = new Id<Row>(rowCount(this.rows));
-        appendRow(this.rows, row);
+        appendRow<Row | null>(this.rows, row);
         return id;
     }
 
     reserve(this: mut<Rows<Row>>): Id<Row> {
         const id = new Id<Row>(rowCount(this.rows));
-        appendRow(this.rows, null);
+        appendRow<Row | null>(this.rows, null);
         return id;
     }
 
@@ -35,7 +35,7 @@ export class Rows<Row extends ImplicitlyCopyable> {
         if (id.position >= rowCount(this.rows) || rowAt(this.rows, id.position) !== null) {
             throw new Error("Invalid native row reservation");
         }
-        replaceRow(this.rows, id.position, row);
+        replaceRow<Row | null>(this.rows, id.position, row);
     }
 
     at(id: Id<Row>): origins<Row, this> {

@@ -34,7 +34,12 @@ export function links(request, options) {
             site.id === "turn#later" || (site.instance === "app" && site.source === "turn" && site.name === "later"),
     );
     if (later) {
-        api.linkFunction(options, later.id, "function", "node:timers/promises", "named", "setImmediate");
+        api.linkFunction(
+            options,
+            later.id,
+            "function",
+            api.libraryExport("node:timers/promises", "named", "setImmediate"),
+        );
         api.linkValue(options, "task", 1);
         api.linkValue(options, "same", 0);
     }
@@ -45,7 +50,7 @@ export function links(request, options) {
             (site.instance === "app" && site.source === "entry" && site.name === "foreign"),
     );
     if (forward) {
-        api.linkFunction(options, forward.id, "native", "./boundary.mjs", "named", "same");
+        api.linkFunction(options, forward.id, "native", api.libraryExport("./boundary.mjs", "named", "same"));
     }
     const native = functions.filter(
         site =>
@@ -69,9 +74,7 @@ export function links(request, options) {
             options,
             id,
             make ? "native new" : "native",
-            "./boundary.mjs",
-            method && !make ? "object" : "named",
-            symbol,
+            api.libraryExport("./boundary.mjs", method && !make ? "object" : "named", symbol),
         );
     }
     return forward !== undefined || native.length !== 0;

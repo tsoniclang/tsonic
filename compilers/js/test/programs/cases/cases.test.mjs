@@ -27,7 +27,7 @@ test("the output of every case that the frontend accepts as written gives the re
 // STEP=1 takes all cases, and FIRST other ones.
 test("JavaScript refuses the described marker at its alias and names the library item", async () => {
     const { describedAttribute } = await load("attributes.mjs");
-    const { program } = describedAttribute(api);
+    const { assembly: program } = describedAttribute(api);
     assert.ok(program);
     const options = api.createOptions(false);
     const choices = api.createChoices();
@@ -81,11 +81,11 @@ test("only selected declarations supply markers, even when two aliases share a l
         'attr(cname("foreign"));',
         "export function foreign(): int32 { return 1; }",
     ].join("\n");
-    const { program } = api.checkSource(
+    const { assembly: program } = api.checkSource(
         build(api, projectOf({ source, library: true, ambient: { app: ["lang:all"] } })),
     );
     assert.ok(program);
-    const entry = name => api.programEntries(program).findIndex(row => row.name === name);
+    const entry = name => api.programEntries(program.program).findIndex(row => row.name === name);
     const current = entry("current"),
         prior = entry("prior"),
         foreign = entry("foreign");
@@ -124,7 +124,7 @@ for (const [name, [lost, others, start, related]] of taskLosses) {
         }
         const { emitted, wrong } = await everyOutput(api, cases, {
             emit(program, positions) {
-                const entries = api.programEntries(program);
+                const entries = api.programEntries(program.program);
                 const names = positions.map(i => entries[i].name);
                 assert.deepEqual(
                     names.filter(n => !lost.includes(n)),

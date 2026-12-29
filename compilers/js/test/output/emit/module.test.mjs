@@ -59,7 +59,7 @@ for (const [name, [depth, head, tail]] of Object.entries(forms)) {
         assert.equal(api.count(true), expected);
         assert.equal(api.count(false), ["branches", "alternatives", "loops"].includes(name) ? 4 : expected);
         const root = { instance: "app", module: "main.ts", bytes: Buffer.from(source(depth + 1)), named: null };
-        const { program, limit } = target.checkSource(await collect(target, false, [root], {}));
+        const { assembly: program, limit } = target.checkSource(await collect(target, false, [root], {}));
         assert.equal(program, null);
         assert.equal(limit.dimension, "depth");
     });
@@ -177,7 +177,7 @@ function constant(depth, shared) {
 
 test("a compiler limit reports its exact work count", () => {
     const limit = { dimension: "work", requested: 9007199254740993n };
-    const api = { checkSource: () => ({ program: null, issue: null, limit, diagnostics: [] }) };
+    const api = { checkSource: () => ({ assembly: null, issue: null, limit, diagnostics: [] }) };
     assert.throws(() => accepted(api, null), { message: '{"dimension":"work","requested":"9007199254740993"}' });
 });
 

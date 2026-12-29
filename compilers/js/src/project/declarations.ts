@@ -109,7 +109,7 @@ function keys(d: mut<Declaration>, row: JavaScriptExport): void {
 function parameters(d: mut<Declaration>, types: PublicTypes, entry: Entry, row: JavaScriptExport): void {
     const instance = types.program.instance(entry.instance);
     const inputs = instance.signature.inputs;
-    const selection = types.layout.selection;
+    const selection: borrow<Selection> = types.layout.selection;
     const body = selection.body(selection.facts.bodies.instance(entry.instance), new Host());
     keys(d, row);
     d.out.text("(");

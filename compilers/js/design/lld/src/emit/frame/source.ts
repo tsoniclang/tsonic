@@ -1,6 +1,7 @@
+import type { Cleanup } from "@program/targets/control/cleanup";
 /** [lld] Lend the selected body and native layout for one emission. Source does not own a second index. */
 import { design } from "../../../design.js";
-import type { borrow, uint32 } from "@platform/core";
+import type { owned, borrow, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Domain, SelectedBody } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/control/select";
@@ -19,8 +20,10 @@ export class Source {
     readonly layout: borrow<Layout, layout>;
     /** [lld] Root, signature, named bindings, occurrences and suspension contract. */
     readonly body: borrow<SelectedBody, body>;
+    /** [lld] Own one read-only cleanup projection per routine. Keep it independent of mutations to the tree and guard stack. */
+    readonly cleanup: Cleanup;
     /** [lld] Bind all three loans for the duration of this emission. */
-    constructor(program: Program, layout: Layout, body: SelectedBody) {
+    constructor(program: Program, layout: Layout, body: SelectedBody, cleanup: owned<Cleanup>) {
         design();
     }
 }

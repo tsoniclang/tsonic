@@ -64,17 +64,17 @@ async function compilerProject(api, input, combined) {
 // Checks the compiler with `api`, a compiler of any generation, and emits it if there is a destination.
 export async function compile(api, input, combined, runtime, destination) {
     const { project, declarations, interfaces } = await compilerProject(api, input, combined);
-    const program = accepted(api, project);
+    const assembly = accepted(api, project);
     console.log(
         "Accepted",
-        api.programModules(program).length,
+        api.programModules(assembly.program).length,
         "modules",
-        api.programEntries(program).length,
+        api.programEntries(assembly.program).length,
         "entries",
     );
     if (destination === undefined) {
         return;
     }
     const { generate } = await import("./generate.mjs");
-    await generate(api, program, { declarations, interfaces }, runtime, destination);
+    await generate(api, assembly, { declarations, interfaces }, runtime, destination);
 }

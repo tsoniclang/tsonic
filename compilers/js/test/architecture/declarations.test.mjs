@@ -69,7 +69,7 @@ test("the results have the fields that the declarations name", async () => {
     );
     assert.deepEqual(Object.keys(sites[0]), fields("ExternalSite"));
     const options = api.createOptions(false);
-    api.linkFunction(options, sites[0].id, "native", "./events.mjs", "named", "run");
+    api.linkFunction(options, sites[0].id, "native", api.libraryExport("./events.mjs", "named", "run"));
     const { project: output, diagnostic: failure } = api.emitJavaScript(request, options);
     assert.equal(failure, null);
     assert.deepEqual(Object.keys(output), fields("JavaScriptProject"));
@@ -106,7 +106,7 @@ export function run(): int32 { const b = new Box(); return Box.make().size(); }`
         ),
     );
     api.addRoot(project, "app", "entry.ts");
-    const { program, diagnostics, issue, limit } = api.checkSource(project);
+    const { assembly: program, diagnostics, issue, limit } = api.checkSource(project);
     assert.ok(program, JSON.stringify({ diagnostics, issue, limit }));
     const choices = api.createChoices();
     api.selectName(choices, 0, "run");
@@ -157,7 +157,7 @@ test("the package describes exactly the accepted link rows and current target di
     assert.deepEqual(names("LinkConversion"), Object.keys(parts).sort());
     function linked(form, access) {
         const options = api.createOptions(false);
-        api.linkFunction(options, "owner/f", form, "./file.mjs", access, "default");
+        api.linkFunction(options, "owner/f", form, api.libraryExport("./file.mjs", access, "default"));
         return options;
     }
     for (const form of forms) {
