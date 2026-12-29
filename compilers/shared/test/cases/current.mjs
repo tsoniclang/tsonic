@@ -3,6 +3,7 @@ import * as host from "@tsonic/host";
 import { describe, state } from "../../bootstrap/statements.mjs";
 import { callAll } from "./emitted.mjs";
 import { excerpt } from "./text.mjs";
+import { limits as defaultLimits } from "./read.mjs";
 
 export function build(api, { modules, roots, library, maps, limits, ambients = [], libraries = [], statements = [] }) {
     const project = api.createProject(!library);
@@ -32,6 +33,11 @@ export function build(api, { modules, roots, library, maps, limits, ambients = [
         if (specifier !== null) {
             api.useAmbient(project, instance, specifier, path, start, end);
         }
+    }
+    // Case drivers contribute sources. A library description seals the
+    // source inputs. Exact-budget cases must measure only their own inputs.
+    if (api.installCaseDriver && Object.keys(defaultLimits).every(key => limits[key] === defaultLimits[key])) {
+        api.installCaseDriver(project);
     }
     // The answer of a target comes after everything else.
     for (const row of libraries) {

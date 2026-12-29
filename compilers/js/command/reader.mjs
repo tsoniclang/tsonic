@@ -24,7 +24,6 @@ export function runtime() {
 
 // One object per defining binding. Aliases and re-exports refer to the same object.
 function declaration(ts, node) {
-    const methods = [];
     const members = new Map();
     if (node && ts.isClassLike(node)) {
         for (const member of node.members) {
@@ -58,21 +57,18 @@ function declaration(ts, node) {
             }
             const form = isStatic ? "static" : "method";
             members.set(form + ":" + name, fn && { name, form, arity: fn.parameters.length });
-            if (isStatic && fn) {
-                methods.push(name);
-            }
         }
         const base = node.heritageClauses?.[0]?.types[0]?.expression;
         if (!base && !members.has("constructor")) {
             members.set("constructor", { name: "constructor", form: "constructor", arity: 0 });
         }
-        return { methods, form: "class", arity: 0, members, base: base && ts.isIdentifier(base) ? base.text : null };
+        return { form: "class", arity: 0, members, base: base && ts.isIdentifier(base) ? base.text : null };
     }
     if (node && (ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isArrowFunction(node))) {
         // Count written slots, including defaults and rest, without executing the module.
-        return { methods, form: "function", arity: node.parameters.length };
+        return { form: "function", arity: node.parameters.length };
     }
-    return { methods };
+    return {};
 }
 
 function definitions(ts, row, module) {
@@ -111,7 +107,7 @@ function definitions(ts, row, module) {
 }
 
 function statements(ts, file) {
-    const module = { locals: new Map(), direct: new Map(), stars: [], namespace: { methods: [] } };
+    const module = { locals: new Map(), direct: new Map(), stars: [], namespace: {} };
     for (const row of file.statements) {
         const from = row.moduleSpecifier?.text;
         if (ts.isExportDeclaration(row)) {
@@ -238,7 +234,7 @@ function resolveExport(root, name) {
             }
             continue;
         }
-        if (!ref.methods && ref.from === undefined) {
+        if (ref.local !== undefined && ref.from === undefined) {
             ref = module.locals.get(ref.local);
         }
         if (!ref) {
@@ -267,45 +263,6 @@ function sourceModule(path, inputs) {
     return modules(load("typescript"), path, inputs);
 }
 
-export function exported(path) {
-    const inputs = new Set();
-    const names = exportedNames(sourceModule(path, inputs));
-    return { names, files: [...inputs] };
-}
-
-function exportedNames(root) {
-    const names = new Set(),
-        visited = new Set([root]);
-    for (const module of visited) {
-        if (!module) {
-            return [];
-        }
-        for (const name of module.direct.keys()) {
-            if (name !== "default") {
-                names.add(name);
-            }
-        }
-        for (const star of module.stars) {
-            visited.add(module.resolve(star));
-        }
-    }
-    const result = [];
-    for (const name of names) {
-        if (name.includes("#")) {
-            continue;
-        }
-        const binding = resolveExport(root, name);
-        if (!binding) {
-            continue;
-        }
-        result.push(name);
-        for (const method of binding.methods) {
-            result.push(name + "#" + method);
-        }
-    }
-    return result;
-}
-
 const urlOf = path => encodeURI(path.replaceAll("\\", "/")).replaceAll("?", "%3F").replaceAll("#", "%23");
 
 // The import of a path from a module in `folder`. Nothing has to be there yet, and links are not followed.
@@ -328,17 +285,15 @@ const url = JSON.parse(readFileSync(0, "utf8"));
 const entries = [];
 if (url.startsWith("node:") && isBuiltin(url)) {
     const host = await import(url);
-    for (const [name, value] of Object.entries(host)) {
-        const fields = typeof value === "function" ? Object.getOwnPropertyDescriptors(value) : {};
-        const methods = Object.keys(fields).filter(key => typeof fields[key].value === "function");
-        entries.push([name, { methods }]);
+    for (const name of Object.keys(host)) {
+        entries.push([name, {}]);
     }
 }
 process.stdout.write(JSON.stringify(entries));`;
 
 function builtin(url, folder) {
     const direct = new Map(query(hostExports, url, folder));
-    return direct.size === 0 ? null : { direct, stars: [], namespace: { methods: [] } };
+    return direct.size === 0 ? null : { direct, stars: [], namespace: {} };
 }
 
 // How a module in `folder` imports the native files of libraries: by the name of the package, because npm can put the library

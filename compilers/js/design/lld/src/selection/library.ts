@@ -199,7 +199,8 @@ export class FunctionLinks {
     }
 }
 
-export function allocatesResult(key: RuntimeRole): boolean {
+// Operations that need the closed result layout or the selected task frame.
+export function needsAdapter(key: RuntimeRole): boolean {
     design();
 }
 

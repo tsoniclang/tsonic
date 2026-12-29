@@ -40,6 +40,8 @@ export class FrameFields {
         names.take(0, "awaited");
         names.take(0, "step");
         names.take(0, "drop");
+        names.take(0, "Executor");
+        names.take(0, "StepInput");
         this.names = move(names);
     }
 

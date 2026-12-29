@@ -255,7 +255,7 @@ function stepping(link: mut<Link>, source: Source, inlined: boolean): Method {
 // def drop(mut self, loop: Self.Executor) raises Failure: the unread answer of an ended task. A producer closes its item at IfReady.
 function dropping(link: mut<Link>, body: uint32, type: TypeId): Method {
     let inputs = new IdList<Parameter>();
-    const demanding = link.layout.looped(body);
+    const demanding = link.layout.selected.driver.executor !== null;
     const loop = frameParameter(link, inputs, demanding);
     const self = framePlace(link, body);
     const base = member(link.tree, self, "base");
@@ -317,14 +317,13 @@ function writeFrame(link: mut<Link>, source: Source, fields: FrameFields, inner:
     }
     const suspended = source.looped || source.form.same(taskForm);
     const bindingTrait = link.runtime(suspended ? runtimeSuspended : runtimeStepped);
-    const trait: ElementTrait | Id<Binding> = suspended
-        ? new ElementTrait(
-              bindingTrait,
-              source.looped ? loopInput(link).type : link.plain(intrinsicNoneType),
-              "Executor",
-              null,
-          )
-        : bindingTrait;
+    let trait: ElementTrait | Id<Binding> = bindingTrait;
+    if (suspended) {
+        const owner =
+            link.layout.selected.driver.executor === null ? link.plain(intrinsicNoneType) : loopInput(link).type;
+        const stepInput = source.looped ? owner : link.plain(intrinsicNoneType);
+        trait = new ElementTrait(bindingTrait, stepInput, "StepInput", owner);
+    }
     const form = new StructForm(
         link.names.frames.origins.reading(source.body, false),
         link.names.frames.origins.changing(source.body, false),

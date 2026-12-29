@@ -33,6 +33,42 @@
             {"call": "parent", "with": [false], "gives": 7, "evaluation": "CONST03"},
             {"call": "parent", "with": [true], "throws": "child failed", "evaluation": "CONST03"}
           ]
+        },
+        {
+          "name": "frame-type-names-as-inputs",
+          "library": true,
+          "source": [
+            "async function child(): Task<int32> { return 2; }",
+            "export async function sum(Executor: int32, StepInput: int32): Task<int32> {",
+            "    const n = await child();",
+            "    return n + Executor + StepInput;",
+            "}"
+          ],
+          "accepted": ["sum"],
+          "calls": [
+            {"call": "sum", "with": [3, 4], "gives": 9, "evaluation": "CONST03"}
+          ]
+        },
+        {
+          "name": "close-unread-task-with-owner",
+          "library": true,
+          "source": [
+            "async function inner(): Task<int32> { return 8; }",
+            "async function outer(): Task<Task<int32>> { return inner(); }",
+            "export async function discard(): Task<int32> {",
+            "    const pair = outer();",
+            "    return (await inner()) - 1;",
+            "}",
+            "export async function read(): Task<int32> {",
+            "    const nested = await outer();",
+            "    return await move(nested);",
+            "}"
+          ],
+          "accepted": ["discard", "read"],
+          "calls": [
+            {"call": "discard", "gives": 7, "evaluation": "CONST03"},
+            {"call": "read", "gives": 8, "evaluation": "CONST03"}
+          ]
         }
       ]
     }

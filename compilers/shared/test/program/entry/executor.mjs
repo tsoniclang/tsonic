@@ -20,10 +20,59 @@ export const frameSource = `
         return { wake: move(wake), stop: (): void => {} };
     }`;
 
-export function addFrame(api, project, source = frameSource) {
-    api.addModule(project, "driver", "frame.ts", Buffer.from(source));
+export const reportSource = "export function notify(error: owned<Error>, task: boolean): void {}";
+
+// Native case clients run one case at a time. The owner thread polls after
+// admission and retires a ticket before calling end. Only wake crosses threads.
+// Poll returns 1 for complete, 0 for a local wait and -1 for a foreign wait.
+export const caseFrame = `
+    import { Send } from "lang:capabilities";
+    import { attr, native } from "lang:attributes";
+
+    type Action = () => void;
+    type Notice = Action & Send;
+    type Rights = { wake: Notice; stop: Action };
+
+    attr(native({ fails: true, reenters: false, thread: "any", requires: "nothing" }), {
+        poll: native({ keeps: true, calls: ["later", "repeated"], accepts: "native" }),
+        end: native({ keeps: true, calls: ["later"], accepts: "native" })
+    });
+    declare function registerFrame(poll: owned<() => int32>, end: owned<Action>, independent: boolean): int32;
+
+    attr(native({ fails: false, reenters: false, thread: "any", requires: "nothing" }));
+    declare function wakeFrame(ticket: int32): void;
+
+    attr(native({ fails: true, reenters: true, thread: "any", requires: "nothing" }));
+    declare function stopFrame(ticket: int32): void;
+
+    export function accept(poll: owned<() => boolean | null>, end: owned<Action>, independent: boolean): origins<Rights, never> {
+        const ticket = registerFrame(move((): int32 => {
+            const done = poll();
+            if (done === null) { return -1; }
+            if (done) { return 1; }
+            return 0;
+        }), move(end), independent);
+        const wake: Notice = move((): void => { wakeFrame(ticket); });
+        return { wake: move(wake), stop: move((): void => { stopFrame(ticket); }) };
+    }`;
+
+export function addFrame(api, project, source = frameSource, reporter = reportSource) {
+    api.addModule(project, "driver", "frame.ts", Buffer.from(reporter === null ? source : source + "\n" + reporter));
     api.addModule(project, "driver", "public.ts", Buffer.from('export { accept as admit } from "./frame.js";'));
     api.addDriver(project, "frame", "driver", "public.ts", "admit");
+    if (reporter !== null) {
+        api.addDriver(project, "report", "driver", "frame.ts", "notify");
+    }
+}
+
+export function withCaseDriver(api, source) {
+    return {
+        ...api,
+        installCaseDriver(project) {
+            addFrame(api, project, source);
+            addExecutor(api, project);
+        },
+    };
 }
 
 export function addExecutor(api, project) {

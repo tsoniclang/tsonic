@@ -16,6 +16,7 @@ struct Owner(Movable):
 
 struct Signal(Suspended):
     comptime Executor = Owner
+    comptime StepInput = Owner
     var base: Base[NoneType]
 
     def __init__(out self):
@@ -44,6 +45,7 @@ struct Mark(Movable, not Deinitable else "planned"):
 # async function pause(name: string): Task<string> { const m = new Mark(name); await sleep(1); return name + "!"; }
 struct Pause(Suspended):
     comptime Executor = Owner
+    comptime StepInput = Owner
     var base: Base[String]
     var name: Keep[String]
     var m: Keep[Mark]
@@ -91,6 +93,7 @@ def pause(loop: Owner, var name: String) -> Task[String]:
 # async function* names(n: int32): AsyncSequence<string> { for (let i = 0; i < n; i += 1) yield await pause("n"); }
 struct Names(Suspended):
     comptime Executor = Owner
+    comptime StepInput = Owner
     var base: Base[String]
     var n: Keep[Int32]
     var i: Keep[Int32]
@@ -147,6 +150,7 @@ def names(loop: Owner, n: Int32) -> AsyncSequence[String]:
 # async function all(n: int32, stop: int32): Task<int32> { let c = 0; for await (const x of names(n)) { c += 1; if (c === stop) break; } return c; }
 struct All(Suspended):
     comptime Executor = Owner
+    comptime StepInput = Owner
     var base: Base[Int32]
     var n: Keep[Int32]
     var stop: Keep[Int32]

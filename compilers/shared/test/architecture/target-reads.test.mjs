@@ -534,6 +534,15 @@ test("reader and output utilities belong to the target command alone", () => {
     assert.throws(() => command('import { programModules } from "@index";'), /index.programModules/);
 });
 
+test("only the command can import the native slot convention through the project interface", () => {
+    const read = text => checkTargetReads(new Map([["command/target.ts", text]]));
+    const slots = 'import type { NativeSlots } from "@index";';
+    read(slots);
+    assert.throws(() => check(slots), /index.NativeSlots/);
+    assert.throws(() => read('export type { NativeSlots } from "@index";'), /index.NativeSlots/);
+    assert.throws(() => read('import { nativeSlots } from "@index";'), /index.nativeSlots/);
+});
+
 test("part 24 exposes the checked origin of each entry for reading only", () => {
     const imports =
         'import type { Program } from "@program/rows/program"; import type { Entry } from "@program/targets/selection/selection";';

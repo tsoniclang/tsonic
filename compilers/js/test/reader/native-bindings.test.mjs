@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { libraryLinks, readLibraries } from "../../command/reader.mjs";
 import { answerSteps } from "../../command/steps.mjs";
 
-test("native exports keep their formal slots, owners and original identity through aliases", () => {
+test("native exports keep their formal slots, owners and original identity through aliases", context => {
     const folder = mkdtempSync(join(tmpdir(), "tsonic-binding-"));
+    context.after(() => rmSync(folder, { recursive: true, force: true }));
     const source = join(folder, "index.js");
     const base = join(folder, "port.js");
     writeFileSync(join(folder, "package.json"), '{"type":"module"}');
@@ -56,8 +57,9 @@ test("native exports keep their formal slots, owners and original identity throu
     assert.equal([...libraryLinks(folder, uses, sites, modules)][0][0], "refuse");
 });
 
-test("a noncallable export supplies no native function and a malformed program is refused", () => {
+test("a noncallable export supplies no native function and a malformed program is refused", context => {
     const folder = mkdtempSync(join(tmpdir(), "tsonic-binding-"));
+    context.after(() => rmSync(folder, { recursive: true, force: true }));
     const source = join(folder, "plain.js");
     const uses = [{ folder, instance: "project", specifier: "./plain.js", source, names: ["read", "absent"] }];
     writeFileSync(source, "export const read = 3;");
@@ -67,8 +69,9 @@ test("a noncallable export supplies no native function and a malformed program i
     assert.equal(read().found[0].found, false);
 });
 
-test("a typed local module also gives the actual shapes and checks re-exported bytes", () => {
+test("a typed local module also gives the actual shapes and checks re-exported bytes", context => {
     const folder = mkdtempSync(join(tmpdir(), "tsonic-paired-"));
+    context.after(() => rmSync(folder, { recursive: true, force: true }));
     const source = join(folder, "index.js");
     const inner = join(folder, "inner.js");
     writeFileSync(join(folder, "package.json"), '{"type":"module"}');

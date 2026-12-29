@@ -369,7 +369,9 @@ test("recursive and shared public fields retain the leaf type beyond depth 128",
 });
 
 test("a visible result needs a selected owner input for the whole value or its exposed parts", () => {
-    const ticket = "class Ticket { @drop drop(this: mut<Ticket>): void {} close(): void {} }\n";
+    const ticket =
+        'import { drop } from "lang:classes"; import { Sequence, AsyncSequence } from "lang:sequences"; ' +
+        "class Ticket { @drop drop(this: mut<Ticket>): void {} close(): void {} }\n";
     const finish = "export function finish(t: owned<Ticket>): void {}";
     const reject = /main\.ts:2:\d+ JS_EXPORT No selected export takes back an owned Ticket/;
     const paths = [[], ["delivery"], ["item"], ["item"], ["element"], ["field:item"]];
@@ -419,6 +421,7 @@ test("a visible result needs a selected owner input for the whole value or its e
 test("a caller returns a delivered owner through a selected entry with the exact owned input", () => {
     const files = {
         "main.ts": `
+        import { finish } from "lang:classes";
         class Closable { @finish close(this: owned<Closable>): void {} }
         export async function open(): Task<Closable> { return new Closable(); }
         export function close(code: int32, c: owned<Closable>): void { move(c).close(); }
@@ -436,6 +439,7 @@ test("a caller returns a delivered owner through a selected entry with the exact
 test("an owned result names all its receivers in selection order at the path of the duty", () => {
     const files = {
         "main.ts": `
+        import { drop } from "lang:classes";
         class Ticket { @drop drop(this: mut<Ticket>): void {} }
         export function group(): { tickets: Ticket[] } { return { tickets: [new Ticket()] }; }
         export function hand(a: owned<Ticket>, b: owned<Ticket>): void {}
@@ -456,6 +460,7 @@ test("an owned result names all its receivers in selection order at the path of 
 test("an owner in a nullable result uses its member name unless the entire result is taken back", () => {
     const files = {
         "main.ts": `
+        import { drop } from "lang:classes";
         class Ticket { @drop drop(this: mut<Ticket>): void {} }
         export function get(on: boolean): Ticket | null { if (on) return new Ticket(); return null; }
         export function one(t: owned<Ticket>): void {}
@@ -470,6 +475,7 @@ test("an owner in a nullable result uses its member name unless the entire resul
 test("a callable result has a duty only for a selected closure with a visible end", () => {
     const files = {
         "main.ts": `
+        import { drop } from "lang:classes";
         class Ticket { @drop drop(this: mut<Ticket>): void {} number(): int32 { return 2; } }
         type Read = () => int32;
         export function plain(): Read { return (): int32 => 1; }

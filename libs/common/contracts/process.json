@@ -235,6 +235,6 @@
         "thread": "any",
         "requires": "nothing",
         "reason": "Raise the operating system error for an invalid signal number before indexing the table.",
-        "demand": "common/src/process/host.rust.ts#invalidSignal"
+        "demand": "common/src/process/subscriptions.ts#invalidSignal"
     }
 }

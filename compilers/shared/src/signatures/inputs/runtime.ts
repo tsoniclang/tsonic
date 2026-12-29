@@ -164,6 +164,16 @@ function detachment(types: Types, type: TypeId): boolean {
     return action(types, type) && !types.callableOnce(type);
 }
 
+export function failureReporter(types: Types, type: TypeId): boolean {
+    return (
+        callback(types, type, 2) &&
+        types.kind(types.parameterType(type, 0)).same(kindError) &&
+        types.parameterAccess(type, 1).read() &&
+        types.kind(types.parameterType(type, 1)).same(kindBoolean) &&
+        types.kind(types.resultType(type)).same(kindVoid)
+    );
+}
+
 // Only the wake action can pass to another thread. The stop action and
 // both callbacks use the owner's ordinary callable convention.
 export function frameInstaller(types: Types, type: TypeId): boolean {

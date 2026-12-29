@@ -4,6 +4,7 @@
  *   admitted slash settings separates the rows of successive rounds for collection
  * Admit included keys before discovery. Require an existing source and charge each request.
  * Include each distinct module once across public roots, private inputs and driver requests.
+ * Admit the seven distinct driver slots, including report for background admission failures.
  * Excludes: following imports
  */
 
