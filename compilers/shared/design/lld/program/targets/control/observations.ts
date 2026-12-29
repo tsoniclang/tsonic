@@ -69,6 +69,9 @@ export class Observations {
      * home at handoff. Require a unique producer, the original consumer, no
      * independent backing or suspension and the same occurrence. The plan
      * verifies that each normal and residual installation matches that write.
+     * A direct Store.value counts as part of its store only under
+     * Homes.computed. Keep its source across any displaced end,
+     * including the installation after that end fails.
      * Otherwise retain the source binding or constant.
      */
     installSource(row: Install): BindingRef | ConstantId | null {
@@ -207,7 +210,7 @@ export class Observations {
      * When the parent widens a child before lending it, use the verified
      * whole backing of that argument at the conversion, never a sibling
      * or the newly issued loan. A loan of an existing place introduces no such save.
-     * A result needed by cleanup or a replacement needs storage even when discarded or handed
+     * A result needed by cleanup or an independent replacement step needs storage even when discarded or handed
      * off immediately. If no structural delivery supplies it, save the actual temporary filled
      * by its producer at observation. An operand may finish a computation
      * after its first observation. Name the unique result that reaches

@@ -128,13 +128,16 @@ export function directSubjects(code: Verified, points: PointUses, counts: Uint32
  * actual consumers. Do not apply it to work outside those siblings,
  * a repeated or conditional use, or a value needed on a sibling's exit.
  * Keep a snapshot when the order or the consumer is uncertain.
+ * The caller keeps suspended homes unconditionally. Supply the point
+ * index only for a single operand with no separate storage duty.
+ * Without it require the ordinary uninterrupted interval.
  */
 export function requiresSave(
     code: Verified,
     outline: Outline,
     maker: OperationId,
     site: OperationId,
-    suspended: boolean,
+    operands: PointUses | null,
 ): boolean {
     design();
 }
