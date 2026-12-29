@@ -5,7 +5,7 @@ import type { Source } from "../frame/source.js";
 import type { Traversal } from "@core/bodies/statements";
 import type { Use, ItemDelivery, Suspension } from "@program/targets/control/events";
 
-/** [lld] Use the selected elements, scalars, cursor call or producer request once. Await only the named waiting request. Protect the request at its own event. Keep the bool of a native advance distinct from the item. Its out slot is visible after a protected call. */
+/** [lld] Use the selected elements, scalars, cursor call or producer request once. Await only the named waiting request. Protect the request at its own event. Keep the bool of a native advance distinct from the item. Its out slot is visible after a protected call. An async cursor protects the await once. The expression that starts the advance has its own boundaries. */
 export function request(
     frame: mut<Frame>,
     source: Source,
@@ -25,7 +25,7 @@ export function deliver(
     design();
 }
 
-/** [lld] Take the named exhausted outcome without reading a nonexistent item. Follow each selected native group’s exhausted path. Read exhausted on request or its resumption. Then follow left at the named exhaustion point. The two events can have different work. */
+/** [lld] Take the named exhausted outcome without reading a nonexistent item. Follow each selected native group’s exhausted path. Read exhausted on request even when the advance waits. Then follow left at the named exhaustion point. The two events can have different work. */
 export function exhaust(frame: mut<Frame>, source: Source, loop: Traversal<Use, Suspension, ItemDelivery>): void {
     design();
 }

@@ -1184,12 +1184,20 @@ The failure boundary belongs to the operation that can fail. For
 `consume(move(x), 1 / n)`, an exception from division runs the
 `Observe.failed` entry before control reaches the user's handler.
 The call has not received `x` yet. A failure from an awaited
-operation similarly belongs to `Suspension.pending`. The writer
+operation similarly belongs to `Suspension.point`. The writer
 shares one `protectedValue` for these and invocation. It emits a
 catch only for residual work outside existing protection.
 
+The wait and its continuations use the same native group. The
+awaiter owns cancellation of the child. If `closed` at the operation
+still has work outside surrounding `finally` blocks, catch the runtime
+`Closed` at that await and run the residual transfer. Propagate the
+same close unless the transfer fails. Carry such a fault on `Closed`
+so a source catch cannot intercept cancellation. An empty transfer
+needs no catch. A pause has no separate list of deferred blocks.
+
 A traversal advances inside its test. On a missing item follow
-`request.exhausted` (or the named asynchronous resumption), then
+`request.exhausted` even on an asynchronous request, then
 `left` at `Traversal.exhausted`. The item is unavailable on this
 edge. On success take completion before delivery. A native `foreach`
 supplies the test when every outcome is native and the source and

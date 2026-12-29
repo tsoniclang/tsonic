@@ -109,6 +109,8 @@ export class Reader {
 }
 
 export class Try {
+    /** [lld] Residual transfer for the private Closed exception from an await. Disjoint from a language Fault. */
+    closing: uint32 | null;
     delayed: string;
     reader: Reader | null;
     readonly body: uint32;
@@ -146,9 +148,7 @@ export class Break {
 
 export class Continue {
     readonly label: string;
-    /** [lld] A lowered explicit step is inside the loop and requires goto. Other named transfers use C# 15. */
-    readonly step: boolean;
-    constructor(label: string, step: boolean) {
+    constructor(label: string) {
         design();
     }
 }

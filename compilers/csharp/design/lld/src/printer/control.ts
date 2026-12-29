@@ -32,7 +32,7 @@ class Piece {
     }
 }
 
-/** [lld] Drain the printer stack for a whole method, one release action, or an embedded control structure. */
+/** [lld] Drain the printer stack for a whole method, one release action, or an embedded control structure. A closing block catches only Closed. Rethrow after its residual work. If that work fails, carry the replacing Fault on Closed to bypass source handlers. */
 function render(
     symbols: mut<Symbols>,
     lines: mut<string[]>,

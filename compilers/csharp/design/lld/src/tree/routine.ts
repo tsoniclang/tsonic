@@ -84,7 +84,6 @@ export class Routine {
     element: uint32 | null;
     elementBinding: boolean;
     unopened: uint32 | null;
-    paused: uint32[];
     gated: boolean;
     /** [lld] At least one offer must resume into a selected overriding finalizer on close. */
     resumeOnClose: boolean;
