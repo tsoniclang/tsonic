@@ -100,7 +100,8 @@ export function jointActivation(
  * is direct only if every use of that slot is as the callee. A passed,
  * captured, returned, stored, aliased or otherwise observed value blocks
  * the permission. Keep cleanup and capture duties intact. The result
- * has one mark per slot and is private to publication.
+ * has one mark per slot. Use the same binding decision for executor
+ * demand and publication of Storage.directCallOnly.
  */
 export function directCalls(code: Verified, makers: Fillers): Uint32Vector {
     design();
