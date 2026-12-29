@@ -1,3 +1,4 @@
+import type { Break, Continue } from "../../tree/statement.js";
 import type { Type } from "../../tree/type.js";
 import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
@@ -167,7 +168,7 @@ function leaving(frame: mut<Frame>, source: Source, id: StatementRef, payload: u
 }
 
 /** [lld] Resolve the innermost break or continue and name only a transfer intercepted by another construct. */
-function loopLabel(frame: mut<Frame>, loop: StatementRef, breaking: boolean): string {
+function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolean): Break | Continue {
     design();
 }
 

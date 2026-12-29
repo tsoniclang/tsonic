@@ -281,10 +281,10 @@ fault. See [entry and executor](05-tasks-and-threads.md#11-entry).
 ## Control destinations in the printer
 
 A lexical loop owns two possible target names. A break crossing a switch
-or a nested loop jumps to a label after the entire loop. A continue
-crossing a loop jumps to the end of the selected body, before any explicit
-step or condition prefix. A local continue also uses that location if it
-would otherwise skip such a prefix. Use native break and continue in
+or a nested loop uses C# 15 labelled break. A continue crossing a loop
+uses labelled continue. Only a transfer to a step or condition prefix
+inside a lowered body uses goto, including a local continue that would
+otherwise skip the prefix. Use native break and continue in
 all other cases. Record the boundary when building the body. An ordinary
 block never needs these destinations.
 
@@ -293,3 +293,26 @@ including a conditional release with its entire nested arm. The runtime
 advances before this action can push more work. Terminate each case and
 pop only on the default case. Policy.End uses the same statement printer
 without an advance switch. The printer consumes native blocks directly.
+
+## Native signatures and support at construction
+
+Before writing methods, reserve the selected main, library entries,
+callable suppliers and interface implementations with explicit receivers
+where dispatch requires them. During signature construction choose the
+receiver convention from that reservation, native type, executor and
+erased signature. The first nonconflicting native instance member keeps
+its source name. Another method with the same CLR signature gets an
+explicit receiver. Retaining fields or a hook does not force a separate
+static method. Native calls and release policies share this decision.
+Select each symbol and method attribute against its own header. Validate
+unclaimed C names before packaging. A closure's environment and any
+consuming flag use the selected capture signature and supplier at creation.
+
+Requirements owns addressable fields across the module. The attribute
+selector consults those facts directly. Each accepted adapter registers
+its transport features and callback needs at its own link site. Select
+executor inputs from the closed callable or requirement and provider
+rules there. Build each requested dispatch once, reporting a refusal at
+the actual invocation before any provider-only request for the same key.
+Preparation of an ordinary root, release policy or environment also
+selects its own executor. Only printing traverses finished routines.

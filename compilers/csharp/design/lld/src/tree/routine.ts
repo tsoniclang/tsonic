@@ -4,14 +4,13 @@ import type { ImplicitlyCopyable } from "@platform/core";
 import type { Attribute } from "./attribute.js";
 import type { Line, Statement } from "./statement.js";
 import type { Type } from "./type.js";
-import { NativeFields } from "./item.js";
 
 /** [lld] Lexical C# block. Children are appended directly by the statement writer. */
 export class Block {
     readonly parent: uint32;
     nodes: uint32[];
     /** [lld] Targets are allocated only for nonlocal exits or a continue that must reach an explicit step. */
-    exit: string;
+    label: string;
     advance: string;
     /** [lld] Index immediately after the authored loop body when a step or post-test prefix follows. */
     advanceAt: uint32 | null;
@@ -59,7 +58,6 @@ export type Execution = Direct | ReadyTask | AsyncTask | IteratorBody | GatedBod
 /** [lld] A finished member with C# expressions, blocks and variables. Native suspension storage is separate from the writer's temporary Frame. */
 export class Routine {
     readonly method: uint32;
-    required: NativeFields;
     executor: string;
     authored: string;
     /** [lld] Local names reserved after every authored name, for the task owner and the SDK async function. */

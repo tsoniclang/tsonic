@@ -1,3 +1,5 @@
+import type { Routine } from "../tree/routine.js";
+import type { Attribute as Request } from "@program/rows/attributes";
 import { design } from "../../design.js";
 import type { Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
@@ -13,5 +15,15 @@ export function applyAttributes(
     tree: mut<Tree>,
     types: mut<Struct[]>,
 ): Refusal | null {
+    design();
+}
+
+/** [lld] Attach the selected member or parameter attributes and claim any exported symbol on the native signature. */
+export function methodAttributes(program: Program, options: CSharpOptions, layout: mut<Layout>, method: mut<Routine>): Refusal | null {
+    design();
+}
+
+/** [lld] Validate a scalar ABI for an actual selected library entry and reserve its unique C name once. */
+function symbol(program: Program, layout: mut<Layout>, row: Request, method: mut<Routine>): boolean {
     design();
 }

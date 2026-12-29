@@ -12,7 +12,8 @@ import type { Expression } from "../../tree/expression.js";
 /** [lld] One native routine, its current lexical block and the exact selected cleanup context. */
 export class Frame {
     requests: Requirements;
-    readonly site: SourceSite;
+    /** [lld] Current expression or statement origin, saved across recursive calls for accurate dispatch diagnostics. */
+    site: SourceSite;
     readonly homes: Homes;
     routine: Routine;
     context: Context;

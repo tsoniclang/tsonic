@@ -1,6 +1,8 @@
 import { design } from "../../design.js";
 /** [lld] Collect requests at native node construction, before moving the value into its routine. */
 import type { SourceSite } from "@program/rows/program";
+import type { Adapter } from "../tree/binding.js";
+import { NativeFields } from "../tree/item.js";
 import { Runtime } from "../tree/catalog.js";
 import { Invoke, Reference, View, type Expression } from "../tree/expression.js";
 
@@ -19,6 +21,14 @@ export class Requirements {
     boxes: Set<uint32>;
     constants: Set<uint32>;
     dispatches: DispatchRequest[];
+    callbacks: DispatchRequest[];
+    imported: Set<uint32>;
+    required: NativeFields;
+
+    /** [lld] Register the adapter's runtime, callback dispatch and imported delegate requirements at the binding site. */
+    adapter(this: mut<Requirements>, row: Adapter, site: SourceSite): void {
+        design();
+    }
 
     constructor() {
         this.runtime = new Runtime();

@@ -12,6 +12,12 @@ export class Layout {
     readonly sourceRoot: string;
     readonly test: boolean;
     requests: Requirements;
+    /** [lld] Selected CLR caller type and reserved signatures. A receiver decision is final before its first body node. */
+    executor: string;
+    detached: Set<uint32>;
+    members: Set<string>;
+    symbols: Set<string>;
+    named: Set<uint32>;
     containers: Set<uint32>;
     policies: Set<uint32>;
     structs: TypeId[];

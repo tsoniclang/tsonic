@@ -69,7 +69,8 @@ export class Runtime {
         design();
     }
 
-    adapters(this: mut<Runtime>, rows: Adapter[]): void {
+    /** [lld] Register the required support of a single accepted adapter before ownership passes to the module. */
+    adapter(this: mut<Runtime>, row: Adapter): void {
         design();
     }
 }
