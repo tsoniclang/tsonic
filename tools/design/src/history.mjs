@@ -180,7 +180,9 @@ export function changes(next, parents) {
         ),
     );
     for (const [i, component] of next.entries()) {
-        if (component.dependency) continue;
+        if (component.dependency) {
+            continue;
+        }
         const before = parents.map(p => p[i]);
         for (const f of newTexts(component, before)) {
             findings.push({ ...f, component: component.name });
