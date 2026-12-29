@@ -22,6 +22,7 @@ const schema = {
     InputHome: { input: "BindingRef", home: "BindingRef" },
     Implicit: { purpose: "?Purpose", binding: "BindingRef" },
     ConstructorBody: { receiver: "BindingRef" },
+    Task: { prefix: "?TaskPrefix" },
     Binding: { scope: "ScopeRef", declaration: "StatementRef", storage: "StorageFacts" },
     StorageFacts: { support: "Support" },
     Support: { part: "?Component", backing: "Location" },
