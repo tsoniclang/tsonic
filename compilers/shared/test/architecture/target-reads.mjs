@@ -522,6 +522,7 @@ function specifierOf(node) {
 // Command inputs are used to read native declarations and to name output files.
 // They do not grant a writer any additional access to the checked program.
 const commandInputs = new Map([
+    ["index", words("NativeSlots")],
     ["command/project/answer", words("Constant")],
     ["command/package/metadata", words("ListValue TextValue WordValue")],
     ["command/package/sources", words("realFolder")],
