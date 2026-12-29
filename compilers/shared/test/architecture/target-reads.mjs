@@ -818,3 +818,87 @@ export function checkTargetReads(files, root = process.cwd()) {
     }
     assert.equal(problems.length, 0, problems.join("\n"));
 }
+
+// A proof operation and its point link must be appended together. Resolve the
+// receiver with the same Tsonic modes as the reader gate. Several unrelated
+// verifier indexes also have a mutable property named operations.
+export function checkOperationWrites(files) {
+    const { program, sources } = load(files, shared);
+    const checker = program.getTypeChecker();
+    const problems = [];
+    let initializations = 0;
+    let appends = 0;
+
+    function bodyRows(expr) {
+        return owners(checker, expr).some(row => row.path === "core/bodies/body" && row.name === "BodyRows");
+    }
+
+    function inspect(node) {
+        const use = node.parent;
+        const member = ts.findAncestor(node, ts.isFunctionLike);
+        const local =
+            node.expression.kind === ts.SyntaxKind.ThisKeyword &&
+            member &&
+            ts.isClassDeclaration(member.parent) &&
+            member.parent.name?.text === "BodyRows" &&
+            sharedPath(member.getSourceFile().fileName) === "core/bodies/body";
+        if (
+            local &&
+            ts.isConstructorDeclaration(member) &&
+            ts.isBinaryExpression(use) &&
+            use.left === node &&
+            use.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+            ts.isNewExpression(use.right) &&
+            use.right.expression.getText() === "Arena"
+        ) {
+            initializations++;
+            return true;
+        }
+        if (!ts.isPropertyAccessExpression(use) || !ts.isCallExpression(use.parent) || use.parent.expression !== use) {
+            return false;
+        }
+        if (use.name.text === "at" || use.name.text === "count") {
+            return true;
+        }
+        if (local && ts.isMethodDeclaration(member) && member.name.getText() === "record" && use.name.text === "add") {
+            appends++;
+            return true;
+        }
+        return false;
+    }
+
+    for (const source of program.getSourceFiles()) {
+        if (!sources.has(source.fileName)) {
+            continue;
+        }
+        function reject(node) {
+            const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+            problems.push(sharedPath(source.fileName) + ":" + line + " use BodyRows.record for proof operations");
+        }
+        function visit(node) {
+            if (ts.isPropertyAccessExpression(node) && node.name.text === "operations" && bodyRows(node.expression)) {
+                if (!inspect(node)) {
+                    reject(node);
+                }
+            } else if (ts.isElementAccessExpression(node) && bodyRows(node.expression)) {
+                const key = checker.getTypeAtLocation(node.argumentExpression);
+                if (!key.isStringLiteral() || key.value === "operations") {
+                    reject(node);
+                }
+            } else if (ts.isObjectBindingPattern(node) && bodyRows(node)) {
+                for (const field of node.elements) {
+                    if (field.dotDotDotToken || (field.propertyName ?? field.name).text === "operations") {
+                        reject(field);
+                    }
+                }
+            } else if (ts.isSpreadAssignment(node) && bodyRows(node.expression)) {
+                reject(node);
+            }
+            ts.forEachChild(node, visit);
+        }
+        visit(source);
+    }
+    assert.equal(problems.length, 0, problems.join("\n"));
+    assert.equal(initializations, 1, "BodyRows must initialize one operation arena");
+    assert.equal(appends, 1, "BodyRows.record must have one operation append");
+}
