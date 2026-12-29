@@ -543,6 +543,23 @@ test("only the command can import the native slot convention through the project
     assert.throws(() => read('import { nativeSlots } from "@index";'), /index.nativeSlots/);
 });
 
+test("a writer uses the native slot convention through its receiver and key queries", () => {
+    const source = `
+        import { NativeSlots, type Category } from "@source/facts";
+        import type { Types } from "@types/formation/formation";
+        import type { TypeId } from "@types/rows/type-rows";
+        import type { ResultMode } from "@types/rows/origins";
+        const slots = new NativeSlots(true, false, true, true);
+    `;
+    check(
+        source +
+            `function read(types: Types, type: TypeId, mode: ResultMode, category: Category) {
+        return slots.explicitReceiver(category, null) || types.nativeKey(type, mode, slots);
+    }`,
+    );
+    assert.throws(() => check(source + "function read() { return slots.mutable; }"), /NativeSlots.mutable/);
+});
+
 test("part 24 exposes the checked origin of each entry for reading only", () => {
     const imports =
         'import type { Program } from "@program/rows/program"; import type { Entry } from "@program/targets/selection/selection";';
