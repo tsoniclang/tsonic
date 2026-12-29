@@ -1,3 +1,4 @@
+import { MeasuredLength } from "@program/targets/control/events";
 import type { Fault } from "@types/domains/operators";
 import { rowAt, rowCount } from "@platform/list";
 import { Id } from "@base/identity/id";
@@ -108,7 +109,10 @@ export function flag(frame: mut<Frame>, guard: Guard, snapshot: boolean): uint32
     return frame.add(new Reference(home));
 }
 
-function bound(frame: mut<Frame>, source: Source, input: Location | ConstantId): uint32 {
+function bound(frame: mut<Frame>, source: Source, input: Location | ConstantId | MeasuredLength): uint32 {
+    if (is<MeasuredLength>(input)) {
+        return frame.add(new Reference(frame.homes.local(input.binding)));
+    }
     if (is<Location>(input)) {
         return location(frame, source, input);
     }

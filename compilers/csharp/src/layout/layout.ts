@@ -37,6 +37,7 @@ export class Layout {
     private done: Set<uint32>;
     private active: Set<uint32>;
     requests: Requirements;
+    cells: Set<uint32>;
     locals: Map<uint32, string[]>;
     executor: string;
     detached: Set<uint32>;
@@ -71,6 +72,7 @@ export class Layout {
         this.done = new Set<uint32>();
         this.active = new Set<uint32>();
         this.requests = new Requirements();
+        this.cells = new Set<uint32>();
         this.locals = new Map<uint32, string[]>();
         this.executor = "";
         this.detached = new Set<uint32>();

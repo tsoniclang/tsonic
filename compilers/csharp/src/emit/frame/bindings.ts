@@ -4,7 +4,7 @@ import type { ClosureKey } from "@core/storage/key";
 import { Read, FunctionValue, type ExpressionKind } from "@core/bodies/expressions";
 import { Declare, type StatementKind } from "@core/bodies/statements";
 import { Lend, type Use, type ItemDelivery, type Suspension } from "@program/targets/control/events";
-import { Ordinary, Host, type Invocation } from "@program/targets/control/bodies";
+import { ConstructorBody, Ordinary, Host, type Invocation } from "@program/targets/control/bodies";
 import type { Shapes } from "../../layout/size.js";
 import type { Program } from "@program/rows/program";
 import type { Signature } from "@program/targets/control/bodies";
@@ -133,7 +133,8 @@ export class Homes {
                 routine.variables[slot].backing = backing;
             }
         }
-        const receiver = signature.receiver;
+        const form = body.form;
+        const receiver = is<ConstructorBody>(form) ? form.receiver : signature.receiver;
         if (receiver !== null) {
             routine.receiver = this.local(receiver);
             routine.explicitReceiver = true;

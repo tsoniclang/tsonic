@@ -184,6 +184,11 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
 
 export function writeEvaluate(frame: mut<Frame>, source: Source, id: StatementRef, node: Evaluate<Use>): void {
     const result = writeUse(frame, source, node.value);
+    const previous = frame.performed;
+    if (previous !== null && previous === result) {
+        frame.performed = null;
+        return;
+    }
     frame.emit(new NativeEvaluate(result));
 }
 

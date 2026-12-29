@@ -67,7 +67,7 @@ export function printForeign(lines: mut<string[]>, row: Adapter): void {
         actual.push(input.extent === null ? `a${i}` : `${mode(input)}first${i}`);
     }
     const result = typeName(row.result.type);
-    lines.push(`    private static ${result} N${row.id}(${parameters.join(", ")})`);
+    lines.push(`    internal static ${result} N${row.id}(${parameters.join(", ")})`);
     lines.push("    {");
     for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
         const count = row.inputs[i].extent;

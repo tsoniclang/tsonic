@@ -23,13 +23,10 @@ export function execution(source: Source, routine: Routine): Execution {
         return new Direct();
     }
     let fields: uint32[] = [];
-    for (let i: uint32 = 0; i < rowCount(source.body.bindings); i += 1) {
-        const storage: borrow<Storage> = rowAt(source.body.bindings, i).storage;
-        if (
-            storage.sharedCell ||
-            (storage.suspended && storage.addressRequired && !routine.variables[i].mode.isEmpty())
-        ) {
-            fields.push(i);
+    for (const home of routine.inputs) {
+        const storage: borrow<Storage> = rowAt(source.body.bindings, home).storage;
+        if (storage.suspended && storage.addressRequired && !routine.variables[home].mode.isEmpty()) {
+            fields.push(home);
         }
     }
     if (!sequence) {

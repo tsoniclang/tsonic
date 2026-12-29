@@ -28,14 +28,19 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
     }
     const receiver = row.receiver;
     const member = receiver !== null && !row.explicitReceiver;
-    if (receiver !== null && row.explicitReceiver && (row.inputs.len() === 0 || row.inputs[0] !== receiver)) {
+    if (
+        !row.constructs &&
+        receiver !== null &&
+        row.explicitReceiver &&
+        (row.inputs.len() === 0 || row.inputs[0] !== receiver)
+    ) {
         const local = row.variables[receiver];
         args.push(local.mode + symbols.spelling(typeName(local.type)) + " " + local.name);
         names.push(local.mode + local.name);
     }
     for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
         const id = row.inputs[i];
-        if (member && receiver !== null && id === receiver) {
+        if ((member || row.constructs) && receiver !== null && id === receiver) {
             continue;
         }
         const slot = row.variables[id];
@@ -96,7 +101,13 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
         const access = slot.mode === "in " ? "ref readonly" : "ref";
         lines.push(`        ${access} var ${symbols.slots[id]} = ref context.Data<E${row.method}>().f${i}${suffix};`);
     }
+    if (row.constructs && row.explicitReceiver && receiver !== null) {
+        lines.push(`        ${type} ${symbols.slots[receiver]} = default;`);
+    }
     control(symbols, lines, row, "        ", tree);
+    if (row.constructs && row.explicitReceiver && receiver !== null) {
+        lines.push(`        return ${symbols.slots[receiver]};`);
+    }
     lines.push("    }");
 }
 

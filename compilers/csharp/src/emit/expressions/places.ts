@@ -1,3 +1,7 @@
+import type { MeasuredLength } from "@program/targets/control/events";
+import { applyChanges } from "../cleanup/ends.js";
+import { eventAt } from "../frame/events.js";
+import { extentOf } from "../values/array.js";
 import { BindingRef } from "@core/bodies/structure";
 import { rowAt, rowCount } from "@platform/list";
 import { Lend, CopyValue, MoveValue, SelectOnly, Proven, TestOnly } from "@program/targets/control/events";
@@ -72,4 +76,12 @@ export function location(frame: mut<Frame>, source: Source, place: Location): ui
     name.constant = true;
     const index = frame.add(move(name));
     return selectPlace(frame, source, place, index);
+}
+
+export function measured(frame: mut<Frame>, source: Source, length: MeasuredLength, receiver: uint32): uint32 {
+    const home = frame.homes.local(length.binding);
+    const value = extentOf(frame, receiver);
+    frame.emit(new Declare(home, value, false));
+    applyChanges(frame, source, eventAt(source.body, length.at).changes);
+    return frame.add(new Reference(home));
 }

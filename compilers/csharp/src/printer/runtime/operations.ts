@@ -70,7 +70,7 @@ export function printRuntime(symbols: Symbols, lines: mut<string[]>, row: Adapte
         const input = row.inputs[i];
         parameters.push(`${input.mode}${typeName(input.type)} a${i}`);
     }
-    lines.push(`    private static ${typeName(row.result.type)} N${row.id}(${parameters.join(", ")})`);
+    lines.push(`    internal static ${typeName(row.result.type)} N${row.id}(${parameters.join(", ")})`);
     lines.push("    {");
     body(symbols, lines, row);
     lines.push("    }");

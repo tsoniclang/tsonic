@@ -28,6 +28,7 @@ export class Frame {
     loopBlocks: uint32[];
     guards: Map<string, uint32>;
     samples: Map<string, uint32>;
+    performed: uint32 | null;
     nextLabel: uint32;
     switches: uint32[];
     protectedScopes: Set<uint32>;
@@ -73,6 +74,7 @@ export class Frame {
         this.loopBlocks = [];
         this.guards = new Map<string, uint32>();
         this.samples = new Map<string, uint32>();
+        this.performed = null;
         this.nextLabel = 0;
         this.switches = [];
         this.protectedScopes = new Set<uint32>();

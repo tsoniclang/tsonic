@@ -1,3 +1,5 @@
+import { unitLength } from "@platform/strings";
+import { Evaluate, Assign } from "../tree/statement.js";
 import type { Case, Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { typeName } from "./types.js";
@@ -18,7 +20,7 @@ import {
 } from "../tree/statement.js";
 import { childCode } from "./code.js";
 import { statement } from "./statement.js";
-import type { Routine } from "../tree/routine.js";
+import type { Routine, Block } from "../tree/routine.js";
 import type { Symbols } from "./types.js";
 
 export function control(
@@ -92,7 +94,13 @@ function render(
                 lines.push(prefix + label + ":");
             }
         }
-        lines.push(prefix + statement(symbols, row, value));
+        const compact = is<Try>(value) ? simpleBlock(symbols, row, value.body) : null;
+        const inlineBody = compact !== null && unitLength(prefix) + 4 + unitLength(compact) <= 100;
+        if (compact !== null && inlineBody) {
+            lines.push(prefix + "try " + compact);
+        } else {
+            lines.push(prefix + statement(symbols, row, value));
+        }
         if (is<If>(value)) {
             const other = value.no;
             if (other !== null) {
@@ -110,24 +118,39 @@ function render(
         } else if (is<Try>(value)) {
             const last = value.finalizer;
             if (last !== null) {
-                braces(stack, row, prefix, last);
-                stack.push(new Piece(prefix, "finally", null));
+                const tail = simpleBlock(symbols, row, last);
+                if (tail !== null && unitLength(prefix) + 8 + unitLength(tail) <= 100) {
+                    stack.push(new Piece(prefix, "finally " + tail, null));
+                } else {
+                    braces(stack, row, prefix, last);
+                    stack.push(new Piece(prefix, "finally", null));
+                }
             }
             const caught = value.handler;
             if (caught !== null) {
                 const fault = value.fault;
-                stack.push(new Piece(prefix, "}", null));
-                pushNodes(stack, row, prefix + "    ", caught);
-                if (fault !== null) {
-                    const local = symbols.slots[fault];
-                    const type = symbols.support("ErrorValue");
-                    stack.push(new Piece(prefix, `    var ${local} = ${type}.Hold(${symbols.cleanupFailure});`, null));
+                const brief = fault === null ? simpleBlock(symbols, row, caught) : null;
+                const header = `catch (${symbols.support("Fault")}) `;
+                if (brief !== null && unitLength(header) + unitLength(prefix) + unitLength(brief) <= 100) {
+                    stack.push(new Piece(prefix, header + brief, null));
+                } else {
+                    stack.push(new Piece(prefix, "}", null));
+                    pushNodes(stack, row, prefix + "    ", caught);
+                    if (fault !== null) {
+                        const local = symbols.slots[fault];
+                        const type = symbols.support("ErrorValue");
+                        stack.push(
+                            new Piece(prefix, `    var ${local} = ${type}.Hold(${symbols.cleanupFailure});`, null),
+                        );
+                    }
+                    stack.push(new Piece(prefix, "{", null));
+                    const name = fault === null ? "" : " " + symbols.cleanupFailure;
+                    stack.push(new Piece(prefix, `catch (${symbols.support("Fault")}${name})`, null));
                 }
-                stack.push(new Piece(prefix, "{", null));
-                const name = fault === null ? "" : " " + symbols.cleanupFailure;
-                stack.push(new Piece(prefix, `catch (${symbols.support("Fault")}${name})`, null));
             }
-            braces(stack, row, prefix, value.body);
+            if (!inlineBody) {
+                braces(stack, row, prefix, value.body);
+            }
         } else if (is<Switch>(value)) {
             cases(stack, symbols, row, prefix, value);
         }
@@ -211,4 +234,24 @@ function localHeader(symbols: Symbols, row: Routine): string {
     }
     const result = symbols.spelling(typeName(row.result));
     return `${result} ${row.authored}(${args.join(", ")})`;
+}
+
+function simpleBlock(symbols: Symbols, row: Routine, index: uint32): string | null {
+    const block: borrow<Block> = row.blocks[index];
+    const nodes: borrow<uint32[]> = block.nodes;
+    if (nodes.len() === 0 || nodes.len() > 2 || !block.label.isEmpty() || !block.advance.isEmpty()) {
+        return null;
+    }
+    const first: borrow<Statement> = row.statements[nodes[0]];
+    if (!is<Evaluate | Assign | Return | Raise>(first)) {
+        return null;
+    }
+    if (nodes.len() === 2) {
+        const last: borrow<Statement> = row.statements[nodes[1]];
+        if (!is<Raise>(last) || last.failure !== null || !is<Evaluate | Assign>(first)) {
+            return null;
+        }
+    }
+    const text = statement(symbols, row, first);
+    return nodes.len() === 1 ? "{ " + text + " }" : "{ " + text + " throw; }";
 }

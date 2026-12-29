@@ -302,7 +302,7 @@ function printRange(lines: mut<string[]>, row: Adapter, parameters: string): voi
     const wrapper = typeName(row.result.type);
     const span = row.operation === "Edit" ? "Span" : "ReadOnlySpan";
     const output = row.retainedRange ? wrapper : `global::System.${span}<${element}>`;
-    lines.push(`    private static ${output} N${row.id}(${parameters})`);
+    lines.push(`    internal static ${output} N${row.id}(${parameters})`);
     lines.push("    {");
     if (!row.pointerOrigin.isEmpty()) {
         lines.push("        if (a0.Source is { } origin)");
@@ -347,7 +347,7 @@ export function printRawCall(lines: mut<string[]>, row: Adapter): void {
         return printRange(lines, row, parameters.join(", "));
     }
     const output = typeName(row.result.type);
-    lines.push(`    private static ${output} N${row.id}(${parameters.join(", ")})`);
+    lines.push(`    internal static ${output} N${row.id}(${parameters.join(", ")})`);
     lines.push("    {");
     for (const line of pins) {
         lines.push(line);

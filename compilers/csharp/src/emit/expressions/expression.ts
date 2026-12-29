@@ -13,7 +13,8 @@ import {
 } from "@types/domains/operators";
 import { floating } from "@types/domains/domains";
 import { BindingRef } from "@core/bodies/structure";
-import { BoundCheck, Proven } from "@program/targets/control/events";
+import { measured } from "./places.js";
+import { BoundCheck, MeasuredLength, Proven, TestOnly } from "@program/targets/control/events";
 import { Field, FieldGroup, Initializer, AppendRange, SharedField, Element, ArmValue } from "@core/bodies/expressions";
 import { mark } from "../frame/frame.js";
 import { eventAt } from "../frame/events.js";
@@ -174,8 +175,10 @@ export function writeProjection(frame: mut<Frame>, source: Source, id: Expressio
         const index = writeUse(frame, source, part.selector);
         const event = eventAt(source.body, part.bounds);
         const check: borrow<Fault | BoundCheck | null> = event.check;
-        if (is<BoundCheck>(check) && !is<Proven>(check.policy)) {
-            const length = extentOf(frame, receiver);
+        if (is<BoundCheck>(check) && !is<Proven | TestOnly>(check.policy)) {
+            const length = is<MeasuredLength>(check.length)
+                ? measured(frame, source, check.length, receiver)
+                : extentOf(frame, receiver);
             checkBound(frame, source, check, index, length);
         }
         return elementOf(frame, receiver, index, false);

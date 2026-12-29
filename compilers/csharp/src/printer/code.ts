@@ -217,7 +217,7 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke, entry:
             : slot !== null
               ? `I${value.method}_${slot}`
               : value.native
-                ? `N${value.method}`
+                ? `M0.N${value.method}`
                 : !value.direct
                   ? `D${value.method}`
                   : `M0.${symbols.method(value.method)}`;

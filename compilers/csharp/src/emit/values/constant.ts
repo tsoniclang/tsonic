@@ -31,7 +31,6 @@ import { Data, type Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
 
 export function constants(program: Program, selected: Selection, layout: mut<Layout>, tree: mut<Tree>): Refusal | null {
-    let emitted = new Set<uint32>();
     for (let i: uint32 = 0; i < rowCount(selected.facts.demand); i += 1) {
         const need = rowAt(selected.facts.demand, i);
         const id = need.subject;
@@ -39,16 +38,16 @@ export function constants(program: Program, selected: Selection, layout: mut<Lay
             continue;
         }
         const row = program.constant(id);
-        if (emitted.contains(row.value.position)) {
+        if (layout.cells.contains(row.value.position)) {
             continue;
         }
-        emitted.insert(row.value.position);
         const type = layout.select(program, row.type);
         const value = constantOperand(layout.shapes, row.value);
         if (type === null || value === null) {
             return internal("module constant storage", siteOf(program, row.origin));
         }
         layout.requests.runtime.constant(type, value);
+        layout.cells.insert(row.value.position);
         tree.constants.push(new Data(row.value.position, type, move(value)));
     }
     return null;
@@ -56,13 +55,9 @@ export function constants(program: Program, selected: Selection, layout: mut<Lay
 
 // A constant passed by reference needs a stable cell even without a module declaration.
 export function lentConstants(program: Program, layout: mut<Layout>, tree: mut<Tree>): Refusal | null {
-    let emitted = new Set<uint32>();
-    for (const cell of tree.constants) {
-        emitted.insert(cell.id);
-    }
     const wanted = replace(layout.requests.constants, new Set<uint32>());
     for (const position of wanted) {
-        if (emitted.contains(position)) {
+        if (layout.cells.contains(position)) {
             continue;
         }
         const id = new Id<Constant>(position);
@@ -72,6 +67,7 @@ export function lentConstants(program: Program, layout: mut<Layout>, tree: mut<T
             return internal("lent constant storage", null);
         }
         layout.requests.runtime.constant(type, value);
+        layout.cells.insert(position);
         tree.constants.push(new Data(position, type, move(value)));
     }
     return null;
