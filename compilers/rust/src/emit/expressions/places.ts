@@ -1,7 +1,7 @@
 import { receiverField } from "./construction.js";
 import { proceed } from "../statements/exits.js";
 import { Id } from "@base/identity/id";
-import { readPassing, type TypeRow } from "@types/rows/type-rows";
+import { readPassing, type TypeRow, type TypeId } from "@types/rows/type-rows";
 import { MachineTarget, projection } from "@core/operations/machine";
 import { type ExpressionKind, Call, Projection, Read } from "@core/bodies/expressions";
 import { Callable, type Invocation } from "@program/targets/control/bodies";
@@ -18,7 +18,7 @@ import {
 } from "../../tree/expression.js";
 import { ConstructorBody } from "@program/targets/control/bodies";
 import { absence } from "../../layout/union.js";
-import { kindUnion, kindInterface } from "@types/domains/domains";
+import { kindUnion, kindInterface, kindList, kindCallable } from "@types/domains/domains";
 import { storedView } from "../values/union.js";
 import { kindArray } from "@types/domains/domains";
 import { pointer } from "../../layout/loan.js";
@@ -164,6 +164,24 @@ export function projectionPlace(page: Source, use: Use): borrow<Location | null,
     return right.backing;
 }
 
+export function borrowPlace(
+    frame: mut<Frame>,
+    page: Source,
+    use: Use,
+    value: ExpressionId,
+    reference: boolean,
+): ExpressionId {
+    const type = page.body.expression(use.expression).type;
+    const boxed = use.mode.read() && page.program.types.kind(type).same(kindInterface) && !page.layout.sliced(type);
+    const place = boxed ? frame.expression(new Load(value, true)) : value;
+    return frame.expression(new Address(place, use.mode.mutable(), reference));
+}
+
+export function coercedItem(page: Source, type: TypeId): boolean {
+    const kind = page.program.types.kind(type);
+    return kind.same(kindInterface) || kind.same(kindCallable);
+}
+
 export function observe(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
     const observation = eventAt(page.body, use.observe);
     proceed(frame, page, observation.point);
@@ -264,7 +282,7 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
             frame.statement(new Hold(home, selectedPlace));
             selectedPlace = frame.tree.read(home);
         }
-        return frame.expression(new Address(selectedPlace, use.mode.mutable(), true));
+        return borrowPlace(frame, page, use, selectedPlace, true);
     }
     if (is<MoveValue>(use.access)) {
         const selected = frame.tree.expressions.at(value);
@@ -289,7 +307,7 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
         if (is<Load>(selected) && selected.safe) {
             return selected.pointer;
         }
-        return frame.expression(new Address(value, false, true));
+        return borrowPlace(frame, page, use, value, true);
     }
     if (
         is<CopyValue>(use.access) &&
@@ -320,14 +338,19 @@ export function bindValue(
     authored: boolean,
 ): void {
     const source = frame.tree.expressions.at(value);
-    const empty = is<Vector>(source) && source.elements.count === 0;
     const callable = is<NativeFunction>(source) && source.form.pointer;
     const none = is<Optional>(source) && source.value === null;
     const binding = page.body.binding(id);
-    const contract = page.program.types.kind(binding.type).same(kindInterface);
+    const kind = page.program.types.kind(binding.type);
+    const contract = kind.same(kindInterface);
+    const vector =
+        is<Vector>(source) &&
+        (source.elements.count === 0 ||
+            ((kind.same(kindArray) || kind.same(kindList)) &&
+                coercedItem(page, page.program.types.argument(binding.type, 0))));
     let initialized = new Hold(frame.name(id), value);
     initialized.authored = authored;
-    if (empty || callable || none || contract || is<Filled>(source)) {
+    if (vector || callable || none || contract || is<Filled>(source)) {
         initialized.annotation = frame.type(page, id);
     }
     frame.statement(initialized);

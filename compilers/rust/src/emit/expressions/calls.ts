@@ -1,3 +1,4 @@
+import { borrowPlace } from "./places.js";
 import { bound } from "../operations/list.js";
 import type { Selection } from "@program/targets/control/select";
 import { proceed } from "../statements/exits.js";
@@ -106,7 +107,7 @@ export function handoff(
             const value = values.at(i);
             const type = page.body.expression(use.expression).type;
             if (pointer(page.program, type, use.mode, page.layout) && (held || !frame.tree.isReference(value))) {
-                values.replace(i, frame.expression(new Address(value, use.mode.mutable(), false)));
+                values.replace(i, borrowPlace(frame, page, use, value, false));
             }
         }
         let wanted: TypeId | null = null;
@@ -147,7 +148,7 @@ export function handoff(
             const supplied = values.at(i);
             const delivered = deliverUnion(frame, page, use, supplied, wanted);
             if (address && !is<Lend>(use.access) && !held && !frame.tree.isReference(delivered)) {
-                values.replace(i, frame.expression(new Address(delivered, use.mode.mutable(), true)));
+                values.replace(i, borrowPlace(frame, page, use, delivered, true));
             } else {
                 values.replace(i, delivered);
             }

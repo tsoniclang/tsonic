@@ -159,15 +159,15 @@ function sameResumeEnd(frame: Frame, page: Source, node: Sequence, wait: Suspens
 }
 
 function sameReturnEnd(frame: Frame, page: Source, node: Sequence, id: StatementRef): boolean {
-    const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(id).kind;
-    if (!is<ReturnValue<Use>>(node)) {
+    const returned: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(id).kind;
+    if (!is<ReturnValue<Use>>(returned)) {
         return false;
     }
-    const install = node.install;
+    const install = returned.install;
     if (install !== null && !continues(frame, page, eventAt(page.body, install))) {
         return false;
     }
-    const event = eventAt(page.body, node.leave);
+    const event = eventAt(page.body, returned.leave);
     if (!event.reachable || !continues(frame, page, event)) {
         return false;
     }

@@ -1,3 +1,4 @@
+import { Evaluate } from "../../tree/statement.js";
 import { is, Error } from "@platform/core";
 import { type ExpressionKind, Call, Literal, Read, Projection, Field, Element } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
@@ -222,7 +223,12 @@ export function convertUnion(
 ): ExpressionId {
     const forms = new Forms(page.program, page.layout);
     if (absence(page.program, source.type)) {
-        return source.value;
+        const at = frame.tree.expressions.at(source.value);
+        if (is<Optional>(at) && at.value === null) {
+            return source.value;
+        }
+        frame.statement(new Evaluate(source.value));
+        return frame.expression(new Optional(null));
     }
     if (!page.program.types.kind(source.type).same(kindUnion)) {
         if (!read) {

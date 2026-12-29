@@ -26,7 +26,7 @@ import type { Element as SharedElement } from "@core/bodies/expressions";
 import type { Facts } from "@program/targets/selection/facts";
 import type { Outcome } from "@program/targets/control/events";
 import { ReserveList, PushItem } from "../../tree/statement.js";
-import { Variable, Optional, Address, Tuple } from "../../tree/expression.js";
+import { Variable, Optional, Tuple } from "../../tree/expression.js";
 import { convertUnion, deliverUnion, readMember, storedView, test, widen } from "../values/union.js";
 import { view } from "../values/view.js";
 import { zeroArray } from "../values/array.js";
@@ -79,7 +79,7 @@ import { fieldPath } from "../../layout/packed.js";
 import { environmentName } from "../../layout/environment.js";
 import { closureName, arrowPath } from "../../selection/names.js";
 import { concat } from "../../platform/format.js";
-import { Forms } from "../types/typing.js";
+import { Forms, valueType } from "../types/typing.js";
 import { plain, invocationEffect } from "../adapters/plain.js";
 import { entryBlock, RangeCall } from "../cleanup/entries.js";
 import { Growth } from "../../tree/instruction.js";
@@ -95,7 +95,7 @@ import { bound as checkBound } from "../operations/list.js";
 import { awaitValue } from "../suspension/resume.js";
 import { rawCall, taskBody } from "./calls.js";
 import { installField, installGroup, appendRange, receiverField, completeReceiver } from "./construction.js";
-import { save, observe, ownerValue, projectionPlace } from "./places.js";
+import { save, observe, ownerValue, projectionPlace, borrowPlace, coercedItem, bindValue } from "./places.js";
 
 import {
     Literal,
@@ -209,7 +209,7 @@ function finishUse(frame: mut<Frame>, page: Source, use: Use, child: ExpressionI
                 const name = frame.name(temporary);
                 frame.tree.markWrite(name);
             }
-            delivered = frame.expression(new Address(delivered, use.mode.mutable(), true));
+            delivered = borrowPlace(frame, page, use, delivered, true);
         }
     }
     if (!samePoint(use.observe, use.handoff) && (conversion === null || !samePoint(conversion, use.handoff))) {
@@ -290,7 +290,7 @@ function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | nul
         return callable === null ? null : afterValue(frame, page, callable, node.complete);
     }
     if (is<Call<Use, Invocation>>(node)) {
-        return writeCall(frame, page, id, node, false);
+        return writeCall(frame, page, use, node, false);
     }
     if (is<Start<Use>>(node)) {
         return writeStart(frame, page, id, node);
@@ -673,10 +673,11 @@ function writeFunctionValue(
 function writeCall(
     frame: mut<Frame>,
     page: Source,
-    id: ExpressionRef,
+    use: Use,
     node: Call<Use, Invocation>,
     future: boolean,
 ): ExpressionId | null {
+    const id = use.expression;
     const value = rawCall(frame, page, node, future);
     if (value === null) {
         return null;
@@ -694,6 +695,16 @@ function writeCall(
     }
     if (kind.same(kindNever)) {
         return frame.expression(new Absurd(checked));
+    }
+    const saved = use.save;
+    if (saved !== null && samePoint(use.observe, node.invoke)) {
+        // The completion can release this very home. There is no second observation.
+        bindValue(frame, page, saved, checked, false);
+        proceed(frame, page, node.invoke);
+        if (!samePoint(use.handoff, node.invoke)) {
+            proceed(frame, page, use.handoff);
+        }
+        return null;
     }
     if (continues(frame, page, invocation) && !answers.completesReceiver) {
         if (answers.delivered !== null && is<Path>(completed)) {
@@ -726,7 +737,7 @@ export function directFuture(frame: mut<Frame>, page: Source, use: Use): Express
         !kind.target.retainsTask &&
         taskBody(frame, page, kind) !== null
     ) {
-        const future = writeCall(frame, page, use.expression, kind, true);
+        const future = writeCall(frame, page, use, kind, true);
         const task = finishUse(frame, page, use, future);
         if (task === null) {
             throw new Error("Missing direct task producer");
@@ -879,8 +890,13 @@ function listLiteral(frame: mut<Frame>, page: Source, node: Construct<Use>): Exp
             } else {
                 const saved = frame.fresh();
                 const type = page.body.binding(node.receiver).type;
-                const delivered = deliverUnion(frame, page, part.value, value, page.program.types.argument(type, 0));
-                frame.statement(new Hold(saved, delivered));
+                const element = page.program.types.argument(type, 0);
+                const delivered = deliverUnion(frame, page, part.value, value, element);
+                let item = new Hold(saved, delivered);
+                if (coercedItem(page, element)) {
+                    item.annotation = valueType(frame.tree, new Forms(page.program, page.layout), element);
+                }
+                frame.statement(item);
                 prefix.append(frame.tree.read(saved));
                 proceed(frame, page, part.install);
             }

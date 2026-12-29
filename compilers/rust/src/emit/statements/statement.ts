@@ -773,7 +773,8 @@ function caughtReturn(frame: mut<Frame>, page: Source, node: Protected, finalize
         return false;
     }
     const invoke = eventAt(page.body, call.invoke);
-    const failed: borrow<Outcome | null> = outcomesAt(page.body, invoke, frame.context).failed;
+    const invocation = outcomesAt(page.body, invoke, frame.context);
+    const failed: borrow<Outcome | null> = invocation.failed;
     if (
         !is<Path>(failed) ||
         !is<Raise>(failed.transfer.pending.reason) ||
@@ -813,7 +814,7 @@ function caughtReturn(frame: mut<Frame>, page: Source, node: Protected, finalize
     const binding = error === null ? null : frame.name(error);
     const saved = frame.fresh();
     frame.statement(new CaughtValue(saved, attempted, binding, result));
-    written(frame, page, invoke, signalCompleted, outcomesAt(page.body, invoke, frame.context).completed);
+    written(frame, page, invoke, signalCompleted, invocation.completed);
     written(frame, page, invoke, signalFailed, failed);
     writtenReturn(frame, page, first.site);
     writtenReturn(frame, page, second.site);

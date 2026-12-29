@@ -416,3 +416,42 @@ test("a nested choice borrows its selected local through the consuming call", as
     assert.deepEqual(wrong, []);
     assert.equal(ran, 1);
 });
+
+test("a discarded call releases its result once before the next effect", async () => {
+    const content = {
+        library: true,
+        boundary: true,
+        ambient: { app: ["lang:all"] },
+        accepted: ["run"],
+        source: [
+            'import { record, notes } from "./boundary";',
+            "class Token {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop end(this: mut<Token>): void { record(this.id); }",
+            "}",
+            "function make(id: int32): Token {",
+            '    if (id === 0) throw new Error("failed");',
+            "    return new Token(id);",
+            "}",
+            "function consume(first: owned<Token>, next: int32): void { record(next); }",
+            'function stop(): never { throw new Error("stop"); }',
+            "export function run(id: int32): int32[] {",
+            "    try {",
+            "        make(id);",
+            "        record(9);",
+            "        consume(make(4), stop());",
+            "    } catch (error) { record(8); }",
+            "    return notes();",
+            "}",
+        ],
+        calls: [
+            { call: "run", with: [2], gives: [2, 9, 4, 8] },
+            { call: "run", with: [0], gives: [8] },
+        ],
+    };
+    const cases = [{ name: "rust/calls:discard-on-production", content }];
+    const { ran, wrong } = await runCalls(engine(), cases, { runAll });
+    assert.deepEqual(wrong, []);
+    assert.equal(ran, 1);
+});
