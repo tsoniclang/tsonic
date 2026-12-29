@@ -4,14 +4,21 @@
  */
 
 import { design } from "../../../design.js";
+import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { type Fillers } from "../../../core/bodies/fillers.js";
-import type { Use, Verified } from "../../../core/bodies/verified.js";
+import type { Subject, Use, Verified } from "../../../core/bodies/verified.js";
 import type { OperationId } from "../../../core/operations/operation.js";
+import type { SlotId } from "../../../core/storage/slot.js";
 import type { Block } from "../../../core/storage/block.js";
 import { type PlaceId } from "../../../core/storage/place.js";
 import { type uint32 } from "../../../platform/core.js";
 
 import type { Outline } from "../../rows/outline.js";
+
+/** [lld] Return the subject slot or the root slot of a place, excluding constants and globals. */
+export function slotOf(code: Verified, subject: Subject): SlotId | null {
+    design();
+}
 
 /** [lld] Follow a sole read loan and its widening conversions to the copied source, never through a named slot. */
 export function borrowedCopy(code: Verified, makers: Fillers, maker: OperationId): OperationId | null {
@@ -43,5 +50,17 @@ export function jointActivation(
     left: uint32,
     right: uint32,
 ): boolean {
+    design();
+}
+
+/** [lld]
+ * Mark only local closures initialized by a single construction. Require
+ * at least one reached invocation. A load into an unnamed callee slot
+ * is direct only if every use of that slot is as the callee. A passed,
+ * captured, returned, stored, aliased or otherwise observed value blocks
+ * the permission. Keep cleanup and capture duties intact. The result
+ * has one mark per slot and is private to publication.
+ */
+export function directCalls(code: Verified, makers: Fillers): Uint32Vector {
     design();
 }

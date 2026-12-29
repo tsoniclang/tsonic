@@ -124,6 +124,7 @@ import { Flags } from "./flags.js";
 import {
     type AlternativesAt,
     commonCompletion,
+    commonLeave,
     coversSignals,
     Landings,
     proofOnly,
@@ -677,7 +678,14 @@ export class Departures {
         const from = code.start(start);
         const state = context(view, this.outline, shared ? null : from.waiting, shared ? null : from.closing);
         const to = arrival(view, this.outline, route);
-        const key = new Transfer(this.entry(start, 0), pending(view, this.outline, transfer.reason), to);
+        const reason = transfer.reason;
+        // The explicit throw escapes to either the caller or the closer.
+        // Its own error is delivered in both cases.
+        const result =
+            shared && is<ClosingBody>(reason) && reason.error !== null
+                ? new Pending(new Raise(), view.binding(reason.error), ownedPassing)
+                : pending(view, this.outline, reason);
+        const key = new Transfer(this.entry(start, 0), result, to);
         return new Departure(
             key,
             move(state),
@@ -769,7 +777,11 @@ export class Departures {
     }
 
     private cases(at: Point, origin: SourceSite): Outcomes | List<Outcomes> {
-        const n = rowCount(this.starts.at(at));
+        const groups = this.starts.at(at);
+        const n = rowCount(groups);
+        if (n !== 0 && rowAt(groups, 0).left !== null && commonLeave(this.view.code, this.outline.landings, groups)) {
+            return this.outcomes(at, 0, origin, true);
+        }
         if (n <= 1) {
             return this.outcomes(at, 0, origin, false);
         }
