@@ -207,6 +207,22 @@ export class Prefix<U> {
     }
 }
 
+/** [lld]
+ * Exact Install of the joined result by predicate answer. A null point
+ * means there is no result slot or that arm cannot deliver a value.
+ * Run only the taken arm's installation, after producing its value and
+ * before consuming the join. Observation, acquisition and handoff do
+ * not identify this write. Both arms can change the same guard.
+ */
+export class ArmInstalls implements ImplicitlyCopyable {
+    readonly yes: Point | null;
+    readonly no: Point | null;
+
+    constructor(yes: Point | null, no: Point | null) {
+        design();
+    }
+}
+
 /** [lld] Compute a value from exactly one chosen arm. */
 export class Conditional<U> {
     /** [lld] Predicate with the exact decision point. */
@@ -215,8 +231,10 @@ export class Conditional<U> {
     readonly yes: origins<U, yes>;
     /** [lld] Value evaluated on false. */
     readonly no: origins<U, no>;
+    /** [lld] Select by the truth of test. */
+    readonly installs: ArmInstalls;
 
-    constructor(test: owned<U>, yes: owned<U>, no: owned<U>) {
+    constructor(test: owned<U>, yes: owned<U>, no: owned<U>, installs: ArmInstalls) {
         design();
     }
 }
@@ -229,8 +247,10 @@ export class ShortCircuit<U> {
     readonly decisive: boolean;
     /** [lld] Operand executed only for the nondecisive result. */
     readonly right: origins<U, right>;
+    /** [lld] Select by left. The skipped right belongs to yes for || and no for &&. */
+    readonly installs: ArmInstalls;
 
-    constructor(left: owned<U>, decisive: boolean, right: owned<U>) {
+    constructor(left: owned<U>, decisive: boolean, right: owned<U>, installs: ArmInstalls) {
         design();
     }
 }
@@ -253,7 +273,10 @@ export class Coalesce<U> {
      */
     readonly acquire: Point | null;
 
-    constructor(left: owned<U>, fallback: owned<U>, acquire: Point | null) {
+    /** [lld] The present result uses yes, the fallback uses no. */
+    readonly installs: ArmInstalls;
+
+    constructor(left: owned<U>, fallback: owned<U>, acquire: Point | null, installs: ArmInstalls) {
         design();
     }
 }

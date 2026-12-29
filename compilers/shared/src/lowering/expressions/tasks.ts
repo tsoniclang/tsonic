@@ -7,7 +7,6 @@ import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { Slot } from "../../core/storage/slot.js";
 import { ProofOnly, Observe, type Point } from "../../core/bodies/structure.js";
-import type { Block } from "../../core/storage/block.js";
 import type { Taken } from "../../core/storage/place.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import { appendRow, type List, rowAt, rowCount } from "../../platform/list.js";
@@ -35,7 +34,7 @@ import { takePresent } from "./coalesce.js";
 import { ArrayPin, arrayPath, needsPin } from "../places/pins.js";
 import { rootOf, Segment, through } from "../places/places.js";
 import { deliver, explicit, viewed } from "../places/transfers.js";
-import { Fork } from "../values/conditions.js";
+import { type ArmResult, Fork } from "../values/conditions.js";
 import type { Frame } from "../frame/frame.js";
 import { widen } from "../places/unions.js";
 import { stored } from "../values/values.js";
@@ -96,11 +95,11 @@ export class Fallback implements ImplicitlyCopyable {
 export class Arm implements ImplicitlyCopyable {
     readonly visit: Visit;
     readonly fork: Fork;
-    readonly yes: Block | null;
+    readonly yes: ArmResult | null;
     readonly acquire: Point | null;
     readonly selection: Selection | null;
 
-    constructor(visit: Visit, fork: Fork, yes: Block | null, selection: Selection | null, acquire: Point | null) {
+    constructor(visit: Visit, fork: Fork, yes: ArmResult | null, selection: Selection | null, acquire: Point | null) {
         this.selection = selection;
         this.visit = visit;
         this.fork = fork;

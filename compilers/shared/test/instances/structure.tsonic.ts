@@ -4,6 +4,7 @@ import type { Body } from "../../src/core/bodies/body.js";
 import { LocalDeclaration, Builder } from "../../src/core/bodies/builder.js";
 import {
     AppendRange,
+    ArmInstalls,
     Conditional,
     Construct,
     type ConstructionPart,
@@ -393,7 +394,10 @@ function ternary(stamps: mut<BodyStamps>, effect: boolean): Body {
     const none = new Block(0, 0);
     builder.append(block, at(2), new Choose(place, none, none), decision);
     const result = builder.point(new Complete());
-    builder.endExpression(value, new Conditional<Child>(new Child(test, ownedPassing, take, decision), yes, no));
+    builder.endExpression(
+        value,
+        new Conditional<Child>(new Child(test, ownedPassing, take, decision), yes, no, new ArmInstalls(null, null)),
+    );
     builder.endStatement(statement, new Evaluate<Child>(new Child(value, ownedPassing, result, null)));
     let children = createList<StatementRef>();
     appendRow(children, statement);
