@@ -280,6 +280,7 @@ export class Observations {
      * Read it for the supplying input's node, independently of whether
      * this body captures the input binding or lets the loan escape.
      * Use occupancy evidence and exact live parts for conditional and partial.
+     * Include the verified presence differences at shared finalizer entries.
      * A presence guard on the end of a whole binding proves conditional
      * occupancy even without a later replacement. Read the verified
      * release before choosing a cleanup projection. Include storage-only

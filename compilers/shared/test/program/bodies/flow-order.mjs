@@ -104,6 +104,12 @@ export async function compareWaitingReturns(api) {
     assert.ok(decision);
     const shared = [{ representative: 0, indices: [0, 1, 2] }];
     assert.deepEqual(api.nativeGroups(cleanup, start), shared);
+    // A return keeps the result while a throw keeps the pending error.
+    // The old job has moved and the fresh one is present on all three paths.
+    const conditional = ref => api.textBinding(body, ref.position).storage.conditional;
+    assert.deepEqual(body.signature.parameters.map(conditional), [false, false, true, true, false, false]);
+    const payloads = shared[0].indices.map(i => api.eventAt(start, i).context.waiting[0].pending.payload);
+    assert.deepEqual(payloads.map(conditional), [true, true, true]);
     assert.deepEqual(api.nativeGroups(cleanup, decision), shared);
     assert.equal(finish.resumesWaiting, true);
     const endings = api.nativeGroups(cleanup, finish);

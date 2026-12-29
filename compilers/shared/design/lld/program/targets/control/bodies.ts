@@ -485,7 +485,10 @@ export class Storage {
     readonly captured: boolean;
     /** [lld] A write to the same occupant can follow capture, including on another loop visit. */
     readonly changedAfterCapture: boolean;
-    /** [lld] Occupancy differs between incoming paths and cannot be assumed unconditional. */
+    /** [lld]
+     * Occupancy differs between incoming paths and cannot be assumed unconditional.
+     * This includes different whole-owner presence across contexts entering one written finalizer.
+     */
     readonly conditional: boolean;
     /** [lld] A partially initialized or partially moved owner must retain its individual live parts. */
     readonly partial: boolean;
