@@ -59,7 +59,10 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
         ctor && receiver !== null
             ? (args.len() === 0 ? "public " : "internal ") + row.variables[receiver].type.keyword
             : `internal ${modifier}${type} ${symbols.method(row.method)}`;
-    lines.push(`    ${automatic(row, false)}${attributes(row.attributes, null)}${signature}(${args.join(", ")})`);
+    const backing = ctor && receiver !== null && row.variables[receiver].type.separate ? " : this()" : "";
+    lines.push(
+        `    ${automatic(row, false)}${attributes(row.attributes, null)}${signature}(${args.join(", ")})${backing}`,
+    );
     lines.push("    {");
     if (row.consumesEnvironment) {
         lines.push(`        context.Data<E${row.method}>().entered = true;`);
@@ -102,7 +105,13 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
         lines.push(`        ${access} var ${symbols.slots[id]} = ref context.Data<E${row.method}>().f${i}${suffix};`);
     }
     if (row.constructs && row.explicitReceiver && receiver !== null) {
-        lines.push(`        ${type} ${symbols.slots[receiver]} = default;`);
+        const storage = row.variables[receiver].type;
+        const initial = storage.indirect
+            ? `${symbols.support("Owner")}.Create<${storage.keyword}>()`
+            : storage.separate
+              ? `new ${storage.keyword}()`
+              : "default";
+        lines.push(`        ${type} ${symbols.slots[receiver]} = ${initial};`);
     }
     control(symbols, lines, row, "        ", tree);
     if (row.constructs && row.explicitReceiver && receiver !== null) {

@@ -1,3 +1,4 @@
+import { completeAt, enterCleanup } from "./entries.js";
 import type { InstallValue } from "@program/targets/control/cleanup";
 import type { Departure } from "@program/targets/control/events";
 import type { Work } from "@program/targets/control/cleanup";
@@ -8,8 +9,6 @@ import { applyChanges, writeEnd, flag } from "./ends.js";
 import { location } from "../expressions/places.js";
 import { mark } from "../frame/frame.js";
 import { constantOperand } from "../values/constant.js";
-import { eventAt } from "../frame/events.js";
-import { enterCleanup } from "./entries.js";
 import { Reference } from "../../tree/expression.js";
 import { Label, Goto, If, Assign, Try, Raise } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
@@ -100,7 +99,7 @@ function action(frame: mut<Frame>, source: Source, row: Action, installation: ui
             const value = frame.add(move(operand));
             frame.emit(new Assign(destination, value, "="));
         }
-        applyChanges(frame, source, eventAt(source.body, target.at).changes);
+        completeAt(frame, source, target.at);
     } else {
         writeEnd(frame, source, work);
     }

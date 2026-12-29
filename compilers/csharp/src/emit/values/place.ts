@@ -5,7 +5,8 @@ import { SharedField } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import { className } from "../../layout/platform.js";
 import { armType } from "../../layout/shape.js";
-import { armTag } from "../../layout/union.js";
+import { discard } from "../statements/statement.js";
+import { absence, armTag } from "../../layout/union.js";
 import { Reference, Syntax, FieldAccess } from "../../tree/expression.js";
 import { constantOperand } from "./constant.js";
 import type { Frame } from "../frame/frame.js";
@@ -51,6 +52,13 @@ export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: 
     const type = armType(source.layout.shapes, arm);
     frame.type = type;
     if (owner.keyword === "global::Tsonic.Runtime.UnionLoan") {
+        if (absence(source.program, arm)) {
+            const value = frame.routine.expressions[receiver];
+            if (!is<Reference>(value)) {
+                discard(frame, receiver);
+            }
+            return frame.add(new Syntax(["default(byte)"], []));
+        }
         const spelling = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
         const method = type.scalar ? "Read" : "As";
         return frame.add(new Syntax(["", `.${method}<${spelling}>()`], [receiver]));

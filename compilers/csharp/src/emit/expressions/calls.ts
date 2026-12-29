@@ -1,8 +1,8 @@
+import { completeAt, enterCleanup } from "../cleanup/entries.js";
 import { EnterCleanup } from "@program/targets/control/cleanup";
 import { Path, type Event, type Outcome, type Departure } from "@program/targets/control/events";
 import { Try, Assign, Declare, Evaluate, Raise } from "../../tree/statement.js";
 import { Reference } from "../../tree/expression.js";
-import { enterCleanup } from "../cleanup/entries.js";
 import { outcomesAt } from "../frame/events.js";
 import { lend } from "../../layout/loan.js";
 import { BindingRef } from "@core/bodies/structure";
@@ -12,7 +12,6 @@ import type { InstanceKey, ExternalKey, ClosureKey } from "@core/storage/key";
 import { MachineTarget } from "@core/operations/machine";
 import { DispatchSlot } from "@program/targets/control/bodies";
 import { rowAt, rowCount } from "@platform/list";
-import { applyChanges } from "../cleanup/ends.js";
 import { eventAt } from "../frame/events.js";
 import { mode } from "../frame/bindings.js";
 import { Invoke, Child } from "../../tree/expression.js";
@@ -24,8 +23,7 @@ import { type Invocation, Forward, Submissions } from "@program/targets/control/
 import type { Location, Use, Suspension } from "@program/targets/control/events";
 
 export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, values: uint32[]): void {
-    const event = eventAt(source.body, call.handoff);
-    applyChanges(frame, source, event.changes);
+    completeAt(frame, source, call.handoff);
 }
 
 export function invoke(

@@ -1,3 +1,7 @@
+import { eventAt, outcomesAt } from "../frame/events.js";
+import { type Outcome, Path } from "@program/targets/control/events";
+import type { Point } from "@core/bodies/structure";
+import { Syntax } from "../../tree/expression.js";
 import { replace } from "lang:storage";
 import { rowAt, rowCount } from "@platform/list";
 import { OrderedStart, Ordered, StepRef, Arrive } from "@program/targets/control/cleanup";
@@ -10,7 +14,7 @@ import { writeGeneral } from "./general.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { SelectedBody } from "@program/targets/control/bodies";
-import type { Cleanup } from "@program/targets/control/cleanup";
+import type { Cleanup, Region } from "@program/targets/control/cleanup";
 import { Departure, type EntryKey } from "@program/targets/control/events";
 import type { Homes } from "../frame/bindings.js";
 
@@ -26,7 +30,6 @@ export function enterCleanup(
 ): void {
     const first = is<Departure>(start) ? start.entry : start;
     let current = first;
-    let entering = true;
     while (true) {
         if (current.owner.serial !== source.cleanup.owner.serial) {
             throw new Error("Foreign cleanup entry");
@@ -40,10 +43,6 @@ export function enterCleanup(
             frame.emit(new Declare(saved, value, false));
             frame.samples.set(`${guard.scope.position}.${guard.position}`, saved);
         }
-        if (entering && is<Departure>(start)) {
-            applyChanges(frame, source, start.changes);
-        }
-        entering = false;
         applyChanges(frame, source, entry.changes);
         const work = entry.start;
         const scope = entry.scope;
@@ -67,5 +66,61 @@ export function enterCleanup(
             return;
         }
         current = next;
+    }
+}
+
+export function reserveGuards(frame: mut<Frame>, source: Source): void {
+    for (let i: uint32 = 0; i < rowCount(source.cleanup.regions); i += 1) {
+        const region = rowAt(source.cleanup.regions, i);
+        if (region === null) {
+            continue;
+        }
+        for (let j: uint32 = 0; j < rowCount(region.initial); j += 1) {
+            const guard = rowAt(region.initial, j).guard;
+            const home = frame.temporary(new Type("bool"), "live");
+            frame.guards.set(`${guard.scope.position}.${guard.position}`, home);
+        }
+    }
+}
+
+export function declareGuards(frame: mut<Frame>, region: Region): void {
+    for (let i: uint32 = 0; i < rowCount(region.initial); i += 1) {
+        const item = rowAt(region.initial, i);
+        const guard = item.guard;
+        const home = frame.guards[`${guard.scope.position}.${guard.position}`];
+        const initial = frame.add(new Syntax([item.value ? "true" : "false"], []));
+        frame.emit(new Declare(home, initial, false));
+    }
+}
+
+export function freshGuards(frame: mut<Frame>, source: Source): void {
+    if (frame.guards.len() === 0) {
+        return;
+    }
+    let code = replace(frame.routine.blocks[0].nodes, []);
+    for (let i: uint32 = 0; i < rowCount(source.cleanup.regions); i += 1) {
+        const region = rowAt(source.cleanup.regions, i);
+        if (region !== null && !frame.lexicalGuards.contains(i)) {
+            declareGuards(frame, region);
+        }
+    }
+    for (const node of code) {
+        frame.routine.blocks[0].nodes.push(node);
+    }
+}
+
+export function completedAt(frame: Frame, source: Source, at: Point): borrow<Departure | null, source> {
+    const event = eventAt(source.body, at);
+    if (!event.reachable || event.resumesWaiting) {
+        return null;
+    }
+    const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context).completed;
+    return is<Path>(outcome) ? outcome.transfer : null;
+}
+
+export function completeAt(frame: mut<Frame>, source: Source, at: Point): void {
+    const path = completedAt(frame, source, at);
+    if (path !== null) {
+        enterCleanup(frame, source, path, null);
     }
 }

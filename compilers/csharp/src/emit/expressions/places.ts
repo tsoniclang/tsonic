@@ -1,3 +1,4 @@
+import { completeAt, enterCleanup } from "../cleanup/entries.js";
 import { armType } from "../../layout/shape.js";
 import { unionRead } from "../values/union.js";
 import type { Fault } from "@types/domains/operators";
@@ -6,11 +7,9 @@ import { CallSignature } from "@core/storage/signature";
 import { Read, Call, Projection, Conditional, type ExpressionKind } from "@core/bodies/expressions";
 import { Path, type Outcome, type Suspension, type Event } from "@program/targets/control/events";
 import { BoundFailure } from "../../tree/expression.js";
-import { enterCleanup } from "../cleanup/entries.js";
 import { mark } from "../frame/frame.js";
 import type { MeasuredLength } from "@program/targets/control/events";
-import { applyChanges } from "../cleanup/ends.js";
-import { eventAt, outcomesAt } from "../frame/events.js";
+import { outcomesAt } from "../frame/events.js";
 import { extentOf } from "../values/array.js";
 import { BindingRef } from "@core/bodies/structure";
 import { rowAt, rowCount } from "@platform/list";
@@ -118,7 +117,7 @@ export function measured(frame: mut<Frame>, source: Source, length: MeasuredLeng
     const home = frame.homes.local(length.binding);
     const value = extentOf(frame, receiver);
     frame.emit(new Declare(home, value, false));
-    applyChanges(frame, source, eventAt(source.body, length.at).changes);
+    completeAt(frame, source, length.at);
     return frame.add(new Reference(home));
 }
 

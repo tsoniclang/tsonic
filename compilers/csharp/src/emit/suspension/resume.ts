@@ -1,3 +1,4 @@
+import { completeAt, completedAt, enterCleanup } from "../cleanup/entries.js";
 import type { Storage } from "@program/targets/control/bodies";
 import { rowAt, rowCount } from "@platform/list";
 import { Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
@@ -6,7 +7,6 @@ import { ReadyTask, AsyncTask, Direct, IteratorBody, GatedBody } from "../../tre
 import { Await } from "../../tree/expression.js";
 import { eventAt, resumeAt } from "../frame/events.js";
 import { depart } from "../statements/exits.js";
-import { applyChanges } from "../cleanup/ends.js";
 import { closePaused } from "./close.js";
 import type { Frame } from "../frame/frame.js";
 import type { Execution, Routine } from "../../tree/routine.js";
@@ -40,17 +40,16 @@ export function execution(source: Source, routine: Routine): Execution {
 }
 
 export function suspend(frame: mut<Frame>, source: Source, wait: Suspension, value: uint32, job: boolean): uint32 {
-    const event = eventAt(source.body, wait.point);
-    applyChanges(frame, source, event.changes);
+    completeAt(frame, source, wait.point);
     for (let i: uint32 = 0; i < rowCount(wait.cases); i += 1) {
         const active = rowAt(wait.cases, i);
         closePaused(frame, source, wait, active);
     }
     const result = frame.add(new Await(value, job));
-    const ready = eventAt(source.body, wait.resume);
-    if (rowCount(ready.changes) !== 0) {
+    const path = completedAt(frame, source, wait.resume);
+    if (path !== null) {
         const kept = frame.keep(result);
-        applyChanges(frame, source, ready.changes);
+        enterCleanup(frame, source, path, null);
         return kept;
     }
     return result;

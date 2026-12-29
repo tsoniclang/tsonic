@@ -275,7 +275,7 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
     }
     if (is<TaskStart>(value)) {
         const job = childCode(symbols, row, value.task);
-        return value.background ? `${job}.Background(${symbols.admission()})` : job;
+        return `${job}.Background(${symbols.admission()})`;
     }
     if (is<AsyncReader>(value)) {
         const cursor = childCode(symbols, row, value.cursor);

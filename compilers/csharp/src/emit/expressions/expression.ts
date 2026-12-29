@@ -1,3 +1,4 @@
+import { completeAt, completedAt, enterCleanup } from "../cleanup/entries.js";
 import { Id } from "@base/identity/id";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import { MachineTarget } from "@core/operations/machine";
@@ -28,7 +29,6 @@ import { CopyValue, BoundCheck, MeasuredLength, Proven, TestOnly } from "@progra
 import { Field, FieldGroup, Initializer, AppendRange, SharedField, Element, ArmValue } from "@core/bodies/expressions";
 import { mark } from "../frame/frame.js";
 import { eventAt } from "../frame/events.js";
-import { applyChanges } from "../cleanup/ends.js";
 import { constantOperand, zeroArray } from "../values/constant.js";
 import { binaryNumber, unaryNumber, conversion } from "../values/number.js";
 import { unionRead, test, widenValue, deliverValue, coalesce } from "../values/union.js";
@@ -45,9 +45,11 @@ import {
     DefaultValue,
     Reference,
     Syntax,
+    Invoke,
     TaskStart,
 } from "../../tree/expression.js";
-import { Declare, Evaluate, Assign, If } from "../../tree/statement.js";
+import { Type } from "../../tree/type.js";
+import { Declare, Evaluate, Assign, If, Try } from "../../tree/statement.js";
 import { observe, save, checkBound } from "./places.js";
 import { invoke, handoff } from "./calls.js";
 import { sliceOf, array, beginAggregate, extentOf, elementOf } from "../values/array.js";
@@ -156,10 +158,16 @@ function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: bo
     frame.type = frame.routine.expressionTypes[value];
     const observed = observe(frame, source, use, value);
     const result = save(frame, source, use, observed);
-    const at = eventAt(source.body, use.observe);
-    applyChanges(frame, source, at.changes);
+    const path = completedAt(frame, source, use.observe);
+    let observedValue = result;
+    if (path !== null) {
+        if (use.save === null && use.mode.owned() && frame.routine.expressionTypes[result].keyword !== "void") {
+            observedValue = frame.keep(result);
+        }
+        enterCleanup(frame, source, path, null);
+    }
     frame.type = outer;
-    return result;
+    return observedValue;
 }
 
 export function writeLiteral(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Literal): uint32 {
@@ -361,7 +369,7 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
             const at = eventAt(source.body, part.install);
             if (
                 at.check !== null ||
-                rowCount(at.changes) !== 0 ||
+                completedAt(frame, source, part.install) !== null ||
                 (is<AppendRange<Use>>(part) && frame.type.listForm.isEmpty())
             ) {
                 incremental = true;
@@ -395,7 +403,7 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
         }
     }
     const result = incremental ? receiver : array(frame, source, node, values);
-    applyChanges(frame, source, eventAt(source.body, node.complete).changes);
+    completeAt(frame, source, node.complete);
     return result;
 }
 
@@ -454,7 +462,34 @@ export function writeCall(
 
 export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Start<Use>): uint32 {
     const task = writeUse(frame, source, node.task);
-    return frame.add(new TaskStart(task, node.background));
+    if (!node.background) {
+        return task;
+    }
+    const facts = source.layout.shapes.selected.facts;
+    const report = facts.driver.report;
+    if (report === null) {
+        throw new Error("Missing report for a background statement");
+    }
+    const held = frame.keep(task);
+    const body = frame.routine.child();
+    frame.routine.enter(body);
+    const operation = frame.add(new TaskStart(held));
+    frame.emit(new Evaluate(operation));
+    frame.routine.leave();
+    const handler = frame.routine.child();
+    frame.routine.enter(handler);
+    const fault = frame.temporary(new Type("global::Tsonic.Runtime.Fault"), "failure");
+    let call = new Invoke(facts.bodies.instance(report));
+    call.arguments.push(new Reference(fault));
+    call.arguments.push(new Child(frame.add(new Syntax(["true"], []))));
+    call.modes.push("");
+    call.modes.push("");
+    const notify = frame.add(move(call));
+    frame.emit(new Evaluate(notify));
+    frame.routine.leave();
+    frame.emit(new Try(body, fault, handler, null));
+    frame.performed = operation;
+    return operation;
 }
 
 export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Wait<Use, Suspension>): uint32 {

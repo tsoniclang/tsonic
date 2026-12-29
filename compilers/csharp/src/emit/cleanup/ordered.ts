@@ -1,5 +1,5 @@
 import type { Departure } from "@program/targets/control/events";
-import { StatementRef, type Enter } from "@core/bodies/structure";
+import { StatementRef, Enter } from "@core/bodies/structure";
 import { Raise } from "../../tree/statement.js";
 import { enterCleanup } from "./entries.js";
 import { rowAt, rowCount } from "@platform/list";
@@ -80,7 +80,13 @@ export function protectedStart(region: Ordered): Enter | StatementRef | null {
     }
     const end = rowAt(region.ends, 0);
     const active = end.activeFrom;
-    if (active === null || end.condition !== null || !is<StatementRef>(active.node)) {
+    if (active === null || end.condition !== null) {
+        return null;
+    }
+    if (is<Enter>(active)) {
+        return active;
+    }
+    if (!is<StatementRef>(active.node)) {
         return null;
     }
     return active.node;

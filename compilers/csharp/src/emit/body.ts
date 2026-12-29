@@ -16,7 +16,7 @@ import { Type } from "../tree/type.js";
 import { Homes, reserveMember } from "./frame/bindings.js";
 import { Frame } from "./frame/frame.js";
 import { selectedBody, Source } from "./frame/source.js";
-import { projectCleanup } from "./cleanup/entries.js";
+import { projectCleanup, reserveGuards, freshGuards } from "./cleanup/entries.js";
 import { writeStatement } from "./statements/statement.js";
 import { execution } from "./suspension/resume.js";
 import { closeUnopened } from "./suspension/close.js";
@@ -109,12 +109,14 @@ export function writeBody(
     const cleanup = projectCleanup(body, homes);
     const source = new Source(program, body, layout, move(cleanup));
     let frame = new Frame(move(routine), move(homes), move(requests), site);
+    reserveGuards(frame, source);
     initializeInputs(frame, signature);
     const initial: borrow<Suspension | null> = body.initial;
     if (initial !== null) {
         closeUnopened(frame, source, initial);
     }
     writeStatement(frame, source, body.root);
+    freshGuards(frame, source);
     const form = execution(source, frame.routine);
     if (
         is<AsyncTask>(form) &&

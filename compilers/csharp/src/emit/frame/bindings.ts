@@ -190,6 +190,7 @@ export function reserveMember(layout: mut<Layout>, row: mut<Routine>): void {
     const key = memberKey(row, receiver);
     row.explicitReceiver =
         layout.detached.contains(row.method) ||
+        (row.constructs && type.separate && key === type.keyword + ".ctor()") ||
         (row.returnsReceiver && !row.result.refReturn.isEmpty()) ||
         type.scalar ||
         type.view ||

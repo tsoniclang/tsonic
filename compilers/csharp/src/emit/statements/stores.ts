@@ -1,3 +1,4 @@
+import { completeAt, enterCleanup } from "../cleanup/entries.js";
 import { Read, Projection, Field, ArmValue, type ExpressionKind } from "@core/bodies/expressions";
 import type { Invocation } from "@program/targets/control/bodies";
 import type { Suspension } from "@program/targets/control/events";
@@ -6,8 +7,6 @@ import { rowCount } from "@platform/list";
 import { Arrive, Install, Action, StepRef } from "@program/targets/control/cleanup";
 import { rowAt } from "@platform/list";
 import { eventAt, outcomesAt } from "../frame/events.js";
-import { applyChanges } from "../cleanup/ends.js";
-import { enterCleanup } from "../cleanup/entries.js";
 import { Try, Assign } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -26,7 +25,7 @@ export function replace(
     const choices = outcomesAt(at, frame.context);
     const replacement = choices.replacement;
     if (replacement === null) {
-        applyChanges(frame, source, at.changes);
+        completeAt(frame, source, node.replace);
         install(frame, source, node.install, location, value);
         return;
     }
@@ -44,15 +43,13 @@ export function replace(
             is<Install>(step.work) &&
             step.success === null &&
             step.failure === null &&
-            rowCount(step.before) === 0 &&
-            rowCount(at.changes) === 0
+            rowCount(step.before) === 0
         ) {
             install(frame, source, node.install, location, value);
             return;
         }
     }
     const held = frame.keep(value);
-    applyChanges(frame, source, at.changes);
     if (entry.install !== null) {
         enterCleanup(frame, source, replacement, held);
         return;
@@ -70,7 +67,7 @@ export function replace(
 
 export function install(frame: mut<Frame>, source: Source, at: Point, location: uint32, value: uint32): uint32 {
     frame.emit(new Assign(location, value, "="));
-    applyChanges(frame, source, eventAt(source.body, at).changes);
+    completeAt(frame, source, at);
     return location;
 }
 

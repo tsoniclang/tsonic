@@ -1,3 +1,4 @@
+import { completeAt } from "../cleanup/entries.js";
 import { fieldStorage } from "../types/struct.js";
 import { location } from "./places.js";
 import { fieldAt } from "../../layout/class.js";
@@ -10,8 +11,6 @@ import { MoveValue, type Support } from "@program/targets/control/events";
 import { enumerate } from "../values/array.js";
 import { rowAt, rowCount, type List } from "@platform/list";
 import { writeUse } from "./expression.js";
-import { eventAt } from "../frame/events.js";
-import { applyChanges } from "../cleanup/ends.js";
 import { Declare, Evaluate, Assign } from "../../tree/statement.js";
 import { Reference, Syntax, FieldAccess } from "../../tree/expression.js";
 import type { Frame } from "../frame/frame.js";
@@ -42,7 +41,7 @@ export function installField(
               : frame.add(new Syntax(["", `${access}[${item.position}]`], [targetValue]));
         frame.emit(new Assign(target, value, "="));
     }
-    applyChanges(frame, source, eventAt(source.body, item.install).changes);
+    completeAt(frame, source, item.install);
 }
 
 export function appendRange(
@@ -63,7 +62,7 @@ export function appendRange(
             ? frame.add(new Syntax([`ListOps.${method}(`, `, ${item.remaining}U, `, ")"], [receiver, values]))
             : frame.add(new Syntax(["", `.${method}(${item.remaining}U, `, ")"], [receiver, values]));
     frame.emit(new Evaluate(call));
-    applyChanges(frame, source, eventAt(source.body, item.install).changes);
+    completeAt(frame, source, item.install);
 }
 
 export function installGroup(

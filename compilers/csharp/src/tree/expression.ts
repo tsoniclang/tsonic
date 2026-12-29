@@ -417,10 +417,8 @@ export class AsyncReader {
 
 export class TaskStart {
     readonly task: uint32;
-    readonly background: boolean;
-    constructor(task: uint32, background: boolean) {
+    constructor(task: uint32) {
         this.task = task;
-        this.background = background;
     }
 }
 
