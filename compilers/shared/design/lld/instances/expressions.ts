@@ -39,6 +39,10 @@ export function expressions(ids: Occurrences, rows: BodyRows): List<ExpressionRo
  * values. Keep module roots distinct from local bindings. Preserve capture order. Close a type test with the
  * normalized arm list chosen for its own test, including collapsed unions and shapes. Map numeric conversions
  * and deliveries. When an identity conversion became a transfer, keep that transfer without a conversion effect.
+ * When substitution turns an arm projection into a view of the same type or
+ * of several arms, the resulting Cast takes its base at the projection's
+ * acquisition if present. A place-only view retains the original base take.
+ * Keep the base expression, mode and decision in either case.
  * Preserve an operand-free Fill. Its row type supplies both element type and extent.
  * A private OpenQuotation maps by Relocation.quotation just as the Quoted proof does. Tidy keeps that
  * position and coverage bars a quotation from publication. Neither row issues a second query.
