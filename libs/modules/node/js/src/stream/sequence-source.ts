@@ -5,7 +5,7 @@ import { AsyncSequence } from "lang:sequences";
 
 import { Wake } from "common:tasks/completion";
 import { ReadableSource } from "./contracts";
-import { prematureCloseMessage } from "./state";
+import { checkFailure, prematureCloseMessage } from "./state";
 
 class PullState {
     pending: boolean;
@@ -98,9 +98,7 @@ export class SequenceSource implements ReadableSource {
             let request = false;
             {
                 let guard = state.value.lock();
-                if (guard.value.errorText !== null) {
-                    throw new Error(guard.value.errorText.clone());
-                }
+                checkFailure(guard.value.errorText);
                 if (guard.value.item !== null) {
                     guard.value.pending = false;
                     return replace(guard.value.item, null);
