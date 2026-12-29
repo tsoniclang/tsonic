@@ -14,7 +14,7 @@ import { type ExpressionId } from "./expression.js";
 import type { Link } from "./link.js";
 import type { Homes } from "./bindings.js";
 import type { StatementRef } from "@core/bodies/structure";
-import type { Context, FinalizeAt } from "@program/targets/control/events";
+import type { Context } from "@program/targets/control/events";
 import type { SourceSite } from "@program/rows/program";
 
 export class FaultSite implements ImplicitlyCopyable {
@@ -38,8 +38,8 @@ export class Frame {
     readonly homes: Homes;
     /** [lld] Initial waiting and closing state of a fresh routine. */
     readonly initial: Context;
-    /** [lld] Active finalizer and entry row during emission, restored after each nested finalizer. */
-    active: FinalizeAt | null;
+    /** [lld] Active lexical finalizer during emission, restored after each nested finalizer. */
+    active: StatementRef | null;
     /** [lld] Number of enclosing native source catches while emitting their protected children. */
     handlers: uint32;
     /** [lld] Count the emitted offers guarded against close. A catch only needs a rethrow when this changes across its body. */

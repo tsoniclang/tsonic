@@ -105,7 +105,7 @@ export function writeTraversal(
     design();
 }
 
-/** [lld] Enter a single native finally. Emit the sole row directly or a flat ordered set of mutually exclusive blocks on the supplied entry index. Preserve loop jump targets and restore the enclosing active row. */
+/** [lld] Write the finalizer once before its protected body. Each event asks for its own groups. Restore the enclosing lexical finalizer on exit. */
 function finalizerBlock(frame: mut<Frame>, source: Source, id: StatementRef): Block {
     design();
 }

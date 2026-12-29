@@ -6,15 +6,15 @@ import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Resumption, Suspension } from "@program/targets/control/events";
+import type { Suspension } from "@program/targets/control/events";
 
 /** [lld] Emit an input guard only for actual closed-path work. Transfer its rights into the same iterator on first request. Never enter the body on initial close. */
 export function closeUnopened(frame: mut<Frame>, source: Source, initial: Suspension): void {
     design();
 }
 
-/** [lld] Read Event.at(Resumption.context) and deliver close in the given context, including the outstanding request, held offer, active regions and selected residual failure. */
-export function closePaused(frame: mut<Frame>, source: Source, waiting: Suspension, active: Resumption): void {
+/** [lld] At the suspension point emit the closed signal, using only its checked cases and the event’s native groups. Preserve its outstanding request, held offer and residual work. */
+export function closePaused(frame: mut<Frame>, source: Source, waiting: Suspension): void {
     design();
 }
 

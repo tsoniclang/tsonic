@@ -7,7 +7,7 @@ import type { Source } from "../frame/source.js";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { Cleanup } from "@program/targets/control/cleanup";
 import type { Block } from "../../tree/block.js";
-import type { Arrival, Outcome, Departure, EntryKey } from "@program/targets/control/events";
+import type { Event, Arrival, Outcome, Departure, EntryKey } from "@program/targets/control/events";
 
 /** [lld] Call body.cleanup(retained()) once. Preserve null regions, nonempty scope entries, local installations and all successors. */
 export function projectCleanup(body: SelectedBody): Cleanup {
@@ -24,12 +24,12 @@ export function enterCleanup(
     design();
 }
 
-/** [lld] Emit a handler only when failure has native work before propagation. Native throw already preserves the original error across a silent chain. */
+/** [lld] Emit a single handler for a departure or all selected failure groups of one event when failure has native work before propagation. Native throw already preserves the original error across a silent chain. */
 export function protectedWork(
     frame: mut<Frame>,
     source: Source,
     body: Block,
-    failure: Departure,
+    failure: Departure | Event,
     install: Block | null,
 ): void {
     design();

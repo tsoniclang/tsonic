@@ -8,15 +8,7 @@ import type { Source } from "./source.js";
 import type { Point, StatementRef } from "@core/bodies/structure";
 import type { borrow, uint32 } from "@platform/core";
 import type { SelectedBody } from "@program/targets/control/bodies";
-import type {
-    Arrival,
-    EntryKey,
-    Departure,
-    Outcome,
-    FinalizeAt,
-    Event,
-    Outcomes,
-} from "@program/targets/control/events";
+import type { Arrival, EntryKey, Departure, FinalizeAt, Event } from "@program/targets/control/events";
 
 /** [lld] Select the statement or expression by point.node, then its event by point.phase. Use the original site including any foreign module. */
 export function eventAt(body: SelectedBody, point: Point): borrow<Event, body> {
@@ -34,27 +26,12 @@ export function contexts(event: Event): uint32 {
 }
 
 /** [lld] Identify an arrival which requires a runtime selector even after silent cleanup. */
-export function dispatch(source: Source, arrival: Arrival): FinalizeAt | null {
-    design();
-}
-
-/** [lld] Use the destination index directly at its enter event. For other events ask Event.index with the exact context at that entry, or the routine's initial context. */
-export function eventIndex(event: Event, frame: Frame, source: Source): uint32 {
-    design();
-}
-
-/** [lld] Read Event.at for the selected index. Shared owns both equality of contexts and the proof for a single answer. */
-export function outcomesAt(event: Event, frame: Frame, source: Source): borrow<Outcomes, event> {
+export function dispatch(frame: Frame | null, arrival: Arrival): FinalizeAt | null {
     design();
 }
 
 /** [lld] A native path needs no emitted statements only when every entry through success has no actions outside open finalizers, samples or changes and the transfer changes nothing. */
-export function silentTransfer(source: Source, departure: Departure, limits: Uint32Vector | null): boolean {
-    design();
-}
-
-/** [lld] Local and impossible outcomes need no transfer code. For Path use the complete projected chain. */
-export function silent(source: Source, signal: Outcome | null, limits: Uint32Vector | null): boolean {
+export function silentTransfer(source: Source, departure: Departure, frame: Frame | null): boolean {
     design();
 }
 
