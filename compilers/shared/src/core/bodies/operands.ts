@@ -136,12 +136,12 @@ export class AccessProof {
                 this.result = op.result;
                 continue;
             }
-            if (!acquire) {
+            if (!acquire && !is<Borrow>(op)) {
                 continue;
             }
             const prior = this.result;
             if (prior !== null) {
-                if (!is<Borrow>(op)) {
+                if (acquire || !is<Borrow>(op)) {
                     return false;
                 }
                 const slot = wholeSlot(code.body, op.place);
@@ -152,7 +152,7 @@ export class AccessProof {
                 continue;
             }
             const at = this.named;
-            if (this.matched || at === null || !sameNode(at.node, point.node) || at.phase !== point.phase) {
+            if (!acquire || this.matched || at === null || !sameNode(at.node, point.node) || at.phase !== point.phase) {
                 return false;
             }
             if (is<Move>(op)) {
