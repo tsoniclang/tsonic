@@ -765,6 +765,29 @@ export function rootFrame(program: Program, entry: uint32): string {
     return registration(program, entry, true);
 }
 
+export function backgroundReport(program: Program, entry: uint32): string {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(entry)));
+    const selected = select(program, choices);
+    if (is<SelectionIssue>(selected)) {
+        return selected.reason;
+    }
+    const target = selected.driver.report;
+    if (target === null) {
+        return "unused";
+    }
+    const root = program.driverRoots.report;
+    if (
+        root === null ||
+        !target.same(root) ||
+        !selected.index.body(selected.bodies.instance(target)) ||
+        selected.index.entry(target)
+    ) {
+        return "wrong body";
+    }
+    return program.instance(target).name;
+}
+
 // Either installer is an ordinary selected body, private to the driver.
 function registration(program: Program, entry: uint32, frame: boolean): string {
     let choices = createList<Choice>();

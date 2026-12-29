@@ -189,6 +189,7 @@ export class Discovery {
     private subjects: PairIndex | null;
     private install: InstanceId | null;
     private frame: InstanceId | null;
+    private report: InstanceId | null;
     private retained: List<UseSite>;
     private ready: ReadyTasks | null;
 
@@ -201,6 +202,7 @@ export class Discovery {
         this.ready = null;
         this.install = null;
         this.frame = null;
+        this.report = null;
         this.requests = new Requests();
         const program: borrow<Program> = context.program;
         this.subjects = program.attributes.count() === 0 ? null : new PairIndex();
@@ -385,6 +387,10 @@ export class Discovery {
             this.call(context, op, at);
         } else if (is<Background>(op)) {
             this.rootFrame(context, at);
+            if (this.report === null) {
+                const report = this.registration(context, at, context.program.driverRoots.report, "report");
+                this.report = report;
+            }
         } else if (is<Write>(op) && this.subjects !== null) {
             const root = body.place(op.place).root;
             const name = is<Id<Slot>>(root) ? body.slot(root).name : null;
@@ -573,6 +579,7 @@ export class Discovery {
             start !== null && this.index.selected(context.bodies.instance(start)) ? start : null,
             this.install,
             this.frame,
+            this.report,
         );
         let index = new DemandIndex(context.program, context.bodies, entries, this.rows, driver, this.retained);
         this.jobs.install(index);

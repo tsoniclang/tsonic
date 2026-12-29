@@ -399,6 +399,7 @@ export class DriverBindings {
     private start: InstanceId | null;
     private install: InstanceId | null;
     private frame: InstanceId | null;
+    private report: InstanceId | null;
     private executor: TypeId | null;
     private host: ExternalId | null;
     private claim: ExternalId | null;
@@ -407,6 +408,7 @@ export class DriverBindings {
         this.start = null;
         this.install = null;
         this.frame = null;
+        this.report = null;
         this.executor = null;
         this.host = null;
         this.claim = null;
@@ -482,6 +484,13 @@ export class DriverBindings {
             this.frame = demand.reserveDefinition(headers, id, reports);
             return this.frame !== null;
         }
+        if (input.slot === "report") {
+            if (!headers.canReport(demand.bindings, id)) {
+                return false;
+            }
+            this.report = demand.reserveDefinition(headers, id, reports);
+            return this.report !== null;
+        }
         const header = headers.at(id);
         if (
             !is<CallableHeader>(header) ||
@@ -553,7 +562,7 @@ export class DriverBindings {
     }
 
     points(main: InstanceId | null): EntryPoints {
-        const bodies = new DriverBodies(this.start, this.install, this.frame);
+        const bodies = new DriverBodies(this.start, this.install, this.frame, this.report);
         return new EntryPoints(main, new Driver(bodies, this.executor, this.host, this.claim));
     }
 }

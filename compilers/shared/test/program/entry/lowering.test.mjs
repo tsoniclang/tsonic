@@ -1,4 +1,4 @@
-import { addExecutor, addFrame, frameSource } from "./executor.mjs";
+import { addExecutor, addFrame, frameSource, reportSource } from "./executor.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { before, test } from "node:test";
@@ -682,7 +682,7 @@ test("a registered installer must implement the closed owned handoff even if the
     }
 });
 
-function frameProgram(source, registration = frameSource, normal = false) {
+function frameProgram(source, registration = frameSource, normal = false, reporter = reportSource) {
     const project = api.createProject(false);
     api.limitSource(project, 24, 1000000, 100000, 100);
     api.limitAnalysis(project, 128, 100000000, 1000);
@@ -708,10 +708,12 @@ function frameProgram(source, registration = frameSource, normal = false) {
         `),
         );
         api.addDriver(project, "frame", "owner", "tasks/frame.ts", "frame");
+        api.addDriver(project, "report", "owner", "executor/loop.ts", "reportUncaught");
     } else if (registration !== null) {
-        addFrame(api, project, registration);
+        addFrame(api, project, registration, reporter);
         if (normal) {
             api.mapModule(project, "app", "other:root", "driver", "public.ts");
+            api.mapModule(project, "app", "other:report", "driver", "frame.ts");
         }
     }
     return api.checkSource(project);
@@ -801,6 +803,7 @@ test("a background call hands off once and a reached handoff value selects the s
     }`;
     const value = prefix + `export function run(): void { const transfer = hand; }`;
     for (const source of [direct, saved, value]) {
+        assert.equal(api.backgroundReport(frameProgram(source, frameSource, false, null).program, 0), "unused");
         assert.equal(selectedFrame(source, null), "Missing driver frame");
         assert.equal(selectedFrame(source, frameSource), "accept");
     }
@@ -813,11 +816,53 @@ test("the distributed frame body checks against the owner loop surface and retur
     assert.equal(selectedFrame("export async function run(): Task<void> {}", "package"), "frame");
 });
 
-test("background transfer needs only the frame to report unobserved errors", () => {
+test("a reached background statement selects both the frame and the private admission reporter", () => {
     const entry = "async function work(): Task<void> {} export function run(): void { work(); }";
     assert.equal(selectedFrame(entry, null), "Missing driver frame");
     assert.equal(selectedFrame(entry, frameSource), "accept");
     assert.equal(selectedFrame(entry, "package"), "frame");
+    assert.equal(api.backgroundReport(frameProgram(entry).program, 0), "notify");
+    assert.equal(api.backgroundReport(frameProgram(entry, "package").program, 0), "reportUncaught");
+    assert.equal(
+        api.backgroundReport(frameProgram(entry, frameSource, false, null).program, 0),
+        "Missing driver report",
+    );
+});
+
+test("no implicit report call for a retained task, an unreached statement or an ordinary call to the reporter", () => {
+    for (const source of [
+        "export function run(first: () => Task<void>): void { const saved = first(); }",
+        "function hidden(first: () => Task<void>): void { first(); } export function run(): void {}",
+        "export async function run(): Task<void> {}",
+    ]) {
+        assert.equal(api.backgroundReport(frameProgram(source, frameSource, false, null).program, 0), "unused");
+        assert.equal(api.backgroundReport(frameProgram(source).program, 0), "unused");
+    }
+    const ordinary =
+        'import { notify } from "other:report"; export function run(error: owned<Error>): void { notify(move(error), true); }';
+    const direct = frameProgram(ordinary, frameSource, true);
+    assert.ok(direct.program, JSON.stringify([direct.issue, direct.limit, direct.diagnostics]));
+    assert.equal(api.backgroundReport(direct.program, 0), "unused");
+});
+
+test("the driver rejects malformed reporters before selection", () => {
+    for (const reporter of [
+        reportSource.replace("owned<Error>", "Error"),
+        reportSource.replace("owned<Error>", "owned<string>"),
+        reportSource.replace("task: boolean", "task: int32"),
+        reportSource.replace("task: boolean", "task: owned<boolean>"),
+        reportSource.replace(", task: boolean", ""),
+        reportSource.replace("notify(", "notify<T>("),
+        reportSource.replace("void {}", "boolean { return false; }"),
+        reportSource.replace("function", "async function").replace("void {}", "Task<void> {}"),
+    ]) {
+        const result = frameProgram("export function run(): void {}", frameSource, false, reporter);
+        assert.deepEqual(
+            [...result.diagnostics].map(row => row.code),
+            ["EXTERNAL02"],
+            reporter,
+        );
+    }
 });
 
 test("frame rejects an executor-dependent wake after the selected call graph closes", () => {
