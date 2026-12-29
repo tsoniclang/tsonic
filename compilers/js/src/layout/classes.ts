@@ -2,6 +2,8 @@ import { Graph } from "@base/order/graph";
 import type { Releasing } from "@program/targets/releasing";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import { Call } from "@core/operations/call";
+import { cloneOf, MachineTarget } from "@core/operations/machine";
 import { Begin } from "@core/operations/build";
 import { AggregateConstant, CallableConstant, type Constant } from "@core/storage/constant";
 import type { DeliveryId, DeliveryKey, InstanceId, InstanceKey } from "@core/storage/key";
@@ -82,6 +84,16 @@ export class Classes {
             const code = selected.bodies.code(program, i);
             for (let op = code.nextReached(0); op !== null; op = code.nextReached(op.position + 1)) {
                 const row = code.body.row(op).operation;
+                if (is<Call>(row)) {
+                    const target = selected.index.target(i, op, row);
+                    if (is<MachineTarget>(target)) {
+                        const clone = cloneOf(target.operation);
+                        if (clone !== null) {
+                            free.replace(clone.position, 1);
+                        }
+                    }
+                    continue;
+                }
                 if (!is<Begin>(row)) {
                     continue;
                 }

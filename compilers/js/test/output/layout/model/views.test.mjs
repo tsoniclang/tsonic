@@ -187,7 +187,7 @@ test("a new mutable interface from a class loan is invalid even without a replac
         function change(s: mut<Shape>): void {}
         export function invalid(x: mut<Circle>): void { change(x); }`,
         ),
-        /main\.ts:\d+:\d+ ACCESS02/,
+        /src\/entry\.ts:\d+:\d+ ACCESS02/,
     );
 });
 

@@ -23,6 +23,7 @@ class RuntimeFunction implements ImplicitlyCopyable {
 
 export type { RuntimeFile, RuntimeFunction };
 
+const entryFile = new RuntimeFile("entry.mjs", null);
 const faultFile = new RuntimeFile("fault.mjs", null);
 const roundFile = new RuntimeFile("round.mjs", null);
 const wideFile = new RuntimeFile("wide.mjs", null);
@@ -38,6 +39,8 @@ const textFile = new RuntimeFile("text.mjs", roundFile.name);
 const libraryFile = new RuntimeFile("library.mjs", faultFile.name);
 const suspensionFile = new RuntimeFile("suspension.mjs", libraryFile.name);
 const iterableFile = new RuntimeFile("iterable.mjs", libraryFile.name);
+
+export const runtimeLibraryExecutor = new RuntimeFunction(entryFile, "libraryExecutor");
 
 export function needsOf(name: string): string | null {
     design();

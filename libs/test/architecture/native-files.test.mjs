@@ -103,9 +103,9 @@ const approved = [
     ],
     [
         "platform/js/src/native/loop.js",
-        159,
-        "bcb1fc41f552fd0a8baefe74bcbd920e1111ec79ec3b9b89ce48596313ed8b9f",
-        "Claude and Ada, 29 December 2026, host turns",
+        170,
+        "b05de7c0e7e32cd795df113b66e1ff78d7316803889a34d71cace7ceb24a98d7",
+        "Claude and Ada, 29 December 2026, host turns and library lifetime A-2900.",
     ],
     [
         "platform/js/src/native/pattern.js",

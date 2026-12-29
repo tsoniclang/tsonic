@@ -37,7 +37,7 @@ test("JavaScript refuses the described marker at its alias and names the library
     assert.equal(project, null);
     assert.equal(diagnostic.code, "JS_ATTR");
     assert.equal(diagnostic.message, "JavaScript does not support attribute mapping.Table");
-    assert.deepEqual({ ...diagnostic.site }, { instance: "app", source: "entry", start: 48 });
+    assert.deepEqual({ ...diagnostic.site }, { instance: "app", source: "entry", start: 88 });
 });
 
 test("a case with a text added gives the same results", () => {
@@ -104,10 +104,6 @@ test("only selected declarations supply markers, even when two aliases share a l
 });
 
 const taskLosses = new Map([
-    [
-        "failure/results/replaced-values:a-failing-instance-that-nobody-asks-for",
-        ["unused", ["none", "start", "run"], 343, 334],
-    ],
     ["concurrency/waiting/sequences:closing-task-sequence-can-fail-1", ["f", ["pau", "main"], 153, 163]],
     ["ownership/control/departures:l17", ["run", ["observe"], 131, null]],
 ]);
@@ -159,9 +155,9 @@ test("the other accepted cases have parseable output for every exported function
     const { emitted, wrong } = await everyOutput(api, cases, {
         emit: output,
         single: ({ separate, diagnostic }) => separate || diagnostic?.code === "JS_EXPORT",
-        check({ project, diagnostic }) {
+        check({ project, diagnostic, internal }) {
             if (diagnostic !== null) {
-                return diagnostic.message;
+                return internal ? diagnostic.message + " " + internal.cause.message : diagnostic.message;
             }
             for (const file of project.files) {
                 parsed(file.text);

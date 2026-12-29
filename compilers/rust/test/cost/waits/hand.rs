@@ -17,10 +17,9 @@ async fn third(value: i32) -> i32 { second(value).await + 1 }
 async fn fourth(value: i32) -> i32 { third(value).await + 1 }
 async fn fifth(value: i32) -> i32 { fourth(value).await + 1 }
 
-// A public task starts on the installed loop before it is returned.
+// A ready task is polled once at the public boundary.
 pub fn start_nested(count: i32) -> tsonic_runtime::task::Task<i32> {
-    tsonic_runtime::start::require("nested").unwrap();
-    tsonic_runtime::task::begin(nested(count), |_| Ok(()), "nested").unwrap()
+    tsonic_runtime::task::started(nested(count), |_| Ok(())).unwrap()
 }
 
 pub async fn nested(count: i32) -> tsonic_runtime::task::Delivery<i32> {

@@ -31,6 +31,7 @@ const threadSlots = new Slots();
 export class Executor {
     slots = new Slots();
     #entered = false;
+    library = false;
     bell = new Bell();
 
     enter(body) {
@@ -114,7 +115,13 @@ export function endthread() { threadSlots.close(); }
 export class Bell {}
 export function arm(executor) { return executor.bell; }
 export function ring(bell) { bell.notify?.(); }
-export function changed(executor) { ring(executor.bell); }
+export function changed(executor) {
+    if (executor.library && !executor.bell.notify) {
+        return true;
+    }
+    ring(executor.bell);
+    return false;
+}
 export function timeNow() { return process.hrtime.bigint(); }
 
 export function watch(turn, executor) {
@@ -130,7 +137,11 @@ export function watch(turn, executor) {
             if (!pending) {
                 bell.notify = bell.idle = undefined;
                 try { turn.release?.(executor); }
-                finally { executor.close(); }
+                finally {
+                    if (!executor.library) {
+                        executor.close();
+                    }
+                }
             }
         }
     }
