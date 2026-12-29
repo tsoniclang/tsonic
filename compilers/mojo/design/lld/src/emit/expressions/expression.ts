@@ -58,7 +58,7 @@ function writeRead(frame: mut<Frame>, id: ExpressionRef, node: Read): Expression
     design();
 }
 
-/** [lld] Visit the base before its chosen field, shared member, arm, through-loan or checked selector. Do not repeat an effectful index. A device bound check returns its predicate to this projection. Use deviceRead for a selected value and deviceLoan for an address or destination so an invalid access never forms an out-of-bounds address. */
+/** [lld] Visit the base before its chosen field, shared member, arm, through-loan or checked selector. Do not repeat an effectful index. A projected absence evaluates its base but has no payload to unbox. A device bound check returns its predicate to this projection. Use deviceRead for a selected value and deviceLoan for an address or destination so an invalid access never forms an out-of-bounds address. */
 function writeProjection(
     reading: Reading,
     frame: mut<Frame>,
@@ -84,7 +84,7 @@ function writeCast(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node:
     design();
 }
 
-/** [lld] Visit left before the optional right. Render the closed numeric operation with its policy and original failure site. */
+/** [lld] Visit left before the optional right. Materialize an observed scalar read before evaluating a nontrivial right operand if the native expression would borrow the left place through that evaluation. Render the closed numeric operation with its policy and original failure site. */
 function writeScalar(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Scalar<Use>): ExpressionId | null {
     design();
 }
@@ -124,7 +124,7 @@ function writeShortCircuit(
     design();
 }
 
-/** [lld] Observe the nullable left once and evaluate fallback only for absence. For an unreachable fallback use the present payload without an alternative block. Preserve the carried origins on either result. */
+/** [lld] Observe the nullable left once and evaluate fallback only for absence. For an unreachable fallback use the present payload without an alternative block. When the left type is already concrete, return its observed place directly. Take a nullable loan through the original place. Preserve the carried origins on either result. */
 function writeCoalesce(
     reading: Reading,
     frame: mut<Frame>,

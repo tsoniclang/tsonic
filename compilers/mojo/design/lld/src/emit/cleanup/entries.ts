@@ -6,7 +6,7 @@
 import type { Installation } from "../statements/stores.js";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
-import type { mut } from "@platform/core";
+import type { mut, uint32 } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import type { Departure, EntryKey } from "@program/targets/control/events";
 import type { SelectedBody } from "@program/targets/control/bodies";
@@ -19,8 +19,13 @@ export function projectCleanup(body: SelectedBody, retained: List<BindingRef>): 
     design();
 }
 
-/** [lld] Complete a lexical region after its child blocks. With no region, keep only transfers. For Ordered choose one common tail or a single native finally under writer.md. A general projection uses its own joins. */
-export function finishScope(frame: mut<Frame>, region: Region | null): void {
+/** [lld] Allocate each projected flag once per activation. Use initial values at routine entry, including regions with no sequence. A suspended routine keeps the bits in its frame across calls to step. */
+export function initializeFlags(reading: Reading, frame: mut<Frame>, suspended: boolean): void {
+    design();
+}
+
+/** [lld] Name the Boolean field with the published scope and guard coordinates. */
+export function flagField(scope: uint32, position: uint32): string {
     design();
 }
 
@@ -44,7 +49,7 @@ export function entryBlock(
     design();
 }
 
-/** [lld] Initialize the native flags from Region.initial on each entry. */
+/** [lld] Reset the existing native flags from Region.initial on each fresh sequence entry. A resumed continuation skips this prefix. */
 export function enterScope(frame: mut<Frame>, region: Region | null): void {
     design();
 }

@@ -9,7 +9,7 @@ import { Capturing } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { TypePrinter } from "./types.js";
 
-/** [lld] Spell a one-arm guard with a single return or evaluated action on one line. This is the native guard syntax of HLD body readings 9, 10 and 14. Declarations, assignments, compound suites, alternate arms and multiline bodies use indented suites. Preserve every statement, binding and expression in order. */
+/** [lld] Spell a one-arm guard with a single return or evaluated action on one line. This is the native guard syntax of HLD body readings 9, 10 and 14. Declarations, assignments, compound suites, alternate arms and multiline bodies use indented suites. Preserve every statement, binding and expression in order. Compound assignment requires the same selected expression handle. Never combine independent references by matching names or binding numbers. */
 export class Code {
     text: TypePrinter;
 
