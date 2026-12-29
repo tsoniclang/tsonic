@@ -195,9 +195,6 @@ export class Parameters {
             this.vectorInput = true;
         }
         const handle = this.objectInput && !type.reference && type.name === "System.Object";
-        if (handle) {
-            item.link.references.push(type.name);
-        }
         const text = handle
             ? scope.names.name(type.name)
             : part !== null && this.lists
@@ -498,6 +495,11 @@ export function variadic(source: Assembly, method: uint32, sig: Signature): bool
 }
 
 function references(link: mut<Link>, type: Type, names: Spellings): void {
+    // The CLR can encode a named handle without a TypeDefOrRef token
+    // (ELEMENT_TYPE_OBJECT). The projection determines which heads we need.
+    if (type.parameter || type.name === "*") {
+        return;
+    }
     for (const arg of type.args) {
         references(link, arg, names);
     }
@@ -506,7 +508,7 @@ function references(link: mut<Link>, type: Type, names: Spellings): void {
         link.references.push("Array");
         return;
     }
-    if (type.definition === 0 || !scalar(name).isEmpty() || name.startsWith("System.ValueTuple\u0060")) {
+    if (!scalar(name).isEmpty() || name.startsWith("System.ValueTuple\u0060")) {
         return;
     }
     const form = project(type, false, 1, names);

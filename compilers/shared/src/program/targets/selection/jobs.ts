@@ -1,16 +1,17 @@
-// LLD 9 §6. A job convention follows a whole value. Its possible suppliers flow in one direction.
+// A job follows the value at one field path. Possible suppliers flow in one direction.
 import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
-import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
+import { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { Graph } from "../../../base/order/graph.js";
 import type { Body, BodyRows } from "../../../core/bodies/body.js";
-import { filled, functionInput, wholeSlot } from "../../../core/bodies/fillers.js";
-import { ClosureBuild } from "../../../core/operations/build.js";
+import { filled, functionInput } from "../../../core/bodies/fillers.js";
+import { Begin, ClosureBuild } from "../../../core/operations/build.js";
 import { bodyOfTarget, Call, externalOfTarget } from "../../../core/operations/call.js";
 import type { OperationId } from "../../../core/operations/operation.js";
-import { Borrow } from "../../../core/operations/transfer.js";
+import { Unpack } from "../../../core/operations/parts.js";
+import { Borrow, Copy, Move, Write } from "../../../core/operations/transfer.js";
 import type { InstanceId, InstanceKey, ModuleConstantKey } from "../../../core/storage/key.js";
-import type { Taken } from "../../../core/storage/place.js";
+import { FieldStep, TargetStep, type PlaceId, type Taken } from "../../../core/storage/place.js";
 import { type Slot, type SlotId } from "../../../core/storage/slot.js";
 import {
     type borrow,
@@ -23,7 +24,9 @@ import {
 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import { boundReceiver } from "../../../source/facts.js";
-import { kindCallable } from "../../../types/domains/domains.js";
+import type { TypeId } from "../../../types/rows/type-rows.js";
+import type { TypeContents } from "../../types/type-contents.js";
+import { kindCallable, kindRecord } from "../../../types/domains/domains.js";
 import { type BodyList, SlotSpace } from "../../rows/body-list.js";
 import { argument, buildAt, namedFunction } from "../../rows/function-source.js";
 import type { Program } from "../../rows/program.js";
@@ -38,7 +41,10 @@ export class SupplyScope {
     readonly index: borrow<DemandIndex, index>;
     readonly dispatch: borrow<Dispatch, dispatch>;
 
-    constructor(bodies: BodyList, index: DemandIndex, dispatch: Dispatch) {
+    readonly contents: borrow<TypeContents, contents>;
+
+    constructor(bodies: BodyList, index: DemandIndex, dispatch: Dispatch, contents: TypeContents) {
+        this.contents = contents;
         this.bodies = bodies;
         this.index = index;
         this.dispatch = dispatch;
@@ -83,8 +89,10 @@ class Table {
         this.incoming = new Graph(count);
         this.starts = new Graph(count);
         this.seeds = createList<Supplier>();
-        this.unknown = zeros(count);
-        this.jobs = zeros(count);
+        this.unknown = new Uint32Vector(0xffff_ffff);
+        this.unknown.extend(count);
+        this.jobs = new Uint32Vector(0xffff_ffff);
+        this.jobs.extend(count);
     }
 
     start(this: mut<Table>, node: uint32, supplier: Supplier): void {
@@ -129,19 +137,105 @@ class Site implements ImplicitlyCopyable {
     }
 }
 
+function carries(program: Program, selection: SupplyScope, type: TypeId): boolean {
+    const kind = program.types.kind(type);
+    return kind.same(kindCallable) || (kind.same(kindRecord) && selection.contents.functions(type));
+}
+
 class Scan {
     private table: mut<Table, table>;
     private neighbors: Graph;
+    // One node per observed (parent, field). Only a field with a use
+    // needs its suppliers, even if the same type occurs many times.
+    private fields: PairIndex;
+    private projected: Graph;
+    private links: PairIndex;
 
     constructor(table: mut<Table>) {
         this.neighbors = new Graph(table.space.count);
+        this.projected = new Graph(table.space.count);
+        this.fields = new PairIndex();
+        this.links = new PairIndex();
         this.table = table;
     }
 
     private connect(this: mut<Scan>, from: uint32, to: uint32): void {
-        this.table.incoming.connect(to, from);
-        this.neighbors.connect(from, to);
-        this.neighbors.connect(to, from);
+        this.links.insert(from, to, 0);
+    }
+
+    private field(this: mut<Scan>, parent: uint32, index: uint32): uint32 {
+        const next = this.table.incoming.count();
+        const previous = this.fields.insert(parent, index, next);
+        if (previous !== null) {
+            return previous;
+        }
+        this.table.incoming.addNode();
+        this.table.starts.addNode();
+        this.table.unknown.append(0);
+        this.table.jobs.append(0);
+        this.neighbors.addNode();
+        this.projected.addNode();
+        return next;
+    }
+
+    // A projection can precede a transfer of its parent or follow it.
+    // Visit each pair in whichever of the two steps comes second.
+    private close(this: mut<Scan>): void {
+        let link: uint32 = 0;
+        let path: uint32 = 0;
+        while (link < this.links.count() || path < this.fields.count()) {
+            if (link < this.links.count()) {
+                const from = this.links.leftAt(link);
+                const to = this.links.rightAt(link);
+                link += 1;
+                this.table.incoming.connect(to, from);
+                this.neighbors.connect(from, to);
+                this.neighbors.connect(to, from);
+                for (let e = this.projected.first(to); e !== 0; e = this.projected.next(e)) {
+                    const row = this.projected.target(e);
+                    const index = this.fields.rightAt(row);
+                    const target = this.fields.valueAt(row);
+                    const source = this.field(from, index);
+                    this.connect(source, target);
+                }
+            } else {
+                const parent = this.fields.leftAt(path);
+                const index = this.fields.rightAt(path);
+                const target = this.fields.valueAt(path);
+                this.projected.connect(parent, path);
+                path += 1;
+                for (let e = this.table.incoming.first(parent); e !== 0; e = this.table.incoming.next(e)) {
+                    const from = this.table.incoming.target(e);
+                    const source = this.field(from, index);
+                    this.connect(source, target);
+                }
+            }
+        }
+        // Parents are numbered before their descendants.
+        for (let i: uint32 = 0; i < this.fields.count(); i += 1) {
+            if (this.table.unknown.at(this.fields.leftAt(i)) !== 0) {
+                this.table.unknown.replace(this.fields.valueAt(i), 1);
+            }
+        }
+        this.neighbors.spread(this.table.jobs);
+    }
+
+    private place(this: mut<Scan>, rows: BodyRows, body: uint32, id: PlaceId): uint32 | null {
+        const place = rows.places.at(id);
+        const root = place.root;
+        if (!is<Id<Slot>>(root)) {
+            return null;
+        }
+        let node = this.table.space.at(body, root);
+        for (let i: uint32 = 0; i < place.steps.count; i += 1) {
+            const step = rows.steps.at(rows.pool.at(place.steps, i));
+            if (is<FieldStep>(step)) {
+                node = this.field(node, step.position);
+            } else if (!is<TargetStep>(step)) {
+                return null;
+            }
+        }
+        return node;
     }
 
     private take(this: mut<Scan>, program: Program, site: Site, value: Taken, position: uint32, to: uint32): void {
@@ -171,7 +265,7 @@ class Scan {
         for (let i: uint32 = 0; i < operation.captures.count; i += 1) {
             const rows: borrow<BodyRows> = selection.bodies.code(program, site.body).body.rows;
             const slot = rows.captures.at(rows.pool.at(operation.captures, i)).value;
-            if (!program.types.kind(rows.slots.at(slot).type).same(kindCallable)) {
+            if (!carries(program, selection, rows.slots.at(slot).type)) {
                 continue;
             }
             const source = this.table.space.at(site.body, slot);
@@ -201,11 +295,25 @@ class Scan {
                 continue;
             }
             const parameter = body.rows.pool.at<Slot>(body.inputs, i);
-            if (!program.types.kind(body.slot(parameter).type).same(kindCallable)) {
+            if (!carries(program, selection, body.slot(parameter).type)) {
                 continue;
             }
             const to = this.table.space.at(callee, parameter);
             this.take(program, site, value, i, to);
+        }
+        const result = operation.result;
+        if (
+            result !== null &&
+            carries(program, selection, selection.bodies.code(program, site.body).body.slot(result).type)
+        ) {
+            const to = this.table.space.at(site.body, result);
+            if (target === null) {
+                this.table.unknown.replace(to, 1);
+            } else {
+                const callee = is<Id<InstanceKey>>(target) ? target.position : selection.bodies.closure(target);
+                const returned = this.table.space.result(program, selection.bodies, callee);
+                this.connect(returned, to);
+            }
         }
     }
 
@@ -218,18 +326,51 @@ class Scan {
         }
         if (is<Call>(operation)) {
             this.call(program, selection, site, selection.index.call(site.body, site.id, operation));
+            return;
         }
-        if (is<Borrow>(operation) && operation.access.mutable()) {
-            const slot = wholeSlot(rows, operation.place);
-            if (slot !== null) {
-                this.table.unknown.replace(this.table.space.at(site.body, slot), 1);
+        if (is<Unpack>(operation)) {
+            const from = this.table.space.at(site.body, operation.value);
+            for (let i: uint32 = 0; i < operation.parts.count; i += 1) {
+                const part = rows.pool.at<Slot>(operation.parts, i);
+                if (carries(program, selection, rows.slots.at(part).type)) {
+                    const field = this.field(from, i);
+                    const into = this.table.space.at(site.body, part);
+                    this.connect(field, into);
+                }
             }
+            return;
+        }
+        if (is<Write>(operation)) {
+            if (carries(program, selection, rows.places.at(operation.place).type)) {
+                const to = this.place(rows, site.body, operation.place);
+                if (to !== null) {
+                    this.take(program, site, operation.value, 0, to);
+                }
+            }
+            return;
         }
         const result = filled(rows, operation);
-        if (result === null || !program.types.kind(rows.slots.at(result).type).same(kindCallable)) {
+        if (result === null || is<Begin>(operation) || !carries(program, selection, rows.slots.at(result).type)) {
             return;
         }
         const to = this.table.space.at(site.body, result);
+        const source = is<Move>(operation)
+            ? operation.place
+            : is<Copy>(operation)
+              ? operation.place
+              : is<Borrow>(operation)
+                ? operation.place
+                : null;
+        if (source !== null) {
+            const from = this.place(rows, site.body, source);
+            if (from !== null) {
+                if (is<Borrow>(operation) && operation.access.mutable()) {
+                    this.table.unknown.replace(from, 1);
+                }
+                this.connect(from, to);
+                return;
+            }
+        }
         const input = functionInput(rows, operation);
         if (input === null) {
             this.table.unknown.replace(to, 1);
@@ -267,7 +408,7 @@ class Scan {
                 this.operation(program, selection, new Site(body, id));
             }
         }
-        this.neighbors.spread(this.table.jobs);
+        this.close();
     }
 }
 
@@ -380,7 +521,7 @@ export class Jobs {
         if (this.issue !== null || this.count() === rowCount(this.sites)) {
             return;
         }
-        const scope = new SupplyScope(context.bodies, index, dispatch);
+        const scope = new SupplyScope(context.bodies, index, dispatch, context.contents);
         const graph = new SupplyGraph(context.program, scope);
         for (let i = this.count(); i < rowCount(this.sites); i += 1) {
             const needed = needsLaunch(context, this.site(i), graph, executor);

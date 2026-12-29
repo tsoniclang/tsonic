@@ -38,8 +38,9 @@ async function waitForTurn(state: Rc<Mutex<WriteState>>, ticket: WaitTicket): Ta
     while (true) {
         {
             let guard = live.value.lock();
-            if (guard.value.errorText !== null) {
-                throw new Error(guard.value.errorText.clone());
+            const errorText = guard.value.errorText;
+            if (errorText !== null) {
+                throw new Error(errorText);
             }
             if (guard.value.queue.tickets.isFirst(id)) {
                 return;
@@ -55,8 +56,9 @@ async function waitWriteEnded(state: Rc<Mutex<WriteState>>): Task<void> {
         let ticket: WaitTicket | null = null;
         {
             let guard = live.value.lock();
-            if (guard.value.errorText !== null) {
-                throw new Error(guard.value.errorText.clone());
+            const errorText = guard.value.errorText;
+            if (errorText !== null) {
+                throw new Error(errorText);
             }
             if (!guard.value.writeEnded) {
                 ticket = guard.value.writeWaiters.add();
@@ -119,8 +121,9 @@ export class WritableCore implements WritableSink, StreamCompletion, Clone {
             }
             {
                 let guard = state.value.lock();
-                if (guard.value.errorText !== null) {
-                    throw new Error(guard.value.errorText.clone());
+                const errorText = guard.value.errorText;
+                if (errorText !== null) {
+                    throw new Error(errorText);
                 }
                 if (ending) {
                     guard.value.writeEnded = true;
@@ -134,7 +137,8 @@ export class WritableCore implements WritableSink, StreamCompletion, Clone {
             {
                 let guard = state.value.lock();
                 if (failure !== null) {
-                    guard.value.errorText = chooseError(guard.value.errorText, failure);
+                    const chosen = chooseError(guard.value.errorText, failure);
+                    guard.value.errorText = chosen;
                 } else if (responsible && !settled && guard.value.errorText === null) {
                     guard.value.errorText = prematureCloseMessage();
                 }

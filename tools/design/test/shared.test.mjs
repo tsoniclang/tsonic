@@ -93,3 +93,34 @@ test("the four writer generators preserve every public signature", async () => {
         assert.deepEqual(compareTrees(component.design, component.source).slice(0, 5), [], name);
     }
 });
+
+test("the real common prelude supplies collection constraints alongside explicit common text imports", async () => {
+    const component = (name, text) => ({ name, design: tree(new Map([["example.ts", text]])) });
+    const command = component(
+        "command",
+        `
+        import type { Position as Cursor } from "common:text";
+        export type IndexByName = Map<string, Cursor>;
+        export type Keys = Set<uint32>;
+    `,
+    );
+    const writer = component(
+        "csharp",
+        `
+        export type Cache = Map<uint32, Set<string>>;
+        export type Rows = Map<string, Position>;
+    `,
+    );
+    assert.deepEqual(await compile([command, writer]), []);
+    const badKey = await compile([component("command", "export type Bad = Map<float64, string>;")]);
+    report(badKey, 1, "example.ts");
+    assert.ok(
+        badKey.every(f => !f.problem.includes("BIND02")),
+        JSON.stringify(badKey),
+    );
+    const missing = await compile([component("command", "export type Missing = NoSuchCollection<string>;")]);
+    assert.ok(
+        missing.some(f => f.problem.includes("BIND02")),
+        JSON.stringify(missing),
+    );
+});

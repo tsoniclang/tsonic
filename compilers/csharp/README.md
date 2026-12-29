@@ -50,8 +50,10 @@ To disable the optional SDK analyzers in a starter project, set
 `EnableTrimAnalyzer`, `EnableAotAnalyzer` and `EnableSingleFileAnalyzer`
 to `false` in the property group.
 
-Install Tsonic libraries through npm. Reference their provider projects
-from the SDK project and restore NuGet dependencies before checking.
+Install Tsonic libraries through npm. Use `@tsonic/node-native` for
+`node:` and `@tsonic/globals-native` for `js:`. Both supply Tsonic source.
+Add an SDK reference only for a provider that supplies its own .NET
+project. Restore NuGet dependencies before checking.
 Keep provider native assets with the application on the target host.
 
 ```sh

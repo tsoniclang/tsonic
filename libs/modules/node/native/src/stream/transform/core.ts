@@ -75,8 +75,9 @@ export class TransformEngine implements TransformEndpoint {
             }
             {
                 let guard = state.value.lock();
-                if (guard.value.errorText !== null) {
-                    throw new Error(guard.value.errorText.clone());
+                const errorText = guard.value.errorText;
+                if (errorText !== null) {
+                    throw new Error(errorText);
                 }
                 if (result !== null) {
                     guard.value.output.push(move(result));
@@ -93,7 +94,8 @@ export class TransformEngine implements TransformEndpoint {
             {
                 let guard = state.value.lock();
                 if (failure !== null) {
-                    guard.value.errorText = chooseError(guard.value.errorText, failure);
+                    const chosen = chooseError(guard.value.errorText, failure);
+                    guard.value.errorText = chosen;
                 } else if (responsible && !settled && guard.value.errorText === null) {
                     guard.value.errorText = prematureCloseMessage();
                 }
@@ -118,8 +120,9 @@ export class TransformEngine implements TransformEndpoint {
             if (guard.value.readBusy) {
                 throw new Error(busyReadMessage());
             }
-            if (guard.value.errorText !== null) {
-                let text = guard.value.errorText.clone();
+            const errorText = guard.value.errorText;
+            if (errorText !== null) {
+                let text = errorText;
                 if (guard.value.closed && isPrematureClose(text)) {
                     text = destroyedMessage();
                 }
@@ -137,8 +140,9 @@ export class TransformEngine implements TransformEndpoint {
                 let ticket: WaitTicket | null = null;
                 {
                     let guard = state.value.lock();
-                    if (guard.value.errorText !== null) {
-                        throw new Error(guard.value.errorText.clone());
+                    const errorText = guard.value.errorText;
+                    if (errorText !== null) {
+                        throw new Error(errorText);
                     }
                     if (!guard.value.output.isEmpty()) {
                         chunk = guard.value.output.take();
@@ -199,8 +203,9 @@ export class TransformEngine implements TransformEndpoint {
             let ticket: WaitTicket | null = null;
             {
                 let guard = state.value.lock();
-                if (guard.value.errorText !== null) {
-                    throw new Error(guard.value.errorText.clone());
+                const errorText = guard.value.errorText;
+                if (errorText !== null) {
+                    throw new Error(errorText);
                 }
                 if (!guard.value.complete()) {
                     ticket = guard.value.finishWaiters.add();

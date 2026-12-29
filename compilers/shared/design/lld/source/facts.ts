@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: `Fact` as a union, one class for each row of section 4, and the names of their values
+ * Storage facts distinguish stored values, pending deliveries, type exposure alone and absence.
  * Excludes: careful values
  */
 
@@ -244,6 +245,12 @@ class HiddenStorage implements ImplicitlyCopyable {
     present(): boolean {
         design();
     }
+    holds(): boolean {
+        design();
+    }
+    stored(): boolean {
+        design();
+    }
     pending(): boolean {
         design();
     }
@@ -256,6 +263,7 @@ export type { HiddenStorage };
 
 const argumentStored = new HiddenStorage("Stored");
 const argumentPending = new HiddenStorage("Pending");
+const argumentExposed = new HiddenStorage("Exposed");
 const argumentAbsent = new HiddenStorage("Absent");
 
 export class NativeError implements ImplicitlyCopyable {

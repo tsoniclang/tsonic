@@ -46,6 +46,11 @@ required device facility lacks an approved safe form, leave that binding
 open. No fallback to CPU kernel execution or silent loss of acceleration.
 
 The device page owns the inventories for device and math.
+
+Bind the thirty scalar operations in `scalar.mojo.ts` to the matching
+single and double functions in `math.mojo`. Each signature permits device
+execution and calls on any host thread. The leaf takes only numbers and
+cannot retain, fail or reenter. Keep conversions in `math.ts`.
 `README.md` gives installation and an example. The structure check enforces
 1,050 lines per source file, 120 lines per function, five inputs and 20 units
 per folder, with a companion set counted once. The six coordinates of the
@@ -290,10 +295,9 @@ contract in `platform/mojo/src/gpu.ts` assembles the returned records.
 
 | Files | Owner | Imports within the platform |
 | --- | --- | --- |
-| `gpu_memory.mojo` | MAX context, allocation and device layout | none |
+| `gpu_memory.mojo` | MAX context, allocation, launch coordinates, device layout and operations | none |
 | `gpu_transfer.mojo` | MAX pinned storage and device copy operations | gpu_memory |
 | `gpu_schedule.mojo` | MAX event, clock, fault and graph operations | gpu_memory |
-| `gpu_device.mojo`, `gpu_cooperate.mojo`, `gpu_atomics.mojo` | Device operations and the launch coordinates | gpu_memory, gpu_atomics, gpu_cooperate |
 
 ### 3.3 Opaque handle observations
 
@@ -308,7 +312,9 @@ immutable host metadata. They never submit work.
 
 Pin is an owner of typed storage. Keep its element ownership private.
 Mark.until starts both observations before it moves each task to await.
-The pool owns both pending events even if the first observation fails.
+The pool can hold both wait rights even if the first observation fails.
+Each Point serializes repeated waits. The owner retains the event and
+snapshots through completion or abandonment.
 Check with opaque declarations and both same-stream and cross-stream
 code reachable. Do not relax the external class or ownership checks.
 

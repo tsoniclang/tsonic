@@ -22,6 +22,14 @@ An export can have both a shape and a typed description. A reader supplies the d
 * For an authored `native({ binds: X })`, use the shape if present. Check the kind, member and parameter count before publishing its id. The authored signature and effects are the contract. If only a typed description is present, compare the two contracts in full.
 * For an ordinary type or value import, require the typed description. A shape alone never makes an ordinary name available.
 
+A native type argument with `storage: "exposed"` is visible through the
+contract but contributes no held value, loan, pending result or cleanup
+edge. Preserve type exposure and the declared transfer requirements.
+Both Reservation and ProcessReservation expose H and T. A reservation
+holds the slot identity and can roll back a vacant entry. It never owns
+the allocation's header or payload. A pending result still owns its
+undelivered value.
+
 A copy of a native handle does not own the payload. Keep hidden stored arguments in the escape, finish, suspension and thread checks. Ending a copy runs no release, loan read or cleanup hook on its payload. A call that takes a stored owner out transfers its ordinary cleanup duty to the result.
 
 For each explicit Send or Sync bound of a published native application,
@@ -236,7 +244,13 @@ fail, suspend, invoke the job or leave an additional completion duty.
 If a later argument fails, retire the returned value in its normal place.
 
 Before demanding either body, close the suppliers of the original input
-at that call site. Include their calls and releases. Select `fresh` if
+at that call site. The proof follows values through construction, direct
+calls and returns, captures, moves and destructuring. For a record follow
+the selected field through each such transfer. Combine the possible
+suppliers of that field alone. Two fields with the same once-only Send
+type can have different executor requirements. An outside or mutably
+aliased source still prevents a closed proof. Include the calls and
+releases of the suppliers. Select `fresh` if
 any supplier needs an executor, otherwise `plain`. Reject unresolved
 suppliers. An `executor` input without `launch` was refused at admission.
 Store the choice by body and
@@ -358,11 +372,20 @@ await, item request, forwarding call or change of waiting point. For
 example, a main loop awaiting mid which awaits a timer has one frame
 for the whole loop. Each new timer still owns its own subscription.
 
-Select the instance for a reached Background, an asynchronous main
+A started task retained beyond the expression that starts it, without
+an immediate await, needs its own root at its first pending wait. For
+example, after `const a = signalAfterTimer(event)`, `await waitFor(event)`
+must progress before `await move(a)`. Register once with no independent
+liveness claim. Keep its value or failure for the owner after registration
+ends. A later await transfers the pending work to the waiting chain, or
+takes the stored outcome. Retire the old wake before transfer or close.
+Never poll from an installer or run two drivers for the same task.
+
+Select the instance for such a retained task, a reached Background, an asynchronous main
 with its launch, or a task or asynchronous sequence passed out to an
 independent caller. Follow the directions of the checked boundary,
 including results inside records. An ordinary call to the function or
-an Await or Advance inside another task does not select the slot.
+an immediate Await or Advance inside another task does not by itself select the slot.
 Report a missing entry when needed. Close its body, dependencies
 and both result ends in the same selection. Poll
 and end cross into the package. The two rights cross back. Reject an
@@ -404,7 +427,7 @@ call and its plain or fresh job choice.
 
 On completion or stop, retire the registration before end. A stop during
 poll takes effect on return. Call end once to close a pending frame or
-release an unread outcome. The common frame catches an unobserved
+release an unread outcome owned by that registration. The common frame catches an unobserved
 failure from poll or end on the owner and offers the original error
 through the common executor. A throwing poll completes the root.
 Retire it and still call end once. An observed child failure remains a

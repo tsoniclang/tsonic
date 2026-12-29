@@ -144,7 +144,8 @@ class Exchange implements Clone {
         }
         guard.value.finished = true;
         guard.value.aborted = aborted;
-        guard.value.reuse = sent && guard.value.reuse && guard.value.decoder.reusable();
+        const reuse = sent && guard.value.reuse && guard.value.decoder.reusable();
+        guard.value.reuse = reuse;
         return replace(guard.value.writer, null);
     }
 

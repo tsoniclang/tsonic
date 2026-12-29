@@ -37,8 +37,9 @@ class Slot<F> {
 
     active(): Listeners<F> {
         let guard = this.slot.lock();
-        if (guard.value !== null) {
-            return guard.value.clone();
+        const existing: borrow<Listeners<F> | null> = guard.value;
+        if (existing !== null) {
+            return existing.clone();
         }
         const list = new Listeners<F>();
         guard.value = list.clone();
@@ -132,8 +133,9 @@ export class Exchange {
 
     failureOrClosed(): Error {
         let guard = this.failure.lock();
-        if (guard.value !== null) {
-            return new Error(guard.value.clone());
+        const failure = guard.value;
+        if (failure !== null) {
+            return new Error(failure);
         }
         return premature();
     }

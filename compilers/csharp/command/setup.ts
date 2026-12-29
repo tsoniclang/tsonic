@@ -40,7 +40,7 @@ export function setup(library: boolean): string {
         create(library) +
         "\nAdd before </Project> in app.csproj:\n" +
         block(true, true, true) +
-        "\nFor each native library add its project reference before restoring. Run dotnet restore." +
+        "\nAdd a project reference only for a provider with its own .NET project. Run dotnet restore." +
         "\nRun npx tsonic build, then dotnet build -c Release."
     );
 }

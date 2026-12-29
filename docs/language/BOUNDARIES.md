@@ -33,6 +33,12 @@ no value is careful enough, reject the contract. An authored external
 declaration must state its calling thread and identify the source of
 every returned loan (`EXTERNAL02`).
 
+For a native class, state how each hidden type argument participates.
+Use `storage: "stored"` for a retained value, `"pending"` for a result
+held until delivery, `"exposed"` when the contract exposes the type
+without holding a value, and `"absent"` when there is neither storage
+nor exposure. Exposure alone grants no right to retain an input.
+
 **Ordinary raw calls.** An authored native declaration or a target
 description can omit evidence about caller obligations. Preserve the
 absence of evidence when comparing a binding. It cannot justify

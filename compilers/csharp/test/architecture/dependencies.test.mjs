@@ -1,7 +1,15 @@
 // HLD 9 and LLD 8. Only the build inputs and the projects we supply are in scope.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, readdirSync, realpathSync } from "node:fs";
+import {
+    copyFileSync,
+    existsSync,
+    mkdirSync,
+    mkdtempDisposableSync,
+    readFileSync,
+    readdirSync,
+    realpathSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import test from "node:test";
@@ -209,6 +217,32 @@ test("Node and globals are installed as source packages without SDK references",
         assert.equal(json(join(folder.path, "node_modules/@tsonic/csharp/package.json")).tsonic.target, "csharp");
         assert.doesNotMatch(readFileSync(join(folder.path, "Example.csproj"), "utf8"), /<ProjectReference\b/i);
     } finally {
+        folder.remove();
+    }
+});
+
+test("command assembly names the missing generated service and its build input", async () => {
+    const folder = mkdtempDisposableSync(join(tmpdir(), "tsonic-service-input-"));
+    const previous = process.env.TSONIC_SERVICE;
+    try {
+        const app = join(folder.path, "app");
+        mkdirSync(app);
+        installProviders(app, providers);
+        const stage = join(app, "node_modules/@tsonic");
+        const service = join(folder.path, "service");
+        mkdirSync(service);
+        copyFileSync(join(root, "../../libs/service/package.json"), join(service, "package.json"));
+        process.env.TSONIC_SERVICE = service;
+        await assert.rejects(
+            assemble(join(folder.path, "command"), join(stage, "node-native")),
+            /Missing generated @tsonic\/service.*TSONIC_SERVICE.*libs\/service\/build\/build\.mjs/,
+        );
+    } finally {
+        if (previous === undefined) {
+            delete process.env.TSONIC_SERVICE;
+        } else {
+            process.env.TSONIC_SERVICE = previous;
+        }
         folder.remove();
     }
 });

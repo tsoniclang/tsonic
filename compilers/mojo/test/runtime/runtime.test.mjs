@@ -67,7 +67,7 @@ for (const file of readdirSync("test/runtime")
     .filter(name => name.endsWith(".mojo"))
     .sort()) {
     const scope = file === "scope.mojo";
-    const modes = scope ? [{ name: "-O0", flags: ["-O0"] }, ...builds] : builds;
+    const modes = scope || file === "walk.mojo" ? [{ name: "-O0", flags: ["-O0"] }, ...builds] : builds;
     const includes = scope
         ? [...options, "-I", join(import.meta.dirname, "../../../../libs/platform/mojo/src")]
         : options;

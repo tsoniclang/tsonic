@@ -40,64 +40,114 @@ async function compiler() {
 
 const imports = text => ts.preProcessFile(text, true, true).importedFiles.map(f => f.fileName);
 
-// Self-build providers consume named exports of common:text. Resolve the actual barrel
-// to their defining modules, so unrelated native providers are outside the compiler graph.
-function commonText(units, add) {
-    const names = new Set();
-    for (const unit of units.values()) {
-        for (const n of unit.statements) {
-            if (ts.isImportDeclaration(n) && n.moduleSpecifier.text === "common:text") {
-                const bindings = n.importClause?.namedBindings;
-                if (!bindings || !ts.isNamedImports(bindings)) {
-                    throw Error(unit.fileName + " needs a named import from common:text");
-                }
-                for (const member of bindings.elements) {
-                    names.add((member.propertyName ?? member.name).text);
-                }
-            }
-        }
-    }
-    const read = file => readFileSync(resolve(root, "libs/common/src", file), "utf8");
-    const barrel = read("text.ts");
-    const files = new Map([["text.ts", barrel]]);
-    for (const request of imports(barrel)) {
-        const path = modulePath("text.ts", request);
-        if (path) {
-            files.set(path, read(path));
+// Resolve names at the common library's public modules. A skeleton uses only
+// selected exports. Following the declaring modules keeps unused providers out.
+function commonSources(directory) {
+    const files = new Map(),
+        dependencies = new Map();
+    const pending = new Set(["prelude.ts", "text.ts"]);
+    for (const file of pending) {
+        const text = readFileSync(resolve(directory, file), "utf8");
+        files.set(file, text);
+        const paths = imports(text)
+            .map(request => modulePath(file, request))
+            .filter(Boolean);
+        dependencies.set(file, paths);
+        for (const path of paths) {
+            pending.add(path);
         }
     }
     const { checker, parsed } = tree(files);
-    const exports = checker.getExportsOfModule(checker.getSymbolAtLocation(parsed.get("text.ts")));
-    const lines = [],
-        pending = new Set();
-    for (const name of names) {
-        const symbol = exports.find(e => e.name === name);
-        const def = symbol?.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
-        const file = def?.declarations?.[0]?.getSourceFile().fileName;
-        if (!file) {
-            throw Error("common:text has no export " + name);
-        }
-        lines.push(
-            "export { " +
-                def.name +
-                (name === def.name ? "" : " as " + name) +
-                ' } from "./' +
-                file.slice(0, -3) +
-                '";',
-        );
-        pending.add(file);
+    function symbols(file) {
+        const owner = checker.getSymbolAtLocation(parsed.get(file));
+        return new Map(checker.getExportsOfModule(owner).map(symbol => [symbol.name, symbol]));
     }
-    add("common", "exports.ts", lines.join("\n"));
-    for (const file of pending) {
-        const text = files.get(file) ?? read(file);
-        add("common", file, text);
-        for (const request of imports(text)) {
-            const path = modulePath(file, request);
-            if (path) {
-                pending.add(path);
+    return { files, dependencies, checker, prelude: symbols("prelude.ts"), text: symbols("text.ts") };
+}
+
+function commonNames(design, prelude) {
+    const implicit = new Set(),
+        explicit = new Set();
+    function visit(node) {
+        if (ts.isImportDeclaration(node) && node.moduleSpecifier.text === "common:text") {
+            const bindings = node.importClause?.namedBindings;
+            if (!bindings || !ts.isNamedImports(bindings)) {
+                throw Error(node.getSourceFile().fileName + " needs a named import from common:text");
             }
+            for (const member of bindings.elements) {
+                explicit.add((member.propertyName ?? member.name).text);
+            }
+            return;
+        }
+        if (
+            ts.isIdentifier(node) &&
+            prelude.has(node.text) &&
+            !design.checker.getSymbolAtLocation(node)?.declarations?.length
+        ) {
+            implicit.add(node.text);
+        }
+        ts.forEachChild(node, visit);
+    }
+    for (const unit of design.parsed.values()) {
+        visit(unit);
+    }
+    return { implicit, explicit };
+}
+
+function commonModules(components, add, maps, ambients) {
+    const directory = resolve(root, "libs/common/src");
+    // Standalone repositories can check designs without the compiler libraries.
+    if (!existsSync(directory)) {
+        return;
+    }
+    const { files, dependencies, checker, prelude, text } = commonSources(directory);
+    const pending = new Set();
+    function provide(kind, requested, symbols) {
+        if (!requested.size) {
+            return;
+        }
+        const specifier = "common:" + kind;
+        const lines = [];
+        for (const key of requested) {
+            const symbol = symbols.get(key);
+            const def = symbol?.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+            const file = def?.declarations?.[0]?.getSourceFile().fileName;
+            if (!file) {
+                throw Error(specifier + " has no export " + key);
+            }
+            const binding = def.name === key ? key : def.name + " as " + key;
+            lines.push("export { " + binding + ' } from "./' + file.slice(0, -3) + '";');
+            pending.add(file);
+        }
+        add("common", "exports-" + kind + ".ts", lines.join("\n"));
+    }
+    const implicitNames = new Set(),
+        explicitNames = new Set();
+    for (const { name, design } of components) {
+        const { implicit, explicit } = commonNames(design, prelude);
+        if (implicit.size) {
+            for (const key of implicit) {
+                implicitNames.add(key);
+            }
+            maps.push([name, "common:prelude", ["common", "exports-prelude.ts"]]);
+            ambients.push({ instance: name, specifier: "common:prelude", path: "tsonic.json", start: 0, end: 1 });
+        }
+        if (explicit.size) {
+            for (const key of explicit) {
+                explicitNames.add(key);
+            }
+            maps.push([name, "common:text", ["common", "exports-text.ts"]]);
         }
     }
+    provide("prelude", implicitNames, prelude);
+    provide("text", explicitNames, text);
+    for (const file of pending) {
+        add("common", file, files.get(file));
+        for (const path of dependencies.get(file)) {
+            pending.add(path);
+        }
+    }
+    return pending.size;
 }
 
 function inputs(components, environment) {
@@ -121,7 +171,6 @@ function inputs(components, environment) {
         }
     };
     const command = components.some(c => c.name === "command");
-    let common = false;
     for (const { name, design } of components) {
         const requests = new Set();
         for (const [file, unit] of design.parsed) {
@@ -145,20 +194,12 @@ function inputs(components, environment) {
             add(name, "platform/format.ts", environment.format.text);
         }
         for (const request of requests) {
-            if (request === "common:text") {
-                common = true;
-                maps.push([name, request, ["common", "exports.ts"]]);
-            }
             if (request.startsWith("@")) {
                 maps.push([name, request, componentModule(request, command)]);
             }
         }
     }
-    if (common) {
-        commonText(
-            components.flatMap(c => [...c.design.parsed.values()]),
-            add,
-        );
+    if (commonModules(components, add, maps, ambients)) {
         ambient("common");
     }
     return { modules, roots, maps, ambients, library: true, limits: environment.limits };

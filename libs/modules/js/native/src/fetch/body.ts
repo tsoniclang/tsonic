@@ -165,10 +165,11 @@ export class BodyHold implements Clone {
         if (guard.value.used) {
             consumed();
         }
-        if (guard.value.stream === null) {
+        const stream: borrow<ReadableStream | null> = guard.value.stream;
+        if (stream === null) {
             return new BodyHold();
         }
-        const branches = guard.value.stream.tee();
+        const branches = stream.tee();
         guard.value.stream = branches[0].clone();
         return new BodyHold(branches[1].clone(), this.type);
     }
