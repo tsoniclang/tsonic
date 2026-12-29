@@ -79,7 +79,7 @@ export function dropBytes(list, count) {
     list.count = Math.max(0, list.count - count);
 }
 
-export function reserveBytes(list, count) {
+function reserveBytes(list, count) {
     if (count > list.data.length) {
         allocate(list, count);
     }

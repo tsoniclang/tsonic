@@ -38,10 +38,22 @@ import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { takenType } from "../../layout/model/place.js";
 import { ListShape } from "../../layout/model/shape.js";
 import type { RuntimeFunction } from "../../runtime/catalog.js";
-import { Choice, type Expression } from "../../tree/expression.js";
+import type { InstanceId } from "@core/storage/key";
+import { Binding } from "../../tree/binding.js";
+import { Routine } from "../../tree/routine.js";
+import { Arrow, Choice, type Expression } from "../../tree/expression.js";
 import { copierOf } from "../adapters/helper.js";
 import type { Frame } from "../frame/frame.js";
-import { create, type ExpressionId, member, nothing, reference, text } from "../frame/expression.js";
+import {
+    create,
+    type ExpressionId,
+    invoke2,
+    member,
+    nothing,
+    reference,
+    returning,
+    text,
+} from "../frame/expression.js";
 import { faultSite, type Source } from "../frame/source.js";
 import { endAction } from "../releases/release.js";
 import type { Homes } from "../slots/homes.js";
@@ -150,6 +162,24 @@ function carrierCall(frame: mut<Frame>, source: Source, call: Call, target: Mach
     return new Stored(frame.link.invoke(helper, args), null);
 }
 
+// The resize operation supplies just the seed and calls the clone synchronously.
+function cloneAction(frame: mut<Frame>, source: Source, clone: InstanceId): ExpressionId {
+    const binding = frame.link.instance(source.program, clone);
+    const call = reference(frame.link.tree, binding);
+    if (!source.layout.selection.needsExecutor(source.layout.bodies.instance(clone))) {
+        return call;
+    }
+    const seed = frame.link.tree.bindings.add(new Binding("seed"));
+    let inputs = new IdList<Binding>();
+    inputs.append(seed);
+    const value = reference(frame.link.tree, seed);
+    const owner = frame.executorValue();
+    const result = invoke2(frame.link.tree, call, value, owner);
+    const body = returning(frame.link.tree, result);
+    const routine = new Routine(frame.link.tree.bindings.run(inputs), body);
+    return frame.link.tree.expressions.add(new Arrow(routine, false, false));
+}
+
 function list(
     frame: mut<Frame>,
     source: Source,
@@ -196,8 +226,7 @@ function list(
         if (clone === null) {
             parts.append(copierOf(frame.link, source.layout, shape.element));
         } else {
-            const binding = frame.link.instance(source.program, clone);
-            parts.append(reference(frame.link.tree, binding));
+            parts.append(cloneAction(frame, source, clone));
         }
     }
     if (!packed && (listClear.same(op.action) || is<Resize>(op.action))) {
