@@ -1,3 +1,4 @@
+import { Index } from "common:index";
 import { comptime } from "lang:comptime";
 export class Ramp {
     position: float32;
@@ -28,9 +29,8 @@ export function block128(ramp: mut<Ramp>): float32[128] {
 }
 
 export function sampleAt(block: float32[128], index: uint32): float32 {
-    const bounded = Index.from<128>(index);
-    if (bounded === null) {
+    if (index >= 128) {
         return 0;
     }
-    return block[bounded];
+    return Index.from<128>(index).of(block);
 }

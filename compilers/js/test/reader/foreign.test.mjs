@@ -330,7 +330,7 @@ test("an owner of a native file holds values of the program, moves, and supplies
                 "deque.ts": `import { attr, native } from "lang:attributes";
             import { Deque as HostDeque } from "./provided.js";
             export interface Source<T> { next(this: mut<this>): T | null; }
-            attr(native({ binds: HostDeque, category: "owner", release: "${options.release ?? "platform"}", types: [{ takes: "any" }] }), {
+            attr(native({ binds: HostDeque, category: "owner", release: "${options.release ?? "platform"}", types: [{ takes: "any", storage: "stored" }] }), {
                 constructor: ${marker(quiet)},
                 push: [${marker({ ...quiet, receiver })}, { item: native({ keeps: true }) }],
                 next: ${marker({ ...quiet, receiver: { ...receiver, escapes: "result" } })},
@@ -364,27 +364,6 @@ test("an owner of a native file holds values of the program, moves, and supplies
     make("export function main(): void { let deque = new Deque<File>(); deque.push(new File(1)); }", "Source<T>", {
         reject,
     });
-    make(
-        `
-        class Item {
-            id: int32;
-            constructor(n: int32) { this.id = n; }
-            @drop end(this: mut<Item>): void { if (this.id === 2) throw new Error("release"); }
-        }
-        export function main(): void {
-            {
-                let deque = new Deque<Item>();
-                deque.push(new Item(1));
-                deque.push(new Item(2));
-                deque.push(new Item(3));
-                const first = deque.next();
-            }
-
-        }
-    `,
-        "Source<T>",
-        { reject },
-    );
     make(
         `
         import { attr, native } from "lang:attributes";

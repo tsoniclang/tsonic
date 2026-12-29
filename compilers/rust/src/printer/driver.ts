@@ -88,14 +88,14 @@ function frameCall(out: mut<Writer>, row: FrameCall): void {
     out.text("let rights = admit(poll, end, independent, executor)?; ");
     out.text("Ok(rights.map_stop(|action| cancellation(action, executor))) }) }");
     out.line();
-    out.text("pub(crate) fn background(task: Task<()>, executor: &Executor) -> Result<Action, Failure> { ");
+    out.text("pub(crate) fn background<T: 'static>(task: Task<T>, executor: &Executor) -> Result<Action, Failure> { ");
     out.text("task.detach(|poll, end, independent| admit(poll, end, independent, executor)) }");
     out.line();
 }
 
 // The task has already closed the child on refusal. Report only the final failure.
 function reportCall(out: mut<Writer>, report: DriverCall): void {
-    out.text("pub(crate) fn detach(task: Task<()>, executor: &Executor) { ");
+    out.text("pub(crate) fn detach<T: 'static>(task: Task<T>, executor: &Executor) { ");
     out.text("let result = background(task, executor).and_then(|action| cancellation(action, executor)(false)); ");
     out.text("if let Err(error) = result { ");
     out.text(report.path);

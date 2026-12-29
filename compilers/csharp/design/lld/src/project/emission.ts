@@ -1,0 +1,49 @@
+import { design } from "../../design.js";
+import type { ImplicitlyCopyable } from "@platform/core";
+import type { Adapter } from "../tree/binding.js";
+import type { PublicType, Publication } from "../tree/publication.js";
+import type { Program } from "@program/rows/program";
+import { Refusal } from "@program/targets/refusal";
+import type { Link } from "../selection/names.js";
+import type { CSharpSelection } from "../selection/modules.js";
+import type { CSharpOptions } from "../selection/options.js";
+import { CSharpFile } from "./files.js";
+
+export class Exported implements ImplicitlyCopyable {
+    readonly instance: string;
+    readonly module: string;
+    readonly name: string;
+    readonly method: string;
+    readonly owner: string;
+    readonly executor: string;
+    readonly waits: boolean;
+    readonly fails: boolean;
+    constructor(item: Publication, owner: string) {
+        design();
+    }
+}
+
+export class CSharpProject {
+    readonly bindings: Link[];
+    adapters: Adapter[];
+    types: PublicType[];
+    exports: Exported[];
+    files: CSharpFile[];
+    runtime: string[];
+    constructor(runtime: owned<string[]>, bindings: owned<Link[]>) {
+        design();
+    }
+}
+
+export class CSharpEmission {
+    readonly project: CSharpProject | null;
+    readonly diagnostic: Refusal | null;
+
+    constructor(project: owned<CSharpProject | null>, diagnostic: Refusal | null) {
+        design();
+    }
+}
+
+export function emitProject(program: Program, options: CSharpOptions, selection: CSharpSelection): CSharpEmission {
+    design();
+}

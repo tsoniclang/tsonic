@@ -60,6 +60,7 @@ version="${version()}"`,
         "math/src/lib.rs",
         "pub fn twice(n:i32)->i32 {n*2} pub fn take<T: Clone>(value:T)->T { value } pub mod more {pub fn inc(n:i32)->i32 {n+1}}",
     );
+    supplyRuntime(folder);
     nativeFiles(write);
     write(
         "src/main.ts",
@@ -112,7 +113,6 @@ test("Rust traits have separate requirement rows and re-exported types remain us
     const cli = await executable();
     const write = project(dir, true);
     cpSync(runtime, join(dir, "node_modules/@tsonic/rust/runtime"), { recursive: true });
-    supplyRuntime(dir);
     const manifest = readFileSync(join(dir, "Cargo.toml"), "utf8");
     write("Cargo.toml", manifest + 'platform_rust={path="node_modules/@tsonic/platform-rust"}\nlibc="0.2"\n');
     const lock = execute(dir, "cargo", ["generate-lockfile", "--offline"]);
@@ -160,7 +160,9 @@ test("an installed package accepts a detached future but refuses one capturing i
     const cli = await executable();
     const app = join(dir, "app");
     const write = project(app);
-    write("package.json", JSON.stringify({ dependencies: { provider: "*" } }));
+    const packageInfo = JSON.parse(readFileSync(join(app, "package.json"), "utf8"));
+    packageInfo.dependencies.provider = "*";
+    write("package.json", JSON.stringify(packageInfo));
     const root = "node_modules/provider/";
     write(root + "package.json", JSON.stringify({ name: "provider", version: "1.2.3" }));
     write(root + "tsonic.json", JSON.stringify({ name: "test:", targets: ["rust"] }));

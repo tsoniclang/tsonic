@@ -506,3 +506,22 @@ The driver is a separate instance. A source project left open for custom
 module registration keeps the explicit instance chosen by that fixture.
 A synchronous sequence maker returns its owner directly. Failure while
 advancing or closing it remains observable by the consumer.
+
+### Native clients of the checked driver
+
+Use the shared case builder with the native case frame. Give each registration a distinct ticket.
+Keep poll and end on the owner thread. A cross-thread wake marks only the live ticket ready and wakes
+its client. Pump after admission, outside the registry borrow. A pending poll distinguishes a local
+wait from a foreign one. Retire before calling end, even on failure or cancellation. Drain detached
+work before reporting the answer. Pass the executor only to an entry whose printed inputs require it.
+
+Read the same common and platform packages in output fixtures and command fixtures. Resolve requests
+from the in-memory project before describing native modules. Keep the provider paths in the client
+manifest. A fixture adding its own dependency preserves the runtime dependencies.
+
+### Runtime removal checks
+
+Use the installed collections, mutex, shared ownership and pattern libraries. No compiler expression,
+static or reader spelling substitutes an older Rust runtime type. A local type spelled Guard or Mutex
+has its ordinary native representation. Only the resolved bounded Job identity carries its region.
+Check the runtime inventory against all Rust modules. Include the native case driver in the inventory.

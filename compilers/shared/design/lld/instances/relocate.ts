@@ -3,6 +3,7 @@
  * Excludes: Forming types
  */
 
+import type { OperatorBound } from "../types/formation/bounds.js";
 import { design } from "../design.js";
 import { MemoryOrder, type OrderArgument } from "../types/builtins/orders.js";
 import { PairIndex } from "../base/identity/pair-index.js";
@@ -125,6 +126,14 @@ export class Relocation {
     }
 
     projectOrder(types: Types, value: OrderArgument): MemoryOrder {
+        design();
+    }
+
+    supplyOperator(this: mut<Relocation>, bound: OperatorBound, target: Target): void {
+        design();
+    }
+
+    operator(bound: OperatorBound): Target {
         design();
     }
 

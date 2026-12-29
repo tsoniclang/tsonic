@@ -27,14 +27,13 @@ export class InputSupplier implements ImplicitlyCopyable {
 }
 
 function evidence(program: Program, selection: Selection, supplier: Supplier): InputSupplier {
+    const invocation = supplier.invocation(program, selection.bodies);
     const source = supplier.source;
     if (is<Id<InstanceKey>>(source)) {
-        const invocation = selection.bodies.instance(source);
         return new InputSupplier(supplier, invocation, selection.needsExecutor(invocation), false);
     }
     const creator: borrow<Body> = selection.bodies.code(program, supplier.body).body;
     const build = buildAt(creator.rows, source);
-    const invocation = selection.bodies.closure(build.body);
     let end = false;
     for (let i: uint32 = 0; i < build.captures.count; i += 1) {
         const capture = creator.capture(creator.at(build.captures, i));
@@ -65,7 +64,7 @@ export class Suppliers {
         if (body >= selection.bodies.count || !selection.index.body(body)) {
             return null;
         }
-        return this.graph.resolve(program, body, value);
+        return this.graph.resolve(program, body, value, null);
     }
 
     input(
@@ -88,7 +87,7 @@ export class Suppliers {
         }
         const selected = selection.index.call(body, operation, call);
         const actual = argument(code.body.rows, selected, position);
-        const found = this.graph.resolve(program, body, actual);
+        const found = this.graph.resolve(program, body, actual, operation);
         if (found === null || rowCount(found) === 0) {
             return null;
         }

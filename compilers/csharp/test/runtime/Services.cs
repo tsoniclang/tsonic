@@ -256,8 +256,8 @@ internal static class Services
         using var port = network.acquire();
         Io.close(network);
         Closed(network);
-        Check(port.isSocket() && ReferenceEquals(port.socket(), socket) && !socket.SafeHandle.IsClosed);
-        try { port.file(); throw new Exception("File access to socket"); }
+        Check(port.isSocket() && ReferenceEquals(Lease.socket(port), socket) && !socket.SafeHandle.IsClosed);
+        try { Lease.file(port); throw new Exception("File access to socket"); }
         catch (InvalidOperationException) { }
         port.Dispose();
         Check(socket.SafeHandle.IsClosed);
@@ -266,8 +266,8 @@ internal static class Services
         var disk = Io.adoptFile(handle);
         using var file = disk.acquire();
         Io.close(disk);
-        Check(!file.isSocket() && ReferenceEquals(file.file(), handle) && !handle.IsClosed);
-        try { file.socket(); throw new Exception("Socket access to file"); }
+        Check(!file.isSocket() && ReferenceEquals(Lease.file(file), handle) && !handle.IsClosed);
+        try { Lease.socket(file); throw new Exception("Socket access to file"); }
         catch (InvalidOperationException) { }
         file.Dispose();
         Check(handle.IsClosed);

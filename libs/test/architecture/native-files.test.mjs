@@ -37,9 +37,9 @@ const approved = [
     ],
     [
         "platform/csharp/src/native/Io.cs",
-        126,
-        "d6a722c307bee91deca4e1522df735932cf6cc3c7ca49560e782539793329ba7",
-        "Claude and Ada, 29 December 2026, 335, 34bb17e and coordination/signatures/csharp-native.txt.",
+        132,
+        "3f904ef0b48543dba8f0d8d7a64e594fa35b831d89f20f1e9608f8e3637926bd",
+        "Claude and Ada, 29 December 2026, A-2895. The two borrowed handles are static functions of the lease.",
     ],
     [
         "platform/csharp/src/native/Loop.cs",

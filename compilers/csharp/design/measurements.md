@@ -1,7 +1,7 @@
 # C# measurements
 
 The CLR trials below measure specific operations on a recorded host.
-They do not establish release performance. Use [part 8](lld/08-tests.md#6-cost)
+They do not establish release performance. Use [part 8](hld/08-tests.md#6-cost)
 and the [shared package gates](../../shared/design/hld/packages.md#moving-an-operation-to-a-library)
 for each generated candidate.
 
@@ -132,7 +132,7 @@ The first loop used a dynamic method with `call` to the generated iterator
 methods to exclude interface dispatch. The second loop used the backend's
 `Execution`, `Gate` and `Job` with a single current item. The cursor took
 11.54 times as long. The checked close and failure routes determine whether
-[part 5](lld/05-tasks-and-threads.md) allows native iteration. The probe isolates the
+[part 5](hld/05-tasks-and-threads.md) allows native iteration. The probe isolates the
 resumption cost. It does not measure the shared cursor wrapper, generated
 clients, other processors or NativeAOT. Repeat the comparison in the
 scheduled cost round before drawing deployment conclusions.
@@ -151,11 +151,11 @@ Use the original Core check at the source site.
 A 64-int managed array and a 128-unit managed string each allocate 280
 managed bytes per trial. The three-int managed object allocates 32.
 
-Use the exact [numeric rules](lld/02a-numbers.md) for the generated
+Use the exact [numeric rules](hld/02a-numbers.md) for the generated
 arithmetic cases. Distinguish wraparound and the signed minimum from
 an actual division by zero, out-of-range shift and failing float cast.
 Check word widths, order pairs and transfer of managed references
-with the [machine cases](lld/11-machine.md). Record the exact emitted
+with the [machine cases](hld/11-machine.md). Record the exact emitted
 source, reached files and package versions with each trial.
 
 ## Inline hints on a final scalar choice

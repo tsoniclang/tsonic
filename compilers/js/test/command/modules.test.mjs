@@ -37,9 +37,9 @@ export class Box { constructor(value) { this.value = value; } read() { return th
     run(cwd, ["nested/js/start.mjs"]);
 });
 
-test("explicit JavaScript sources report missing or malformed files at the import", () => {
+test("a source without declarations exposes native bindings only and malformed files fail at the import", () => {
     for (const [code, declaration, problem] of [
-        ["export const n = 1;", null, /tool\.d\.ts/],
+        ["export const n = 1;", null, /LINK03 "n"/],
         ["export const n = ;", "export const n: number;", /tool\.js/],
         ["export const n = 1;", "export const n: ;", /tool\.d\.ts/],
     ]) {

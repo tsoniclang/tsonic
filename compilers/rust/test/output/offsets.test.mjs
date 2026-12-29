@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { emit } from "./source.mjs";
+import { emitText as emit } from "./source.mjs";
 import { application, build, execute, runClient } from "../support/build.mjs";
 
 test("positions keep their sources and order checks even in a local byte count", () => {
@@ -9,7 +9,7 @@ test("positions keep their sources and order checks even in a local byte count",
 export function size(s: string, t: string): uint32 {
     const a = s.find("{");
     const b = ${other}.find("}");
-    if (a !== null && b !== null) return s.slice(a, b).byteCount;
+    if (a !== null && b !== null) return s.slice(a, b).byteCount();
     return 0;
 }`);
         assert.equal(diagnostic, null);
@@ -34,7 +34,7 @@ test("the constant needle alone becomes a character, including an astral scalar"
             return s.contains("😀") && s.startsWith("😀") && s.endsWith("😀")
                 && s.find("😀") !== null && s.findLast("😀") !== null
                 && s.find("😀", s.start) !== null && s.start.after("😀") !== null
-                && s.split("😀").len() > 0 && s.replaceAll("😀", "!").isEmpty;
+                && s.split("😀").len() > 0 && s.replaceAll("😀", "!").isEmpty();
         }
     `);
     assert.equal(diagnostic, null);
@@ -146,7 +146,7 @@ export function retain(s: string): Position { return s.end; }`);
 
 test("an immediate empty test uses the checked byte extent and an escaping slice retains text", () => {
     const { project, diagnostic } = emit(`
-        export function blank(s: string): boolean { return s.slice(s.start, s.end).isEmpty; }
+        export function blank(s: string): boolean { return s.slice(s.start, s.end).isEmpty(); }
         export function retain(s: string): string { return s.slice(s.start, s.end); }
     `);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));

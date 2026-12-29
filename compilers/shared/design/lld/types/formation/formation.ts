@@ -71,6 +71,7 @@ export class Types {
     openNumbers(type: TypeId): ScalarSet | null {
         design();
     }
+    // Use the same loanless parameters as the declared layouts when projecting open types.
     arbitrary(type: TypeId): boolean {
         design();
     }

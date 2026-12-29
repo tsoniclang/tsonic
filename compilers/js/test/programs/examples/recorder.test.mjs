@@ -45,7 +45,7 @@ for (const worker of [false, true]) {
             output.cwd,
             `
             import assert from "node:assert/strict";
-            import { failure, events } from "./events.mjs";
+            import { failure, events } from "./record.js";
             await assert.rejects(import("./out/start.mjs"), error => error.cause === failure && error.message === failure.message);
             assert.deepEqual(events, ${JSON.stringify(trace)});
         `,

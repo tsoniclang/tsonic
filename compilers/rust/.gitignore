@@ -145,5 +145,3 @@ vite.config.ts.timestamp-*
 
 # Rust artifacts:
 target/
-
-/runtime/Cargo.lock

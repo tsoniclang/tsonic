@@ -4,7 +4,7 @@ import { Enumeration, LoanEnum } from "../tree/item.js";
 import { appendRow, createList, type List } from "@platform/list";
 import { is, move, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
-import { Pattern, StaticValue } from "../tree/item.js";
+import { StaticValue } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
 
 // The native test client selects and observes a variant by its payload type.
@@ -48,9 +48,7 @@ export class RustFile {
                     appendRow(variants, new RustVariant(owner, arm.name, writer.finish()));
                 }
             }
-            if (is<Pattern>(item)) {
-                appendRow(statics, concat(prefix, concat("PATTERN_", decimal(item.index))));
-            } else if (is<StaticValue>(item) && item.lazy) {
+            if (is<StaticValue>(item) && item.lazy) {
                 appendRow(statics, concat(prefix, concat("VALUE_", decimal(item.index))));
             }
         }

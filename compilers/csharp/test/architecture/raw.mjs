@@ -1,13 +1,13 @@
 // LLD 10 §§6–7. This pins both the isolated build action and the complete
-// primitive and range projection. No program or provider can add a template.
+// primitive and pin projection. No program or provider can add a template.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 const printer = "src/printer/pointer.ts";
 const digests = new Map([
     ["reader/inspection/Fields.cs", "41340f2c844e23d3a20c913ebdc1ea6848fb98899e7934cc1eab4ae6c431783e"],
-    [printer, "ddefb890c67bf5bf1190fa061697fb6848f01c531ecdc2fe827c0ded807c89ba"],
-    ["command/raw.ts", "3245d8fa79b25c1d72b21c3af91f65647fe4ded38f71e8e60e786790a264e814"],
+    [printer, "223c04fb839a04c142e97dde1664fc63e3dfd5de7186212b94872a66089d8fe4"],
+    ["command/raw.ts", "2004d0a63b1646189bebb6b9dffc379b371fc3c7b47ee675a1dc2fbb4b7f8726"],
 ]);
 
 export function rawTemplate(path, source) {
@@ -23,8 +23,8 @@ export function rawUnit(source) {
     if (!rawTemplate(printer, template)) {
         return false;
     }
-    const choices = [...template.matchAll(/methods\.add\("([^"]+)"\);/g)].map(match => match[1]);
-    if (choices.length !== 6) {
+    const choices = [...template.matchAll(/methods\.push\(\s*"([^"]+)"\s*,?\s*\);/g)].map(match => match[1]);
+    if (choices.length !== 4) {
         return false;
     }
     const envelope = template.match(/return (".*") \+ methods\.join\("\\n"\) \+ (".*");/);
@@ -37,27 +37,7 @@ export function rawUnit(source) {
     if (!source.startsWith(prefix) || !source.endsWith(suffix)) {
         return false;
     }
-    const groups = [
-        ...template.matchAll(/function raw(?:Region|Origin|Window)\(\): string \{\s+return `([^`]+)`;/g),
-    ].map(match => match[1]);
-    if (groups.length !== 3) {
-        return false;
-    }
-    const body = source.slice(prefix.length, -suffix.length);
-    const at = body.indexOf(groups[0]);
-    if (at >= 0) {
-        const range = body.slice(at);
-        if (range !== groups[0] && range !== groups.join("\n")) {
-            return false;
-        }
-        if (at === 0) {
-            return true;
-        }
-        if (body[at - 1] !== "\n") {
-            return false;
-        }
-    }
-    const methods = (at < 0 ? body : body.slice(0, at - 1)).split("\n");
+    const methods = source.slice(prefix.length, -suffix.length).split("\n");
     const bridges = new Set();
     let previous = -1;
     for (const line of methods) {

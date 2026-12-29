@@ -510,16 +510,13 @@ export class SignatureFormation {
         const syntax = bindings.syntax();
         let argumentsList = new IdList<TypeRow>();
         const contract = bindings.sourceType(headOf(syntax, claim));
-        if (contract === null) {
-            throw new Error("Missing source constraint");
-        }
-        const owner = typeSource(contract).owner;
-        if (!is<TypeApplication>(syntax.production(claim))) {
+        const owner = contract === null ? null : typeSource(contract).owner;
+        if (owner !== null && !is<TypeApplication>(syntax.production(claim))) {
             return this.substitutions.complete(types, owner, argumentsList, reports, syntax.span(claim))
                 ? move(argumentsList)
                 : null;
         }
-        if (!this.editWork().kinds.expect(syntax, types, claim, owner, reports)) {
+        if (owner !== null && !this.editWork().kinds.expect(syntax, types, claim, owner, reports)) {
             return null;
         }
         const first = syntax.child(claim, 1);
@@ -541,7 +538,7 @@ export class SignatureFormation {
             }
             argumentsList.append(actual);
         }
-        return this.substitutions.complete(types, owner, argumentsList, reports, syntax.span(claim))
+        return owner === null || this.substitutions.complete(types, owner, argumentsList, reports, syntax.span(claim))
             ? move(argumentsList)
             : null;
     }

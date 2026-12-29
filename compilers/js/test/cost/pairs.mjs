@@ -82,12 +82,14 @@ export async function prepare(group) {
     const names = Object.keys(groups[group]);
     const sources = { "main.ts": source };
     if (group === "waits") {
-        sources["clock.ts"] = readFileSync(new URL("clock.ts", input), "utf8");
-        sources["clock.mjs"] = readFileSync(new URL("./waits/clock.mjs", import.meta.url), "utf8");
+        sources["clock.ts"] =
+            'import { tick as hostTick } from "./timer.js";\n' +
+            readFileSync(new URL("clock.ts", input), "utf8").replace("native({", "native({ binds: hostTick,");
+        sources["timer.js"] = readFileSync(new URL("./waits/clock.mjs", import.meta.url), "utf8");
     }
     const output = compile(sources, { names, dependencies: { "@tsonic/common": "*" } });
     if (group === "depth") {
-        const code = sourceText(output, output.modules[0]);
+        const code = sourceText(output, output.manifest.exports[0].module);
         assert.equal(code.match(/^async function /gm)?.length, 2, code);
         assert.doesNotMatch(code, /observed|startTask|function\*/);
     }
@@ -107,7 +109,7 @@ export async function prepare(group) {
     }
     const clocks =
         group === "waits"
-            ? [await import(pathToFileURL(join(cwd, "clock.mjs"))), await import("./waits/clock.mjs")]
+            ? [await import(pathToFileURL(join(cwd, "timer.js"))), await import("./waits/clock.mjs")]
             : [];
     return { built, hand, raw, files, clocks };
 }

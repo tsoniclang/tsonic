@@ -92,7 +92,7 @@ export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
         type.name !== "&mut" &&
         type.name !== "*const" &&
         type.name !== "*mut";
-    if (type.name === "tsonic_runtime::mutex::Guard" || type.name === "borrowed-local") {
+    if (type.name === "borrowed-local") {
         out.text("<'_, ");
     } else if (type.name === "tsonic_runtime::Borrowed") {
         out.text("<'a, ");

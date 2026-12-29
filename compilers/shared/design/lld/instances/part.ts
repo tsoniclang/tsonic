@@ -3,6 +3,7 @@
  * Excludes: Which blocks run
  */
 
+import type { OperatorBound } from "../types/formation/bounds.js";
 import { design } from "../design.js";
 import type { Arena } from "../base/identity/arena.js";
 import { IdList } from "../base/identity/list.js";
@@ -49,6 +50,15 @@ export class RequirementUse implements ImplicitlyCopyable {
     }
 }
 
+export class OperatorUse implements ImplicitlyCopyable {
+    readonly bound: OperatorBound;
+    readonly origin: Origin;
+
+    constructor(bound: OperatorBound, origin: Origin) {
+        design();
+    }
+}
+
 export class CopyUse implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly list: boolean;
@@ -64,6 +74,7 @@ export class References {
     asked: IdList<TypeRow>;
     calls: List<BodyUse>;
     copies: List<CopyUse>;
+    operators: List<OperatorUse>;
     externals: List<ExternalUse>;
     deliveries: IdList<DeliveryKey>;
     evaluations: List<EvaluationTarget>;

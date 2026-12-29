@@ -124,6 +124,9 @@ function capability(bindings: Bindings, claim: NodeId, reports: mut<Reports>): C
     const syntax = bindings.syntax();
     const name = headOf(syntax, claim);
     const role = bindings.coreType(name);
+    if (role !== null && role.operatorRequirement() !== null) {
+        return null;
+    }
     if (role !== null && role.isUnsafeClaim()) {
         const inner = writtenCount(syntax, claim) === 0 ? null : syntax.child(claim, 1);
         const target = inner === null || syntax.childCount(inner) !== 0 ? null : bindings.coreType(inner);

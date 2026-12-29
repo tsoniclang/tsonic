@@ -1,0 +1,267 @@
+import { design } from "../../design.js";
+import type { MachineMethod, IndexedMethod } from "./operator.js";
+import { NumericBits } from "@platform/bits";
+import type { ImplicitlyCopyable } from "@platform/core";
+import type { NumericMethod } from "./operator.js";
+import type { Type } from "./type.js";
+
+export class Member implements ImplicitlyCopyable {
+    product: uint32 | null;
+    inline: boolean;
+    readonly name: string;
+    readonly position: uint32 | null;
+    armType: Type | null;
+    payload: uint32 | null;
+    index: uint32 | null;
+    constructor(name: string, position: uint32 | null) {
+        design();
+    }
+}
+
+export class Reference {
+    descriptor: boolean;
+    lend: boolean;
+    scalarArm: boolean;
+    arm: uint32 | null;
+    materialize: uint32 | null;
+    constant: boolean;
+    readonly slot: uint32;
+    fields: Member[];
+    borrowed: boolean;
+    address: boolean;
+    take: boolean;
+    retain: boolean;
+    constructor(slot: uint32) {
+        design();
+    }
+}
+
+export class Literal implements ImplicitlyCopyable {
+    digits: string;
+    readonly type: Type;
+    readonly bits: NumericBits;
+
+    constructor(type: Type, bits: NumericBits) {
+        design();
+    }
+}
+
+export function localLiteral(type: Type, high: uint32, value: uint32): Literal {
+    design();
+}
+
+export type Operand = TextLiteral | Reference | Literal | Aggregate;
+
+export class Binary {
+    left: Operand;
+    readonly operator: string;
+    right: Operand;
+    readonly cast: Type | null;
+    pointerIdentity: boolean;
+    floating: boolean;
+    text: boolean;
+
+    constructor(left: owned<Operand>, operator: string, right: owned<Operand>, cast: Type | null) {
+        design();
+    }
+}
+
+export class Negated {
+    value: Operand;
+    constructor(value: owned<Operand>) {
+        design();
+    }
+}
+
+export class View implements ImplicitlyCopyable {
+    local: uint32 | null;
+    readonly armIndex: uint32;
+    readonly source: uint32;
+    readonly own: boolean;
+    readonly type: Type;
+    readonly concrete: uint32;
+    constructor(armIndex: uint32, source: uint32, own: boolean, type: Type, concrete: uint32) {
+        design();
+    }
+}
+
+export class Invoke {
+    operation: uint32 | null;
+    retainsTask: boolean;
+    slot: uint32 | null;
+    native: boolean;
+    direct: boolean;
+    callee: Operand | null;
+    method: uint32;
+    arguments: Operand[];
+    modes: string[];
+    address: boolean;
+    constructor(method: uint32) {
+        design();
+    }
+}
+
+export class DefaultValue implements ImplicitlyCopyable {
+    constructor() {
+        design();
+    }
+}
+
+export class Allocate implements ImplicitlyCopyable {
+    readonly type: Type;
+    constructor(type: Type) {
+        design();
+    }
+}
+
+export class MachineUnit {
+    readonly method: MachineMethod;
+    readonly owner: string;
+    readonly element: string;
+    readonly instrument: boolean;
+    booleanWord: boolean;
+    pointerWord: boolean;
+    release: uint32 | null;
+    arguments: Operand[];
+
+    constructor(method: MachineMethod, owner: string, element: string, instrument: boolean) {
+        design();
+    }
+}
+
+export type Expression =
+    | MachineUnit
+    | View
+    | Environment
+    | TextCall
+    | OptionalElement
+    | CollectionCall
+    | Widening
+    | ArmTest
+    | Allocate
+    | NumericCall
+    | Cast
+    | DefaultValue
+    | Operand
+    | Binary
+    | Negated
+    | Invoke;
+
+export class NumericCall {
+    readonly method: NumericMethod;
+    readonly type: Type;
+    readonly left: Operand;
+    readonly right: Operand;
+
+    constructor(method: NumericMethod, type: Type, left: owned<Operand>, right: owned<Operand>) {
+        design();
+    }
+}
+
+export class Cast {
+    readonly type: Type;
+    readonly symbol: string;
+    value: Operand;
+    readonly truncating: boolean;
+    via: string;
+
+    constructor(type: Type, symbol: string, value: owned<Operand>, truncating: boolean) {
+        design();
+    }
+}
+
+export class Aggregate {
+    fill: boolean;
+    extent: uint32 | null;
+    indices: uint32[];
+    readonly type: Type;
+    armIndex: uint32 | null;
+    items: Operand[];
+    constructor(type: Type) {
+        design();
+    }
+}
+
+export class ArmTest {
+    readonly source: Operand;
+    tags: uint32[];
+    constructor(source: owned<Operand>) {
+        design();
+    }
+}
+
+export class Widening {
+    readonly source: Operand;
+    readonly destination: Type | null;
+    tags: uint32[];
+    constructor(source: owned<Operand>, destination: Type | null) {
+        design();
+    }
+}
+
+export class CollectionCall {
+    indexed: IndexedMethod | null;
+    cloneInput: string;
+    view: string;
+    readonly slot: uint32 | null;
+    readonly owner: string;
+    readonly method: string;
+    arguments: Operand[];
+    constructor(slot: uint32 | null, owner: string, method: string) {
+        design();
+    }
+}
+
+export class OptionalElement {
+    tags: uint32[];
+    readonly source: uint32;
+    readonly index: uint32 | null;
+    readonly type: Type;
+    readonly armIndex: uint32;
+    constructor(source: uint32, index: uint32 | null, type: Type, armIndex: uint32) {
+        design();
+    }
+}
+
+export class TextLiteral implements ImplicitlyCopyable {
+    readonly id: uint32;
+    readonly value: string;
+    constructor(id: uint32, value: string) {
+        design();
+    }
+}
+
+export class TextCall {
+    integerAt: uint32 | null;
+    owner: string;
+    formats: string[];
+    readonly method: string;
+    arguments: Operand[];
+    constructor(method: string) {
+        design();
+    }
+}
+
+export class CaptureValue implements ImplicitlyCopyable {
+    readonly source: uint32;
+    readonly loan: boolean;
+    readonly take: boolean;
+    constructor(source: uint32, loan: boolean, take: boolean) {
+        design();
+    }
+}
+
+export class Environment {
+    stack: boolean;
+    releases: boolean;
+    readonly method: uint32;
+    readonly local: uint32 | null;
+    captures: CaptureValue[];
+    constructor(method: uint32, local: uint32 | null) {
+        design();
+    }
+}
+
+export function fieldMember(product: uint32, index: uint32): Member {
+    design();
+}

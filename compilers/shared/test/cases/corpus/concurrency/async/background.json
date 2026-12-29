@@ -12,5 +12,29 @@
       { "name": "forward-twice", "accepted": true },
       { "name": "forward-release", "accepted": true }
     ]
+  }, {
+    "rule": "A refused start delivers one failure to the observer or report, after release",
+    "cases": [
+      {
+        "name": "refused-retained", "library": true, "turn": true, "boundary": true, "refuseStart": true,
+        "accepted": ["run", "events"],
+        "calls": [{"call": "run", "throws": "start refused", "evaluation": "CONST03"}, {"call": "events", "gives": [1], "evaluation": "CONST03"}]
+      },
+      {
+        "name": "refused-statement", "library": true, "turn": true, "boundary": true, "refuseStart": true,
+        "accepted": ["run", "events"],
+        "calls": [{"call": "run", "gives": [1, 2, 3], "evaluation": "CONST03"}, {"call": "events", "gives": [], "evaluation": "CONST03"}]
+      },
+      {
+        "name": "refused-value", "library": true, "turn": true, "boundary": true, "refuseStart": true,
+        "accepted": ["run", "events"],
+        "calls": [{"call": "run", "throws": "start refused", "evaluation": "CONST03"}, {"call": "events", "gives": [], "evaluation": "CONST03"}]
+      },
+      {
+        "name": "refused-release", "library": true, "turn": true, "boundary": true, "refuseStart": true,
+        "accepted": ["run", "events"],
+        "calls": [{"call": "run", "throws": "release failed", "evaluation": "CONST03"}, {"call": "events", "gives": [1, 2], "evaluation": "CONST03"}]
+      }
+    ]
   }]
 }

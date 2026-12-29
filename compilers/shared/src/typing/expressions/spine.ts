@@ -456,9 +456,9 @@ class Spine {
         const left = rows.expressions.at(inputs.left);
         const right = rows.expressions.at(inputs.right);
         const sound = !is<Faulty>(left.meaning) && !is<Faulty>(right.meaning);
-        const overloads = sound
-            ? operatorOverloads(context, binaryOperator(pair.data.operator), left.type, right.type)
-            : null;
+        const operator = binaryOperator(pair.data.operator);
+        const bound = operator === null ? null : context.headers.operatorFor(left.type, operator, right.type);
+        const overloads = sound && bound === null ? operatorOverloads(context, operator, left.type, right.type) : null;
         if (overloads !== null) {
             this.calls.stack.results.append(inputs.left);
             this.calls.stack.results.append(inputs.right);

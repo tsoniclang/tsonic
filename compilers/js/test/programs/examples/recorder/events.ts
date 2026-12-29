@@ -1,4 +1,4 @@
-import { observe as onObserve, closed as onClosed } from "./events.mjs";
+import { observe as onObserve, closed as onClosed } from "./record.js";
 import { attr, native } from "lang:attributes";
 
 attr(native({ binds: onObserve, fails: true, reenters: false, thread: "any", requires: "nothing" }), {

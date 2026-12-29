@@ -156,15 +156,7 @@ pub unsafe fn free_steps_with<'a, T: for<'b> Step<&'b E> + TryReleaseWith<E> + '
     }
 }
 
-/// Ownership follows the native closure, which may never be called.
-pub struct Held<F: 'static>(crate::Owned<Function<F>>);
-
-impl<F> Held<F> {
-    pub fn new(function: Function<F>) -> Self {
-        Self(crate::Owned::new(function, TryRelease::try_release))
-    }
-    pub fn function(&self) -> &Function<F> { self.0.get() }
-}
+pub use crate::releases::Held;
 
 #[cfg(test)]
 mod tests {

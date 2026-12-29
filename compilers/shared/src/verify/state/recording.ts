@@ -1,7 +1,8 @@
+import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { Reason } from "../../core/bodies/ways.js";
-import type { OperationId } from "../../core/operations/operation.js";
+import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../platform/list.js";
 
@@ -202,6 +203,21 @@ export class Points {
         }
         editRow(this.incomingEdges, to).append(position);
         return position;
+    }
+
+    // The operation installing its result on this edge, including a failed old end.
+    definition(edge: uint32): OperationId | null {
+        const from = this.from(edge);
+        const destination = this.phase(this.to(edge));
+        const phase = this.phase(from);
+        if (phase === replacing || phase === shortening) {
+            if (destination !== afterOperation && destination !== failedEnd) {
+                return null;
+            }
+        } else if (destination !== afterOperation || phase !== beforeOperation || this.route(edge) !== completedRoute) {
+            return null;
+        }
+        return new Id<OperationRow>(this.site(from));
     }
 
     incoming(point: uint32): uint32 {

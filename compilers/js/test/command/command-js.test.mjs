@@ -74,12 +74,15 @@ test("the command package finds its native files through linked script and outpu
     const scripts = join(folder, "scripts"),
         parent = join(folder, "deep", "inside"),
         link = join(folder, "link");
-    await symlink(resolve("scripts"), scripts, "dir");
+    await symlink(resolve("build"), scripts, "dir");
     await mkdir(parent, { recursive: true });
     await symlink(parent, link, "dir");
     const result = await execute(join(scripts, "command-package.mjs"), [join(link, "package")], folder);
     assert.equal(result.code, 0, result.errors);
-    const reader = await import(join(parent, "package/src/backend/command/reader.mjs"));
+    const output = join(parent, "package");
+    const { tsonicCompilerHosts } = JSON.parse(await readFile(join(output, "package.json"), "utf8"));
+    assert.equal(tsonicCompilerHosts["backend/command/reader.ts"], "reader");
+    const reader = await import(join(output, "node_modules/@tsonic/javascript/command/reader.mjs"));
     assert.equal(reader.Reader, (await import("../../command/reader.mjs")).Reader);
 });
 
@@ -121,14 +124,14 @@ if (native) {
         await writeFile(
             join(at, "src/native.ts"),
             `import { attr, native } from "lang:attributes";
-import { show as hostShow } from "./native.mjs";
+import { show as hostShow } from "./provider.js";
 attr(native({ binds: hostShow, fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function show(value: int32): void;`,
         );
-        await writeFile(join(at, "src/native.mjs"), "export function show(value) { console.log(value); }");
+        await writeFile(join(at, "src/provider.js"), "export function show(value) { console.log(value); }");
         const missing = await run("build");
         assert.notEqual(missing.code, 0);
-        assert.match(missing.errors, /^[^\n]*native\.mjs[^\n]*node[^\n]*\n$/);
+        assert.match(missing.errors, /^[^\n]*provider\.js[^\n]*node[^\n]*\n$/);
         const launcher = join(empty, "node");
         await writeFile(
             launcher,
@@ -163,11 +166,11 @@ test("the shared two-arrows case emits host calls without a device or kernel fun
     await writeFile(join(at, "src", entry.module), entry.text);
     await writeFile(
         join(at, "src", host.module),
-        'import { each as hostEach } from "./native.mjs";\n' +
+        'import { each as hostEach } from "./provider.js";\n' +
             host.text.replace("attr(native({", "attr(native({ binds: hostEach,"),
     );
     await writeFile(
-        join(at, "src/native.mjs"),
+        join(at, "src/provider.js"),
         [
             "export function each(kernel) {",
             "    if (kernel !== null) throw new Error('Unexpected host function');",
@@ -192,7 +195,7 @@ test("a checked kernel supplies no JavaScript callable, while a shared helper st
         join(at, "src/kernel.ts"),
         `import { attr, native } from "lang:attributes";
 import { Copy } from "lang:capabilities";
-import { launch as hostLaunch } from "./kernel.mjs";
+import { launch as hostLaunch } from "./device.js";
 attr(native({ category: "value", device: true }));
 export declare class At implements Copy { readonly index: uint32; }
 attr(native({ binds: hostLaunch, thread: "program", requires: "nothing", fails: true, reenters: false }),
@@ -203,7 +206,7 @@ export declare function deviceOnly(value: uint32): void;`,
     );
     // There is deliberately no host implementation of deviceOnly.
     await writeFile(
-        join(at, "src/kernel.mjs"),
+        join(at, "src/device.js"),
         [
             "export function launch(n, fn) {",
             "    if (fn !== null) throw new Error('kernel escaped');",
@@ -276,12 +279,12 @@ test("deprecated declarations keep their name and parameter position and cannot 
     ]) {
         assert.ok(text.includes("/** @name " + name + "\n * @deprecated " + message + " */"), text);
     }
-    for (const [name, message] of [
-        ["constructor", "old init"],
-        ["get", escaped],
-        ["sum", escaped],
+    for (const [declaration, message] of [
+        ["class Box {", "old init"],
+        ["    get()", escaped],
+        ["function sum(", escaped],
     ]) {
-        assert.ok(text.includes("/** @deprecated " + message + " */\nfunction " + name + "("), text);
+        assert.ok(text.includes("/** @deprecated " + message + " */\n" + declaration), text);
     }
     assert.match(text, /function sum\(row, \/\*\* @deprecated old input \*\/ i\)/);
     assert.deepEqual(await execute("out/js/start.mjs", [], at), { code: 0, output: "", errors: "" });
@@ -374,7 +377,7 @@ for (const kind of ["direct", "link into output", "link in output"]) {
         await writeFile(
             join(at, "src/bell.ts"),
             `import { attr, native } from "lang:attributes";
-import { now as hostNow } from "./js/bell.mjs";
+import { now as hostNow } from "./js/bell.js";
 attr(native({ binds: hostNow, fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function now(): float64;`,
         );
@@ -392,7 +395,7 @@ export declare function now(): float64;`,
             kind === "link into output"
                 ? 'export { now } from "./part.mjs";'
                 : 'export * from "../../out/js/essential.mjs";';
-        await writeFile(join(src, "bell.mjs"), from);
+        await writeFile(join(src, "bell.js"), from);
         const result = await command(at, ["check"]);
         assert.equal(result.code, 1, result.errors + result.output);
         assert.match(result.errors, /FILE04/);
