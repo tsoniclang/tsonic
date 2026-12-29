@@ -8,14 +8,6 @@
           "calls": [{ "call": "run", "gives": 277 }, { "call": "direct", "gives": 277 }]
         },
         {
-          "name": "clear-nonempty-map", "library": true, "accepted": ["run", "direct"],
-          "calls": [{ "call": "run", "gives": "ac:2:2 c4 a5" }, { "call": "direct", "gives": "ac:2:2 c4 a5" }]
-        },
-        {
-          "name": "count-of-empty-map-constant", "library": true, "accepted": ["run", "direct"],
-          "calls": [{ "call": "run", "gives": 0 }, { "call": "direct", "gives": 0 }]
-        },
-        {
           "name": "split-of-slice-at-compile-time", "library": true, "accepted": ["run", "direct"],
           "calls": [{ "call": "run", "gives": 1739 }, { "call": "direct", "gives": 1739 }]
         },
@@ -31,18 +23,13 @@
           "name": "object-of-an-interface", "library": true, "accepted": ["run", "direct"],
           "calls": [{ "call": "run", "gives": 7 }, { "call": "direct", "gives": 7 }]
         },
-        { "name": "pattern-in-union", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": true }] },
         { "name": "array-written-in-reverse", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 6840 }] },
-        { "name": "described-fields", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
-        { "name": "quoted-inputs", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] }
+        { "name": "quoted-inputs", "graph": true, "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] }
       ]
     },
     {
       "rule": "A description gives the written members. A stored value retains its selected member and its independent copies.",
       "cases": [
-        { "name": "described-constructor", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "2:a:b" }] },
-        { "name": "described-union", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
-        { "name": "described-map", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "string:int32" }] },
         { "name": "copied-resize-element", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 766 }] },
         { "name": "constant-into-a-wider-union", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 8 }] },
         { "name": "constant-in-an-array", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 98 }] },

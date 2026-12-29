@@ -1,1 +1,0 @@
-export function f<N extends Copyable>(a: Unknown): N | null { return a.asNumber<N>(); }

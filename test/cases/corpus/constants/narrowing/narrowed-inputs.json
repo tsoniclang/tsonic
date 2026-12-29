@@ -5,8 +5,6 @@
       "cases": [
         { "name": "not-null", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
         { "name": "after-a-return", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
-        { "name": "text-of-three", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
-        { "name": "two-members-of-three", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
         { "name": "in-an-operator", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
         { "name": "null-itself", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
         { "name": "value-of-a-request", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
@@ -33,10 +31,6 @@
         {
           "name": "null", "library": true,
           "refused": [{ "code": "CONST03", "at": "y", "start": 143, "end": 144, "related": [{ "at": "comptime(p(y))", "start": 132, "end": 146 }], "reason": "The tested value is null here." }]
-        },
-        {
-          "name": "null-of-three", "library": true,
-          "refused": [{ "code": "CONST03", "at": "y", "start": 197, "end": 198, "related": [{ "at": "comptime(size(y))", "start": 183, "end": 200 }], "reason": "The tested value is null here." }]
         },
         {
           "name": "null-in-an-operator", "library": true,

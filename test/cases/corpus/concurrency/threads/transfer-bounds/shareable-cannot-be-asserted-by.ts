@@ -1,5 +1,5 @@
-import { Shareable } from "lang:capabilities";
-class View implements Shareable {
+import { Sync } from "lang:capabilities";
+class View implements Sync {
     n:borrow<int32,x>;
     constructor(x:int32) { this.n=x; }
 }

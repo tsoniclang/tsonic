@@ -1,1 +1,1 @@
-export interface O { r(): int32; } export interface Q { q(): int32; } export function f<F extends typefn<[O & Copyable, _]>>(): void { }
+export interface O { r(): int32; } export interface Q { q(): int32; } export function f<F extends typefn<[O & Clone, _]>>(): void { }

@@ -1,1 +1,0 @@
-export class Key { m: int32; constructor() { this.m = 1; } }

@@ -51,10 +51,6 @@
       {
         "name": "integer-at-flag", "library": true, "refused": [{ "code": "KIND03", "start": 143, "end": 148, "at": "wrong", "related": [] }]
       },
-      {
-        "name": "overflow-before-fitting", "library": true,
-        "refused": [{ "code": "CONST04", "start": 197, "end": 200, "at": "bad", "related": [{ "start": 159, "end": 182, "at": "const bad = delta(127);" }, { "start": 171, "end": 181, "at": "delta(127)" }, { "start": 116, "end": 121, "at": "n + 1" }] }]
-      },
       { "name": "array-negative", "library": true, "refused": [{ "code": "CONST03", "start": 67, "end": 68, "at": "x", "related": [] }] },
       { "name": "array-too-large", "library": true, "refused": [{ "code": "CONST03", "start": 83, "end": 84, "at": "x", "related": [] }] }
     ]

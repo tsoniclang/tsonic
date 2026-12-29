@@ -1,1 +1,0 @@
-export function f(a: Unknown): int32 { return a.size; }

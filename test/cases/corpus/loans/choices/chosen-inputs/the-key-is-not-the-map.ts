@@ -1,1 +1,0 @@
-function find(m:Map<string,string>,k:string):borrow<string>{return k;}

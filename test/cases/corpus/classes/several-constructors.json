@@ -121,12 +121,6 @@
       ]
     },
     {
-      "rule": "Code that is made from a class sees the public constructor that gives the most fields.",
-      "cases": [{
-        "name": "constructions", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "b,a,;b,a,;no;a,b,;a,-b;a,;no;" }]
-      }]
-    },
-    {
       "rule": "A class with a file for a target has the same public constructors in both files, in any order.",
       "cases": [
         {

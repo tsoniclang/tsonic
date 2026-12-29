@@ -35,10 +35,6 @@
         },
         { "name": "a-function", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 32 }] },
         {
-          "name": "the-old-value-ends", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 1243, "evaluation": "CONST03" }]
-        },
-        {
           "name": "the-same-name-twice", "library": true,
           "refused": [{ "code": "BIND01", "at": "a", "start": 46, "end": 47, "related": [{ "at": "a", "start": 43, "end": 44 }] }]
         },

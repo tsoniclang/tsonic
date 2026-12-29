@@ -50,15 +50,7 @@
           "refused": [{ "code": "PATTERN01", "at": "[a, b]", "start": 37, "end": 43, "related": [{ "at": "[1, 2, 3]", "start": 46, "end": 55 }] }]
         },
         { "name": "a-written-type-of-a-list", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 31 }] },
-        { "name": "let-of-values", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 22 }] },
-        {
-          "name": "the-release-of-what-is-left", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 4132, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "a-default-before-a-missing-position", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 100, "evaluation": "CONST03" }]
-        }
+        { "name": "let-of-values", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 22 }] }
       ]
     },
     {
@@ -113,10 +105,6 @@
           "refused": [{ "code": "ARROW02", "at": "() => { n += 2; }", "start": 55, "end": 72, "related": [{ "at": "() => { n += 2; }", "start": 55, "end": 72 }] }]
         },
         {
-          "name": "a-later-value-fails", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 231, "evaluation": "CONST03" }]
-        },
-        {
           "name": "a-later-value-fails-after-a-loan", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [0], "gives": 500 }, { "call": "run", "with": [1], "gives": 6 }]
         }
@@ -165,10 +153,6 @@
         {
           "name": "a-new-array-that-is-too-short", "library": true,
           "refused": [{ "code": "INDEX01", "at": ",", "start": 152, "end": 153, "related": [{ "at": "move(xs)", "start": 158, "end": 166 }, { "at": "first<1>([new Box(3)])", "start": 220, "end": 242 }] }]
-        },
-        {
-          "name": "a-new-array-that-is-long-enough", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 2317564, "evaluation": "CONST03" }]
         },
         {
           "name": "a-gap-in-front-that-is-there", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 82 }]

@@ -1,1 +1,1 @@
-type size=Dim<size>;const size:uint32=4;class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}export function main(): void {}
+type size=Dim<size>;const size:uint32=4;class Dim<N extends comptime<uint32>> implements Copy{}export function main(): void {}

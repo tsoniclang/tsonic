@@ -1,6 +1,6 @@
 type A = { a: int32 };
 type B = { b: int32 };
-function f<T extends ImplicitlyCopyable>(given: T): int32 {
+function f<T extends Copy>(given: T): int32 {
     let x = given;
     let r = 0;
     (() => { if (has<B>(x)) r = x.b; else r = 4; })();

@@ -1,1 +1,0 @@
-export const p: RegExp = /b/ims;

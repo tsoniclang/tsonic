@@ -1,1 +1,0 @@
-const result=checked(int8(-65)<<1);export function main(): void {}

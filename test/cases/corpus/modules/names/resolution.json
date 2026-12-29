@@ -4,7 +4,6 @@
       "rule": "A failed name or import has just its own finding. An extent requires a fitting integer value.",
       "cases": [
         { "name": "array-type", "library": true, "refused": [{ "code": "BIND02", "at": "Missing", "start": 19, "end": 26 }] },
-        { "name": "index-type", "library": true, "refused": [{ "code": "BIND02", "at": "Missing", "start": 18, "end": 25 }] },
         { "name": "new-array", "library": true, "refused": [{ "code": "BIND02", "at": "Missing", "start": 46, "end": 53 }] },
         { "name": "type-of-class", "library": true, "refused": [{ "code": "BIND02", "at": "Missing", "start": 38, "end": 45 }] },
         { "name": "type-of-function", "library": true, "refused": [{ "code": "BIND02", "at": "Missing", "start": 73, "end": 80 }] },

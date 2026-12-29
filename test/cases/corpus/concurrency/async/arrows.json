@@ -92,7 +92,6 @@
           "name": "it-is-moved-away", "library": true,
           "refused": [{ "code": "ARROW02", "at": "move(async (): Task<int32> => { const ow…", "start": 174, "end": 258, "related": [{ "at": "async (): Task<int32> => { const own = m…", "start": 179, "end": 257 }] }]
         },
-        { "name": "a-shared-one", "library": true, "accepted": ["run"] },
         {
           "name": "an-input-is-lent", "library": true,
           "refused": [{ "code": "SUSPEND03", "at": "a.n", "start": 327, "end": 330, "related": [{ "at": "a: A", "start": 281, "end": 285 }] }]

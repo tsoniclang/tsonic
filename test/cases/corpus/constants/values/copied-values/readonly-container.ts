@@ -1,6 +1,6 @@
-export class Point implements ImplicitlyCopyable { readonly x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }
-export class Line implements ImplicitlyCopyable { readonly from: Point; constructor(from: Point) { this.from = from; } }
-export class Maybe implements ImplicitlyCopyable { readonly from: Point | null; constructor(from: Point | null) { this.from = from; } }
+export class Point implements Copy { readonly x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }
+export class Line implements Copy { readonly from: Point; constructor(from: Point) { this.from = from; } }
+export class Maybe implements Copy { readonly from: Point | null; constructor(from: Point | null) { this.from = from; } }
 export function lines(l: Line): Line[2] { return [l, l]; }
 export function maybes(m: Maybe): Maybe[2] { return [m, m]; }
 export function run(): int32[] {

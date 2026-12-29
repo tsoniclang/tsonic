@@ -32,10 +32,6 @@
         "name": "only-an-operation-of-reading", "library": true,
         "refused": [{ "code": "FIELD04", "at": "push", "start": 55, "end": 59 }, { "code": "FIELD04", "at": "clear", "start": 70, "end": 75 }]
       },
-      {
-        "name": "texts-are-joined-and-bytes-are-read", "library": true, "accepted": ["run"],
-        "calls": [{ "call": "run", "with": [], "gives": "b-cABC" }]
-      },
       { "name": "owners-stay-in-the-source", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 78 }] },
       {
         "name": "an-element-is-not-moved-out", "library": true,

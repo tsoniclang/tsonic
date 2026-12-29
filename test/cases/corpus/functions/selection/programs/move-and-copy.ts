@@ -1,4 +1,4 @@
-class Point implements ImplicitlyCopyable {
+class Point implements Copy {
     x: int32;
     constructor(x: int32) { this.x = x; }
 }

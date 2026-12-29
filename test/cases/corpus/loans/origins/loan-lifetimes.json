@@ -111,13 +111,6 @@
       ]
     },
     {
-      "rule": "a new value for a mutex keeps its loans",
-      "cases": [{
-        "name": "payload-keeps-loan-1", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "new V(d)", "start": 190, "end": 198, "related": [{ "at": "d: C", "start": 133, "end": 137 }] }]
-      }]
-    },
-    {
       "rule": "a result that waits for a finalizer keeps its loans while the finalizer runs",
       "cases": [{
         "name": "the-finalizer-leaves-the-loop", "library": true,

@@ -1,2 +1,2 @@
-function second<T extends Copyable>(data: Slice<T>): T { return copy(data[1]); }
+function second<T extends Clone>(data: Slice<T>): T { return data[1].clone(); }
 export function run(): int32 { const fixed: int32[3] = [1, 2, 3]; const list: int32[] = [10, 20]; return second(fixed) + second(list) + second(list.slice(0)); }

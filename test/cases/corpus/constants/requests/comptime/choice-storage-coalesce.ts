@@ -1,1 +1,1 @@
-export function run(): int32 { const r = comptime(copy(1 ?? null)); return r ?? 2; }
+export function run(): int32 { const r = comptime((1 ?? null).clone()); return r ?? 2; }

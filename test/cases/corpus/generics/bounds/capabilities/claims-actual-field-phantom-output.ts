@@ -1,4 +1,4 @@
-class Shell implements ImplicitlyCopyable {
+class Shell implements Copy {
   private readonly part: Part|null;
   value: int32;
   constructor(part: Part|null, value: int32) {
@@ -9,20 +9,20 @@ class Shell implements ImplicitlyCopyable {
     const part = this.part; if (part === null) return -1; return part.value + this.value;
   }
 }
-class Part implements ImplicitlyCopyable {
+class Part implements Copy {
   value: int32;
   constructor(value: int32) { this.value = value; }
 }
-class Marker<T> implements ImplicitlyCopyable {
+class Marker<T> implements Copy {
   tag: int32;
   constructor(tag: int32) { this.tag = tag; }
 }
 @reference class File {}
 function pass(m: Marker<File>): Marker<File> {
-  return copy(m);
+  return m.clone();
 }
 function duplicate(s: Shell): Shell {
-  return copy(s);
+  return s.clone();
 }
 export function run(n: int32): int32 {
   if (n > 0) {

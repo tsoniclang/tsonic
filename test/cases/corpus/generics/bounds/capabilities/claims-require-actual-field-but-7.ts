@@ -1,1 +1,1 @@
-@reference class Line implements Copyable{}export function main(): void {}
+@reference class Line implements Clone{}export function main(): void {}

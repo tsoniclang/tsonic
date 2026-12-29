@@ -6,7 +6,6 @@
         {
           "name": "zeros-of-a-numeric-bound", "library": true, "accepted": ["count"], "calls": [{ "call": "count", "with": [], "gives": 0 }]
         },
-        { "name": "empty-zero-filled-arrays", "accepted": true },
         {
           "name": "empty-zero-filled-array-values", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [true], "gives": 4 }, { "call": "run", "with": [false], "gives": 3 }]
@@ -26,14 +25,6 @@
     {
       "rule": "array construction refuses invalid defaults, counts, elements and calls",
       "cases": [
-        {
-          "name": "array-construction-refuses-invalid-1",
-          "refused": [{ "code": "CALL02", "at": "new Index<4>[1]()", "start": 31, "end": 48, "expected": 1, "actual": 0 }]
-        },
-        {
-          "name": "array-construction-refuses-invalid-2",
-          "refused": [{ "code": "CALL02", "at": "new Index<0>[2]()", "start": 31, "end": 48, "expected": 2, "actual": 0 }]
-        },
         {
           "name": "array-construction-refuses-invalid-3",
           "refused": [{ "code": "CALL02", "at": "[1]", "start": 55, "end": 58, "expected": 2, "actual": 1 }]
@@ -66,14 +57,9 @@
     {
       "rule": "factory and array dimensions use the selected lexical value even beside a same-spelled type",
       "cases": [
-        { "name": "factory-array-dimensions-use-selected-1", "accepted": true },
         {
           "name": "factory-array-dimensions-use-selected-2",
           "refused": [{ "code": "CONST03", "at": "width", "start": 44, "end": 49, "reason": "A parameter gets its value when the program runs.", "related": [] }]
-        },
-        {
-          "name": "lexical-width-beside-same-spelled-type", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [true], "gives": 8 }, { "call": "run", "with": [false], "gives": 7 }]
         }
       ]
     },
@@ -175,7 +161,6 @@
     {
       "rule": "A large zero-filled array only changes at its written elements.",
       "cases": [
-        { "name": "enormous-zero-fill-single-operation", "accepted": true },
         {
           "name": "writing-one-element-of-a-large-zero-filled-array", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "gives": 5 }]

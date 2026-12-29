@@ -1,1 +1,0 @@
-export function run(text: string): boolean { return int32.parse(text) === null; }

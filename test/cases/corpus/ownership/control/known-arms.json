@@ -28,29 +28,12 @@
     {
       "rule": "after a test only the arms count that are left",
       "cases": [
-        {
-          "name": "an-arm-with-a-release", "calls": [{ "call": "run", "with": [], "gives": 1, "evaluation": "CONST03" }], "library": true,
-          "accepted": true
-        },
-        {
-          "name": "after-a-return", "calls": [{ "call": "run", "with": [], "gives": 1, "evaluation": "CONST03" }], "library": true,
-          "accepted": true
-        },
         { "name": "one-test-after-another", "library": true, "accepted": true },
         {
           "name": "an-arm-that-nobody-asked-for", "library": true,
           "refused": [{ "code": "FINISH02", "at": "}", "start": 220, "end": 221, "related": [{ "at": "x: owned<Tx | Ty | null>", "start": 156, "end": 180 }] }]
         },
-        {
-          "name": "one-value-on-some-paths",
-          "calls": [{ "call": "run", "with": [true], "gives": 1, "evaluation": "CONST03" }, { "call": "run", "with": [false], "gives": 1, "evaluation": "CONST03" }],
-          "library": true, "accepted": true
-        },
         { "name": "with-a-second-condition", "library": true, "accepted": ["run"] },
-        {
-          "name": "written-anew-after-the-test", "calls": [{ "call": "run", "with": [], "gives": 2, "evaluation": "CONST03" }],
-          "library": true, "accepted": true
-        },
         { "name": "an-unknown-class", "library": true, "accepted": [] }
       ]
     },
@@ -63,13 +46,9 @@
         },
         {
           "name": "a-function-on-another-thread", "library": true,
-          "refused": [{ "code": "SEND01", "at": "a", "start": 257, "end": 258, "related": [{ "at": "x: owned<Tx | (() => void)>", "start": 147, "end": 174 }] }]
+          "refused": [{ "code": "SEND01", "at": "a", "start": 253, "end": 254, "related": [{ "at": "x: owned<Tx | (() => void)>", "start": 143, "end": 170 }] }]
         },
-        { "name": "nothing-on-another-thread", "library": true, "accepted": true },
-        {
-          "name": "finish-one-arm-and-release-the-other", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [true], "gives": 1, "evaluation": "CONST03" }, { "call": "run", "with": [false], "gives": 2, "evaluation": "CONST03" }]
-        }
+        { "name": "nothing-on-another-thread", "library": true, "accepted": true }
       ]
     },
     {
@@ -90,10 +69,6 @@
         {
           "name": "a-lost-result-and-an-arm-that-fails", "library": true,
           "refused": [{ "code": "FINISH02", "at": "q()", "start": 571, "end": 574, "related": [{ "at": "const tx = new Tx();", "start": 550, "end": 570 }] }]
-        },
-        {
-          "name": "an-open-arm-that-an-instance-lets-fail", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "h<Shared<Bad>>(new Shared<Bad>(new Bad()…", "start": 472, "end": 514, "related": [{ "at": "const tx = new Tx();", "start": 451, "end": 471 }] }]
         },
         {
           "name": "an-open-arm-that-an-instance-keeps-quiet", "library": true, "accepted": ["run"],

@@ -1,1 +1,1 @@
-export function run<T extends Copyable>(value: owned<T>): void {}
+export function run<T extends Clone>(value: owned<T>): void {}

@@ -1,1 +1,0 @@
-export class Key<T> { a: T[]; constructor() { this.a = []; } }

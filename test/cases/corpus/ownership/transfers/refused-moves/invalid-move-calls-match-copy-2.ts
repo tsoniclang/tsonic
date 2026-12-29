@@ -1,1 +1,0 @@
-@reference class File{}function bad(owner:File):void{copy();}export function main(): void {}

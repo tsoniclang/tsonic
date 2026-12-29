@@ -1,1 +1,0 @@
-class Bound<T extends Movable>{}type Leak=Bound<void>;export function main(): void {}

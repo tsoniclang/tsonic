@@ -1,1 +1,1 @@
-class ImplicitlyCopyable{}class Fake implements ImplicitlyCopyable{}export function main(): void {}
+class Copy{}class Fake implements Copy{}export function main(): void {}

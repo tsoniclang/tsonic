@@ -32,11 +32,7 @@
           "name": "old-owner-still-needs-finishing", "library": true,
           "refused": [{ "code": "FINISH02", "at": "replace(x,new Tx(7))", "start": 130, "end": 150, "related": [{ "at": "replace(x,new Tx(7))", "start": 130, "end": 150 }] }]
         },
-        { "name": "two-independent-loan-paths", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 38 }] },
-        {
-          "name": "replacement-defers-release-to-the-result", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 37, "evaluation": "CONST03" }]
-        }
+        { "name": "two-independent-loan-paths", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 38 }] }
       ]
     },
     {
@@ -48,11 +44,9 @@
         { "name": "array-replace-and-throw", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
         { "name": "list-replace-and-throw", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
         { "name": "slice-replace-and-throw", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
-        { "name": "map-replace-and-throw", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
         { "name": "replacement-behind-a-borrow", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 39 }] },
         { "name": "explicit-place-type", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 43 }] },
         { "name": "narrowed-place-still-accepts-null", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
-        { "name": "map-key-must-exist", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 0 }] },
         { "name": "index-before-replacement-0", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1237 }] },
         { "name": "index-before-replacement-2", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 13 }] },
         { "name": "a-user-declaration-wins", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 34 }] }
@@ -64,7 +58,6 @@
         { "name": "a-value-with-an-owner", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 12 }] },
         { "name": "a-field-of-the-object", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 12 }] },
         { "name": "an-element", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 213 }] },
-        { "name": "the-entry-of-a-map", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 45 }] },
         { "name": "a-number-from-outside", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 70 }] },
         { "name": "a-class-from-outside", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 70 }] },
         { "name": "a-type-parameter", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 73 }] },

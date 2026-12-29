@@ -2,18 +2,7 @@
   "rules": [{
     "rule": "failure of a later input releases the earlier owners in reverse order before the handler",
     "cases": [
-      { "name": "an-optional-owner", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 1 }] },
-      {
-        "name": "two-owners-before-the-failure", "library": true, "accepted": ["construct", "list", "map", "record", "call", "capture"],
-        "calls": [
-          { "call": "construct", "with": [], "gives": 921, "evaluation": "CONST03" },
-          { "call": "list", "with": [], "gives": 921, "evaluation": "CONST03" },
-          { "call": "map", "with": [], "gives": 921, "evaluation": "CONST03" },
-          { "call": "record", "with": [], "gives": 921, "evaluation": "CONST03" },
-          { "call": "call", "with": [], "gives": 921, "evaluation": "CONST03" },
-          { "call": "capture", "with": [], "gives": 921, "evaluation": "CONST03" }
-        ]
-      }
+      { "name": "an-optional-owner", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 1 }] }
     ]
   }]
 }

@@ -10,7 +10,7 @@ export function run(value: int32): int32 {
     let all = new Stack<int32>();
     all.push(1);
     all.push(value);
-    const last: int32 = copy(all.top());
+    const last: int32 = all.top().clone();
     all.clear();
     return all.size() === 0 ? last : -1;
 }

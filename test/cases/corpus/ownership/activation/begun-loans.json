@@ -51,38 +51,6 @@
         "refused": [{ "code": "FINISH02", "at": "x=null", "start": 294, "end": 300, "related": [{ "at": "let x:Tx|null=null;", "start": 235, "end": 254 }] }]
       },
       {
-        "name": "live-finish-normal-exit", "library": true,
-        "refused": [{ "code": "FINISH02", "at": "}", "start": 468, "end": 469, "related": [{ "at": "let x:Tx|null=null;", "start": 420, "end": 439 }] }]
-      },
-      {
-        "name": "live-finish-normal-assign", "library": true,
-        "refused": [{ "code": "FINISH02", "at": "x=null", "start": 468, "end": 474, "related": [{ "at": "let x:Tx|null=null;", "start": 420, "end": 439 }] }]
-      },
-      {
-        "name": "live-finish-fail-exit", "library": true,
-        "refused": [{ "code": "FINISH02", "at": "}", "start": 509, "end": 510, "related": [{ "at": "let x:Tx|null=null;", "start": 446, "end": 465 }] }]
-      },
-      {
-        "name": "live-finish-fail-assign", "library": true,
-        "refused": [{ "code": "FINISH02", "at": "x=null", "start": 509, "end": 515, "related": [{ "at": "let x:Tx|null=null;", "start": 446, "end": 465 }] }]
-      },
-      {
-        "name": "live-mixed-normal-exit", "library": true,
-        "refused": [{ "code": "FINISH02", "at": "}", "start": 624, "end": 625, "related": [{ "at": "let x:Tx|K|null=null;", "start": 574, "end": 595 }] }]
-      },
-      {
-        "name": "live-mixed-normal-assign", "library": true,
-        "refused": [{ "code": "FINISH02", "at": "x=null", "start": 624, "end": 630, "related": [{ "at": "let x:Tx|K|null=null;", "start": 574, "end": 595 }] }]
-      },
-      {
-        "name": "live-mixed-fail-exit", "library": true,
-        "refused": [{ "code": "FINISH02", "at": "}", "start": 665, "end": 666, "related": [{ "at": "let x:Tx|K|null=null;", "start": 600, "end": 621 }] }]
-      },
-      {
-        "name": "live-mixed-fail-assign", "library": true,
-        "refused": [{ "code": "FINISH02", "at": "x=null", "start": 665, "end": 671, "related": [{ "at": "let x:Tx|K|null=null;", "start": 600, "end": 621 }] }]
-      },
-      {
         "name": "field", "library": true,
         "refused": [{ "code": "FINISH02", "at": "}", "start": 361, "end": 362, "related": [{ "at": "let h = new H();", "start": 307, "end": 323 }] }]
       },

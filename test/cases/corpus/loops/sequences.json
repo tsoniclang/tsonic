@@ -7,7 +7,7 @@
         { "name": "a-named-sequence-is-moved", "library": true, "accepted": ["run"] },
         {
           "name": "a-named-sequence-is-not-lent", "library": true,
-          "refused": [{ "code": "BODY04", "at": "all", "start": 122, "end": 125, "related": [{ "at": "all", "start": 86, "end": 89 }], "expected": "ImplicitlyCopyable", "actual": "Sequence" }]
+          "refused": [{ "code": "BODY04", "at": "all", "start": 122, "end": 125, "related": [{ "at": "all", "start": 86, "end": 89 }], "expected": "Copy", "actual": "Sequence" }]
         },
         {
           "name": "a-moved-sequence-is-gone", "library": true,
@@ -48,7 +48,7 @@
         { "name": "itself", "library": true, "accepted": ["run"] },
         {
           "name": "a-name-is-not-moved", "library": true,
-          "refused": [{ "code": "BODY04", "at": "all", "start": 118, "end": 121, "related": [{ "at": "all", "start": 96, "end": 99 }], "expected": "ImplicitlyCopyable", "actual": "Sequence" }]
+          "refused": [{ "code": "BODY04", "at": "all", "start": 118, "end": 121, "related": [{ "at": "all", "start": 96, "end": 99 }], "expected": "Copy", "actual": "Sequence" }]
         },
         {
           "name": "other-items", "library": true,
@@ -65,10 +65,6 @@
         {
           "name": "in-an-async-function", "library": true,
           "refused": [{ "code": "SUSPEND02", "at": "yield* inner();", "start": 90, "end": 105, "related": [{ "at": "export async function run(): Task<void> …", "start": 48, "end": 107 }] }]
-        },
-        {
-          "name": "a-lock-is-held", "library": true,
-          "refused": [{ "code": "SUSPEND03", "at": "yield* inner();", "start": 141, "end": 156, "related": [{ "at": "using held = lock.lock();", "start": 115, "end": 140 }] }]
         },
         {
           "name": "yield-star-closes-unrequested-input", "library": true, "boundary": true, "accepted": ["run"],

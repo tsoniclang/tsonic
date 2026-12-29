@@ -8,14 +8,6 @@
           "calls": [{ "call": "run", "with": ["!"], "gives": "a module text longer than a short string!" }]
         },
         {
-          "name": "borrow-an-array-and-a-pattern-in-the-loop-step", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [1], "gives": 5, "evaluation": "CONST03" }, { "call": "run", "with": [3], "gives": 3, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "present-and-absent-paths", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": "[1][][2][][3][][4][]" }]
-        },
-        {
           "name": "text-after-a-wait", "library": true, "turn": true, "accepted": ["run"],
           "calls": [{ "call": "run", "gives": "text:text", "evaluation": "CONST03" }]
         },

@@ -1,5 +1,5 @@
 type Row = { n: int32 | null, m: int32 | null };
-function update<T extends ImplicitlyCopyable>(items: mut<Row[]>, i: uint32, value: T): int32 {
+function update<T extends Copy>(items: mut<Row[]>, i: uint32, value: T): int32 {
     if (items[0].m === null || !is<int32>(value)) return -1;
     items[i].n = 9;
     return (items[0].n ?? 0) * 10 + (items[0].m ?? 0);

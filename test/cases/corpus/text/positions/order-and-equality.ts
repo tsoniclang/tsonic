@@ -1,1 +1,0 @@
-export function run(text: string): string { const a = text.start; const b = text.end; return `${a < b} ${a <= a} ${a > b} ${b >= a} ${a === b} ${a !== b}`; }

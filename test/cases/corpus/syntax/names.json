@@ -37,7 +37,7 @@
         },
         {
           "name": "new-of-name-4", "library": true,
-          "refused": [{ "code": "CALL05", "at": "copy", "start": 32, "end": 36, "related": [] }]
+          "refused": [{ "code": "CALL05", "at": "clone", "start": 32, "end": 37, "related": [] }]
         },
         {
           "name": "new-of-name-5", "library": true, "refused": [{ "code": "CALL05", "at": "comptime", "start": 32, "end": 40, "related": [] }]
@@ -80,7 +80,7 @@
         },
         {
           "name": "name-as-value-10", "library": true,
-          "refused": [{ "code": "CALL02", "at": "copy()", "start": 28, "end": 34, "related": [{ "at": "copy", "start": 28, "end": 32 }] }]
+          "refused": [{ "code": "CALL02", "at": "clone()", "start": 28, "end": 35, "related": [{ "at": "clone", "start": 28, "end": 33 }] }]
         },
         { "name": "operation-conversion-observable", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] }
       ]

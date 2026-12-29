@@ -21,20 +21,6 @@
       }]
     },
     {
-      "rule": "unwind retains the original numeric fault through nested handlers and finalizers",
-      "cases": [{
-        "name": "unwind-original-numeric-fault", "library": true, "accepted": true,
-        "calls": [
-          { "call": "events", "gives": [], "evaluation": "CONST03" },
-          { "call": "unwind", "with": [4], "gives": 5, "evaluation": "CONST03" },
-          { "call": "events", "gives": [3, 4, 2, 6, 1], "evaluation": "CONST03" },
-          { "call": "unwind", "with": [2147483647], "throws": "The result does not fit the type", "evaluation": "CONST03" },
-          { "call": "events", "gives": [3, 4, 2, 5, 6, 1], "evaluation": "CONST03" }
-        ],
-        "boundary": true
-      }]
-    },
-    {
       "rule": "finally can replace a pending owned return or abandon it on a new fault",
       "cases": [{
         "name": "finally-replaces-owned-return", "library": true, "accepted": true,

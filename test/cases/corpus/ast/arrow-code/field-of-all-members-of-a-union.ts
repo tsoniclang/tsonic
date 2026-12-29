@@ -1,3 +1,4 @@
+import { FunctionAst, TypeAst, TypeReference } from "foreign";
 type A = { a: int32, b: int32 };
 type B = { a: int32, c: int32 };
 class C { member: A | B; constructor(member: owned<A | B>) { this.member = move(member); } }

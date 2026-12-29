@@ -1,2 +1,0 @@
-function* plain(): Sequence<int32> { yield 2; }
-export async function* run(all: owned<Mutex<int32>>): AsyncSequence<int32> { using held = all.lock(); yield* plain(); }

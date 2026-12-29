@@ -1,1 +1,1 @@
-export function f(): void { copy(); }
+export function f(): void { clone(); }

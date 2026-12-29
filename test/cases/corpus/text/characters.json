@@ -45,10 +45,6 @@
         { "name": "no-character", "library": true, "refused": [{"code": "TEXT01", "at": "\"\"", "start": 44, "end": 46}] },
         { "name": "a-text-that-is-not-known", "library": true, "refused": [{ "code": "FIELD04", "at": "code", "start": 56, "end": 60 }] },
         {
-          "name": "a-text-from-a-number", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [128512], "gives": "😀" }, { "call": "run", "with": [55357], "gives": null }, { "call": "run", "with": [1114112], "gives": null }]
-        },
-        {
           "name": "an-unknown-member-of-the-name", "library": true, "refused": [{ "code": "FIELD04", "at": "make", "start": 46, "end": 50 }]
         },
         {

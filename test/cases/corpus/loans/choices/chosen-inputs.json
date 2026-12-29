@@ -4,7 +4,6 @@
       "rule": "Choose among eligible inputs at the signature. A number, text or boolean read by the function only counts when no other candidate remains.",
       "cases": [
         { "name": "index-and-receiver", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
-        { "name": "map-and-text-key", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 8 }] },
         { "name": "three-kinds-of-read-scalar", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 11 }] },
         { "name": "alias-of-a-number", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 13 }] },
         {
@@ -21,16 +20,6 @@
     {
       "rule": "The body must respect the inferred origin. An explicit origin takes precedence over the preference.",
       "cases": [
-        {
-          "name": "the-key-is-not-the-map", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "k", "start": 67, "end": 68, "related": [{ "at": "k:string", "start": 35, "end": 43 }] }]
-        },
-        {
-          "name": "the-key-is-not-the-map-explicit", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "k", "start": 69, "end": 70, "related": [{ "at": "k:string", "start": 35, "end": 43 }] }]
-        },
-        { "name": "explicit-key-wins", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "other" }] },
-        { "name": "written-set-includes-the-key", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "missing" }] },
         { "name": "a-sole-read-scalar-can-feed-a-closure", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 12 }] },
         { "name": "a-sole-text-can-feed-a-closure", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "ok" }] },
         {

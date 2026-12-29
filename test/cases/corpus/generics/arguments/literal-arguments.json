@@ -89,11 +89,11 @@
         },
         {
           "name": "a-value-against-another-input", "library": true,
-          "refused": [{ "code": "CALL06", "at": "big", "start": 131, "end": 134, "related": [{ "at": "[\"a\"]", "start": 124, "end": 129 }] }]
+          "refused": [{ "code": "CALL06", "at": "big", "start": 117, "end": 120, "related": [{ "at": "[\"a\"]", "start": 110, "end": 115 }] }]
         },
         {
           "name": "a-number-against-a-text", "library": true,
-          "refused": [{ "code": "BODY02", "at": "1", "start": 103, "end": 104, "related": [] }, { "code": "BODY02", "at": "2", "start": 106, "end": 107, "related": [] }]
+          "refused": [{ "code": "BODY02", "at": "1", "start": 89, "end": 90, "related": [] }, { "code": "BODY02", "at": "2", "start": 92, "end": 93, "related": [] }]
         },
         {
           "name": "two-numbers-of-elements", "library": true,
@@ -101,7 +101,7 @@
         },
         {
           "name": "too-many-for-a-known-number", "library": true,
-          "refused": [{ "code": "CALL02", "at": "[1, 2, 3]", "start": 122, "end": 131, "related": [] }]
+          "refused": [{ "code": "CALL02", "at": "[1, 2, 3]", "start": 108, "end": 117, "related": [] }]
         },
         {
           "name": "an-element-without-a-value", "library": true,
@@ -125,11 +125,11 @@
         },
         {
           "name": "the-bound-of-the-parameter", "library": true,
-          "refused": [{ "code": "BOUND01", "at": "[new Item(1)]", "start": 191, "end": 204, "related": [{ "at": "T extends ImplicitlyCopyable", "start": 78, "end": 106 }] }]
+          "refused": [{ "code": "BOUND01", "at": "[new Item(1)]", "start": 177, "end": 190, "related": [{ "at": "T extends Copy", "start": 78, "end": 92 }] }]
         },
         {
           "name": "a-number-that-does-not-fit", "library": true,
-          "refused": [{ "code": "NUM01", "at": "300", "start": 106, "end": 109, "related": [] }]
+          "refused": [{ "code": "NUM01", "at": "300", "start": 92, "end": 95, "related": [] }]
         }
       ]
     },
@@ -140,17 +140,6 @@
           "name": "before-the-next-argument", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 12344 }]
         },
         { "name": "in-an-overload", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 2342 }] },
-        {
-          "name": "an-element-that-throws", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 11, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "a-calculation-that-can-fail", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [5], "gives": 6 }, { "call": "run", "with": [2147483647], "gives": -1 }]
-        },
-        {
-          "name": "only-numbers-in-a-checked-call", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 3 }]
-        },
         {
           "name": "in-a-loop-with-a-fact", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": ["x"], "gives": "xx" }, { "call": "run", "with": [null], "gives": "" }]

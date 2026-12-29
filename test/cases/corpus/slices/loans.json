@@ -22,7 +22,7 @@
         },
         {
           "name": "it-is-not-replaced", "library": true,
-          "refused": [{ "code": "BODY04", "at": "other", "start": 81, "end": 86, "related": [{ "at": "other: Slice<int32>", "start": 45, "end": 64 }], "expected": "ImplicitlyCopyable", "actual": "Slice" }, { "code": "BODY02", "at": "[1, 2]", "start": 140, "end": 146, "related": [{ "at": "part", "start": 92, "end": 96 }], "expected": "Slice", "actual": "Array" }]
+          "refused": [{ "code": "BODY04", "at": "other", "start": 81, "end": 86, "related": [{ "at": "other: Slice<int32>", "start": 45, "end": 64 }], "expected": "Copy", "actual": "Slice" }, { "code": "BODY02", "at": "[1, 2]", "start": 140, "end": 146, "related": [{ "at": "part", "start": 92, "end": 96 }], "expected": "Slice", "actual": "Array" }]
         },
         {
           "name": "two-parts-are-never-separate", "library": true,

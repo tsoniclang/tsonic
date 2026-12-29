@@ -23,13 +23,6 @@
       }]
     },
     {
-      "rule": "a part goes directly to its name, and a part without a name is not read",
-      "cases": [{
-        "name": "destructuring-parts", "library": true, "accepted": true,
-        "calls": [{ "call": "sumPoints", "gives": 26 }, { "call": "values", "with": [[1, 2, 3]], "gives": 9 }, { "call": "changedPoint", "gives": 6 }]
-      }]
-    },
-    {
       "rule": "a return that replaces one with values of another type gives only its own",
       "cases": [{
         "name": "finally-replaces-return", "library": true, "accepted": true,

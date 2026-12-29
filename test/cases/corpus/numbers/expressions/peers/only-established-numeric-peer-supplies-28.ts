@@ -1,1 +1,0 @@
-const result = checked(int8(0) & (127 + 1));export function main(): void {}

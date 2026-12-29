@@ -1,1 +1,0 @@
-export function f(): void { const m = new Map<Unknown, int32>(); }

@@ -9,11 +9,11 @@
         },
         {
           "name": "it-may-have-to-be-finished", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "return move(item);", "start": 215, "end": 233, "related": [{ "at": "return move(item);", "start": 215, "end": 233 }] }]
+          "refused": [{ "code": "FINISH02", "at": "return move(item);", "start": 201, "end": 219, "related": [{ "at": "return move(item);", "start": 201, "end": 219 }] }]
         },
         {
           "name": "only-the-return-with-an-item-can-lose-it", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "return move(item);", "start": 261, "end": 279, "related": [{ "at": "return move(item);", "start": 261, "end": 279 }] }]
+          "refused": [{ "code": "FINISH02", "at": "return move(item);", "start": 247, "end": 265, "related": [{ "at": "return move(item);", "start": 247, "end": 265 }] }]
         },
         {
           "name": "a-plain-sequence-can-hold-it", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "evaluation": "CONST03" }]
@@ -59,7 +59,7 @@
         { "name": "a-task-of-an-open-type", "library": true, "accepted": [] },
         {
           "name": "a-sequence-of-an-open-type", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "}", "start": 130, "end": 131, "related": [{ "at": "item", "start": 108, "end": 112 }] }]
+          "refused": [{ "code": "FINISH02", "at": "}", "start": 114, "end": 115, "related": [{ "at": "item", "start": 92, "end": 96 }] }]
         }
       ]
     },

@@ -1,4 +1,4 @@
-class P implements ImplicitlyCopyable { x: int32; y: int32; constructor(x: int32) { this.x = x; this.y = 0; } }
+class P implements Copy { x: int32; y: int32; constructor(x: int32) { this.x = x; this.y = 0; } }
 class Box { p: P; constructor(x: int32) { this.p = new P(x); }
     add(this: mut<Box>, p: P): void { this.p.x += p.x; this.p.y += p.x; } }
 function see(p: P): int32 { return p.x; }

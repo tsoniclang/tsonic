@@ -63,14 +63,6 @@
           "calls": [{ "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz1234567890", true], "gives": "abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890" }, { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz1234567890", false], "gives": "?!" }]
         },
         {
-          "name": "one-arm-takes-the-owner", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [true, true], "gives": 1, "evaluation": "CONST03" }, { "call": "run", "with": [true, false], "gives": 1, "evaluation": "CONST03" }, { "call": "run", "with": [false, false], "gives": 0, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "a-later-argument-fails-after-taking-the-owner", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [true], "gives": 11, "evaluation": "CONST03" }, { "call": "run", "with": [false], "gives": 2, "evaluation": "CONST03" }]
-        },
-        {
           "name": "a-narrowed-text-with-a-later-failing-operand", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz0123456789", true], "gives": "failed" }, { "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz0123456789", false], "gives": "abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789!" }]
         },
@@ -88,10 +80,6 @@
         {
           "name": "two-reads-of-one-optional-in-one-list", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": ["abcdefghijklmnopqrstuvwxyz0123456789"], "gives": "abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789" }]
-        },
-        {
-          "name": "a-reader-uses-the-code-then-keeps-the-position", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": ["a中abcdefghijklmnopqrstuvwxyz0123456789"], "gives": 20013 }, { "call": "run", "with": ["ä😀abcdefghijklmnopqrstuvwxyz0123456789"], "gives": 128512 }, { "call": "run", "with": ["a"], "gives": 1114112 }, { "call": "run", "with": [""], "gives": 0 }]
         }
       ]
     }

@@ -7,6 +7,6 @@
     class Ticket { @finish end(this:owned<Ticket>):void {} }
     async function pause():Task<int32> { return 2; }
 
-    function send<T extends Sendable>(t:T):void {}
-    function share<T extends Shareable>(t:T):void {}
+    function send<T extends Send>(t:T):void {}
+    function share<T extends Sync>(t:T):void {}
 function f(v:Task<int32>):void { share<Task<int32>>(v); }export function main(): void {}

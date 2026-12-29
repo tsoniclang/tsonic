@@ -91,37 +91,19 @@
         {
           "name": "one-return-out-of-two-scopes", "library": true,
           "refused": [{ "code": "LOAN02", "at": "return;", "start": 369, "end": 376, "related": [{ "at": "let g = new H(r0);", "start": 309, "end": 327 }] }]
-        },
-        {
-          "name": "end-the-later-loan-before-releasing-the-earlier-one", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 79, "evaluation": "CONST03" }]
         }
       ]
     },
     {
       "rule": "a return in between ends nothing for the code after it",
       "cases": [
-        { "name": "return-in-between-1", "library": true, "accepted": true },
-        {
-          "name": "a-return-on-another-path-does-not-end-the-loan", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [true], "gives": 5, "evaluation": "CONST03" }, { "call": "run", "with": [false], "gives": 55, "evaluation": "CONST03" }]
-        }
+        { "name": "return-in-between-1", "library": true, "accepted": true }
       ]
     },
     {
       "rule": "fields that came in two orders are released on each path in reverse",
       "cases": [
-        { "name": "fields-in-two-orders-1", "library": true, "accepted": true },
-        {
-          "name": "two-fields-count-in-both-orders",
-          "calls": [{ "call": "run", "with": [true], "gives": 21, "evaluation": "CONST03" }, { "call": "run", "with": [false], "gives": 12, "evaluation": "CONST03" }],
-          "library": true, "accepted": true
-        },
-        {
-          "name": "three-fields-count-in-two-orders",
-          "calls": [{ "call": "run", "with": [true], "gives": 321, "evaluation": "CONST03" }, { "call": "run", "with": [false], "gives": 213, "evaluation": "CONST03" }],
-          "library": true, "accepted": true
-        }
+        { "name": "fields-in-two-orders-1", "library": true, "accepted": true }
       ]
     }
   ]

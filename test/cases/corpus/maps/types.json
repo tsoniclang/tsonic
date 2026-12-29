@@ -1,82 +1,10 @@
 {
   "rules": [
     {
-      "rule": "A key is a text, a truth value or an exact number",
-      "cases": [
-        {
-          "name": "numbers-texts-and-truth-values", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 3 }]
-        },
-        {
-          "name": "not-a-fraction", "library": true,
-          "refused": [{ "code": "MAP01", "at": "float64", "start": 31, "end": 38, "related": [{ "at": "Map", "start": 27, "end": 30 }] }]
-        },
-        {
-          "name": "not-a-class", "library": true,
-          "refused": [{ "code": "MAP01", "at": "Point", "start": 87, "end": 92, "related": [{ "at": "Set", "start": 83, "end": 86 }] }]
-        },
-        {
-          "name": "not-a-type-parameter", "library": true,
-          "refused": [{ "code": "MAP01", "at": "K", "start": 34, "end": 35, "related": [{ "at": "Map", "start": 30, "end": 33 }] }]
-        },
-        {
-          "name": "not-a-union", "library": true,
-          "refused": [{ "code": "MAP01", "at": "string | null", "start": 46, "end": 59, "related": [{ "at": "Set", "start": 42, "end": 45 }] }]
-        },
-        { "name": "the-value-is-any-type", "library": true, "accepted": [] },
-        {
-          "name": "two-type-arguments", "library": true,
-          "refused": [{ "code": "SIG03", "at": "Map<string>", "start": 27, "end": 38, "expected": 2, "actual": 1 }]
-        },
-        {
-          "name": "one-type-argument", "library": true,
-          "refused": [{ "code": "SIG03", "at": "Set<string, int32>", "start": 27, "end": 45, "expected": 1, "actual": 2 }]
-        }
-      ]
-    },
-    {
       "rule": "A new map is empty and says its types",
       "cases": [
         {
-          "name": "without-type-arguments", "library": true,
-          "refused": [{ "code": "SIG03", "at": "Map", "start": 42, "end": 45, "expected": 2, "actual": 0 }]
-        },
-        {
-          "name": "with-an-input", "library": true,
-          "refused": [{ "code": "CALL02", "at": "new Map<string, int32>(other)", "start": 63, "end": 92, "related": [{ "at": "Map<string, int32>", "start": 67, "end": 85 }], "expected": 0, "actual": 1 }]
-        },
-        { "name": "of-a-name-for-the-type", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 1 }] },
-        { "name": "a-literal-is-no-map", "library": true, "refused": [{ "code": "CALL06", "at": "[]", "start": 58, "end": 60 }] },
-        {
           "name": "an-own-class-with-this-name", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 4 }]
-        }
-      ]
-    },
-    {
-      "rule": "A map belongs to one owner",
-      "cases": [
-        {
-          "name": "it-is-not-copied", "library": true,
-          "refused": [{ "code": "BODY04", "at": "a", "start": 70, "end": 71, "related": [{ "at": "a: owned<Map<string, int32>>", "start": 20, "end": 48 }], "expected": "ImplicitlyCopyable", "actual": "Map" }]
-        },
-        {
-          "name": "not-with-copy-either", "library": true,
-          "refused": [{ "code": "CAP04", "at": "a", "start": 77, "end": 78, "related": [{ "at": "copy", "start": 72, "end": 76 }] }]
-        },
-        { "name": "it-can-move", "library": true, "accepted": ["run"] },
-        {
-          "name": "it-has-no-start-value", "library": true,
-          "refused": [{ "code": "CALL02", "at": "[]", "start": 61, "end": 63, "expected": 2, "actual": 0 }]
-        },
-        {
-          "name": "two-maps-are-not-compared", "library": true,
-          "refused": [{ "code": "BODY03", "at": "a", "start": 84, "end": 85, "expected": "Scalar", "actual": "Map" }]
-        },
-        {
-          "name": "the-type-itself-does-not-contain-itself", "library": true,
-          "refused": [{ "code": "BIND03", "at": "Tree", "start": 31, "end": 35, "related": [{ "at": "Tree", "start": 5, "end": 9 }] }]
-        },
-        {
-          "name": "a-map-in-a-union-with-itself", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 2 }]
         }
       ]
     }

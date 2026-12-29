@@ -51,7 +51,7 @@
         { "name": "the-types-of-the-receiver", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 1 }] },
         {
           "name": "the-wrong-type-for-the-receiver", "library": true,
-          "refused": [{ "code": "CALL03", "at": "\"a\"", "start": 130, "end": 133, "related": [{ "at": "x: T", "start": 148, "end": 152 }] }]
+          "refused": [{ "code": "CALL03", "at": "\"a\"", "start": 116, "end": 119, "related": [{ "at": "x: T", "start": 134, "end": 138 }] }]
         },
         { "name": "an-argument-that-is-moved", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 2 }] },
         {
@@ -97,10 +97,6 @@
           "calls": [{ "call": "run", "with": [0], "gives": 1 }, { "call": "run", "with": [1], "gives": 2 }]
         },
         {
-          "name": "an-arrow-as-an-argument", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [0], "gives": 3 }, { "call": "run", "with": [1], "gives": 3 }]
-        },
-        {
           "name": "through-a-second-function", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [0], "gives": 1 }, { "call": "run", "with": [1], "gives": 4 }, { "call": "run", "with": [2], "gives": 2 }]
         },
@@ -132,11 +128,11 @@
         },
         {
           "name": "members-that-become-one-type", "library": true,
-          "refused": [{ "code": "BODY02", "at": "f(\"a\")", "start": 131, "end": 137, "related": [{ "at": "int32", "start": 116, "end": 121 }, { "at": "\"str\"", "start": 74, "end": 79 }, { "at": "x", "start": 88, "end": 89 }] }]
+          "refused": [{ "code": "BODY02", "at": "f(\"a\")", "start": 117, "end": 123, "related": [{ "at": "int32", "start": 102, "end": 107 }, { "at": "\"str\"", "start": 60, "end": 65 }, { "at": "x", "start": 74, "end": 75 }] }]
         },
         {
           "name": "one-of-them-fits-in-this-call", "library": true,
-          "refused": [{ "code": "BODY02", "at": "f(1)", "start": 131, "end": 135, "related": [{ "at": "int32", "start": 116, "end": 121 }, { "at": "\"str\"", "start": 74, "end": 79 }] }]
+          "refused": [{ "code": "BODY02", "at": "f(1)", "start": 117, "end": 121, "related": [{ "at": "int32", "start": 102, "end": 107 }, { "at": "\"str\"", "start": 60, "end": 65 }] }]
         },
         {
           "name": "after-await", "library": true,
@@ -148,7 +144,7 @@
         },
         {
           "name": "a-private-method-of-a-generic-class", "library": true,
-          "refused": [{ "code": "BODY02", "at": "o.get()", "start": 185, "end": 192, "related": [{ "at": "int32", "start": 170, "end": 175 }, { "at": "this.v", "start": 139, "end": 145 }] }]
+          "refused": [{ "code": "BODY02", "at": "o.get()", "start": 171, "end": 178, "related": [{ "at": "int32", "start": 156, "end": 161 }, { "at": "this.v", "start": 125, "end": 131 }] }]
         },
         {
           "name": "a-written-result-names-nothing", "library": true,

@@ -1,1 +1,0 @@
-export function run(t: string, r: RegExp): string { return r.source; }

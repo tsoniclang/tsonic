@@ -45,7 +45,7 @@
       { "name": "a-negated-test", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 20 }] },
       {
         "name": "a-new-value-ends-the-fact", "library": true,
-        "refused": [{ "code": "FIELD04", "at": "age", "start": 128, "end": 131, "related": [] }]
+        "refused": [{ "code": "FIELD04", "at": "age", "start": 114, "end": 117, "related": [] }]
       },
       { "name": "two-tests-in-one-condition", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 12 }] },
       { "name": "one-of-two-tests", "library": true, "refused": [{ "code": "FIELD04", "at": "a", "start": 97, "end": 98, "related": [] }] },
@@ -94,7 +94,6 @@
         "name": "two-types-of-a-field-after-a-join", "library": true,
         "refused": [{ "code": "FIELD04", "at": "a", "start": 102, "end": 103, "related": [] }]
       },
-      { "name": "a-bound-gives-the-field", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": true }] },
       { "name": "a-bound-with-a-union", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 34 }] },
       { "name": "a-bound-inside-of-a-bound", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 42 }] },
       {

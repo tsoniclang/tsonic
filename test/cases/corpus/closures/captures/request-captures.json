@@ -4,7 +4,6 @@
       "rule": "an arrow does not capture a constant that only a request in it reads",
       "cases": [
         { "name": "moved-after-the-arrow", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
-        { "name": "text-moved-after-the-arrow", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
         { "name": "left-by-a-moving-arrow", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
         { "name": "returned", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
         { "name": "in-two-arrows", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },

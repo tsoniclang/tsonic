@@ -1,3 +1,4 @@
+import { FunctionAst, TypeAst, TypeReference } from "foreign";
 import * as p from "./p.ts";
 import { Quote as Named } from "./p.ts";
 import { named } from "./p.ts";

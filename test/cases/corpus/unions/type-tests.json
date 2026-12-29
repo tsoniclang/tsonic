@@ -54,10 +54,6 @@
         {
           "name": "type-value-argument-arities-void-9",
           "refused": [{ "code": "SIG03", "at": "<boolean>", "start": 32, "end": 41, "related": [{ "at": "main", "start": 16, "end": 20 }] }]
-        },
-        {
-          "name": "type-value-argument-arities-void-10",
-          "refused": [{ "code": "SIG03", "at": "<boolean>", "start": 32, "end": 41, "related": [{ "at": "copy", "start": 28, "end": 32 }] }]
         }
       ]
     },

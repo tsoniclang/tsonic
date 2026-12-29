@@ -1,5 +1,5 @@
 type Choice=float64 | int32;
-function identity<Value extends ImplicitlyCopyable>(value:Value):Value {return value;}
+function identity<Value extends Copy>(value:Value):Value {return value;}
 function real(value:Choice):boolean {return is<float64>(value);}
 const whole=real(identity<Choice>(3));
 const fractional=real(identity<Choice>(3.0));

@@ -1,1 +1,1 @@
-export function f(value: string): string { return copy(value); }
+export function f(value: string): string { return value.clone(); }

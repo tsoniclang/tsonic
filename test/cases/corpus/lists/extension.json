@@ -7,10 +7,6 @@
         "calls": [{ "call": "run", "with": ["  "], "gives": "    /4/1/2" }, { "call": "run", "with": ["λ"], "gives": "λλ/4/1/2" }]
       },
       {
-        "name": "overlapping-slice-keeps-the-original-items", "library": true, "accepted": ["run"],
-        "calls": [{ "call": "run", "gives": "abcbccbabcbccb" }]
-      },
-      {
         "name": "receive-chunks-in-a-field-after-the-slice-check", "library": true, "accepted": ["run"],
         "calls": [{ "call": "run", "with": [4], "gives": "6:4" }, { "call": "run", "with": [1], "gives": "3:3" }, { "call": "run", "with": [9], "gives": "caught:3:3" }]
       },

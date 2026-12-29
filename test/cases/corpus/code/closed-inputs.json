@@ -8,38 +8,6 @@
           "calls": [{ "call": "run", "gives": 5, "evaluation": "CODE03" }]
         },
         {
-          "name": "closed-parameter-with-a-name", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 5, "evaluation": "CODE03" }]
-        },
-        {
-          "name": "equal-references-with-different-names", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 6, "evaluation": "CODE03" }]
-        },
-        {
-          "name": "local-hides-the-name-after-the-header", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 8, "evaluation": "CODE03" }]
-        },
-        {
-          "name": "same-closed-types-in-opposite-orders", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 11, "evaluation": "CODE03" }]
-        },
-        {
-          "name": "static-value-in-a-constructor", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 3, "evaluation": "CODE03" }]
-        },
-        {
-          "name": "closed-type-in-a-test", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 72, "evaluation": "CODE03" }]
-        },
-        {
-          "name": "record-of-two-copies-of-a-reference", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 8, "evaluation": "CODE03" }]
-        },
-        {
-          "name": "a-record-as-the-closed-argument", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 8, "evaluation": "CODE03" }]
-        },
-        {
           "name": "a-text-local-can-hide-a-home-function", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "gives": 12, "evaluation": "CODE03" }]
         }

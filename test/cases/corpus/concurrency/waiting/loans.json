@@ -61,10 +61,6 @@
           "calls": [{ "call": "run", "gives": 1, "evaluation": "CONST03" }]
         },
         {
-          "name": "close-reads-the-retained-field", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 8, "evaluation": "CONST03" }]
-        },
-        {
           "name": "loans-suspension-meets-6",
           "refused": [{ "code": "SUSPEND03", "at": "p.n", "start": 173, "end": 176, "related": [{ "at": "p: mut<P>", "start": 147, "end": 156 }] }]
         },

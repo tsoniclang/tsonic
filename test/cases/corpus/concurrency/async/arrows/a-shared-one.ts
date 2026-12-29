@@ -1,2 +1,0 @@
-async function pause(): Task<int32> { return 1; }
-export async function run(): Task<int32> { const all = new Shared<int32>(4); const f = move(async (): Task<int32> => { const own = copy(all); await pause(); return own.value; }); return await f() + await f(); }

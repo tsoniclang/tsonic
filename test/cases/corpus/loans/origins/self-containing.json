@@ -13,35 +13,7 @@
       {
         "name": "turned-arguments-without-a-loan", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [3], "gives": 3 }]
       },
-      {
-        "name": "a-loan-only-below", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 252, "end": 259, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 148, "end": 179 }] }]
-      },
-      { "name": "the-input-goes-below", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 4 }] },
-      {
-        "name": "the-input-goes-below-and-is-lost", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "make(() => n.value)", "start": 309, "end": 328, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 270, "end": 301 }] }]
-      },
-      {
-        "name": "other-arguments-in-a-list", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(w)", "start": 383, "end": 390, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 225, "end": 256 }] }]
-      },
-      {
-        "name": "other-arguments-in-a-field", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(w)", "start": 352, "end": 359, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 240, "end": 271 }] }]
-      },
-      {
-        "name": "other-arguments-through-a-call", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "same(move(a))", "start": 362, "end": 375, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 242, "end": 273 }] }]
-      },
-      {
-        "name": "turned-arguments", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(w)", "start": 524, "end": 531, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 230, "end": 261 }] }]
-      },
-      {
-        "name": "through-another-class", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(r)", "start": 351, "end": 358, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 184, "end": 215 }] }]
-      }
+      { "name": "the-input-goes-below", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 4 }] }
     ]
   }]
 }

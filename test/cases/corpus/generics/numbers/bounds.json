@@ -21,7 +21,7 @@
       "cases": [
         {
           "name": "a-text-or-one-type", "library": true,
-          "refused": [{ "code": "SYN03", "at": "(", "start": 73, "end": 74, "related": [] }, { "code": "KIND01", "at": "int32 | int32", "start": 139, "end": 152, "related": [] }, { "code": "KIND01", "at": "int32", "start": 190, "end": 195, "related": [] }]
+          "refused": [{ "code": "SYN03", "at": "(", "start": 73, "end": 74, "related": [] }, { "code": "KIND01", "at": "int32 | int32", "start": 136, "end": 149, "related": [] }, { "code": "KIND01", "at": "int32", "start": 187, "end": 192, "related": [] }]
         },
         { "name": "null", "library": true, "refused": [{ "code": "KIND01", "at": "int32 | null", "start": 28, "end": 40, "related": [] }] },
         {

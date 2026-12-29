@@ -1,1 +1,1 @@
-export function f<T extends Sendable>(a: T): void {}
+export function f<T extends Send>(a: T): void {}

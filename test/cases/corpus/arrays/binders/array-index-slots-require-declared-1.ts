@@ -1,1 +1,0 @@
-type Bad=Index;export function main(): void {}

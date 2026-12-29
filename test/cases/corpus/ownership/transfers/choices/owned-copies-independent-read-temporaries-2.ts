@@ -1,1 +1,1 @@
-function take(input:int32,writer:mut<int32>):void{}function makeValue():int32{return 4;}function run(flag:boolean):void{let value=4;take(flag?copy(value):makeValue(),value);}export function main(): void {}
+function take(input:int32,writer:mut<int32>):void{}function makeValue():int32{return 4;}function run(flag:boolean):void{let value=4;take(flag?value.clone():makeValue(),value);}export function main(): void {}

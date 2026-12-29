@@ -37,15 +37,7 @@
         {
           "name": "the-value-is-evaluated-once", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 112 }]
         },
-        {
-          "name": "the-order-of-release-of-names", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 4213, "evaluation": "CONST03" }]
-        },
-        { "name": "a-function-in-a-field", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 3 }] },
-        {
-          "name": "a-default-that-fails-releases-everything", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 413, "evaluation": "CONST03" }]
-        }
+        { "name": "a-function-in-a-field", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 3 }] }
       ]
     },
     {

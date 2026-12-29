@@ -6,10 +6,6 @@
       { "name": "no-origin-through-plain-result", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
       { "name": "discard-a-plain-input-and-a-plain-result", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
       {
-        "name": "a-checked-index-is-not-plain",
-        "refused": [{ "code": "BOUND01", "at": "Index<4>", "start": 72, "end": 80, "related": [{ "at": "T extends Plain", "start": 14, "end": 29 }] }]
-      },
-      {
         "name": "not-plain-truth",
         "refused": [{ "code": "BOUND01", "at": "boolean", "start": 72, "end": 79, "related": [{ "at": "T extends Plain", "start": 14, "end": 29 }] }]
       },
@@ -63,15 +59,15 @@
       },
       {
         "name": "no-explicit-copy",
-        "refused": [{ "code": "CAP04", "at": "value", "start": 55, "end": 60, "related": [{ "at": "copy", "start": 50, "end": 54 }] }]
+        "refused": [{ "code": "CAP04", "at": "value", "start": 50, "end": 55, "related": [{ "at": "", "start": 50, "end": 50 }] }]
       },
       {
         "name": "plain-is-independent-of-copy",
-        "refused": [{ "code": "BOUND01", "at": "U", "start": 95, "end": 96, "related": [{ "at": "T extends Plain", "start": 14, "end": 29 }] }]
+        "refused": [{ "code": "BOUND01", "at": "U", "start": 81, "end": 82, "related": [{ "at": "T extends Plain", "start": 14, "end": 29 }] }]
       },
       {
         "name": "array-stays-unique",
-        "refused": [{ "code": "BOUND01", "at": "int32[2]", "start": 83, "end": 91, "related": [{ "at": "T extends Plain & Copyable", "start": 14, "end": 40 }] }]
+        "refused": [{ "code": "BOUND01", "at": "int32[2]", "start": 80, "end": 88, "related": [{ "at": "T extends Plain & Clone", "start": 14, "end": 37 }] }]
       }
     ]
   }]

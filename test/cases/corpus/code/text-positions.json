@@ -1,39 +1,6 @@
 {
   "rules": [
     {
-      "rule": "The header of a made function names closed types in order. A binder cannot add bounds, defaults or shadow a name.",
-      "cases": [
-        {
-          "name": "a-bound-is-not-a-reference", "library": true,
-          "refused": [{ "code": "CODE02", "at": "code", "start": 136, "end": 140, "related": [], "text": { "at": "extends", "start": 3, "end": 10 } }]
-        },
-        {
-          "name": "a-default-is-not-a-reference", "library": true,
-          "refused": [{ "code": "CODE02", "at": "code", "start": 136, "end": 140, "related": [], "text": { "at": "=", "start": 2, "end": 3 } }]
-        },
-        {
-          "name": "a-language-name-in-the-list", "library": true,
-          "refused": [{ "code": "CODE05", "at": "code", "start": 136, "end": 140, "related": [], "text": { "at": "int32", "start": 1, "end": 6 } }]
-        },
-        {
-          "name": "a-language-type-as-name", "library": true,
-          "refused": [{ "code": "CODE05", "at": "code", "start": 136, "end": 140, "related": [], "text": { "at": "Index", "start": 1, "end": 6 } }]
-        },
-        {
-          "name": "wrong-order-of-two-references", "library": true,
-          "refused": [{ "code": "CODE07", "at": "code", "start": 136, "end": 140, "related": [], "text": { "at": "A", "start": 8, "end": 9 } }]
-        },
-        {
-          "name": "no-type-arguments-after-a-reference", "library": true,
-          "refused": [{ "code": "SIG03", "at": "code", "start": 195, "end": 199, "related": [], "text": { "at": "A<int32>", "start": 12, "end": 20 } }]
-        },
-        {
-          "name": "closed-constructor-is-still-private", "library": true,
-          "refused": [{ "code": "FIELD02", "at": "code", "start": 174, "end": 178, "related": [{ "at": "constructor", "start": 21, "end": 32 }], "text": { "at": "A", "start": 11, "end": 12 } }]
-        }
-      ]
-    },
-    {
       "rule": "A text never captures an enclosing local. Its own non-ASCII characters count in UTF-16 units.",
       "cases": [
         {

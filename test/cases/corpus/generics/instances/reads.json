@@ -5,15 +5,15 @@
       "cases": [
         {
           "name": "loan-that-an-open-type-hides", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "old", "start": 343, "end": 346, "related": [{ "at": "let old = (): void => { p = y; };", "start": 292, "end": 325 }, { "at": "probe(a, v, v)", "start": 470, "end": 484 }] }]
+          "refused": [{ "code": "LOAN02", "at": "old", "start": 329, "end": 332, "related": [{ "at": "let old = (): void => { p = y; };", "start": 278, "end": 311 }, { "at": "probe(a, v, v)", "start": 456, "end": 470 }] }]
         },
         {
           "name": "place-that-was-moved", "library": true,
-          "refused": [{ "code": "LOCAL01", "at": "x", "start": 302, "end": 303, "related": [{ "at": "x: owned<U>", "start": 208, "end": 219 }, { "at": "probe(a, v)", "start": 424, "end": 435 }] }]
+          "refused": [{ "code": "LOCAL01", "at": "x", "start": 299, "end": 300, "related": [{ "at": "x: owned<U>", "start": 205, "end": 216 }, { "at": "probe(a, v)", "start": 421, "end": 432 }] }]
         },
         {
           "name": "place-without-a-value", "library": true,
-          "refused": [{ "code": "LOCAL01", "at": "z", "start": 293, "end": 294, "related": [{ "at": "z", "start": 276, "end": 277 }, { "at": "probe(a, v)", "start": 415, "end": 426 }] }]
+          "refused": [{ "code": "LOCAL01", "at": "z", "start": 290, "end": 291, "related": [{ "at": "z", "start": 273, "end": 274 }, { "at": "probe(a, v)", "start": 412, "end": 423 }] }]
         }
       ]
     },

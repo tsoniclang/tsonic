@@ -1,1 +1,1 @@
-class Shell implements Copyable{private readonly part:Part|null;constructor(){this.part=null;}}class Part implements Copyable{}export function main(): void {}
+class Shell implements Clone{private readonly part:Part|null;constructor(){this.part=null;}}class Part implements Clone{}export function main(): void {}

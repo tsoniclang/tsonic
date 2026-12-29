@@ -6,7 +6,7 @@
         { "name": "open-arm-1", "library": true, "accepted": ["f"], "calls": [{ "call": "f", "gives": 3 }] },
         {
           "name": "open-arm-2", "library": true,
-          "refused": [{ "code": "BODY04", "at": "v", "start": 143, "end": 144, "related": [{ "at": "v: T | B", "start": 122, "end": 130 }] }]
+          "refused": [{ "code": "BODY04", "at": "v", "start": 129, "end": 130, "related": [{ "at": "v: T | B", "start": 108, "end": 116 }] }]
         },
         { "name": "open-arm-3", "library": true, "accepted": ["f"] },
         { "name": "open-arm-4", "library": true, "accepted": ["f"], "calls": [{ "call": "f", "gives": 2 }] },
@@ -25,7 +25,7 @@
       "cases": [
         {
           "name": "changeable-part-1", "library": true,
-          "refused": [{ "code": "ACCESS02", "at": "v", "start": 237, "end": 238, "related": [{ "at": "x: mut<T>", "start": 103, "end": 112 }] }]
+          "refused": [{ "code": "ACCESS02", "at": "v", "start": 209, "end": 210, "related": [{ "at": "x: mut<T>", "start": 89, "end": 98 }] }]
         },
         {
           "name": "changeable-part-2", "library": true,
@@ -33,7 +33,7 @@
         },
         {
           "name": "changeable-part-3", "library": true,
-          "refused": [{ "code": "ACCESS02", "at": "v", "start": 243, "end": 244, "related": [{ "at": "x: mut<T>", "start": 103, "end": 112 }] }]
+          "refused": [{ "code": "ACCESS02", "at": "v", "start": 217, "end": 218, "related": [{ "at": "x: mut<T>", "start": 89, "end": 98 }] }]
         },
         {
           "name": "changeable-part-4", "library": true,
@@ -48,7 +48,7 @@
         { "name": "changeable-part-8", "library": true, "accepted": ["f"] },
         {
           "name": "changeable-part-9", "library": true,
-          "refused": [{ "code": "ACCESS02", "at": "v", "start": 110, "end": 111, "related": [] }]
+          "refused": [{ "code": "ACCESS02", "at": "v", "start": 96, "end": 97, "related": [] }]
         },
         {
           "name": "changeable-part-10", "library": true,

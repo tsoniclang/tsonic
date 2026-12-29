@@ -1,1 +1,1 @@
-class Token implements Copyable{}function finish(item:owned<Token>):void{}export function main():void{let item=new Token();finish(true ? (false ? item : new Token()) : new Token());}
+class Token implements Clone{}function finish(item:owned<Token>):void{}export function main():void{let item=new Token();finish(true ? (false ? item : new Token()) : new Token());}

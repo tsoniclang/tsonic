@@ -25,8 +25,8 @@
         { "name": "type-argument-of-the-call", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
         { "name": "type-argument-from-the-arrow", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
         { "name": "type-argument-from-the-result", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
-        { "name": "quoted-arrow", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
-        { "name": "quoted-arrow-of-a-generic-function", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] }
+        { "name": "quoted-arrow", "graph": true, "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
+        { "name": "quoted-arrow-of-a-generic-function", "graph": true, "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] }
       ]
     },
     {
@@ -72,8 +72,8 @@
           "refused": [{ "code": "CONST03", "at": "n", "start": 174, "end": 175, "reason": "A parameter gets its value when the program runs.", "related": [] }]
         },
         {
-          "name": "unknown-size-in-a-quoted-arrow", "library": true,
-          "refused": [{ "code": "CONST03", "at": "n", "start": 194, "end": 195, "reason": "A parameter gets its value when the program runs.", "related": [] }]
+          "name": "unknown-size-in-a-quoted-arrow", "graph": true, "library": true,
+          "refused": [{ "code": "CONST03", "at": "n", "start": 257, "end": 258, "reason": "A parameter gets its value when the program runs.", "related": [] }]
         }
       ]
     }

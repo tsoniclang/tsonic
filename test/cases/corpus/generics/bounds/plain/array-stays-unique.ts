@@ -1,1 +1,1 @@
-function need<T extends Plain & Copyable>():void{}export function main():void{need<int32[2]>();}
+function need<T extends Plain & Clone>():void{}export function main():void{need<int32[2]>();}

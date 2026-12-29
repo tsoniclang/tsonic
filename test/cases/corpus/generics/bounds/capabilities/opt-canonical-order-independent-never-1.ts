@@ -1,1 +1,1 @@
-class First implements Copyable,Movable,ImplicitlyCopyable{}function f(x:First|null):First|null{return x;}export function main(): void {}
+class First implements Clone,Movable,Copy{}function f(x:First|null):First|null{return x;}export function main(): void {}

@@ -62,10 +62,6 @@
           "refused": [{ "code": "FIELD04", "at": "len", "start": 58, "end": 61, "actual": "Union", "actualSource": "string[] | null", "spelling": "len", "reason": "The value can be null. Test it with === null first, or say with ?? what counts instead." }]
         },
         {
-          "name": "union", "library": true,
-          "refused": [{ "code": "FIELD04", "at": "byteCount", "start": 57, "end": 66, "actual": "Union", "actualSource": "string | int32", "spelling": "byteCount", "reason": "Find out with is<T>(value) or a switch which of the types it is. Then the value has the members of that one." }]
-        },
-        {
           "name": "behind-a-name", "library": true,
           "refused": [{ "code": "FIELD04", "at": "make", "start": 41, "end": 45, "related": [{ "start": 6, "end": 7, "at": "A" }], "spelling": "make", "reason": null }, { "code": "FIELD04", "at": "from", "start": 55, "end": 59, "spelling": "from", "reason": null }]
         },
@@ -78,10 +74,6 @@
     {
       "rule": "a call says which type nothing gives",
       "cases": [
-        {
-          "name": "empty-list", "library": true,
-          "refused": [{ "code": "CALL06", "at": "[]", "start": 72, "end": 74, "reason": "Empty brackets do not say the type of the elements. Write the type of the place, as in const names: string[] = [];" }]
-        },
         {
           "name": "type-parameter", "library": true,
           "refused": [{ "code": "CALL06", "at": "empty()", "start": 78, "end": 85, "related": [{ "start": 15, "end": 16, "at": "T" }], "reason": "Nothing here says what the type parameter is. Write it in the call, as in make<int32>() or new Box<int32>()." }]

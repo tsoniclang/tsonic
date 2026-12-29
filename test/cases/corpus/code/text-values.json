@@ -8,7 +8,7 @@
       },
       { "name": "a-plain-function-name-is-still-usable", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 9 }] },
       {
-        "name": "an-ordinary-helper-hides-the-intrinsic", "library": true, "accepted": ["run"],
+        "name": "an-ordinary-helper-hides-the-intrinsic", "graph": true, "library": true, "accepted": ["run"],
         "calls": [{ "call": "run", "gives": 7, "evaluation": "CODE03" }]
       }
     ]

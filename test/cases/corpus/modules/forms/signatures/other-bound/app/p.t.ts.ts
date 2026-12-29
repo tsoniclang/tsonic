@@ -1,1 +1,1 @@
-export function f<T extends ImplicitlyCopyable>(a: T): void {}
+export function f<T extends Copy>(a: T): void {}

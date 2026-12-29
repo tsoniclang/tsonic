@@ -1,7 +1,7 @@
-function narrow<T extends ImplicitlyCopyable>(a: T, b: T): boolean {
+function narrow<T extends Copy>(a: T, b: T): boolean {
     return is<uint8>(a) && is<uint8>(b);
 }
-function last<T extends ImplicitlyCopyable, N extends comptime<uint32>>(a: T[N]): T {
+function last<T extends Copy, N extends comptime<uint32>>(a: T[N]): T {
     return a[N - 1];
 }
 export function run(value: uint8): int32 {

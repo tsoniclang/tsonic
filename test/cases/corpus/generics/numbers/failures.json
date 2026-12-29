@@ -53,19 +53,6 @@
           "refused": [{ "code": "BODY01", "at": "}", "start": 88, "end": 89, "related": [{ "at": "int64", "start": 45, "end": 50 }] }]
         }
       ]
-    },
-    {
-      "rule": "what is owned ends before the handler in the instance that fails, and at the end of the block in the other one",
-      "cases": [
-        {
-          "name": "a-division-by-zero", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": [214, 321], "evaluation": "CONST03" }]
-        },
-        {
-          "name": "a-conversion-out-of-range", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": [214, 321], "evaluation": "CONST03" }]
-        }
-      ]
     }
   ]
 }

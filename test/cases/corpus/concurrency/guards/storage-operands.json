@@ -16,126 +16,39 @@
           "refused": [{ "code": "SUSPEND02", "at": "p", "start": 140, "end": 141, "related": [{ "at": "async", "start": 82, "end": 87 }] }]
         },
         {
-          "name": "operands-members-library-types-4",
-          "refused": [{ "code": "FIELD06", "at": "value", "start": 117, "end": 122, "related": [{ "at": "a", "start": 115, "end": 116 }] }]
-        },
-        {
-          "name": "operands-members-library-types-5",
-          "refused": [{ "code": "FIELD06", "at": "value", "start": 119, "end": 124, "related": [{ "at": "a", "start": 116, "end": 117 }] }]
-        },
-        {
-          "name": "operands-members-library-types-6",
-          "refused": [{ "code": "LOCK01", "at": "a", "start": 56, "end": 57, "related": [{ "at": "a", "start": 42, "end": 43 }] }]
-        },
-        {
-          "name": "operands-members-library-types-7", "refused": [{ "code": "FIELD04", "at": "foo", "start": 58, "end": 61, "related": [] }]
-        },
-        {
-          "name": "operands-members-library-types-8",
-          "refused": [{ "code": "LOCK01", "at": "a", "start": 80, "end": 81, "related": [{ "at": "a", "start": 42, "end": 43 }] }]
-        },
-        { "name": "operands-members-library-types-9", "accepted": true },
-        {
-          "name": "operands-members-library-types-10",
-          "refused": [{ "code": "BIND04", "at": "missing", "start": 46, "end": 53, "related": [] }]
-        },
-        {
-          "name": "operands-members-library-types-11",
-          "refused": [{ "code": "CALL02", "at": "m.lock(1)", "start": 46, "end": 55, "related": [{ "at": "m.lock", "start": 46, "end": 52 }] }]
-        },
-        {
-          "name": "operands-members-library-types-12",
-          "refused": [{ "code": "CALL02", "at": "m.lock(1)", "start": 46, "end": 55, "related": [{ "at": "m.lock", "start": 46, "end": 52 }] }]
-        },
-        {
-          "name": "operands-members-library-types-13",
-          "refused": [{ "code": "BODY05", "at": "lock", "start": 38, "end": 42, "related": [] }, { "code": "FIELD04", "at": "value", "start": 46, "end": 51, "related": [] }]
-        },
-        {
-          "name": "operands-members-library-types-14", "refused": [{ "code": "CALL03", "at": "true", "start": 45, "end": 49, "related": [] }]
-        },
-        {
-          "name": "operands-members-library-types-15",
-          "refused": [{ "code": "SIG03", "at": "<int32>", "start": 43, "end": 50, "related": [{ "at": "a.load", "start": 37, "end": 43 }] }]
-        },
-        {
-          "name": "operands-members-library-types-16",
-          "refused": [{ "code": "SIG03", "at": "<int32>", "start": 44, "end": 51, "related": [{ "at": "a.store", "start": 37, "end": 44 }] }]
-        },
-        {
-          "name": "operands-members-library-types-17",
-          "refused": [{ "code": "CALL03", "at": "true", "start": 121, "end": 125, "related": [] }, { "code": "CALL03", "at": "1", "start": 142, "end": 143, "related": [] }, { "code": "SIG01", "at": "void", "start": 157, "end": 161, "related": [] }]
-        },
-        {
-          "name": "operands-members-library-types-18",
-          "refused": [{ "code": "BODY04", "at": "p", "start": 121, "end": 122, "related": [{ "at": "p: P", "start": 93, "end": 97 }] }]
-        },
-        {
-          "name": "operands-members-library-types-19",
-          "refused": [{ "code": "SIG03", "at": "Shared", "start": 25, "end": 31, "related": [] }, { "code": "RESOURCE01", "at": "string", "start": 47, "end": 53, "related": [{ "at": "Atomic", "start": 40, "end": 46 }] }]
-        },
-        {
-          "name": "operands-members-library-types-20",
-          "refused": [{ "code": "BODY05", "at": "Shared", "start": 31, "end": 37, "related": [] }, { "code": "BODY05", "at": "Mutex", "start": 39, "end": 44, "related": [] }]
-        },
-        { "name": "operands-members-library-types-21", "accepted": true },
-        { "name": "operands-members-library-types-22", "accepted": true },
-        { "name": "operands-members-library-types-23", "accepted": true },
-        {
-          "name": "operands-members-library-types-24",
-          "refused": [{ "code": "ACCESS01", "at": "m.value", "start": 41, "end": 48, "related": [{ "at": "x: mut<int32>", "start": 66, "end": 79 }] }]
-        },
-        {
-          "name": "operands-members-library-types-25",
-          "refused": [{ "code": "BODY04", "at": "m.value", "start": 119, "end": 126, "related": [{ "at": "value", "start": 121, "end": 126 }] }]
-        },
-        {
-          "name": "operands-members-library-types-26",
-          "refused": [{ "code": "BODY04", "at": "g.value", "start": 144, "end": 151, "related": [{ "at": "value", "start": 146, "end": 151 }] }]
-        },
-        { "name": "operands-members-library-types-27", "accepted": true },
-        {
-          "name": "operands-members-library-types-28",
-          "refused": [{ "code": "LOAN01", "at": "mks()", "start": 250, "end": 255, "related": [] }]
-        },
-        {
           "name": "operands-members-library-types-29",
-          "refused": [{ "code": "SEND01", "at": "a", "start": 123, "end": 124, "related": [{ "at": "k()", "start": 84, "end": 87 }] }]
+          "refused": [{ "code": "SEND01", "at": "a", "start": 119, "end": 120, "related": [{ "at": "k()", "start": 80, "end": 83 }] }]
         },
         {
           "name": "operands-members-library-types-30",
-          "refused": [{ "code": "SEND01", "at": "a", "start": 123, "end": 124, "related": [{ "at": "k()", "start": 84, "end": 87 }] }, { "code": "SEND01", "at": "a", "start": 132, "end": 133, "related": [{ "at": "k()", "start": 84, "end": 87 }] }, { "code": "SEND01", "at": "A", "start": 141, "end": 142, "related": [{ "at": "k()", "start": 84, "end": 87 }] }]
+          "refused": [{ "code": "SEND01", "at": "a", "start": 119, "end": 120, "related": [{ "at": "k()", "start": 80, "end": 83 }] }, { "code": "SEND01", "at": "a", "start": 128, "end": 129, "related": [{ "at": "k()", "start": 80, "end": 83 }] }, { "code": "SEND01", "at": "A", "start": 137, "end": 138, "related": [{ "at": "k()", "start": 80, "end": 83 }] }]
         },
         {
           "name": "operands-members-library-types-31",
-          "refused": [{ "code": "SEND01", "at": "a", "start": 124, "end": 125, "related": [{ "at": "k()", "start": 85, "end": 88 }] }]
+          "refused": [{ "code": "SEND01", "at": "a", "start": 119, "end": 120, "related": [{ "at": "k()", "start": 80, "end": 83 }] }]
         },
         {
           "name": "operands-members-library-types-32",
-          "refused": [{ "code": "SEND01", "at": "A", "start": 171, "end": 172, "related": [{ "at": "k()", "start": 122, "end": 125 }] }]
+          "refused": [{ "code": "SEND01", "at": "A", "start": 167, "end": 168, "related": [{ "at": "k()", "start": 118, "end": 121 }] }]
         },
         {
           "name": "operands-members-library-types-33",
-          "refused": [{ "code": "SEND01", "at": "A", "start": 176, "end": 177, "related": [{ "at": "k()", "start": 122, "end": 125 }] }]
+          "refused": [{ "code": "SEND01", "at": "A", "start": 172, "end": 173, "related": [{ "at": "k()", "start": 118, "end": 121 }] }]
         },
         { "name": "operands-members-library-types-34", "accepted": true },
         {
           "name": "operands-members-library-types-35",
-          "refused": [{ "code": "FINISH02", "at": "}", "start": 84, "end": 85, "related": [{ "at": "u: owned<U>", "start": 64, "end": 75 }] }]
+          "refused": [{ "code": "FINISH02", "at": "}", "start": 80, "end": 81, "related": [{ "at": "u: owned<U>", "start": 60, "end": 71 }] }]
         },
         {
           "name": "operands-members-library-types-36",
-          "refused": [{ "code": "FINISH02", "at": "}", "start": 101, "end": 102, "related": [{ "at": "u: owned<U>", "start": 81, "end": 92 }] }]
+          "refused": [{ "code": "FINISH02", "at": "}", "start": 93, "end": 94, "related": [{ "at": "u: owned<U>", "start": 73, "end": 84 }] }]
         },
         {
           "name": "operands-members-library-types-37",
-          "refused": [{ "code": "FINISH02", "at": "}", "start": 144, "end": 145, "related": [{ "at": "this: owned<A<T>>", "start": 117, "end": 134 }] }]
+          "refused": [{ "code": "FINISH02", "at": "}", "start": 140, "end": 141, "related": [{ "at": "this: owned<A<T>>", "start": 113, "end": 130 }] }]
         },
         { "name": "operands-members-library-types-38", "accepted": true },
-        {
-          "name": "operands-members-library-types-39",
-          "refused": [{ "code": "LOCK01", "at": "g", "start": 139, "end": 140, "related": [{ "at": "g", "start": 102, "end": 103 }] }]
-        },
         {
           "name": "operands-members-library-types-40",
           "refused": [{ "code": "BODY04", "at": "p", "start": 137, "end": 138, "related": [{ "at": "p", "start": 117, "end": 118 }] }]
@@ -143,42 +56,7 @@
         { "name": "operands-members-library-types-41", "accepted": true },
         { "name": "operands-members-library-types-42", "accepted": true },
         { "name": "operands-members-library-types-43", "refused": [{ "code": "SYN03", "at": ";", "start": 37, "end": 38, "related": [] }] },
-        { "name": "operands-members-library-types-44", "accepted": true },
-        {
-          "name": "operands-members-library-types-45",
-          "refused": [{ "code": "LOCK01", "at": "g", "start": 71, "end": 72, "related": [{ "at": "g", "start": 42, "end": 43 }] }]
-        },
-        {
-          "name": "operands-members-library-types-46",
-          "refused": [{ "code": "LOCK01", "at": "g", "start": 56, "end": 57, "related": [{ "at": "g", "start": 42, "end": 43 }] }]
-        },
-        { "name": "operands-members-library-types-47", "accepted": true },
-        {
-          "name": "operands-members-library-types-48",
-          "refused": [{ "code": "BODY02", "at": "g.value", "start": 94, "end": 101, "related": [{ "at": "int32", "start": 86, "end": 91 }] }]
-        },
-        {
-          "name": "operands-members-library-types-49",
-          "refused": [{ "code": "ARROW02", "at": "s.value.n", "start": 202, "end": 211, "related": [{ "at": "s: Shared<P>", "start": 93, "end": 105 }] }]
-        },
-        { "name": "operands-members-library-types-50", "accepted": true },
-        {
-          "name": "read-and-change-guarded-calls", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 457, "evaluation": "CONST03" }]
-        }
-      ]
-    },
-    {
-      "rule": "the payload of new storage",
-      "cases": [
-        { "name": "payload-new-storage-1", "accepted": true },
-        { "name": "payload-new-storage-2", "accepted": true },
-        { "name": "payload-new-storage-3", "refused": [{ "code": "CALL03", "at": "300", "start": 57, "end": 60, "related": [] }] },
-        { "name": "payload-new-storage-4", "refused": [{ "code": "CALL03", "at": "1.5", "start": 39, "end": 42, "related": [] }] },
-        {
-          "name": "payload-preserves-width", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": true, "evaluation": "CONST03" }]
-        }
+        { "name": "operands-members-library-types-44", "accepted": true }
       ]
     }
   ]

@@ -67,7 +67,7 @@
         },
         {
           "name": "literal-domains-wait-for-typed-8",
-          "refused": [{ "code": "BODY02", "at": "id(1)", "start": 88, "end": 93, "related": [{ "at": "uint32", "start": 74, "end": 80 }] }]
+          "refused": [{ "code": "BODY02", "at": "id(1)", "start": 74, "end": 79, "related": [{ "at": "uint32", "start": 60, "end": 66 }] }]
         },
         {
           "name": "literal-domains-wait-for-typed-9",
@@ -93,7 +93,7 @@
         },
         {
           "name": "constructor-identities-survive-equal-expanded-4",
-          "refused": [{ "code": "KIND02", "at": "Narrow", "start": 167, "end": 173, "related": [{ "at": "X extends Copyable", "start": 103, "end": 121 }] }]
+          "refused": [{ "code": "KIND02", "at": "Narrow", "start": 164, "end": 170, "related": [{ "at": "X extends Clone", "start": 103, "end": 118 }] }]
         },
         {
           "name": "distinguish-constructor-arguments-with-identical-bodies", "library": true, "accepted": ["run"],
@@ -124,7 +124,7 @@
         { "name": "callback-equations-rejected-trials-generic-3", "accepted": true },
         {
           "name": "callback-equations-rejected-trials-generic-4",
-          "refused": [{ "code": "BOUND01", "at": "Unique", "start": 111, "end": 117, "related": [{ "at": "T extends Copyable", "start": 11, "end": 29 }] }]
+          "refused": [{ "code": "BOUND01", "at": "Unique", "start": 108, "end": 114, "related": [{ "at": "T extends Clone", "start": 11, "end": 26 }] }]
         },
         {
           "name": "generic-operator-in-a-generic-function", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 12 }]
@@ -163,7 +163,6 @@
           "name": "generic-implementation-cannot-add-value-2",
           "refused": [{ "code": "IMPL02", "at": "apply", "start": 70, "end": 75, "related": [{ "at": "apply", "start": 116, "end": 121 }] }]
         },
-        { "name": "generic-implementation-cannot-add-value-3", "accepted": true },
         { "name": "generic-implementation-cannot-add-value-4", "accepted": true },
         {
           "name": "call-a-result-only-slot-with-void", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "throws": "sink" }]

@@ -1,1 +1,1 @@
-type Copyable=string;class Fake implements Copyable{}export function main(): void {}
+type Clone=string;class Fake implements Clone{}export function main(): void {}

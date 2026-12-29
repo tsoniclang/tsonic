@@ -1,3 +1,4 @@
+import { FunctionAst, TypeAst, TypeReference } from "foreign";
 class Marks { list: string; constructor() { this.list = ""; } }
 function mark(all: mut<Marks>, n: int32): int32 { all.list += `${n}`; return n; }
 function count(test: FunctionAst): uint32 { return test.inputs.len(); }

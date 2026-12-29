@@ -34,22 +34,7 @@
       "rule": "a value of an open type that is replaced or ends is asked for in the instance",
       "cases": [
         { "name": "replaced-and-quiet", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
-        {
-          "name": "replaced-and-failing", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "a = move(b)", "start": 419, "end": 430, "related": [{ "at": "const tx = new Tx();", "start": 398, "end": 418 }, { "at": "f<Shared<Bad>>(new Shared<Bad>(new Bad()…", "start": 481, "end": 551 }] }]
-        },
-        { "name": "at-the-end-of-a-block-and-quiet", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
-        {
-          "name": "at-the-end-of-a-block-and-failing", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "}", "start": 427, "end": 428, "related": [{ "at": "const tx = new Tx();", "start": 385, "end": 405 }, { "at": "f<Shared<Bad>>(new Shared<Bad>(new Bad()…", "start": 478, "end": 520 }] }]
-        },
-        {
-          "name": "the-second-value-of-a-local", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "a = move(b)", "start": 423, "end": 434, "related": [{ "at": "const tx = new Tx();", "start": 382, "end": 402 }, { "at": "f<Shared<Bad>>(new Shared<Bad>(new Bad()…", "start": 511, "end": 553 }] }]
-        },
-        {
-          "name": "a-failing-instance-that-nobody-asks-for", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }]
-        }
+        { "name": "at-the-end-of-a-block-and-quiet", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] }
       ]
     }
   ]

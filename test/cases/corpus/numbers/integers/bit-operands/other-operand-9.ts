@@ -1,1 +1,1 @@
-export function f(b: boolean): uint32 { return (b ? 1 : 0) | (b ? (1 + copy(2)) : 3); }
+export function f(b: boolean): uint32 { return (b ? 1 : 0) | (b ? (1 + (2).clone()) : 3); }

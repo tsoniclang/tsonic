@@ -1,5 +1,5 @@
 class Ticket { constructor() {} @finish end(this: owned<Ticket>): void {} }
-async function first<T extends Movable & Sendable>(skip: boolean, items: owned<AsyncSequence<T>>): Task<T | null> {
+async function first<T extends Send>(skip: boolean, items: owned<AsyncSequence<T>>): Task<T | null> {
     if (skip) return null;
     for await (const item of move(items)) return move(item);
     return null;

@@ -83,18 +83,6 @@
     {
       "rule": "a calculation that only some types let fail is found in the instance",
       "cases": [
-        { "name": "addition-without-an-instance", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
-        { "name": "addition-with-floats", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
-        {
-          "name": "addition-with-integers", "library": true,
-          "refused": [{ "code": "DROP03", "at": "{ this.n = checked(this.x + this.x > thi…", "start": 156, "end": 215, "related": [{ "at": "@drop close(this: mut<Box<T>>): void { t…", "start": 119, "end": 215 }] }]
-        },
-        { "name": "negation-without-an-instance", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
-        { "name": "negation-with-floats", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
-        {
-          "name": "negation-with-integers", "library": true,
-          "refused": [{ "code": "DROP03", "at": "{ this.n = checked(-this.x > this.x ? 1 …", "start": 156, "end": 207, "related": [{ "at": "@drop close(this: mut<Box<T>>): void { t…", "start": 119, "end": 207 }] }]
-        },
         { "name": "division-without-an-instance", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
         { "name": "division-with-floats", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
         {
@@ -112,15 +100,6 @@
           "refused": [{ "code": "DROP03", "at": "{ const v = int64(this.x); }", "start": 156, "end": 184, "related": [{ "at": "@drop close(this: mut<Box<T>>): void { c…", "start": 119, "end": 184 }] }]
         },
         { "name": "conversion-with-integers", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
-        { "name": "integers-without-an-instance", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
-        {
-          "name": "integers-with-the-first", "library": true,
-          "refused": [{ "code": "DROP03", "at": "{ this.n = checked(this.x + this.x > thi…", "start": 154, "end": 213, "related": [{ "at": "@drop close(this: mut<Box<T>>): void { t…", "start": 117, "end": 213 }] }]
-        },
-        {
-          "name": "integers-with-the-second", "library": true,
-          "refused": [{ "code": "DROP03", "at": "{ this.n = checked(this.x + this.x > thi…", "start": 154, "end": 213, "related": [{ "at": "@drop close(this: mut<Box<T>>): void { t…", "start": 117, "end": 213 }] }]
-        },
         { "name": "a-throw-behind-it", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
         {
           "name": "a-throw-before-it", "library": true,
@@ -141,11 +120,7 @@
         { "name": "const-a-shift", "library": true, "accepted": ["f"] },
         { "name": "const-a-division", "library": true, "accepted": ["f"] },
         { "name": "let-a-shift", "library": true, "accepted": ["f"] },
-        { "name": "let-a-division", "library": true, "accepted": ["f"] },
-        {
-          "name": "release-only-a-completed-initializer", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [true], "gives": 0, "evaluation": "CONST03" }, { "call": "run", "with": [false], "gives": 1, "evaluation": "CONST03" }]
-        }
+        { "name": "let-a-division", "library": true, "accepted": ["f"] }
       ]
     }
   ]

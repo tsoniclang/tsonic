@@ -1,4 +1,4 @@
-function send<T extends Sendable>(t: T): void {}
+function send<T extends Send>(t: T): void {}
 interface Go { go(): void; }
 function make(): { a: Go, b: int32 } { while (true) {} }
 class A { constructor() {} m(): void { const { b } = make(); } }

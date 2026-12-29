@@ -1,5 +1,5 @@
-class Point implements ImplicitlyCopyable { x: int32; constructor(x: int32) { this.x = x; } }
-function clone(x: Point | null): Point | null { return copy(x); }
+class Point implements Copy { x: int32; constructor(x: int32) { this.x = x; } }
+function clone(x: Point | null): Point | null { return x.clone(); }
 export function run(): int32 {
     const source = new Point(3);
     let other = clone(source);

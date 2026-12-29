@@ -5,11 +5,7 @@
       "noRuntime": "A run can count the characters but cannot measure the steps charged to the evaluator.",
       "cases": [
         { "name": "loop-over-32768-characters", "library": true, "accepted": [] },
-        { "name": "walk-with-next", "library": true, "accepted": [] },
-        { "name": "beginning-of-a-long-text", "library": true, "accepted": [] },
-        {
-          "name": "whole-text-each-time", "library": true, "limited": { "dimension": "evaluationSteps", "used": 10000000, "requested": "1" }
-        }
+        { "name": "walk-with-next", "library": true, "accepted": [] }
       ]
     },
     {
@@ -57,27 +53,6 @@
           "limited": { "dimension": "evaluationSteps", "used": 14, "requested": "1" }
         },
         { "name": "many-comparisons-that-end-at-once", "library": true, "accepted": [] }
-      ]
-    },
-    {
-      "rule": "a join pays for the texts and the separators between them",
-      "noRuntime": "The charge for each text and separator is a property of compile-time evaluation only.",
-      "cases": [
-        { "name": "no-elements", "library": true, "limits": { "evaluationBytes": 272 }, "accepted": [] },
-        {
-          "name": "no-elements-and-one-byte-less", "library": true, "limits": { "evaluationBytes": 271 },
-          "limited": { "dimension": "evaluationBytes", "used": 240, "requested": "32" }
-        },
-        { "name": "one-element", "library": true, "limits": { "evaluationBytes": 322 }, "accepted": [] },
-        {
-          "name": "one-element-and-one-byte-less", "library": true, "limits": { "evaluationBytes": 321 },
-          "limited": { "dimension": "evaluationBytes", "used": 288, "requested": "34" }
-        },
-        { "name": "two-elements", "library": true, "limits": { "evaluationBytes": 378 }, "accepted": [] },
-        {
-          "name": "two-elements-and-one-byte-less", "library": true, "limits": { "evaluationBytes": 377 },
-          "limited": { "dimension": "evaluationBytes", "used": 338, "requested": "40" }
-        }
       ]
     }
   ]

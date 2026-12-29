@@ -1,1 +1,0 @@
-export function run(t: string): string { return t.replaceAll(/a/, t.isEmpty ? (m) => m.text : ((m) => "x")); }

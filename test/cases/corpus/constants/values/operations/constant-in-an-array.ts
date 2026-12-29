@@ -1,4 +1,4 @@
-class Point implements ImplicitlyCopyable { n: int32; constructor(n: int32) { this.n = n; } }
+class Point implements Copy { n: int32; constructor(n: int32) { this.n = n; } }
 const point = new Point(8);
 function test(): int32 {
     let row: Point[2] = [point, point];

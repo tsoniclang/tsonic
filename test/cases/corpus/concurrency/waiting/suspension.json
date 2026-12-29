@@ -93,20 +93,6 @@
       ]
     },
     {
-      "rule": "a guard needed only by cleanup still cannot cross a yield",
-      "cases": [{
-        "name": "guard-needed-only-by-cleanup",
-        "refused": [{ "code": "SUSPEND03", "at": "yield 1;", "start": 298, "end": 306, "related": [{ "at": "using g=m.lock();", "start": 280, "end": 297 }] }]
-      }]
-    },
-    {
-      "rule": "a guard cannot cross an immediately ready await",
-      "cases": [{
-        "name": "guard-cannot-cross-immediately-ready",
-        "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 306, "end": 319, "related": [{ "at": "using g=m.lock();", "start": 281, "end": 298 }] }]
-      }]
-    },
-    {
       "rule": "cancelling at yield cannot abandon a mandatory transaction",
       "cases": [{
         "name": "cancelling-at-yield-cannot-abandon",

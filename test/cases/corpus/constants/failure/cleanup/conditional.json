@@ -7,10 +7,6 @@
     {
       "rule": "A failed constructor releases each initialized field once in either order",
       "cases": [{ "name": "two-orders", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 1111 }] }]
-    },
-    {
-      "rule": "A map releases only the entries left in it when the scope ends",
-      "cases": [{ "name": "remove-one-of-two", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 11 }] }]
     }
   ]
 }

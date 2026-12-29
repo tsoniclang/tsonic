@@ -13,7 +13,7 @@
         },
         {
           "name": "another-bound-in-front", "library": true,
-          "refused": [{ "code": "KIND01", "at": "N", "start": 58, "end": 59, "related": [] }]
+          "refused": [{ "code": "KIND01", "at": "N", "start": 55, "end": 56, "related": [] }]
         }
       ]
     },
@@ -42,7 +42,7 @@
         },
         {
           "name": "a-parameter-with-another-bound", "library": true,
-          "refused": [{ "code": "BOUND01", "at": "S", "start": 112, "end": 113, "related": [{ "at": "T extends int32 | float64", "start": 11, "end": 36 }] }]
+          "refused": [{ "code": "BOUND01", "at": "S", "start": 109, "end": 110, "related": [{ "at": "T extends int32 | float64", "start": 11, "end": 36 }] }]
         },
         {
           "name": "two-members-for-one-T", "library": true,
@@ -60,7 +60,7 @@
         { "name": "a-result-without-an-origin", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": [2.5, 4] }] },
         {
           "name": "an-open-T-needs-the-origin", "library": true,
-          "refused": [{ "code": "ORIGIN01", "at": "T", "start": 68, "end": 69, "related": [] }]
+          "refused": [{ "code": "ORIGIN01", "at": "T", "start": 54, "end": 55, "related": [] }]
         },
         {
           "name": "used-again-after-it-is-given-away", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": [4.5, 6] }]

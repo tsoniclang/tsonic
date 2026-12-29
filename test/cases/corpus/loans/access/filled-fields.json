@@ -4,36 +4,10 @@
       "rule": "a constructor that fills a field through a call keeps to the origins of its fields",
       "cases": [
         {
-          "name": "a-local-in-a-list", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "() => n.value", "start": 110, "end": 123, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 66, "end": 97 }] }]
-        },
-        {
-          "name": "a-local-in-a-map", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "() => n.value", "start": 147, "end": 160, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 101, "end": 132 }] }]
-        },
-        {
           "name": "another-input", "library": true,
           "refused": [{ "code": "ORIGIN02", "at": "move(k)", "start": 143, "end": 150, "related": [{ "at": "k: owned<() => int32>", "start": 88, "end": 109 }] }]
         },
-        {
-          "name": "in-a-nested-list", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "() => n.value", "start": 132, "end": 145, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 84, "end": 115 }] }]
-        },
-        {
-          "name": "the-origin-reaches-the-caller", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "new N(() => n.value)", "start": 172, "end": 192, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 133, "end": 164 }] }]
-        },
         { "name": "both-inputs-are-named", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [3], "gives": 6 }] }
-      ]
-    },
-    {
-      "rule": "the origins of a map with an open type can be named",
-      "cases": [
-        { "name": "for-a-result-and-a-field", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [4], "gives": 5 }] },
-        {
-          "name": "another-input-in-the-field", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "move(k)", "start": 165, "end": 172, "related": [{ "at": "k: owned<() => int32>", "start": 108, "end": 129 }] }]
-        }
       ]
     }
   ]

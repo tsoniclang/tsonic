@@ -1,3 +1,4 @@
+import { FunctionAst, TypeAst, TypeReference } from "foreign";
 type F = ast<(x: int32) => int32>;
 class A {
     f: ast<(x: int32) => int32>;

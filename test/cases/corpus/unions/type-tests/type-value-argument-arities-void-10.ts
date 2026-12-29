@@ -1,1 +1,0 @@
-export function main():void{copy<boolean>(true);}

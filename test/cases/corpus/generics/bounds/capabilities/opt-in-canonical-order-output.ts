@@ -1,9 +1,9 @@
-class First implements Copyable,Movable,ImplicitlyCopyable {
+class First implements Clone,Movable,Copy {
   value: int32;
   constructor(value: int32) { this.value = value; }
   get(): int32 { return this.value; }
 }
-class Second implements ImplicitlyCopyable,Movable,Copyable {
+class Second implements Copy,Movable,Clone {
   value: int32;
   constructor(value: int32) { this.value = value; }
   get(): int32 { return this.value; }
@@ -14,15 +14,15 @@ export function run(n: int32): int32 {
   if (n > 0) {
     let first = new First(n);
     const held = f(first); if (held === null) return 0;
-    first.value = 0; let copied = copy(held);
+    first.value = 0; let copied = held.clone();
     let second = new Second(n + 1);
-    let copied2 = copy(second);
+    let copied2 = second.clone();
     return copied.get() * 10 + copied2.get();
   }
   let a = new Second(-n);
   const held = g(a); if (held === null) return 0;
   let b = new First(-n + 1);
-  let c = copy(b);
-  a.value = 0; let d = copy(held);
+  let c = b.clone();
+  a.value = 0; let d = held.clone();
   return d.get() * 10 + c.get();
 }

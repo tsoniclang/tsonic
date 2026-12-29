@@ -1,1 +1,0 @@
-export class N { m: { all: (() => int32)[] }; constructor() { this.m = { all: [] }; const n = new Shared<int32>(1); this.m.all.push(() => n.value); } }

@@ -10,18 +10,6 @@
         {
           "name": "remainder-the-function-comes-before-its-arrow", "library": true, "accepted": ["run", "plain"],
           "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
-        },
-        {
-          "name": "checked-sum-the-function-comes-before-its-arrow", "library": true, "accepted": ["run", "plain"],
-          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
-        },
-        {
-          "name": "conversion-the-function-comes-before-its-arrow", "library": true, "accepted": ["run", "plain"],
-          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
-        },
-        {
-          "name": "negation-the-function-comes-before-its-arrow", "library": true, "accepted": ["run", "plain"],
-          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
         }
       ]
     },
@@ -34,18 +22,6 @@
         },
         {
           "name": "remainder-the-arrow-stands-before-the-operation-of-the-function", "library": true, "accepted": ["run", "plain"],
-          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
-        },
-        {
-          "name": "checked-sum-the-arrow-stands-before-the-operation-of-the-function", "library": true, "accepted": ["run", "plain"],
-          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
-        },
-        {
-          "name": "conversion-the-arrow-stands-before-the-operation-of-the-function", "library": true, "accepted": ["run", "plain"],
-          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
-        },
-        {
-          "name": "negation-the-arrow-stands-before-the-operation-of-the-function", "library": true, "accepted": ["run", "plain"],
           "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
         }
       ]
@@ -60,18 +36,6 @@
         {
           "name": "remainder-an-arrow-after-an-arrow", "library": true, "accepted": ["run", "plain"],
           "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
-        },
-        {
-          "name": "checked-sum-an-arrow-after-an-arrow", "library": true, "accepted": ["run", "plain"],
-          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
-        },
-        {
-          "name": "conversion-an-arrow-after-an-arrow", "library": true, "accepted": ["run", "plain"],
-          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
-        },
-        {
-          "name": "negation-an-arrow-after-an-arrow", "library": true, "accepted": ["run", "plain"],
-          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
         }
       ]
     },
@@ -84,18 +48,6 @@
         },
         {
           "name": "remainder-an-arrow-before-an-arrow", "library": true, "accepted": ["run", "plain"],
-          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
-        },
-        {
-          "name": "checked-sum-an-arrow-before-an-arrow", "library": true, "accepted": ["run", "plain"],
-          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
-        },
-        {
-          "name": "conversion-an-arrow-before-an-arrow", "library": true, "accepted": ["run", "plain"],
-          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
-        },
-        {
-          "name": "negation-an-arrow-before-an-arrow", "library": true, "accepted": ["run", "plain"],
           "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
         }
       ]
@@ -110,18 +62,6 @@
         {
           "name": "remainder-an-arrow-in-an-arrow", "library": true, "accepted": ["run", "plain"],
           "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
-        },
-        {
-          "name": "checked-sum-an-arrow-in-an-arrow", "library": true, "accepted": ["run", "plain"],
-          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
-        },
-        {
-          "name": "conversion-an-arrow-in-an-arrow", "library": true, "accepted": ["run", "plain"],
-          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
-        },
-        {
-          "name": "negation-an-arrow-in-an-arrow", "library": true, "accepted": ["run", "plain"],
-          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
         }
       ]
     },
@@ -134,18 +74,6 @@
         },
         {
           "name": "remainder-an-arrow-around-an-arrow", "library": true, "accepted": ["run", "plain"],
-          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
-        },
-        {
-          "name": "checked-sum-an-arrow-around-an-arrow", "library": true, "accepted": ["run", "plain"],
-          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
-        },
-        {
-          "name": "conversion-an-arrow-around-an-arrow", "library": true, "accepted": ["run", "plain"],
-          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
-        },
-        {
-          "name": "negation-an-arrow-around-an-arrow", "library": true, "accepted": ["run", "plain"],
           "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
         }
       ]

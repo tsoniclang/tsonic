@@ -1,5 +1,5 @@
 import { later } from "./turn";
-async function* one<T extends Sendable & Copyable>(item: owned<T>): AsyncSequence<T> {
+async function* one<T extends Send & Clone>(item: owned<T>): AsyncSequence<T> {
     await later();
     yield move(item);
 }

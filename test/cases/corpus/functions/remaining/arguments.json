@@ -15,7 +15,7 @@
         { "name": "type-from-the-arguments", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "b2" }] },
         {
           "name": "whole-numbers-before-a-fraction", "library": true,
-          "refused": [{ "code": "CALL06", "at": "2.5", "start": 134, "end": 137, "related": [{ "at": "1", "start": 131, "end": 132 }] }]
+          "refused": [{ "code": "CALL06", "at": "2.5", "start": 133, "end": 136, "related": [{ "at": "1", "start": 130, "end": 131 }] }]
         },
         { "name": "arrows", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 10 }] },
         { "name": "arrays-in-it", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1234 }] },
@@ -25,7 +25,7 @@
         { "name": "interface", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 75 }] },
         { "name": "as-a-value", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
         { "name": "a-claim-of-an-argument", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
-        { "name": "ast-input-before-it", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 5 }] },
+        { "name": "ast-input-before-it", "graph": true, "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 5 }] },
         { "name": "in-a-loop-with-a-choice", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 14 }] },
         { "name": "result-from-the-body", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 6 }] },
         { "name": "in-the-compiler", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] }

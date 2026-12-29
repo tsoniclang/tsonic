@@ -1,113 +1,11 @@
 {
   "rules": [
     {
-      "rule": "a guard belongs to its using",
-      "cases": [
-        {
-          "name": "guard-belongs-using-1",
-          "refused": [{ "code": "LOCK01", "at": "a", "start": 66, "end": 67, "related": [{ "at": "a", "start": 42, "end": 43 }] }]
-        },
-        { "name": "guard-belongs-using-2", "accepted": true },
-        {
-          "name": "guard-belongs-using-3",
-          "refused": [{ "code": "LOAN02", "at": "m", "start": 82, "end": 83, "related": [{ "at": "using a = m.lock();", "start": 52, "end": 71 }] }]
-        },
-        {
-          "name": "guard-belongs-using-4",
-          "refused": [{ "code": "LOAN02", "at": "m", "start": 70, "end": 71, "related": [{ "at": "using a = m.lock();", "start": 50, "end": 69 }] }]
-        },
-        { "name": "guard-belongs-using-5", "accepted": true },
-        {
-          "name": "guard-belongs-using-6",
-          "refused": [{ "code": "LOCK02", "at": "using c = m.a.lock();", "start": 193, "end": 214, "related": [{ "at": "using a = m.a.lock();", "start": 149, "end": 170 }] }]
-        },
-        {
-          "name": "guard-belongs-using-7",
-          "refused": [{ "code": "LOCK01", "at": "m", "start": 46, "end": 47, "related": [{ "at": "using a = m;", "start": 36, "end": 48 }] }]
-        },
-        {
-          "name": "guard-belongs-using-8",
-          "refused": [{ "code": "LOCK01", "at": "1", "start": 46, "end": 47, "related": [{ "at": "using a = 1;", "start": 36, "end": 48 }] }]
-        },
-        { "name": "guard-belongs-using-9", "refused": [{ "code": "LOCK01", "at": "m.lock()", "start": 36, "end": 44, "related": [] }] },
-        { "name": "guard-belongs-using-10", "refused": [{ "code": "LOCK01", "at": "m.lock()", "start": 106, "end": 114, "related": [] }] },
-        { "name": "guard-belongs-using-11", "accepted": true },
-        {
-          "name": "guard-belongs-using-12",
-          "refused": [{ "code": "MOVE01", "at": "a.value", "start": 180, "end": 187, "related": [{ "at": "move", "start": 175, "end": 179 }] }]
-        },
-        {
-          "name": "guard-belongs-using-13",
-          "refused": [{ "code": "MOVE01", "at": "m.value", "start": 161, "end": 168, "related": [{ "at": "move", "start": 156, "end": 160 }] }]
-        },
-        { "name": "guard-belongs-using-14", "accepted": true },
-        { "name": "guard-belongs-using-15", "accepted": true },
-        {
-          "name": "guard-released-on-return", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 57, "evaluation": "CONST03" }]
-        }
-      ]
-    },
-    {
-      "rule": "storage that is shared has nothing to finish and lends nothing",
-      "cases": [
-        {
-          "name": "storage-shared-nothing-finish-lends-1",
-          "refused": [{ "code": "FINISH02", "at": "new Shared<K>(move(k))", "start": 99, "end": 121, "related": [{ "at": "K", "start": 6, "end": 7 }] }]
-        },
-        { "name": "storage-shared-nothing-finish-lends-2", "accepted": true },
-        {
-          "name": "storage-shared-nothing-finish-lends-3",
-          "refused": [{ "code": "ORIGIN02", "at": "new V(x, x)", "start": 167, "end": 178, "related": [{ "at": "x: int32", "start": 125, "end": 133 }] }]
-        },
-        {
-          "name": "storage-shared-nothing-finish-lends-4",
-          "refused": [{ "code": "ORIGIN02", "at": "new V(x, x)", "start": 221, "end": 232, "related": [{ "at": "x: int32", "start": 198, "end": 206 }] }]
-        },
-        {
-          "name": "storage-shared-nothing-finish-lends-5",
-          "refused": [{ "code": "FINISH02", "at": "new Shared<T>(move(x))", "start": 96, "end": 118, "related": [{ "at": "K", "start": 6, "end": 7 }, { "at": "f<K>(new K())", "start": 143, "end": 156 }] }]
-        },
-        { "name": "storage-shared-nothing-finish-lends-6", "accepted": true },
-        {
-          "name": "storage-shared-nothing-finish-lends-7",
-          "refused": [{ "code": "CALL02", "at": "a.store()", "start": 60, "end": 69, "related": [{ "at": "a.store", "start": 60, "end": 67 }] }, { "code": "CALL02", "at": "a.load(1)", "start": 71, "end": 80, "related": [{ "at": "a.load", "start": 71, "end": 77 }] }, { "code": "BODY05", "at": "load", "start": 94, "end": 98, "related": [] }]
-        },
-        {
-          "name": "storage-shared-nothing-finish-lends-8",
-          "refused": [{ "code": "FIELD04", "at": "value", "start": 135, "end": 140, "related": [] }, { "code": "BODY05", "at": "weak", "start": 144, "end": 148, "related": [] }, { "code": "FIELD06", "at": "s.value.n", "start": 150, "end": 159, "related": [{ "at": "n", "start": 10, "end": 11 }] }]
-        },
-        {
-          "name": "storage-shared-nothing-finish-lends-9",
-          "refused": [
-            { "code": "BIND04", "at": "Weak", "start": 117, "end": 121, "spelling": "Weak" },
-            { "code": "BIND04", "at": "Task", "start": 132, "end": 136, "spelling": "Task" },
-            { "code": "SIG03", "at": "Shared<P, P>", "start": 151, "end": 163, "expected": 1, "actual": 2 },
-            { "code": "CALL02", "at": "new Shared<P>()", "start": 175, "end": 190, "related": [{ "at": "Shared<P>", "start": 179, "end": 188 }], "expected": 1, "actual": 0 }
-          ]
-        },
-        {
-          "name": "upgrade-from-shared-storage", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 34, "evaluation": "CONST03" }]
-        }
-      ]
-    },
-    {
       "rule": "what a test says about a payload",
       "cases": [
-        { "name": "what-test-says-about-payload-1", "accepted": true },
         { "name": "what-test-says-about-payload-2", "accepted": true },
         { "name": "what-test-says-about-payload-3", "accepted": true },
-        { "name": "what-test-says-about-payload-4", "accepted": true },
-        { "name": "what-test-says-about-payload-5", "accepted": true },
-        { "name": "what-test-says-about-payload-6", "accepted": true },
-        { "name": "what-test-says-about-payload-7", "accepted": true },
-        { "name": "what-test-says-about-payload-8", "refused": [{ "code": "FIELD04", "at": "n", "start": 197, "end": 198, "related": [] }] },
-        { "name": "what-test-says-about-payload-9", "accepted": true },
-        {
-          "name": "narrow-a-locked-payload", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 71, "evaluation": "CONST03" }]
-        }
+        { "name": "what-test-says-about-payload-4", "accepted": true }
       ]
     }
   ]

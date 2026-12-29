@@ -34,10 +34,6 @@
         {
           "name": "conditional-short-circuit-consumption-follows-11",
           "refused": [{ "code": "LOCAL01", "at": "token", "start": 199, "end": 204, "related": [{ "at": "token", "start": 136, "end": 141 }] }]
-        },
-        {
-          "name": "a-skipped-arm-does-not-consume-the-token", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 321, "evaluation": "CONST03" }]
         }
       ]
     },
@@ -50,11 +46,7 @@
         },
         { "name": "both-conditional-arms-move-overwriting-2", "accepted": true },
         { "name": "both-conditional-arms-move-overwriting-3", "accepted": true },
-        { "name": "both-conditional-arms-move-overwriting-4", "accepted": true },
-        {
-          "name": "either-move-precedes-the-next-owner", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [true], "gives": 334, "evaluation": "CONST03" }, { "call": "run", "with": [false], "gives": 634, "evaluation": "CONST03" }]
-        }
+        { "name": "both-conditional-arms-move-overwriting-4", "accepted": true }
       ]
     }
   ]

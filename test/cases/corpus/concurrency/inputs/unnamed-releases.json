@@ -4,11 +4,11 @@
     "cases": [
       {
         "name": "field-of-a-constructor-that-fails", "library": true,
-        "refused": [{ "code": "SEND01", "at": "A", "start": 335, "end": 336, "related": [{ "at": "{ this.g = makeGo(); if (b) throw new Er…", "start": 171, "end": 235 }] }]
+        "refused": [{ "code": "SEND01", "at": "A", "start": 331, "end": 332, "related": [{ "at": "{ this.g = makeGo(); if (b) throw new Er…", "start": 167, "end": 231 }] }]
       },
       {
         "name": "part-of-a-record-without-a-name", "library": true,
-        "refused": [{ "code": "SEND01", "at": "A", "start": 237, "end": 238, "related": [{ "at": "{ b }", "start": 180, "end": 185 }] }]
+        "refused": [{ "code": "SEND01", "at": "A", "start": 233, "end": 234, "related": [{ "at": "{ b }", "start": 176, "end": 181 }] }]
       }
     ]
   }]

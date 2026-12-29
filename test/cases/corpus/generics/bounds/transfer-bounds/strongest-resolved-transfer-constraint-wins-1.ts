@@ -1,1 +1,1 @@
-function identity<T extends ImplicitlyCopyable & Copyable & Movable>(item:T):T{return item;}export function main(): void {}
+function identity<T extends Copy & Clone>(item:T):T{return item;}export function main(): void {}

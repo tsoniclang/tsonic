@@ -100,7 +100,7 @@
         },
         {
           "name": "a-type-parameter-is-left", "library": true,
-          "refused": [{ "code": "SWITCH01", "at": "x", "start": 80, "end": 81, "related": [] }]
+          "refused": [{ "code": "SWITCH01", "at": "x", "start": 66, "end": 67, "related": [] }]
         }
       ]
     },
@@ -160,7 +160,7 @@
         },
         {
           "name": "an-open-member-is-left-after-has", "library": true,
-          "refused": [{ "code": "SWITCH01", "at": "x", "start": 71, "end": 72, "related": [] }]
+          "refused": [{ "code": "SWITCH01", "at": "x", "start": 57, "end": 58, "related": [] }]
         }
       ]
     }

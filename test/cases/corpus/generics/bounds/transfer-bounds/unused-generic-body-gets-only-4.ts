@@ -1,1 +1,1 @@
-class Copyable{}function clone<T extends Copyable>(value:T):T{return copy(value);}export function main(): void {}
+class Clone{}function clone<T extends Clone>(value:T):T{return value.clone();}export function main(): void {}

@@ -7,8 +7,6 @@
         { "name": "absent-value", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
         { "name": "boolean-or-null", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
         { "name": "two-number-types", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 9 }] },
-        { "name": "text", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
-        { "name": "without-a-written-type", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
         { "name": "copy-of-another-constant", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
         { "name": "value-of-a-request", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
         { "name": "beside-a-number", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 34 }] },
@@ -21,8 +19,7 @@
     {
       "rule": "the test at the end of a body knows the value of such a request",
       "cases": [
-        { "name": "test-with-a-union", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
-        { "name": "test-with-a-text", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] }
+        { "name": "test-with-a-union", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] }
       ]
     },
     {

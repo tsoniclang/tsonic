@@ -1,4 +1,4 @@
-class Pair implements ImplicitlyCopyable { n: int32; constructor(n: int32) { this.n = n; } }
+class Pair implements Copy { n: int32; constructor(n: int32) { this.n = n; } }
 const item: Pair = new Pair(6);
 function work(): int32 {
     let items: Pair[] = [];

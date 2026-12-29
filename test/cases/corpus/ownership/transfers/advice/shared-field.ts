@@ -1,1 +1,0 @@
-class C { all: Shared<int32[]>; constructor(all: owned<Shared<int32[]>>) { this.all = move(all); } } export function f(c: C): Shared<int32[]> { return c.all; }

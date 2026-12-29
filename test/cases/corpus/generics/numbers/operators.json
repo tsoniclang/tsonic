@@ -26,10 +26,6 @@
         {
           "name": "as-an-index", "library": true,
           "refused": [{ "code": "INDEX02", "at": "x", "start": 88, "end": 89, "related": [{ "at": "a", "start": 86, "end": 87 }] }]
-        },
-        {
-          "name": "as-a-key", "library": true,
-          "refused": [{ "code": "MAP01", "at": "T", "start": 74, "end": 75, "related": [{ "at": "Map", "start": 70, "end": 73 }] }]
         }
       ]
     },
@@ -54,20 +50,6 @@
         {
           "name": "from-the-caller-too-large", "library": true,
           "refused": [{ "code": "NUM04", "at": "N", "start": 87, "end": 88, "related": [{ "at": "x", "start": 82, "end": 83 }, { "at": "sh<int8, 8>(int8(1))", "start": 136, "end": 156 }] }]
-        }
-      ]
-    },
-    {
-      "rule": "checked needs an operation that can be checked for every type",
-      "cases": [
-        { "name": "two-integers", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": -1 }] },
-        {
-          "name": "an-integer-and-a-float", "library": true,
-          "refused": [{ "code": "NUM03", "at": "checked(x + y)", "start": 62, "end": 76, "related": [] }]
-        },
-        {
-          "name": "a-conversion-to-one-of-the-types", "library": true,
-          "refused": [{ "code": "NUM03", "at": "checked(uint8(x))", "start": 58, "end": 75, "related": [] }]
         }
       ]
     },

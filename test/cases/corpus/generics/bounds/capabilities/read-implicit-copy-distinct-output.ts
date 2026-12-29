@@ -1,11 +1,11 @@
-class Picture implements ImplicitlyCopyable {
+class Picture implements Copy {
   pixel: Point;
   constructor(x: int32) { this.pixel = new Point(x); }
   duplicate(): Picture { return this; }
   read(): Point { return this.pixel; }
-  clone(): Picture { return copy(this); }
+  clone(): Picture { return this.clone(); }
 }
-class Point implements ImplicitlyCopyable {
+class Point implements Copy {
   x: int32;
   constructor(x: int32) { this.x = x; }
 }

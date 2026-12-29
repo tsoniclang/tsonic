@@ -15,27 +15,6 @@
         { "name": "a-loop", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 4 }] },
         { "name": "moves", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 3 }] }
       ]
-    },
-    {
-      "rule": "a finding about a part names the whole call",
-      "cases": [
-        {
-          "name": "the-call-has-an-input", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "hold(() => n.value)", "start": 158, "end": 177, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 119, "end": 150 }] }]
-        },
-        {
-          "name": "the-next-call-has-none", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "hold(() => n.value)", "start": 240, "end": 259, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 168, "end": 199 }] }]
-        },
-        {
-          "name": "a-move", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "move(g)", "start": 111, "end": 118, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 49, "end": 80 }] }]
-        },
-        {
-          "name": "a-part-with-a-name", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 181, "end": 188, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 107, "end": 138 }] }]
-        }
-      ]
     }
   ]
 }

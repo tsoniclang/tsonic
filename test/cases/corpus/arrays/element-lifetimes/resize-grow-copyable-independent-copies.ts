@@ -1,4 +1,4 @@
-class Cell implements Copyable {
+class Cell implements Clone {
     x: int32;
     constructor(x: int32) { this.x = x; }
 }

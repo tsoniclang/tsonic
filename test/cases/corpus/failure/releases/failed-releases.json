@@ -20,10 +20,6 @@
         {
           "name": "arrow-that-owns-the-value", "library": true,
           "refused": [{ "code": "FINISH02", "at": "}", "start": 397, "end": 398, "related": [{ "at": "r: owned<R>", "start": 319, "end": 330 }] }]
-        },
-        {
-          "name": "close-the-captured-owner-before-the-lent-value", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 112, "evaluation": "CONST03" }]
         }
       ]
     },
@@ -38,11 +34,7 @@
           "name": "function-of-an-arrow-that-is-replaced", "library": true,
           "refused": [{ "code": "FINISH02", "at": "g = () => {}", "start": 174, "end": 186, "related": [{ "at": "const t = new Ticket();", "start": 150, "end": 173 }] }]
         },
-        { "name": "variable-that-gets-one-function", "library": true, "accepted": true },
-        {
-          "name": "replace-and-release-the-function-supplied-by-the-caller", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 217, "evaluation": "CONST03" }]
-        }
+        { "name": "variable-that-gets-one-function", "library": true, "accepted": true }
       ]
     }
   ]

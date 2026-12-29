@@ -1,1 +1,1 @@
-function invalid(value:Copyable):void{}export function main(): void {}
+function invalid(value:Clone):void{}export function main(): void {}

@@ -1,3 +1,4 @@
+import { FunctionAst, TypeAst, TypeReference } from "foreign";
 class User { age: int32; constructor(age: int32) { this.age = age; } }
 function where<T>(test: ast<(item: T) => boolean>): void {}
 function adult(u: User): boolean { return u.age > 18; }

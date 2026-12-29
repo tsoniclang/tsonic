@@ -44,7 +44,7 @@
       "rule": "A generic conversion belongs only to the application that keeps it. A computed text uses its own header and a quoted method needs an argument before it has a body.",
       "cases": [
         { "name": "callable-in-a-pruned-arm", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 11 }] },
-        { "name": "quoted-method-in-a-constraint", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 1 }] },
+        { "name": "quoted-method-in-a-constraint", "graph": true, "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 1 }] },
         {
           "name": "computed-input-with-extent", "library": true,
           "refused": [{ "code": "CODE07", "at": "code", "start": 102, "end": 106, "related": [], "text": { "at": "uint8[size]", "start": 4, "end": 15 } }]

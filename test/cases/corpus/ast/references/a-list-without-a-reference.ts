@@ -1,1 +1,0 @@
-function none(): { types: TypeReference[] } { return { types: [] }; } export function run(): int32 { const x = comptime(none()); return 0; }

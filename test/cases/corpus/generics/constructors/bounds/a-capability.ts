@@ -1,4 +1,4 @@
-class C<T extends ImplicitlyCopyable> { }
-class D<T extends Sendable> { }
-type E<F extends typefn<[Copyable]>> = int32;
+class C<T extends Copy> { }
+class D<T extends Send> { }
+type E<F extends typefn<[Clone]>> = int32;
 export function f(a: E<C>, b: E<D>): void { }

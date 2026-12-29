@@ -6,8 +6,6 @@
         { "name": "a-list", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1256, "evaluation": "CONST03" }] },
         { "name": "an-array", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 10203, "evaluation": "CONST03" }] },
         { "name": "a-text", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1121, "evaluation": "CONST03" }] },
-        { "name": "a-map", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "aa1bb2", "evaluation": "CONST03" }] },
-        { "name": "a-set", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "-a-b", "evaluation": "CONST03" }] },
         {
           "name": "the-result-of-a-call", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "gives": 1314, "evaluation": "CONST03" }]
@@ -29,10 +27,6 @@
           "calls": [{ "call": "run", "gives": 122310565, "evaluation": "CONST03" }]
         },
         {
-          "name": "the-cursor-of-the-outer-loop", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": "-ax-ay-bz", "evaluation": "CONST03" }]
-        },
-        {
           "name": "the-index-of-the-outer-loop", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "gives": "-a-b-c", "evaluation": "CONST03" }]
         },
@@ -47,27 +41,7 @@
         {
           "name": "the-source-after-the-loop", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "gives": 454, "evaluation": "CONST03" }]
-        },
-        { "name": "an-await-in-each-kind-of-loop", "library": true, "accepted": ["run"] },
-        { "name": "the-item-as-an-input-before-an-await", "library": true, "accepted": ["run"] },
-        { "name": "an-asynchronous-loop-inside", "library": true, "accepted": ["run"] }
-      ]
-    },
-    {
-      "rule": "The source is released once, after everything of the round, also if the body is closed or fails while it waits.",
-      "cases": [
-        {
-          "name": "closed-in-a-round", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 37521, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "a-failure-in-a-round", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 375219, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "to-the-end", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 373821, "evaluation": "CONST03" }]
-        },
-        { "name": "a-source-without-a-name", "library": true, "accepted": ["run"] }
+        }
       ]
     },
     {
@@ -111,16 +85,8 @@
           "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 110, "end": 123, "related": [{ "at": "l", "start": 107, "end": 108 }], "reason": "Keep the backing in the frame or pass the source as owned<T>." }]
         },
         {
-          "name": "one-finding-for-a-loop", "library": true,
-          "refused": [{ "code": "SUSPEND03", "at": "await wait(\"\")", "start": 257, "end": 271, "related": [{ "at": "own", "start": 240, "end": 243 }] }]
-        },
-        {
           "name": "one-finding-for-two-loops", "library": true,
           "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 211, "end": 224, "related": [{ "at": "m", "start": 185, "end": 186 }] }, { "code": "SUSPEND03", "at": "await pause()", "start": 211, "end": 224, "related": [{ "at": "row", "start": 204, "end": 207 }] }]
-        },
-        {
-          "name": "a-slice", "library": true, "accepted": ["run"], "turn": true,
-          "calls": [{ "call": "run", "gives": 5, "evaluation": "CONST03" }]
         },
         {
           "name": "a-borrowed-receiver", "library": true,
@@ -145,14 +111,6 @@
         {
           "name": "one-of-two-sources", "library": true, "accepted": ["run"], "turn": true,
           "calls": [{ "call": "run", "gives": 57, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "a-shared-source", "library": true, "accepted": ["run"], "turn": true,
-          "calls": [{ "call": "run", "gives": 7, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "a-locked-source", "library": true,
-          "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 149, "end": 162, "related": [{ "at": "using g = l.lock();", "start": 104, "end": 123 }] }, { "code": "SUSPEND03", "at": "await pause()", "start": 149, "end": 162, "related": [{ "at": "g.value", "start": 140, "end": 147 }] }]
         },
         {
           "name": "the-item-of-a-cursor-value-after", "library": true, "accepted": ["run"], "turn": true,

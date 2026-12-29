@@ -1,1 +1,0 @@
-type Bad<P extends typefn<1> & Movable>=boolean;export function main(): void {}

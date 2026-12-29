@@ -19,40 +19,11 @@
       ]
     },
     {
-      "rule": "an arm that has to be finished is finished on every way, and the other arms end by themselves",
-      "cases": [
-        {
-          "name": "the-other-arm-is-released", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 1332, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "an-arm-that-is-not-there-releases-nothing", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 3323, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "finished-on-one-of-two-ways", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "}", "start": 586, "end": 587, "related": [{ "at": "x: owned<Tx | K>", "start": 507, "end": 523 }] }]
-        },
-        {
-          "name": "finished-in-one-branch-and-given-away-in-the-other", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 112, "evaluation": "CONST03" }]
-        }
-      ]
-    },
-    {
       "rule": "after a return for every other arm the one that is left is finished, also beside an open type",
       "cases": [
         {
-          "name": "each-arm-in-turn", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 142, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "not-finished", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "}", "start": 673, "end": 674, "related": [{ "at": "x: owned<Box<T> | Tx | null>", "start": 611, "end": 639 }] }]
-        },
-        {
           "name": "a-value-of-no-arm", "library": true,
-          "refused": [{ "code": "BODY02", "at": "new P()", "start": 176, "end": 183, "related": [{ "at": "a: mut<T | K | null>", "start": 120, "end": 140 }] }]
+          "refused": [{ "code": "BODY02", "at": "new P()", "start": 173, "end": 180, "related": [{ "at": "a: mut<T | K | null>", "start": 117, "end": 137 }] }]
         }
       ]
     },

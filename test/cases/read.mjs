@@ -1,6 +1,7 @@
 import { textOf as libraryText } from "../../bootstrap/statements.mjs";
 import { readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
+import { graphFiles } from "../project/graph-schema.mjs";
 import { boundary } from "./boundary.mjs";
 import { excerpt, positioned, textOf } from "./text.mjs";
 
@@ -14,7 +15,7 @@ export const limits = {
 
 const kinds = ["accepted", "refused", "limited", "invalid"];
 const fields = new Set([...kinds, "name", "source", "modules", "roots", "library", "maps", "limits", "cuts", "calls",
-    "libraries", "statements", "ambient", "turn", "boundary"]);
+    "libraries", "statements", "ambient", "graph", "turn", "boundary"]);
 const details = new Set(["code", "module", "at", "start", "end", "text", "related", "applications", "expected", "actual", "expectedSource", "actualSource", "spelling", "production", "reason"]);
 
 function complain(name, text) { throw new Error(name + ": " + text); }
@@ -59,10 +60,21 @@ export function projectOf(content, read) {
         text: "export declare function later(): Task<void>;",
         named: [{ name: "later", id: "turn#later", facts: { fails: false, reenters: false, thread: "program", requires: "nothing", inputs: [] } }],
     }));
+    const maps = content.maps?.slice() ?? [];
+    if (content.graph !== undefined) {
+        if (content.graph !== true) complain(content.name, "graph needs true");
+        for (const [module, text] of graphFiles) {
+            if (modules.some(row => row.instance === "reader" && row.module === module)) {
+                complain(content.name, "duplicate graph module reader/" + module);
+            }
+            modules.push(moduleOf({ instance: "reader", module, text }));
+        }
+        maps.push(["app", "foreign", ["reader", "expose.ts"]]);
+    }
     const settings = settingsOf(content.ambient ?? {});
     return {
         settings, ambients: settings.flatMap(row => [...ambientOf(row)]),
-        modules, roots: content.roots ?? [["app", "entry"]], library: content.library ?? false, maps: content.maps ?? [],
+        modules, roots: content.roots ?? [["app", "entry"]], library: content.library ?? false, maps,
         limits: { ...limits, ...content.limits }, statements: content.statements ?? [],
         libraries: (content.libraries ?? []).map(row => ({ ...row, text: libraryText(row.items ?? []) })),
     };

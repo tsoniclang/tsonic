@@ -39,7 +39,7 @@
         },
         {
           "name": "it-is-not-copied-and-not-made", "library": true,
-          "refused": [{ "code": "BODY04", "at": "data", "start": 59, "end": 63, "related": [{ "at": "data: Slice<int32>", "start": 20, "end": 38 }], "expected": "ImplicitlyCopyable", "actual": "Slice" }, { "code": "BIND04", "at": "Slice", "start": 69, "end": 74, "spelling": "Slice" }]
+          "refused": [{ "code": "BODY04", "at": "data", "start": 59, "end": 63, "related": [{ "at": "data: Slice<int32>", "start": 20, "end": 38 }], "expected": "Copy", "actual": "Slice" }, { "code": "BIND04", "at": "Slice", "start": 69, "end": 74, "spelling": "Slice" }]
         }
       ]
     },

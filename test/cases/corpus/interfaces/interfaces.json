@@ -106,9 +106,6 @@
           "refused": [{ "code": "SIG04", "at": "Drawable", "start": 58, "end": 66, "related": [{ "at": "Drawable", "start": 10, "end": 18 }] }]
         },
         {
-          "name": "one-requirement-specializes-independently-for-9", "refused": [{ "code": "SIG04", "at": "Movable", "start": 21, "end": 28 }]
-        },
-        {
           "name": "one-requirement-specializes-independently-for-10",
           "refused": [{ "code": "BIND01", "at": "K<string>", "start": 63, "end": 72, "related": [{ "at": "K<Alias>", "start": 54, "end": 62 }] }]
         },
@@ -145,7 +142,7 @@
         { "name": "from-an-owned-value", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
         {
           "name": "another-origin", "library": true,
-          "refused": [{ "code": "IMPL02", "at": "pick", "start": 269, "end": 273, "related": [{ "at": "pick", "start": 144, "end": 148 }] }]
+          "refused": [{ "code": "IMPL02", "at": "pick", "start": 266, "end": 270, "related": [{ "at": "pick", "start": 144, "end": 148 }] }]
         }
       ]
     }

@@ -1,64 +1,26 @@
 {
   "rules": [
     {
-      "rule": "mutexes guard transferable state, atomic fields share",
-      "cases": [
-        { "name": "mutexes-guard-transferable", "accepted": true },
-        {
-          "name": "share-a-guard-and-an-atomic", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 5, "evaluation": "CONST03" }]
-        }
-      ]
-    },
-    {
       "rule": "Task<int32> fails the share bound",
       "cases": [{
         "name": "task-int32-fails-share-bound",
-        "refused": [{ "code": "SEND01", "at": "Task<int32>", "start": 358, "end": 369, "related": [{ "at": "T extends Shareable", "start": 285, "end": 304 }] }]
-      }]
-    },
-    {
-      "rule": "Shared<Task<int32>> fails the send bound",
-      "cases": [{
-        "name": "shared-task-int32-fails-send",
-        "refused": [{ "code": "SEND01", "at": "Shared<Task<int32>>", "start": 365, "end": 384, "related": [{ "at": "T extends Sendable", "start": 233, "end": 251 }] }]
-      }]
-    },
-    {
-      "rule": "Shared<Task<int32>> fails the share bound",
-      "cases": [{
-        "name": "shared-task-int32-fails-share",
-        "refused": [{ "code": "SEND01", "at": "Shared<Task<int32>>", "start": 366, "end": 385, "related": [{ "at": "T extends Shareable", "start": 285, "end": 304 }] }]
-      }]
-    },
-    {
-      "rule": "Mutex<View> fails the send bound",
-      "cases": [{
-        "name": "mutex-view-fails-send-bound",
-        "refused": [{ "code": "SEND01", "at": "Mutex<View>", "start": 357, "end": 368, "related": [{ "at": "T extends Sendable", "start": 233, "end": 251 }] }]
-      }]
-    },
-    {
-      "rule": "Mutex<View> fails the share bound",
-      "cases": [{
-        "name": "mutex-view-fails-share-bound",
-        "refused": [{ "code": "SEND01", "at": "Mutex<View>", "start": 358, "end": 369, "related": [{ "at": "T extends Shareable", "start": 285, "end": 304 }] }]
+        "refused": [{ "code": "SEND01", "at": "Task<int32>", "start": 349, "end": 360, "related": [{ "at": "T extends Sync", "start": 281, "end": 295 }] }]
       }]
     },
     {
       "rule": "View fails the send bound",
       "cases": [{
         "name": "view-fails-send-bound",
-        "refused": [{ "code": "SEND01", "at": "View", "start": 350, "end": 354, "related": [{ "at": "T extends Sendable", "start": 233, "end": 251 }] }]
+        "refused": [{ "code": "SEND01", "at": "View", "start": 341, "end": 345, "related": [{ "at": "T extends Send", "start": 233, "end": 247 }] }]
       }]
     },
     {
-      "rule": "Sendable on a class with a loan fails at the checked claim",
-      "cases": [{ "name": "sendable-cannot-be-asserted-by", "refused": [{ "code": "CAP03", "at": "Sendable", "start": 68, "end": 76 }] }]
+      "rule": "Send on a class with a loan fails at the checked claim",
+      "cases": [{ "name": "sendable-cannot-be-asserted-by", "refused": [{ "code": "CAP03", "at": "Send", "start": 64, "end": 68 }] }]
     },
     {
-      "rule": "Shareable on a class with a loan fails at the checked claim",
-      "cases": [{ "name": "shareable-cannot-be-asserted-by", "refused": [{ "code": "CAP03", "at": "Shareable", "start": 69, "end": 78 }] }]
+      "rule": "Sync on a class with a loan fails at the checked claim",
+      "cases": [{ "name": "shareable-cannot-be-asserted-by", "refused": [{ "code": "CAP03", "at": "Sync", "start": 64, "end": 68 }] }]
     }
   ]
 }

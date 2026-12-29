@@ -1,1 +1,1 @@
-export function f<T extends Shareable>(a: T): void {}
+export function f<T extends Sync>(a: T): void {}

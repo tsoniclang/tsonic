@@ -1,1 +1,1 @@
-function stop():never{throw new Error("bad")}class Box<T extends ImplicitlyCopyable>{value:T|Sequence<T>|null;constructor(v:T){this.value}}function f<T extends ImplicitlyCopyable>(x:mut<Box<T>>):int32{replace(x.value,x.value===null?stop():null);return x.value===null?1:2}
+function stop():never{throw new Error("bad")}class Box<T extends Copy>{value:T|Sequence<T>|null;constructor(v:T){this.value}}function f<T extends Copy>(x:mut<Box<T>>):int32{replace(x.value,x.value===null?stop():null);return x.value===null?1:2}

@@ -7,7 +7,7 @@
       { "name": "a-union-around-a-list-and-in-a-list", "library": true, "accepted": ["run"] },
       {
         "name": "a-list-and-an-array-are-different-types", "library": true,
-        "refused": [{ "code": "BODY04", "at": "a", "start": 58, "end": 59, "related": [{ "at": "a: owned<int32[]>", "start": 20, "end": 37 }], "expected": "ImplicitlyCopyable", "actual": "List" }]
+        "refused": [{ "code": "BODY04", "at": "a", "start": 58, "end": 59, "related": [{ "at": "a: owned<int32[]>", "start": 20, "end": 37 }], "expected": "Copy", "actual": "List" }]
       },
       { "name": "a-class-with-a-list-of-itself", "library": true, "accepted": ["run"] },
       {

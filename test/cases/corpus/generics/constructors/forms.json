@@ -24,14 +24,6 @@
           "calls": [{ "call": "run", "with": [3], "gives": 34 }, { "call": "run", "with": [6], "gives": 66 }]
         },
         {
-          "name": "map", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [3], "gives": 34 }, { "call": "run", "with": [6], "gives": 66 }]
-        },
-        {
-          "name": "list-of-maps", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [3], "gives": 34 }, { "call": "run", "with": [6], "gives": 66 }]
-        },
-        {
           "name": "class-in-a-list", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [3], "gives": 34 }, { "call": "run", "with": [6], "gives": 66 }]
         },
@@ -47,41 +39,10 @@
       ]
     },
     {
-      "rule": "a map has the loans of its values",
-      "cases": [
-        {
-          "name": "in-a-field", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 208, "end": 215, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 125, "end": 156 }] }]
-        },
-        {
-          "name": "in-a-list-in-a-field", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 215, "end": 222, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 129, "end": 160 }] }]
-        },
-        { "name": "the-result-is-an-input", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [3], "gives": 3 }] },
-        {
-          "name": "the-result-is-an-input-with-a-loan", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "same(move(m))", "start": 246, "end": 259, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 143, "end": 174 }] }]
-        },
-        {
-          "name": "two-inputs-need-a-written-origin", "library": true,
-          "refused": [{ "code": "ORIGIN01", "at": "Map<int32, () => int32>", "start": 107, "end": 130 }]
-        },
-        { "name": "two-inputs-without-a-loan", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [3], "gives": 3 }] }
-      ]
-    },
-    {
       "rule": "the applied type of a field of type F<T> says whether it holds a loan",
       "cases": [
         {
           "name": "in-a-class-without-parameters", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [3], "gives": 3 }]
-        },
-        {
-          "name": "in-a-class-without-parameters-with-a-loan", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "move(w)", "start": 343, "end": 350, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 260, "end": 291 }] }]
-        },
-        {
-          "name": "in-a-list-with-a-loan", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "move(w)", "start": 334, "end": 341, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 228, "end": 259 }] }]
         },
         { "name": "in-a-list", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [3], "gives": 3 }] }
       ]

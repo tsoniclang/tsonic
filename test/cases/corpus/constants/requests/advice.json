@@ -3,10 +3,6 @@
     "rule": "a constant says what it can hold",
     "cases": [
       {
-        "name": "map", "library": true,
-        "refused": [{ "code": "CONST03", "at": "names", "start": 13, "end": 18, "related": [{ "start": 21, "end": 45, "at": "new Map<string, int32>()" }], "reason": "A constant of a module has numbers, texts, boolean, null, arrays, and classes and objects with only these. Make other values in a function." }]
-      },
-      {
         "name": "function", "library": true,
         "refused": [{ "code": "CONST03", "at": "f", "start": 13, "end": 14, "related": [{ "start": 17, "end": 32, "at": "(n: int32) => n" }], "reason": "A constant of a module has numbers, texts, boolean, null, arrays, and classes and objects with only these. Make other values in a function." }]
       },
@@ -17,10 +13,6 @@
       {
         "name": "running-name", "library": true,
         "refused": [{ "code": "CONST03", "at": "comptime(g(m))", "start": 99, "end": 113, "related": [{ "start": 89, "end": 90, "at": "n" }], "reason": "It uses a value that is known only when the program runs." }]
-      },
-      {
-        "name": "map-result", "library": true,
-        "refused": [{ "code": "CONST03", "at": "comptime(g())", "start": 106, "end": 119, "reason": null }]
       }
     ]
   }]

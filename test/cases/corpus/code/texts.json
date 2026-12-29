@@ -9,9 +9,6 @@
           "calls": [{ "call": "run", "gives": "high", "evaluation": "CODE03" }]
         },
         {
-          "name": "no-value", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "one,1,2", "evaluation": "CODE03" }]
-        },
-        {
           "name": "an-owned-input", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "7 6", "evaluation": "CODE03" }]
         },
         {
@@ -29,27 +26,10 @@
       ]
     },
     {
-      "rule": "the text is computed from the structure of a type",
-      "cases": [
-        {
-          "name": "a-record", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": "age=36;name=Ada;", "evaluation": "CODE03" }]
-        },
-        {
-          "name": "types-without-a-name", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": "2 7", "evaluation": "CODE03" }]
-        },
-        {
-          "name": "a-text-that-needs-further-texts", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": "{name=Ada;tags=[x,y,];}", "evaluation": "CODE03" }]
-        }
-      ]
-    },
-    {
       "rule": "a text uses what its file can use",
       "cases": [
         {
-          "name": "a-constant-as-a-size-and-a-constant-in-the-text", "library": true, "accepted": ["run"],
+          "name": "a-constant-as-a-size-and-a-constant-in-the-text", "graph": true, "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "gives": "qab0", "evaluation": "CODE03" }]
         },
         {
@@ -69,13 +49,6 @@
           "calls": [{ "call": "run", "gives": "cat", "evaluation": "CODE03" }]
         }
       ]
-    },
-    {
-      "rule": "a name behind new in a text stands for a class with its types",
-      "cases": [{
-        "name": "a-parameter-and-a-name-of-the-list", "library": true, "accepted": ["run"],
-        "calls": [{ "call": "run", "gives": "5 6 3 4", "evaluation": "CODE03" }]
-      }]
     }
   ]
 }

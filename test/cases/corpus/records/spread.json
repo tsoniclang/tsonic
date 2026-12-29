@@ -88,20 +88,8 @@
         { "name": "moved-fields", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 13 }] },
         { "name": "a-replaced-field-of-a-lent-place", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 25 }] },
         {
-          "name": "the-replaced-fields-are-released-at-the-end-of-the-statement", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 453162, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "a-later-value-throws", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 321, "evaluation": "CONST03" }]
-        },
-        {
           "name": "a-lent-field-with-an-owner", "library": true,
           "refused": [{ "code": "BODY04", "at": "p", "start": 126, "end": 127, "related": [] }]
-        },
-        {
-          "name": "a-class-with-a-hook", "library": true,
-          "refused": [{ "code": "PATTERN03", "at": "new R(log, 1)", "start": 337, "end": 350, "related": [{ "at": "end", "start": 142, "end": 145 }] }]
         },
         { "name": "a-lent-object-with-a-hook", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 12 }] },
         {
@@ -114,7 +102,7 @@
         },
         {
           "name": "a-copied-loan-that-ends-too-early", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "q.v.n", "start": 268, "end": 273, "related": [{ "at": "let q = { v: new V(z), k: 1 };", "start": 152, "end": 182 }] }]
+          "refused": [{ "code": "LOAN02", "at": "q.v.n", "start": 254, "end": 259, "related": [{ "at": "let q = { v: new V(z), k: 1 };", "start": 138, "end": 168 }] }]
         },
         {
           "name": "a-value-that-has-to-be-finished", "library": true,

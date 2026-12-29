@@ -5,8 +5,8 @@ export function run(n: int32): string {
   names.push(new Name("b"));
   for (const name of names) {
     const same: borrow<Name> = name;
-    if (n === 0 && same.text === "a") return copy(same.text);
-    if (n > 0 && same.text === "b") return copy(same.text);
+    if (n === 0 && same.text === "a") return same.text.clone();
+    if (n > 0 && same.text === "b") return same.text.clone();
   }
   return "";
 }

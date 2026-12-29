@@ -82,8 +82,7 @@
         {
           "name": "of-a-module", "library": true,
           "refused": [{ "code": "PATTERN04", "at": "xs.split(1)", "start": 47, "end": 58, "related": [] }]
-        },
-        { "name": "of-a-map", "library": true, "refused": [{ "code": "FIELD04", "at": "split", "start": 81, "end": 86, "related": [] }] }
+        }
       ]
     },
     {
@@ -123,19 +122,10 @@
           "name": "source-read-beside-a-const-that-reads", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 112 }]
         },
-        { "name": "of-a-text", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": "yx" }] },
-        { "name": "of-a-text-with-a-type", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": "yx" }] },
-        {
-          "name": "of-a-text-for-change", "library": true,
-          "refused": [{ "code": "PATTERN03", "at": "mut<string[]>", "start": 44, "end": 57, "related": [] }]
-        },
         { "name": "of-a-class", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 74 }] },
         {
           "name": "of-a-class-that-gives-a-record", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 74 }]
-        },
-        {
-          "name": "one-text-and-a-default", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": "xnone" }]
         }
       ]
     }

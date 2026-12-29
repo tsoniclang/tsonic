@@ -1,1 +1,0 @@
-export class A<T> { b: Shared<B<T>> | null; constructor() { this.b = null; } } export class B<T> { a: Shared<A<T[]>> | null; constructor() { this.a = null; } }

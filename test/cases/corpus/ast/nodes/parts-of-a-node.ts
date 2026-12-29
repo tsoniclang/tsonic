@@ -1,1 +1,0 @@
-function take(type: owned<RecordType>): FieldAst[] { const { fields } = move(type); return move(fields); }

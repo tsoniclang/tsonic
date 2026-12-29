@@ -68,34 +68,6 @@
       },
       { "name": "record-two-inputs", "library": true, "refused": [{ "code": "ORIGIN01", "at": "Box<View>", "start": 235, "end": 244 }] },
       {
-        "name": "map-result", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 289, "end": 296, "related": [{ "at": "const n: int32 = 1;", "start": 208, "end": 227 }] }]
-      },
-      {
-        "name": "map-through", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "through<View>(move(a))", "start": 355, "end": 377, "related": [{ "at": "const n: int32 = 1;", "start": 274, "end": 293 }] }]
-      },
-      {
-        "name": "map-stored", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 246, "end": 253, "related": [{ "at": "a: owned<Box<View>>", "start": 208, "end": 227 }] }]
-      },
-      { "name": "map-two-inputs", "library": true, "refused": [{ "code": "ORIGIN01", "at": "Box<View>", "start": 244, "end": 253 }] },
-      {
-        "name": "list-of-maps-result", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 296, "end": 303, "related": [{ "at": "const n: int32 = 1;", "start": 212, "end": 231 }] }]
-      },
-      {
-        "name": "list-of-maps-through", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "through<View>(move(a))", "start": 362, "end": 384, "related": [{ "at": "const n: int32 = 1;", "start": 278, "end": 297 }] }]
-      },
-      {
-        "name": "list-of-maps-stored", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 250, "end": 257, "related": [{ "at": "a: owned<Box<View>>", "start": 212, "end": 231 }] }]
-      },
-      {
-        "name": "list-of-maps-two-inputs", "library": true, "refused": [{ "code": "ORIGIN01", "at": "Box<View>", "start": 248, "end": 257 }]
-      },
-      {
         "name": "class-in-a-list-result", "library": true,
         "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 358, "end": 365, "related": [{ "at": "const n: int32 = 1;", "start": 264, "end": 283 }] }]
       },

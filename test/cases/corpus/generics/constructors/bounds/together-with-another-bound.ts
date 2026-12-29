@@ -1,1 +1,1 @@
-type A<F extends typefn<[Copyable]> & Copyable> = int32;
+type A<F extends typefn<[Clone]> & Clone> = int32;

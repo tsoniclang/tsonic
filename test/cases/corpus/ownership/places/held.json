@@ -44,10 +44,6 @@
           "refused": [{ "code": "LOAN02", "at": "more", "start": 134, "end": 138, "related": [{ "at": "let more = (): uint32 => { xs = [8, 9]; …", "start": 57, "end": 109 }] }]
         },
         {
-          "name": "a-list-in-a-map", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "more", "start": 163, "end": 167, "related": [{ "at": "let more = (): uint32 => { m.clear(); re…", "start": 81, "end": 131 }] }]
-        },
-        {
           "name": "through-this", "library": true,
           "refused": [{ "code": "LOAN02", "at": "more", "start": 161, "end": 165, "related": [{ "at": "let more = (): uint32 => { this.xs.push(…", "start": 89, "end": 145 }] }]
         },

@@ -1,1 +1,0 @@
-export function run(x: string): string { return x.slice(x.start, 1); }

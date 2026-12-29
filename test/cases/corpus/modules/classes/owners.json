@@ -112,7 +112,7 @@
               ]
             }]
           }],
-          "refused": [{ "code": "BODY04", "at": "d", "start": 89, "end": 90, "expected": "ImplicitlyCopyable", "actual": "Nominal", "actualSource": "Deque<int32>", "reason": "It can neither be given away from here nor copied. Lend it with borrow<T>, or make a new value.", "related": [{ "at": "d: Deque<int32>", "start": 49, "end": 64 }] }]
+          "refused": [{ "code": "BODY04", "at": "d", "start": 89, "end": 90, "expected": "Copy", "actual": "Nominal", "actualSource": "Deque<int32>", "reason": "It can neither be given away from here nor copied. Lend it with borrow<T>, or make a new value.", "related": [{ "at": "d: Deque<int32>", "start": 49, "end": 64 }] }]
         },
         {
           "name": "private-field-from-outside",

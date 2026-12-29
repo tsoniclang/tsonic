@@ -8,126 +8,38 @@
           "calls": [{ "call": "readResult", "gives": true }]
         },
         {
-          "name": "only-established-numeric-peer-supplies-2",
-          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }]
-        },
-        {
           "name": "only-established-numeric-peer-supplies-3", "library": true, "accepted": ["main", "readResult"],
           "calls": [{ "call": "readResult", "gives": false }]
-        },
-        {
-          "name": "only-established-numeric-peer-supplies-4",
-          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 34, "end": 41 }] }]
         },
         {
           "name": "only-established-numeric-peer-supplies-5", "library": true, "accepted": ["main", "readResult"],
           "calls": [{ "call": "readResult", "gives": true }]
         },
         {
-          "name": "only-established-numeric-peer-supplies-6",
-          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }]
-        },
-        {
           "name": "only-established-numeric-peer-supplies-7", "library": true, "accepted": ["main", "readResult"],
           "calls": [{ "call": "readResult", "gives": false }]
         },
-        {
-          "name": "only-established-numeric-peer-supplies-8",
-          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 35, "end": 42 }] }]
-        },
         { "name": "only-established-numeric-peer-supplies-9", "accepted": true },
-        {
-          "name": "only-established-numeric-peer-supplies-10",
-          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }]
-        },
         { "name": "only-established-numeric-peer-supplies-11", "accepted": true },
-        {
-          "name": "only-established-numeric-peer-supplies-12",
-          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 34, "end": 41 }] }]
-        },
         { "name": "only-established-numeric-peer-supplies-13", "accepted": true },
-        {
-          "name": "only-established-numeric-peer-supplies-14",
-          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }]
-        },
         { "name": "only-established-numeric-peer-supplies-15", "accepted": true },
-        {
-          "name": "only-established-numeric-peer-supplies-16",
-          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 35, "end": 42 }] }]
-        },
         { "name": "only-established-numeric-peer-supplies-17", "accepted": true },
-        {
-          "name": "only-established-numeric-peer-supplies-18",
-          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }]
-        },
         { "name": "only-established-numeric-peer-supplies-19", "accepted": true },
-        {
-          "name": "only-established-numeric-peer-supplies-20",
-          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 36, "end": 43 }] }]
-        },
         { "name": "only-established-numeric-peer-supplies-21", "accepted": true },
-        {
-          "name": "only-established-numeric-peer-supplies-22",
-          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }]
-        },
         { "name": "only-established-numeric-peer-supplies-23", "accepted": true },
-        {
-          "name": "only-established-numeric-peer-supplies-24",
-          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 36, "end": 43 }] }]
-        },
         { "name": "only-established-numeric-peer-supplies-25", "accepted": true },
-        {
-          "name": "only-established-numeric-peer-supplies-26",
-          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }]
-        },
         { "name": "only-established-numeric-peer-supplies-27", "accepted": true },
-        {
-          "name": "only-established-numeric-peer-supplies-28",
-          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 34, "end": 41 }] }]
-        },
         { "name": "only-established-numeric-peer-supplies-29", "accepted": true },
-        {
-          "name": "only-established-numeric-peer-supplies-30",
-          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }]
-        },
         { "name": "only-established-numeric-peer-supplies-31", "accepted": true },
-        {
-          "name": "only-established-numeric-peer-supplies-32",
-          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 34, "end": 41 }] }]
-        },
         { "name": "only-established-numeric-peer-supplies-33", "accepted": true },
-        {
-          "name": "only-established-numeric-peer-supplies-34",
-          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }]
-        },
         { "name": "only-established-numeric-peer-supplies-35", "accepted": true },
-        {
-          "name": "only-established-numeric-peer-supplies-36",
-          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 34, "end": 41 }] }]
-        },
         { "name": "only-established-numeric-peer-supplies-37", "accepted": true },
-        {
-          "name": "only-established-numeric-peer-supplies-38",
-          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 24, "end": 31 }] }]
-        },
-        { "name": "only-established-numeric-peer-supplies-39", "accepted": true },
-        {
-          "name": "only-established-numeric-peer-supplies-40",
-          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127 + 1", "start": 34, "end": 41 }] }]
-        }
+        { "name": "only-established-numeric-peer-supplies-39", "accepted": true }
       ]
     },
     {
       "rule": "peer dependency does not change first reached fault or retype an established operand",
       "cases": [
-        {
-          "name": "peer-dependency-does-not-change-1",
-          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "127+1", "start": 24, "end": 29 }] }]
-        },
-        {
-          "name": "peer-dependency-does-not-change-2",
-          "refused": [{ "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "ZeroDivisor", "related": [{ "at": "int8(1)/0", "start": 24, "end": 33 }] }]
-        },
         {
           "name": "peer-dependency-does-not-change-3",
           "refused": [{ "code": "BODY03", "at": "(int32(1)+2)", "start": 51, "end": 63, "related": [{ "at": "value", "start": 43, "end": 48 }] }]

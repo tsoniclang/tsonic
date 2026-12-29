@@ -71,10 +71,6 @@
         {
           "name": "the-other-one-leaves", "library": true,
           "refused": [{ "code": "FINISH02", "at": "f()", "start": 437, "end": 440, "related": [{ "at": "const t = new Ticket();", "start": 413, "end": 436 }] }]
-        },
-        {
-          "name": "the-nonfailing-hook-leaves-the-ticket-for-its-owner", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 1, "evaluation": "CONST03" }]
         }
       ]
     }

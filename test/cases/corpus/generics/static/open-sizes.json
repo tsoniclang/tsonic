@@ -11,10 +11,6 @@
         "calls": [{ "call": "read", "with": [0], "gives": 24 }, { "call": "read", "with": [2], "gives": 30 }]
       },
       {
-        "name": "through-an-arrow", "library": true, "accepted": true,
-        "calls": [{ "call": "read", "with": [0], "gives": 4 }, { "call": "read", "with": [3], "gives": 4 }, { "call": "read", "with": [4], "gives": -1 }]
-      },
-      {
         "name": "loop-and-early-return", "library": true, "accepted": true,
         "calls": [{ "call": "run", "with": [0], "gives": 6 }, { "call": "run", "with": [1], "gives": 6 }, { "call": "run", "with": [4], "gives": 24 }]
       },

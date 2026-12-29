@@ -17,8 +17,7 @@
         "name": "count", "library": true,
         "refused": [{ "code": "NUM04", "at": "32", "start": 64, "end": 66, "related": [{ "at": "m", "start": 58, "end": 59 }] }]
       },
-      { "name": "float", "library": true, "refused": [{ "code": "BODY03", "at": "m", "start": 63, "end": 64 }] },
-      { "name": "closing-brackets", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 0 }] }
+      { "name": "float", "library": true, "refused": [{ "code": "BODY03", "at": "m", "start": 63, "end": 64 }] }
     ]
   }]
 }

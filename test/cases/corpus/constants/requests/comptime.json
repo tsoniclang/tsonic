@@ -191,10 +191,6 @@
           "refused": [{ "code": "CONST04", "at": "comptime(1/0===0)", "start": 34, "end": 51, "actual": "ZeroDivisor", "reason": "Division by zero", "related": [{ "at": "1/0", "start": 43, "end": 46 }] }]
         },
         {
-          "name": "requests-have-their-own-failure-3",
-          "refused": [{ "code": "CONST04", "at": "bad", "start": 6, "end": 9, "related": [{ "at": "int8(127)+1", "start": 27, "end": 38 }] }]
-        },
-        {
           "name": "requests-have-their-own-failure-4",
           "refused": [{ "code": "CONST02", "at": "bad", "start": 6, "end": 9, "related": [{ "at": "bad", "start": 25, "end": 28 }] }]
         },

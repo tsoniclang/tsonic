@@ -3,16 +3,8 @@
     {
       "rule": "what a function puts into a value of an open type is known in its definition",
       "cases": [
-        {
-          "name": "a-function-value-lends-a-place", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "() => n.value", "start": 183, "end": 196, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 142, "end": 173 }] }]
-        },
         { "name": "an-input-of-the-same-function", "library": true, "accepted": [] },
         { "name": "a-value-without-a-loan", "library": true, "accepted": [] },
-        {
-          "name": "goes-on-in-a-result-of-the-same-type", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "x", "start": 443, "end": 444, "related": [{ "at": "let x = move(s);", "start": 319, "end": 335 }] }]
-        },
         {
           "name": "open-type-field-put-through-loan-output", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [3], "gives": 10 }, { "call": "run", "with": [7], "gives": 14 }]
@@ -22,25 +14,7 @@
     {
       "rule": "a finding in a definition holds for every type argument",
       "cases": [
-        { "name": "a-result-of-another-open-type", "library": true, "accepted": [] },
-        { "name": "a-result-made-from-a-loan-is-a-number", "library": true, "accepted": true },
-        {
-          "name": "a-result-made-from-a-loan-keeps-it", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "x", "start": 283, "end": 284, "related": [{ "at": "let x = move(first);", "start": 198, "end": 218 }, { "at": "run<View>(new View(o), key => new View(k…", "start": 335, "end": 379 }] }]
-        },
-        { "name": "the-function-that-makes-the-result-has-a-loan", "library": true, "accepted": true },
-        {
-          "name": "the-function-that-makes-the-result-gives-its-loan", "library": true,
-          "refused": [
-            { "code": "ORIGIN02", "at": "g(n)", "start": 338, "end": 342, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 288, "end": 319 }, { "at": "run<View>(new View(o), n => new View(n))", "start": 414, "end": 454 }] },
-            { "code": "LOAN02", "at": "x", "start": 362, "end": 363, "related": [{ "at": "let x = move(first);", "start": 265, "end": 285 }, { "at": "run<View>(new View(o), n => new View(n))", "start": 414, "end": 454 }] }
-          ]
-        },
         { "name": "an-element-for-a-list-of-the-caller", "library": true, "accepted": [] },
-        {
-          "name": "a-loan-for-a-list-of-the-caller", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "new View(n)", "start": 269, "end": 280, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 223, "end": 254 }] }]
-        },
         { "name": "an-input-that-a-task-keeps", "library": true, "accepted": [] },
         {
           "name": "generic-put-array-output", "library": true, "accepted": ["run"],

@@ -1,1 +1,0 @@
-export function run(ages: Map<string, int32>): boolean { for (const entry of ages) return entry.isEmpty; return false; }

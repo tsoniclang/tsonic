@@ -3,10 +3,7 @@
     {
       "rule": "the names of the language need no import",
       "cases": [
-        { "name": "numbers-access-and-errors", "library": true, "accepted": ["take"] },
-        { "name": "resources", "library": true, "accepted": ["share", "later", "count", "lock"] },
-        { "name": "bounds-and-decorators", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [3], "gives": 3 }] },
-        { "name": "index-and-operators", "library": true, "accepted": ["run"] }
+        { "name": "bounds-and-decorators", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [3], "gives": 3 }] }
       ]
     },
     {
@@ -40,10 +37,6 @@
         {
           "name": "old-index-factory", "library": true,
           "refused": [{ "code": "BIND04", "at": "Fin", "start": 39, "end": 42, "spelling": "Fin" }]
-        },
-        {
-          "name": "a-guard-has-no-name", "library": true,
-          "refused": [{ "code": "BIND02", "at": "Guard", "start": 91, "end": 96, "spelling": "Guard" }]
         }
       ]
     },

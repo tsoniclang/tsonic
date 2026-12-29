@@ -7,6 +7,6 @@ function join(place: mut<int32>, value: int32): origins<Both, { read: value; wri
 function add(n: mut<int32>, v: int32): void { n += v; }
 export function run(n: int32): int32 {
     let place: int32 = 3;
-    { let both = join(place, n); const extra = copy(both.read); add(both.write, extra); }
+    { let both = join(place, n); const extra = both.read.clone(); add(both.write, extra); }
     return place;
 }

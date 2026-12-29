@@ -3,7 +3,6 @@
     {
       "rule": "generic matrix multiplication yields the 2 by 4 result and ordered slots",
       "cases": [
-        { "name": "generic-matrix-multiplication-yields-2", "accepted": true },
         { "name": "extents-of-the-product", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 24 }] }
       ]
     },

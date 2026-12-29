@@ -6,7 +6,7 @@ class Label<T> {
     this.tag = move(tag);
   }
 }
-function read(x: Label<string>): string { return copy(x.tag); }
+function read(x: Label<string>): string { return x.tag.clone(); }
 export function run(tag: string): string {
-  return read(new Label<string>(7, copy(tag)));
+  return read(new Label<string>(7, tag.clone()));
 }

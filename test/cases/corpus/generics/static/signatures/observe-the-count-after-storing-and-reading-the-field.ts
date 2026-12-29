@@ -1,4 +1,4 @@
-class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable { count(): uint32 { return N; } }
+class Dim<N extends comptime<uint32>> implements Copy { count(): uint32 { return N; } }
 const size: uint32 = 4;
 class Field {
     dim: Dim<size>;

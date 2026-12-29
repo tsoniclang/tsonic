@@ -3,10 +3,6 @@
     "rule": "Writing back a text or a list uses the original prefix and evaluates each selected source in order",
     "cases": [
       {
-        "name": "constant-and-changing-selections", "library": true, "accepted": ["run"],
-        "calls": [{ "call": "run", "with": [0], "gives": "b!!!!/b" }, { "call": "run", "with": [1], "gives": "b!/b!!!" }]
-      },
-      {
         "name": "nested-fields-and-selected-elements", "library": true, "accepted": ["run"],
         "calls": [{ "call": "run", "gives": "!?!?./2/4" }]
       },

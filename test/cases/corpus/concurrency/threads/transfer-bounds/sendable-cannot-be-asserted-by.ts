@@ -1,5 +1,5 @@
-import { Sendable } from "lang:capabilities";
-class View implements Sendable {
+import { Send } from "lang:capabilities";
+class View implements Send {
     n:borrow<int32,x>;
     constructor(x:int32) { this.n=x; }
 }

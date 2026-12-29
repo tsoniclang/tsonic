@@ -49,7 +49,7 @@
         },
         {
           "name": "the-value-is-moved-in", "library": true,
-          "refused": [{ "code": "BODY04", "at": "item", "start": 138, "end": 142, "related": [{ "at": "item: owned<Item>", "start": 101, "end": 118 }], "expected": "ImplicitlyCopyable", "actual": "Nominal" }]
+          "refused": [{ "code": "BODY04", "at": "item", "start": 138, "end": 142, "related": [{ "at": "item: owned<Item>", "start": 101, "end": 118 }], "expected": "Copy", "actual": "Nominal" }]
         },
         { "name": "a-value-of-a-union", "library": true, "accepted": ["run"] },
         { "name": "pop-gives-null-at-the-end", "library": true, "accepted": ["run"] },
@@ -57,10 +57,10 @@
           "name": "pop-is-not-there-if-an-element-can-be-null", "library": true,
           "refused": [{ "code": "FIELD04", "at": "pop", "start": 68, "end": 71 }]
         },
-        { "name": "resize-copies-the-value", "library": true, "refused": [{ "code": "CAP04", "at": "b", "start": 254, "end": 255 }] },
+        { "name": "resize-copies-the-value", "library": true, "refused": [{ "code": "CAP04", "at": "b", "start": 251, "end": 252 }] },
         {
           "name": "a-list-is-not-copied", "library": true,
-          "refused": [{ "code": "CAP04", "at": "a", "start": 57, "end": 58, "related": [{ "at": "copy", "start": 52, "end": 56 }] }, { "code": "CAP04", "at": "c", "start": 84, "end": 85 }]
+          "refused": [{ "code": "CAP04", "at": "a", "start": 52, "end": 53, "related": [{ "at": "clone", "start": 54, "end": 59 }] }, { "code": "CAP04", "at": "c", "start": 86, "end": 87 }]
         },
         {
           "name": "it-is-moved", "library": true,

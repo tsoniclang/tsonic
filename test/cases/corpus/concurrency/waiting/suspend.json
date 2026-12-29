@@ -94,13 +94,12 @@
         },
         {
           "name": "owners-live-across-suspension-8",
-          "refused": [{ "code": "FINISH02", "at": "await pau()", "start": 109, "end": 120, "related": [{ "at": "x: owned<T>", "start": 85, "end": 96 }] }]
+          "refused": [{ "code": "FINISH02", "at": "await pau()", "start": 105, "end": 116, "related": [{ "at": "x: owned<T>", "start": 81, "end": 92 }] }]
         },
         { "name": "owners-live-across-suspension-9", "accepted": true },
         { "name": "owners-live-across-suspension-10", "accepted": true },
         { "name": "owners-live-across-suspension-11", "accepted": true },
         { "name": "owners-live-across-suspension-12", "accepted": true },
-        { "name": "owners-live-across-suspension-13", "accepted": true },
         { "name": "owners-live-across-suspension-14", "accepted": true },
         {
           "name": "owned-text-after-the-wait", "library": true, "accepted": ["run"],

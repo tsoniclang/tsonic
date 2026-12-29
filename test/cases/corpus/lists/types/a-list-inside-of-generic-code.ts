@@ -6,4 +6,4 @@ class Stack<T> {
     top(): borrow<T, this> { return this.items[this.items.len() - 1]; }
     clear(this: mut<Stack<T>>): void { this.items.clear(); }
 }
-export function run(): string { let all = new Stack<string>(); all.push("a"); all.push("b"); const last = copy(all.top()); all.clear(); return last; }
+export function run(): string { let all = new Stack<string>(); all.push("a"); all.push("b"); const last = all.top().clone(); all.clear(); return last; }

@@ -1,1 +1,0 @@
-export class Point { x: int32; constructor(x: int32) { this.x = x; } }

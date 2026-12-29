@@ -11,13 +11,13 @@
         { "name": "arrow-waits-6", "library": true, "accepted": ["f"], "calls": [{ "call": "f", "gives": 6 }] },
         {
           "name": "arrow-waits-7",
-          "refused": [{ "code": "CALL06", "at": "(x: int32) => x", "start": 147, "end": 162, "related": [{ "at": "true", "start": 164, "end": 168 }] }]
+          "refused": [{ "code": "CALL06", "at": "(x: int32) => x", "start": 133, "end": 148, "related": [{ "at": "true", "start": 150, "end": 154 }] }]
         },
-        { "name": "arrow-waits-8", "refused": [{ "code": "ARROW01", "at": "x", "start": 148, "end": 149, "related": [] }] },
+        { "name": "arrow-waits-8", "refused": [{ "code": "ARROW01", "at": "x", "start": 134, "end": 135, "related": [] }] },
         { "name": "arrow-waits-9", "library": true, "accepted": ["f"], "calls": [{ "call": "f", "gives": 8 }] },
         {
           "name": "arrow-waits-10",
-          "refused": [{ "code": "ORIGIN02", "at": "step(value)", "start": 200, "end": 211, "related": [{ "at": "value: T", "start": 120, "end": 128 }, { "at": "two(int32(4), (x: int32): origins<View, …", "start": 252, "end": 340 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "step(value)", "start": 186, "end": 197, "related": [{ "at": "value: T", "start": 106, "end": 114 }, { "at": "two(int32(4), (x: int32): origins<View, …", "start": 238, "end": 326 }] }]
         },
         { "name": "arrow-waits-11", "accepted": true },
         { "name": "arrow-waits-12", "library": true, "accepted": ["f"], "calls": [{ "call": "f", "gives": 10 }] },

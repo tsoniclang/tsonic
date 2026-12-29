@@ -1,1 +1,1 @@
-interface Reader{use<T extends Copyable>(value:T):origins<T,value>;}class Read implements Reader{use<U>(input:U):origins<U,input>{while(true){}}}export function main(): void {}
+interface Reader{use<T extends Clone>(value:T):origins<T,value>;}class Read implements Reader{use<U>(input:U):origins<U,input>{while(true){}}}export function main(): void {}

@@ -1,4 +1,4 @@
-class Slot<T extends Copyable> {
+class Slot<T extends Clone> {
     item: T;
     constructor(item: owned<T>) { this.item = move(item); }
     put(this: mut<Slot<T>>, next: owned<T>): int32 {

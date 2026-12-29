@@ -1,1 +1,0 @@
-export function run():string{const m=new Mutex<string>("ab");using g=m.lock();g.value+=g.value;return g.value;}

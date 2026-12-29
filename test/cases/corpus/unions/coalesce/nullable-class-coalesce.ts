@@ -1,4 +1,4 @@
-class Reading implements ImplicitlyCopyable {
+class Reading implements Copy {
     value: int32;
     constructor(value: int32) { this.value = value; }
 }

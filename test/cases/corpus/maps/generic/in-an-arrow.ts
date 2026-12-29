@@ -1,2 +1,2 @@
-function twice<T extends Copyable>(all: mut<T[]>): void { const f = (more: mut<T[]>): void => { more.pop(); }; f(all); }
+function twice<T extends Clone>(all: mut<T[]>): void { const f = (more: mut<T[]>): void => { more.pop(); }; f(all); }
 export function run(all: mut<(int32 | null)[]>): void { twice<int32 | null>(all); }

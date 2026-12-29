@@ -1,1 +1,0 @@
-function clear(type: mut<RecordType>): void { type.fields.clear(); }

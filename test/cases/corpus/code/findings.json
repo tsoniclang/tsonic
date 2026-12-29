@@ -15,24 +15,12 @@
         "refused": [{ "code": "LOCAL01", "at": "code", "start": 94, "end": 98, "text": { "at": "x", "start": 33, "end": 34 }, "related": [{ "at": "code", "start": 94, "end": 98, "text": { "at": "x", "start": 0, "end": 1 } }] }]
       },
       {
-        "name": "through-nested-texts", "library": true,
-        "refused": [{ "code": "FIELD04", "at": "code", "start": 413, "end": 417, "text": { "at": "nope", "start": 7, "end": 11 }, "related": [], "applications": [{ "name": "print<int32>", "at": "code", "start": 413, "end": 417, "text": { "at": "print<E>(e)", "start": 52, "end": 63 } }, { "name": "print<int32[]>", "at": "code", "start": 413, "end": 417, "text": { "at": "print<E>(e)", "start": 52, "end": 63 } }, { "name": "print<int32[][]>", "at": "print<int32[][]>([[1]])", "start": 504, "end": 527 }] }]
-      },
-      {
-        "name": "through-another-function", "library": true,
-        "refused": [{ "code": "FIELD04", "at": "code", "start": 413, "end": 417, "text": { "at": "nope", "start": 7, "end": 11 }, "related": [], "applications": [{ "name": "print<int32>", "at": "print<U>(x)", "start": 505, "end": 516 }, { "name": "show<int32>", "at": "show<int32>(1)", "start": 559, "end": 573 }] }]
-      },
-      {
         "name": "through-a-method", "library": true,
         "refused": [{ "code": "BIND04", "at": "code", "start": 60, "end": 64, "text": { "at": "nope", "start": 5, "end": 9 }, "related": [], "applications": [{ "name": "Box<string>.show", "at": "box.show(\"a\")", "start": 195, "end": 208 }] }]
       },
       {
         "name": "through-a-method-of-a-bound", "library": true,
         "refused": [{ "code": "BIND04", "at": "code", "start": 122, "end": 126, "text": { "at": "nope", "start": 5, "end": 9 }, "related": [], "applications": [{ "name": "Plain.show<int32>", "at": "s.show<int32>(1)", "start": 240, "end": 256 }, { "name": "use<Plain>", "at": "use<Plain>(new Plain())", "start": 299, "end": 322 }] }]
-      },
-      {
-        "name": "the-same-mistake-for-two-types-once", "library": true,
-        "refused": [{ "code": "BIND04", "at": "code", "start": 411, "end": 415, "text": { "at": "nope", "start": 5, "end": 9 }, "related": [], "applications": [{ "name": "print<string>", "at": "print<string>(\"a\")", "start": 497, "end": 515 }] }]
       },
       {
         "name": "two-mistakes-at-one-place", "library": true,

@@ -68,7 +68,7 @@
         },
         {
           "name": "width-from-constant-6", "library": true,
-          "refused": [{ "code": "NUM04", "at": "v", "start": 99, "end": 100, "related": [{ "at": "n", "start": 94, "end": 95 }] }]
+          "refused": [{ "code": "NUM04", "at": "v", "start": 101, "end": 102, "related": [{ "at": "n", "start": 96, "end": 97 }] }]
         }
       ]
     },

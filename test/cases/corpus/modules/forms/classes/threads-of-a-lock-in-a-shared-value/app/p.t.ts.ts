@@ -1,1 +1,0 @@
-export class A<T> { private v: Shared<T> | null; constructor() { this.v = null; } }

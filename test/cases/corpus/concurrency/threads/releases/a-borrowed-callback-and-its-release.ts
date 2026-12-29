@@ -11,7 +11,7 @@ class A {
         return apply(f);
     }
 }
-function send<T extends Sendable>(a: owned<T>): T { return move(a); }
+function send<T extends Send>(a: owned<T>): T { return move(a); }
 export function run(n: int32): int32 {
     const a = send(new A());
     const value = a.go(n);

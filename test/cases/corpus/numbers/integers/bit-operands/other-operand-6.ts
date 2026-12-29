@@ -1,2 +1,2 @@
-function g<T extends ImplicitlyCopyable>(x: T): T { return copy(x); }
+function g<T extends Copy>(x: T): T { return x.clone(); }
 export function f(): uint32 { return g(1) | 2; }

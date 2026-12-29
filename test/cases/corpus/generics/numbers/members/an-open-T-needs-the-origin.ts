@@ -1,1 +1,1 @@
-function max<T extends ImplicitlyCopyable>(x: T, y: T, b: boolean): T { return b ? x : y; }
+function max<T extends Copy>(x: T, y: T, b: boolean): T { return b ? x : y; }

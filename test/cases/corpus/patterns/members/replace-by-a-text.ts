@@ -1,1 +1,0 @@
-export function run(t: string): string { return t.replace(/a/, "b") + t.replaceAll(/a/, "$&"); }

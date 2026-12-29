@@ -45,8 +45,8 @@
           "refused": [{ "code": "CODE03", "at": "n", "start": 95, "end": 96, "related": [{ "at": "helper()", "start": 106, "end": 114 }, { "at": "code<() => int32>({ text: \"() => 4\", typ…", "start": 34, "end": 83 }] }]
         },
         {
-          "name": "reached-from-a-text", "library": true,
-          "refused": [{ "code": "CODE03", "at": "code", "start": 257, "end": 261, "related": [{ "at": "text()", "start": 275, "end": 281 }, { "at": "helper()", "start": 164, "end": 172 }, { "at": "code<() => int32>({ text: \"() => 4\", typ…", "start": 34, "end": 83 }] }]
+          "name": "reached-from-a-text", "graph": true, "library": true,
+          "refused": [{ "code": "CODE03", "at": "code", "start": 320, "end": 324, "related": [{ "at": "text()", "start": 338, "end": 344 }, { "at": "helper()", "start": 227, "end": 235 }, { "at": "code<() => int32>({ text: \"() => 4\", typ…", "start": 97, "end": 146 }] }]
         }
       ]
     },
@@ -54,12 +54,12 @@
       "rule": "a text that cannot be computed",
       "cases": [
         {
-          "name": "the-function-throws", "library": true,
-          "refused": [{ "code": "CONST04", "at": "code", "start": 128, "end": 132, "actual": "Throw", "reason": "no text", "related": [{ "at": "text()", "start": 146, "end": 152 }, { "at": "throw new Error(\"no text\");", "start": 60, "end": 87 }] }]
+          "name": "the-function-throws", "graph": true, "library": true,
+          "refused": [{ "code": "CONST04", "at": "code", "start": 191, "end": 195, "actual": "Throw", "reason": "no text", "related": [{ "at": "text()", "start": 209, "end": 215 }, { "at": "throw new Error(\"no text\");", "start": 123, "end": 150 }] }]
         },
         {
-          "name": "the-calls-to-the-error", "library": true,
-          "refused": [{ "code": "CONST04", "at": "print<string>(\"a\")", "start": 316, "end": 334, "actual": "Throw", "reason": "cannot be printed", "related": [{ "at": "code", "start": 232, "end": 236 }, { "at": "text(ast<T>())", "start": 255, "end": 269 }, { "at": "inner(type)", "start": 176, "end": 187 }, { "at": "throw new Error(\"cannot be printed\");", "start": 92, "end": 129 }] }]
+          "name": "the-calls-to-the-error", "graph": true, "library": true,
+          "refused": [{ "code": "CONST04", "at": "print<string>(\"a\")", "start": 379, "end": 397, "actual": "Throw", "reason": "cannot be printed", "related": [{ "at": "code", "start": 295, "end": 299 }, { "at": "text(ast<T>())", "start": 318, "end": 332 }, { "at": "inner(type)", "start": 239, "end": 250 }, { "at": "throw new Error(\"cannot be printed\");", "start": 155, "end": 192 }] }]
         }
       ]
     },
@@ -79,8 +79,8 @@
           "refused": [{ "code": "FIELD06", "at": "this.x", "start": 57, "end": 63, "related": [{ "at": "x", "start": 19, "end": 20 }] }]
         },
         {
-          "name": "the-structure-of-a-type-in-a-variable", "library": true,
-          "refused": [{ "code": "AST01", "at": "ast<int32>()", "start": 143, "end": 155 }]
+          "name": "the-structure-of-a-type-in-a-variable", "graph": true, "library": true,
+          "refused": [{ "code": "AST01", "at": "ast<int32>()", "start": 206, "end": 218 }]
         }
       ]
     }

@@ -1,1 +1,0 @@
-function number(type: TypeReference): uint32 { return type.type; }

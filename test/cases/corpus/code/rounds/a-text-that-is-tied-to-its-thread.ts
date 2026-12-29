@@ -1,7 +1,7 @@
 interface Go { go(): void; }
 function make(): Go { while (true) {} }
 function held(): int32 { const g = make(); return 1; }
-function send<T extends Sendable>(t: T): void {}
+function send<T extends Send>(t: T): void {}
 class Box<T> {
     value: T;
     constructor(value: owned<T>) { this.value = move(value); }

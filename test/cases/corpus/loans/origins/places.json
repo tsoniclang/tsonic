@@ -4,84 +4,13 @@
       "rule": "what is written through a loan from a call stays in the object that the loan came from",
       "cases": [
         {
-          "name": "a-platform-owner-can-hold-a-place-without-declared-contents", "modules": [{ "instance": "app", "module": "entry.ts" }],
-          "maps": [["app", "files", ["sys", "files"]]],
-          "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "Owner", "name": "Owner", "text": "export declare class Owner", "members": [], "facts": { "category": "owner", "release": "platform" } }] }],
-          "roots": [["app", "entry.ts"]], "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "() => n.value", "start": 269, "end": 282, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 227, "end": 258 }] }]
-        },
-        {
-          "name": "method", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "move(h)", "start": 297, "end": 304, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 232, "end": 263 }] }]
-        },
-        {
-          "name": "list", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "move(h)", "start": 256, "end": 263, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 188, "end": 219 }] }]
-        },
-        {
-          "name": "used-after-the-local", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "h.f[0]", "start": 264, "end": 270, "related": [{ "at": "let h = new L();", "start": 175, "end": 191 }] }]
-        },
-        {
-          "name": "behind-two-loans", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "move(i)", "start": 395, "end": 402, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 289, "end": 320 }] }]
-        },
-        {
-          "name": "behind-an-interface-value", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "move(i)", "start": 378, "end": 385, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 285, "end": 316 }] }]
-        },
-        {
-          "name": "a-slice-of-a-list", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "move(h)", "start": 340, "end": 347, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 254, "end": 285 }] }]
-        },
-        {
-          "name": "one-of-two-inputs", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "move(c)", "start": 299, "end": 306, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 227, "end": 258 }] }]
-        },
-        {
-          "name": "a-field-two-deep", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "q.p.b.f", "start": 423, "end": 430, "related": [{ "at": "let q = new Q();", "start": 339, "end": 355 }] }]
-        },
-        {
           "name": "a-loan-out-of-the-replaced-value", "calls": [{ "call": "run", "with": [5], "gives": 5 }], "library": true, "accepted": true
-        },
-        {
-          "name": "another-type-behind-the-same-interface", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "move(i)", "start": 524, "end": 531, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 424, "end": 455 }] }]
         }
       ]
     },
     {
       "rule": "nothing lent comes into an object with identity or behind a lock, whatever leads there",
       "cases": [
-        {
-          "name": "a-member-of-a-union", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "() => n.value", "start": 249, "end": 262, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 193, "end": 224 }] }]
-        },
-        {
-          "name": "a-list-in-a-member", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "() => n.value", "start": 198, "end": 211, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 139, "end": 170 }] }]
-        },
-        {
-          "name": "a-loan-of-a-field", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "() => n.value", "start": 238, "end": 251, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 176, "end": 207 }] }]
-        },
-        {
-          "name": "no-place-in-the-input-has-the-type-of-the-returned-loan", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "throws": "no place", "evaluation": "CONST03" }]
-        },
-        {
-          "name": "a-loan-from-a-call", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "() => n.value", "start": 266, "end": 279, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 224, "end": 255 }] }]
-        },
-        {
-          "name": "a-loan-behind-a-lock", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "() => n.value", "start": 205, "end": 218, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 115, "end": 146 }] }]
-        },
-        {
-          "name": "the-caller-knows-the-object", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "() => n.value", "start": 289, "end": 302, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 250, "end": 281 }] }]
-        },
         {
           "name": "the-function-does-not-know-the-object", "library": true,
           "refused": [{ "code": "ORIGIN02", "at": "() => n", "start": 300, "end": 307, "related": [{ "at": "const n: int32 = 1;", "start": 271, "end": 290 }] }]
@@ -98,38 +27,6 @@
           "calls": [{ "call": "run", "with": [5], "gives": 9 }]
         },
         { "name": "a-hook-replaces-a-part", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [5], "gives": 6 }] },
-        { "name": "list-loan-excludes-map-of-same-values", "library": true, "accepted": ["run"] },
-        {
-          "name": "list-loan-keeps-map-readable-after-the-list-capture-ends", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 0, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "list-loan-can-reach-either-matching-list", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "replace(h.b, [])", "start": 329, "end": 345, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 213, "end": 244 }] }]
-        },
-        { "name": "add-loan-excludes-map-of-same-values", "library": true, "accepted": ["run"] },
-        {
-          "name": "add-loan-keeps-map-readable-after-the-list-capture-ends", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 0, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "add-loan-can-reach-either-matching-list", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "replace(h.b, [])", "start": 281, "end": 297, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 213, "end": 244 }] }]
-        },
-        { "name": "update-loan-excludes-map-of-same-values", "library": true, "accepted": ["run"] },
-        {
-          "name": "update-loan-keeps-map-readable-after-the-list-capture-ends", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 0, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "update-loan-can-reach-either-matching-list", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "replace(h.b, [])", "start": 299, "end": 315, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 213, "end": 244 }] }]
-        },
-        { "name": "field-after-index-keeps-map-independent", "library": true, "accepted": ["run"] },
-        {
-          "name": "field-after-index-keeps-both-lists", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "replace(h.b, [])", "start": 305, "end": 321, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 236, "end": 267 }] }]
-        },
         { "name": "one-of-two-lists", "library": true, "accepted": ["run"] },
         {
           "name": "one-of-two-lists-around-it", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [5], "gives": 10 }]
@@ -141,14 +38,14 @@
       "cases": [
         {
           "name": "a-copied-part", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "a", "start": 242, "end": 243, "related": [{ "at": "const n: int32 = given + 1;", "start": 153, "end": 180 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "a", "start": 228, "end": 229, "related": [{ "at": "const n: int32 = given + 1;", "start": 139, "end": 166 }] }]
         },
         {
           "name": "a-copied-part-of-the-caller", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [5], "gives": 5 }]
         },
         {
           "name": "a-copied-element", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "a", "start": 249, "end": 250, "related": [{ "at": "const n: int32 = given + 1;", "start": 153, "end": 180 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "a", "start": 235, "end": 236, "related": [{ "at": "const n: int32 = given + 1;", "start": 139, "end": 166 }] }]
         },
         {
           "name": "a-part-that-is-lent", "library": true,

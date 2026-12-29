@@ -1,8 +1,8 @@
 interface Shape { area(): int32; scaled(by: int32): int32; }
 interface Counter { next(this: mut<this>): int32; }
 interface Source<T> { read(): T; }
-class Cell<T extends ImplicitlyCopyable> implements Source<T> { v: T; constructor(v: T) { this.v = v; } read(): T { return this.v; } }
-class Pair<T extends ImplicitlyCopyable> implements Source<T> {
+class Cell<T extends Copy> implements Source<T> { v: T; constructor(v: T) { this.v = v; } read(): T { return this.v; } }
+class Pair<T extends Copy> implements Source<T> {
     first: int32; readonly second: T; constructor(first: owned<int32>, second: T) { this.first = first; this.second = second; } read(): T { return this.second; }
 }
 function number(s: Source<int32>): int32 { return s.read(); }

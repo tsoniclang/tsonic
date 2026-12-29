@@ -13,7 +13,7 @@
       },
       {
         "name": "a-value-is-moved-in", "library": true,
-        "refused": [{ "code": "BODY04", "at": "b", "start": 153, "end": 154, "related": [{ "at": "b: owned<Item>", "start": 99, "end": 113 }], "expected": "ImplicitlyCopyable", "actual": "Nominal" }]
+        "refused": [{ "code": "BODY04", "at": "b", "start": 153, "end": 154, "related": [{ "at": "b: owned<Item>", "start": 99, "end": 113 }], "expected": "Copy", "actual": "Nominal" }]
       },
       {
         "name": "there-is-no-new", "library": true,

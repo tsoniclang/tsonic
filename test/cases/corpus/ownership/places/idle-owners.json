@@ -92,15 +92,15 @@
         { "name": "inside-of-an-object", "library": true, "accepted": [] },
         {
           "name": "other-bounds", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "}", "start": 74, "end": 75, "related": [{ "at": "value: owned<T>", "start": 50, "end": 65 }] }]
+          "refused": [{ "code": "FINISH02", "at": "}", "start": 60, "end": 61, "related": [{ "at": "value: owned<T>", "start": 36, "end": 51 }] }]
         },
         {
           "name": "an-unknown-class-with-a-type-that-can-be-copied", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "}", "start": 88, "end": 89, "related": [{ "at": "value: owned<F<T>>", "start": 61, "end": 79 }] }]
+          "refused": [{ "code": "FINISH02", "at": "}", "start": 85, "end": 86, "related": [{ "at": "value: owned<F<T>>", "start": 58, "end": 76 }] }]
         },
         {
           "name": "its-release-is-still-a-use-of-a-loan", "library": true,
-          "refused": [{ "code": "ACCESS03", "at": "n", "start": 237, "end": 238, "related": [{ "at": "new View(n)", "start": 224, "end": 235 }] }]
+          "refused": [{ "code": "ACCESS03", "at": "n", "start": 231, "end": 232, "related": [{ "at": "new View(n)", "start": 218, "end": 229 }] }]
         },
         {
           "name": "discard-a-copyable-owner-without-finishing-it", "library": true, "accepted": ["run"],

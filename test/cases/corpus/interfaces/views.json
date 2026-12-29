@@ -38,14 +38,6 @@
           ]
         },
         {
-          "name": "other-types-of-the-language",
-          "library": true,
-          "refused": [
-            {"code": "BODY02", "at": "items", "start": 174, "end": 179, "related": [{"at": "borrow<Reading<string>>", "start": 148, "end": 171}], "expected": "Interface", "actual": "Map"},
-            {"code": "BODY02", "at": "items", "start": 265, "end": 270, "related": [{"at": "borrow<Reading<uint32>>", "start": 239, "end": 262}], "expected": "Interface", "actual": "String"}
-          ]
-        },
-        {
           "name": "a-slice-has-no-size",
           "library": true,
           "refused": [

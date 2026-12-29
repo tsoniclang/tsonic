@@ -14,11 +14,11 @@
         { "name": "fresh-moved-explicitly-copied-owners-1", "accepted": true },
         {
           "name": "fresh-moved-explicitly-copied-owners-2",
-          "refused": [{ "code": "BODY04", "at": "item", "start": 130, "end": 134, "related": [{ "at": "item", "start": 106, "end": 110 }] }]
+          "refused": [{ "code": "BODY04", "at": "item", "start": 127, "end": 131, "related": [{ "at": "item", "start": 103, "end": 107 }] }]
         },
         {
           "name": "fresh-moved-explicitly-copied-owners-3",
-          "refused": [{ "code": "BODY04", "at": "item", "start": 146, "end": 150, "related": [{ "at": "item", "start": 106, "end": 110 }] }]
+          "refused": [{ "code": "BODY04", "at": "item", "start": 143, "end": 147, "related": [{ "at": "item", "start": 103, "end": 107 }] }]
         },
         {
           "name": "fresh-moved-copied-owners-supply-owned", "library": true, "accepted": ["run"],

@@ -25,11 +25,11 @@
       "cases": [
         {
           "name": "a-bound-in-a-text", "library": true,
-          "refused": [{ "code": "BOUND01", "at": "code", "start": 146, "end": 150, "text": { "at": "Cat", "start": 17, "end": 20 }, "related": [{ "at": "T extends Copyable", "start": 44, "end": 62 }] }]
+          "refused": [{ "code": "BOUND01", "at": "code", "start": 143, "end": 147, "text": { "at": "Cat", "start": 17, "end": 20 }, "related": [{ "at": "T extends Clone", "start": 44, "end": 59 }] }]
         },
         {
           "name": "a-bound-in-a-function", "library": true,
-          "refused": [{ "code": "BOUND01", "at": "Cat", "start": 151, "end": 154, "related": [{ "at": "T extends Copyable", "start": 44, "end": 62 }] }]
+          "refused": [{ "code": "BOUND01", "at": "Cat", "start": 148, "end": 151, "related": [{ "at": "T extends Clone", "start": 44, "end": 59 }] }]
         },
         {
           "name": "a-name-that-nothing-has-in-a-text", "library": true,

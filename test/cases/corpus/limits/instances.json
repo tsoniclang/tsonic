@@ -8,7 +8,6 @@
           "limited": { "dimension": "instances", "used": 2000, "requested": "1" }
         },
         { "name": "a-class-around-a-class", "limited": { "dimension": "instances", "used": 100000, "requested": "1" } },
-        { "name": "a-union-in-each-class", "limited": { "dimension": "instances", "used": 100000, "requested": "1" } },
         { "name": "a-list-in-a-list", "limited": { "dimension": "instances", "used": 100000, "requested": "1" } }
       ]
     },

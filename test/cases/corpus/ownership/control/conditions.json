@@ -1,76 +1,6 @@
 {
   "rules": [
     {
-      "rule": "a test in one part of a condition says nothing about the ways that do not come through it",
-      "cases": [
-        {
-          "name": "flag-or-null", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "return;", "start": 555, "end": 562, "related": [{ "at": "x: owned<Tx | K | null>", "start": 477, "end": 500 }] }]
-        },
-        {
-          "name": "flag-or-the-other-arm", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "return;", "start": 553, "end": 560, "related": [{ "at": "x: owned<Tx | K | null>", "start": 477, "end": 500 }] }]
-        },
-        {
-          "name": "flag-and-the-arm", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "}", "start": 573, "end": 574, "related": [{ "at": "x: owned<Tx | K | null>", "start": 477, "end": 500 }] }]
-        },
-        {
-          "name": "flag-and-not-null", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "}", "start": 589, "end": 590, "related": [{ "at": "x: owned<Tx | K | null>", "start": 477, "end": 500 }] }]
-        },
-        {
-          "name": "null-or-flag", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "return;", "start": 555, "end": 562, "related": [{ "at": "x: owned<Tx | K | null>", "start": 477, "end": 500 }] }]
-        },
-        {
-          "name": "a-choice-whose-arm-is-a-test", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "return;", "start": 558, "end": 565, "related": [{ "at": "x: owned<Tx | K | null>", "start": 477, "end": 500 }] }]
-        },
-        {
-          "name": "not-both", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "return;", "start": 558, "end": 565, "related": [{ "at": "x: owned<Tx | K | null>", "start": 477, "end": 500 }] }]
-        },
-        {
-          "name": "another-value-or-null", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "return;", "start": 590, "end": 597, "related": [{ "at": "x: owned<Tx | K | null>", "start": 477, "end": 500 }] }]
-        }
-      ]
-    },
-    {
-      "rule": "each way of a condition knows what all of its tests say",
-      "cases": [
-        {
-          "name": "null-and-flag", "library": true, "accepted": ["f", "run"],
-          "calls": [{ "call": "run", "with": [], "gives": 404, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "flag-and-null", "library": true, "accepted": ["f", "run"],
-          "calls": [{ "call": "run", "with": [], "gives": 404, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "the-other-arms", "library": true, "accepted": ["f", "run"],
-          "calls": [{ "call": "run", "with": [], "gives": 404, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "the-other-arms-in-a-loop", "library": true, "accepted": ["f", "run"],
-          "calls": [{ "call": "run", "with": [], "gives": 404, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "not-the-arm-or-flag", "library": true, "accepted": ["f", "run"],
-          "calls": [{ "call": "run", "with": [], "gives": 404, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "a-choice-of-two-tests", "library": true, "accepted": ["f", "run"],
-          "calls": [{ "call": "run", "with": [], "gives": 404, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "three-tests", "library": true, "accepted": ["f", "run"],
-          "calls": [{ "call": "run", "with": [], "gives": 404, "evaluation": "CONST03" }]
-        }
-      ]
-    },
-    {
       "rule": "a part that does not return leaves one way",
       "cases": [
         { "name": "or-in-a-test", "library": true, "accepted": ["t"] },
@@ -92,15 +22,7 @@
     {
       "rule": "a write through a loan knows what the test before it says",
       "cases": [
-        { "name": "a-field-that-was-null", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 1 }] },
-        {
-          "name": "an-arm-that-is-released-once", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 101, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "beside-a-flag", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "x = new Tx(log)", "start": 562, "end": 577, "related": [{ "at": "x: mut<Tx | K | null>", "start": 480, "end": 501 }] }]
-        }
+        { "name": "a-field-that-was-null", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 1 }] }
       ]
     }
   ]

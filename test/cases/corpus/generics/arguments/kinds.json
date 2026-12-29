@@ -5,20 +5,20 @@
       "cases": [
         {
           "name": "unrestricted-constructor-must-admit-arbitrary-1",
-          "refused": [{ "code": "KIND02", "at": "Restricted", "start": 204, "end": 214, "related": [{ "at": "T extends Copyable", "start": 164, "end": 182 }] }]
+          "refused": [{ "code": "KIND02", "at": "Restricted", "start": 187, "end": 197, "related": [{ "at": "T extends Clone", "start": 150, "end": 165 }] }]
         },
         {
           "name": "unrestricted-constructor-must-admit-arbitrary-2",
-          "refused": [{ "code": "BOUND01", "at": "U", "start": 212, "end": 213, "related": [{ "at": "T extends Copyable", "start": 164, "end": 182 }] }]
+          "refused": [{ "code": "BOUND01", "at": "U", "start": 195, "end": 196, "related": [{ "at": "T extends Clone", "start": 150, "end": 165 }] }]
         },
         { "name": "unrestricted-constructor-must-admit-arbitrary-3", "accepted": true },
         {
           "name": "unrestricted-constructor-must-admit-arbitrary-4",
-          "refused": [{ "code": "KIND02", "at": "Restricted", "start": 204, "end": 214, "related": [{ "at": "Drawable", "start": 174, "end": 182 }] }]
+          "refused": [{ "code": "KIND02", "at": "Restricted", "start": 190, "end": 200, "related": [{ "at": "Drawable", "start": 160, "end": 168 }] }]
         },
         {
           "name": "unrestricted-constructor-must-admit-arbitrary-5",
-          "refused": [{ "code": "BOUND01", "at": "U", "start": 212, "end": 213, "related": [{ "at": "Drawable", "start": 174, "end": 182 }] }]
+          "refused": [{ "code": "BOUND01", "at": "U", "start": 198, "end": 199, "related": [{ "at": "Drawable", "start": 160, "end": 168 }] }]
         },
         { "name": "unrestricted-constructor-must-admit-arbitrary-6", "accepted": true },
         {
