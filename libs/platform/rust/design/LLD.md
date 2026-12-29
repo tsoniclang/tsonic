@@ -34,6 +34,10 @@ Return the complete native display text as a single string. Formatting
 and placement in a console record belong to the caller. Do not send a
 stack query to a different process or a service.
 
+For a restored failure, expose its stored kind and native code through
+the same fault operation as local I/O. Return numeric codes and names
+separately. An absent detail stays absent. Classify only local I/O here.
+
 ## 3. Program and process
 
 `src/system/host.ts` declares a total boolean with the
