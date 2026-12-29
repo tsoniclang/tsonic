@@ -1145,3 +1145,24 @@ and saved coordinates. A copied input uses the actual observation for
 its snapshot. A selected independent input in `Signature.homes` travels
 as a value before its home is initialized. A read-only iteration value
 without an address requirement may likewise provide a snapshot.
+
+### Checking emitted outcomes
+
+Follow [the shared writer contract](../../../shared/design/hld/writers.md#checking-emitted-outcomes).
+A frame starts with the selected body's `emission()`. Its obligations
+are independent of visits. A call records replacement in the arm that
+performs the range operation, separately from failure. A store does so
+at the selected installation. Ordinary lexical edges and propagation
+use native disposition only when the CLR performs the transfer without
+extra work. Local completion, failure, loop exhaustion, close and
+return report the actual group or the supplied resumption index where
+their work is emitted. Report an impossible alternative as such.
+Never report from a query, preflight scan or group comparison.
+Every accepted body passes `check()`. Shared's negative test in
+`test/program/control/emission.mjs` omits only the replacement of
+a clear. The C# target also runs the ordered failing-end examples
+against actual emitted code. A complete mask cannot prove order.
+
+For target dispatch the only input from a link is `Dispatch.callable`.
+Its supplier selects a body number or an external key. Use the
+published callable type directly without a reverse table of nodes.

@@ -1,3 +1,4 @@
+import type { Emission } from "@program/targets/control/bodies";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import { Requirements } from "../../layout/requirements.js";
@@ -19,6 +20,7 @@ export class Frame {
     site: SourceSite;
     readonly homes: Homes;
     routine: Routine;
+    emission: Emission;
     finalizers: uint32[];
     issue: Refusal | null;
     line: Line;
@@ -57,7 +59,13 @@ export class Frame {
     }
 
     /** [lld] Enter the initial context with the signature and homes prepared. Source owns all immutable projected entries. */
-    constructor(routine: owned<Routine>, homes: owned<Homes>, requests: owned<Requirements>, site: SourceSite) {
+    constructor(
+        routine: owned<Routine>,
+        homes: owned<Homes>,
+        requests: owned<Requirements>,
+        site: SourceSite,
+        emission: owned<Emission>,
+    ) {
         design();
     }
 
@@ -76,7 +84,7 @@ export class Frame {
         design();
     }
 
-    /** [lld] Consume the whole frame and extract its routine, or return the first capability refusal. */
+    /** [lld] Consume the whole frame and extract its routine, or return the first capability refusal. Require emission.check before accepting the body. */
     finish(this: owned<Frame>, layout: mut<Layout>, program: Program): Routine | Refusal {
         design();
     }

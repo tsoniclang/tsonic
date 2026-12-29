@@ -8,7 +8,7 @@ export function descriptorConversion(program: Program, from: TypeId, to: TypeId)
     design();
 }
 
-/** [lld] CLR dispatch tables from selected targets, callback suppliers and result dispatch families. */
+/** [lld] Read each Dispatch.callable(link) once. Use the supplied type and distinguish a body number from an external id. Ignore a non-callable link. Never invert dispatch nodes. */
 export class Alternatives {
     readonly selected: borrow<Selection, selected>;
     consuming: Set<uint32>;
