@@ -1,3 +1,4 @@
+import { replace } from "lang:storage";
 import { optionalPayload } from "@program/types/type-contents";
 import { scalarInput } from "../layout/loan.js";
 import { neverFails } from "@core/bodies/verified";

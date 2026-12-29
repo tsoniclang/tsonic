@@ -1,3 +1,4 @@
+import { replace } from "lang:storage";
 import { type Field, type ClassLayout, Cleanup, type InterfaceLayout } from "@core/storage/layout";
 import { optionalText } from "../layout/union.js";
 import { fieldAt, ownStruct } from "../layout/class.js";

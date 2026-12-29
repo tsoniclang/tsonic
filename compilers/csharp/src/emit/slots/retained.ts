@@ -103,8 +103,8 @@ class Nodes {
             if (actuals === null) {
                 throw new Error("Missing implementation nodes");
             }
-            const result = this.results.get(`F${target}`);
-            const output = this.results.get(key(table.id, table.slot));
+            const result = this.resultNode(`F${target}`);
+            const output = this.resultNode(key(table.id, table.slot));
             if (result !== null && output !== null) {
                 this.ranges.connect(result, output);
             }
@@ -134,7 +134,7 @@ class Nodes {
 
     call(this: mut<Nodes>, base: uint32, invoke: Invoke, target: Reference | null): void {
         const name = invoke.direct ? `F${invoke.method}` : key(invoke.method, invoke.slot);
-        const result = this.results.get(name);
+        const result = this.resultNode(name);
         if (!invoke.native && result !== null && target !== null) {
             this.ranges.connect(result, base + target.slot);
         }
@@ -154,6 +154,10 @@ class Nodes {
         }
     }
 
+    private resultNode(name: string): uint32 | null {
+        return this.results.get(name);
+    }
+
     record(this: mut<Nodes>, row: Routine, at: uint32): void {
         const base = this.starts[at];
         for (const input of row.inputs) {
@@ -166,7 +170,7 @@ class Nodes {
                 this.held.replace(base + slot, 1);
             }
         }
-        const output = this.results.get(`F${row.method}`);
+        const output = this.resultNode(`F${row.method}`);
         for (const item of row.nodes) {
             if (is<Return>(item) && output !== null && item.slot !== null) {
                 this.ranges.connect(base + item.slot, output);
@@ -244,7 +248,7 @@ class Nodes {
     }
 
     result(name: string, type: Type): Type {
-        const node = this.results.get(name);
+        const node = this.resultNode(name);
         return node !== null && this.spans.at(node) !== 0 ? stackView(type) : type;
     }
 

@@ -52,15 +52,16 @@ class Links {
         if (row === null) {
             throw new Error("Missing prefix step");
         }
+        const sources = row.sources;
         let decision: boolean | null = row.canGive;
-        if (!row.canGive && row.sources.count !== 0) {
-            const first = code.source(code.at(row.sources, 0));
+        if (!row.canGive && sources.count !== 0) {
+            const first = code.source(code.at(sources, 0));
             if (is<Direct>(first)) {
                 decision = this.selected(code, first.step);
             } else {
                 decision = this.selected(code, first.store);
-                for (let i: uint32 = 1; i < row.sources.count; i += 1) {
-                    const arm = code.source(code.at(row.sources, i));
+                for (let i: uint32 = 1; i < sources.count; i += 1) {
+                    const arm = code.source(code.at(sources, i));
                     if (!is<Arm>(arm)) {
                         throw new Error("Mixed prefix source kinds");
                     }

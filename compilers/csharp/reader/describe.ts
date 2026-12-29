@@ -1,3 +1,4 @@
+import { replace } from "lang:storage";
 import type { Document } from "./packages/document";
 import { Spellings } from "./packages/identity";
 import { Marker, constructors } from "./markers";

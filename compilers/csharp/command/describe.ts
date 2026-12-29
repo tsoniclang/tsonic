@@ -27,8 +27,8 @@ export class References {
     }
 
     describe(this: mut<References>, question: Question, answer: mut<Answer>, classLibrary: boolean): void {
-        for (const folder of question.libraries) {
-            this.providers.roots.push(realpathSync(folder));
+        for (const library of question.libraries) {
+            this.providers.roots.push(realpathSync(library.folder));
         }
         if (question.uses.len() === 0 && !question.library) {
             return;
@@ -97,7 +97,7 @@ export class References {
             this.modules.push(move(lib));
         }
         this.reader.dependencies(this.modules, question.members);
-        publish(this.modules, answer);
+        publish(this.modules, question.sourceType("Pointer"), answer);
         for (let i: uint32 = 0; i < question.uses.len(); i += 1) {
             const use: borrow<Use> = question.uses[i];
             const space = moduleKey(use);

@@ -1,3 +1,4 @@
+import type { SourceType } from "@command/project/question";
 import { assemblyInstance } from "../src/layout/platform";
 import { Answer, OmittedInput, OmittedType } from "@command/project/answer";
 import { Library } from "../reader/describe";
@@ -73,7 +74,7 @@ function references(lib: Library, declared: mut<Set<string>>, answer: mut<Answer
     }
 }
 
-function pointerRole(lib: Library, answer: mut<Answer>): void {
+function pointerType(lib: Library, pointer: SourceType, answer: mut<Answer>): void {
     for (const row of lib.items) {
         let needed = row.link.result === "Pointer";
         for (const part of row.link.conversions) {
@@ -82,13 +83,13 @@ function pointerRole(lib: Library, answer: mut<Answer>): void {
             }
         }
         if (needed) {
-            answer.referRole("Pointer", "pointer.Pointer");
+            answer.referSource("Pointer", pointer.instance, pointer.module, pointer.exported);
             return;
         }
     }
 }
 
-export function publish(modules: Library[], answer: mut<Answer>): void {
+export function publish(modules: Library[], pointer: SourceType, answer: mut<Answer>): void {
     let declared = new Set<string>();
     for (const lib of modules) {
         for (const row of lib.items) {
@@ -103,7 +104,7 @@ export function publish(modules: Library[], answer: mut<Answer>): void {
     let published = new Set<string>();
     for (const lib of modules) {
         answer.module(assemblyInstance, lib.module, lib.module, lib.content);
-        pointerRole(lib, answer);
+        pointerType(lib, pointer, answer);
         for (const row of lib.references) {
             if (row.type) {
                 answer.refer(row.name, row.id);

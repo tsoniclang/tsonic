@@ -1,3 +1,4 @@
+import { replace } from "lang:storage";
 import { executorInputs } from "../selection/runtime/executor.js";
 import { reportSource } from "../printer/runtime/reports.js";
 import { unsupportedWord } from "../selection/machine.js";
