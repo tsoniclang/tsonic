@@ -1,3 +1,4 @@
+import { Host, Ordinary } from "@program/targets/control/bodies";
 import type { DeliveryKey, InstanceId, InstanceKey } from "@core/storage/key";
 import { CallableConstant, type Constant } from "@core/storage/constant";
 import { move, is, type mut, type uint32 } from "@platform/core";
@@ -20,7 +21,8 @@ import { TakenNames } from "./taken.js";
 function subject(program: Program, layout: Layout, id: InstanceId, structs: OutputStructs): TypeId | null {
     const instance = program.instance(id);
     const owner = instance.application.owner;
-    if (owner === null || instance.form.receiver !== null || instance.form.waits || instance.form.yields) {
+    const selected = layout.selected.body(layout.selected.facts.bodies.instance(id), new Host());
+    if (owner === null || !is<Ordinary>(selected.form)) {
         return null;
     }
     if (!instance.signature.receiver || instance.signature.inputs.count === 0 || !structs.uses(owner)) {

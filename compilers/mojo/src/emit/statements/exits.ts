@@ -1,4 +1,4 @@
-import { type TypeId, ownedPassing, PassingMode } from "@types/rows/type-rows";
+import { type TypeId, ownedPassing, readPassing, mutablePassing } from "@types/rows/type-rows";
 import { valueType, contentType } from "../types/typing.js";
 import { Check, Install, Leave, type Point, ExpressionRef, type StatementRef } from "@core/bodies/structure";
 import {
@@ -276,7 +276,8 @@ export function callResult(
     } else if (is<CallSignature>(signature)) {
         mode = signature.content;
     } else {
-        mode = new PassingMode(reading.program.types.resultBinding(signature).access);
+        const access = reading.program.types.resultBinding(signature).access;
+        mode = access.read() ? readPassing : access.mutable() ? mutablePassing : ownedPassing;
     }
     const held = heldAs(frame.link, type, mode);
     const kind = frame.link.program.types.kind(type);

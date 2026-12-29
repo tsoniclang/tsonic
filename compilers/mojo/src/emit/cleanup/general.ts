@@ -2,28 +2,13 @@ import type { Guard, Departure } from "@program/targets/control/events";
 import type { ExpressionId } from "../frame/expression.js";
 import { Installation, install } from "../statements/stores.js";
 import { passThrough, onFailure } from "../statements/exits.js";
-import {
-    type Work,
-    type InstallValue,
-    type Step,
-    Guarded,
-    Install,
-    type GeneralRef,
-    StepRef,
-} from "@program/targets/control/cleanup";
+import { type Work, type InstallValue, type Step, Guarded, Install, StepRef } from "@program/targets/control/cleanup";
 import type { Reading } from "../frame/source.js";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { type borrow, is, Error, type mut } from "@platform/core";
 import { If, Protect } from "../../tree/statement.js";
 import { guard, applyChanges, writeEnd } from "./ends.js";
 import type { Frame } from "../frame/frame.js";
-
-export function writeGeneral(reading: Reading, frame: mut<Frame>, plan: GeneralRef): void {
-    const steps: borrow<List<Step>> = rowAt(reading.cleanup.generals, plan.position).steps;
-    if (rowCount(steps) !== 0) {
-        writeStep(reading, frame, new StepRef(plan, 0), null);
-    }
-}
 
 export function writeStep(reading: Reading, frame: mut<Frame>, at: StepRef, installation: Installation | null): void {
     const steps: borrow<List<Step>> = rowAt(reading.cleanup.generals, at.plan.position).steps;

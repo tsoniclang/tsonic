@@ -1,9 +1,10 @@
+import type { SelectedKernels } from "@program/targets/control/select";
+import { exchangeRow, appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { Host } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import type { Instance } from "@core/bodies/function";
 import type { InstanceId, InstanceKey, ModuleConstantId, ModuleConstantKey } from "@core/storage/key";
 import { type borrow, Error, move, type origins, type owned, type uint32 } from "@platform/core";
-import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Entry, ModuleConstant } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import type { OutputOrder } from "./exports.js";
@@ -86,13 +87,14 @@ export class OutputNames {
         this.structs = move(structs);
         this.hosts = createList<string>();
         for (let i: uint32 = 0; i < rowCount(program.kernels.hosts); i += 1) {
-            if (!order.selection.facts.kernels.includesHost(i)) {
-                appendRow(this.hosts, "");
-                continue;
-            }
-            const number = order.selection.facts.kernels.hostNumber(i);
-            const body = order.selection.body(number, new Host());
-            appendRow(this.hosts, names.free(homeOf(program, body).position, "launch"));
+            appendRow(this.hosts, "");
+        }
+        const selected: borrow<SelectedKernels> = order.selection.facts.kernels;
+        for (let i: uint32 = 0; i < selected.hosts.count(); i += 1) {
+            const index = selected.hosts.at(i).position;
+            const body = order.selection.body(selected.hostNumber(index), new Host());
+            const name = names.free(homeOf(program, body).position, "launch");
+            exchangeRow(this.hosts, index, name);
         }
         this.methods = new Methods(program, layout, this.structs);
         this.constructors = move(constructors);

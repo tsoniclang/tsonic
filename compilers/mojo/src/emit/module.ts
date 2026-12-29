@@ -1,5 +1,6 @@
 import { Host } from "@program/targets/control/bodies";
-import { siteOf, type Program } from "@program/rows/program";
+import { siteOf } from "@program/targets/refusal";
+import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { writeBody } from "./body.js";
 import { TextConstant } from "@core/storage/constant";

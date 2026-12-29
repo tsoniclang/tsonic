@@ -1,21 +1,8 @@
-import {
-    Impossible,
-    type Outcome,
-    ErrorDelivery,
-    ExhaustedDelivery,
-    Path,
-    ValueDelivery,
-    RequestDelivery,
-    type Suspension,
-    type Resumption,
-    type Delivery,
-} from "@program/targets/control/events";
-import { handled, disposition } from "../frame/signals.js";
+import { Impossible, type Outcome, Path, type Suspension, type Resumption } from "@program/targets/control/events";
+import { handled } from "../frame/signals.js";
 import {
     signalClosed,
-    signalCompleted,
     signalFailed,
-    signalExhausted,
     nativeSignal,
     writtenSignal,
     impossibleSignal,
@@ -54,7 +41,7 @@ import { driverClose, closePaused, closeUnopened } from "./close.js";
 import { type Expression, Specialize, receiver } from "../../tree/expression.js";
 import { IdList } from "@base/identity/list";
 import type { Type } from "../../tree/type.js";
-import { passThrough, complete, follow, onFailure } from "../statements/exits.js";
+import { passThrough, complete, onFailure } from "../statements/exits.js";
 import type { Reading } from "../frame/source.js";
 import { ExpressionRef } from "@core/bodies/structure";
 import { Error, is, type uint32, type borrow, type mut } from "@platform/core";
@@ -75,33 +62,10 @@ export function suspend(reading: Reading, frame: mut<Frame>, wait: Suspension, a
     frame.statement(new Return(signal));
 }
 
-export function resume(
-    reading: Reading,
-    frame: mut<Frame>,
-    wait: Suspension,
-    active: Resumption,
-    delivery: Delivery,
-): void {
+function resume(reading: Reading, frame: mut<Frame>, wait: Suspension, active: Resumption): void {
     const outer = frame.context;
     frame.context = new ActiveRow(wait.point, active.context);
-    const event = eventAt(reading.body, wait.resume);
-    const edges = outcomesAt(event, frame.contextAt(event));
-    if (is<ErrorDelivery>(delivery)) {
-        follow(reading, frame, edges.failed);
-        if (edges.failed !== null) {
-            handled(reading, frame, event, signalFailed, disposition(edges.failed));
-        }
-    } else if (is<ExhaustedDelivery>(delivery)) {
-        follow(reading, frame, edges.exhausted);
-        if (edges.exhausted !== null) {
-            handled(reading, frame, event, signalExhausted, disposition(edges.exhausted));
-        }
-    } else {
-        follow(reading, frame, edges.completed);
-        if (edges.completed !== null) {
-            handled(reading, frame, event, signalCompleted, disposition(edges.completed));
-        }
-    }
+    complete(reading, frame, wait.resume);
     frame.context = outer;
 }
 
@@ -212,7 +176,7 @@ export function awaitTask(reading: Reading, frame: mut<Frame>, wait: Suspension,
         (error === null || !is<Path>(error) || passThrough(reading, frame, error.transfer)) &&
         (completed === null || !is<Path>(completed))
     ) {
-        resume(reading, frame, wait, active, new ValueDelivery());
+        resume(reading, frame, wait, active);
         return received;
     }
     const result = frame.link.tree.bindings.add(new Binding(null));
@@ -227,7 +191,7 @@ export function awaitTask(reading: Reading, frame: mut<Frame>, wait: Suspension,
     } else {
         frame.statement(new Assign(value, received));
     }
-    resume(reading, frame, wait, active, new ValueDelivery());
+    resume(reading, frame, wait, active);
     return value;
 }
 export function offer(reading: Reading, frame: mut<Frame>, wait: Suspension, item: ExpressionId): void {
@@ -240,7 +204,7 @@ export function offer(reading: Reading, frame: mut<Frame>, wait: Suspension, ite
     suspend(reading, frame, wait, active);
     frame.segment(state, label);
     enterResume(reading, frame, wait, active);
-    resume(reading, frame, wait, active, new RequestDelivery());
+    resume(reading, frame, wait, active);
 }
 export function finishStep(frame: mut<Frame>, item: ExpressionId | null): void {
     if (item !== null) {

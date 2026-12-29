@@ -1,4 +1,5 @@
-import { siteOf, type Assembly, type Program } from "@program/rows/program";
+import { Host, Ordinary } from "@program/targets/control/bodies";
+import type { Assembly, Program } from "@program/rows/program";
 import { SelectionIssue, type Selection } from "@program/targets/control/select";
 import { exportIssue, OutputOrder, selectExports } from "../selection/exports.js";
 import { kindVoid, kindCallable, kindTask, kindUnion, labelOf } from "@types/domains/domains";
@@ -9,7 +10,7 @@ import { scalar } from "../layout/union.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
-import { Refusal } from "@program/targets/refusal";
+import { Refusal, siteOf } from "@program/targets/refusal";
 import { textOfType } from "@program/types/type-text";
 import type { TypeId } from "@types/rows/type-rows";
 import { concat } from "../platform/format.js";
@@ -156,13 +157,14 @@ function driverProblem(program: Program, selection: Selection): Refusal | null {
     const driver = selection.facts.driver;
     const start = driver.start;
     if (start !== null) {
-        const wrapper = program.instance(start);
+        const number = selection.facts.bodies.instance(start);
+        const wrapper = selection.body(number, new Host());
         if (
-            wrapper.form.waits ||
-            wrapper.form.yields ||
-            wrapper.signature.inputs.count !== 0 ||
-            !program.types.kind(wrapper.signature.result).same(kindVoid) ||
-            selection.facts.needsExecutor(selection.facts.bodies.instance(start))
+            !is<Ordinary>(wrapper.form) ||
+            wrapper.signature.receiver !== null ||
+            rowCount(wrapper.signature.parameters) !== 0 ||
+            !program.types.kind(wrapper.signature.result.type).same(kindVoid) ||
+            selection.facts.needsExecutor(number)
         ) {
             return new Refusal("MOJO_LINK", "An application driver must start synchronously without inputs", null);
         }
