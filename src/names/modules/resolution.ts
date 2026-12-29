@@ -1,8 +1,7 @@
 import { Id } from "../../base/identity/id.js";
 import { Local } from "../../syntax/nodes/statement.js";
 import { localConst, unaryGroupedExpression } from "../../syntax/tokens/operation-roles.js";
-import { GraphNames } from "../declarations/ast-source.js";
-import { DeclaredType, Targets, LocalValue, type ValueBinding, BinderValue, Family, NamespaceValue, ParameterValue, firstSource,
+import { DeclaredType, GraphNames, Targets, LocalValue, type ValueBinding, BinderValue, Family, NamespaceValue, ParameterValue, firstSource,
     type TypeTarget } from "../declarations/symbol.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Table } from "../../base/identity/table.js";

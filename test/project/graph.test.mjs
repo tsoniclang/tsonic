@@ -34,8 +34,7 @@ function check(text, { ambient = false, broken = false, missing = false } = {}) 
 test("a re-exported graph keeps class declaration identity and argument positions", () => {
     const source = `class Slot<T> {}
         class Other<T> {}
-        function verify(): boolean {
-            const a = inspect<Slot<int32>>();
+        function verify(a: TypeAst): boolean {
             const b = inspect<Slot<string>>();
             const c = inspect<Other<int32>>();
             const d = inspect<Slot<() => void>>();
@@ -48,7 +47,7 @@ test("a re-exported graph keeps class declaration identity and argument position
             if (!is<BasicType>(basic) || basic.name !== "int32") throw new Error("reference");
             return true;
         }
-        export function run(): boolean { return comptime(verify()); }`;
+        export function run(): boolean { return comptime(verify(inspect<Slot<int32>>())); }`;
     check(source);
     check(source, { ambient: true });
 });

@@ -42,7 +42,7 @@ export const portable = [
     "lowering/statements/iteration.ts", "lowering/calls/joining.ts", "lowering/statements/loops.ts", "lowering/statements/lower.ts", "lowering/values/operators.ts", "lowering/statements/patterns.ts", "lowering/places/pins.ts", "lowering/places/places.ts",
     "lowering/expressions/records.ts", "lowering/frame/required.ts", "lowering/expressions/resources.ts", "lowering/statements/splits.ts", "lowering/expressions/suspension.ts", "lowering/expressions/tasks.ts",
     "lowering/places/transfers.ts", "lowering/places/unions.ts", "lowering/values/values.ts",
-    "names/bindings/ambient.ts", "names/modules/ambient-names.ts", "names/bindings/arguments.ts", "names/declarations/ast-source.ts",
+    "names/bindings/ambient.ts", "names/modules/ambient-names.ts", "names/bindings/arguments.ts",
     "names/declarations/captures.ts", "names/resolution/class-constants.ts", "names/bindings/closure.ts", "names/modules/components.ts", "names/resolution/computed.ts", "names/declarations/core.ts", "names/declarations/declaration.ts", "names/declarations/destructuring.ts",
     "names/modules/discovery.ts", "names/declarations/fields.ts",
     "names/bindings/heads.ts", "names/bindings/selectors.ts", "names/bindings/inputs.ts", "names/declarations/language.ts", "names/modules/links.ts", "names/bindings/locals.ts", "names/bindings/members.ts", "names/modules/namespaces.ts",

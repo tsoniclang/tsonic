@@ -4,7 +4,7 @@ import type { Reports } from "../../../src/diagnostics/reports.js";
 import { Closure } from "../../../src/names/bindings/closure.js";
 import { Surroundings } from "../../../src/names/resolution/computed.js";
 import { type Declaration, type DeclarationId, spelling } from "../../../src/names/declarations/declaration.js";
-import { type Bindings, bindProject } from "../../../src/names/resolution/scopes.js";
+import { Bindings, bindProject } from "../../../src/names/resolution/scopes.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../src/platform/list.js";
 import { unitLength } from "../../../src/platform/strings.js";
@@ -150,7 +150,7 @@ function collected(collection: mut<Collection>, texts: List<string>, given: owne
     const syntax = collection.discovery.close(collection.admitted.catalog, collection.admitted.paths, closure, move(items), reports);
     if (syntax === null) return new TextCheck(move(reports), null);
     let bindings = bindProject(move(syntax), closure, reports);
-    if (bindings === null) return new TextCheck(move(reports), null);
+    if (!is<Bindings>(bindings)) return new TextCheck(move(reports), null);
     const instances = run(bindings, texts, reports);
     return new TextCheck(move(reports), instances);
 }

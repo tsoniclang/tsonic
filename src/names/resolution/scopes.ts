@@ -19,11 +19,10 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import { ambientValue, missingValue } from "../modules/ambient-names.js";
 import type { CaptureUse } from "../declarations/captures.js";
 import type { Closure } from "../bindings/closure.js";
-import { astName, type GraphNames } from "../declarations/ast-source.js";
 import type { CoreDeclaration } from "../declarations/core.js";
 import { type Declaration, type DeclarationId, exported, nameId, spelling } from "../declarations/declaration.js";
 import { hasParts } from "../declarations/destructuring.js";
-import { stateLanguage } from "../declarations/language.js";
+import { astName, stateLanguage } from "../declarations/language.js";
 import { parameters, takesRest, typeParameterCount } from "../bindings/inputs.js";
 import { Links, MissingMember } from "../modules/links.js";
 import { Declarations, type OperatorGroup } from "../bindings/members.js";
@@ -31,7 +30,7 @@ import { Resolution } from "../modules/resolution.js";
 import { Associations } from "./class-constants.js";
 import { Resolver } from "./resolve-names.js";
 import { ConstantValue, DeclaredType, Family, NamespaceValue, firstSource, type InputSource, type StaticInput,
-    type TypeBinding, type TypeTarget, type ValueBinding } from "../declarations/symbol.js";
+    type GraphNames, type TypeBinding, type TypeTarget, type ValueBinding } from "../declarations/symbol.js";
 import type { SourceText } from "../../platform/text.js";
 import type { UnitSource } from "../../source/project.js";
 
@@ -472,7 +471,7 @@ export class Bindings {
     }
 }
 
-export function bindProject(syntax: owned<Syntax>, closure: mut<Closure>, reports: mut<Reports>): Bindings | null {
+export function bindProject(syntax: owned<Syntax>, closure: mut<Closure>, reports: mut<Reports>): Bindings | Syntax | null {
     if (reports.stopped() || !syntax.admitPass(chargeBinding, reports)) return null;
     let tree = move(syntax);
     let declared = new Declarations(tree, closure.takeCore());
@@ -481,7 +480,11 @@ export function bindProject(syntax: owned<Syntax>, closure: mut<Closure>, report
     if (symbols === null) return null;
     let rows = new Resolution(tree);
     let resolver = new Resolver(tree, declared, symbols, rows, reports);
-    if (!resolver.run() || rows.missingGraph) return null;
+    const ready = resolver.run();
+    // A missing graph stops before the embedded declarations. Preserve the tree
+    // for reporting the request and reserve null for an exhausted limit.
+    if (rows.missingGraph && !reports.stopped()) return move(tree);
+    if (!ready) return null;
     if (rows.language !== null) stateLanguage(tree);
     else if (tree.language() !== null) {
         tree.withdraw();

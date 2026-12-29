@@ -5,7 +5,7 @@ import { issueLINK07 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type Declaration, type DeclarationId, spelling } from "../../names/declarations/declaration.js";
-import type { GraphNames } from "../../names/declarations/ast-source.js";
+import type { GraphNames } from "../../names/declarations/symbol.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 import { Constructor, Routine } from "../../syntax/nodes/declaration.js";

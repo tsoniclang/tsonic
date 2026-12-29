@@ -110,6 +110,11 @@ function methodText(m) {
         const signature = (m.owner ? body(m) : free(m)).split(" { ")[0];
         return signature + " { " + query + " }";
     }
+    // These stage probes require a bound project. A rejected graph returns its syntax for the public diagnostics.
+    if (!m.owner && m.name === "bindProject") {
+        return free(m).replace("return " + call(m) + ";", "const bound = " + call(m) + ";"
+            + ' if (is<Syntax>(bound)) throw new Error("Graph binding failed"); return move(bound);');
+    }
     if (!m.owner) return free(m);
     if (m.owner === "ValueBinding") {
         const query = {
