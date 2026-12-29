@@ -24,6 +24,15 @@ An export can have both a shape and a typed description. A reader supplies the d
 
 A copy of a native handle does not own the payload. Keep hidden stored arguments in the escape, finish, suspension and thread checks. Ending a copy runs no release, loan read or cleanup hook on its payload. A call that takes a stored owner out transfers its ordinary cleanup duty to the result.
 
+For each explicit Send or Sync bound of a published native application,
+publish the closed proof used to discharge it. Follow the required
+capability through structural fields and elements. At an author's promise,
+follow only its stated premises, each with its own capability. For example,
+a Sync promise on Mutex<T> requiring Send<T> does not grant Sync to its
+interior cell. A writer can use a conditional promise only for a closed
+type and capability reached by this proof. The mere presence of the type
+or the promise is insufficient.
+
 ## Delivery
 
 1. Supply the target, ABI, supported systems and native reader to the
