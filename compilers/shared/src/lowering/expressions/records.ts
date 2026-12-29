@@ -102,7 +102,7 @@ export function takeFields(
         }
         frame.occurrences.expression(frame.builder, origin, field.to);
         frame.occurrences.expression(frame.builder, origin, row.type);
-        frame.occurrences.endExpression(frame.builder, new Read(binding), readPassing, null);
+        frame.occurrences.endExpression(frame.builder, new Read(binding, null), readPassing, null);
         const base = frame.occurrences.child(frame.builder.point(new SelectPlace()));
         let value: Taken | null = null;
         if (held !== null && source.lent) {
@@ -114,7 +114,7 @@ export function takeFields(
             value = slots.at(at);
         }
         const wide = widen(frame, row, field.type, field.to, value);
-        const projection = new Projection<Child>(base, new Field(at));
+        const projection = new Projection<Child>(base, new Field(at), frame.builder.acquisition(null));
         frame.occurrences.endExpression(frame.builder, move(projection), ownedPassing, null);
         appendRow<Taken | null>(values, wide);
     }

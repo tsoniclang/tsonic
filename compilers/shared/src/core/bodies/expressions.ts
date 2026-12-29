@@ -18,8 +18,11 @@ export class Literal implements ImplicitlyCopyable {
 export class Read implements ImplicitlyCopyable {
     readonly root: BindingRef | ModuleConstantId;
 
-    constructor(root: BindingRef | ModuleConstantId) {
+    readonly acquire: Point | null;
+
+    constructor(root: BindingRef | ModuleConstantId, acquire: Point | null) {
         this.root = root;
+        this.acquire = acquire;
     }
 }
 
@@ -77,7 +80,14 @@ export class Projection<U> {
     readonly base: origins<U, base>;
     readonly part: origins<Field | SharedField | ArmValue | Element<U> | ThroughLoan, part>;
 
-    constructor(base: owned<U>, part: owned<Field | SharedField | ArmValue | Element<U> | ThroughLoan>) {
+    readonly acquire: Point | null;
+
+    constructor(
+        base: owned<U>,
+        part: owned<Field | SharedField | ArmValue | Element<U> | ThroughLoan>,
+        acquire: Point | null,
+    ) {
+        this.acquire = acquire;
         this.base = move(base);
         this.part = move(part);
     }

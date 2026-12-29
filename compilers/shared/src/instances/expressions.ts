@@ -69,12 +69,17 @@ function optional(ids: Occurrences, use: Child | null): Child | null {
 
 function projection(ids: Occurrences, value: Projection<Child>): Projection<Child> {
     const base = ids.child(value.base);
+    const acquire = value.acquire === null ? null : ids.point(value.acquire);
     const part: borrow<Field | SharedField | ArmValue | Element<Child> | ThroughLoan> = value.part;
     if (is<Element<Child>>(part)) {
-        return new Projection<Child>(base, new Element<Child>(ids.child(part.selector), ids.point(part.bounds)));
+        return new Projection<Child>(
+            base,
+            new Element<Child>(ids.child(part.selector), ids.point(part.bounds)),
+            acquire,
+        );
     }
     if (is<ArmValue>(part)) {
-        return new Projection<Child>(base, new ArmValue(translated(ids, part.type)));
+        return new Projection<Child>(base, new ArmValue(translated(ids, part.type)), acquire);
     }
     if (is<SharedField>(part)) {
         let members = createList<Member>();
@@ -86,11 +91,11 @@ function projection(ids: Occurrences, value: Projection<Child>): Projection<Chil
         const change: borrow<Specialization | Renumbering> = ids.change;
         if (is<Specialization>(change)) {
             const parent = rowAt(ids.source.expressions, value.base.expression.position).type;
-            return new Projection<Child>(base, change.fields.field(field, change.map.type(parent)));
+            return new Projection<Child>(base, change.fields.field(field, change.map.type(parent)), acquire);
         }
-        return new Projection<Child>(base, move(field));
+        return new Projection<Child>(base, move(field), acquire);
     }
-    return new Projection<Child>(base, part);
+    return new Projection<Child>(base, part, acquire);
 }
 
 function test(ids: Occurrences, rows: BodyRows, id: ExpressionRef, value: TypeTest<Child>): TypeTest<Child> {
@@ -145,13 +150,13 @@ function invocation(
     if (is<Copy>(op)) {
         const root = rows.places.at(op.place).root;
         if (is<Id<ModuleConstantKey>>(root)) {
-            return new Read(root);
+            return new Read(root, null);
         }
     }
     let inputs = createList<Child>();
     operands(ids, value, inputs);
     if (is<Copy>(op) && rowCount(inputs) === 1) {
-        return new Projection<Child>(rowAt(inputs, 0), new ThroughLoan());
+        return new Projection<Child>(rowAt(inputs, 0), new ThroughLoan(), null);
     }
     if (is<Arithmetic>(op) && rowCount(inputs) === 2) {
         const numeric = new NumericOperation(op.operator, op.domain, op.policy);
@@ -272,7 +277,10 @@ function expression(
     }
     if (is<Read>(op)) {
         const root = op.root;
-        return new Read(is<BindingRef>(root) ? ids.binding(root) : root);
+        return new Read(
+            is<BindingRef>(root) ? ids.binding(root) : root,
+            op.acquire === null ? null : ids.point(op.acquire),
+        );
     }
     if (is<Projection<Child>>(op)) {
         const part: borrow<Field | SharedField | ArmValue | Element<Child> | ThroughLoan> = op.part;

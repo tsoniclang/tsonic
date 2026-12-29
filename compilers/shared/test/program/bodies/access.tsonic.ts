@@ -1,6 +1,6 @@
 import { Id } from "../../../src/base/identity/id.js";
 import { expressionInputs, statementInputs } from "../../../src/core/bodies/children.js";
-import { Call, Projection, Read, Start } from "../../../src/core/bodies/expressions.js";
+import { Call, Element, Projection, Read, Start } from "../../../src/core/bodies/expressions.js";
 import { Fillers } from "../../../src/core/bodies/fillers.js";
 import type { Child } from "../../../src/core/bodies/links.js";
 import {
@@ -63,10 +63,13 @@ function sourceAccess(program: Program, code: Verified, points: PointUses, maker
     const ref = child.expression;
     const row = rowAt(code.body.structure().expressions, ref.position);
     const at = points.observed(ref);
-    // Only operations on the read itself can witness a load. Look through
-    // empty observation phases to the preceding acquisition of the value.
-    let loaded: string | null = null;
-    for (let i: uint32 = 0; i <= at.phase; i += 1) {
+    // Measuring an array borrows the collection before selecting its element.
+    let first: uint32 = 0;
+    if (is<Projection<Child>>(row.kind) && is<Element<Child>>(row.kind.part)) {
+        first = row.kind.part.bounds.phase + 1;
+    }
+    // A subsequent loan of this result does not change how the source was obtained.
+    for (let i: uint32 = first; i <= at.phase; i += 1) {
         if (i !== at.phase && !is<Acquire>(rowAt(row.site.phases, i))) {
             continue;
         }
@@ -74,16 +77,13 @@ function sourceAccess(program: Program, code: Verified, points: PointUses, maker
         for (let j: uint32 = 0; j < points.count(point); j += 1) {
             const op = code.body.row(points.operation(point, j)).operation;
             if (is<Copy>(op)) {
-                loaded = "CopyValue";
+                return "CopyValue";
             } else if (is<Move>(op)) {
-                loaded = "MoveValue";
+                return "MoveValue";
             } else if (is<Borrow>(op)) {
-                loaded = "Lend";
+                return "Lend";
             }
         }
-    }
-    if (loaded !== null) {
-        return loaded;
     }
     const uses = points.takes(ref);
     if (uses.count() === 0) {

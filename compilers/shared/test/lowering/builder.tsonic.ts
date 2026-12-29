@@ -44,7 +44,7 @@ export function ordered(): boolean {
     const outer = builder.expression(at, type);
     const inner = builder.expression(at, type);
     builder.point(new Observe());
-    builder.endExpression(inner, new Read(binding));
+    builder.endExpression(inner, new Read(binding, null));
     const take = builder.point(new Complete());
     const decision = builder.decision();
     builder.endExpression(outer, new Negate<Child>(new Child(inner, ownedPassing, take, null)));

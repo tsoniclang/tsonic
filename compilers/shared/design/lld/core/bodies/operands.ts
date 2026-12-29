@@ -50,7 +50,13 @@ export class AccessProof {
     }
 
     /** [lld] Require a single transfer at each acquisition and check its place in the result chain. */
-    accept(this: mut<AccessProof>, code: Verified, point: Point, operations: IdList<OperationRow>, phase: Phase): boolean {
+    accept(
+        this: mut<AccessProof>,
+        code: Verified,
+        point: Point,
+        operations: IdList<OperationRow>,
+        phase: Phase,
+    ): boolean {
         design();
     }
 
