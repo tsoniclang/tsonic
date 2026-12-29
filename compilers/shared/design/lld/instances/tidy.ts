@@ -8,8 +8,8 @@ import type { BodyStamps } from "../core/bodies/structure.js";
 import type { ConstantId } from "../core/storage/constant.js";
 import { Body } from "../core/bodies/body.js";
 import { type mut, type owned } from "../platform/core.js";
-import { type Kept } from "./kept.js";
-import { Uses } from "./uses.js";
+import { type Kept } from "./retention/kept.js";
+import { Uses } from "./retention/uses.js";
 
 /**
  * [lld] Allocate a fresh owner even for an unchanged selection. Build one Renumbering for storage, blocks,
