@@ -59,6 +59,7 @@ export class Frame {
     private constants: PairIndex;
     flags: PairIndex;
     samples: List<Snapshot>;
+    loops: List<LoopBoundary>;
     loop: ExpressionId | null;
     environment: ExpressionId | null;
     private segments: Uint32Vector;
@@ -129,6 +130,7 @@ export class Frame {
         this.constants = new PairIndex();
         this.flags = new PairIndex();
         this.samples = createList<Snapshot>();
+        this.loops = createList<LoopBoundary>();
         this.loop = null;
         this.environment = null;
         this.segments = new Uint32Vector(0xffff_ffff);
@@ -279,5 +281,25 @@ export class Snapshot implements ImplicitlyCopyable {
     constructor(key: Guard, value: ExpressionId) {
         this.key = key;
         this.value = value;
+    }
+}
+
+export class Crossing implements ImplicitlyCopyable {
+    readonly loop: StatementRef;
+    readonly again: boolean;
+    constructor(loop: StatementRef, again: boolean) {
+        this.loop = loop;
+        this.again = again;
+    }
+}
+
+export class LoopBoundary {
+    readonly loop: StatementRef;
+    readonly signal: Id<Binding>;
+    crossings: List<Crossing>;
+    constructor(loop: StatementRef, signal: Id<Binding>) {
+        this.loop = loop;
+        this.signal = signal;
+        this.crossings = createList<Crossing>();
     }
 }

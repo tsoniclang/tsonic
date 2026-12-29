@@ -685,6 +685,13 @@ export function refusedByMojo(outputs) {
 
 // `outputs` are { name, files, exports, calls, warnings? }. The answer has the results of the calls of each one.
 export async function runJoined(outputs) {
+    const { answers, refused } = await joinedResults(outputs);
+    assert.equal(refused.size, 0, [...refused].map(([i, text]) => outputs[i].name + ": " + text).join("\n"));
+    return answers;
+}
+
+// Keep the values from both executions available for comparison when other cases in the batch failed.
+export async function joinedResults(outputs) {
     const folder = joinedFolder("cases"),
         rows = [],
         refused = new Map();
@@ -716,13 +723,11 @@ export async function runJoined(outputs) {
             refused.set(row.i, "another result with -O1: " + second.join(" "));
         }
     }
-    assert.equal(refused.size, 0, [...refused].map(([i, text]) => outputs[i].name + ": " + text).join("\n"));
-    const results = new Map(
-        await Promise.all([...found].map(async ([position, lines]) => [position, await resultOf(lines)])),
-    );
     const answers = outputs.map(() => []);
     for (const row of rows) {
-        answers[row.i].push(results.get(row.position));
+        if (!refused.has(row.i)) {
+            answers[row.i].push(await resultOf(found.get(row.position)));
+        }
     }
-    return answers;
+    return { answers, refused };
 }

@@ -1,3 +1,20 @@
+import { LoopBoundary, Crossing, heldAs, exposed, holding, type Frame } from "../frame/frame.js";
+import { appendRow, editRow, popRow, type List, rowAt, rowCount } from "@platform/list";
+import { integer, binary, reference, take, type ExpressionId } from "../frame/expression.js";
+import {
+    If,
+    Inferred,
+    Assign,
+    Evaluate,
+    Handler,
+    Protect,
+    Return,
+    Raise as Throw,
+    Variable,
+    jumpBreak,
+    jumpContinue,
+} from "../../tree/statement.js";
+import { operatorEqual } from "../../tree/operator.js";
 import { projection, MachineTarget } from "@core/operations/machine";
 import { ownedPassing, PassingMode } from "@types/rows/type-rows";
 import { type ExpressionKind, Call } from "@core/bodies/expressions";
@@ -22,7 +39,6 @@ import {
     type Arrival,
 } from "@program/targets/control/events";
 import { type Target, type Invocation, Task } from "@program/targets/control/bodies";
-import { heldAs, exposed, holding, type Frame } from "../frame/frame.js";
 import { CallSignature } from "@core/storage/signature";
 import { contentType } from "../types/typing.js";
 import { Id } from "@base/identity/id";
@@ -35,7 +51,6 @@ import type { Installation } from "../statements/stores.js";
 import { followed, movedOut } from "../slots/moved.js";
 import type { Reading } from "../frame/source.js";
 import type { Fault } from "@types/domains/operators";
-import { type List, rowAt, rowCount } from "@platform/list";
 import { type borrow, Error, is, type uint32, type mut } from "@platform/core";
 import { deviceBound } from "../adapters/checks.js";
 import { needsFrame } from "../../selection/frames.js";
@@ -43,22 +58,10 @@ import { Leave, type Point, ExpressionRef, type StatementRef } from "@core/bodie
 import { kindVoid, kindNever } from "@types/domains/domains";
 import { runtimeCheckindex, runtimeSplitcheck } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
-import {
-    Assign,
-    Evaluate,
-    Handler,
-    Protect,
-    Return,
-    Raise as Throw,
-    Variable,
-    jumpBreak,
-    jumpContinue,
-} from "../../tree/statement.js";
 import { runtimeCall3 } from "../adapters/apply.js";
 import { applyChanges, checkedValue } from "../cleanup/ends.js";
 import { enterCleanup } from "../cleanup/entries.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
-import { reference, take, type ExpressionId } from "../frame/expression.js";
 
 export function depart(
     reading: Reading,
@@ -117,9 +120,9 @@ export function arrive(
         const value = followed(frame.link.tree, error) ? take(frame.link.tree, error) : error;
         frame.statement(new Throw(value));
     } else if (is<BreakTo>(reason)) {
-        frame.statement(jumpBreak);
+        loopJump(frame, reason.loop, false);
     } else if (is<ContinueAt>(reason)) {
-        frame.statement(jumpContinue);
+        loopJump(frame, reason.loop, true);
     } else if (is<Closing>(reason)) {
         if (needsFrame(reading.body)) {
             finishStep(frame, null);
@@ -345,5 +348,65 @@ export function directEntries(reading: Reading, frame: Frame, first: EntryKey): 
             return true;
         }
         key = next;
+    }
+}
+
+export function openLoop(frame: mut<Frame>, loop: StatementRef): void {
+    const signal = frame.link.tree.bindings.add(new Binding(null));
+    appendRow(frame.loops, new LoopBoundary(loop, signal));
+    frame.begin();
+}
+
+function signalFor(boundary: mut<LoopBoundary>, loop: StatementRef, again: boolean): uint32 {
+    for (let i: uint32 = 0; i < rowCount(boundary.crossings); i += 1) {
+        const edge = rowAt(boundary.crossings, i);
+        if (edge.loop.position === loop.position && edge.again === again) {
+            return i + 1;
+        }
+    }
+    appendRow(boundary.crossings, new Crossing(loop, again));
+    return rowCount(boundary.crossings);
+}
+
+export function loopJump(frame: mut<Frame>, loop: StatementRef, again: boolean): void {
+    const count = rowCount(frame.loops);
+    if (count === 0 || loop.owner.serial !== frame.body.owner.serial) {
+        throw new Error("Loop destination outside the current body");
+    }
+    const signal = rowAt(frame.loops, count - 1).signal;
+    const local = rowAt(frame.loops, count - 1).loop.position === loop.position;
+    if (!local || rowCount(rowAt(frame.loops, count - 1).crossings) !== 0) {
+        const index: uint32 = local ? 0 : signalFor(editRow(frame.loops, count - 1), loop, again);
+        const name = reference(frame.link.tree, signal);
+        const value = integer(frame.link.tree, index);
+        frame.statement(new Assign(name, value));
+    }
+    if (local && again) {
+        frame.statement(jumpContinue);
+    } else {
+        frame.statement(jumpBreak);
+    }
+}
+
+export function finishLoop(frame: mut<Frame>): void {
+    const body = frame.end();
+    const boundary = popRow(frame.loops);
+    if (rowCount(boundary.crossings) !== 0) {
+        const zero = integer(frame.link.tree, 0);
+        frame.statement(new Inferred(boundary.signal, zero, false));
+    }
+    for (let i: uint32 = 0; i < body.count; i += 1) {
+        const statement = frame.link.tree.statement(body, i);
+        frame.statement(statement);
+    }
+    for (let i: uint32 = 0; i < rowCount(boundary.crossings); i += 1) {
+        const edge = rowAt(boundary.crossings, i);
+        const signal = reference(frame.link.tree, boundary.signal);
+        const value = integer(frame.link.tree, i + 1);
+        const test = binary(frame.link.tree, operatorEqual, signal, value);
+        frame.begin();
+        loopJump(frame, edge.loop, edge.again);
+        const forward = frame.end();
+        frame.statement(new If(test, forward, null));
     }
 }

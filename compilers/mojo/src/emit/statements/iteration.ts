@@ -88,7 +88,6 @@ export function request(
         const cleanup = frame.end();
         frame.statement(new Protect(code, null, cleanup));
     }
-    complete(reading, frame, loop.onBreak);
 }
 
 export function deliver(

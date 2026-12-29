@@ -29,7 +29,6 @@ import {
     Handler,
     Protect,
     jumpBreak,
-    jumpContinue,
 } from "../../tree/statement.js";
 import {
     invoke0,
@@ -50,7 +49,7 @@ import { armOut } from "../values/arm.js";
 import { enterCleanup, enterScope, finishScope } from "../cleanup/entries.js";
 import { type ExpressionKind, Projection, Field, SharedField, Read, Literal } from "@core/bodies/expressions";
 import { applyChanges } from "../cleanup/ends.js";
-import { follow, checkAt, complete, leaving } from "./exits.js";
+import { follow, checkAt, complete, leaving, openLoop, finishLoop, loopJump } from "./exits.js";
 import { writeExpression, required, writeUse } from "../expressions/expression.js";
 import { Error, type borrow, is, type uint32, type mut } from "@platform/core";
 import { atEntry, freshPrefix, finishStep, offer } from "../suspension/resume.js";
@@ -489,6 +488,7 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
     if (initial !== null) {
         writeStatement(reading, frame, initial);
     }
+    openLoop(frame, id);
     const step = node.step;
     const test: borrow<Use | null> = node.test;
     const post = node.testAfterBody;
@@ -526,6 +526,7 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
         const body = frame.end();
         frame.statement(new While(null, body));
     }
+    finishLoop(frame);
     complete(reading, frame, node.onBreak);
 }
 
@@ -536,7 +537,10 @@ function writeTraversal(
     node: Traversal<Use, Suspension, ItemDelivery>,
 ): void {
     const source = required(reading, frame, node.source);
+    openLoop(frame, id);
     request(reading, frame, node, source);
+    finishLoop(frame);
+    complete(reading, frame, node.onBreak);
 }
 
 function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Protected): void {
@@ -629,13 +633,13 @@ function writeThrowValue(reading: Reading, frame: mut<Frame>, id: StatementRef, 
 
 function writeBreakLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: BreakLoop): void {
     if (!leaving(reading, frame, id, null)) {
-        frame.statement(jumpBreak);
+        loopJump(frame, node.loop, false);
     }
 }
 
 function writeContinueLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: ContinueLoop): void {
     if (!leaving(reading, frame, id, null)) {
-        frame.statement(jumpContinue);
+        loopJump(frame, node.loop, true);
     }
 }
 
