@@ -21,8 +21,9 @@ import type { CleanupPlan } from "./projection.js";
  * the owner or a part, or uncertain occupancy, breaks the proof.
  *
  * Emit changes exactly once at event completion, transfer, entry or action.
- * On resuming a pending transfer use its own first entry for the changes
- * after finalizer cleanup, before ending any more enclosing scopes.
+ * On a continued transfer use its first entry for changes after preceding
+ * work, including the end of a traversal cursor before its source and the
+ * resumption of an outer transfer after finalizer cleanup.
  * Sample entry guards before changes. Test each unless against its group's
  * pre-change state. Clear the consumed duty before calling an end. Skipping
  * an end skips its own changes. End live parts in the checked order, a

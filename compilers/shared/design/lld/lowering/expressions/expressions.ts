@@ -20,7 +20,9 @@
  * test takes its subject at Acquire. Save that exact operand once, with
  * its existing access, and observe the saved place. The positive arm
  * projects the saved binding through its checked payload. A statically
- * absent subject has no positive place and keeps only its fallback.
+ * absent subject has no positive place. Lower it as Prefix with the
+ * subject as its single effect and the fallback as its result. Allocate
+ * no decision, branch or join slot for this single path.
  * Keep a quotation as OpenQuotation at its parameter position, without a
  * read of the proof temporary. Lower default array initialization to Fill
  * without child inputs. The same completion point owns its ArrayFill proof.

@@ -82,7 +82,12 @@ export class Observations {
         design();
     }
 
-    /** [lld] Return the checked place of this occurrence, or null for a value alone. */
+    /** [lld] Resolve a read against the original binding for a proven direct switch predicate. */
+    read(expression: ExpressionRef, root: BindingRef): BindingRef {
+        design();
+    }
+
+    /** [lld] Use that same original place for a direct predicate. Otherwise return the checked place or null. */
     place(expression: ExpressionRef): Location | null {
         design();
     }
@@ -109,9 +114,11 @@ export class Observations {
      * For read arguments follow the delivered loan back through widening to
      * the original observation. Check stability through the whole call,
      * including mutable inputs of that same call.
-     * A switch and a retaining type test save their subject in the exact
-     * destination of its acquisition write. Predicates and selected arm
-     * reads refer to the same evaluation. For a cursor traversal the
+     * A switch uses its observed binding directly only when directSubjects
+     * proves stability and accounts for all consumers. Keep the predicates
+     * valid independently of native label support. Otherwise save once in
+     * the destination of the acquisition write. A retaining type test always
+     * preserves its acquisition for later reads. For a cursor traversal the
      * same acquisition rule saves the iterator result in the binding
      * borrowed by each advance, separately from its iterable backing.
      * An element selector and the index input of an insertion save the

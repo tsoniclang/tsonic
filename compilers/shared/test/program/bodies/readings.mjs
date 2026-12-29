@@ -58,6 +58,36 @@ export function nestedReading(api) {
     return bodyText(api, api.textBody(selected, "run", null));
 }
 
+export function switchSubjects(api) {
+    for (const [input, subject, direct] of [
+        ["n: int32", "n", true],
+        ["n: mut<int32>", "n", true],
+        ["p: Pair", "p.n", false],
+    ]) {
+        const source = `
+            class Pair { n: int32; constructor(value: int32) { this.n = value; } }
+            export function run(${input}): int32 {
+                switch (${subject}) { case 1: return 4; case 2: return 3; default: return 2; }
+            }
+        `;
+        const selected = selection(api, { library: true, source }, "run");
+        const body = api.textBody(selected, "run", null);
+        const block = api.textStatement(body, body.root).kind.value;
+        const choice = api.textStatement(body, block.children[0]).kind.value;
+        assert.equal(choice.subject.save === null, direct, input);
+        const expected = direct ? choice.subject.place.root.value : choice.subject.save;
+        for (const arm of choice.arms.slice(0, 2)) {
+            const compare = api.textExpression(body, arm.keys[0].expression).kind.value;
+            const read = api.textExpression(body, compare.left.expression).kind.value;
+            assert.equal(read.root.value.position, expected.position, input);
+            assert.equal(compare.left.place.root.value.position, expected.position, input);
+            if (direct) {
+                assert.deepEqual(compare.left.place.path, choice.subject.place.path, input);
+            }
+        }
+    }
+}
+
 export function callablePairs(api) {
     const source = `
         function use(f: () => int32): int32 { return f(); }
@@ -126,6 +156,44 @@ export function inputReplacement(api) {
         const replaces = body.signature.parameters.map(id => api.textBinding(body, id.position).storage.replacesInput);
         assert.deepEqual(replaces, name === "run" ? [true, false, false] : [true], name);
     }
+}
+
+export function mutableAddresses(api) {
+    const source = `
+        class Box {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+        }
+        function edit(value: mut<Box>): void { value.n += 1; }
+        function replace(value: mut<Box>): void { value = new Box(10); }
+        function forward(x: mut<Box>, y: mut<Box>): void { edit(x); replace(y); }
+        export function run(): int32 {
+            let direct = new Box(1);
+            let changed = new Box(2);
+            let replaced = new Box(3);
+            let whole = new Box(4);
+            edit(direct);
+            forward(changed, replaced);
+            replace(whole);
+            return direct.n + changed.n + replaced.n + whole.n;
+        }
+    `;
+    const selected = selection(api, { library: true, source }, "run");
+    const body = api.textBody(selected, "run", null);
+    for (const [name, address] of Object.entries({ direct: false, changed: false, replaced: true, whole: true })) {
+        const binding = body.bindings.find(item => item.name === name);
+        assert.equal(binding.storage.addressRequired, address, name);
+    }
+    const forwarded = api.textBody(selected, "forward", null);
+    const inputs = forwarded.signature.parameters.map(id => api.textBinding(forwarded, id.position).storage);
+    assert.deepEqual(
+        inputs.map(item => item.replacesInput),
+        [false, true],
+    );
+    assert.deepEqual(
+        inputs.map(item => item.addressRequired),
+        [false, true],
+    );
 }
 
 export function capturedAddress(api) {

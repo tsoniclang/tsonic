@@ -473,7 +473,7 @@ function expression(
     }
     if (is<Read>(op)) {
         const root = op.root;
-        return new Read(is<BindingRef>(root) ? binding(view, root) : root);
+        return new Read(is<BindingRef>(root) ? view.read(id, root) : root);
     }
     if (is<Projection<Child>>(op)) {
         return projection(view, op);
