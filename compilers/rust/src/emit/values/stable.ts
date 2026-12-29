@@ -69,7 +69,7 @@ export function bindArm(
     const binding = tree.bindings.add(new Binding(0, "payload", false, null));
     const owner = tree.place(name, true, true);
     let hold = new Hold(binding, owner);
-    hold.variant = tag(new Forms(ending.program, frame.layout), code.body.slot(root).type, arm.type, false);
+    hold.variant = tag(tree, new Forms(ending.program, frame.layout), code.body.slot(root).type, arm.type, false);
     out.append(tree.addStatement(hold));
     const local = tree.read(binding);
     tree.activeArm = tree.expressions.add(new Load(local, true));

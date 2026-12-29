@@ -7,17 +7,15 @@ const root = new URL("../", import.meta.url);
 const writer = resolve(process.argv[2] ?? "../../compilers/rust");
 const target = targetInputs(pathToFileURL(writer + "/"));
 const reader = targetInputs(root);
-const declarations = await readFile(join(writer, "compiler/target.d.ts"), "utf8");
+const declarations = await readFile(join(writer, "build/target.d.ts"), "utf8");
 const projection = await readFile(new URL("compiler/reader.d.ts", root), "utf8");
 
 // The bootstrap selects definitions of one target root. Create that root in
 // memory. The writer checkout is never edited or loaded as a separate compiler.
 const imports = `import { checkedOperations as projectEntries, checkedShape as projectShape,
-    checkedFailure as projectFailure, type CheckedFailure, checkedAliases as projectAliases, type NamedShape, type Operation, type Shape } from "./program-reader.js";`;
+    checkedRoles as projectRoles, type CheckedRole, checkedAliases as projectAliases, type NamedShape, type Operation, type Shape } from "./program-reader.js";`;
 const exports = `
-export function checkedFailure(program: Program, instance: string, module: string, factory: string): CheckedFailure | null {
-    return projectFailure(program, instance, module, factory);
-}
+export function checkedRoles(program: Program): List<CheckedRole> { return projectRoles(program); }
 export function checkedAliases(program: Program): List<NamedShape> { return projectAliases(program); }
 export function checkedOperations(program: Program): List<Operation> { return projectEntries(program); }
 export function checkedShape(program: Program, index: uint32): Shape { return projectShape(program, index); }
@@ -58,7 +56,7 @@ const types = join(await mkdtemp(".temp/entries-"), "host.d.ts");
 await writeFile(types, declarations + "\n" + projection);
 await build({
     bootstrap: "sha512-/k8CRiofrOlihJ9TpxLUo8OscfWUnYDb1yuzSTvTWq/aNxQLVeQLLvVfzuDv4QuRqiTg6eDSTboIi6HM6rAT/A==",
-    roots: ["src", "compiler", "scripts", join(writer, "src"), join(writer, "compiler")],
+    roots: ["src", "compiler", "scripts", join(writer, "src"), join(writer, "build")],
     instance: "@tsonic/checked-program-reader",
     ...target,
     extend,

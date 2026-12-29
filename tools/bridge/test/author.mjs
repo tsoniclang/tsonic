@@ -22,6 +22,14 @@ function stageExample(author, runtime) {
     };
     cpSync(new URL("../examples/outside/", import.meta.url), author, { recursive: true });
     cpSync(runtime, join(author, "node_modules/@tsonic/rust/runtime"), { recursive: true });
+    const platform = new URL("../../../libs/platform/rust/", import.meta.url);
+    const crate = join(author, "node_modules/@tsonic/platform-rust");
+    cpSync(new URL("src/native/", platform), join(crate, "src/native"), { recursive: true });
+    const manifest = readFileSync(new URL("Cargo.toml", platform), "utf8");
+    writeFileSync(
+        join(crate, "Cargo.toml"),
+        manifest.replace('"node_modules/@tsonic/rust/runtime"', '"../rust/runtime"'),
+    );
     cargo(author, "generate-lockfile", "--offline");
     for (const file of project.files) {
         write(file.path, file.text);
@@ -74,6 +82,7 @@ reject({ internal: ["missing"] }, /Unknown internal/);
 reject({ internal: ["wire/reader"] }, /Unknown internal/);
 const library = prepareLibrary(author, folder, settings);
 assert(Object.isFrozen(library));
+assert.deepEqual(readFileSync(join(library.project, "node_modules/@tsonic/rust/runtime/fault.rs")), before);
 assert.throws(() => stageSystem({ ...library }, ""), /original prepared/);
 assert.throws(() => packLibrary(library, "", { missing: folder }), /Unknown system/);
 assert.throws(() => prepareLibrary(author, folder, settings), /EEXIST/);

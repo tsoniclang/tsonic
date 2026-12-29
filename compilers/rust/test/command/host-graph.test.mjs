@@ -53,7 +53,7 @@ function invalidImports(dir, cli) {
 
 function sourceFiles(write) {
     const exports = {
-        "src/main.ts": ["pair", "guard", "architecture", "stamp", "seconds", "Report", "Detail", "Kind"],
+        "src/main.ts": ["pair", "guard", "architecture", "stamp", "seconds"],
     };
     exports["src/thread.ts"] = ["launch"];
     write(
@@ -114,10 +114,6 @@ platform_rust={path="node_modules/@tsonic/platform-rust"}
         `import { getuid, time } from "libc";
 import { id } from "std::process";
 import { ARCH } from "std::env::consts";
-import { FailureReport, HostFailure, type HostKind } from "common:failure";
-export type Report = FailureReport;
-export type Detail = HostFailure;
-export type Kind = HostKind;
 export function architecture(): string { return ARCH(); }
 export function seconds(): int64 { return unsafe(() => time(null)); }
 export class Stamp implements Copy {
@@ -202,21 +198,18 @@ test(
         const byId = id => shapes.find(shape => shape.id === id);
         assert.equal(byId(guard.result.type).implicit, false);
         assert.equal(byId(operations.find(row => row.name === "stamp").result.type).implicit, true);
-        const named = name => byId(aliases.find(alias => alias.name === name).type);
-        const report = named("Report");
-        const detail = named("Detail");
-        const kind = named("Kind");
-        const optional = byId(report.parts.find(part => part.name === "detail").type);
-        assert.ok(optional.parts.some(part => part.type === detail.id));
-        assert.equal(detail.parts.find(part => part.name === "kind").type, kind.id);
-        const kinds = kind.parts.map(part => byId(part.type).label);
-        assert.ok(kinds.includes("PermissionDenied"));
-        assert.ok(kinds.includes("Other"));
-        assert.equal(new Set(kinds).size, kinds.length);
+        assert.equal(graph.roles.length, 1);
+        const [host] = graph.roles;
+        assert.equal(host.key, "failure.host");
+        assert.equal(byId(host.result).family, "never");
+        const inputs = host.inputs.map(byId);
         assert.deepEqual(
-            detail.parts.map(part => part.name),
-            ["kind", "nativeCode"],
+            inputs.map(row => row.family),
+            ["union", "union", "string", "string"],
         );
+        const cases = input => input.parts.map(part => byId(part.type).family).sort();
+        assert.deepEqual(cases(inputs[0]), ["null", "uint32"]);
+        assert.deepEqual(cases(inputs[1]), ["int32", "null", "string"]);
         for (const item of shapes) {
             for (const part of item.parts) {
                 assert.ok(shapes.some(shape => shape.id === part.type));

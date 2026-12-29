@@ -59,7 +59,7 @@ function bind(handle, symbols) {
 }
 
 function stale(payload) {
-    assert.notEqual(payload.readUInt32LE(), 0xffffffff);
+    assert.equal(payload.readUInt32LE(), 0);
     assert.equal(payload.readBigUInt64LE(8), 6n);
     assert.equal(payload.subarray(16, 22).toString(), "CLOSED");
     assert.equal(payload.subarray(30, 43).toString(), "Closed credit");

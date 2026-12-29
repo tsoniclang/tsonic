@@ -167,27 +167,26 @@ export const append = `fn append(bytes: &mut Vec<u8>, value: &[u8]) -> Checked<(
 }`;
 
 export function failure(info) {
-    const arms = info.names.map((name, i) => '            "' + name + '" => ' + i + "u32,");
     return [
         "fn failure(output: &mut [u8], error: tsonic_runtime::Failure) -> Checked<u32> {",
-        "    use tsonic_runtime::fault::NativeCode;",
-        "    let (kind, code) = match error.host_failure() {",
-        "        None => (u32::MAX, NativeCode::Absent),",
-        "        Some((kind, code)) => (match kind {",
-        ...arms,
-        "            _ => return Err(INTERNAL),",
-        "        }, code),",
+        "    let (kind, code, name) = match platform_rust::diagnostics::fault(&error) {",
+        "        None => (u32::MAX, None, None),",
+        "        Some(detail) if detail.kind() <= " +
+            info.lastKind +
+            " => (detail.kind(), detail.code(), detail.name()),",
+        "        Some(_) => return Err(INTERNAL),",
         "    };",
         "    let mut bytes = kind.to_le_bytes().to_vec();",
-        "    match code {",
-        "        NativeCode::Absent => bytes.extend_from_slice(&" + info.absent + "u32.to_le_bytes()),",
-        "        NativeCode::Number(value) => {",
+        "    match (code, name) {",
+        "        (Some(_), Some(_)) => return Err(INTERNAL),",
+        "        (None, None) => bytes.extend_from_slice(&" + info.absent + "u32.to_le_bytes()),",
+        "        (Some(value), None) => {",
         "            bytes.extend_from_slice(&" + info.number + "u32.to_le_bytes());",
         "            bytes.extend_from_slice(&value.to_le_bytes());",
         "        }",
-        "        NativeCode::Text(value) => {",
+        "        (None, Some(value)) => {",
         "            bytes.extend_from_slice(&" + info.text + "u32.to_le_bytes());",
-        "            append(&mut bytes, value.as_bytes())?;",
+        "            append(&mut bytes, value.as_str().as_bytes())?;",
         "        }",
         "    }",
         "    append(&mut bytes, error.message().as_str().as_bytes())?;",

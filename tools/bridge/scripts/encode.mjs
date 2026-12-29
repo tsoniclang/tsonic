@@ -1,12 +1,12 @@
 import { zeroed } from "./fixed.mjs";
 
 export const writer = `export function putWord(data: mut<uint8[]>, bits: uint64, width: uint32): void {
-    for (let i: uint32 = 0; i < width; i += 1) data.add(uint8((bits >> (8 * i)) & 255));
+    for (let i: uint32 = 0; i < width; i += 1) data.push(uint8((bits >> (8 * i)) & 255));
 }
 
 export function putBytes(data: mut<uint8[]>, bytes: Slice<uint8>): void {
-    putWord(data, uint64(bytes.count), 8);
-    for (const byte of bytes) data.add(byte);
+    putWord(data, uint64(bytes.len()), 8);
+    for (const byte of bytes) data.push(byte);
 }
 `;
 
@@ -52,7 +52,7 @@ function alternative(arm, context) {
         lines.push("    " + put(arm.value, "value", context));
     }
     if (arm.padding) {
-        lines.push("    for (let i: uint32 = 0; i < " + arm.padding + "; i += 1) data.add(0);");
+        lines.push("    for (let i: uint32 = 0; i < " + arm.padding + "; i += 1) data.push(0);");
     }
     return [...lines, "    return;", "}"];
 }
@@ -71,7 +71,7 @@ function body(type, context) {
             return type.fields.map(field => put(field.value, "value." + field.name, context));
         case "optional": {
             const padding = type.item.width
-                ? ["    for (let i: uint32 = 0; i < " + type.item.width + "; i += 1) data.add(0);"]
+                ? ["    for (let i: uint32 = 0; i < " + type.item.width + "; i += 1) data.push(0);"]
                 : [];
             return [
                 "if (value === null) {",
@@ -86,7 +86,7 @@ function body(type, context) {
         case "fixed":
         case "list":
         case "slice": {
-            const count = type.kind === "fixed" ? [] : [putWord + "(data, uint64(value.count), 8);"];
+            const count = type.kind === "fixed" ? [] : [putWord + "(data, uint64(value.len()), 8);"];
             return [...count, "for (const item of value) {", "    " + put(type.item, "item", context), "}"];
         }
         default:
@@ -96,7 +96,10 @@ function body(type, context) {
 
 function put(type, value, context, destination = "data") {
     if (type.kind === "bytes" || type.kind === "string") {
-        const bytes = value + (type.kind === "string" ? ".toBytes()" : "");
+        if (type.kind === "string") {
+            context.text = true;
+        }
+        const bytes = value + (type.kind === "string" ? "." + context.local("toBytes") + "()" : "");
         return context.local("putBytes") + "(" + destination + ", " + bytes + ".slice(0));";
     }
     if (!type.span) {
@@ -156,13 +159,14 @@ export function argument(input, lines, context) {
     let value = input.name;
     if (input.kind === "string") {
         value = local(input.id + "Bytes");
-        lines.push("const " + value + " = " + input.name + ".toBytes();");
+        context.text = true;
+        lines.push("const " + value + " = " + input.name + "." + local("toBytes") + "();");
     } else if (input.kind !== "bytes") {
         value = local(input.id + "Bytes");
         context.writer = true;
         lines.push("let " + value + ": uint8[] = [];", put(input, input.name, context, value));
     }
     const size = local(input.id + "Count");
-    lines.push("const " + size + " = uint64(" + value + ".count);");
+    lines.push("const " + size + " = uint64(" + value + ".len());");
     return [input.kind === "bytes" && input.shape.family === "slice" ? value : value + ".slice(0)", size];
 }

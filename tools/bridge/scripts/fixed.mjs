@@ -1,7 +1,7 @@
 export const fixed = `import { stop } from "./failure";
 
 export function unsigned(data: Slice<uint8>, at: uint32, width: uint32): uint64 {
-    if (width > 8 || at > data.count || width > data.count - at) stop("Invalid result width");
+    if (width > 8 || at > data.len() || width > data.len() - at) stop("Invalid result width");
     let n: uint64 = 0;
     for (let i: uint32 = 0; i < width; i += 1) n |= uint64(data[at + i]) << (8 * i);
     return n;
@@ -21,7 +21,7 @@ export function flag(data: Slice<uint8>, at: uint32): boolean {
 }
 
 export function padding(data: Slice<uint8>, first: uint32): void {
-    for (let i = first; i < data.count; i += 1) {
+    for (let i = first; i < data.len(); i += 1) {
         if (data[i] !== 0) stop("Nonzero padding from shared service");
     }
 }

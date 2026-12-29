@@ -16,6 +16,10 @@ impl<H, T> Clone for Allocation<H, T> {
     fn clone(&self) -> Self { *self }
 }
 
+impl<H, T> PartialEq for Allocation<H, T> {
+    fn eq(&self, other: &Self) -> bool { self.ptr_eq(other) }
+}
+
 // SAFETY: transfer requires both owners to permit transfer and shared access.
 unsafe impl<H: Send + Sync, T: Send + Sync> Send for Allocation<H, T> {}
 // SAFETY: all mutation or retirement behind copies requires the raw author's exclusion proof.
