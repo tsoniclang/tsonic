@@ -37,7 +37,7 @@ export function writeUse(frame: mut<Frame>, source: Source, use: Use): uint32 {
     design();
 }
 
-/** [lld] Preserve the closed type, source spelling where applicable, exact integer and floating bits and absence. */
+/** [lld] Preserve the closed type, source spelling where applicable, exact integer and floating bits and absence. Finish Literal.install when a constant is materialized. A direct constant has no installation. */
 export function writeLiteral(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Literal): uint32 {
     design();
 }
@@ -63,12 +63,12 @@ export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionR
     design();
 }
 
-/** [lld] Use the numeric policy or selected delivery, preserving its exact failure site and result ownership. Use the operand handoff for an explicit numeric conversion. Preserve both its failure and its successful completion at the conversion itself. */
+/** [lld] Use the numeric policy or selected delivery, preserving its exact failure site and result ownership. Use the operand handoff for an explicit numeric conversion. Preserve both its failure and its successful completion at the conversion itself. Use the operand handoff as the explicit conversion point. */
 export function writeCast(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Cast<Use>): uint32 {
     design();
 }
 
-/** [lld] Write the width-specific operator and its checks in operand order. Preserve separate rounding. */
+/** [lld] Write the width-specific operator and its checks in operand order. Preserve separate rounding. Protect the computed value at Scalar.compute and finish its successful completion there, also for specialized operators. */
 export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Scalar<Use>): uint32 {
     design();
 }
@@ -129,7 +129,7 @@ export function writeInterpolate(frame: mut<Frame>, source: Source, id: Expressi
     design();
 }
 
-/** [lld] Visit captures in order and use the selected host binding, including Forward. Reference the separately scheduled routine. Apply Complete after the capture values have been prepared. Preserve the environment before any cleanup with work. */
+/** [lld] Visit captures in order and use the selected host binding, including Forward. Reference the separately scheduled routine. Apply Complete after the capture values have been prepared. Preserve the environment before any cleanup with work. Finish FunctionValue.complete at creation including a function with zero captures. Read the named point directly. */
 export function writeFunctionValue(
     frame: mut<Frame>,
     source: Source,
@@ -171,7 +171,7 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
     design();
 }
 
-/** [lld] Preserve the selected containing address through nested field and element projections. Handle observation and save once. Preserve the managed descriptor for a stored argument. For ordinary use project its referent at the selected dereference. For an Observe with its own failure signal, evaluate the operand through protectedValue before saving the result. A native division can fail after a sibling has already moved. When the selected observation cannot be reached, return the operation untouched to the enclosing edge. It produces no value to save, convert or move. Scope the request for a storable descriptor to this expression. A nested operand supplies its own requirement. Use the operand’s exact decision point when the consuming operation supplies the predicate. Never record adjacent phases. */
+/** [lld] Preserve the selected containing address through nested field and element projections. Handle observation and save once. Preserve the managed descriptor for a stored argument. For ordinary use project its referent at the selected dereference. For an Observe with its own failure signal, evaluate the operand through protectedValue before saving the result. A native division can fail after a sibling has already moved. When the selected observation cannot be reached, return the operation untouched to the enclosing edge. It produces no value to save, convert or move. Scope the request for a storable descriptor to this expression. A nested operand supplies its own requirement. Use the operand’s exact decision point when the consuming operation supplies the predicate. Never record adjacent phases. Finish Use.convert at the implicit conversion of this operand before the next child and independently of the later handoff. Keep an installation even if the conversion folded to a write. */
 function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: boolean, stored: boolean): uint32 {
     design();
 }

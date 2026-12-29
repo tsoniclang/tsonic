@@ -2,8 +2,8 @@ import type { ImplicitlyCopyable } from "@platform/core";
 import type { Reader } from "../../tree/statement.js";
 import { design } from "../../../design.js";
 import type { StatementRef } from "@core/bodies/structure";
-import type { Protected } from "@core/bodies/statements";
-import type { Event, FinalizeAt, Waiting } from "@program/targets/control/events";
+import type { Protected, ReturnValue, ThrowValue, BreakLoop, ContinueLoop, CloseBody } from "@core/bodies/statements";
+import type { Use, Event, FinalizeAt, Waiting } from "@program/targets/control/events";
 import type { Frame, FinalizerJoin, ReaderExit } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Departure } from "@program/targets/control/events";
@@ -18,11 +18,11 @@ export function arrive(frame: mut<Frame>, source: Source, transfer: Departure): 
     design();
 }
 
-/** [lld] Apply the reachable Install of the pending payload before its Leave. Emit the selected events as a native prefix after saving the payload, so a replacing finalizer can release the original result. Preserve the payload before work. A selected FinalizeAt entering an explicit join routes there instead of emitting the original CLR jump. A throw still enters through the CLR fault handler. Preserve one payload across the selected native groups. Each group follows its own destination, including the selector and saved result of an outer join. When a native finalizer has reserved this result, assign its payload exactly once before the guards. Return that same local. After the first FinalizeAt, continue through the supplied ordered continuation up to the first active join. Intervening native finally blocks execute on the jump. Install the pending value before leaving the inner try. */
+/** [lld] Apply the reachable Install of the pending payload before its Leave. Emit the selected events as a native prefix after saving the payload, so a replacing finalizer can release the original result. Preserve the payload before work. A selected FinalizeAt entering an explicit join routes there instead of emitting the original CLR jump. A throw still enters through the CLR fault handler. Preserve one payload across the selected native groups. Each group follows its own destination, including the selector and saved result of an outer join. When a native finalizer has reserved this result, assign its payload exactly once before the guards. Return that same local. After the first FinalizeAt, continue through the supplied ordered continuation up to the first active join. Intervening native finally blocks execute on the jump. Install the pending value before leaving the inner try. The supplied departure node names leave. For ReturnValue run its optional install first. No phase search or second departure on arrival. */
 export function leaving(
     frame: mut<Frame>,
     source: Source,
-    id: StatementRef,
+    node: ReturnValue<Use> | ThrowValue<Use> | BreakLoop | ContinueLoop | CloseBody,
     payload: uint32 | null,
     mode: string,
 ): WrittenExit {

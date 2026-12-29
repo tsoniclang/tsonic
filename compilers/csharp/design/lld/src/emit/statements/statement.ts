@@ -14,6 +14,7 @@ import type {
     Split,
     Branch,
     Choose,
+    Arm,
     Loop,
     Traversal,
     Protected,
@@ -41,7 +42,7 @@ export function writeEvaluate(frame: mut<Frame>, source: Source, id: StatementRe
     design();
 }
 
-/** [lld] Write LocalFunction for a reserved lexical closure after observing its captures in order. Otherwise initialize the native binding. When a byref local crosses suspension, use writeStoredLoan to evaluate the loan once and retainLocal for its stable home. A CLR ref cannot survive await or yield. Apply successful acquisition once in either case. If the selected initializer has type never, evaluate its effects and close the block with finishNever. There is no native variable or completed installation on that path. A captured loan also requires a stable descriptor at its declaration, before a closure can refer to it. A lexical function owns the same initialization phases as its expression. Apply its Complete and native outcomes at the declaration. For an owned local with a duty and no source initializer, use default storage so the CLR accepts a read in a finally reached only after initialization. No live flag changes on reserving storage. Determine whether the initializer returns by its own observation. A stopping child can make a value-typed aggregate unreachable. Emit only its reached effects and the stopping operation, with no assignment. For a named loan with storedLoan retain the descriptor just as for an anonymous save. A field of this loan can supply another stored loan in a nested block. */
+/** [lld] Write LocalFunction for a reserved lexical closure after observing its captures in order. Otherwise initialize the native binding. When a byref local crosses suspension, use writeStoredLoan to evaluate the loan once and retainLocal for its stable home. A CLR ref cannot survive await or yield. Apply successful acquisition once in either case. If the selected initializer has type never, evaluate its effects and close the block with finishNever. There is no native variable or completed installation on that path. A captured loan also requires a stable descriptor at its declaration, before a closure can refer to it. A lexical function owns the same initialization phases as its expression. Apply its Complete and native outcomes at the declaration. For an owned local with a duty and no source initializer, use default storage so the CLR accepts a read in a finally reached only after initialization. No live flag changes on reserving storage. Determine whether the initializer returns by its own observation. A stopping child can make a value-typed aggregate unreachable. Emit only its reached effects and the stopping operation, with no assignment. For a named loan with storedLoan retain the descriptor just as for an anonymous save. A field of this loan can supply another stored loan in a nested block. Finish a lexical function at its named FunctionValue.complete after the captures. */
 export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef, node: Declare<Use>): void {
     design();
 }
@@ -81,7 +82,7 @@ export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef,
     design();
 }
 
-/** [lld] Place initial, test, body and step at the given phases, respecting testAfterBody and exact continue destinations. Place the implicit Leave in the negative test branch. When it has work expand the test, including a trailing do test. A source break already has a separate departure. For a test that can exit, follow left at Loop.exhausted when present. Keep this path separate from onBreak and from the explicit step. */
+/** [lld] Place initial, test, body and step at the given phases, respecting testAfterBody and exact continue destinations. Place the implicit Leave in the negative test branch. When it has work expand the test, including a trailing do test. A source break already has a separate departure. For a test that can exit, follow left at Loop.exhausted when present. Keep this path separate from onBreak and from the explicit step. Finish a reached test decision on its ordinary exit before the loop break arrival. */
 export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: Loop<Use>): void {
     design();
 }
@@ -141,13 +142,8 @@ function labels(type: Type, node: Choose<Use>): boolean {
     design();
 }
 
-/** [lld] Evaluate each ordered test up to the first hit and each guard only after a hit. An arm sharing its child with the miss jumps there after its guard succeeds. Emit the child just once, keeping its declarations in one scope. */
+/** [lld] Evaluate each ordered test up to the first hit and each guard only after a hit. An arm sharing its child with the miss jumps there after its guard succeeds. Emit the child just once, keeping its declarations in one scope. A separate Arm.decision tests the joint key result once. Join the guard then the enclosing decision after the selected body or the remaining search returns normally. Skip the guard join if no key matched. An abrupt transfer bypasses joins. */
 function decisions(frame: mut<Frame>, source: Source, node: Choose<Use>): void {
-    design();
-}
-
-/** [lld] Transfer a rest pattern from its first remaining position into independent list storage. */
-function collectTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
     design();
 }
 
@@ -167,13 +163,8 @@ function writeCursor(
     design();
 }
 
-/** [lld] Evaluate a test at its original point. Carry its value across any handoff work before the decision. Even an unreachable arm does not erase handoff. Only one direct Outcomes with an Impossible edge fixes the native condition. Keep context-dependent tests and their effects. */
+/** [lld] Evaluate a test at its original point. Carry its value across any handoff work before the decision. Even an unreachable arm does not erase handoff. Only one direct Outcomes with an Impossible edge fixes the native condition. Keep context-dependent tests and their effects. A handoff identical to the decision is the test itself. The surrounding statement owns the normal join. */
 export function writeTest(frame: mut<Frame>, source: Source, use: Use): uint32 {
-    design();
-}
-
-/** [lld] Append remaining elements starting at first, moving each exactly once into the existing receiver. The same ordered loop handles a fixed rest and a skipped suffix. */
-function appendTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
     design();
 }
 
@@ -190,5 +181,10 @@ function writeProducer(
     collection: uint32,
     body: uint32,
 ): void {
+    design();
+}
+
+/** [lld] For a direct key use its own test. For a joint decision evaluate the keys left to right in nested misses, stopping at the first hit. Finish only the reached key decisions, inside out, before testing the joint result. */
+function writeKeys(frame: mut<Frame>, source: Source, arm: Arm<Use>, index: uint32, result: uint32): void {
     design();
 }

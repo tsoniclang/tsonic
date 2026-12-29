@@ -89,3 +89,13 @@ export function cursorItem(
 ): uint32 {
     design();
 }
+
+/** [lld] Transfer a rest pattern from its first remaining position into independent list storage. */
+export function collectTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
+    design();
+}
+
+/** [lld] Append remaining elements starting at first, moving each exactly once into the existing receiver. The same ordered loop handles a fixed rest and a skipped suffix. */
+function appendTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
+    design();
+}
