@@ -59,9 +59,10 @@ export class Departures {
      * A missing fault there contradicts the checked operation. Never infer one from syntax.
      *
      * Publish a single Outcomes directly, including the empty context in a
-     * body without waits or protected transfers. Only distinct contexts need
-     * a list. Name the yes and no answers on the deciding child, the failed
-     * answer on the invoking call and the replacement entry on the store's
+     * body without waits or protected transfers. Preserve distinct entries
+     * even when their contexts coincide. Name the yes and no answers on
+     * the deciding child, the failed answer on the invoking call and the
+     * replacement entry on the store's
      * replace point in that context. Preserve a catch reached only by a failed
      * end. ContinueHere is internal to a construct. Impossible requires proof.
      * Null is reserved for a signal inapplicable to the phase.

@@ -289,11 +289,14 @@ export class Statement {
     readonly kind: StatementKind<Use, Suspension, ItemDelivery>;
     /** [lld] Phases belonging directly to this statement. */
     readonly events: List<Event>;
+    /** [lld] True exactly when some selected context can enter this statement before evaluating any child. */
+    readonly reachable: boolean;
 
     constructor(
         site: SourceSite,
         kind: owned<StatementKind<Use, Suspension, ItemDelivery>>,
         events: owned<List<Event>>,
+        reachable: boolean,
     ) {
         design();
     }
@@ -330,8 +333,10 @@ export class ExpressionSite {
     readonly type: TypeId;
     /** [lld] Transfer the evaluated location, if any, to Expression.place. */
     place: Location | null;
+    /** [lld] Supply Expression.reachable from selected control at entry. */
+    readonly reachable: boolean;
 
-    constructor(site: SourceSite, type: TypeId, place: owned<Location | null>) {
+    constructor(site: SourceSite, type: TypeId, place: owned<Location | null>, reachable: boolean) {
         design();
     }
 }
@@ -348,6 +353,8 @@ export class Expression {
     readonly kind: ExpressionKind<Use, Invocation, Suspension>;
     /** [lld] Phases belonging directly to this occurrence. */
     readonly events: List<Event>;
+    /** [lld] True exactly when some selected context can enter this evaluation, even if no value ever returns. */
+    readonly reachable: boolean;
 
     /** [lld]
      * Host only. Forward selects a specialized helper at Call or FunctionValue.
