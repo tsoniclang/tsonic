@@ -234,6 +234,7 @@ function construction(ids: Occurrences, value: Construct<Child>): Construct<Chil
 
 function alternative(
     ids: Occurrences,
+    type: TypeId,
     value: Conditional<Child> | Coalesce<Child> | ShortCircuit<Child>,
 ): ExpressionKind<Child, Target, Pause> {
     const change: borrow<Specialization | Renumbering> = ids.change;
@@ -245,6 +246,10 @@ function alternative(
     const edge = predicate.decision;
     const answer = edge !== null && is<Renumbering>(change) ? change.retained().choice(edge) : null;
     if (answer !== null) {
+        if (is<Coalesce<Child>>(value) && answer) {
+            const acquire = value.acquire === null ? null : ids.point(value.acquire);
+            return new Projection<Child>(ids.child(value.left), new ArmValue(type), acquire);
+        }
         // Decisions without remaining work already forward to the chosen child.
         const result = is<Conditional<Child>>(value)
             ? answer
@@ -331,7 +336,7 @@ function expression(
         return new Prefix<Child>(uses(ids, op.effects), ids.child(op.result));
     }
     if (is<Conditional<Child> | Coalesce<Child> | ShortCircuit<Child>>(op)) {
-        return alternative(ids, op);
+        return alternative(ids, rowAt(ids.source.expressions, id.position).type, op);
     }
     if (is<Construct<Child>>(op)) {
         return construction(ids, op);

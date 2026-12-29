@@ -303,6 +303,14 @@ export class Retained {
                         : op.fallback;
                 this.use(result, waiting);
                 if (
+                    is<Coalesce<Child>>(op) &&
+                    answer &&
+                    !rowAt(source.expressions, result.expression.position).type.same(row.type)
+                ) {
+                    // The present payload supplies a different value from the tested union.
+                    return;
+                }
+                if (
                     test.expression.position !== result.expression.position &&
                     live.at(test.expression.position) === 3
                 ) {

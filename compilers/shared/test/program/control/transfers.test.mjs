@@ -7,7 +7,7 @@ import { build } from "../../cases/current.mjs";
 import { projectOf, readFileOfCases } from "../../cases/read.mjs";
 import { terminalClear, loopClear, waitClear, protectedClear } from "./guards.mjs";
 import { priorAssignments, fieldAssignments } from "./history.mjs";
-import { specializedStores } from "./specialization.mjs";
+import { presentPayload, specializedStores } from "./specialization.mjs";
 import { partialConstructor, listOperations, zeroFill } from "./shortening.mjs";
 import { emissionCoverage } from "./emission.mjs";
 
@@ -29,6 +29,7 @@ test("a clear survives the handler and the resumption of a pending return", () =
 test("write history survives a move and expires at each fresh declaration", () => priorAssignments(compile));
 test("a constructor tracks prior installations independently for each field", () => fieldAssignments(api));
 
+test("a selected present payload supplies its own typed save", () => presentPayload(api));
 test("a specialized conversion keeps its staging write apart from the destination", () => specializedStores(api));
 
 test("a failed clear ends the partial receiver and then the unconsumed constructor argument", () =>
