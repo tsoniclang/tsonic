@@ -404,6 +404,22 @@ Give its typed declaration and its binding shape distinct ids that
 resolve to this link. Shared selects the id at the import. Never infer
 authored facts from use.
 
+Read the binding shape from the native syntax before translating
+parameter and result types. A missing direct type, an unsupported
+bound or an omitted dependency cannot erase the shape. A direct
+import still receives the cause of the omission. Keep the same
+link and check its conversions at application. Never consume a
+partial conversion list as a complete call.
+
+Use a single storage fact for each hidden generic argument, pending
+for a future and stored for an owning container. A visible field
+already records the argument it holds. A constant parameter has no
+stored value. Do not invent a second field for a hidden argument.
+This applies to the standard wrappers as well. Only a declared
+handle can lend hidden storage from a copied receiver. With only
+Rust Copy evidence, omit the direct method that would lend it and
+retain its binding shape for the authored contract.
+
 Use the original signature for the shape. Count the formal inputs without
 the receiver. Publish a struct as a class of arity zero before its members.
 Use the same constructor decision as for its direct declaration. Preserve

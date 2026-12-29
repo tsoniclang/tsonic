@@ -84,6 +84,7 @@ function members(lib: mut<Library>, parent: Forms, owner: Home, type: string, pl
     if (j.key(doc.inner(owner.item)) !== "primitive") {
         standardMembers(lib, doc, owner, type, seen);
     }
+    const copied = implementsTrait(doc, owner.item, "core::marker::Copy") === "yes";
     let groups = new Map<string, uint32>();
     let pending: Item[] = [];
     let direct = new Set<uint32>();
@@ -97,10 +98,20 @@ function members(lib: mut<Library>, parent: Forms, owner: Home, type: string, pl
         forms.plainSelf = plain;
         overload(member, forms, row, "");
         const trait = traits.get(row);
-        if (trait === null && homes.nativeFile && member.reason.isEmpty()) {
-            const count = member.link.inputs.len();
-            const arity = member.link.receiver ? count - 1 : count;
-            const form = member.constructs ? "constructor" : member.link.receiver ? "method" : "static";
+        if (copied && member.link.receiver && member.link.conversions[0] === "&") {
+            for (const fact of member.facts) {
+                if (fact.subject === "receiver" && fact.name === "escapes" && fact.value === "result") {
+                    member.reason = "a copied receiver needs an authored handle contract to lend storage";
+                }
+            }
+        }
+        const sig = j.get(doc.inner(row), "sig");
+        if (trait === null && homes.nativeFile && j.field(sig, "is_c_variadic") !== "true") {
+            const inputs = j.get(sig, "inputs");
+            const count = j.children(inputs).len();
+            const receiver = count !== 0 && j.text(j.first(j.first(inputs))) === "self";
+            const arity = receiver ? count - 1 : count;
+            const form = member.constructs ? "constructor" : receiver ? "method" : "static";
             const exposed = member.constructs ? "constructor" : member.name;
             member.binding = new Binding(member.id, spelling(owner.name), exposed, form, arity);
         }
@@ -144,7 +155,18 @@ function members(lib: mut<Library>, parent: Forms, owner: Home, type: string, pl
     }
 }
 
-function fields(lib: mut<Library>, forms: Forms, home: Home, type: string, copy: boolean): void {
+function visibleParameters(j: Json, node: uint32, visible: mut<Set<string>>): void {
+    const name = j.field(node, "generic");
+    if (!name.isEmpty()) {
+        visible.insert(name);
+    }
+    for (const child of j.children(node)) {
+        visibleParameters(j, child, visible);
+    }
+}
+
+function fields(lib: mut<Library>, forms: Forms, home: Home, type: string, copy: boolean): Set<string> {
+    let visible = new Set<string>();
     const j: borrow<Json> = forms.doc.json;
     const kind = j.get(forms.doc.inner(home.item), "kind");
     const plain = j.get(kind, "plain");
@@ -165,6 +187,7 @@ function fields(lib: mut<Library>, forms: Forms, home: Home, type: string, copy:
         if (!form.error.isEmpty()) {
             field.reason = form.error;
         } else if (copy) {
+            visibleParameters(j, forms.doc.inner(row), visible);
             field.text = field.name + ": " + form.text + ";";
         } else {
             const copied = form.copy || form.conversion === "string";
@@ -184,6 +207,7 @@ function fields(lib: mut<Library>, forms: Forms, home: Home, type: string, copy:
             setter(lib, home, type, name, form);
         }
     }
+    return move(visible);
 }
 
 function setter(lib: mut<Library>, home: Home, type: string, name: string, form: Form): void {
@@ -344,26 +368,15 @@ function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home):
         item.link.parameters.push(parameter);
     }
     const future = implementsTrait(doc, home.item, "core::future::future::Future");
-    for (let i: uint32 = 0; i < params.len(); i += 1) {
-        item.facts.push(new Fact("type", i, "takes", "any", ""));
-        item.facts.push(new Fact("type", i, "storage", future === "no" ? "stored" : "pending", ""));
-    }
     if (!forms.bounds.error.isEmpty()) {
         item.reason = forms.bounds.error;
         lib.add(move(item));
         return;
     }
+    const head = lib.items.len();
     lib.add(move(item));
     const type = name + (params.len() === 0 ? "" : "<" + params.join(", ") + ">");
-    for (const parameter of params) {
-        if (forms.bounds.extents.contains(parameter)) {
-            continue;
-        }
-        const field = "_holds_" + parameter;
-        let hidden = new Item(lib.instance, field, home.path + "::" + field, lib.instance + "::" + home.path);
-        hidden.text = "private " + field + ": " + parameter + "[];";
-        lib.add(move(hidden));
-    }
+    let visible = new Set<string>();
     let index: uint32 = 0;
     for (const param of doc.json.children(doc.json.get(doc.json.get(inner, "generics"), "params"))) {
         if (doc.json.get(doc.json.get(param, "kind"), "lifetime") === 0) {
@@ -380,7 +393,16 @@ function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home):
             variants(lib, doc, home, type);
         }
     } else {
-        fields(lib, forms, home, type, copy);
+        visible = fields(lib, forms, home, type, copy);
+    }
+    for (let i: uint32 = 0; i < params.len(); i += 1) {
+        if (forms.bounds.extents.contains(params[i])) {
+            continue;
+        }
+        lib.items[head].facts.push(new Fact("type", i, "takes", "any", ""));
+        if (!visible.contains(params[i])) {
+            lib.items[head].facts.push(new Fact("type", i, "storage", future === "no" ? "stored" : "pending", ""));
+        }
     }
     members(lib, forms, home, type, plain);
     iterator(lib, forms, home, type);
@@ -493,7 +515,7 @@ export function describeItem(lib: mut<Library>, doc: Document, homes: Homes, hom
     if (
         kind === "primitive" &&
         (home.module === "std::primitive" || home.module === "core::primitive") &&
-        !scalar(home.name).isEmpty()
+        (!scalar(home.name).isEmpty() || home.name === "str")
     ) {
         classShape(lib, doc, homes, home);
         return;
@@ -509,8 +531,10 @@ export function describeItem(lib: mut<Library>, doc: Document, homes: Homes, hom
     if (kind === "function") {
         overload(item, forms, home.item, "");
         const valid = item.reason.isEmpty();
-        if (valid && homes.nativeFile && item.signature !== null) {
-            item.binding = new Binding(item.id, null, name, "function", item.link.inputs.len());
+        const sig = doc.json.get(inner, "sig");
+        if (homes.nativeFile && doc.json.field(sig, "is_c_variadic") !== "true") {
+            const count = doc.json.children(doc.json.get(sig, "inputs")).len();
+            item.binding = new Binding(item.id, null, name, "function", count);
         }
         lib.add(move(item));
         if (valid) {
@@ -562,7 +586,7 @@ function describeTrait(lib: mut<Library>, doc: Document, homes: Homes, home: Hom
         }
         const method = j.field(row, "name");
         let member = new Item(lib.instance, method, home.path + "::" + method, item.id);
-        const signature = new Forms(doc, homes, fn, name, inner);
+        const signature = new Forms(doc, homes, fn, "this", inner);
         overload(member, signature, row, "");
         if (!member.reason.isEmpty() || !member.link.receiver || member.link.unsafe) {
             item.reason = "no interface form for " + method + " " + member.reason;
@@ -686,10 +710,7 @@ export function wrappers(lib: mut<Library>, homes: mut<Map<string, string>>): vo
         item.whole("release", "platform");
         item.facts.push(new Fact("type", 0, "takes", "any", ""));
         item.facts.push(new Fact("type", 0, "storage", "stored", ""));
-        let field = new Item(lib.instance, "_holds", path + "::_holds", item.id);
-        field.text = "private _holds: T[];";
         lib.add(move(item));
-        lib.add(move(field));
     }
 }
 
