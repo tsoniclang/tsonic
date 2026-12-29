@@ -1,7 +1,7 @@
-import { Reachability } from "./reachability.js";
+import { protect, Reachability } from "./reachability.js";
 import { Id } from "../../../base/identity/id.js";
 import { zeros, Uint32Vector } from "../../../base/identity/uint32-vector.js";
-import { Edge, wayFailed, wayLeft } from "../../../core/bodies/edge.js";
+import { Edge, wayFailed } from "../../../core/bodies/edge.js";
 import type { Child, Pause, Site } from "../../../core/bodies/links.js";
 import {
     type Action,
@@ -64,11 +64,7 @@ import { Arithmetic, Bound, Convert, through } from "../../../core/operations/co
 import {
     Advance,
     Await,
-    Leave,
     Loop as Repeat,
-    BreakExit,
-    ContinueExit,
-    ReturnExit,
     Produce,
     Start as StartProducer,
     Yield,
@@ -78,7 +74,7 @@ import type { ConstantId } from "../../../core/storage/constant.js";
 import type { BodyId, ClosureKey, InstanceKey } from "../../../core/storage/key.js";
 import type { LoopId, ScopeId } from "../../../core/storage/marks.js";
 import type { Operand, Place } from "../../../core/storage/place.js";
-import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
+import { type borrow, Error, is, move, type owned, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import { type Fault, faultConversionRange, arithmeticFault } from "../../../types/domains/operators.js";
 import { ownedPassing, sameTypeId, type TypeId } from "../../../types/rows/type-rows.js";
@@ -253,84 +249,26 @@ function attached(view: Observations, outline: Outline, start: Start): Point | n
     return null;
 }
 
-function loopOperations(code: Verified): Uint32Vector {
-    let loops = zeros(code.body.loopCount());
-    const allOperations = code.body.operationCount();
-    for (let i: uint32 = 0; i < allOperations; i += 1) {
-        const op = code.body.row(new Id<OperationRow>(i)).operation;
-        if (is<Repeat>(op)) {
-            loops.replace(op.mark.position, i + 1);
-        }
-    }
-    return move(loops);
-}
-
-function loopOperation(loops: Uint32Vector, loop: LoopId): OperationId {
-    const index = loops.at(loop.position);
-    if (index === 0) {
-        throw new Error("Missing loop destination in selected body");
-    }
-    return new Id<OperationRow>(index - 1);
-}
-
-// Only an originating leave can displace the transfer of a running
-// finalizer. An exit to a loop within it leaves that transfer pending.
-function markFinalizers(
-    view: Observations,
-    blocks: Outline,
-    loops: Uint32Vector,
-    start: Start,
-    marks: mut<Uint32Vector>,
-): void {
-    const site = start.site;
-    let at = start.waiting;
-    if (at === null || !is<Edge>(site) || !site.way.same(wayLeft) || !view.code.reached(site.operation)) {
-        return;
-    }
-    const op = view.code.body.row(site.operation).operation;
-    if (!is<Leave>(op)) {
-        return;
-    }
-    const exit = op.exit;
-    let target: OperationId | null = null;
-    if (is<BreakExit>(exit)) {
-        target = loopOperation(loops, exit.loop);
-    } else if (is<ContinueExit>(exit)) {
-        target = loopOperation(loops, exit.loop);
-    } else if (!is<ReturnExit>(exit)) {
-        return;
-    }
-    const tree = view.code.body.structure();
-    while (at !== null) {
-        const active = view.code.waiting(at);
-        if (target !== null && blocks.contains(active.protect, target)) {
-            break;
-        }
-        const node = protect(view, active.protect);
-        const row = rowAt(tree.statements, node.position);
-        if (!is<Protected>(row.kind) || row.kind.finalizer === null) {
-            throw new Error("Missing active finalizer");
-        }
-        marks.replace(row.kind.finalizer.position, 1);
-        at = active.parent;
-    }
-}
-
 class Destinations {
     readonly starts: Starts;
     readonly blocks: Outline;
     readonly landings: Landings;
-    private readonly loops: Uint32Vector;
+    readonly reachability: Reachability;
 
-    constructor(loops: owned<Uint32Vector>, blocks: owned<Outline>, landings: owned<Landings>, starts: owned<Starts>) {
+    constructor(
+        reachability: owned<Reachability>,
+        blocks: owned<Outline>,
+        landings: owned<Landings>,
+        starts: owned<Starts>,
+    ) {
         this.starts = move(starts);
         this.blocks = move(blocks);
         this.landings = move(landings);
-        this.loops = move(loops);
+        this.reachability = move(reachability);
     }
 
     loop(view: Observations, loop: LoopId): Point {
-        return proofPoint(view, loopOperation(this.loops, loop));
+        return proofPoint(view, this.reachability.loop(loop));
     }
 }
 
@@ -389,14 +327,6 @@ function pending(view: Observations, outline: Destinations, reason: Reason): Pen
         );
     }
     return new Pending(new Normal(), null, ownedPassing);
-}
-
-function protect(view: Observations, id: OperationId): StatementRef {
-    const node = proofPoint(view, id).node;
-    if (!is<StatementRef>(node)) {
-        throw new Error("Finalizer has no enclosing statement");
-    }
-    return node;
 }
 
 function loopArrival(view: Observations, outline: Destinations, loop: LoopId, leave: boolean, body: boolean): Point {
@@ -609,15 +539,6 @@ function immediate(view: Observations, ready: ReadyTasks, op: OperationId): Imme
     return new ImmediateProducer(new ExpressionRef(view.owner, call.position), body, at.requiresInlineResume);
 }
 
-function visible(view: Observations, point: Point): boolean {
-    for (let i: uint32 = 0; i < view.points.count(point); i += 1) {
-        if (view.code.reached(view.points.operation(point, i))) {
-            return true;
-        }
-    }
-    return false;
-}
-
 export class Departures {
     readonly owners: SignalOwners;
     readonly view: borrow<Observations, view>;
@@ -626,19 +547,16 @@ export class Departures {
     private readonly ready: borrow<ReadyTasks, ready>;
     private readonly outline: Destinations;
     readonly entryCount: uint32;
-    private readonly reachability: Reachability;
     private readonly entries: Uint32Vector;
     private readonly growth: Growth;
     private readonly deliveries: Deliveries;
-    private readonly leaves: Uint32Vector;
     private readonly valid: boolean;
     readonly conflict: Point | null;
 
     constructor(view: Observations, ready: ReadyTasks) {
         const code: borrow<Verified> = view.code;
         const blocks = new Outline(code.body);
-        const loops = loopOperations(code);
-        let leaves = zeros(rowCount(code.body.structure().statements));
+        let reachability = new Reachability(view);
         let points = createList<Point | null>();
         const owners = new SignalOwners(code);
         const actions = work(view);
@@ -685,7 +603,7 @@ export class Departures {
             appendRow<Point | null>(points, point);
             entries.append(next);
             if (is<Possible>(answer)) {
-                markFinalizers(view, blocks, loops, start, leaves);
+                reachability.cross(view, blocks, start);
                 if (is<Suspend>(at) && code.reached(at.operation)) {
                     canSuspend = true;
                 }
@@ -716,11 +634,9 @@ export class Departures {
         this.actions = move(actions);
         this.view = view;
         this.ready = ready;
-        this.leaves = move(leaves);
-        this.outline = new Destinations(move(loops), move(blocks), move(landings), move(starts));
+        this.outline = new Destinations(move(reachability), move(blocks), move(landings), move(starts));
         this.entryCount = next;
         this.entries = move(entries);
-        this.reachability = new Reachability(view);
         this.canSuspend = canSuspend;
         this.growth = new Growth(code, view.owner);
         this.deliveries = new Deliveries(view);
@@ -825,7 +741,7 @@ export class Departures {
         return this.entry(id, 0);
     }
 
-    private outcomes(point: Point, index: uint32, origin: SourceSite, shared: boolean): Outcomes {
+    private outcomes(point: Point, index: uint32, origin: SourceSite, shared: boolean, phases: Uint32Vector): Outcomes {
         const rows = this.outline.starts.at(point);
         if (rowCount(rows) === 0) {
             const op = this.outline.starts.protect(point);
@@ -833,13 +749,19 @@ export class Departures {
             const wait = op === null ? null : code.at(code.continuations(op), index);
             const closing = wait === null ? null : code.waiting(wait).closing;
             let next = point.phase + 1;
-            const count = rowCount(site(this.view, point.node).phases);
+            const count = phases.count();
             while (next < count && proofOnly(this.view.code, new Point(point.node, next))) {
                 next += 1;
             }
-            const to = next < count ? new ContinueHere(this.view.point(new Point(point.node, next))) : null;
+            let to: Outcome | null = null;
+            if (next < count) {
+                to =
+                    phases.at(point.phase) !== 0 && phases.at(next) !== 0
+                        ? new ContinueHere(this.view.point(new Point(point.node, next)))
+                        : new Impossible();
+            }
             return new Outcomes(
-                new Completion(to, null, null, false, false),
+                new Completion(move(to), null, null, false, false),
                 new Alternatives(null, null, null, null),
                 context(this.view, this.outline, wait, closing),
                 null,
@@ -900,24 +822,24 @@ export class Departures {
         return true;
     }
 
-    private cases(at: Point, origin: SourceSite): Outcomes | List<Outcomes> {
+    private cases(at: Point, origin: SourceSite, phases: Uint32Vector): Outcomes | List<Outcomes> {
         const groups = this.outline.starts.at(at);
         const op = this.outline.starts.protect(at);
         if (op !== null) {
             const run = this.view.code.continuations(op);
             if (run.count === 1) {
-                return this.outcomes(at, 0, origin, false);
+                return this.outcomes(at, 0, origin, false, phases);
             }
             let waits = createList<Outcomes>();
             for (let i: uint32 = 0; i < run.count; i += 1) {
-                appendRow(waits, this.outcomes(at, i, origin, false));
+                appendRow(waits, this.outcomes(at, i, origin, false, phases));
             }
             return move(waits);
         }
         const n = rowCount(groups);
         const agrees = n === 1 || (n > 1 && this.sameDelivery(groups));
         if (agrees && rowAt(groups, 0).left !== null && commonLeave(this.view.code, this.outline.landings, groups)) {
-            return this.outcomes(at, 0, origin, true);
+            return this.outcomes(at, 0, origin, true, phases);
         }
         const node = at.node;
         const local =
@@ -928,10 +850,10 @@ export class Departures {
         const escapes =
             agrees && rowAt(groups, 0).failed !== null && commonFailure(this.view.code, this.outline.landings, groups);
         if ((local || escapes) && (!is<ExpressionRef>(node) || !this.overrideOperand(node))) {
-            return this.outcomes(at, 0, origin, true);
+            return this.outcomes(at, 0, origin, true, phases);
         }
         if (n <= 1) {
-            return this.outcomes(at, 0, origin, false);
+            return this.outcomes(at, 0, origin, false, phases);
         }
         if (is<StatementRef>(node)) {
             const code: borrow<Verified> = this.view.code;
@@ -943,41 +865,42 @@ export class Departures {
                 replacement.phase === at.phase &&
                 commonReplacement(code, this.outline.landings, groups)
             ) {
-                return this.outcomes(at, 0, origin, true);
+                return this.outcomes(at, 0, origin, true, phases);
             }
             const exhaustion = is<Traversal<Child, Pause, Point>>(row.kind) && row.kind.exhausted.phase === at.phase;
             if (agrees && exhaustion && commonLocal(code, this.outline.landings, groups, true)) {
-                return this.outcomes(at, 0, origin, true);
+                return this.outcomes(at, 0, origin, true, phases);
             }
         }
         let rows = createList<Outcomes>();
         for (let i: uint32 = 0; i < n; i += 1) {
-            appendRow(rows, this.outcomes(at, i, origin, false));
+            appendRow(rows, this.outcomes(at, i, origin, false, phases));
         }
         return move(rows);
     }
 
     leavesFinalizer(finalizer: StatementRef | null): boolean {
-        return finalizer !== null && this.leaves.at(finalizer.position) !== 0;
+        return this.outline.reachability.leaves(finalizer);
     }
 
     entered(node: Occurrence): boolean {
-        return this.reachability.entered(node);
+        return this.outline.reachability.entered(node);
     }
 
     events(node: Occurrence): List<Event> {
         const view: borrow<Observations> = this.view;
         const here = site(view, node);
         const origin = siteOf(view.program, here.origin);
+        const phases = this.outline.reachability.phases(view, node, rowCount(here.phases));
         let rows = createList<Event>();
         for (let i: uint32 = 0; i < rowCount(here.phases); i += 1) {
             const at = new Point(node, i);
-            const reachable = view.points.count(at) === 0 ? this.entered(node) : visible(view, at);
+            const reachable = phases.at(i) !== 0;
             const resumes =
                 reachable &&
                 resumesWaiting(view.code, this.outline.landings, this.actions, at, this.outline.starts.at(at));
             const source = new EventSite(view.point(at), rowAt(here.phases, i), origin, reachable, resumes);
-            appendRow(rows, new Event(source, checkAt(view, at), this.cases(at, origin), this.growth.at(at)));
+            appendRow(rows, new Event(source, checkAt(view, at), this.cases(at, origin, phases), this.growth.at(at)));
         }
         return move(rows);
     }

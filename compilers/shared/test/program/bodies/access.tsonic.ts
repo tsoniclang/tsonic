@@ -23,6 +23,7 @@ import { Error, is, move, type mut, type uint32 } from "../../../src/platform/co
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../src/platform/list.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { Device, type SelectedBody } from "../../../src/program/targets/control/bodies.js";
+import type { Event } from "../../../src/program/targets/control/events.js";
 import type { Facts } from "../../../src/program/targets/selection/facts.js";
 
 // The expected answer has no dependency on selection, writer decisions or
@@ -179,6 +180,27 @@ function texts(program: Program, code: Verified, facts: Facts, body: SelectedBod
     return move(result);
 }
 
+// Check the exact proof point independently of the selected owner.
+// More than one operation can witness entry to a single phase.
+function checkPhases(code: Verified, points: PointUses, original: Occurrence, events: List<Event>): void {
+    for (let i: uint32 = 0; i < rowCount(events); i += 1) {
+        const point = new Point(original, i);
+        const count = points.count(point);
+        if (count === 0) {
+            continue;
+        }
+        let reached = false;
+        for (let j: uint32 = 0; j < count; j += 1) {
+            if (code.reached(points.operation(point, j))) {
+                reached = true;
+            }
+        }
+        if (rowAt(events, i).reachable !== reached) {
+            throw new Error("Phase entry disagrees with its verified operations");
+        }
+    }
+}
+
 export class AccessProof {
     readonly statements: List<StatementRef>;
     readonly expressions: List<ExpressionRef>;
@@ -200,13 +222,17 @@ export class AccessProof {
         let starts = createList<Launch>();
         for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
             const row = rowAt(tree.statements, i);
-            appendRow(statements, new StatementRef(owner, i));
+            const id = new StatementRef(owner, i);
+            appendRow(statements, id);
+            checkPhases(code, points, new StatementRef(tree.owner, i), body.statement(id).events);
             inputs(program, code, points, makers, statementInputs(row), loads);
         }
         let matched: uint32 = 0;
         for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
             const row = rowAt(tree.expressions, i);
-            appendRow(expressions, new ExpressionRef(owner, i));
+            const ref = new ExpressionRef(owner, i);
+            appendRow(expressions, ref);
+            checkPhases(code, points, new ExpressionRef(tree.owner, i), body.expression(ref).events);
             inputs(program, code, points, makers, expressionInputs(row), loads);
             if (is<Start<Child>>(row.kind)) {
                 const at = row.kind.task.take;

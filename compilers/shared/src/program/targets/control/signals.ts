@@ -44,7 +44,7 @@ import {
     Traversal,
     Update,
 } from "../../../core/bodies/statements.js";
-import { ExpressionRef, Point, ProofOnly, StatementRef } from "../../../core/bodies/structure.js";
+import { ExpressionRef, Point, ProofOnly, samePoint, StatementRef } from "../../../core/bodies/structure.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import { Call } from "../../../core/operations/call.js";
 import { Bound } from "../../../core/operations/compute.js";
@@ -65,7 +65,6 @@ import {
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { Outline } from "../../rows/outline.js";
 import { Breaking, Normal } from "../../../core/bodies/ways.js";
-import { samePoint } from "./events.js";
 import type { Flags } from "./flags.js";
 import { type Actions, sameEscape, sameExit } from "./exits.js";
 
