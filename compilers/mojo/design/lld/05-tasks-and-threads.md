@@ -120,6 +120,20 @@ an independent liveness claim. Keep its result or failure for the owner
 after retirement. Before a later await takes over, revoke the old wake.
 Only the waiting chain may then poll the task.
 
+At a successful Call use the shared retention decision. Both direct
+and indirect calls and external results pass through the same admission
+rule. The two checked callbacks share one owner cell. Publish the frame
+only after the selected driver returns both rights. Clear the cell and
+the wake before invoking or ending stop. The selected owner enters poll
+and end with their checked executor demand. Never park an executor loan.
+
+On refused retention close the chain inside out, keeping only the root
+storage for the failed answer. A failure from close replaces the original.
+A background transfer always goes through the frame, even for a ready
+answer. Return its stop to a callable user. A statement ends the right
+without calling it and gives an admission failure to the selected report
+function. Only the common frame handles a failure after publication.
+
 A task makes progress without being awaited. In this example A must go on although `main` waits for B:
 
     const a = signalAfterTimer(event);       // awaits a timer, then signals
