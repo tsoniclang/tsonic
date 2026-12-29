@@ -1,5 +1,5 @@
 import { commandPackage } from "../../build/command-package.mjs";
-import { application, moduleSource } from "../support/project.mjs";
+import { application, moduleSource, sdkTargets } from "../support/project.mjs";
 import assert from "node:assert/strict";
 import { spawnSync, execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -49,10 +49,14 @@ export async function main(): Task<void> {
         assert.match(source, /backend_libraries_packages_assets\.@digest\(/);
         assert.match(source, /clock\.@tick\(/);
     }
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers", "-c", "Release"], {
-        cwd,
-        timeout: 60000,
-    });
+    execFileSync(
+        "dotnet",
+        ["run", "--project", "Example.csproj", "--disable-build-servers", "-c", "Release", ...sdkTargets(cwd)],
+        {
+            cwd,
+            timeout: 60000,
+        },
+    );
 });
 
 test("explicit C# sources cannot import a public name from a sibling tree", () => {
@@ -102,10 +106,14 @@ export function main(): void {
     }
     const result = build(cwd);
     assert.equal(result.status, 0, result.output);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers", "-c", "Release"], {
-        cwd,
-        timeout: 60000,
-    });
+    execFileSync(
+        "dotnet",
+        ["run", "--project", "Example.csproj", "--disable-build-servers", "-c", "Release", ...sdkTargets(cwd)],
+        {
+            cwd,
+            timeout: 60000,
+        },
+    );
 });
 
 test("metadata operator names produce a diagnostic at the call", () => {

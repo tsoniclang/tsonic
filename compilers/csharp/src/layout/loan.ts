@@ -49,7 +49,7 @@ export function resultType(type: Type, read: boolean, ownedResult: boolean, nati
     result.borrowed = read && type.keyword === "global::Tsonic.Runtime.Binding";
     result.address = !(read && type.scalar) && !result.borrowed && !type.view && !ownedResult;
     if (result.address && !native) {
-        result.refReturn = read ? "ref readonly " : "ref ";
+        result.refReturn = read && !type.interior ? "ref readonly " : "ref ";
     }
     return result;
 }

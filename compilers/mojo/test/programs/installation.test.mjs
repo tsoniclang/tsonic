@@ -57,9 +57,7 @@ test("both suspension shapes call the selected installer and preserve registrati
     api.limitEvaluation(project, 10000, 128, 100000);
     api.addModule(project, "app", "entry.ts", Buffer.from(source));
     api.addRoot(project, "app", "entry.ts");
-    api.addModule(project, "owner", "task.ts", Buffer.from(installer));
-    api.addDriver(project, "install", "owner", "task.ts", "attach");
-    caseApi.installCaseDriver(project);
+    caseApi.installCaseDriver(project, false, installer);
     const { program, issue, limit, diagnostics } = api.checkSource(project);
     assert.ok(program, JSON.stringify({ issue, limit, diagnostics }));
     const root = api.programModules(program).findIndex(row => row.instance === "app" && row.module === "entry.ts");
@@ -78,11 +76,11 @@ test("case tickets coalesce marks, defer a reentrant stop and reject a stale wak
 struct Probe(CasePoll):
     var number: Int32
 
-    def invoke(self, executor: Executor) raises Failure -> Int32:
+    def invoke(self, loop: Executor) raises Failure -> Int32:
         print("poll", self.number)
         if self.number == 1:
             wakeFrame(self.number)
-            stopFrame(self.number, executor)
+            stopFrame(self.number, loop)
             print("return")
         return 0
 
@@ -92,7 +90,7 @@ struct Probe(CasePoll):
 
 @fieldwise_init
 struct Final(CaseEnd):
-    def invoke(self, executor: Executor) raises Failure:
+    def invoke(self, loop: Executor) raises Failure:
         print("close")
 
     def end(deinit self) raises Failure:

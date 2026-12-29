@@ -30,10 +30,41 @@ function targetLibrary(row) {
     return source({ instance: row.instance, module: row.module }, library + "\nexport { " + binding + " };\n");
 }
 
+// Turn the shared one-turn declaration into a task on the same checked frame queue as other jobs.
+const later = `import { attr, native } from "lang:attributes";
+import { accept } from "case:frame";
+type Register = (resume: owned<(error: owned<Error | null>) => void>) => void;
+type Detach = () => void;
+attr(native({ runtime: "task.suspend", thread: "program", executor: "caller", requires: "nothing",
+    reenters: true, fails: true, failslater: true, failsclose: true }), {
+    register: native({ keeps: false, calls: ["during"], accepts: "native" }),
+    detach: native({ keeps: true, calls: ["later"], accepts: "native" })
+});
+declare function suspend(register: owned<Register>, detach: owned<Detach>): Task<void>;
+function queue(resume: owned<(error: owned<Error | null>) => void>): void {
+    accept(move((): boolean | null => {
+        resume(null);
+        return true;
+    }), (): void => {}, true);
+}
+export function later(): Task<void> {
+    return suspend(queue, (): void => {});
+}`;
+
 export function targetFiles(project) {
     const maps = [...project.maps];
-    const modules = [...project.modules],
-        libraries = [];
+    const modules = project.modules.map(row => {
+        if (
+            row.instance !== "app" ||
+            row.module !== "turn" ||
+            !row.bytes.toString().includes("declare function later(")
+        ) {
+            return row;
+        }
+        maps.push(["app", "case:frame", ["driver", "frame.ts"]]);
+        return { ...row, text: later, bytes: Buffer.from(later) };
+    });
+    const libraries = [];
     for (const row of project.libraries ?? []) {
         const file = targetLibrary(row);
         if (file === null) {

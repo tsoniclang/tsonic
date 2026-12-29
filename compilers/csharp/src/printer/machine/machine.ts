@@ -42,26 +42,14 @@ function storage(executor: ExecutorInputs, row: MachineUnit, args: string[], kep
     return block + "." + name + "(" + actuals + ")";
 }
 
-function interior(row: MachineUnit, value: string, kept: boolean): string {
+function interior(row: MachineUnit, value: string): string {
     if (row.method.name === "Create") {
         return "new " + row.owner + "(" + value + ")";
     }
     if (row.method.name === "Open") {
         return runtime + "Place.Exchange(ref " + value + ".Value, default!)";
     }
-    if (kept) {
-        return (
-            runtime +
-            "Loan.Field<" +
-            row.owner +
-            ", " +
-            row.element +
-            ">(" +
-            value +
-            ", static cell => ref cell.Value.Value)"
-        );
-    }
-    return value + ".Value";
+    throw new Error("Expected an interior field projection");
 }
 
 export function machineCall(
@@ -80,7 +68,7 @@ export function machineCall(
         return storage(executor, row, args, kept);
     }
     if (owner === "Interior") {
-        return interior(row, args[0], kept);
+        return interior(row, args[0]);
     }
     if (owner === "Word") {
         return wordCall(row, args);

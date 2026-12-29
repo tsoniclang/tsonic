@@ -2,19 +2,18 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
-const internal = new Map([["../shared", "@tsonic/host"]]);
-for (const name of [
-    "node-js",
-    "common",
-    "platform-js",
-    "platform-rust",
-    "platform-csharp",
-    "platform-mojo",
-    "service",
-]) {
-    const folder = name === "node-js" ? "modules/node/js" : name.replace(/^platform-/, "platform/");
-    internal.set("../../libs/" + folder, "@tsonic/" + name);
-}
+const internal = new Map([
+    ["../shared", "@tsonic/host"],
+    ["../rust", "@tsonic/rust"],
+    ["../../libs/common", "@tsonic/common"],
+    ["../../libs/modules/js/js", "@tsonic/globals-js"],
+    ["../../libs/modules/node/js", "@tsonic/node-js"],
+    ["../../libs/platform/js", "@tsonic/platform-js"],
+    ["../../libs/platform/rust", "@tsonic/platform-rust"],
+    ["../../libs/platform/csharp", "@tsonic/platform-csharp"],
+    ["../../libs/platform/mojo", "@tsonic/platform-mojo"],
+    ["../../libs/service", "@tsonic/service"],
+]);
 const registry = new Set(["typescript"]);
 const fields = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
 const read = async name => JSON.parse(await readFile(new URL("../../" + name, import.meta.url), "utf8"));
@@ -97,4 +96,22 @@ test("the package inventory includes nested packages and aliases", () => {
     };
     const result = inventory(packages[""], { lockfileVersion: 3, packages });
     assert.deepEqual(result.errors, ["alias", "npm:other@1", "other"]);
+});
+
+test("a transitive project name and the package at its link must agree with the checkout", () => {
+    for (const [owner, name, wrong] of [
+        ["../../libs/modules/node/js", "@tsonic/globals-js", "../../libs/modules/js/native"],
+        ["../../libs/platform/rust", "@tsonic/rust", "../rust/runtime"],
+    ]) {
+        const parent = internal.get(owner);
+        const packages = {
+            "": { name: "example", dependencies: { [parent]: "0.3.0" } },
+            [owner]: { name: parent, dependencies: { [name]: "0.3.0" } },
+            ["node_modules/" + parent]: { link: true, resolved: owner },
+            [wrong]: { name },
+            ["node_modules/" + name]: { link: true, resolved: wrong },
+        };
+        const result = inventory(packages[""], { lockfileVersion: 3, packages });
+        assert.deepEqual(result.errors, [wrong, name]);
+    }
 });

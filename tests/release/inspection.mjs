@@ -29,6 +29,17 @@ for (const name of ["@tsonic/javascript", "@tsonic/csharp", "@tsonic/rust", "@ts
         const c = await import(name);
         assert.equal(c.inspectionType, undefined);
         assert.equal(c.inspectionContexts, undefined);
+        const parsed = c.parseFile("example.ts", Buffer.from('import { item } from "./\\u0061";'));
+        const syntaxFile = read(c.files(parsed).at(0));
+        const root = read(c.rootNode(parsed, syntaxFile));
+        const list = read(c.children(parsed, root)).find(
+            child => read(c.nodeInfo(parsed, child.node)).kind === "ModuleList",
+        );
+        const path = read(c.children(parsed, list.node)).find(child => child.role === "path");
+        const info = read(c.nodeInfo(parsed, path.node));
+        assert.equal(info.value, "./a");
+        info.value = "changed";
+        assert.equal(read(c.nodeInfo(parsed, path.node)).value, "./a");
         const source =
             "function id<T extends Copy>(x: T): T { return x; } export function f(): int32 { return id<int32>(42); }";
         const view = inspect(c, source);
@@ -55,12 +66,18 @@ for (const name of ["@tsonic/javascript", "@tsonic/csharp", "@tsonic/rust", "@ts
         const description = read(c.contextInfo(view, closed));
         assert.equal(description.instance, binding.instance);
         assert.equal(description.actuals[0], type);
+        description.actuals.length = 0;
+        assert.equal(read(c.contextInfo(view, closed)).actuals[0], type);
         assert.equal(read(c.expressionType(view, inside, closed)), type);
         const rejected = inspect(c, "export function f(n: int32): string { return n; }");
         assert.equal(c.outcome(rejected).kind, "Rejected");
         assert.equal(c.fileInfo(rejected, file).kind, "InvalidQuery");
         assert.equal(c.printType(rejected, type).kind, "InvalidQuery");
         assert.ok(read(c.tokens(rejected, fileOf(c, rejected))).length > 0);
+        const first = c.findings(rejected)[0];
+        const start = first.site.start;
+        first.site.start = -1;
+        assert.equal(c.findings(rejected)[0].site.start, start);
         const errors = c.findings(rejected).map(f => [f.code, f.message, f.site.line, f.site.start, f.site.end]);
         assert.ok(errors.length > 0);
         assert.equal(read(c.sourceText(view, file, 0, source.length)), source);

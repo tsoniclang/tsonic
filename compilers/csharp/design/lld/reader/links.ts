@@ -40,6 +40,7 @@ export class Link {
     instance: boolean;
     exclusive: boolean;
     raw: boolean;
+    unmanaged: boolean;
     defaults: uint32;
     bindingId(): string {
         design();

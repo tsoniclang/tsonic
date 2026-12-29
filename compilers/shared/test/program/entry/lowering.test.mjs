@@ -775,6 +775,30 @@ test("a kept task owns a root while the following direct await stays on the curr
     );
 });
 
+test("advancing and closing use the executor of just the selected sequence producers", () => {
+    const source = `
+        import { drop } from "lang:classes";
+        import { Sequence } from "lang:sequences";
+        async function ready(): Task<void> {}
+        async function start(): Task<void> { await ready(); }
+        class Bad { @drop end(this: mut<Bad>): void { const t = start(); } }
+        function* items(xs: owned<Bad[]>): Sequence<int32> { yield 1; }
+        function* plain(): Sequence<int32> { yield 2; }
+        function consume(xs: owned<Sequence<int32>>): void { for (const n of move(xs)) { break; } }
+        export function run(): void { consume(items([new Bad()])); }
+        export function other(): void { consume(plain()); }
+    `;
+    function check(text, entry, producer, expected) {
+        const checked = frameProgram(text, "package");
+        assert.ok(checked.program, JSON.stringify([checked.issue, checked.limit, checked.diagnostics]));
+        const program = checked.program;
+        assert.equal(api.producerExecutor(program, entry, body(program, producer), body(program, "consume")), expected);
+    }
+    check(source, 0, "items", "PEC");
+    check(source, 1, "plain", "---");
+    check(source.replace("await ready();", ""), 0, "items", "---");
+});
+
 test("the owner reaches a pending root through both package calls to poll and end", () => {
     const pending = `
         import { attr, native } from "lang:attributes";

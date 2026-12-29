@@ -29,7 +29,13 @@ export type FileRow = Readonly<{
 }>;
 export type FindingRow = DiagnosticRow & { readonly message: string; readonly site: InspectionSite };
 export type TokenRow = Readonly<{ kind: string; lineBefore: boolean; site: InspectionSite }>;
-export type NodeRow = Readonly<{ kind: string; site: InspectionSite; flags: Rows<string>; complete: boolean }>;
+export type NodeRow = Readonly<{
+    kind: string;
+    value: string | null;
+    site: InspectionSite;
+    flags: Rows<string>;
+    complete: boolean;
+}>;
 export type ChildRow = Readonly<{ role: string; ordinal: number; node: Node }>;
 export type NameRow = Readonly<{ spelling: string; role: string; space: string; node: Node; site: InspectionSite }>;
 export type DeclarationRow = Readonly<{

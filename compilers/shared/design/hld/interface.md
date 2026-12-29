@@ -133,7 +133,7 @@ printSignature(view: Inspection, signature: Signature): Read<string>
 | FileRow | Module key including package instance, logical and diagnostic paths, source kind, UTF-16 length, parse completeness |
 | SiteRow | Existing [location](../../src/public/diagnostic.ts) plus the file handle when present. Generated text retains its inner span, application chain and source location. |
 | TokenRow | Token kind, exact site, preceding line break. Use sourceText for the original spelling. |
-| NodeRow | Production kind, site and recovery state. Includes the production's scalar discriminants such as operator, modifiers and literal kind. |
+| NodeRow | Production kind, site and recovery state. Includes the production's scalar discriminants such as operator, modifiers and literal kind. The value is the scanner's decoded text for ModulePath and TextLiteral and null for other productions. |
 | ChildRow | Grammar role, ordinal within that role and node |
 | FindingRow | Existing DiagnosticRow including code, primary site, structured details, ordered related sites and applications, plus the rendered message |
 | NameRow | Spelling, site, owning node, role and namespace. A single node may introduce several names. |
@@ -158,7 +158,9 @@ query. An expression with no completed typing has no type answer.
 Keep the owner and the original scalar positions private. The shared
 entry functions project the rows declared by the public LLD. The
 JavaScript package binding in `bootstrap/inspection.mjs` attaches opaque
-owner-scoped identities, validates reads and freezes detached records.
+owner-scoped identities and validates them against its private tables.
+Each query returns detached records with read-only declarations. A caller
+that mutates its copy cannot change another query or forge a handle.
 It contains no lexer, type rules, candidate selection or name lookup by
 spelling. Export the public declarations in `bootstrap/inspection.d.ts`
 beside the existing program interface. Validate the private entry arities

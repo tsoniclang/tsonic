@@ -1,13 +1,10 @@
 import { Plain } from "lang:capabilities";
 import { unsafe } from "lang:unsafe";
-import { Heap } from "@tsonic/pointers";
-import { byteSize, byteAlignment } from "platform:words";
+import { Heap, MappedRegion } from "@tsonic/pointers";
+import { addressOf } from "./address";
 import { Header, Pair, Aligned, Envelope } from "./headers";
 
 function layout<T extends Plain>(bytes: uint64, alignment: uint64): void {
-    if (byteSize<T>() !== bytes || byteAlignment<T>() !== alignment) {
-        throw new Error("wrong packed size or alignment");
-    }
     const heap = new Heap<T>();
     const start = heap.allocate(2);
     try {
@@ -17,9 +14,32 @@ function layout<T extends Plain>(bytes: uint64, alignment: uint64): void {
         if (second.cast<uint8>() !== expected) {
             throw new Error("wrong packed array stride");
         }
+        const base = unsafe(() => addressOf(firstByte));
+        const region = unsafe(() => new MappedRegion(base, bytes + alignment));
+        // The first positive aligned offset fits exactly.
+        const aligned = unsafe(() => firstByte.offset(int64(alignment)));
+        if (region.at<T>(alignment).cast<uint8>() !== aligned) {
+            throw new Error("wrong aligned offset");
+        }
+        for (let offset: uint64 = 1; offset < alignment; offset += 1) {
+            refused<T>(region, offset, "Misaligned mapped address");
+        }
+        refused<T>(region, alignment + 1, "Access outside the mapped region");
     } finally {
         unsafe(() => heap.release(start, 2));
     }
+}
+
+function refused<T extends Plain>(region: MappedRegion, offset: uint64, reason: string): void {
+    try {
+        region.at<T>(offset);
+    } catch (error) {
+        if (error.message !== reason) {
+            throw move(error);
+        }
+        return;
+    }
+    throw new Error("invalid packed access accepted");
 }
 
 export function main(): void {

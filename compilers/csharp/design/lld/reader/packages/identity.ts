@@ -14,6 +14,7 @@ export function qualified(doc: Document, table: uint32, row: uint32): string {
 }
 
 export class TypeNames {
+    readonly unmanaged: Set<string>;
     constructor() {
         design();
     }
@@ -26,7 +27,7 @@ export class TypeNames {
         design();
     }
 
-    expose(this: mut<TypeNames>, space: string, path: string): void {
+    expose(this: mut<TypeNames>, space: string, path: string, unmanaged: boolean): void {
         design();
     }
 
@@ -41,6 +42,9 @@ export class TypeNames {
 
 export class Spellings {
     constructor(index: TypeNames, space: string) {
+        design();
+    }
+    unmanaged(path: string): boolean {
         design();
     }
     name(path: string): string {

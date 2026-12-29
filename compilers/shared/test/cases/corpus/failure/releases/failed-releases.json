@@ -7,6 +7,13 @@
       ]
     },
     {
+      "rule": "early exit closes the producer and ends its owned input even before any suspension",
+      "cases": [
+        { "name": "producer-task-in-drop", "library": true, "accepted": ["run"] },
+        { "name": "producer-pending-in-drop", "library": true, "turn": true, "accepted": ["run"] }
+      ]
+    },
+    {
       "rule": "what has to be finished cannot be left by the error of such a release",
       "cases": [
         {

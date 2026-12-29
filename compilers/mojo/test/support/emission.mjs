@@ -1,7 +1,7 @@
 // The outputs of shared cases without Mojo.
 import { readdir } from "node:fs/promises";
 import * as api from "@tsonic/mojo";
-import { caseApi, driverSite, linkDriver, linkTurn, turn } from "./adapter.mjs";
+import { caseApi, driverSite, linkDriver } from "./adapter.mjs";
 import { linkBoundary, boundaryFiles } from "./boundary.mjs";
 import { targetFiles } from "./target.mjs";
 import { entryGroups } from "./entries.mjs";
@@ -30,10 +30,6 @@ function linkAll(options, program) {
             continue;
         }
         linked.add(id);
-        if (turn(site)) {
-            linkTurn(options, id);
-            continue;
-        }
         api.linkFunction(options, id, "native", declaringClass ?? "", constructs ? "__init__" : name);
         api.linkNeeds(options, fails);
         for (const [index, input] of inputs.entries()) {
@@ -73,7 +69,9 @@ export function signatureOutcome(source) {
 // The projects of an accepted case. A target refuses two functions with one name in one output, so the second one has an output of
 // its own.
 export function projectsOf(content) {
-    const source = targetFiles(projectOf({ ambient: { app: ["lang:all"] }, ...content }));
+    const instances = content.modules?.map(row => row.instance) ?? ["app"];
+    const ambient = Object.fromEntries(instances.map(instance => [instance, ["lang:all"]]));
+    const source = targetFiles(projectOf({ ambient, ...content }));
     const result = api.checkSource(build(caseApi, source)),
         { program } = result;
     if (program === null) {
@@ -106,7 +104,6 @@ export function projectsOf(content) {
         hold,
         linked: outside.some(
             site =>
-                !turn(site) &&
                 !driverSite(site) &&
                 !site.id.startsWith("boundary#") &&
                 !(site.instance === "app" && site.source === "boundary"),

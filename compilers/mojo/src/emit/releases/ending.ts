@@ -269,6 +269,13 @@ function kept(link: mut<Link>, step: Id<Statement>, pending: Id<Binding>): Id<St
     return link.tree.addStatement(new Protect(body, handler, null));
 }
 
+// Use the struct's origin for the field and the release routine's origin at its call.
+export function fieldEnding(link: mut<Link>, type: TypeId, place: ExpressionId, loop: ExpressionId | null): Statement {
+    const moved = movedOut(link, type, place);
+    const call = releaseCall(link, type, moved, loop, true);
+    return new Evaluate(call, true);
+}
+
 // The end of a field with a planned release.
 export function endField(
     link: mut<Link>,
@@ -279,9 +286,7 @@ export function endField(
 ): void {
     const self = link.tree.expressions.add(receiver);
     const place = member(link.tree, self, name);
-    const moved = movedOut(link, type, place);
-    const call = releaseCall(link, type, moved, loop, true);
-    const statement = new Evaluate(call, true);
+    const statement = fieldEnding(link, type, place, loop);
     const throws = link.layout.releasing.throws(type);
     endings.add(link, statement, throws);
 }

@@ -250,6 +250,7 @@ these settings. Existing projects retain their analyzer choices.
 Use the checked name for a named local. Use the supplied origins of operations and slots for #line and errors. Keep every role. ImplicitCopy alone grants no substitution.
 Keep authored names on public types, fields, methods and export parameters. In each routine allocate identifiers across nested scopes together. Count catch variables,
 wait results and flags too. A source variable called failure must survive a cleanup catch.
+Reserve generated storage members in the internal type and field name allocators. A stored `Set` must not share its CLR name with its `Set` method. Keep public names unchanged.
 Compare internal member signatures after specialization, including the
 receiver's CLR type. If another instance already occupies a signature,
 use the ordinary separately named static body for that instance.

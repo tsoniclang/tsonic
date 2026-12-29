@@ -205,6 +205,10 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         const api = library(symbols, space, exports, new Notices(tree, types));
         publish(project, space, exports, api);
     }
+    // Only the files selected above contribute to Tsonic.Runtime.
+    if (used.bounded) {
+        project.runtime.push("sharing/Bounded.cs");
+    }
     project.adapters = replace(tree.adapters, []);
     return new CSharpEmission(move(project), null);
 }
