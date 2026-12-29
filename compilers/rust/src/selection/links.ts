@@ -190,24 +190,8 @@ export class Link implements ImplicitlyCopyable {
     }
 }
 
-function recordIo(index: mut<TextIndex>, id: string): void {
-    if (index.intern(id) === null) {
-        throw new Error("Too many native error bindings");
-    }
-}
-
 // A row becomes visible only once all its conversions and effects are present.
 export class Links {
-    private io: TextIndex;
-
-    ioError(id: string): boolean {
-        return this.io.lookup(id) !== null;
-    }
-
-    nativeIo(this: mut<Links>, id: string): void {
-        recordIo(this.io, id);
-    }
-
     ids: List<string>;
     private rows: List<Link>;
     private applications: PairIndex;
@@ -220,7 +204,6 @@ export class Links {
         this.ids = createList<string>();
         this.rows = createList<Link>();
         this.applications = new PairIndex();
-        this.io = new TextIndex(0xffff_fff0);
         this.templates = new TextIndex(0xffff_fff0);
         this.path = "";
         this.count = 0;
@@ -283,10 +266,6 @@ export class Links {
     finish(this: mut<Links>, error: string, completion: string | null, close: string | null, safety: string): void {
         if (!this.pending()) {
             throw new Error("Missing linkFunction");
-        }
-        if (this.applications.count() === 0 && (error === "io" || (completion !== null && completion === "io"))) {
-            const id = rowAt(this.ids, rowCount(this.rows));
-            recordIo(this.io, id);
         }
         const conversions = new Run<string>(rowCount(this.values) - this.count, this.count);
         appendRow(this.rows, new Link(this.path, conversions, new Effects(error, completion, close), safety));
@@ -397,9 +376,9 @@ export function pendingKernel(program: Program, selection: Selection): Refusal |
 
 // Keep the exact checked rows in first-use order. An unselected declaration
 // has no obligation to supply a native implementation.
-export function resolveLinks(program: Program, providers: Providers, links: Links): List<Link | string> | Refusal {
+export function resolveLinks(program: Program, providers: Providers, links: Links): List<Link | null> | Refusal {
     const supply = new Supply(program, providers.externals, links.ids);
-    let result = createList<Link | string>();
+    let result = createList<Link | null>();
     for (let i: uint32 = 0; i < providers.externals.count(); i += 1) {
         const row = program.external(providers.externals.at(i));
         const index = supply.at(i);
@@ -412,7 +391,7 @@ export function resolveLinks(program: Program, providers: Providers, links: Link
                     siteOf(program, row.origin),
                 );
             }
-            appendRow<Link | string>(result, role);
+            appendRow<Link | null>(result, null);
             continue;
         }
         const recipe =
@@ -421,16 +400,16 @@ export function resolveLinks(program: Program, providers: Providers, links: Link
         if (is<Refusal>(link)) {
             return link;
         }
-        appendRow<Link | string>(result, link);
+        appendRow<Link | null>(result, link);
     }
     return move(result);
 }
 
-export function iteratorSites(rows: List<Link | string>, links: Links, providers: Providers): List<uint32> {
+export function iteratorSites(rows: List<Link | null>, links: Links, providers: Providers): List<uint32> {
     let sites = createList<uint32>();
     for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
         const row = rowAt(rows, i);
-        if (is<string>(row) || row.waits) {
+        if (row === null || row.waits) {
             continue;
         }
         const begin = findUnits(links.conversion(row, row.count - 1), "iterator(", 0);

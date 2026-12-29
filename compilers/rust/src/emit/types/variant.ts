@@ -46,7 +46,7 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
     let enumeration = new Enumeration(
         unionName(union),
         run,
-        new CopyForm(program.copies(union), layout.bitwise(union)),
+        new CopyForm(program.implicit(union), layout.bitwise(union)),
         releases,
         layout.releasing.throws(union),
     );

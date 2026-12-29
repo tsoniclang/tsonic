@@ -1,6 +1,6 @@
 import { bindArm } from "./values/stable.js";
-import { Access, place } from "./values/place.js";
-import { placeText } from "./frame/link.js";
+import { place } from "./values/place.js";
+
 import type { ExternalKey } from "@core/storage/key";
 import { kindNever } from "@types/domains/domains";
 import { exhaustive } from "./frame/choices.js";
@@ -31,11 +31,10 @@ import {
 import { detach, launch, Outcomes, request, wait } from "./control/suspend.js";
 import { subject, starts, boundary, replacements, traversal } from "./control/control.js";
 import { Call } from "@core/operations/call";
-import { Arithmetic, Bound, Find, Compare, Convert, Not, Test, Unary } from "@core/operations/compute";
+import { Arithmetic, Bound, Compare, Convert, Not, Test, Unary } from "@core/operations/compute";
 import {
     Advance,
     Element,
-    Entry,
     Produce,
     Scalar,
     Start,
@@ -85,7 +84,7 @@ import type { Ending } from "./releases/ending.js";
 import { call } from "./operations/call.js";
 import { compute } from "./operations/compute.js";
 import { transfer } from "./operations/transfer.js";
-import { find } from "./operations/map.js";
+
 import { bound, split } from "./operations/list.js";
 import { array } from "./values/array.js";
 import { type Constant, TextConstant } from "@core/storage/constant";
@@ -372,7 +371,7 @@ export class Writer {
             }
         }
         if (is<Call>(op) && is<Evaluate>(action) && starts(code, id, wayCompleted).count() === 0) {
-            const target = op.target;
+            const target = this.frame.layout.selection.index.target(this.frame.uses.body, id, op);
             if (
                 is<Id<ExternalKey>>(target) &&
                 program.types.kind(program.external(target).signature.result).same(kindNever)
@@ -390,7 +389,7 @@ export class Writer {
     }
 
     private fixed(tree: Tree, program: Program, code: Verified, id: OperationId): boolean {
-        const root = this.frame.uses.fixed(program, code, id);
+        const root = this.frame.uses.fixed(program, code, id, this.frame.layout);
         if (root === null || this.frame.building(root)) {
             return false;
         }
@@ -414,19 +413,6 @@ export class Writer {
         }
         if (is<Split>(op)) {
             return split(tree, this.frame, program, code, id);
-        }
-        if (is<Find>(op)) {
-            const map = place(tree, this.frame, program, code, new Access(op.map, false, false));
-            if (map === null) {
-                return null;
-            }
-            const key = operand(tree, this.frame, program, code, op.key);
-            if (key === null) {
-                return null;
-            }
-            const site = op.fails ? placeText(program, code.body.row(id).origin) : null;
-            const found = find(tree, map, key, this.frame.uses.presenceOnly(op.result.position), site);
-            return new Assign(this.frame.name(op.result), found);
         }
         if (is<Bound>(op)) {
             return bound(tree, this.frame, program, code, id);
@@ -704,9 +690,6 @@ export class Writer {
             const at = this.frame.name(item.at);
             tree.bindElement(at);
             return new ReadNext(id.position, at, "element", exhausted);
-        }
-        if (is<Entry>(item)) {
-            return new ReadNext(id.position, this.frame.name(item.at), "entry", exhausted);
         }
         if (is<Scalar>(item)) {
             return new ReadNext(id.position, this.frame.name(item.value), "scalar", exhausted);

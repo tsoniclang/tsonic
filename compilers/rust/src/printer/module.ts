@@ -1,19 +1,16 @@
-import { printDriver } from "./frame.js";
 import { walker } from "./walk.js";
 import { binding, functionSpelling, typeSpelling } from "./names.js";
-import { Error } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import { TextIndex } from "@base/text/text-index";
 import { appendRow, createList, rowAt, rowCount } from "@platform/list";
 import { scalarAt, findUnits, sliceUnits, startsAt, unitLength } from "@platform/strings";
 import { concat, decimal } from "../platform/format.js";
-import type { Fault } from "../tree/report.js";
-import { is, type borrow, type mut, type uint32 } from "@platform/core";
+
 import { enumeration } from "./enum.js";
 import { attributes, exportName } from "./attributes.js";
 import { quote } from "./words.js";
 import { expression } from "./code.js";
 import {
-    type Item,
     type Boundary,
     SliceView,
     NativeAlias,
@@ -35,7 +32,6 @@ import { sliceView, structure, trait } from "./struct.js";
 import { arrowType, parameter, printType, taskResult } from "./types.js";
 import { block } from "./statement.js";
 import { Writer } from "./writer.js";
-import { ioFactory } from "./report.js";
 
 function localProducer(row: Routine): boolean {
     return row.effects.yields && (row.effects.entries === localRequests || row.effects.entries === localBoth);
@@ -237,130 +233,27 @@ function argumentsOf(out: mut<Writer>, tree: Tree, row: Routine): void {
     out.text(")");
 }
 
-function provided(out: mut<Writer>, tree: Tree, item: Item): boolean {
-    const fault: borrow<Fault | null> = tree.fault;
-    if (fault === null || !is<Struct | Enumeration>(item)) {
-        return false;
-    }
-    const name = is<Struct>(item) ? item.name : item.name;
-    if (!fault.supplies(name)) {
-        return false;
-    }
-    out.text("#[allow(unused_imports)] pub use tsonic_runtime::fault::");
-    out.text(name);
-    out.text(";\n");
-    return true;
-}
-
-function driverMain(out: mut<Writer>, item: Start): void {
-    out.text("fn main() -> std::process::ExitCode {\n    tsonic_driver::application(");
-    if (item.mode !== "future") {
-        out.text("async { ");
-    }
-    if (item.mode === "task" && item.fails) {
-        out.text("match ");
-    } else if (item.mode !== "task" && item.mode !== "future" && item.fails) {
-        out.text("tsonic_runtime::task::Delivery::from(");
-    }
-    out.text(item.module);
-    out.text("::");
-    out.text(item.name);
-    out.text("()");
-    if (item.mode === "task") {
-        if (item.fails) {
-            out.text(" { Ok(task) => task.wait().await, Err(error) => tsonic_runtime::task::Delivery::Failed(error) }");
-        } else {
-            out.text(".wait().await");
-        }
-    } else if (item.mode !== "future") {
-        out.text(item.fails ? ")" : "; tsonic_runtime::task::Delivery::Delivered(())");
-    }
-    if (item.mode !== "future") {
-        out.text(" }");
-    }
-    out.text(")\n}");
-}
-
 function start(out: mut<Writer>, item: Start): void {
-    if (out.driver) {
-        return driverMain(out, item);
-    }
     out.text("fn main() -> std::process::ExitCode {");
     out.depth += 1;
     out.line();
-    if (item.mode === "future") {
-        out.text("tsonic_runtime::start::run_task(");
-    } else if (item.mode === "task") {
-        out.text("tsonic_runtime::start::run_task(async { ");
-        if (item.fails) {
-            out.text("match ");
-        }
-    } else {
-        out.text(item.mode === "loop" ? "tsonic_runtime::start::run(|| { " : "tsonic_runtime::start::plain(|| { ");
-    }
+    out.text("tsonic_runtime::start::plain(|| { ");
     out.text(item.module);
     out.text("::");
     out.text(item.name);
-    if (item.mode === "future") {
-        out.text("())");
-    } else if (item.mode === "task") {
-        if (item.fails) {
-            out.text(
-                "() { Ok(task) => task.wait().await, Err(error) => tsonic_runtime::task::Delivery::Failed(error) }",
-            );
-        } else {
-            out.text("().wait().await");
-        }
-        out.text(" })");
-    } else {
-        out.text(item.fails ? "() })" : "(); Ok(()) })");
-    }
+    out.text(item.fails ? "() })" : "(); Ok(()) })");
     out.depth -= 1;
     out.line();
     out.text("}");
 }
 
-function endpoints(out: mut<Writer>, tree: Tree): void {
-    out.text("#[derive(Clone)] pub enum IoPayload { ");
-    if (tree.usage.file) {
-        out.text(
-            tree.usage.readsFile
-                ? "File(std::sync::Arc<std::fs::File>), "
-                : "File { _file: std::sync::Arc<std::fs::File> }, ",
-        );
-    }
-    if (tree.usage.standard) {
-        out.text("Standard(i32), ");
-    }
-    out.text("}");
-    out.line();
-    out.text("#[derive(Clone)] pub struct IoEndpoint(pub(crate) std::sync::Arc<std::sync::Mutex<Option<IoPayload>>>);");
-    out.line();
-    out.text(
-        "impl PartialEq for IoEndpoint { fn eq(&self, other: &Self) -> bool { std::sync::Arc::ptr_eq(&self.0, &other.0) } }",
-    );
-    out.line();
-}
-
 export function printModule(tree: Tree, publicTypes: Tree | null): string {
     let out = new Writer();
     if (publicTypes !== null) {
-        out.report = publicTypes.fault !== null;
         prelude(out, tree, publicTypes);
-    }
-    if (tree.endpoints) {
-        endpoints(out, tree);
-    }
-    out.driver = tree.application;
-    const driver = tree.driver;
-    if (driver !== null) {
-        printDriver(out, driver, tree.usage);
     }
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
-        if (provided(out, tree, item)) {
-            continue;
-        }
         if (is<StaticValue>(item)) {
             storage(out, tree, item);
         } else if (is<Notice>(item)) {
@@ -405,10 +298,6 @@ export function printModule(tree: Tree, publicTypes: Tree | null): string {
     }
     if (publicTypes !== null) {
         scope(out, tree, "");
-        const fault: borrow<Fault | null> = publicTypes.fault;
-        if (fault !== null) {
-            out.text(ioFactory(fault));
-        }
     }
     return out.finish();
 }

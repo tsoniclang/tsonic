@@ -11,15 +11,12 @@ import { Entry, Plan } from "@command/project/plan";
 import { Question } from "@command/project/question";
 import { Fields } from "@command/settings/fields";
 import { Installed, Target } from "@command/target";
-import { join, relative } from "node:path";
+import { join as joinPath, relative } from "node:path";
 import { quoted } from "@command/output/json";
 import { forward } from "@command/settings/paths";
 import { createOptions } from "../src/index";
 import type { RustFile } from "../src/project/files";
 import { emitSelected, RustProject } from "../src/project/emission";
-import type { FailurePlan } from "@program/targets/selection/failure";
-import type { BrokerPlan } from "@program/targets/selection/wait";
-import { reportOf } from "../src/selection/report";
 import { RustOptions } from "../src/selection/options";
 import { input } from "../reader/bytes";
 import { version } from "../reader/tool";
@@ -33,11 +30,11 @@ import { describe } from "./describe";
 import { manifestText } from "./manifest";
 import { readExports } from "@command/settings/exports";
 
-type Projection = (program: Program, failure: FailurePlan | null) => string;
+type Projection = (program: Program) => string;
 
 function compilerHost(folder: string): string {
     const selected = environment().get("RUSTC") ?? "";
-    const compiler = selected.isEmpty ? "rustc" : selected;
+    const compiler = selected.isEmpty() ? "rustc" : selected;
     let options = new ExecFileSyncOptions();
     options.cwd = folder;
     const args: string[] = ["-vV"];
@@ -46,7 +43,7 @@ function compilerHost(folder: string): string {
         throw new Error("Cannot determine the Rust compiler host");
     }
     for (const line of report.stdout.split("\n")) {
-        const host = line.start.after("host: ");
+        const host = line.start().after("host: ");
         if (host !== null) {
             return line.slice(host).trim();
         }
@@ -104,8 +101,15 @@ export class Rust implements Target {
     configure(this: mut<Rust>, own: mut<Fields>, plan: mut<Plan>): void {
         readExports(own, plan);
         plan.system(outputSystem(plan.folder));
-        plan.requestExecutor("@tsonic/rust");
-        plan.provider("@tsonic/rust", "common:pointers");
+        const wrapper = "@tsonic/rust";
+        plan.driver(wrapper, "launch", "common:executor/driver", "launch");
+        plan.driver(wrapper, "executor", "common:executor/driver", "Executor");
+        plan.driver(wrapper, "install", "common:tasks/install", "install");
+        plan.driver(wrapper, "frame", "common:tasks/frame", "frame");
+        plan.driver(wrapper, "uncaught", "common:tasks", "uncaught");
+        plan.driver(wrapper, "host", "common:host-failure", "raise");
+        plan.driver(wrapper, "claim", "common:host-failure", "claim");
+        plan.sourceType(wrapper, "address", "common:pointers", "Pointer");
     }
 
     installed(folder: string, application: boolean): Installed[] {
@@ -119,27 +123,14 @@ export class Rust implements Target {
     emit(this: mut<Rust>, program: Program, plan: Plan, output: mut<Output>): void {
         let options = createOptions();
         options.test = plan.test;
-        options.executor = plan.executor;
-        const broker: borrow<BrokerPlan | null> = plan.broker;
-        if (broker !== null) {
-            options.idle = broker.idle;
-        }
-        const failure: borrow<FailurePlan | null> = plan.failure;
-        if (failure !== null) {
-            const report = reportOf(program, failure);
-            if (report === null) {
-                return output.refuse("RUST_LINK", "Invalid planned failure detail");
-            }
-            options.report = report;
-        }
         for (const entry of plan.entries) {
             select(program, entry, options);
         }
-        this.reader.files.add(join(plan.folder, "Cargo.toml"));
-        this.reader.files.add(join(plan.folder, "node_modules/@tsonic/rust/runtime/Cargo.toml"));
+        this.reader.files.insert(joinPath(plan.folder, "Cargo.toml"));
+        this.reader.files.insert(joinPath(plan.folder, "node_modules/@tsonic/rust/runtime/Cargo.toml"));
         let bindings = new Bindings();
         let selected = bindings.prepare(this.reader, program, options, output);
-        if (selected === null || output.failure !== null || output.refusals.count > 0) {
+        if (selected === null || output.failure !== null || output.refusals.len() > 0) {
             return;
         }
         for (const file of this.reader.files) {
@@ -158,7 +149,7 @@ export class Rust implements Target {
             }
             const projectGraph: borrow<Projection | null> = this.projection;
             if (projectGraph !== null) {
-                output.text("host-graph.json", projectGraph(program, failure));
+                output.text("host-graph.json", projectGraph(program));
             }
             write(
                 project,
@@ -172,9 +163,9 @@ export class Rust implements Target {
 
 function modules(plan: Plan, sources: string[]): string {
     let lines: string[] = [];
-    for (let i: uint32 = 0; i < sources.count; i += 2) {
+    for (let i: uint32 = 0; i < sources.len(); i += 2) {
         const path = forward(relative(plan.output, sources[i + 1]));
-        lines.add("#[path = " + quoted(path) + "] mod " + sources[i] + ";");
+        lines.push("#[path = " + quoted(path) + "] mod " + sources[i] + ";");
     }
     return lines.join("\n");
 }
@@ -183,7 +174,7 @@ function write(project: RustProject, output: mut<Output>, manifest: string, nati
     for (let position: uint32 = 0; position < rowCount(project.files); position += 1) {
         const file: borrow<RustFile> = rowAt(project.files, position);
         const root = project.manifest.start ? "main.rs" : "lib.rs";
-        if (file.path === root && !native.isEmpty) {
+        if (file.path === root && !native.isEmpty()) {
             output.text(file.path, file.text + "\n" + native + "\n");
         } else {
             output.text(file.path, file.text);

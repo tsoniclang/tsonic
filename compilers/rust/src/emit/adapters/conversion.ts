@@ -85,7 +85,7 @@ function incoming(
     }
     if (form === "&" && optionalLoan(tree, type)) {
         const item = optionalPayload(forms.program, side.id);
-        if (!side.temporary || item === null || forms.layout.releasing.has(item) || !forms.program.copies(item)) {
+        if (!side.temporary || item === null || forms.layout.releasing.has(item) || !forms.program.implicit(item)) {
             return null;
         }
         const copy = tree.expressions.add(new Adapt(value, "optional-copy"));

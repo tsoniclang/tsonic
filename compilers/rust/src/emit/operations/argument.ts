@@ -5,14 +5,13 @@ import { callableType } from "../../layout/deliveries.js";
 import { readPassing, type TypeId } from "@types/rows/type-rows";
 import { Id } from "@base/identity/id";
 import type { Verified } from "@core/bodies/verified";
-import { BuiltInTarget, type Call, SlotTarget, ValueTarget } from "@core/operations/call";
+import { type Call, SlotTarget, ValueTarget } from "@core/operations/call";
 import {
     CallableConstant,
     AbsentConstant,
     type Constant,
     type ConstantId,
     ScalarConstant,
-    TextConstant,
 } from "@core/storage/constant";
 import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import { Input } from "@core/storage/signature";
@@ -28,7 +27,7 @@ import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
 import { Forms } from "../types/typing.js";
 import { constant, stable } from "../values/constant.js";
-import { scalarNeedle } from "../values/text.js";
+
 import { lendUnion } from "../values/union.js";
 
 export class Position implements ImplicitlyCopyable {
@@ -101,18 +100,6 @@ export function argument(
     const row = program.value(at.id);
     if (is<ScalarConstant | AbsentConstant>(row)) {
         return constant(tree, new Forms(program, frame.layout), at.id);
-    }
-    if (is<BuiltInTarget>(target)) {
-        if (at.index === 1 && is<TextConstant>(row)) {
-            const scalar = scalarNeedle(target.operation, row.value);
-            if (scalar !== null) {
-                return tree.expressions.add(scalar);
-            }
-        }
-        if (!target.operation.inputs.at(at.index).read()) {
-            return constant(tree, new Forms(program, frame.layout), at.id);
-        }
-        return addressOfConstant(tree, frame, program, at.id, !at.waits);
     }
     if (is<ValueTarget>(target)) {
         const type = callableType(program, code, target.callee);

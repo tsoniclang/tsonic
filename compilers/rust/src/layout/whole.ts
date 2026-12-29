@@ -77,12 +77,12 @@ class Candidates {
             if (!is<Call>(call)) {
                 continue;
             }
-            const target = call.target;
+            const target = selected.index.target(caller, id, call);
             if (!is<Id<InstanceKey>>(target)) {
                 continue;
             }
             const callee = selected.bodies.instance(target);
-            if (selected.indirectCaller(callee) || selected.index.entry(target) || program.runtimeSource(target)) {
+            if (selected.indirectCaller(callee) || selected.index.entry(target)) {
                 continue;
             }
             const instance: borrow<Instance> = program.instance(target);

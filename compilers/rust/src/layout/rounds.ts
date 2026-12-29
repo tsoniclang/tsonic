@@ -7,13 +7,13 @@ import type { Verified } from "@core/bodies/verified";
 import { Call } from "@core/operations/call";
 import { Advance, Loop, Produce } from "@core/operations/control";
 import { type OperationId, type OperationRow } from "@core/operations/operation";
-import type { ExternalKey, InstanceKey } from "@core/storage/key";
+import type { ExternalKey, InstanceKey, DeliveryKey } from "@core/storage/key";
 import type { Slot } from "@core/storage/slot";
 import { is, move, type mut, type uint32 } from "@platform/core";
 import type { Outline } from "@program/rows/outline";
 import type { Selection } from "@program/targets/selection/selection";
 import { CallableConstant, type Constant } from "@core/storage/constant";
-import type { DeliveryKey } from "@core/storage/key";
+
 import { type List, rowAt, rowCount } from "@platform/list";
 import { bothEntries, localBoth, localRequests, requestsOnly, walkOnly } from "../tree/routine.js";
 import { forwardRound, runningRound, walkRound } from "../tree/statement.js";
@@ -227,7 +227,7 @@ export class Rounds {
             if (!is<Call>(op)) {
                 continue;
             }
-            const target = op.target;
+            const target = selection.index.target(body, id, op);
             if (is<Id<ExternalKey>>(target) && this.native.count() !== 0 && this.native.at(target.position) !== 0) {
                 this.iterator(frames, body, id, target.position, running);
             }

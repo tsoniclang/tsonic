@@ -131,7 +131,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           number.ts             arithmetic, comparison, conversion and their checks
           place.ts              a place as an expression of Rust
           stable.ts             reuse of one evaluated place through a loan
-          text.ts               texts from parts, operations on texts
+          text.ts               text joins from checked parts
           union.ts              tests of an arm, a value in a wider union
           view.ts               interface values
       project/                from modules to files
@@ -276,10 +276,15 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       runtime/
         runtime.test.mjs
       programs/
+        applications/
+          console.test.mjs   build and run the common applications
+          packages.mjs       collect source and supply the Rust platform crate
+          print.rs           write the console fixture's output
         cases/
           cases.test.mjs
           generated.test.mjs
         entry.ts
+        twice.test.mjs        synchronous application success and uncaught failure
         programs.test.mjs
         ticket.rs             hand-written provider for the checked Ticket trace
         ticket.test.mjs       selection through close on the validated hand program
@@ -462,6 +467,12 @@ Call the platform directly first. Write missing pure calculations once in ets. F
 
 ## 8. Selection
 
+Pass the choices to `select(program, choices)` once. Rust options carry links, target settings and choices.
+Do not expose report or loop selectors. The same selection determines the manifest, layouts, release-only
+dependencies and emitted calls. Resolve the selected driver operations by their external identities in
+the used list, including host and claim. A Rust link position is local to that list.
+
+
 | File | Owns | Excludes |
 | --- | --- | --- |
 | `options` | native link recipes and output settings | resolving roots |
@@ -525,10 +536,12 @@ For a Rust library the root is `lib.rs` in that folder, with no application entr
     #[path = "tsonic_program/m1.rs"]
     mod main;
     fn main() -> std::process::ExitCode {
-        tsonic_runtime::start::run(|| main::main())
+        tsonic_runtime::start::plain(|| main::main())
     }
 
-Use `run` for synchronous main and `run_task` for task main. Both supply the thread loop and return an exit code. Wrap infallible completion in `Ok(())`.
+Use `plain` for final status. Call the selected start wrapper, or synchronous main if the wrapper is absent.
+Wrap infallible completion in `Ok(())`. The selected launch body owns the event loop. Read the failure
+of the chosen entry at its index in the selected bodies. A library emits no implicit start.
 
 - **Native files of the package itself** are modules of the same crate and compiled in place with `#[path]` (rule B2). They can use every crate of `Cargo.toml`.
 - **Native files of an installed library** are modules of the crate of that library, which its own `src/native.rs` names. The output calls `node_rust::fs_file::open`. So Cargo resolves what a library needs, and a program does not have to know it ([part 6](06-libraries.md#8-native-files)).

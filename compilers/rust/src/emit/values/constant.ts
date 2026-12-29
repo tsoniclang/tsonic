@@ -8,13 +8,24 @@ import { rowAt, rowCount } from "@platform/list";
 import { siteOf, type Refusal } from "@program/targets/refusal";
 import { StaticValue } from "../../tree/item.js";
 import { Type } from "../../tree/type.js";
-import { Builtin, Global, PatternValue, FunctionValue } from "../../tree/expression.js";
+import {
+    Builtin,
+    Global,
+    PatternValue,
+    FunctionValue,
+    type Expression,
+    Filled,
+    Initializer,
+    ObjectValue,
+    Optional,
+    TextValue,
+    Vector,
+} from "../../tree/expression.js";
 import { type Forms, valueType } from "../types/typing.js";
 import { Id } from "@base/identity/id";
 import { plain } from "../adapters/plain.js";
-import { literalPattern } from "./pattern.js";
+
 import {
-    PatternConstant,
     CallableConstant,
     AbsentConstant,
     AggregateConstant,
@@ -32,15 +43,7 @@ import { nullable } from "../../layout/union.js";
 import { initializer } from "../types/packing.js";
 import { identity } from "../../layout/class.js";
 import { scalarType } from "../../layout/shape.js";
-import {
-    type Expression,
-    Filled,
-    Initializer,
-    ObjectValue,
-    Optional,
-    TextValue,
-    Vector,
-} from "../../tree/expression.js";
+
 import { smallLiteral, Literal } from "../../tree/literal.js";
 import type { Tree } from "../../tree/tree.js";
 
@@ -49,9 +52,6 @@ export function constant(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expr
     const row = program.value(id);
     if (is<AbsentConstant>(row)) {
         return tree.expressions.add(new Optional(null));
-    }
-    if (is<PatternConstant>(row)) {
-        return literalPattern(tree, program, id, row);
     }
     if (is<CallableConstant>(row)) {
         return tree.expressions.add(plain(forms, row));
@@ -258,9 +258,6 @@ function constantType(row: Constant): TypeId | null {
         return row.type;
     }
     if (is<FilledConstant>(row)) {
-        return row.type;
-    }
-    if (is<PatternConstant>(row)) {
         return row.type;
     }
     return null;

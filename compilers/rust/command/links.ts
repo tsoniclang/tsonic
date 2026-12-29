@@ -24,7 +24,6 @@ import {
     linkTrait,
     linkCloneOn,
     linkMarker,
-    linkLoop,
     linkActual,
     linkBound,
     linkValue,
@@ -60,13 +59,6 @@ export class Bindings {
         options: mut<RustOptions>,
         output: mut<Output>,
     ): Selected | null {
-        for (let i: uint32 = 0; i < program.externals(); i += 1) {
-            const id = program.external(new Id<ExternalKey>(i)).rules.id;
-            const link = reader.find(id);
-            if (link !== null && (link.immediate === "io" || link.error === "io")) {
-                options.links.nativeIo(id);
-            }
-        }
         const selected = selectExports(program, options);
         if (is<Refusal>(selected)) {
             reportEmission(output, selected);
@@ -78,7 +70,7 @@ export class Bindings {
             const core = row.core;
             if (core !== null && core.same(attrCname)) {
                 const name = program.attributes.text(row);
-                if (reader.symbols.has(name)) {
+                if (reader.symbols.contains(name)) {
                     const site = siteOf(program, row.site);
                     output.refuseAt(
                         site.instance,
@@ -128,12 +120,12 @@ export class Bindings {
             }
             const known = types.get(id);
             if (known !== null) {
-                this.classes[known].uses.add(type);
+                this.classes[known].uses.push(type);
                 continue;
             }
-            types.set(id, this.classes.count);
+            types.set(id, this.classes.len());
             const site = new ExternalType(program, id, layout);
-            this.classes.add({ site: site, uses: [type] });
+            this.classes.push({ site: site, uses: [type] });
         }
     }
 
@@ -146,7 +138,7 @@ export class Bindings {
             }
             for (const type of entry.uses) {
                 const problem = classFields(program, type, link);
-                if (!problem.isEmpty) {
+                if (!problem.isEmpty()) {
                     output.refuseAt(site.instance, site.source, site.start, "RUST_LINK", problem);
                     return;
                 }
@@ -162,8 +154,8 @@ export class Bindings {
                 linkField(options, site.id, field.source, field.native, field.storage);
             }
             for (const bound of link.bounds) {
-                for (let j: uint32 = 0; j < link.parameters.count; j += 1) {
-                    const at = bound.start.after(link.parameters[j] + ":");
+                for (let j: uint32 = 0; j < link.parameters.len(); j += 1) {
+                    const at = bound.start().after(link.parameters[j] + ":");
                     if (at !== null) {
                         linkBound(options, site.id, j, bound.slice(at));
                     }
@@ -178,7 +170,7 @@ function ownerArguments(program: Program, row: External): string[] {
     let argumentsOfOwner: string[] = [];
     if (owner !== null) {
         for (let i: uint32 = 0; i < program.types.argumentCount(owner); i += 1) {
-            argumentsOfOwner.add(textOfType(program, program.types.argument(owner, i)));
+            argumentsOfOwner.push(textOfType(program, program.types.argument(owner, i)));
         }
     }
     return move(argumentsOfOwner);
@@ -203,7 +195,7 @@ function actuals(program: Program, row: External): string[] {
     const args = row.application.actuals;
     let texts: string[] = [];
     for (let i: uint32 = 0; i < args.count; i += 1) {
-        texts.add(textOfType(program, program.at(args, i)));
+        texts.push(textOfType(program, program.at(args, i)));
     }
     return move(texts);
 }
@@ -242,8 +234,8 @@ function supply(
         return;
     }
     for (const bound of link.bounds) {
-        for (let i: uint32 = 0; i < link.arguments.count; i += 1) {
-            const at = bound.start.after(link.arguments[i] + ":");
+        for (let i: uint32 = 0; i < link.arguments.len(); i += 1) {
+            const at = bound.start().after(link.arguments[i] + ":");
             if (at !== null) {
                 linkActual(options, key.position, i, bound.slice(at));
                 break;
@@ -251,9 +243,6 @@ function supply(
         }
     }
     linkApplication(options, program, key.position, link.path);
-    if (link.requiresLoop) {
-        linkLoop(options, key.position);
-    }
     for (const value of link.conversions) {
         linkValue(options, value);
     }
@@ -267,13 +256,13 @@ function classFields(program: Program, type: TypeId, link: Link): string {
     }
     let args: string[] = [];
     for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
-        args.add(textOfType(program, program.types.argument(type, i)));
+        args.push(textOfType(program, program.types.argument(type, i)));
     }
     let fields: { name: string; type: string }[] = [];
     for (let i: uint32 = 0; i < layout.fields.count; i += 1) {
         const field = program.field(program.at(layout.fields, i));
         if (!field.restricted) {
-            fields.add({ name: field.name, type: textOfType(program, field.type) });
+            fields.push({ name: field.name, type: textOfType(program, field.type) });
         }
     }
     return compareClass(link, args, fields);

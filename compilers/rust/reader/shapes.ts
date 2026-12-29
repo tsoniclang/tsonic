@@ -54,7 +54,7 @@ function methods(doc: Document, homes: Homes, owner: uint32, traits: mut<Map<uin
                 continue;
             }
             const name = j.field(row, "name");
-            if (homes.partial && name !== "new" && !homes.members.has(name)) {
+            if (homes.partial && name !== "new" && !homes.members.contains(name)) {
                 continue;
             }
             if (!inherent) {
@@ -62,7 +62,7 @@ function methods(doc: Document, homes: Homes, owner: uint32, traits: mut<Map<uin
                 const path = target === 0 ? nativePath(doc, trait) : (homes.paths.get(target) ?? "");
                 traits.set(row, qualifiedTrait(j, trait, path));
             }
-            rows.add(row);
+            rows.push(row);
         }
     }
     return move(rows);
@@ -77,8 +77,8 @@ function members(lib: mut<Library>, parent: Forms, owner: Home, type: string, pl
     let seen = new Set<string>();
     let repeated = new Set<string>();
     for (const row of list) {
-        if (!seen.add(j.field(row, "name"))) {
-            repeated.add(j.field(row, "name"));
+        if (!seen.insert(j.field(row, "name"))) {
+            repeated.insert(j.field(row, "name"));
         }
     }
     if (j.key(doc.inner(owner.item)) !== "primitive") {
@@ -90,7 +90,7 @@ function members(lib: mut<Library>, parent: Forms, owner: Home, type: string, pl
     for (const row of list) {
         const name = j.field(row, "name");
         const path = owner.path + "::" + name;
-        const suffix = repeated.has(name) ? "#" + j.field(row, "id") : "";
+        const suffix = repeated.contains(name) ? "#" + j.field(row, "id") : "";
         let member = new Item(lib.instance, name, path + suffix, lib.instance + "::" + owner.path);
         member.link.path = path;
         let forms = new Forms(doc, homes, doc.inner(row), type, doc.inner(owner.item));
@@ -98,38 +98,38 @@ function members(lib: mut<Library>, parent: Forms, owner: Home, type: string, pl
         overload(member, forms, row, "");
         const trait = traits.get(row);
         if (trait !== null) {
-            if (trait.isEmpty) {
+            if (trait.isEmpty()) {
                 member.reason = "the implementing trait is private";
             } else {
                 member.link.path = "<" + owner.path + " as " + trait + ">::" + name;
             }
         }
-        if (!repeated.has(name) || !member.reason.isEmpty) {
+        if (!repeated.contains(name) || !member.reason.isEmpty()) {
             lib.add(move(member));
             continue;
         }
-        const key = name + `#${forms.bounds.names.count}(` + member.link.inputs.join(",") + ")";
+        const key = name + `#${forms.bounds.names.len()}(` + member.link.inputs.join(",") + ")";
         const old = groups.get(key);
         if (old !== null) {
             const reason = "ambiguous Rust method " + name;
-            if (direct.has(old) || trait !== null) {
+            if (direct.contains(old) || trait !== null) {
                 member.reason = reason;
             }
-            if (!direct.has(old) || trait === null) {
+            if (!direct.contains(old) || trait === null) {
                 pending[old].reason = reason;
             }
-            if (direct.has(old) && trait !== null) {
+            if (direct.contains(old) && trait !== null) {
                 lib.add(move(member));
                 continue;
             }
         }
-        groups.set(key, pending.count);
+        groups.set(key, pending.len());
         if (trait === null) {
-            direct.add(pending.count);
+            direct.insert(pending.len());
         }
-        pending.add(move(member));
+        pending.push(move(member));
     }
-    while (pending.count > 0) {
+    while (pending.len() > 0) {
         let member = pending.pop();
         if (member !== null) {
             lib.add(move(member));
@@ -155,7 +155,7 @@ function fields(lib: mut<Library>, forms: Forms, home: Home, type: string, copy:
         if (form.pointer || form.conversion === "usize" || form.conversion === "isize") {
             field.fieldForm = form.conversion;
         }
-        if (!form.error.isEmpty) {
+        if (!form.error.isEmpty()) {
             field.reason = form.error;
         } else if (copy) {
             field.text = field.name + ": " + form.text + ";";
@@ -164,14 +164,14 @@ function fields(lib: mut<Library>, forms: Forms, home: Home, type: string, copy:
             field.link.result = copied ? form.text : "borrow<" + form.text + ", this>";
             field.text = field.name + "(): " + field.link.result + ";";
             field.link.receiver = true;
-            field.link.inputs.add(type);
-            field.link.names.add("this");
-            field.link.conversions.add("&");
-            field.link.conversions.add(copied ? "field-copy(" + form.conversion + ")" : "field-ref");
+            field.link.inputs.push(type);
+            field.link.names.push("this");
+            field.link.conversions.push("&");
+            field.link.conversions.push(copied ? "field-copy(" + form.conversion + ")" : "field-ref");
             field.operation(false);
-            field.facts.add(new Fact("receiver", 0, "escapes", copied ? "no" : "result", ""));
+            field.facts.push(new Fact("receiver", 0, "escapes", copied ? "no" : "result", ""));
         }
-        const writable = !copy && field.reason.isEmpty;
+        const writable = !copy && field.reason.isEmpty();
         lib.add(move(field));
         if (writable) {
             setter(lib, home, type, name, form);
@@ -187,19 +187,19 @@ function setter(lib: mut<Library>, home: Home, type: string, name: string, form:
     item.text = item.name + "(this: mut<" + type + ">, value: " + input + "): void;";
     item.link.path = path;
     item.link.receiver = true;
-    item.link.names.add("this");
-    item.link.names.add("value");
-    item.link.inputs.add("mut<" + type + ">");
-    item.link.inputs.add(input);
+    item.link.names.push("this");
+    item.link.names.push("value");
+    item.link.inputs.push("mut<" + type + ">");
+    item.link.inputs.push(input);
     item.link.result = "void";
-    item.link.conversions.add("&mut");
-    item.link.conversions.add(form.conversion);
-    item.link.conversions.add("field-write");
+    item.link.conversions.push("&mut");
+    item.link.conversions.push(form.conversion);
+    item.link.conversions.push("field-write");
     item.operation(false);
-    item.facts.add(new Fact("receiver", 0, "escapes", "no", ""));
-    item.facts.add(new Fact("receiver", 0, "writes", "contents", "none"));
+    item.facts.push(new Fact("receiver", 0, "escapes", "no", ""));
+    item.facts.push(new Fact("receiver", 0, "writes", "contents", "none"));
     if (input.startsWith("owned<")) {
-        item.facts.add(new Fact("input", 0, "keeps", "yes", ""));
+        item.facts.push(new Fact("input", 0, "keeps", "yes", ""));
     }
     lib.add(move(item));
 }
@@ -214,7 +214,7 @@ function variants(lib: mut<Library>, doc: Document, home: Home, type: string): v
         if (j.field(doc.inner(row), "kind") === "plain") {
             variant.text = "static " + variant.name + "(): " + type + ";";
             variant.link.result = type;
-            variant.link.conversions.add("constant");
+            variant.link.conversions.push("constant");
             variant.whole("fails", "no");
             variant.whole("thread", "any");
             variant.whole("requires", "nothing");
@@ -255,7 +255,7 @@ function cloneConditions(doc: Document, row: uint32, owner: uint32): uint32[] {
                 if (nativePath(doc, traitOf(j, bound)) !== "core::clone::Clone") {
                     return [];
                 }
-                required.add(index);
+                required.push(index);
             }
         } else if (j.key(kind) !== "const" || j.field(j.get(arg, "const"), "expr") !== name) {
             return [];
@@ -310,43 +310,43 @@ function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home):
     item.whole("sendable", send);
     item.whole("shareable", sync);
     if (item.equality) {
-        item.link.traits.add("core::cmp::PartialEq");
+        item.link.traits.push("core::cmp::PartialEq");
     }
     if (copy) {
-        item.link.traits.add("core::marker::Copy");
+        item.link.traits.push("core::marker::Copy");
     }
     if (copy || implementsTrait(doc, home.item, "core::clone::Clone") === "yes") {
-        item.link.traits.add("core::clone::Clone");
+        item.link.traits.push("core::clone::Clone");
     } else {
         item.link.cloneOn = conditionalClone(doc, home.item);
     }
     if (send === "yes") {
-        item.link.traits.add("core::marker::Send");
+        item.link.traits.push("core::marker::Send");
     }
     if (sync === "yes") {
-        item.link.traits.add("core::marker::Sync");
+        item.link.traits.push("core::marker::Sync");
     }
     for (const bound of forms.bounds.native) {
-        item.link.bounds.add(bound);
+        item.link.bounds.push(bound);
     }
     const params: borrow<string[]> = forms.bounds.names;
     for (const parameter of params) {
-        item.link.parameters.add(parameter);
+        item.link.parameters.push(parameter);
     }
     const future = implementsTrait(doc, home.item, "core::future::future::Future");
-    for (let i: uint32 = 0; i < params.count; i += 1) {
-        item.facts.add(new Fact("type", i, "takes", "any", ""));
-        item.facts.add(new Fact("type", i, "storage", future === "no" ? "stored" : "pending", ""));
+    for (let i: uint32 = 0; i < params.len(); i += 1) {
+        item.facts.push(new Fact("type", i, "takes", "any", ""));
+        item.facts.push(new Fact("type", i, "storage", future === "no" ? "stored" : "pending", ""));
     }
-    if (!forms.bounds.error.isEmpty) {
+    if (!forms.bounds.error.isEmpty()) {
         item.reason = forms.bounds.error;
         lib.add(move(item));
         return;
     }
     lib.add(move(item));
-    const type = name + (params.count === 0 ? "" : "<" + params.join(", ") + ">");
+    const type = name + (params.len() === 0 ? "" : "<" + params.join(", ") + ">");
     for (const parameter of params) {
-        if (forms.bounds.extents.has(parameter)) {
+        if (forms.bounds.extents.contains(parameter)) {
             continue;
         }
         const field = "_holds_" + parameter;
@@ -382,18 +382,18 @@ function constant(item: mut<Item>, forms: Forms, row: uint32): void {
     item.requiresForm(value);
     const constantRow = j.get(row, "const");
     let literal = j.field(constantRow, "value").split("_").join("");
-    if (literal.isEmpty && j.field(constantRow, "is_literal") === "true") {
+    if (literal.isEmpty() && j.field(constantRow, "is_literal") === "true") {
         literal = j.field(constantRow, "expr");
     }
     const type = j.get(row, "type");
     let suffix = j.field(type, "primitive");
-    if (suffix.isEmpty) {
+    if (suffix.isEmpty()) {
         suffix = forms.doc.primitive(j.field(j.get(type, "resolved_path"), "id"), forms.homes.aliases);
     }
-    if (!suffix.isEmpty && literal.endsWith(suffix)) {
+    if (!suffix.isEmpty() && literal.endsWith(suffix)) {
         literal = literal.split(suffix)[0];
     }
-    if (!value.error.isEmpty) {
+    if (!value.error.isEmpty()) {
         item.reason = value.error;
         return;
     }
@@ -402,15 +402,15 @@ function constant(item: mut<Item>, forms: Forms, row: uint32): void {
         return;
     }
     if (
-        !literal.isEmpty &&
-        (int128.parse(literal) !== null || uint128.parse(literal) !== null || literal === "true" || literal === "false")
+        !literal.isEmpty() &&
+        (parseInt128(literal) !== null || parseUint128(literal) !== null || literal === "true" || literal === "false")
     ) {
         item.text = "export const " + item.name + ": " + value.text + " = " + literal + ";";
         return;
     }
     item.text = "export declare function " + item.name + "(): " + value.text + ";";
     const conversion = value.conversion;
-    item.link.conversions.add(conversion === "direct" ? "constant" : "constant(" + conversion + ")");
+    item.link.conversions.push(conversion === "direct" ? "constant" : "constant(" + conversion + ")");
     item.link.result = value.text;
     item.operation(false);
 }
@@ -428,28 +428,28 @@ function addressChoices(lib: mut<Library>, forms: mut<Forms>, home: Home, id: st
         if (row !== 0) {
             const range = forms.recordRange(type);
             const address = forms.directAddress(row);
-            const count = choices.count;
+            const count = choices.len();
             for (let i: uint32 = 0; i < count; i += 1) {
                 if (range) {
-                    choices.add(choices[i].withInput(type, position, "range"));
+                    choices.push(choices[i].withInput(type, position, "range"));
                 }
                 if (address) {
-                    choices.add(choices[i].withInput(type, position, "address"));
-                    choices.add(choices[i].withInput(type, position, "nullable"));
+                    choices.push(choices[i].withInput(type, position, "address"));
+                    choices.push(choices[i].withInput(type, position, "nullable"));
                 }
             }
         }
         position += 1;
     }
     const variadic = j.field(sig, "is_c_variadic") === "true";
-    while (choices.count > 0) {
+    while (choices.len() > 0) {
         let choice = choices.pop();
         if (choice === null) {
             break;
         }
         forms.choice = move(choice);
         const suffix = forms.choice.suffix;
-        if (!suffix.isEmpty) {
+        if (!suffix.isEmpty()) {
             let variant = new Item(lib.instance, name, id + suffix, "");
             variant.link.path = home.path;
             overload(variant, forms, home.item, "");
@@ -483,7 +483,7 @@ export function describeItem(lib: mut<Library>, doc: Document, homes: Homes, hom
     if (
         kind === "primitive" &&
         (home.module === "std::primitive" || home.module === "core::primitive") &&
-        !scalar(home.name).isEmpty
+        !scalar(home.name).isEmpty()
     ) {
         classShape(lib, doc, homes, home);
         return;
@@ -498,13 +498,13 @@ export function describeItem(lib: mut<Library>, doc: Document, homes: Homes, hom
     let forms = new Forms(doc, homes, inner, "", 0);
     if (kind === "function") {
         overload(item, forms, home.item, "");
-        const valid = item.reason.isEmpty;
+        const valid = item.reason.isEmpty();
         lib.add(move(item));
         if (valid) {
             addressChoices(lib, forms, home, id, name);
         }
         return;
-    } else if (!home.primitiveAlias.isEmpty) {
+    } else if (!home.primitiveAlias.isEmpty()) {
         const target = homes.aliases.get(home.primitiveAlias);
         if (target === null) {
             item.reason = "unresolved alias " + home.path;
@@ -517,12 +517,12 @@ export function describeItem(lib: mut<Library>, doc: Document, homes: Homes, hom
         const form = forms.read(doc.json.get(inner, "type"), "inner");
         item.requiresTypes(forms.bounds.dependencies);
         item.requiresForm(form);
-        item.reason = form.error.isEmpty ? forms.bounds.error : form.error;
+        item.reason = form.error.isEmpty() ? forms.bounds.error : form.error;
         item.text = "export type " + item.name + forms.bounds.declaration + " = " + form.text + ";";
     } else if (kind === "constant" || kind === "static") {
         constant(item, forms, inner);
     } else {
-        item.reason = kind.isEmpty ? "unresolved reexport " + home.path : "no form for " + kind;
+        item.reason = kind.isEmpty() ? "unresolved reexport " + home.path : "no form for " + kind;
     }
     lib.add(move(item));
 }
@@ -537,7 +537,7 @@ function describeTrait(lib: mut<Library>, doc: Document, homes: Homes, home: Hom
     if (j.field(inner, "is_unsafe") === "true" || j.first(j.get(inner, "bounds")) !== 0) {
         item.reason = "unsafe trait or additional supertrait obligations";
     }
-    if (!forms.bounds.error.isEmpty) {
+    if (!forms.bounds.error.isEmpty()) {
         item.reason = forms.bounds.error;
     }
     for (const id of j.children(j.get(inner, "items"))) {
@@ -551,13 +551,13 @@ function describeTrait(lib: mut<Library>, doc: Document, homes: Homes, home: Hom
         let member = new Item(lib.instance, method, home.path + "::" + method, item.id);
         const signature = new Forms(doc, homes, fn, name, inner);
         overload(member, signature, row, "");
-        if (!member.reason.isEmpty || !member.link.receiver || member.link.unsafe) {
+        if (!member.reason.isEmpty() || !member.link.receiver || member.link.unsafe) {
             item.reason = "no interface form for " + method + " " + member.reason;
             break;
         }
         item.requiresTypes(member.dependencies);
-        members.add(member.text);
-        item.link.bounds.add(member.path + ":" + member.link.error);
+        members.push(member.text);
+        item.link.bounds.push(member.path + ":" + member.link.error);
     }
     item.requiresTypes(forms.bounds.dependencies);
     item.text = "export interface " + name + forms.bounds.declaration + " { " + members.join(" ") + " }";
@@ -595,14 +595,14 @@ function union(lib: mut<Library>, doc: Document, homes: Homes, home: Home): bool
         return false;
     }
     const forms = new Forms(doc, homes, inner, name, inner);
-    const args = forms.bounds.names.count === 0 ? "" : "<" + forms.bounds.names.join(", ") + ">";
+    const args = forms.bounds.names.len() === 0 ? "" : "<" + forms.bounds.names.join(", ") + ">";
     let arms: string[] = [];
     let alias = new Item(lib.instance, name, home.path, "");
     for (const id of variants) {
         const row = doc.item(j.text(id));
         const variant = j.field(row, "name");
         const arm = name + "_" + variant;
-        arms.add(arm + args);
+        arms.push(arm + args);
         let item = new Item(lib.instance, arm, home.path + "::" + variant, "");
         const owner = item.id;
         item.type = true;
@@ -653,7 +653,7 @@ export function wrappers(lib: mut<Library>, homes: mut<Map<string, string>>): vo
         const key = lib.instance + "::" + path;
         const owner = homes.get(key);
         if (owner !== null && owner !== lib.module) {
-            lib.references.add(new Reference(owner, name, key, false));
+            lib.references.push(new Reference(owner, name, key, false));
             continue;
         }
         homes.set(key, lib.module);
@@ -662,8 +662,8 @@ export function wrappers(lib: mut<Library>, homes: mut<Map<string, string>>): vo
         item.text = "export declare class " + name + "<T>";
         item.whole("category", "owner");
         item.whole("release", "platform");
-        item.facts.add(new Fact("type", 0, "takes", "any", ""));
-        item.facts.add(new Fact("type", 0, "storage", "stored", ""));
+        item.facts.push(new Fact("type", 0, "takes", "any", ""));
+        item.facts.push(new Fact("type", 0, "storage", "stored", ""));
         let field = new Item(lib.instance, "_holds", path + "::_holds", item.id);
         field.text = "private _holds: T[];";
         lib.add(move(item));
@@ -693,11 +693,11 @@ function iterator(lib: mut<Library>, forms: Forms, home: Home, type: string): vo
             item.requiresTypes(element.dependencies);
             item.link.path = "core::iter::IntoIterator::into_iter";
             item.link.receiver = true;
-            item.link.inputs.add("owned<" + type + ">");
-            item.link.names.add("this");
+            item.link.inputs.push("owned<" + type + ">");
+            item.link.names.push("this");
             item.link.result = element.text;
-            item.link.conversions.add("direct");
-            item.link.conversions.add(element.conversion);
+            item.link.conversions.push("direct");
+            item.link.conversions.push(element.conversion);
             item.whole("failslater", element.itemFailure === "none" ? "no" : "yes");
             item.text = "sequence(this: owned<" + type + ">): " + item.link.result + ";";
             item.operation(false);
