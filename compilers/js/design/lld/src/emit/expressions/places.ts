@@ -1,4 +1,3 @@
-/** [lld] Represent the location and rights already selected for an operand. A native address holds an evaluated base and key. */
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
@@ -6,8 +5,9 @@ import type { BindingRef } from "@core/bodies/structure";
 import type { Use } from "@program/targets/control/events";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Address, Stored } from "../values/place.js";
+import type { Address, Stored } from "../values/address.js";
 
+/** [lld] Represent the location and rights already selected for an operand. A native address holds an evaluated base and key. */
 /** [lld] Take the projected field or computed coordinates directly. Use placeAddress only for a location already represented by a home. Retain unstable coordinates before the next operand. */
 export function selectPlace(frame: mut<Frame>, source: Source, use: Use, selected: Stored): Address {
     design();

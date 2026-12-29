@@ -1,14 +1,14 @@
 import type { Point } from "@core/bodies/structure";
-/** [lld] Select native protected regions by their supplied entries. For shared work emit one lexical copy per distinct native context. */
 import { design } from "../../../design.js";
-import type { mut } from "@platform/core";
+import type { mut, uint32 } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { SelectedBody } from "@program/targets/control/bodies";
-import type { Cleanup } from "@program/targets/control/cleanup";
+import type { Cleanup, Entry, StepRef } from "@program/targets/control/cleanup";
 import type { Block } from "../../tree/block.js";
-import type { Event, Arrival, Outcome, Departure, EntryKey } from "@program/targets/control/events";
+import type { Event, Arrival, Outcome, Departure, EntryKey, Outcomes } from "@program/targets/control/events";
 
+/** [lld] Select native protected regions by their supplied entries. For shared work emit one lexical copy per distinct native context. */
 /** [lld] Call body.cleanup(retained()) once. Preserve null regions, nonempty scope entries, local installations and all successors. */
 export function projectCleanup(body: SelectedBody): Cleanup {
     design();
@@ -62,5 +62,34 @@ export function resumeWaiting(frame: mut<Frame>, source: Source): void {
 
 /** [lld] Mark only the native handlers inside the supplied arrival. Resume a later leg only after its finalizer completes. */
 function bypass(frame: mut<Frame>, arrival: Arrival): void {
+    design();
+}
+
+/** [lld] Render a supplied local or conditional cleanup plan as native blocks. Never run the verifier graph in the output. */
+/** [lld] Emit the addressed steps with guard branches and explicit success and residual failure paths. Use the prepared assignment at Install including its residual entry. At EndRange execute the prepared native operation once under the selected action failure. Share each lexical continuation by its supplied identity. */
+/** [lld] At Install include the prepared writes in the current branch. Assignment needs no additional scope. */
+export function writeGeneral(
+    frame: mut<Frame>,
+    source: Source,
+    entry: Entry,
+    start: StepRef,
+    installation: Block | null,
+): void {
+    design();
+}
+
+/** [lld] Apply the local action of one representative, with the supplied assignment or invocation for replacement. Use the plain operation in a context without replacement work. */
+function perform(frame: mut<Frame>, source: Source, row: Outcomes, kind: uint32, installation: Block | null): void {
+    design();
+}
+
+/** [lld] Apply the signal directly for a single row or group. Otherwise branch only around the distinct local work. Preserve native control and the original waiting transfer outside the group. */
+export function writeSignal(
+    frame: mut<Frame>,
+    source: Source,
+    event: Event,
+    kind: uint32,
+    installation: Block | null,
+): void {
     design();
 }

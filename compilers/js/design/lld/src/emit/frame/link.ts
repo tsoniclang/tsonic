@@ -1,4 +1,4 @@
-import type { Stored } from "../values/place.js";
+import type { Stored } from "../values/address.js";
 import type { List } from "@platform/list";
 import { design } from "../../../design.js";
 import { Id } from "@base/identity/id";
@@ -8,14 +8,14 @@ import type { DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "@core
 import { Refusal } from "@program/targets/refusal";
 import type { Program, SourceSite } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { type borrow, type mut, type owned, type uint32 } from "@platform/core";
+import type { borrow, mut, owned, uint32 } from "@platform/core";
 import type { RuntimeFunction } from "../../runtime/catalog.js";
 import type { RuntimeFiles } from "../../runtime/files.js";
-import { type LibraryExport } from "../../selection/library.js";
-import { type Links } from "../../selection/links.js";
+import type { LibraryExport } from "../../selection/library.js";
+import type { Links } from "../../selection/links.js";
 import { Binding } from "../../tree/binding.js";
-import { type Expression } from "../../tree/expression.js";
-import { type ModuleItem } from "../../tree/module.js";
+import type { Expression } from "../../tree/expression.js";
+import type { ModuleItem } from "../../tree/module.js";
 import { Tree } from "../../tree/tree.js";
 import { invoke } from "./expression.js";
 

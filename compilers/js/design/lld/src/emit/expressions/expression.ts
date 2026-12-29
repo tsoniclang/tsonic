@@ -1,7 +1,6 @@
 import type { ExpressionId } from "../frame/expression.js";
 import type { TypeId } from "@types/rows/type-rows";
 import type { List } from "@platform/list";
-/** [lld] Dispatch the selected expression directly. Keep recursion in this file and use native fragments for children requiring preparation. */
 import { design } from "../../../design.js";
 import type {
     Literal,
@@ -28,10 +27,11 @@ import type { Point, ExpressionRef } from "@core/bodies/structure";
 import type { uint32, mut } from "@platform/core";
 import type { Event, Suspension, Use } from "@program/targets/control/events";
 import type { Forward, Invocation, Submissions } from "@program/targets/control/bodies";
-import type { Stored } from "../values/place.js";
+import type { Stored } from "../values/address.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
+/** [lld] Dispatch the selected expression directly. Keep recursion in this file and use native fragments for children requiring preparation. */
 /** [lld] Read body.expression(use.expression) at the visit. Carry the Use to a staged receiver. Dispatch by its closed kind, passing Expression.kernel to the call or function value. Keep the parent site and pending context across each child. Pass location demand to forms that select the resulting operand. */
 export function writeExpression(frame: mut<Frame>, source: Source, use: Use, passLocation: boolean): Stored {
     design();

@@ -1,9 +1,6 @@
 import type { Uint32Vector } from "@base/identity/uint32-vector";
-import type { Frame } from "./frame.js";
-import type { Stored } from "../values/place.js";
 import type { Binding as Native } from "../../tree/binding.js";
 import type { Id } from "@base/identity/id";
-/** [lld] Choose JavaScript homes once in the selected binding order. Keep each choice stable across captures and pauses. */
 import { design } from "../../../design.js";
 import type { BindingRef } from "@core/bodies/structure";
 import type { borrow, mut } from "@platform/core";
@@ -13,6 +10,7 @@ import type { ExpressionId } from "./expression.js";
 import type { Link } from "./link.js";
 import type { Source } from "./source.js";
 
+/** [lld] Choose JavaScript homes once in the selected binding order. Keep each choice stable across captures and pauses. */
 /** [lld] Use body.binding to resolve a local reference and its declaration, rights and lifetime. */
 export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, body> {
     design();
@@ -56,23 +54,7 @@ export function retained(): List<BindingRef> {
     design();
 }
 
-/** [lld] Install an acquired value, cell or base and key pair into its chosen home. A direct reference already supplied by this exact home needs no second declaration. Compare only identities issued by Homes. */
-export function declare(frame: mut<Frame>, source: Source, id: BindingRef, input: Stored | null): void {
-    design();
-}
-
 /** [lld] Mark only the selected receiver and formal parameters that use the private direct class convention. */
 function directInputs(source: Source): Uint32Vector {
-    design();
-}
-
-/** [lld] Assign the selected value, cell or pair to one save slot. A pending exit needs routine scope, an arm save needs the surrounding expression scope. */
-export function storeSlot(
-    frame: mut<Frame>,
-    source: Source,
-    id: BindingRef,
-    input: Stored,
-    throughExit: boolean,
-): void {
     design();
 }
