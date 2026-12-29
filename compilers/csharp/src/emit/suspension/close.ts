@@ -8,10 +8,10 @@ import { Path, FinalizeAt } from "@program/targets/control/events";
 import { eventAt, emitGroup, resumeAt, handled } from "../frame/events.js";
 import { enterCleanup } from "../cleanup/entries.js";
 import { Reference, Syntax } from "../../tree/expression.js";
-import { Evaluate, Yield, Assign, Declare, If, Try } from "../../tree/statement.js";
+import { Yield, Assign, Declare, If, Try } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Suspension, Resumption } from "@program/targets/control/events";
+import type { Suspension, Event } from "@program/targets/control/events";
 
 export function closeUnopened(frame: mut<Frame>, source: Source, initial: Suspension): void {
     const at = eventAt(source.body, initial.point);
@@ -36,35 +36,28 @@ export function closeUnopened(frame: mut<Frame>, source: Source, initial: Suspen
     }
 }
 
-export function closePaused(frame: mut<Frame>, source: Source, wait: Suspension, active: Resumption): void {
-    const at = eventAt(source.body, wait.pending);
-    if (!at.reachable) {
-        return;
-    }
-    const closed: borrow<Outcome | null> = resumeAt(at, active.context).closed;
-    handled(frame, at, active.context, signalClosed, closed);
-    if (!is<Path>(closed)) {
-        return;
-    }
+export function closePaused(frame: mut<Frame>, source: Source, event: Event): uint32 | null {
+    const groups = source.cleanup.nativeGroups(event);
     const block = frame.routine.child();
     frame.routine.enter(block);
-    const outstanding = active.outstanding;
-    if (outstanding !== null) {
-        const home = frame.homes.local(outstanding);
-        const child = frame.add(new Reference(home));
-        const detach = frame.add(new Syntax(["", ".Detach()"], [child]));
-        frame.emit(new Evaluate(detach));
+    for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
+        const group = rowAt(groups, i);
+        const closed: borrow<Outcome | null> = event.at(group.representative).closed;
+        handled(frame, event, group, signalClosed, closed);
+        if (is<Path>(closed)) {
+            const work = frame.routine.child();
+            frame.routine.enter(work);
+            enterCleanup(frame, source, closed.transfer, null);
+            frame.routine.leave();
+            emitGroup(frame, event, group, rowCount(groups), work);
+        }
     }
-    enterCleanup(frame, source, closed.transfer, null);
     frame.routine.leave();
-    frame.routine.paused.push(block);
-    if (active.offer !== null || outstanding !== null) {
-        frame.routine.gated = true;
-    }
+    return frame.routine.blocks[block].nodes.len() === 0 ? null : block;
 }
 
 export function emitOffer(frame: mut<Frame>, source: Source, wait: Suspension, value: uint32): void {
-    const event = eventAt(source.body, wait.pending);
+    const event = eventAt(source.body, wait.point);
     if (!event.reachable || rowCount(wait.cases) === 0) {
         frame.emit(new Yield(value));
         return;
@@ -87,7 +80,7 @@ function offerGroup(frame: mut<Frame>, source: Source, wait: Suspension, value: 
         frame.emit(new Yield(value));
         return;
     }
-    const event = eventAt(source.body, wait.pending);
+    const event = eventAt(source.body, wait.point);
     const original = frame.claimed;
     for (let i: uint32 = 0; i < rowCount(wait.cases); i += 1) {
         const active = rowAt(wait.cases, i);

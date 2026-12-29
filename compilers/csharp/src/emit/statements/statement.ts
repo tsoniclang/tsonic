@@ -507,6 +507,7 @@ export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef,
         let keys: uint32[] = [];
         const values: borrow<List<ConstantId> | null> = arm.constants;
         if (values !== null) {
+            frame.emission.labels(source.body, source.cleanup, id, i);
             for (let j: uint32 = 0; j < rowCount(values); j += 1) {
                 const value = constantOperand(source.layout.shapes, rowAt(values, j));
                 if (value === null) {

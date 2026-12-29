@@ -409,7 +409,7 @@ export function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolea
                 const name = distinct("nextIteration", frame.routine.taken);
                 frame.routine.blocks[block].advance = name;
             }
-            frame.emit(new Continue(frame.routine.blocks[block].advance, true));
+            frame.emit(new Continue(frame.routine.blocks[block].advance));
             return;
         }
         let label = "";
@@ -423,7 +423,7 @@ export function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolea
         if (breaking) {
             frame.emit(new Break(label));
         } else {
-            frame.emit(new Continue(label, false));
+            frame.emit(new Continue(label));
         }
         return;
     }

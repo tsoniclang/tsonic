@@ -140,28 +140,7 @@ function render(
                     stack.push(new Piece(prefix, "finally", null));
                 }
             }
-            const caught = value.handler;
-            if (caught !== null) {
-                const fault = value.fault;
-                const brief = fault === null ? simpleBlock(symbols, row, caught) : null;
-                const header = `catch (${symbols.support("Fault")}) `;
-                if (brief !== null && unitLength(header) + unitLength(prefix) + unitLength(brief) <= 100) {
-                    stack.push(new Piece(prefix, header + brief, null));
-                } else {
-                    stack.push(new Piece(prefix, "}", null));
-                    pushNodes(stack, row, prefix + "    ", caught);
-                    if (fault !== null) {
-                        const local = symbols.slots[fault];
-                        const type = symbols.support("ErrorValue");
-                        stack.push(
-                            new Piece(prefix, `    var ${local} = ${type}.Hold(${symbols.cleanupFailure});`, null),
-                        );
-                    }
-                    stack.push(new Piece(prefix, "{", null));
-                    const name = fault === null ? "" : " " + symbols.cleanupFailure;
-                    stack.push(new Piece(prefix, `catch (${symbols.support("Fault")}${name})`, null));
-                }
-            }
+            catches(stack, symbols, row, prefix, value);
             if (!inlineBody) {
                 braces(stack, row, prefix, value.body);
             }
@@ -366,4 +345,41 @@ function caughtReader(stack: mut<Piece[]>, symbols: Symbols, row: Routine, prefi
     stack.push(new Piece(prefix, "{", null));
     stack.push(new Piece(prefix, `${kind}<${item}> ${reader.method}()`, null));
     stack.push(new Piece(prefix, `uint ${selector} = 0U;`, null));
+}
+
+function catches(stack: mut<Piece[]>, symbols: Symbols, row: Routine, prefix: string, guard: Try): void {
+    const closing = guard.closing;
+    if (closing !== null) {
+        const closer = symbols.support("Closed");
+        const fault = symbols.support("Fault");
+        const name = symbols.cleanupFailure;
+        const inside = prefix + "    ";
+        stack.push(new Piece(prefix, "}", null));
+        stack.push(new Piece(inside, "throw;", null));
+        stack.push(new Piece(inside, `catch (${fault} ${name}) { throw new ${closer}(${name}); }`, null));
+        braces(stack, row, inside, closing);
+        stack.push(new Piece(inside, "try", null));
+        stack.push(new Piece(prefix, "{", null));
+        stack.push(new Piece(prefix, `catch (${closer})`, null));
+    }
+    const caught = guard.handler;
+    if (caught !== null) {
+        const fault = guard.fault;
+        const brief = fault === null ? simpleBlock(symbols, row, caught) : null;
+        const header = `catch (${symbols.support("Fault")}) `;
+        if (brief !== null && unitLength(header) + unitLength(prefix) + unitLength(brief) <= 100) {
+            stack.push(new Piece(prefix, header + brief, null));
+        } else {
+            stack.push(new Piece(prefix, "}", null));
+            pushNodes(stack, row, prefix + "    ", caught);
+            if (fault !== null) {
+                const local = symbols.slots[fault];
+                const type = symbols.support("ErrorValue");
+                stack.push(new Piece(prefix, `    var ${local} = ${type}.Hold(${symbols.cleanupFailure});`, null));
+            }
+            stack.push(new Piece(prefix, "{", null));
+            const name = fault === null ? "" : " " + symbols.cleanupFailure;
+            stack.push(new Piece(prefix, `catch (${symbols.support("Fault")}${name})`, null));
+        }
+    }
 }

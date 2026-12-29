@@ -34,8 +34,9 @@ export function request(
     const at = eventAt(source.body, loop.request);
     if (is<Cursor<Use>>(protocol)) {
         const value = writeUse(frame, source, protocol.advance);
-        const result = protectedValue(frame, source, at, value, "");
-        return waiting === null ? result : suspend(frame, source, waiting, result, true);
+        return waiting === null
+            ? protectedValue(frame, source, at, value, "")
+            : suspend(frame, source, waiting, value, true);
     }
     const outer = frame.type;
     frame.type = new Type("bool");
@@ -70,8 +71,7 @@ export function deliver(
 }
 
 export function exhaust(frame: mut<Frame>, source: Source, loop: Traversal<Use, Suspension, ItemDelivery>): void {
-    const waiting: borrow<Suspension | null> = loop.waiting;
-    const at = eventAt(source.body, waiting === null ? loop.request : waiting.resume);
+    const at = eventAt(source.body, loop.request);
     if (at.reachable) {
         const groups = source.cleanup.nativeGroups(at);
         for (let i: uint32 = 0; i < rowCount(groups); i += 1) {

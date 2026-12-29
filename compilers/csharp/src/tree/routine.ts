@@ -76,7 +76,6 @@ export class Routine {
     element: uint32 | null;
     elementBinding: boolean;
     unopened: uint32 | null;
-    paused: uint32[];
     gated: boolean;
     resumeOnClose: boolean;
     result: Type;
@@ -144,7 +143,6 @@ export class Routine {
         this.element = null;
         this.elementBinding = false;
         this.unopened = null;
-        this.paused = [];
         this.gated = false;
         this.resumeOnClose = false;
         this.attributes = [];

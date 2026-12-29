@@ -1,3 +1,6 @@
+import { closePaused } from "../suspension/close.js";
+import { Await } from "../../tree/expression.js";
+import { Request, Suspend } from "@core/bodies/structure";
 import { signalReplacement, writtenSignal, nativeSignal } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/control/select";
 import { finishValue } from "./places.js";
@@ -175,18 +178,24 @@ export function protectedValue(
         }
         return call;
     }
-    if (!fails) {
-        return call;
-    }
-    const handler = frame.routine.child();
-    frame.routine.enter(handler);
-    failAt(frame, source, event);
-    if (frame.routine.blocks[handler].nodes.len() === 0) {
+    const closing =
+        is<Suspend | Request>(event.phase) && is<Await>(frame.routine.expressions[call])
+            ? closePaused(frame, source, event)
+            : null;
+    let handler: uint32 | null = null;
+    if (fails) {
+        const block = frame.routine.child();
+        frame.routine.enter(block);
+        failAt(frame, source, event);
+        if (frame.routine.blocks[block].nodes.len() !== 0) {
+            frame.emit(new Raise(null));
+            handler = block;
+        }
         frame.routine.leave();
+    }
+    if (handler === null && closing === null) {
         return call;
     }
-    frame.emit(new Raise(null));
-    frame.routine.leave();
     const body = frame.routine.child();
     const type = frame.routine.expressionTypes[call];
     let result = call;
@@ -210,7 +219,9 @@ export function protectedValue(
         frame.emit(new Assign(result, call, "="));
     }
     frame.routine.leave();
-    frame.emit(new Try(body, null, handler, null));
+    let guarded = new Try(body, null, handler, null);
+    guarded.closing = closing;
+    frame.emit(move(guarded));
     return result;
 }
 

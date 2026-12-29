@@ -131,6 +131,7 @@ export class Reader {
 }
 
 export class Try {
+    closing: uint32 | null;
     delayed: string;
     reader: Reader | null;
     readonly body: uint32;
@@ -141,6 +142,7 @@ export class Try {
         this.body = body;
         this.fault = fault;
         this.handler = handler;
+        this.closing = null;
         this.delayed = "";
         this.reader = null;
         this.finalizer = finalizer;
@@ -174,10 +176,8 @@ export class Break {
 
 export class Continue {
     readonly label: string;
-    readonly step: boolean;
-    constructor(label: string, step: boolean) {
+    constructor(label: string) {
         this.label = label;
-        this.step = step;
     }
 }
 
