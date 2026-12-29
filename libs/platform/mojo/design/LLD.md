@@ -527,6 +527,12 @@ exit drain the event before releasing entries. Publish snapshots only
 after successful fault copy and reset. A recording failure leaves all
 submitted owners with the stream for retry or shutdown. The caller in
 common owns the subscription, failure mapping, timing and materialization.
+Each Point owns a single wait cell. Serialize synchronization of that
+event across workers and abandonment. Entries retain the Point. Its last
+owner clears the event in the locked cell, so a retained worker right
+can only release an empty cell after that. Stream dependencies use the
+original event on the owner without a host wait.
+
 Graph capture borrows the callback for one synchronous build and restores
 the queue on either exit. The adapter supplies any required executor loan.
 No native capture input or retained graph stores the executor. Test the contract and compile the host operations

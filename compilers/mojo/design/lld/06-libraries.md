@@ -142,7 +142,7 @@ For a generic operation outside these forms, a native file selects the type, wid
 
 **Conversions.** Apart from `Int`, `UInt` and `StringSpan` both sides have the same types, so an input is lent or moved, and no code of a library runs for it.
 
-**Asynchronous functions** of Mojo cannot be described: the type of a coroutine is private. A native file with `Pending` can offer the operation ([section 8](#8-native-files)).
+**Asynchronous functions** of Mojo cannot be described: the type of a coroutine is private. Expose typed synchronous operations and register their completion through the common task subscription.
 
 ## 6. Facts
 
@@ -155,7 +155,7 @@ For a generic operation outside these forms, a native file selects the type, wid
 | `thread` | Installed libraries use `program` unless pinned evidence establishes `any`. A source file supplies no thread fact from its signature. A binding states its own guarantee. |
 | `ends`, `reenters` | not stated, so they have their careful values |
 
-Read the selected external rules under §7. A native function returning a typed pending operation must satisfy [part 5](05-tasks-and-threads.md#9-results-from-other-threads).
+Read the selected external rules under §7.
 
 **Guarantee.** "A loan goes only where its origin stands" is the guarantee of Mojo for code without unsafe parts. Mojo does not mark unsafe code in a signature unless its name says so. A library that breaks its own signature is outside of what can be proved, as with every description. The guarantee is about where a loan goes. It says nothing about `requires`, about threads, or about whether two inputs may overlap.
 
@@ -318,7 +318,7 @@ Use the selected source or explicit binding of a declaration. Resolve a module a
 - A slice result is a span by value. Its origin carries the loan of the elements. Match a read or mutable span with the same origin rules as an input. A loan of another place uses the reference convention.
 - For a direct loan read the root providers from the result binding. Translate the receiver to self and each parameter to its actual Mojo argument after the hidden inputs. Mojo checks a tracked `ref[first]` against that argument’s origin. A projection such as `ref[self.items[0]]` still borrows self. Require the named root to be permitted. Refuse `ref[second]` for a loan of first even if both types match. Refuse an untracked or undecipherable reference. Check both orders with two equal-typed inputs.
 - For a span returned under a named origin require its input to carry that same origin. A raw pointer view with an unsafe span origin gives no such proof. Its explicit native contract must supply the result source and the acknowledged lifetime condition or the selected device read role (§7). The span still has to match element access. Never infer a source from element type or from a native name.
-- Written provider rules supply guarantees the signature cannot express. Entry failure is an upper bound. A native function, method or constructor without `raises` has no entry failure. With `raises`, convert the actual error at the call. Making a task from `Pending` adds no entry failure. Execution and close belong to the typed Pending handoff or the NativeSequence producer’s next and consuming close. Retaining a callback beyond the call requires an owned callback input and its consuming end. Its provider rules govern timing and overlap. A borrowed method argument or a non-owning callable gives no right to retain it.
+- Written provider rules supply guarantees the signature cannot express. Entry failure is an upper bound. A native function, method or constructor without `raises` has no entry failure. With `raises`, convert the actual error at the call. A native sequence producer owns next and consuming close. Retaining a callback beyond the call requires an owned callback input and its consuming end. Its provider rules govern timing and overlap. A borrowed method argument or a non-owning callable gives no right to retain it.
 - A closed `comptime<uint32>` argument of a native class corresponds to an `Int` parameter. Use its decimal value in the matched signature and as a numeric parameter in the printed type, including on a constructor. Reject an argument of a different domain at the bound. On host and device use constructs() for an external and Constructor(receiver) for a body. Apply the given closed result type.
 - **Authored bindings.** Supply the native identity and formal count of each unambiguous export alongside its typed description. The two ids share the same implementation. Shared chooses the identity at an authored binding and the typed contract at a direct use. Emit the class first, with count zero. Count defaults and the executor, exclude self and the constructor output. Preserve the exact native method name in the link. The authored contract supplies types, origins, capabilities and effects. Mojo checks the closed ABI. Use a typed description for direct uses.
 - **Source handles.** For direct use of an opaque, implicitly copyable struct, preserve ordered Movable parameters and Self. Use the tool’s trait paths for implicit copy and identity. Map consuming arguments to `owned`, `ref[self]` to a receiver loan and `__init__` to a constructor. A generic return type alone cannot prove independent storage. Only an authored contract can specify that transfer.
