@@ -38,7 +38,6 @@ import {
 } from "../../../core/bodies/structure.js";
 import { PointUses } from "../../../core/bodies/uses.js";
 import {
-    Callee,
     Thread,
     Use as ProofUse,
     useChange,
@@ -104,7 +103,7 @@ import {
     UsePoints,
     ValueDelivery,
 } from "./events.js";
-import { directCalls, jointActivation, slotOf, wholeBacking } from "./storage.js";
+import { directCalls, directSubjects, jointActivation, slotOf, wholeBacking } from "./storage.js";
 
 // Bind the checked slots once. Some homes belong to the verifier and
 // have no source declaration. Keep these after the source bindings.
@@ -252,8 +251,8 @@ function storageFacts(code: Verified, selected: Facts, number: uint32, points: P
         if (use.action.same(useTake) && !use.access.owned()) {
             const slot = is<Id<Slot> | Id<Place>>(target) ? slotOf(code, target) : null;
             const stored = slot !== null && (isLocal(code.body.slot(slot)) || isResult(code.body.slot(slot)));
-            const passed = is<Thread>(target) || (is<Callee>(target) && use.access.mutable());
-            if (stored || passed) {
+            // StorageUses resolves call arguments after whole replacement has propagated.
+            if (stored || is<Thread>(target)) {
                 for (let j: uint32 = 0; j < use.support.count; j += 1) {
                     const right = code.support(code.at(use.support, j));
                     const whole = wholeSlot(code.body, right.backing);
@@ -516,6 +515,7 @@ export class Observations {
     readonly code: borrow<Verified, program>;
     readonly points: PointUses;
     readonly unresolved: ExpressionRef | null;
+    private readonly subjects: Uint32Vector;
     private readonly modes: List<Access>;
     private readonly homes: Homes;
     private readonly states: List<State>;
@@ -555,6 +555,7 @@ export class Observations {
         }
         this.unresolved = unresolved;
         this.modes = move(modes);
+        this.subjects = directSubjects(code, points);
         this.points = move(points);
         this.homes = new Homes(code);
         this.makers = move(makers);
@@ -641,8 +642,21 @@ export class Observations {
         return null;
     }
 
+    read(expression: ExpressionRef, root: BindingRef): BindingRef {
+        const direct = this.subjects.at(expression.position);
+        if (direct !== 0) {
+            const original = this.code.body.place(new Id<Place>(direct - 1)).root;
+            if (!is<Id<Slot>>(original)) {
+                throw new Error("Missing direct switch binding");
+            }
+            return this.binding(original);
+        }
+        return this.binding(rowAt(this.code.body.structure().bindings, root.position).slot);
+    }
+
     place(expression: ExpressionRef): Location | null {
-        const id = this.points.place(expression);
+        const direct = this.subjects.at(expression.position);
+        const id = direct === 0 ? this.points.place(expression) : new Id<Place>(direct - 1);
         return id === null ? null : this.location(id);
     }
 
@@ -952,7 +966,9 @@ export class Observations {
         if (is<StatementRef>(parent)) {
             const row = rowAt(tree.statements, parent.position);
             retained =
-                (is<Choose<Child>>(row.kind) && row.kind.subject.expression.position === ref.position) ||
+                (is<Choose<Child>>(row.kind) &&
+                    row.kind.subject.expression.position === ref.position &&
+                    this.subjects.at(ref.position) === 0) ||
                 (is<Traversal<Child, Pause, Point>>(row.kind) &&
                     is<Cursor<Child>>(row.kind.protocol) &&
                     row.kind.source.expression.position === ref.position);

@@ -1,4 +1,3 @@
-import { resumption } from "./signals.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import type { Child, ScopeRow } from "../../../core/bodies/links.js";
 import { Id } from "../../../base/identity/id.js";
@@ -650,7 +649,7 @@ export function bindPlan(exits: Departures, bindingCount: uint32): CleanupPlan |
                 fallback(exits, id),
             );
             const value = j === 0 ? installs.value(view, id) : null;
-            const changes = j === first && resumption(code, id) ? before(exits, id) : createList<Change>();
+            const changes = j === first && exits.continued(id) ? before(exits, id) : createList<Change>();
             appendRow(entries, new Entry(route, move(read), move(changes), null, move(value)));
         }
     }
