@@ -24,10 +24,10 @@ import { Bonds } from "../templates/bonds.js";
 import { Demand } from "../applications/demand.js";
 import { contained, Groups } from "../templates/groups.js";
 import { ProgramRows } from "../rows/program.js";
-import { direct, Facts, Pending } from "../applications/pending.js";
+import { direct, Facts, type Group, Pending } from "../applications/pending.js";
 import { Expansion } from "../applications/instantiate.js";
 import { checkRefused } from "../templates/remaining.js";
-import { Sources } from "../templates/sources.js";
+import { Sources, ObservedBody } from "../templates/sources.js";
 import { Templates } from "../templates/templates.js";
 import { Workers } from "./workers.js";
 
@@ -60,6 +60,7 @@ function deliver(
 export class Bodies {
     observe(this: mut<Bodies>): void {
         this.templates.sources.retired = new Arena<Source>();
+        this.templates.sources.applications = new Arena<ObservedBody>();
     }
 
     intoSources(this: owned<Bodies>): Sources {
@@ -450,17 +451,29 @@ export class Bodies {
         let threads = new Threads();
         this.bonds.apply(threads);
         for (let i: uint32 = 0; i < demand.count(); i += 1) {
-            const open = this.pending.take(i);
-            if (open === null) {
+            const taken = this.pending.take(i);
+            if (taken === null) {
                 continue;
             }
+            let open: Group = move(taken);
             const published = i < this.pending.published;
+            const relocation = move(open.projected.relocation);
+            open.projected.relocation = null;
             const code = groups.check(move(open), published ? rows.constants : this.hidden, demands, threads, reports);
             if (reports.stopped()) {
                 return false;
             }
             if (code === null || !published || reports.findingCount() !== before) {
                 continue;
+            }
+            if (
+                reports.inspecting &&
+                !demand.early &&
+                !demand.key(i).made() &&
+                this.templates.sources.applications !== null
+            ) {
+                const observed = new ObservedBody(i, demand.key(i), demand.header(i).signature, move(relocation), code);
+                this.templates.sources.applications.add(move(observed));
             }
             deliver(bindings, facts, i, move(code), rows);
         }

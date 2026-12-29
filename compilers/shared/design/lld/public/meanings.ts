@@ -8,6 +8,10 @@ import type { uint32, owned } from "../platform/core.js";
 import type { List } from "../platform/list.js";
 
 export class ContextRow {
+    instance: uint32 | null;
+    specialized: boolean;
+    receiver: uint32 | null;
+    actuals: List<uint32>;
     readonly index: uint32;
     readonly owner: uint32;
     readonly type: uint32;
@@ -19,6 +23,7 @@ export class ContextRow {
 }
 
 export class CallRow {
+    instance: uint32 | null;
     readonly dispatch: string;
     readonly declaration: uint32 | null;
     readonly signature: uint32;

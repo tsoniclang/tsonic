@@ -4,6 +4,7 @@ export type Node = Handle<"Node">;
 export type NameUse = Handle<"NameUse">;
 export type Declaration = Handle<"Declaration">;
 export type Context = Handle<"Context">;
+export type Instance = Handle<"Instance">;
 export type Type = Handle<"Type">;
 export type Signature = Handle<"Signature">;
 export type Read<T> =
@@ -41,7 +42,13 @@ export type DeclarationRow = Readonly<{
     type: Type | null;
     signatures: Rows<Signature>;
 }>;
-export type ContextRow = Readonly<{ declaration: Declaration }>;
+export type ContextRow = Readonly<{
+    declaration: Declaration;
+    specialized: boolean;
+    instance: Instance | null;
+    receiver: Type | null;
+    actuals: Rows<Type>;
+}>;
 export type TypeRow = Readonly<{
     kind: string;
     declaration: Declaration | null;
@@ -58,6 +65,7 @@ export type MemberRow = Readonly<{
     signatures: Rows<Signature>;
 }>;
 export type CallRow = Readonly<{
+    instance: Instance | null;
     dispatch: string;
     declaration: Declaration | null;
     signature: Signature;
