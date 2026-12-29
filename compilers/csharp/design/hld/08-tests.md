@@ -232,7 +232,7 @@ independent of selection. The printer may use its own files, tree and formatting
 Reject even an import of runtime/catalog by the printer. The Tsonic runtime
 selector reads tree. The shipped C# runtime builds without compiler imports.
 Only the command combines reader and emitter.
-Each listed choice must have its class in the named owner. Check Jump and
+Each listed choice must have its class in the named owner. Check Goto and
 its unique labels in tree/statement. NumericMethod is a name and a mode.
 Test both Right modes with -2 >> 1 and -2 >>> 1.
 Enforce the import restrictions by resolved symbol, including aliases,
@@ -595,3 +595,27 @@ unsafe blocks disabled.
 ## Dependency inventory
 
 [Part 8a](08a-dependencies.md) owns dependency and native-file checks.
+
+## Typed body writer gate
+
+Enforce the [file inventory](inventory.md) and the [shared outline](../../../shared/design/hld/writers.md#common-writer-outline).
+No source, utility, printing, layout or test-only path in the writer
+can inspect verification instructions, construct a proof, follow a loan
+graph to infer backing, recover control or repeat an effect decision.
+Permit the projected cleanup plans through the typed interface. Check
+every concrete kind and its writer signature. Reject a missing form,
+unreachable second implementation, over-limit unit or dependency
+through a re-export. Check the two public contents answers independently
+and test a null list answer beside a fixed and growing list.
+
+Use the [fourteen readings](readings.md) as independent fixtures. Compare
+actual results and failure traces including close before first request,
+conditional transfer, failure of each argument, call, old end and later
+end, replacement installation and exact broker unlock order. Measure
+each emitted instance under the [four-times rule](../../../shared/design/hld/body-examples.md#4-size-tests)
+before compiling. Require complete attribution, including separate
+closures and any private wrappers. Scale failing sites while holding
+two fixed owners and count the same two scope ends. Keep the existing
+behavior, architecture, size and cost requirements in addition to this
+gate. Run the language programs with real results, then the compiler
+and library suites after the complete implementation.

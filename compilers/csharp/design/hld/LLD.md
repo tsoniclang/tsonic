@@ -1,10 +1,12 @@
 # C# writer
 
 Use the [common outline and direction of calls](../../../shared/design/hld/writers.md#common-writer-outline).
+[Forty shared answers](answers.md) maps the published fields to C# choices.
 [File inventory and size](inventory.md) covers `src`. The [declarations](../lld/src/emit/body.ts)
 give the signatures, with a separate function per [statement](../lld/src/emit/statements/statement.ts)
 and [expression](../lld/src/emit/expressions/expression.ts). Use the same names in all four writers.
-The numbered chapters own the C# choices. Generated output is subject to a
+The numbered chapters own the C# choices. [Fourteen readings](readings.md)
+show complete source spans, C# and length charges. Generated output is subject to a
 limit of four times each source function, including attributed helpers.
 
 ## Entry points

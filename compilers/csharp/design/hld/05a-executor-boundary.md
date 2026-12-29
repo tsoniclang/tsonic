@@ -6,7 +6,7 @@ region. Each convention has its own field and lifetime.
 
 ## 1. Closed calls
 
-Use the type in `selection.driver.executor`. Reserve a hidden parameter
+Use the type in `selection.facts.driver.executor`. Reserve a hidden parameter
 only under the following decision. Keep the receiver and every written
 argument at its original source position. Do not shift a declaration
 index or user argument name. Use one convention at both ends of each
@@ -14,10 +14,10 @@ binding, including calls with no source inputs.
 
 | Position | Shared decision |
 | --- | --- |
-| Instance or closure body | `selection.needsExecutor(body)` with its BodyList position |
-| Indirect or forwarded callable | `selection.needsExecutorValue(type)` |
-| Interface slot | `selection.needsExecutorRequirement(id)` |
-| Release, including a failed end | `selection.needsExecutorRelease(type)` |
+| Instance or closure body | `Signature.implicit` with the selected Executor entry |
+| Indirect or forwarded callable | `selection.facts.needsExecutorValue(type)` |
+| Interface slot | `selection.facts.needsExecutorRequirement(id)` |
+| Release, including a failed end | `selection.facts.needsExecutorRelease(type)` |
 | External operation | `program.external(id).rules.effects.needsExecutor` |
 
 Preserve the executor through adapters, callbacks, returns, suspension and
@@ -60,9 +60,9 @@ that reference to the delegate as its first argument. Keep this separate
 from an ordinary delegate that closes over the caller. Both use the
 same selected dispatch, omitting an unused input there.
 
-At a fresh input without `launch`, `Targets.job` gives null. Pass the
+When no launch wrapper is supplied at a fresh input, pass the
 job itself. With `launch` emit the selected ordinary call at the point of
-argument preparation. Read `selection.index.target(body, operation, call)`.
+argument preparation. Read `Invocation.target` and `Invocation.suppliers`.
 The selected plain body returns the transferred job. The fresh body
 returns a once-only closure that moves it into launch. Selection used
 the original suppliers, including calls and ends. Never demand the

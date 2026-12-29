@@ -7,7 +7,7 @@ Only the checked program grants ownership and release rights.
 
 ## 1. Files
 
-Layout determines size, shape, boxing, unions and views. The modules in src/emit/types turn these decisions into declarations. Constants use emit/values/constant.
+Layout determines size, shape, indirection, unions and views. The modules in src/emit/types turn these decisions into declarations. Constants use emit/values/constant.
 
 | Folder | Files |
 | --- | --- |
@@ -19,7 +19,7 @@ Layout determines size, shape, boxing, unions and views. The modules in src/emit
 ## 2. The form of each type
 
 Reserve each demanded closed TypeId before its dependencies. Use only the writer interface
-selection.contents for inline edges. Choose indirection before size, offsets,
+selection.facts.contents for inline edges. Choose indirection before size, offsets,
 alignment, stride, empty storage and permitted copy and end operations.
 Check sizes before allocation or addressing. Give empty values distinct cells
 where identity matters. The CLR tracks every field with a managed reference.
@@ -84,17 +84,10 @@ declarations. Private fields are internal. Keep frozen and restricted separate.
 
 ### Operand placement
 
-Before construction, use Nesting.at(Site(operation, order)) on each Verified.uses
-entry, including callee, receiver and place. Require the exact producer, a grant
-here and one eligible use. Respect original reads and intervening evaluations.
-Each value has one home, its slot, the checked destination of part 3 §6 or the
-expression at that use. Verify each selected producer has exactly one consumer.
-
-For `f(a+b,c)` build the sum at its input only when the grant, failure boundary
-and CLR evaluation order agree. In `f(a[i],change(a))` check and read before the
-change. Keep storage for a retained place, repeated read, required mutable input,
-pending claim or different exit work. Preserve take, clear and installation at
-the checked handoff. An omitted slot has no assignment, declaration or end.
+Use [local forms](01a-managed-forms.md). An explicit declaration,
+a saved observation and a retained alias have distinct semantics.
+Map each to its native home before projecting cleanup. A C# expression
+can consume a nested child only at its actual observation point.
 
 ## 3. Classes and records
 
@@ -206,29 +199,36 @@ Part 10 covers empty claims and unfilled payload bytes.
 
 ### How storage is selected
 
-An assignment to an element never requires growth. Use the fixed-extent rule of [part 2 §5](02-values.md#5-fixed-arrays) for T[N]. Use an array for a list whose group never changes length or requests extra capacity. An empty list can use `Array.Empty<T>()`. A growing list whose elements are only read or replaced by value can use `List<T>`. A group that grows and also lends an element, lends a range, projects a mutable struct field or needs a retained element uses a managed array and count. Never copy a list to simulate an alias.
+Use `Binding.storage.list` for the supplied whole-list decision.
+Null keeps the standard counted array. For a private form with passive
+elements use the following order.
 
-A read argument whose interval ends within the call takes `ReadOnlySpan<T>` unless a managed range needs the backing owner under [part 2](02-values.md). An element-only mutable argument takes `Span<T>`. Arrays and counted arrays expose both directly. `List<T>` cannot without a copy or CollectionsMarshal, which is forbidden. A call needing either span therefore rules out List for a growable actual. Pass a retained range as Memory or a typed owner and evaluated offsets. Keep direct list parameters for resize operations. Ref-like arguments cannot be stored in an async frame.
+1. When neither `lengthChange` nor `capacity` nor `removal` is required,
+   use a CLR array, including `Array.Empty<T>()` for an empty owner.
+2. With growth, removal or capacity demand, `List<T>` is legal only
+   without `readProjection`, `changeProjection`, `readInput`, address
+   requirements, retained ranges or `requiresBacking`. It cannot provide
+   a stable element location or a span by ordinary CLR operations.
+3. Otherwise use managed backing and count. Keep the selected element
+   policy for copies and ends. Never use CollectionsMarshal or duplicate
+   a list to manufacture an alias.
 
-When storage crosses an unknown use, choose a growable counted array for a list, and range storage for text. A closed extent proves a fixed array. A declared list by itself proves no extent. For a narrower representation require shared evidence covering moves, every alias and call, field layouts, nested elements, captures, result bindings and external access. All members of the same required representation group must agree. Split only independent materialized copies. Do not infer a global guarantee from a local absence of writes.
-
-Select one ABI per emitted closed layout. A closed specialization can differ from a separate specialization. A span consumer constrains its lender without making unrelated actuals share a representation. The public signature is fixed at the boundary. Account for capacity, addressability, ordered observations, end order, deletion, retained ranges and append cycles across calls. The generic capability grows(kind) does not establish that a particular list stays fixed.
+Select the same ABI at declaration, call, assignment and return. A
+closed specialization may differ from a different closed instance.
+Always use the fixed extent rule above for `T[N]`. Replacing one
+element does not require growing its storage.
 
 ## 6. Lists and slices
 
-For a pointer view, start at the result of the checked native call. Trace the
-existing range edges through subranges, parameters, returns and assignments.
-Propagate storage needs back from a suspension or a consumer requiring memory.
-Use a CLR span for a call-local heap view. For a retained heap view project
-the provider's range through the private manager of part 10. A managed
-origin needs its original memory for a later address operation. Give each
-result one form consistent with its consumers. Keep a read grant read-only.
-The choice affects storage only and cannot extend a checked loan.
+At a pointer view, use the published support, retention, escape and
+backing facts on the binding and its uses. Use CLR spans for call-local
+contiguous storage. A retained heap view uses the private manager in
+part 10. A managed origin keeps its actual memory and evaluated range.
+The writer never propagates storage needs between bindings. A read
+grant stays read-only.
 
-Use one storage decision per connected representation group. Query
-`storage(program, selected)` once. For each list slot use
-`needs(group(selected.loans.nodes.slot(body, slot)))` from the writer interface.
-Null selects array and count. Every owner of a group uses one layout.
+Use the chosen layout uniformly across the selected ABI.
+
 Pass a synchronous unretained read input by ReadOnlySpan over that layout.
 If the input projects a range for a managed slice consumer, carry the
 owner and bounds in Slice instead. A stack span cannot supply its owner.
@@ -321,34 +321,19 @@ tie and notation rules of Join of a float. Write to the measured span.
 
 ### Text and list replacement
 
-Use the prefix links and capacity bounds. Index `prefix(write)` by
-step. Use Direct or the Arm store selected by the executed choice.
-Preserve every transfer and Widen tag. A choice of suffix needs no new
-prefix. Read `canGive` at the supplying Copy or first copying append.
-Without permission, including no link, emit Copy and Join or ordinary
-list construction at their own steps. For `s=s+s` use two reads.
-For `s=s+indentOf(s)` finish the call first. Obey the supplied bit.
-An alias retains its original immutable range, including after append.
+Use `Event.giveTo` at the selected acquisition. Growth requires an
+exact match to the executing store. For a conditional expression test
+the grant on the executed arm only. Preserve the original prefix through
+all potentially failing suffix evaluations, ownership changes, checks
+and required reentry. No grant means ordinary independent construction
+and replacement. A grant permits a physical optimization only when
+the CLR representation can keep all observable operations unchanged.
 
-In `emit/slots/prefixes.ts` carry the grant through Direct and Arm links.
-Only mixed choices need a local flag. Set it on each decisive Arm store.
-A nested mixed arm leaves its own selected value in that flag.
-For a granted Copy the text temporary starts empty. Omit a granted first
-copying append. Subsequent operations prepare just the suffix in their
-ordinary slots. An immediate Join can omit its empty first part.
-Keep the snapshot in the occupied destination. Save the indices and
-active payload. Evaluate operands, check counts and prepare
-each suffix at its step, including element claims. Preserve these locals
-and their occupancy over waits. On failure or close before Replace leave
-the destination intact and run the indicated cleanup on prepared values.
-For `s=s+(p?part():".")` evaluate `var tail=p?Part():Dot;` before any
-mutation. For `xs=[...xs,f()]` a failing F leaves xs available.
-
-At Replace alone substitute the destination for the granted prefix.
-For lists retain the exclusive backing, reserve geometrically if short
-and append the prepared range once. A new list with only a leading
-spread reserves the final count including extra. Preserve Install, its
-tag and its failure suffix.
+For a list prepare the appended values first. Check the final count
+without overflow. At commitment use existing exclusive capacity or
+reserve geometrically and copy the live prefix once. Preserve the
+specified acquisition, copy, cleanup and install actions even when
+the backing remains the same. No mutation of an aliased old value.
 
 For text, check the result length before mutation. Return on an empty
 suffix. Reserve a tail in the existing buffer only if the range ends
@@ -361,9 +346,9 @@ the frontier as its length. A failed writer cannot modify published
 characters. A self-append reads the old interval. Charge linear total
 copying along a growing chain, with an additional prefix copy per fork.
 
-For untagged `s += piece`, the link, canGive, here for both copies and
-Join, and immediate Install allow `Text.Extend(ref s,piece)`. Keep the
-ordinary held value for any other work or intervening choice.
+For a permitted text extension use `Text.Extend(ref s,piece)` at the
+matching installation only after the suffix succeeds. Keep a separate
+prepared range whenever another action can observe the old value.
 
 For decimal integer output through 128 bits, count digits
 including any sign and write directly to the final span with invariant
@@ -408,16 +393,10 @@ clears detached ranges before ending the source.
 
 ### Read-only projections and empty owners
 
-Read `nesting(verified,reads).at({operation,order})` as in the import restrictions.
-Request once per body. Use Ordered for left-to-right value reads and Late
-for delayed or mixed reads. Nest a consecutive suffix with `here`.
-Only a use of the whole slot qualifies, whether named directly or as
-the root of a whole place. A destination write is never a read.
-Use `original` independently for the indicated implicit copy via the
-supplied forwarding path. Keep all checks, conversions and physical ends.
-Without that answer a read following an implicit copy uses `Read(in tmp)`. A Borrow takes
-a reference. For `const n=x.n; edit(x); use(n)` emit
-`var n=x.n; Edit(ref x); Use(n);`.
+Use `Use.access`, `place`, `support`, `observe` and `save`. Neither a
+temporary nor the absence of a physical release permits replacing an
+observed copy with a delayed read. For `const n=x.n; edit(x); use(n)`
+emit a local n before editing x and use that value afterward.
 
 Elide a copy only at the authorized observation. An owning call consumes its prepared owner even when it delegates directly to a reader.
 
@@ -520,11 +499,11 @@ no duplication path, even inside a wider storage record.
 
 | member | example | checked distinction | C# form or constraint |
 |---|---|---|---|
-| Original | `see(p.x)` | At.original, place and via, preserve conversions | Use the granted original place and path without discarding conversions. |
-| Silent omission | `!ok` | spares only | Emit no statement only when spares grants omission. |
-| Construction | `const p = { x: a, y: b }` | construction grant and ordered stores | Use a constructor or initializer with ordered field writes when granted. |
-| PrefixSource.Direct | `s = s + t` | prefix, canGive and runtime uniqueness at Replace | Use the granted prefix of the direct store. Test tail availability at runtime. |
-| PrefixSource.Arm | `s = ok ? s + a : s + b` | Choice way and store for each source | Keep the prefix choice in the selected branch, never execute both appends. |
+| Projection | `see(p.x)` | Selected location and access | Preserve the original backing and conversions. |
+| Construction | `const p = { x: a, y: b }` | Construct.parts | Use a CLR initializer only when its ordered acquisitions agree. |
+| Growth | `s = s + t` | Event.giveTo | Require this store and runtime tail availability. |
+| Growth in an arm | `s = ok ? s + a : s + b` | Conditional child and grant | Evaluate only the chosen append. |
+
 | ScalarConstant | `const n: int32 = 1` | Domain and bits | Write the typed literal directly. Use BitConverter for nonliteral bits. |
 | TextConstant | `const s = "é"` | Exact text | Escape a CLR string literal without changing its units. |
 | AbsentConstant | `const x: A \| null = null` | Typed absence | Write null or the typed zero tag. |
