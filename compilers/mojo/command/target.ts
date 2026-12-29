@@ -1,6 +1,7 @@
 // The target `mojo`.
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
+import type { NativeSlots } from "@index";
 import type { InputBytes } from "@platform/input";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
@@ -45,6 +46,9 @@ export class Mojo implements Target {
     }
     sourceEnding(): string {
         return ".mojo";
+    }
+    slots(): NativeSlots | null {
+        return null;
     }
     input(content: owned<uint8[]>): InputBytes {
         return input(move(content));

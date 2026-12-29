@@ -13,8 +13,9 @@ import { createFloatCodec, packFloat } from "@platform/ieee";
 import { appendRow, createList, type List } from "@platform/list";
 import type { External, Module } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
+import type { NativeSlots } from "@source/facts";
 import { JavaScriptChoices, type JavaScriptRequest, PreparationIssue, prepare } from "./selection/request.js";
-import { plain } from "./layout/model/shape.js";
+import { locations, plain } from "./layout/model/shape.js";
 import { emitProject, type JavaScriptEmission } from "./project/emission.js";
 import { conversionOf } from "./selection/conversion.js";
 import { accessOf, formOf, LibraryExport, places } from "./selection/library.js";
@@ -29,6 +30,10 @@ function position(value: uint32): uint32 {
         invalidRange("Invalid position");
     }
     return value;
+}
+
+export function javaScriptSlots(): NativeSlots {
+    return locations;
 }
 
 export function createOptions(worker: boolean): JavaScriptOptions {

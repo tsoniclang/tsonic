@@ -1,4 +1,5 @@
 // The target `js`.
+import type { NativeSlots } from "@index";
 import type { InputBytes } from "@platform/input";
 import { List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
@@ -15,7 +16,15 @@ import { installed } from "@command/package/npm";
 import { Installed, Target } from "@command/target";
 import { join } from "node:path";
 import type { JavaScriptRequest } from "../src/selection/request";
-import { createChoices, createOptions, emitJavaScript, prepareJavaScript, selectEntry, selectName } from "../src/index";
+import {
+    createChoices,
+    createOptions,
+    emitJavaScript,
+    javaScriptSlots,
+    prepareJavaScript,
+    selectEntry,
+    selectName,
+} from "../src/index";
 import { JavaScriptFile, JavaScriptProject } from "../src/project/emission";
 import type { InternalError } from "../src/selection/diagnostic";
 import { describe } from "./describe";
@@ -42,6 +51,9 @@ export class JavaScript implements Target {
     }
     sourceEnding(): string {
         return ".js";
+    }
+    slots(): NativeSlots | null {
+        return javaScriptSlots();
     }
     input(content: owned<uint8[]>): InputBytes {
         return input(move(content));
