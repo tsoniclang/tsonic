@@ -1,3 +1,7 @@
+import { appendRow } from "@platform/list";
+import { FinalizerRoute } from "../frame/frame.js";
+import type { ExpressionId } from "../frame/frame.js";
+import type { CleanupInput } from "../cleanup/entries.js";
 import type { Source } from "../frame/source.js";
 import { is, Error, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
@@ -45,25 +49,35 @@ export function directFinish(page: Source, exit: Departure): boolean {
     return false;
 }
 
-export function depart(frame: mut<Frame>, page: Source, exit: Departure): void {
+export function depart(
+    frame: mut<Frame>,
+    page: Source,
+    exit: Departure,
+    result: ExpressionId | null,
+    input: CleanupInput,
+): void {
     const payload = exit.pending.payload;
-    const previous = frame.result;
+    let saved = result;
     const form = page.body.form;
-    if (previous === null && is<ConstructorBody>(form) && is<ReturnResult>(exit.pending.reason))
-        frame.result = completeReceiver(frame, page, form.receiver);
-    const saved = frame.result;
+    if (saved === null && is<ConstructorBody>(form) && is<ReturnResult>(exit.pending.reason))
+        saved = completeReceiver(frame, page, form.receiver);
     const direct = directFinish(page, exit);
     if (!direct && payload !== null && saved !== null && !is<Raise>(exit.pending.reason)) {
         const target = frame.name(payload);
         frame.statement(new Hold(target, saved));
-        frame.result = null;
+        saved = null;
     }
-    enterCleanup(frame, page, exit);
-    finishInterval(frame, page, exit);
-    frame.result = previous;
+    enterCleanup(frame, page, exit, input);
+    finishInterval(frame, page, exit, saved);
 }
 
-export function arrive(frame: mut<Frame>, page: Source, arrival: Arrival, pending: Pending): void {
+export function arrive(
+    frame: mut<Frame>,
+    page: Source,
+    arrival: Arrival,
+    pending: Pending,
+    result: ExpressionId | null,
+): void {
     const reason = pending.reason;
     if (is<CatchAt>(arrival)) {
         const error = arrival.error;
@@ -83,7 +97,7 @@ export function arrive(frame: mut<Frame>, page: Source, arrival: Arrival, pendin
     if (is<Point>(arrival)) return;
     const payload = pending.payload;
     const error = is<Raise>(reason);
-    const value = error ? null : frame.result !== null || payload === null ? frame.result : frame.local(payload);
+    const value = error ? null : result !== null || payload === null ? result : frame.local(payload);
     const form = page.body.form;
     if (is<SequenceBody | AsyncSequence | Task>(form)) {
         frame.statement(new Complete(value, error, is<Closing>(reason)));
@@ -94,28 +108,28 @@ export function arrive(frame: mut<Frame>, page: Source, arrival: Arrival, pendin
     }
 }
 
-export function finishInterval(frame: mut<Frame>, page: Source, exit: Departure): void {
-    continueAt(frame, page, exit, exit.arrival, 0);
+export function finishInterval(frame: mut<Frame>, page: Source, exit: Departure, result: ExpressionId | null): void {
+    if (is<FinalizeAt>(exit.arrival)) continueAt(frame, page, exit, exit.arrival, 0);
+    else arrive(frame, page, exit.arrival, exit.pending, result);
 }
 
 function continueAt(frame: mut<Frame>, page: Source, exit: Departure, arrival: Arrival, next: uint32): void {
     if (!is<FinalizeAt>(arrival)) {
-        arrive(frame, page, arrival, exit.pending);
+        arrive(frame, page, arrival, exit.pending, null);
         return;
     }
     const label = arrival.body.position;
     const failed = is<Raise>(exit.pending.reason);
     const source = exit.pending.payload;
     const payload = is<ReturnResult>(exit.pending.reason) && source !== null ? frame.name(source) : null;
-    if (payload !== null) frame.carrying.insert(label, 0, 1);
     frame.begin();
     if (next < rowCount(exit.continuation)) {
         continueAt(frame, page, exit, rowAt(exit.continuation, next), next + 1);
     }
     const continuation = frame.end();
-    const index = frame.routes.count();
+    const index = rowCount(frame.routes);
     const resume = new Resume(index, continuation, failed, payload);
-    frame.routes.append(frame.tree.addStatement(resume));
-    frame.routeLabels.append(label);
+    const branch = frame.tree.addStatement(resume, false);
+    appendRow(frame.routes, new FinalizerRoute(label, branch, payload !== null));
     frame.statement(new Pause(label, index, failed, payload));
 }

@@ -1,3 +1,6 @@
+import { Prepared } from "./entries.js";
+import type { Block } from "../../tree/block.js";
+import type { CleanupInput } from "./entries.js";
 import type { Source } from "../frame/source.js";
 import type { borrow } from "@platform/core";
 import type { Work } from "@program/targets/control/cleanup";
@@ -19,10 +22,10 @@ import { type GeneralRef, StepRef } from "@program/targets/control/cleanup";
 
 export function writeGeneral(frame: mut<Frame>, page: Source, plan: GeneralRef): void {
     const planBody = rowAt(page.cleanup.generals, plan.position);
-    if (rowCount(planBody.steps) !== 0) writeStep(frame, page, new StepRef(plan, 0));
+    if (rowCount(planBody.steps) !== 0) writeStep(frame, page, new StepRef(plan, 0), null);
 }
 
-export function writeStep(frame: mut<Frame>, page: Source, at: StepRef): void {
+export function writeStep(frame: mut<Frame>, page: Source, at: StepRef, input: CleanupInput): void {
     const graph = rowAt(page.cleanup.generals, at.plan.position);
     const step = rowAt(graph.steps, at.position);
     if (is<Guarded>(step)) {
@@ -30,10 +33,10 @@ export function writeStep(frame: mut<Frame>, page: Source, at: StepRef): void {
         const chosen = step.yes;
         const other = step.no;
         frame.begin();
-        if (chosen !== null) writeStep(frame, page, chosen);
+        if (chosen !== null) writeStep(frame, page, chosen, input);
         const yes = frame.end();
         frame.begin();
-        if (other !== null) writeStep(frame, page, other);
+        if (other !== null) writeStep(frame, page, other, input);
         const no = frame.end();
         frame.statement(new Branch(test, yes, no));
         return;
@@ -45,22 +48,17 @@ export function writeStep(frame: mut<Frame>, page: Source, at: StepRef): void {
         const value: borrow<InstallValue | null> = owner.install;
         if (owner.key.owner.serial !== work.entry.owner.serial || value === null)
             throw new Error("Missing selected replacement");
-        install(frame, page, value);
+        install(frame, page, value, is<Prepared>(input) ? input : null);
     } else {
-        const before = frame.selectedFailure;
-        const remember = frame.rememberFailure;
         const failed: borrow<Departure | null> = step.failure;
+        let residual: Block | null = null;
         if (failed !== null) {
             frame.begin();
-            depart(frame, page, failed);
-            const completedBlock = frame.end();
-            frame.selectedFailure = completedBlock;
-        } else frame.selectedFailure = null;
-        frame.rememberFailure = false;
-        writeEnd(frame, page, work, step.site);
-        frame.selectedFailure = before;
-        frame.rememberFailure = remember;
+            depart(frame, page, failed, null, input);
+            residual = frame.end();
+        }
+        writeEnd(frame, page, work, residual, input);
     }
     const next = step.success;
-    if (next !== null) writeStep(frame, page, next);
+    if (next !== null) writeStep(frame, page, next, input);
 }

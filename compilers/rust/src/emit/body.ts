@@ -1,3 +1,4 @@
+import { Hold } from "../tree/statement.js";
 import type { borrow } from "@platform/core";
 import type { Signature } from "@program/targets/control/bodies";
 import type { Suspension } from "@program/targets/control/events";
@@ -63,6 +64,12 @@ export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Rout
     const page = new Source(link.program, link.layout, body, move(cleanup));
     let frame = new Frame(link.tree, body, move(storage));
     frame.environment = environment;
+    for (let i: uint32 = 0; i < rowCount(signature.homes); i += 1) {
+        const home = rowAt(signature.homes, i);
+        const owner = frame.name(home.home);
+        const value = frame.local(home.input);
+        frame.statement(new Hold(owner, value));
+    }
     const form = body.form;
     if (is<ConstructorBody>(form)) declareReceiver(frame, page, form.receiver);
     const initial: borrow<Suspension | null> = body.initial;

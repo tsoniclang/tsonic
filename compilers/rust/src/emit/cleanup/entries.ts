@@ -1,3 +1,4 @@
+import type { ImplicitlyCopyable } from "@platform/core";
 import type { Source } from "../frame/source.js";
 
 import { Id } from "@base/identity/id";
@@ -25,6 +26,17 @@ import type { List } from "@platform/list";
 import type { Region } from "@program/targets/control/cleanup";
 import type { BindingRef } from "@core/bodies/structure";
 
+export class Prepared implements ImplicitlyCopyable {
+    readonly place: ExpressionId;
+    readonly value: ExpressionId;
+    constructor(place: ExpressionId, value: ExpressionId) {
+        this.place = place;
+        this.value = value;
+    }
+}
+
+export type CleanupInput = Prepared | BindingRef | null;
+
 export function projectCleanup(body: SelectedBody, retained: List<BindingRef>): Cleanup {
     return body.cleanup(retained);
 }
@@ -40,12 +52,12 @@ export function finishScope(frame: mut<Frame>, region: Region | null): void {
     }
 }
 
-export function enterCleanup(frame: mut<Frame>, page: Source, departure: Departure): void {
+export function enterCleanup(frame: mut<Frame>, page: Source, departure: Departure, input: CleanupInput): void {
     applyChanges(frame, departure.changes);
-    entryBlock(frame, page, departure.entry);
+    entryBlock(frame, page, departure.entry, input);
 }
 
-export function entryBlock(frame: mut<Frame>, page: Source, key: EntryKey): void {
+export function entryBlock(frame: mut<Frame>, page: Source, key: EntryKey, input: CleanupInput): void {
     const entry = rowAt(page.cleanup.entries, key.position);
     if (entry.key.owner.serial !== key.owner.serial) throw new Error("Rust end in the wrong activation");
     const level = frame.sample.count();
@@ -64,12 +76,12 @@ export function entryBlock(frame: mut<Frame>, page: Source, key: EntryKey): void
         if (scope === null) throw new Error("Missing ordered Rust end region");
         const region = rowAt(page.cleanup.regions, scope.position);
         if (region === null || !is<Ordered>(region.form)) throw new Error("Missing ordered Rust end");
-        writeOrdered(frame, page, entry, region.form, start);
-    } else if (is<StepRef>(start)) writeStep(frame, page, start);
+        writeOrdered(frame, page, entry, region.form, input);
+    } else if (is<StepRef>(start)) writeStep(frame, page, start, input);
 
     while (frame.sample.count() > level) frame.sample.pop();
     const next = entry.success;
-    if (is<NextEntry>(next)) entryBlock(frame, page, next);
+    if (is<NextEntry>(next)) entryBlock(frame, page, next, input);
 }
 
 export function sampled(frame: mut<Frame>, guard: Guard): ExpressionId {

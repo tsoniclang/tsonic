@@ -1,6 +1,7 @@
-import { type Traversal } from "../../tree/statement.js";
+import type { ImplicitlyCopyable } from "@platform/core";
+import { Jump, LoopHead, localJump, repeatLoop } from "../../tree/statement.js";
 import { move, is, Error } from "@platform/core";
-import { rowCount, rowAt } from "@platform/list";
+import { createList, rowCount, rowAt } from "@platform/list";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { PairIndex } from "@base/identity/pair-index";
@@ -23,6 +24,17 @@ import type { Expression } from "../../tree/expression.js";
 
 export type ExpressionId = Id<Expression>;
 
+export class FinalizerRoute implements ImplicitlyCopyable {
+    readonly label: uint32;
+    readonly resume: Id<Statement>;
+    readonly carries: boolean;
+    constructor(label: uint32, resume: Id<Statement>, carries: boolean) {
+        this.label = label;
+        this.resume = resume;
+        this.carries = carries;
+    }
+}
+
 export class Frame {
     tree: mut<Tree, tree>;
     readonly owner: uint32;
@@ -33,21 +45,12 @@ export class Frame {
     private flags: PairIndex;
     private parts: PairIndex;
     private handlers: PairIndex;
-    selectedFailure: Block | null;
-    rememberFailure: boolean;
-    replacement: ExpressionId | null;
-    replacementPlace: ExpressionId | null;
     sample: PairIndex;
-    routes: IdList<Statement>;
-    routeLabels: Uint32Vector;
-    carrying: PairIndex;
-    currentLoop: uint32;
-    result: ExpressionId | null;
+    routes: List<FinalizerRoute>;
+    private loops: Uint32Vector;
+    private exits: Uint32Vector;
+    private continues: Uint32Vector;
     environment: Id<Binding> | null;
-    cursor: Id<Binding> | null;
-    iterator: Traversal | null;
-    closing: Block | null;
-    outstanding: BindingRef | null;
     private points: PairIndex;
     private joins: PairIndex;
     readonly first: uint32;
@@ -86,26 +89,45 @@ export class Frame {
         this.parts = new PairIndex();
         this.handlers = new PairIndex();
         this.sample = new PairIndex();
-        this.selectedFailure = null;
-        this.rememberFailure = false;
-        this.replacement = null;
-        this.replacementPlace = null;
-        this.routes = new IdList<Statement>();
-        this.carrying = new PairIndex();
-        this.routeLabels = new Uint32Vector(0xffff_ffff);
-        this.currentLoop = 0;
-        this.result = null;
+        this.routes = createList<FinalizerRoute>();
+        this.loops = new Uint32Vector(0xffff_ffff);
+        this.exits = new Uint32Vector(0xffff_ffff);
+        this.continues = new Uint32Vector(0xffff_ffff);
         this.environment = null;
-        this.cursor = null;
-        this.iterator = null;
-        this.closing = null;
-        this.outstanding = null;
         this.points = new PairIndex();
         this.joins = new PairIndex();
         this.blocks.append(0);
     }
+    openLoop(this: mut<Frame>, label: uint32, direct: boolean): void {
+        this.loops.append(label);
+        this.exits.extend(label + 1);
+        this.continues.extend(label + 1);
+        this.exits.replace(label, 0);
+        this.continues.replace(label, direct ? 0 : 1);
+    }
+    closeLoop(this: mut<Frame>, label: uint32, prepare: Block, test: ExpressionId | null): LoopHead {
+        if (this.loops.pop() !== label) throw new Error("Unbalanced Rust loop");
+        return new LoopHead(prepare, test, this.exits.at(label) !== 0, this.continues.at(label) > 1);
+    }
     statement(this: mut<Frame>, value: owned<Statement>): void {
-        this.pending.append(this.tree.addStatement(value));
+        const depth = this.loops.count();
+        if (is<Jump>(value) && (value.target === "break 'outer" || value.target === "break 'step")) {
+            const label = value.label;
+            const stop = value.target === "break 'outer";
+            const direct = this.continues.at(label) === 0;
+            if (direct && depth !== 0 && this.loops.at(depth - 1) === label) {
+                this.pending.append(this.tree.addStatement(localJump(label, stop), true));
+                return;
+            }
+            if (stop || direct) {
+                this.exits.replace(label, 1);
+                if (!stop) {
+                    this.pending.append(this.tree.addStatement(repeatLoop(label), true));
+                    return;
+                }
+            } else this.continues.replace(label, 2);
+        }
+        this.pending.append(this.tree.addStatement(value, depth !== 0));
     }
     local(this: mut<Frame>, id: BindingRef): ExpressionId {
         const name = this.name(id);

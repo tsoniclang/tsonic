@@ -42,15 +42,12 @@ export function functionStorage(program: Program, selected: Selection, type: Typ
 
 export class Environments {
     variants: PairIndex;
-    private inline: Uint32Vector;
     private mutable: Uint32Vector;
     private borrowed: Uint32Vector;
-    private adapted: Uint32Vector;
     private tokens: Uint32Vector;
     private independents: PairIndex;
     private workers: PairIndex;
     private scopes: PairIndex;
-    suppliers: PairIndex;
     views: PairIndex;
 
     // Each direct upcast adds a supertrait. A concrete supplier must also
@@ -74,13 +71,10 @@ export class Environments {
         this.independents = new PairIndex();
         this.workers = new PairIndex();
         this.scopes = new PairIndex();
-        this.suppliers = new PairIndex();
         this.views = new PairIndex();
         this.variants = new PairIndex();
-        this.inline = zeros(selected.facts.bodies.count);
         this.mutable = zeros(program.types.count());
         this.borrowed = zeros(program.types.count());
-        this.adapted = zeros(selected.facts.bodies.count);
         const host = new Host();
         for (let i: uint32 = 0; i < rowCount(selected.facts.demand); i += 1) {
             const key = rowAt(selected.facts.demand, i).subject;
@@ -115,16 +109,6 @@ export class Environments {
             }
         }
         this.inherit();
-        for (let i: uint32 = 0; i < this.suppliers.count(); i += 1) {
-            const from = this.suppliers.rightAt(i);
-            const to = this.suppliers.leftAt(i);
-            if (this.mutable.at(from) !== 0) {
-                this.mutable.replace(to, 1);
-            }
-            if (this.borrowed.at(from) !== 0) {
-                this.borrowed.replace(to, 1);
-            }
-        }
     }
 
     retainIndependent(this: mut<Environments>, type: TypeId, invocation: uint32): void {
@@ -141,7 +125,6 @@ export class Environments {
     }
 
     worker(this: mut<Environments>, body: uint32, exclusive: boolean): void {
-        this.adapted.replace(body, 2);
         this.workers.insert(body, 0, exclusive ? 1 : 0);
     }
 
@@ -163,14 +146,8 @@ export class Environments {
         return this.tokens.at(type.position) !== 0;
     }
 
-    nativeEnd(body: uint32): boolean {
-        return this.adapted.at(body) === 1;
-    }
     stored(body: uint32): boolean {
-        return this.adapted.at(body) === 0;
-    }
-    local(body: uint32): boolean {
-        return this.inline.at(body) !== 0;
+        return !this.bounded(body);
     }
     changes(type: TypeId): boolean {
         return this.mutable.at(type.position) !== 0;

@@ -1,8 +1,8 @@
+import { Remember } from "../tree/statement.js";
 import { quote } from "./words.js";
 import { enqueue } from "./release/work.js";
 import { endCall, endTail } from "./release/header.js";
 import { opening, jump, stepLabel } from "./loop.js";
-import { releaseArgument } from "./types.js";
 import { pinned } from "./frame.js";
 import { Literal } from "../tree/literal.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
@@ -476,10 +476,8 @@ function end(out: mut<Writer>, tree: Tree, row: End): void {
     }
     if (failed === null) {
         out.text('.expect("infallible end");');
-    } else if (row.remember) {
-        out.text(" { ");
-        sequence(out, tree, failed);
-        out.text("ts0_last_end = Some(ts0_error); }");
+    } else if (is<Remember>(failed)) {
+        out.text(" { ts0_last_end = Some(ts0_error); }");
     } else {
         out.text(" ");
         block(out, tree, failed);
@@ -579,14 +577,8 @@ function delivery(out: mut<Writer>, tree: Tree, row: Delivery): void {
         out.text(manual ? " = Some(" : " = ");
     }
     out.text("tsonic_runtime::receive!(");
-    const local = row.immediate;
-    if (local !== null && local !== 3) out.text("tsonic_runtime::task::immediate(");
     expression(out, tree, row.task);
-    if (local === null) out.text(".wait()");
-    else if (local !== 3) {
-        releaseArgument(out, local);
-        out.text(")");
-    }
+    if (!row.immediate) out.text(".wait()");
     out.text(row.failed === null ? ", _error => " : ", ts0_error => ");
     failureExit(out, tree, row.failed);
     out.text(", _closed => ");

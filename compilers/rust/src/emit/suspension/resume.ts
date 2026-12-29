@@ -1,3 +1,4 @@
+import type { Block } from "../../tree/block.js";
 import type { Source } from "../frame/source.js";
 import type { borrow } from "@platform/core";
 import type { Outcome } from "@program/targets/control/events";
@@ -17,21 +18,13 @@ export function awaitValue(frame: mut<Frame>, page: Source, wait: Suspension, ta
         const active = rowAt(wait.cases, i);
         if (active.context !== frame.context) continue;
         const target = frame.fresh();
-        suspend(frame, page, wait, active);
-        const closed = frame.closing;
+        const closed = suspend(frame, page, wait, active);
         const answer = outcomesAt(eventAt(page.body, wait.resume), active.context);
         const failure: borrow<Outcome | null> = answer.failed;
         frame.begin();
-        if (is<Path>(failure)) depart(frame, page, failure.transfer);
+        if (is<Path>(failure)) depart(frame, page, failure.transfer, null, null);
         const failed = frame.end();
-        const producer = wait.immediate;
-        const mode =
-            producer === null
-                ? null
-                : !wait.turnRequired || producer.requiresInlineResume
-                  ? 3
-                  : page.layout.releasePolicy(page.program.types.argument(page.body.expression(producer.call).type, 0));
-        frame.statement(new Receive(task, target, is<Path>(failure) ? failed : null, closed, mode));
+        frame.statement(new Receive(task, target, is<Path>(failure) ? failed : null, closed, wait.immediate !== null));
         for (let j: uint32 = 0; j < rowCount(active.deliveries); j += 1) {
             const delivery = rowAt(active.deliveries, j);
             if (is<ValueDelivery>(delivery)) resume(frame, page, wait, active, delivery);
@@ -43,17 +36,13 @@ export function awaitValue(frame: mut<Frame>, page: Source, wait: Suspension, ta
 import type { Frame } from "../frame/frame.js";
 import type { Suspension, Resumption, Delivery } from "@program/targets/control/events";
 
-export function suspend(frame: mut<Frame>, page: Source, wait: Suspension, active: Resumption): void {
+export function suspend(frame: mut<Frame>, page: Source, wait: Suspension, active: Resumption): Block | null {
     applyChanges(frame, eventAt(page.body, wait.point).changes);
     const closed: borrow<Outcome | null> = outcomesAt(eventAt(page.body, wait.pending), active.context).closed;
-    if (!is<Path>(closed)) {
-        frame.closing = null;
-        return;
-    }
+    if (!is<Path>(closed)) return null;
     frame.begin();
     closePaused(frame, page, wait, active);
-    const completedBlock = frame.end();
-    frame.closing = completedBlock;
+    return frame.end();
 }
 
 export function resume(
@@ -71,5 +60,5 @@ export function resume(
           ? answers.exhausted
           : answers.completed;
     applyChanges(frame, event.changes);
-    if (is<Path>(outcome)) depart(frame, page, outcome.transfer);
+    if (is<Path>(outcome)) depart(frame, page, outcome.transfer, null, null);
 }

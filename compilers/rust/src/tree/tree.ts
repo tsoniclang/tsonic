@@ -92,32 +92,6 @@ export class Tree {
     arms: Rows<MatchArm>;
     tags: Rows<VariantPath>;
 
-    // Only an unlabelled local exit can use Rust's implicit destination.
-    // Step state is per label. A new function can reuse the same numbers.
-    directLoop: uint32;
-    repeating: boolean;
-    loopDepth: uint32;
-    private exits: Uint32Vector;
-    private continues: Uint32Vector;
-
-    openLoop(this: mut<Tree>, label: uint32, direct: boolean): uint32 {
-        const enclosing = this.directLoop;
-        this.directLoop = direct ? label + 1 : 0;
-        this.exits.extend(label + 1);
-        this.continues.extend(label + 1);
-        this.exits.replace(label, 0);
-        this.continues.replace(label, direct ? 0 : 1);
-        return enclosing;
-    }
-
-    outer(label: uint32): boolean {
-        return this.exits.at(label) !== 0;
-    }
-
-    step(label: uint32): boolean {
-        return this.continues.at(label) > 1;
-    }
-
     private patterns: PairIndex;
 
     bindPattern(this: mut<Tree>, slot: Id<Binding>): void {
@@ -192,121 +166,6 @@ export class Tree {
         this.initialStores.replace(name.position, row.place.position + 1);
     }
 
-    // Repeated copies of the same leading store in finalizer routes are a
-    // single initialization when they are the only writes to the binding.
-    private routes(this: mut<Tree>, row: Cases): void {
-        let places = new PairIndex();
-        let target: Id<Binding> | null = null;
-        for (let i: uint32 = 0; i < row.arms.count; i += 1) {
-            const arm = this.statement(row.arms, i);
-            if (!is<Resume>(arm) || arm.body.count === 0) {
-                return;
-            }
-            const first = this.statement(arm.body, 0);
-            if (!is<Store>(first)) {
-                return;
-            }
-            places.insert(first.place.position, 0, 1);
-            const name = this.storeName(first);
-            if (name === null || (target !== null && name.position !== target.position)) {
-                return;
-            }
-            target = name;
-        }
-        if (target !== null && this.placeWrites.at(target.position) === places.count()) {
-            this.placeWrites.replace(target.position, 1);
-        }
-    }
-
-    // A constructor part written once on each side is initialized once.
-    // Any additional write or mutable address still needs a mutable local.
-    private parts(this: mut<Tree>, row: Branch): void {
-        if (row.yes.count === 0 || row.no.count === 0) {
-            return;
-        }
-        let first = new PairIndex();
-        for (let side: uint32 = 0; side < 2; side += 1) {
-            const body = side === 0 ? row.yes : row.no;
-            for (let i: uint32 = 0; i < body.count; i += 1) {
-                const store = this.statement(body, i);
-                if (!is<Store>(store)) {
-                    continue;
-                }
-                const place = this.expressions.at(store.place);
-                if (!is<Variable>(place)) {
-                    continue;
-                }
-                const role = this.bindings.at(place.name).wanted;
-                if (this.bindings.at(place.name).local === null && (role === null || role !== "part")) {
-                    continue;
-                }
-                const at = place.name.position;
-                if (side === 0) {
-                    first.insert(at, 0, 1);
-                } else if (first.lookup(at, 0) !== null && this.placeWrites.at(at) === 2) {
-                    this.placeWrites.replace(at, 1);
-                }
-            }
-        }
-    }
-
-    returns(body: Block): boolean {
-        return body.count !== 0 && is<Return>(this.statement(body, body.count - 1));
-    }
-
-    private straight(row: Statement): boolean {
-        if (!is<Guarded>(row)) {
-            return is<Store | Assign | Evaluate | Destroy | End>(row);
-        }
-        const failed = row.failed;
-        return failed === null || this.returns(failed);
-    }
-
-    private exitsLoop(body: Block): boolean {
-        if (body.count === 0 || this.loopDepth !== 1) {
-            return false;
-        }
-        const last = this.statement(body, body.count - 1);
-        return is<Jump>(last) && (last.target === "break" || last.target === "break 'outer");
-    }
-
-    private straightArm(body: Block): boolean {
-        for (let i: uint32 = 0; i < body.count; i += 1) {
-            const row = this.statement(body, i);
-            if (is<Branch>(row)) {
-                if (!this.straightArm(row.yes) || !this.straightArm(row.no)) {
-                    return false;
-                }
-            } else if (!this.straight(row) && !is<Return>(row)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    // No statement in the suffix can transfer control back to the loop.
-    // A loop store contributes two writes, one of which is the possible repeat.
-    private terminal(this: mut<Tree>, body: Block): void {
-        if (!this.returns(body) && !this.exitsLoop(body)) {
-            return;
-        }
-        for (let i = body.count - 1; i > 0; i -= 1) {
-            const row = this.statement(body, i - 1);
-            if (is<Branch>(row)) {
-                if (!this.straightArm(row.yes) || !this.straightArm(row.no)) {
-                    return;
-                }
-            } else if (is<Store>(row)) {
-                const name = this.storeName(row);
-                if (name !== null && this.placeWrites.at(name.position) === 2) {
-                    this.placeWrites.replace(name.position, 1);
-                }
-            } else if (!this.straight(row)) {
-                return;
-            }
-        }
-    }
-
     observedName(id: Id<Binding>): boolean {
         return this.observed.lookup(id.position, 0) !== null;
     }
@@ -329,17 +188,11 @@ export class Tree {
     }
 
     // Destinations printed without going through a place expression.
-    private destinationsOf(this: mut<Tree>, row: Statement): void {
-        const loop = this.repeating;
+    private destinationsOf(this: mut<Tree>, row: Statement, loop: boolean): void {
         if (is<Store>(row)) {
             this.remember(row);
-        } else if (!loop && is<Cases>(row)) {
-            this.routes(row);
-        } else if (!loop && is<Branch>(row)) {
-            this.parts(row);
         } else if (is<Handled>(row)) {
-            const repeated = loop && !this.exitsLoop(row.handler);
-            this.assigned(row.error, repeated);
+            this.assigned(row.error, loop);
         } else if (is<Hold>(row)) {
             this.assigned(row.target, false);
         } else if (is<Assign>(row)) {
@@ -461,11 +314,6 @@ export class Tree {
         this.activeArm = null;
         this.joint = new PairIndex();
         this.labels = new PairIndex();
-        this.directLoop = 0;
-        this.repeating = false;
-        this.loopDepth = 0;
-        this.exits = new Uint32Vector(0xffff_ffff);
-        this.continues = new Uint32Vector(0xffff_ffff);
         this.patterns = new PairIndex();
         this.nested = new Uint32Vector(0xffff_ffff);
         this.placeWrites = new Uint32Vector(0xffff_ffff);
@@ -518,8 +366,8 @@ export class Tree {
         return this.labels.lookup(body + 1, number) !== null;
     }
 
-    addStatement(this: mut<Tree>, statement: Statement): Id<Statement> {
-        this.destinationsOf(statement);
+    addStatement(this: mut<Tree>, statement: Statement, loop: boolean): Id<Statement> {
+        this.destinationsOf(statement, loop);
         if (is<PushItem | Grow>(statement)) {
             const expr = this.expressions.at(is<PushItem>(statement) ? statement.target : statement.target);
             if (is<Variable>(expr)) this.assigned(expr.name, true);
@@ -527,25 +375,6 @@ export class Tree {
         if (is<Request>(statement)) this.assigned(statement.source, true);
         if (is<CatchError>(statement)) {
             this.labels.insert(0, statement.target.position, 1);
-        }
-        if (is<Jump>(statement)) {
-            const label = statement.label;
-            if (statement.target === "break 'outer") {
-                if (this.directLoop === label + 1) {
-                    return this.statements.add(localJump(label, true));
-                }
-                this.exits.replace(label, 1);
-            } else if (statement.target === "break 'step") {
-                if (this.directLoop === label + 1) {
-                    return this.statements.add(localJump(label, false));
-                }
-                const count = this.continues.at(label);
-                if (count === 0) {
-                    this.exits.replace(label, 1);
-                    return this.statements.add(repeatLoop(label));
-                }
-                this.continues.replace(label, 2);
-            }
         }
         return this.statements.add(statement);
     }
@@ -556,11 +385,7 @@ export class Tree {
 
     block(this: mut<Tree>, statements: IdList<Statement>): Block {
         const run = this.statements.run(statements);
-        const body = new Block(run.first, run.count);
-        if (this.repeating) {
-            this.terminal(body);
-        }
-        return body;
+        return new Block(run.first, run.count);
     }
 
     statement(block: Block, position: uint32): Statement {

@@ -1,3 +1,4 @@
+import { Host } from "@program/targets/control/bodies";
 import type { Layout } from "../../layout/layout.js";
 import type { Environments } from "../../layout/environment.js";
 import type { Closure } from "@core/bodies/function";
@@ -56,22 +57,6 @@ export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId): boolean {
         tree.queues.group(group, form.executor);
     }
     let suppliers = new IdList<Supplier>();
-    const pairs: borrow<PairIndex> = forms.layout.environments.suppliers;
-    for (let i: uint32 = 0; i < pairs.count(); i += 1) {
-        if (pairs.leftAt(i) !== id.position || form.pointer) {
-            continue;
-        }
-        const from = new Id<TypeRow>(pairs.rightAt(i));
-        const source = forms.layout.arrow(forms.program, from);
-        tree.usage.name(arrowPath(from));
-        tree.usage.invoke(arrowPath(from));
-        const base = forms.program.types.parameterCount(from);
-        const count: uint32 = valueExecutor(forms.layout.selection, from) ? base + 1 : base;
-        if (count > run.count) {
-            return false;
-        }
-        suppliers.append(tree.suppliers.add(new Supplier(arrowName(from), supplierTag(from), source, count)));
-    }
     const cases = tree.suppliers.run(suppliers);
     let row = new Arrow(arrowName(id), run, result, form, cases);
     row.firstCase = tree.closures.count();
@@ -97,7 +82,7 @@ function environments(tree: mut<Tree>, forms: Forms, type: TypeId): void {
             continue;
         }
         const closure: borrow<Closure> = forms.program.closure(id);
-        const action = invocationEffect(forms, closure, body);
+        const action = invocationEffect(forms, layout.selection.body(body, new Host()));
         const arity = new Arity(
             closure.signature.inputs.count,
             valueExecutor(layout.selection, type),
@@ -106,7 +91,7 @@ function environments(tree: mut<Tree>, forms: Forms, type: TypeId): void {
         const form = layout.arrow(forms.program, type);
         const entry = new FunctionValue(arrowPath(type), layout.routines.closure(id), arity, action, form);
         tree.closures.add(
-            new ClosureCase(entry, environmentName(id), records.local(body), records.lifetime(body, true)),
+            new ClosureCase(entry, environmentName(id), form.group === null, records.lifetime(body, true)),
         );
     }
 }

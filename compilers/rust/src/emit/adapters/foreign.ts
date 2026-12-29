@@ -1,3 +1,4 @@
+import { kindCallable, kindList } from "@types/domains/domains";
 import type { RustOptions } from "../../selection/options.js";
 import { satisfies } from "../../selection/arguments.js";
 import { callerParameter, externalExecutor } from "../../layout/driver.js";
@@ -73,6 +74,7 @@ export function foreign(
         );
     }
     const boundResult = program.types.binding(signature.origins).count() !== 0;
+    if (program.types.kind(signature.result).same(kindCallable)) tree.usage.store(arrowPath(signature.result));
     const result = contentType(tree, forms, signature.result, signature.content, boundResult);
     if (result === null) {
         return internal("native result", site);
@@ -95,8 +97,8 @@ export function foreign(
         const slot = tree.bindings.add(new Binding(null, null, false, null));
         adapter = new Completion(slot, close);
         const parameter = new Parameter(slot, new Type("_", null, null, null));
-        rows.append(tree.addStatement(new Declare(parameter)));
-        rows.append(tree.addStatement(new Assign(slot, value)));
+        rows.append(tree.addStatement(new Declare(parameter), false));
+        rows.append(tree.addStatement(new Assign(slot, value), false));
         value = tree.expressions.add(new Variable(slot));
     }
     const completion = link.completion;
@@ -119,7 +121,7 @@ export function foreign(
         call = tree.expressions.add(new Launch(converted, forms.layout.releasePolicy(idResult), "start", adapter));
     }
     const fails = external.rules.effects.mayFail;
-    rows.append(tree.addStatement(new Return(call, fails, false)));
+    rows.append(tree.addStatement(new Return(call, fails, false), false));
     const body = tree.block(rows);
     let routine = new Routine(externalName(id), inputs, result, body, nativeEffects(fails, premise !== null, false));
     routine.scoped = receiverJob(program, id);
@@ -308,6 +310,12 @@ function argumentsOf(
         if (scoped && i === 1) {
             argumentsList.append(variable);
             continue;
+        }
+        const kind = program.types.kind(input.type);
+        if (kind.same(kindCallable)) tree.usage.invoke(arrowPath(input.type));
+        if (kind.same(kindList)) {
+            const item = program.types.argument(input.type, 0);
+            if (program.types.kind(item).same(kindCallable)) tree.usage.invoke(arrowPath(item));
         }
         let side = new Side(input.type, type, true, !lendsInput(program, signature, i), null);
         side.executor = external.rules.input(i).executor;

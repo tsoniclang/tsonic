@@ -1,3 +1,4 @@
+import { Host } from "@program/targets/control/bodies";
 import type { Departure } from "@program/targets/control/events";
 import type { Source } from "../frame/source.js";
 import type { borrow } from "@platform/core";
@@ -338,7 +339,7 @@ function writeFunctionValue(
     if (!is<Id<ClosureKey>>(target)) return frame.expression(plain(forms, new CallableConstant(type, target)));
     const facts: borrow<Facts> = page.layout.selection.facts;
     const index = facts.bodies.closure(target);
-    const effect = invocationEffect(forms, page.program.closure(target), index);
+    const effect = invocationEffect(forms, page.layout.selection.body(index, new Host()));
     const arity = new Arity(
         page.program.types.parameterCount(type),
         facts.needsExecutorValue(type),
@@ -355,7 +356,7 @@ function writeFunctionValue(
     const name = environmentName(target);
     const record = new ObjectValue(concat("crate::tsonic_types::", name), frame.tree.initializers.run(fields), false);
     const object = frame.expression(record);
-    return frame.expression(new Captured(entry, name, object, page.layout.environments.local(index)));
+    return frame.expression(new Captured(entry, name, object, form.group === null));
 }
 
 function writeCall(
@@ -410,7 +411,7 @@ function checkedValue(frame: mut<Frame>, page: Source, id: ExpressionRef, value:
         )
             return value;
         frame.begin();
-        depart(frame, page, exit);
+        depart(frame, page, exit, null, null);
         const failed = frame.end();
         return frame.expression(new Fallible(value, failed));
     }

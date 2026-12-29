@@ -72,7 +72,7 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
                 executor && action !== "visit" ? (plan.throws(slot.type) ? "attempt_with" : "release_with") : action;
             const type = tree.types.at(fields.at(index));
             const item = job(tree, queue, type, method);
-            actions.append(tree.addStatement(new Defer(localField(index), item)));
+            actions.append(tree.addStatement(new Defer(localField(index), item), false));
             continue;
         }
         if (!forms.layout.releasing.has(slot.type)) {
@@ -84,6 +84,7 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
                 forms.layout.releasing.throws(slot.type)
                     ? new Attempt(field, false, executor)
                     : new Destroy(field, false, executor),
+                false,
             ),
         );
     }
@@ -93,13 +94,8 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
     let form = new StructForm(new CopyForm(false, false), false, null, false, null);
     form.lifetime = forms.layout.environments.lifetime(body, true);
     const independent = forms.layout.environments.independent(arrow, body);
-    let end =
-        !recursive && forms.layout.environments.nativeEnd(body)
-            ? null
-            : new Cleanup(block, true, recursive, false, independent ? null : forms.layout.releaseExecutor(arrow));
-    if (end !== null) {
-        end.group = group;
-    }
+    let end = new Cleanup(block, true, recursive, false, independent ? null : forms.layout.releaseExecutor(arrow));
+    end.group = group;
     tree.items.add(new Struct(environmentName(id), run, form, end, null));
     return true;
 }

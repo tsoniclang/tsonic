@@ -29,17 +29,6 @@ macro_rules! receive {
     };
 }
 
-// A child used only by this await shares its parent's task and waker.
-// The pinned slot stays live through both eager polling and cancellation.
-pub async fn immediate<T>(
-    future: impl Future<Output = Delivery<T>>,
-    release: fn(T) -> Result<(), Failure>,
-) -> Delivery<T> {
-    let mut slot = std::pin::pin!(None);
-    let child = local(&mut slot, future, release).await;
-    child.wait().await
-}
-
 impl<T> From<Result<T, Failure>> for Delivery<T> {
     fn from(value: Result<T, Failure>) -> Self {
         match value { Ok(value) => Delivered(value), Err(error) => Failed(error) }

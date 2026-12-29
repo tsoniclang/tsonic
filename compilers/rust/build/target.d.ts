@@ -50,6 +50,7 @@ export interface ExternalInput {
     readonly type: string;
     readonly callback: boolean;
     readonly listOfCallbacks: boolean;
+    readonly callbackResult: string | null;
 }
 export interface ExternalSite {
     readonly id: string;

@@ -1,3 +1,4 @@
+import { Prepared } from "../cleanup/entries.js";
 import { rowAt, rowCount } from "@platform/list";
 import { Action, Install, StepRef } from "@program/targets/control/cleanup";
 import type { Source } from "../frame/source.js";
@@ -35,8 +36,6 @@ export function replace(
         applyChanges(frame, eventAt(page.body, installation).changes);
         return;
     }
-    const before = frame.replacement;
-    const destination = frame.replacementPlace;
     const plan = rowAt(page.cleanup.entries, entry.position);
     const start = plan.start;
     let direct = false;
@@ -44,26 +43,21 @@ export function replace(
         const step = rowAt(rowAt(page.cleanup.generals, start.plan.position).steps, start.position);
         direct = is<Action>(step) && is<Install>(step.work) && rowCount(step.before) === 0;
     }
-    if (direct) frame.replacement = value;
-    else {
+    let staged = value;
+    if (!direct) {
         const saved = frame.fresh();
         frame.statement(new Hold(saved, value));
-        frame.replacement = frame.tree.read(saved);
+        staged = frame.tree.read(saved);
     }
-    frame.replacementPlace = place;
-    entryBlock(frame, page, entry);
-    frame.replacement = before;
-    frame.replacementPlace = destination;
+    entryBlock(frame, page, entry, new Prepared(place, staged));
 }
 
-export function install(frame: mut<Frame>, page: Source, work: InstallValue): void {
-    const current = frame.replacementPlace;
-    const destination = current === null ? location(frame, page, work.destination) : current;
+export function install(frame: mut<Frame>, page: Source, work: InstallValue, prepared: Prepared | null): void {
+    const destination = prepared === null ? location(frame, page, work.destination) : prepared.place;
     const source = work.source;
-    const prepared = frame.replacement;
     const value =
         prepared !== null
-            ? prepared
+            ? prepared.value
             : is<BindingRef>(source)
               ? frame.local(source)
               : constant(frame.tree, new Forms(page.program, page.layout), source);

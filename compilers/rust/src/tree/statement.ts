@@ -295,13 +295,13 @@ export class Delivery implements ImplicitlyCopyable {
     readonly failed: Block | null;
     readonly closed: Block | null;
 
-    readonly immediate: uint32 | null;
+    readonly immediate: boolean;
     constructor(
         task: Id<Expression>,
         target: Id<Binding> | null,
         failed: Block | null,
         closed: Block | null,
-        immediate: uint32 | null,
+        immediate: boolean,
     ) {
         this.immediate = immediate;
         this.task = task;
@@ -332,17 +332,18 @@ export class Endings implements ImplicitlyCopyable {
     }
 }
 
+export class Remember implements ImplicitlyCopyable {}
+export type EndFailure = Remember | Block | null;
+
 export class End implements ImplicitlyCopyable {
     readonly value: Id<Expression> | null;
-    readonly failed: Block | null;
-    readonly remember: boolean;
+    readonly failed: EndFailure;
 
     readonly executor: boolean;
-    constructor(value: Id<Expression> | null, failed: Block | null, remember: boolean, executor: boolean) {
+    constructor(value: Id<Expression> | null, failed: EndFailure, executor: boolean) {
         this.executor = executor;
         this.value = value;
         this.failed = failed;
-        this.remember = remember;
     }
 }
 

@@ -1,3 +1,5 @@
+import type { EndFailure } from "../../tree/statement.js";
+import type { CleanupInput } from "./entries.js";
 import type { Source } from "../frame/source.js";
 import { type uint32, is } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
@@ -14,34 +16,34 @@ import type { Change } from "@program/targets/control/events";
 import type { List } from "@platform/list";
 import type { SourceSite } from "@program/rows/program";
 
-export function writeEnd(frame: mut<Frame>, page: Source, end: End, site: SourceSite): void {
+export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndFailure, input: CleanupInput): void {
     if (is<EndValue>(end)) {
-        const child = frame.outstanding;
+        const child = input;
         const root = end.value.root;
         if (
-            child !== null &&
+            is<BindingRef>(child) &&
             is<BindingRef>(root) &&
             root.position === child.position &&
             rowCount(end.value.path) === 0
         ) {
-            frame.statement(new EndCall(null, frame.selectedFailure, frame.rememberFailure, false));
+            frame.statement(new EndCall(null, failed, false));
             return;
         }
         const value = location(frame, page, end.value);
         const executor = page.layout.releaseExecutor(end.type) !== null;
-        if (page.layout.drops(page.program, end.type) && frame.selectedFailure === null) {
+        if (page.layout.drops(page.program, end.type) && failed === null) {
             frame.statement(new Destroy(value, true, executor));
         } else {
-            const action = new EndCall(value, frame.selectedFailure, frame.rememberFailure, executor);
+            const action = new EndCall(value, failed, executor);
             frame.statement(action);
         }
     } else if (is<EndOffer>(end)) {
-        const action = new EndCall(null, frame.selectedFailure, frame.rememberFailure, false);
+        const action = new EndCall(null, failed, false);
         frame.statement(action);
     } else if (is<EndRange>(end)) {
         const value = frame.local(end.source);
         const executor = page.layout.releaseExecutor(end.element) !== null;
-        const action = new EndCall(value, frame.selectedFailure, frame.rememberFailure, executor);
+        const action = new EndCall(value, failed, executor);
         frame.statement(action);
     } else {
         const value = frame.local(end.binding);

@@ -1,3 +1,4 @@
+import { Host } from "@program/targets/control/bodies";
 import type { Requirement } from "@core/storage/layout";
 import { bodyExecutor, executorReference } from "../../layout/driver.js";
 import { sendable, shareable } from "@names/declarations/standard";
@@ -75,7 +76,12 @@ function method(
         return null;
     }
     const count = forwards ? signature.inputs.count : signature.inputs.count - 1;
-    const call = new TraitCall(path, invocationEffect(forms, instance, body), false, count);
+    const call = new TraitCall(
+        path,
+        invocationEffect(forms, forms.layout.selection.body(body, new Host())),
+        false,
+        count,
+    );
     let item = new TraitMethod(call, run, result, access, plain);
     item.borrowsSelf = lendsInput(forms.program, signature, 0);
     return item;
