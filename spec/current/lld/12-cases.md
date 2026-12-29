@@ -350,6 +350,14 @@ addition, division, remainder and exponentiation use common:checked
 with the library clients. Use the same language imports as a corpus program. A test of a library
 rule itself belongs with its other clients.
 
+In the thread demand cases keep the same path through a call, constructor,
+generic bound or release. Invoking or ending a function or interface alone
+adds no demand under part 9. Exercise the path with a program-thread
+operation as well. Link SEND01 to that operation. An open owner in part 5
+carries its finish duty to the closed use. Keep the open body and exercise
+both a type without a duty and a type with a finish method. Point FINISH02
+at the application and relate it to the end in the body.
+
 ### Groups
 
 | Folder in `test/cases/corpus` | Subject |
