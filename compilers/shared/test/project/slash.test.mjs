@@ -59,7 +59,7 @@ test("a package setting requests only its export and follows an alias through a 
     assert.deepEqual(api.wantedModules(p).rows, []);
     const result = check(p);
     assert.deepEqual(result.diagnostics, []);
-    assert.ok(result.program);
+    assert.ok(result.assembly?.program);
 });
 
 test("relative factory paths resolve at the setting and do not introduce an ambient callable", () => {
@@ -134,7 +134,7 @@ test("private launch wrappers use their registered export alongside a package fa
         assert.deepEqual(api.wantedModules(p).rows, []);
         const result = check(p);
         assert.deepEqual(result.diagnostics, []);
-        assert.ok(result.program);
+        assert.ok(result.assembly?.program);
     }
 });
 
@@ -146,7 +146,7 @@ test("a repeated driver slot and an unknown driver slot are refused on admission
             api.addDriver(p, slot, "driver", "entry.ts", "launch");
         }
         const result = api.checkSource(p);
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
         assert.equal(result.issue?.field, "driver");
     }
 });
@@ -181,7 +181,7 @@ test("each installation supplies its own factory with its first modules, even in
     assert.deepEqual(requests(), []);
     const result = check(p);
     assert.deepEqual(result.diagnostics, []);
-    assert.ok(result.program);
+    assert.ok(result.assembly?.program);
 });
 
 test("a setting supplied in the closing round is checked and a later settings-path collision is refused", () => {
@@ -200,7 +200,7 @@ test("a setting supplied in the closing round is checked and a later settings-pa
         } else {
             const result = check(p);
             assert.deepEqual(result.diagnostics, []);
-            assert.ok(result.program);
+            assert.ok(result.assembly?.program);
         }
     }
 });

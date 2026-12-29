@@ -34,7 +34,7 @@ test("a mutable grant through a.left and b.value keeps both parent rights", () =
         result.diagnostics.map(row => row.code),
         [],
     );
-    const depth = api.depth(result.program);
+    const depth = api.depth(result.assembly?.program);
     assert.ok(depth >= 3, "required support chain length " + depth);
 });
 

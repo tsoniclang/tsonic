@@ -23,7 +23,8 @@ export function checkForms(cases) {
 
 function namesFor(api, content, names) {
     const project = projectOf(content);
-    const { program, diagnostics } = api.checkSource(build(api, project));
+    const { assembly, diagnostics } = api.checkSource(build(api, project));
+    const program = assembly?.program ?? null;
     assert.ok(program, JSON.stringify(diagnostics));
     const [instance, module] = project.roots[0];
     const root = api.programModules(program).findIndex(row => row.instance === instance && row.module === module);
@@ -59,7 +60,7 @@ function controls(api, required) {
     };
     const closed = namesFor(api, computed, ["run"]);
     assert.ok(closed.has("Kind/kindArray") && !closed.has("Kind/kindStaticValue"));
-    const { program } = api.checkSource(build(api, projectOf(computed)));
+    const program = api.checkSource(build(api, projectOf(computed))).assembly?.program ?? null;
     assert.throws(() => api.observeOpenSize(program), /Open type in a closed body/);
     const seen = namesFor(
         api,

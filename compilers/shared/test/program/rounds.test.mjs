@@ -71,11 +71,11 @@ function bodies(program) {
 }
 
 test("the order of the modules and the roots changes neither the texts nor the program", () => {
-    const wanted = bodies(check(modules, roots).program);
+    const wanted = bodies(check(modules, roots).assembly?.program);
     assert.equal(wanted.filter(([name]) => name === "code").length, 10);
     for (const list of orders(modules)) {
         for (const entry of orders(roots)) {
-            assert.deepEqual(bodies(check(list, entry).program), wanted);
+            assert.deepEqual(bodies(check(list, entry).assembly?.program), wanted);
         }
     }
 });
@@ -91,7 +91,8 @@ test("the first finding is the same in every order", () => {
             .replace("s: 'b' }", "s: 'b', m: () => 2 }"),
     ]);
     const found = (list, entry) => {
-        const { program, diagnostics } = check(list, entry);
+        const { assembly, diagnostics } = check(list, entry);
+        const program = assembly?.program ?? null;
         assert.equal(program, null);
         return [...diagnostics].map(row => [
             row.code,
@@ -118,12 +119,13 @@ const steps = (count, depth) =>
 
 test("each round counts one for the depth", () => {
     // The search that finds nothing more does not count.
-    assert.ok(steps(23, 24).program);
+    assert.ok(steps(23, 24).assembly?.program);
     for (const [count, depth] of [
         [24, 24],
         [23, 23],
     ]) {
-        const { limit, program } = steps(count, depth);
+        const { limit, assembly } = steps(count, depth);
+        const program = assembly?.program ?? null;
         assert.deepEqual([program, limit.dimension, limit.ceiling], [null, "depth", depth]);
     }
 });
@@ -133,7 +135,7 @@ function workOf(source) {
     let [low, high] = [0, 100000000];
     while (high - low > 1) {
         const middle = (low + high) >> 1;
-        if (check([["entry", source]], ["entry"], 128, middle).program) {
+        if (check([["entry", source]], ["entry"], 128, middle).assembly?.program) {
             high = middle;
         } else {
             low = middle;

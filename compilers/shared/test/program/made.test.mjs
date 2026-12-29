@@ -29,7 +29,8 @@ function check(source, depth = 128, definitions = null) {
 
 // The functions of the program without its arrows, and its classes.
 function contents(source) {
-    const { program, diagnostics } = check(source);
+    const { assembly, diagnostics } = check(source);
+    const program = assembly?.program ?? null;
     assert.ok(program, JSON.stringify([...diagnostics].map(row => [row.code, row.site.start, row.site.end])));
     const count = (total, name) =>
         Array.from({ length: total }, (_, i) => name(program, i))
@@ -48,7 +49,8 @@ function refused(declarations, rows) {
         ([form, text], i) =>
             `export function f${i}(): void { const f = code<${form}>({ text: ${JSON.stringify(text)}, types: [] }); }`,
     );
-    const { diagnostics, program } = check(declarations + functions.join("\n"));
+    const { diagnostics, assembly } = check(declarations + functions.join("\n"));
+    const program = assembly?.program ?? null;
     assert.equal(program, null);
     assert.deepEqual(
         [...diagnostics].map(row => [row.code, row.site.text.start, row.site.text.end]).sort(),
@@ -94,7 +96,7 @@ test("a width or a position in a text that the value of a constant makes wrong i
                 size(31) +
                     other +
                     `export function run(): void { const f = code<${own}>({ text: "x => x << k", types: [] }); const g = code<${list}>({ text: "x => x[k]", types: [] }); }`,
-            ).program,
+            ).assembly?.program,
         );
     }
 });
@@ -103,7 +105,7 @@ test("a generic cleanup method cannot let out the error of a made function", () 
     const box =
         text => `class Box<T> { constructor() {} @drop end(this: mut<Box<T>>): void { const g = code<${own}>({ text: "${text}", types: [] }); const n = g(1); } }
         export function run(): void { const x = new Box<int32>(); }`;
-    assert.ok(check(box("x => 1")).program);
+    assert.ok(check(box("x => 1")).assembly?.program);
     assert.deepEqual(
         [...check(box("x => { throw new Error('no'); }")).diagnostics].map(row => row.code),
         ["DROP03"],
@@ -148,7 +150,8 @@ test("the program has the made functions, and nothing that worked them out", () 
 test("a library that always needs a further text ends at the limit for the depth", () => {
     const grow = `function grow<T>(x: T[]): int32 { return code<(x: T[]) => int32>({ text: "x => { const l: T[][] = []; return grow<T[]>(l); }", types: [] })(x); }
         export function run(): int32 { return grow<int32>([1]); }`;
-    const { limit, program } = check(grow, 24);
+    const { limit, assembly } = check(grow, 24);
+    const program = assembly?.program ?? null;
     assert.deepEqual([program, limit.dimension, limit.ceiling], [null, "depth", 24]);
     const source = row => grow.slice(row.start, row.end);
     const [site, ...requests] = limit.trail;
@@ -170,13 +173,13 @@ test("the program that a backend receives has no arrow of an ast parameter, neit
         "function holds(test: ast<(x: int32) => boolean>): int32 { return 1; } export function run(): int32 { return holds(x => x > 18); }",
         "function holds<T>(test: ast<(x: T) => boolean>): int32 { return 1; } function via<T>(): int32 { return holds<T>(x => true); } export function run(): int32 { return via<int32>(); }",
     ]) {
-        assert.equal(api.quotationCount(check(source).program), 0);
+        assert.equal(api.quotationCount(check(source).assembly?.program), 0);
     }
 });
 
 test("aliases leading to syntax stay available to Tsonic imports only", () => {
     for (const type of ["TypeReference", "{ f: FunctionAst }", "TypeAst"]) {
-        const { program, diagnostics } = check(
+        const { assembly, diagnostics } = check(
             `
             import type { T } from "./types.js";
             function inspect<T>(): TypeAst { return ast<T>(); }
@@ -189,6 +192,7 @@ test("aliases leading to syntax stay available to Tsonic imports only", () => {
             128,
             "export type T = " + type + ";",
         );
+        const program = assembly?.program ?? null;
         assert.ok(program, JSON.stringify([...diagnostics]));
         assert.equal(api.onlyAlias(program), "Plain", type);
         assert.deepEqual(

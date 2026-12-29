@@ -44,7 +44,7 @@ function accepts(name, text, ambient = false) {
             result.diagnostics.map(d => [d.code, d.site.module, d.site.start, d.site.end, d.reason]),
             [],
         );
-        assert.ok(result.program);
+        assert.ok(result.assembly?.program);
     });
 }
 
@@ -58,7 +58,7 @@ function refuses(name, code, marked) {
             result.diagnostics.map(d => [d.code, d.site.module, d.site.start, d.site.end]),
             [[code, "main.ts", start, start + Buffer.byteLength(site)]],
         );
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
     });
 }
 
@@ -192,8 +192,8 @@ test("receiver and named calls lower to the same declaration, input types and mo
         function put(this: mut<Box>, source: Box): void { this.n = source.n; }
         export function run(dst: mut<Box>, src: Box): void { dst.put(src); put(dst, src); }`);
     assert.deepEqual(result.diagnostics, []);
-    assert.ok(result.program);
-    assert.equal(api.equalCallRows(result.program), true);
+    assert.ok(result.assembly?.program);
+    assert.equal(api.equalCallRows(result.assembly?.program), true);
 });
 
 const cell = `class Cell<T> {

@@ -80,7 +80,7 @@ function issueOf(project: SourceProject) {
         assert.fail("the input is not invalid");
     }
     const check = Check.invalid(issue);
-    assert.deepEqual([check.program, check.diagnostics.length, check.limit], [null, 0, null]);
+    assert.deepEqual([check.assembly, check.diagnostics.length, check.limit], [null, 0, null]);
     if (check.issue === null) {
         assert.fail("no issue");
     }
@@ -113,7 +113,7 @@ function limitOf(problems: Problems) {
         assert.fail("no limit was reached");
     }
     const check = Check.limited(limit);
-    assert.deepEqual([check.program, check.diagnostics.length, check.issue], [null, 0, null]);
+    assert.deepEqual([check.assembly, check.diagnostics.length, check.issue], [null, 0, null]);
     if (check.limit === null) {
         assert.fail("no limit");
     }

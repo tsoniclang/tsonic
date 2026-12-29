@@ -122,6 +122,13 @@ export class Observations {
      * truth value. Complete that transfer, including the evaluation
      * scope's ends, before following the separate decision when present.
      * Save only the value or selectors required at the observation.
+     * Use the operation that actually consumes the observed result.
+     * A parent may read a whole temporary before its handoff phase,
+     * without a separate take. Match that read to the unique producer
+     * in the child. Apply the same interval test to reads and takes,
+     * including every earlier operand. A block change, suspension or
+     * intervening effect requires the observed binding. Uninterrupted
+     * copies and borrows need no snapshot.
      * When the child creates an owned temporary and lends that whole
      * value, name the newly filled backing as its save, even for immediate
      * handoff. The loan needs that home before it can be activated.
