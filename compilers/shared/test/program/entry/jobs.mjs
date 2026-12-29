@@ -75,6 +75,66 @@ export function freshJobTests(compile, client, whole) {
         check("submit(flag ? () => {} : () => wait());", "F");
     });
 
+    const work = `type Job = once<() => void> & Send;
+        type Work = { run: Job; finish: Job };
+        function make(): Work {
+            return { run: move((): void => {}), finish: move((): void => { wait(); }) };
+        }
+        function forward(value: owned<Work>): Work { return move(value); }`;
+
+    test("an extracted job keeps its own suppliers through record construction, return and move", () => {
+        check(
+            `const pair = forward(make());
+            const { run, finish } = move(pair);
+            submit(move(run)); submit(move(finish));`,
+            "PF",
+            { declarations: work },
+        );
+    });
+
+    test("nested projections preserve layout positions even with a reversed pattern", () => {
+        const declarations =
+            work +
+            `
+            type Box = { value: Work };
+            function wrap(value: owned<Work>): Box { return { value: move(value) }; }`;
+        check(
+            `const { value } = wrap(make());
+            const { finish, run } = move(value);
+            submit(move(finish)); submit(move(run));`,
+            "FP",
+            { declarations },
+        );
+    });
+
+    test("a fresh supplier in one alternative affects only the corresponding field", () => {
+        const declarations =
+            work +
+            `
+            function quiet(): Work {
+                return { run: move((): void => {}), finish: move((): void => {}) };
+            }`;
+        check(
+            `const { run, finish } = flag ? make() : quiet();
+            submit(move(run)); submit(move(finish));`,
+            "PF",
+            { declarations },
+        );
+    });
+
+    test("outside record fields do not acquire a closed supplier from their type", () => {
+        const native = "export declare function submit(job:owned<once<()=>void> & Send>):void;";
+        const named = [{ name: "submit", id: "submit", facts: { ...whole, inputs: [job] } }];
+        const source = `import { submit } from "./native.ts";
+            type Work = { run: once<() => void> & Send };
+            export function run(work: owned<Work>): void {
+                const { run } = move(work);
+                submit(move(run));
+            }`;
+        const program = compile(source, { native, named, launch: true, executor: true });
+        assert.equal(client().jobs(program, false), "Unresolved fresh job supplier");
+    });
+
     test("job demand follows cleanup and the next argument can fail after transfer", () => {
         const declarations = `class Ticket {
             constructor() {}

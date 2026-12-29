@@ -1,5 +1,5 @@
 import type { mut, uint32 } from "../../platform/core.js";
-import { Uint32Vector, zeros } from "../identity/uint32-vector.js";
+import { Uint32Vector } from "../identity/uint32-vector.js";
 
 // Edges between numbered nodes. A mark spreads along them until nothing changes.
 export class Graph {
@@ -8,9 +8,15 @@ export class Graph {
     private rest: Uint32Vector;
 
     constructor(count: uint32) {
-        this.heads = zeros(count);
+        this.heads = new Uint32Vector(0xffff_ffff);
+        this.heads.extend(count);
         this.targets = new Uint32Vector(0xffff_ffff);
         this.rest = new Uint32Vector(0xffff_ffff);
+    }
+
+    // Append an isolated node without changing any previous number.
+    addNode(this: mut<Graph>): void {
+        this.heads.append(0);
     }
 
     count(): uint32 {

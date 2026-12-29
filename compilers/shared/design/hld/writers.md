@@ -236,7 +236,13 @@ fail, suspend, invoke the job or leave an additional completion duty.
 If a later argument fails, retire the returned value in its normal place.
 
 Before demanding either body, close the suppliers of the original input
-at that call site. Include their calls and releases. Select `fresh` if
+at that call site. The proof follows values through construction, direct
+calls and returns, captures, moves and destructuring. For a record follow
+the selected field through each such transfer. Combine the possible
+suppliers of that field alone. Two fields with the same once-only Send
+type can have different executor requirements. An outside or mutably
+aliased source still prevents a closed proof. Include the calls and
+releases of the suppliers. Select `fresh` if
 any supplier needs an executor, otherwise `plain`. Reject unresolved
 suppliers. An `executor` input without `launch` was refused at admission.
 Store the choice by body and
