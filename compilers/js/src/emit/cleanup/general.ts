@@ -1,4 +1,4 @@
-import { silentChain, soleInstall } from "../frame/events.js";
+import { dispatch, silentChain, soleInstall } from "../frame/events.js";
 import { type Departure, EntryKey } from "@program/targets/control/events";
 import { type uint32, type borrow, Error, is, type mut } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
@@ -76,7 +76,7 @@ export function writeGeneral(
 
 function installOnBoth(frame: Frame, source: Source, step: Action, failure: Departure, owner: EntryKey): boolean {
     const successor = step.success;
-    if (successor === null || !soleInstall(source.cleanup, successor, owner)) {
+    if (successor === null || dispatch(source, failure) !== null || !soleInstall(source.cleanup, successor, owner)) {
         return false;
     }
     const first = source.cleanup.first(failure.entry);

@@ -135,7 +135,7 @@ export function deliver(frame: mut<Frame>, source: Source, loop: Walk, value: St
 export function exhaust(frame: mut<Frame>, source: Source, loop: Walk): void {
     const event = eventAt(source.body, loop.exhausted);
     if (event.reachable) {
-        const outcomes = outcomesAt(event, frame.context, source.cleanup);
+        const outcomes = outcomesAt(event, frame, source);
         onExit(frame, source, outcomes.exhausted);
     }
 }

@@ -41,7 +41,7 @@ import {
     Start,
     Wait,
 } from "@core/bodies/expressions";
-import { Acquire, BindingRef, type ExpressionRef, type Point } from "@core/bodies/structure";
+import { BindingRef, type ExpressionRef, type Point } from "@core/bodies/structure";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import { type Outcome, type Location, type Suspension, Use } from "@program/targets/control/events";
 import {
@@ -97,14 +97,11 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
     frame.link.from(source.program, site);
     let result = selected(frame, source, id, passLocation);
     const row = source.body.expression(id);
-    if (is<Read>(row.kind) || is<Projection<Use>>(row.kind)) {
-        for (let i: uint32 = 0; i < rowCount(row.events); i += 1) {
-            const event = rowAt(row.events, i);
-            if (is<Acquire>(event.phase) && !quiet(frame, source, event.point)) {
-                result = held(frame, result);
-                complete(frame, source, event.point);
-            }
-        }
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
+    const acquire = is<Read>(kind) ? kind.acquire : is<Projection<Use>>(kind) ? kind.acquire : null;
+    if (acquire !== null && !quiet(frame, source, acquire)) {
+        result = held(frame, result);
+        complete(frame, source, acquire);
     }
     frame.link.tree.from(mark);
     return result;
@@ -264,7 +261,7 @@ export function writeCast(
             return new Stored(convert(frame, numeric, input.value, null), null);
         }
         const check = eventAt(source.body, point);
-        const outside = !silent(source.cleanup, outcomesAt(check, frame.context, source.cleanup).failed, frame.limits);
+        const outside = !silent(source, outcomesAt(check, frame, source).failed, frame.limits);
         const raw = outside ? frame.keep(input.value, null) : input.value;
         frame.enter();
         const result = convert(frame, numeric, raw, new FaultSite("Convert", check.site));
@@ -315,11 +312,7 @@ export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef
                 value = arithmetic(frame, operation.operation, args.at(0), args.at(1), null);
             } else {
                 const check = eventAt(source.body, point);
-                const outside = !silent(
-                    source.cleanup,
-                    outcomesAt(check, frame.context, source.cleanup).failed,
-                    frame.limits,
-                );
+                const outside = !silent(source, outcomesAt(check, frame, source).failed, frame.limits);
                 const a = outside ? frame.keep(args.at(0), null) : args.at(0);
                 const b = outside ? frame.keep(args.at(1), null) : args.at(1);
                 frame.enter();
@@ -586,8 +579,8 @@ export function writeCall(
         is<Submissions>(kernel) ||
         (callee !== null && is<Forward>(kernel));
     if (!barrier && event.reachable) {
-        const outcomes = outcomesAt(event, frame.context, source.cleanup);
-        barrier = !silent(source.cleanup, outcomes.failed, frame.limits);
+        const outcomes = outcomesAt(event, frame, source);
+        barrier = !silent(source, outcomes.failed, frame.limits);
     }
     if (barrier) {
         holdInputs(frame, args, first);
@@ -865,10 +858,10 @@ function protectedOperation(frame: mut<Frame>, source: Source, event: Event, val
         }
         return value;
     }
-    const outcomes = outcomesAt(event, frame.context, source.cleanup);
+    const outcomes = outcomesAt(event, frame, source);
     const failed: borrow<Outcome | null> = outcomes.failed;
     let result = value;
-    if (is<Path>(failed) && !silentTransfer(source.cleanup, failed.transfer, frame.limits)) {
+    if (is<Path>(failed) && !silentTransfer(source, failed.transfer, frame.limits)) {
         if (effect) {
             items.append(frame.link.tree.addStatement(new Evaluate(value.value)));
             result = new Stored(frame.link.tree.addExpression(keywordEmpty), null);
@@ -891,9 +884,9 @@ function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored
     if (!event.reachable) {
         return result;
     }
-    const outcomes = outcomesAt(event, frame.context, source.cleanup);
+    const outcomes = outcomesAt(event, frame, source);
     frame.link.report(checkDelivery(source.program, source.layout, outcomes, event.site));
-    if (!silent(source.cleanup, outcomes.completed, frame.limits)) {
+    if (!silent(source, outcomes.completed, frame.limits)) {
         result = held(frame, result);
         onExit(frame, source, outcomes.completed);
     }
@@ -957,7 +950,7 @@ export function knownDecision(frame: Frame, source: Source, point: Point | null)
     if (!event.reachable) {
         return null;
     }
-    const exits = outcomesAt(event, frame.context, source.cleanup);
+    const exits = outcomesAt(event, frame, source);
     if (exits.yes === null || exits.no === null || is<Impossible>(exits.yes) === is<Impossible>(exits.no)) {
         return null;
     }
@@ -989,10 +982,10 @@ export function decision(
     if (!event.reachable) {
         return input;
     }
-    const exits = outcomesAt(event, frame.context, source.cleanup);
-    const yes = !silent(source.cleanup, exits.yes, frame.limits);
-    const no = !silent(source.cleanup, exits.no, frame.limits);
-    if (!yes && !no && silent(source.cleanup, exits.completed, frame.limits)) {
+    const exits = outcomesAt(event, frame, source);
+    const yes = !silent(source, exits.yes, frame.limits);
+    const no = !silent(source, exits.no, frame.limits);
+    if (!yes && !no && silent(source, exits.completed, frame.limits)) {
         return input;
     }
     const saved = held(frame, input);

@@ -53,7 +53,8 @@ export function writeOrdered(
 
 // An open finally runs after explicit work on an exit. Never move residual
 // success or failure actions to the other side of that boundary.
-export function nativeLimits(cleanup: Cleanup): Uint32Vector {
+export function nativeLimits(source: Source): Uint32Vector {
+    const cleanup: borrow<Cleanup> = source.cleanup;
     let limits = new Uint32Vector(0xffff_ffff);
     for (let i: uint32 = 0; i < rowCount(cleanup.regions); i += 1) {
         const region = rowAt(cleanup.regions, i);
@@ -69,7 +70,7 @@ export function nativeLimits(cleanup: Cleanup): Uint32Vector {
         const failure: borrow<Departure | null> = entry.onFailure;
         if (
             (is<EntryKey>(next) && !silentChain(cleanup, next, null)) ||
-            (failure !== null && !silentTransfer(cleanup, failure, null))
+            (failure !== null && !silentTransfer(source, failure, null))
         ) {
             limits.replace(scope.position, 0xffff_ffff);
         }

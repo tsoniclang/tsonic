@@ -1,5 +1,5 @@
 import type { Point } from "@core/bodies/structure";
-import { eventAt, outcomesAt, silent, silentTransfer } from "../frame/events.js";
+import { dispatch, eventAt, outcomesAt, silent, silentTransfer } from "../frame/events.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { appendRow, popRow, rowAt, rowCount } from "@platform/list";
@@ -17,7 +17,7 @@ import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Caught, Protect, Raise } from "../../tree/statement.js";
 import { retained } from "../frame/bindings.js";
-import { reference } from "../frame/expression.js";
+import { integer, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { applyChanges, capture } from "./ends.js";
@@ -43,7 +43,7 @@ export function protectedWork(
     failure: Departure,
     install: Block | null,
 ): void {
-    if (silentTransfer(source.cleanup, failure, frame.limits)) {
+    if (silentTransfer(source, failure, frame.limits)) {
         for (let i: uint32 = 0; i < body.count; i += 1) {
             const item = frame.link.tree.identity(body, i);
             frame.include(item);
@@ -109,12 +109,20 @@ export function enterCleanup(
         popRow(frame.samples);
         key = entry.success;
     }
+    if (is<Departure>(start)) {
+        const to = dispatch(source, start);
+        if (to !== null) {
+            const selector = frame.selector(to.body);
+            const context = integer(frame.link.tree, to.context);
+            frame.setPending(selector, context);
+        }
+    }
 }
 
 export function complete(frame: mut<Frame>, source: Source, point: Point): void {
     const event = eventAt(source.body, point);
     if (event.reachable) {
-        const exits = outcomesAt(event, frame.context, source.cleanup);
+        const exits = outcomesAt(event, frame, source);
         onExit(frame, source, exits.completed);
     }
 }
@@ -124,6 +132,6 @@ export function quiet(frame: Frame, source: Source, point: Point): boolean {
     if (!event.reachable) {
         return true;
     }
-    const exits = outcomesAt(event, frame.context, source.cleanup);
-    return silent(source.cleanup, exits.completed, frame.limits);
+    const exits = outcomesAt(event, frame, source);
+    return silent(source, exits.completed, frame.limits);
 }

@@ -1,5 +1,5 @@
 import { PairIndex } from "@base/identity/pair-index";
-import type { Id } from "@base/identity/id";
+import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "@platform/core";
@@ -11,8 +11,8 @@ import { Variable, Caught, Constant, Evaluate, If, Protect, Raise, type Statemen
 import { type ExpressionId, integer, list, nothing, reference, text } from "./expression.js";
 import type { Link } from "./link.js";
 import { createList, type List } from "@platform/list";
-import type { Point } from "@core/bodies/structure";
-import { Context, type Waiting } from "@program/targets/control/events";
+import type { Point, StatementRef } from "@core/bodies/structure";
+import { Context, type FinalizeAt, type Waiting } from "@program/targets/control/events";
 import type { SourceSite } from "@program/rows/program";
 import type { Homes } from "./bindings.js";
 
@@ -41,7 +41,9 @@ export function receipt(link: mut<Link>, body: Block): Protect {
 export class Frame {
     link: mut<Link>;
     readonly homes: Homes;
-    context: Context;
+    readonly initial: Context;
+    active: FinalizeAt | null;
+    selectors: PairIndex;
     limits: Uint32Vector;
     labels: PairIndex;
     guards: PairIndex;
@@ -60,7 +62,9 @@ export class Frame {
         const depth: uint32 = creation === null ? 0 : creation.depth;
         this.link = link;
         this.homes = move(homes);
-        this.context = new Context(createList<Waiting>(), createList<Point>());
+        this.initial = new Context(createList<Waiting>(), createList<Point>());
+        this.active = null;
+        this.selectors = new PairIndex();
         this.limits = move(limits);
         this.labels = new PairIndex();
         this.guards = new PairIndex();
@@ -73,6 +77,17 @@ export class Frame {
         this.keyArray = null;
         this.executor = null;
         this.outputKey = null;
+    }
+
+    selector(this: mut<Frame>, body: StatementRef): Id<Binding> {
+        const found = this.selectors.lookup(body.position, 0);
+        if (found !== null) {
+            return new Id<Binding>(found);
+        }
+        const binding = this.link.tree.bindings.add(new Binding("pending"));
+        this.selectors.insert(body.position, 0, binding.position);
+        this.pending.append(binding);
+        return binding;
     }
 
     enterLevel(this: mut<Frame>, site: SourceSite): void {

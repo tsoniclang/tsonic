@@ -1,7 +1,7 @@
 import { activate } from "../cleanup/ends.js";
 import { AsyncSequence, Task } from "@program/targets/control/bodies";
 import { copied } from "../adapters/helper.js";
-import { Path } from "@program/targets/control/events";
+import { FinalizeAt, Path } from "@program/targets/control/events";
 import { closeEnds, openEnd } from "../cleanup/ordered.js";
 import {
     type StatementKind,
@@ -50,7 +50,7 @@ import { Binding, Label } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Assign, Choice, Spread, Element, type Expression, YieldValue } from "../../tree/expression.js";
 import { TruthLiteral } from "../../tree/literal.js";
-import { operatorLess, operatorNot } from "../../tree/operator.js";
+import { operatorEqual, operatorLess, operatorNot } from "../../tree/operator.js";
 import {
     DoWhile,
     ArrayPattern,
@@ -80,7 +80,7 @@ import {
 } from "../expressions/expression.js";
 import { selectPlace } from "../expressions/places.js";
 import { binding, declare } from "../frame/bindings.js";
-import { eventAt, outcomesAt } from "../frame/events.js";
+import { contexts, eventAt, finalizerEntry, outcomesAt } from "../frame/events.js";
 import {
     binary,
     type ExpressionId,
@@ -132,7 +132,7 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     }
     const end = eventAt(source.body, node.fallthrough);
     if (end.reachable && !end.resumesWaiting) {
-        const exits = outcomesAt(end, frame.context, source.cleanup);
+        const exits = outcomesAt(end, frame, source);
         onExit(frame, source, exits.completed);
         onExit(frame, source, exits.left);
     }
@@ -329,7 +329,7 @@ export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, 
     const whole = new Whole(frame, source, type, base);
     const begin = eventAt(source.body, node.begin);
     if (begin.reachable) {
-        const failure: borrow<Outcome | null> = outcomesAt(begin, frame.context, source.cleanup).failed;
+        const failure: borrow<Outcome | null> = outcomesAt(begin, frame, source).failed;
         if (is<Path>(failure)) {
             frame.enter();
             const zero = integer(frame.link.tree, 0);
@@ -448,11 +448,36 @@ export function writeTraversal(
     request(frame, source, node, input);
 }
 
+function finalizerBlock(frame: mut<Frame>, source: Source, id: StatementRef): Block {
+    const count = contexts(finalizerEntry(source.body, id));
+    if (count === 0) {
+        throw new Error("Missing selected finalizer context");
+    }
+    const outer = frame.active;
+    frame.active = new FinalizeAt(id, count - 1);
+    let result = block(frame, source, id);
+    for (let i = count - 1; i > 0; i -= 1) {
+        frame.active = new FinalizeAt(id, i - 1);
+        const arm = block(frame, source, id);
+        const selector = frame.selector(id);
+        const tag = reference(frame.link.tree, selector);
+        const index = integer(frame.link.tree, i - 1);
+        const test = binary(frame.link.tree, operatorEqual, tag, index);
+        frame.enter();
+        frame.statement(new If(test, arm, result));
+        const items = frame.leave();
+        result = frame.link.tree.block(items);
+    }
+    frame.active = outer;
+    return result;
+}
+
 export function writeProtected(frame: mut<Frame>, source: Source, id: StatementRef, node: Protected): void {
     const body = block(frame, source, node.body);
     const handler = node.handler;
     const last = node.finalizer;
-    const finalizer = last === null || !source.body.statement(last).reachable ? null : block(frame, source, last);
+    const finalizer =
+        last === null || !source.body.statement(last).reachable ? null : finalizerBlock(frame, source, last);
     if (handler !== null && source.body.statement(handler.body).reachable) {
         const error = handler.error;
         const boxed = error !== null && cell(source.program.types, binding(source.body, error));
@@ -528,7 +553,7 @@ export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, 
     const index = activeCase(frame, source, waiting);
     const active = rowAt(waiting.cases, index);
     const event = eventAt(source.body, waiting.point);
-    const answer = outcomesAt(event, frame.context, source.cleanup);
+    const answer = outcomesAt(event, frame, source);
     if (is<AsyncSequence>(source.body.form)) {
         frame.link.report(checkDelivery(source.program, source.layout, answer, event.site));
     }
@@ -676,7 +701,7 @@ function leave(frame: mut<Frame>, source: Source, id: StatementRef): BindingRef 
             complete(frame, source, event.point);
         }
         if (is<Leave>(event.phase)) {
-            const outcomes = outcomesAt(event, frame.context, source.cleanup);
+            const outcomes = outcomesAt(event, frame, source);
             if (is<Task>(source.body.form)) {
                 frame.link.report(checkDelivery(source.program, source.layout, outcomes, event.site));
             }
