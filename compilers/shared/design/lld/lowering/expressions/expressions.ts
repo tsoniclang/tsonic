@@ -21,6 +21,13 @@
  * explicit read of the saved place, with its checked payload projection
  * before any conversion. Keep each conversion in its own arm. A normal
  * conditional continues to have two independent arm expressions.
+ * The present arm is implicit only for the checked payload itself or
+ * a delivery back into the very union that was tested. Adding another
+ * alternative requires a Conditional with an explicit conversion of
+ * the saved payload. A conversion of the fallback alone stays on the
+ * fallback. Apply the same arm rule to a conditional, an optional
+ * chain and the sole fallback of a statically absent subject. Never
+ * create a conversion for a path that cannot produce a value.
  * When a present arm is possible and the place continues, the presence
  * test takes its subject at Acquire. Save that exact operand once, with
  * its existing access, and observe the saved place. The positive arm

@@ -23,7 +23,10 @@ import type { Frame } from "../frame/frame.js";
  * operand may change the destination or fail before installation.
  * A StoreCondition observes the one selected destination.
  * Its decision owns Choose. Only the writing arm evaluates the value,
- * replaces the old occupant and installs the new one. Never advance exclusive activation or
+ * converts it to the destination type, replaces the old occupant and
+ * installs the new one. Keep any widening on that value before
+ * activation. The retaining arm has no conversion or store.
+ * Never advance exclusive activation or
  * repeat a selector, its check or the old read. A destination that
  * cannot finish evaluates only its reached operands. A text extension
  * interrupted in a part retains the old read and preceding parts.
