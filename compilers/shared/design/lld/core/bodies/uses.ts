@@ -68,6 +68,10 @@ export class PointUses {
      * child forest. Every expression chain must terminate in a statement.
      * A call binds callee, receiver and inputs to the invoked operation at
      * its named invoke point, preserving the separate semantic handoff.
+     * Before that mapping require the callee, receiver and arguments to
+     * transfer at the owning call's exact Handoff. It must precede that
+     * call's Invoke. Validate these links in the common index used by
+     * verification and publication, including a call with no arguments.
      */
     parent(child: ExpressionRef): Occurrence {
         design();
