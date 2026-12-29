@@ -61,6 +61,13 @@ export function arrowsOf(rows: TypedRows, first: uint32): Arrows {
  * Keep initializer, test position, step and destinations on each loop.
  * A protected region includes its handler binding, finalizer and after point.
  * Each explicit departure owns its reason, even if it has no cleanup.
+ * Before returning a group with a switch key or guard, supply one
+ * ScalarConstant of boolean type and value false in this group's constant
+ * range. Reuse the first such literal there or append it once, including
+ * for switches in nested arrows. The same rule applies to operand groups.
+ * Formation cannot know which tests will retain effects after substitution.
+ * Specialization uses this ConstantId for Prefix(effects, false) when a
+ * reached test folds to false but its required effects must still run.
  * Return no bodies on a failed group. Each successful builder seals once.
  */
 export function lower(
