@@ -29,16 +29,19 @@ function calls(api, events, plan) {
         for (const group of api.nativeGroups(plan, event)) {
             const row = api.eventAt(event, group.representative);
             for (const signal of signals) {
-                const answer = row[signal];
+                const replacing = api.emissionReplacing(signal);
+                assert.equal(replacing, signal === "replacement");
+                const answer = replacing ? row.replacement : api.emissionOutcome(row, signal);
+                assert.deepEqual(answer, row[signal]);
                 if (answer === null) {
                     continue;
                 }
-                const impossible = signal !== "replacement" && api.variantOutcome(answer) === "Impossible";
+                const impossible = !replacing && api.variantOutcome(answer) === "Impossible";
                 actions.push({
                     event,
                     group,
                     signal,
-                    how: impossible ? "impossible" : signal === "replacement" ? "written" : "native",
+                    how: impossible ? "impossible" : replacing ? "written" : "native",
                 });
             }
         }
@@ -60,6 +63,7 @@ export async function emissionCoverage(api) {
         rows => rows.some(isClear),
     );
     const clear = events.find(isClear);
+    assert.throws(() => api.emissionOutcome(api.eventAt(clear, 0), "replacement"), /Replacement has an entry key/);
     const omitted = api.openEmission(body);
     for (const plan of [api.textCleanup(body), api.textFullCleanup(body)]) {
         const all = calls(api, events, plan);
