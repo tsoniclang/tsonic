@@ -18,6 +18,10 @@ operation at the boundary. Never substitute a different observation,
 fabricate a value, add an unchecked cast or discard an error to close a
 row. Compiler-owned execution operations belong with their runtime.
 
+For the identity operation of an allocation handle, compare the two
+allocation pointers with `ptr_eq`. Implement `PartialEq` without bounds
+on the header or payload. Neither value is inspected by this operation.
+
 ## 2. Numeric values, time and diagnostics
 
 Use `std::primitive::f64` operations in `src/math.ts`. Preserve argument
