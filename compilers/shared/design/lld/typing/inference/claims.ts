@@ -1,5 +1,9 @@
 /** [lld]
  * Owns: What the claims of an argument, or of a type that was found for a bounded parameter, say about open parameters
+ * In the existing round for claims, defer an operator question until both operand types are
+ * known. Match the unique result with the output term using the ordinary type equations.
+ * Revisit a deferred question only when a missing input becomes known. A result conflict fails
+ * this candidate. An unresolved cycle gives no equation. Charge the work to the attempt.
  * Excludes: Whether a claim is right, in which choice it is asked
  */
 

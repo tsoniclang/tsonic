@@ -1,5 +1,7 @@
 /** [lld]
  * Data and work: The number types, library types and capabilities of the language
+ * Resolve Add, Subtract, Multiply, Divide and Remainder in lang:capabilities by declaration identity.
+ * Use the corresponding binary slot of lang:arithmetic through aliases and re-exports.
  * Excludes: type interning
  */
 

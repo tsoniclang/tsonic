@@ -125,6 +125,14 @@ of `S`.
 3. A bound of a type parameter that is found is read in the same way. This
    gives a static argument that stands there itself, as `N` in `Size<N>`, and
    never one that is computed.
+   For an [operator bound](GENERICS.md#operator-bounds), wait until the
+   left and right types are known. Use the ordinary operator choice for
+   those inputs, or the matching requirement of an open parameter. Match
+   the unique result against the result argument of the bound. This can
+   infer an output parameter or check one found elsewhere. Never choose
+   an operator by its result, infer an operand backwards from the result,
+   or use a claim to decide a tie. If a round gives no further information,
+   apply the usual rules for missing type arguments.
 4. A type constructor is found only as it is written in a claim:
    `implements Functor<Box>` gives `F = Box`. It is never found by comparing
    `F<X>` with a class, because `Box<Box<int32>>` can come from `Box` and from
@@ -207,8 +215,10 @@ In a generic definition, bind ordinary calls and operators once under the
 declared bounds. An operator on a value of a [bounded numeric
 type](GENERICS.md#bounds-of-numeric-types) is chosen once as well: the operation is the
 same in every instance, and its numeric type comes with the instance.
-Specialization substitutes the selected declaration's
-arguments, not a fresh candidate set. Fill a selected requirement with its
+Specialization substitutes the selected declaration's arguments.
+For an operator bound keep its operation and ordered types. Fill it
+with the proved calculation or static call, preserving the effects of
+that operation. Fill a selected interface requirement with its
 verified implementation or the identical slot on an interface input.
 Discharge explicit static and storage obligations. Do not reopen ordinary
 overloads, even if substitution reveals

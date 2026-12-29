@@ -135,7 +135,7 @@ list or claim one of its roles.
 | `lang:ownership` | `mut`, `owned`, `borrow`, `origins`, `move`, `clone`, `once` |
 | `lang:basics` | `char`, `is`, `Task`, `Error` |
 | `lang:collections` | `Slice` |
-| `lang:capabilities` | `Clone`, `Copy`, `Send`, `Sync`, `ThreadBound`, `Plain`, `MustNotSuspend`, `NonNull` |
+| `lang:capabilities` | `Clone`, `Copy`, `Send`, `Sync`, `ThreadBound`, `Plain`, `MustNotSuspend`, `NonNull`, [`Add`, `Subtract`, `Multiply`, `Divide`, `Remainder`](GENERICS.md#operator-bounds) |
 | `lang:classes` | `reference`, `drop`, `finish` |
 | `lang:sequences` | `Sequence`, `AsyncSequence` |
 | `lang:arithmetic` | `operators` with arithmetic and [public protocol keys](../../compilers/shared/design/lld/names/declarations/standard.ts) |
