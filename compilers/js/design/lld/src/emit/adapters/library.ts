@@ -13,7 +13,7 @@ export function writeRecord(link: mut<Link>, types: Closed, type: TypeId, taking
     design();
 }
 
-/** [lld] Read nativePlace at the same receiver-inclusive position as the caller. Forward mutable objects unchanged. Apply driver and executor requirements from selection.facts. */
+/** [lld] Bind the validated external and apply the driver and executor requirements from selection.facts. */
 export function writeLibrary(link: mut<Link>, types: Closed, id: ExternalId): void {
     design();
 }

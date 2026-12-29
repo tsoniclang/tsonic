@@ -57,7 +57,7 @@ export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     design();
 }
 
-/** [lld] Write the base and the selected part. Evaluate an element selector once and perform its supplied bounds check. Carry fixed and shared field addresses into observation. Load the referent when another projection uses an address-valued field as its base. A terminal Deref of an address-valued field yields its stored pair instead. */
+/** [lld] Read the value of the base and select the part without lending the entire base. Evaluate an element selector once and perform its supplied bounds check. Carry fixed and shared field addresses into observation. Load the referent when another projection uses an address-valued field as its base. A terminal Deref of an address-valued field yields its stored pair instead. */
 export function writeProjection(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Projection<Use>): Stored {
     design();
 }
@@ -188,7 +188,7 @@ function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored
     design();
 }
 
-/** [lld] Finish the same child use in recursive expressions and in the iterative left spine of a scalar. */
+/** [lld] Finish a child use in recursive expressions or the iterative scalar spine. If the supplied save is the new whole owner being lent, establish it first. Otherwise observe then save. */
 function observedUse(frame: mut<Frame>, source: Source, use: Use, value: Stored, passLocation: boolean): Stored {
     design();
 }
@@ -224,12 +224,12 @@ export function decision(
     design();
 }
 
-/** [lld] Evaluate and observe a child with the chosen ABI. Stable private objects, native object inputs and lexical captures can use direct mutation. */
+/** [lld] Evaluate and observe a child with the chosen ABI. Only stable private object inputs and lexical captures can request direct mutation without a pair. */
 function operand(frame: mut<Frame>, source: Source, use: Use, passLocation: boolean): Stored {
     design();
 }
 
-/** [lld] Use the formal at this receiver-inclusive position in the closed invocation. List actions use the evaluated list. Keep the selected location for whole exchange and carrier operations. Read nativePlace for external bodies. Unknown and indirect calls retain the callable convention. */
+/** [lld] Use the formal at this receiver-inclusive position in the closed invocation. List and slice actions use the evaluated collection. A dispatch receiver uses the evaluated interface view. Keep the selected location for whole exchange and carrier operations. Unknown, indirect and external calls retain their declared convention. */
 function callInput(frame: mut<Frame>, source: Source, invocation: Invocation, use: Use, index: uint32): Stored {
     design();
 }

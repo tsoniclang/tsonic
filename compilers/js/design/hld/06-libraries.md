@@ -344,8 +344,7 @@ A native file is ordinary JavaScript. It knows nothing of the runtime of the out
 | `T` of a generic function | the row of the type that it stands for |
 | `mut<Slice<uint8>>`, contents only | a Uint8Array on exactly these bytes when the adapter promises no replacement |
 | `mut<Slice<T>>` of other elements, contents only | `{ data, start, count }` within the declared range. A Replace effect always needs an address. |
-| `mut<T>` with a class, record or collection as its formal type, including `Error` and `mut<uint8[]>` | One argument, the original object. A native body changes its contents. It must preserve the caller's binding. |
-| Other `mut<T>`, including numbers, text, characters, booleans, nullable values and unions | Two arguments, the backing object and its key. Read or replace the caller's value at that key. |
+| every other place, `mut<T>`, also `mut<uint8[]>` | two arguments: an object, and the name or the index of the place in it. In it is the value as the program has it. |
 | everything else: a class of the program or a union of two types with the same `typeof` | the object of the program. A native file only passes it on. |
 
 **A class of the program is passed on as it is,** also if it contains bytes or a task. Its form is not promised. So a function of the library that wants to give such an object to its native file gives it the fields as inputs, or a record type.
@@ -354,7 +353,7 @@ A native file is ordinary JavaScript. It knows nothing of the runtime of the out
 
 **Backing and lifetime.** Pass an authorized changing view of `xs.slice(a,b)` as exactly the selected bytes or `{data,start,count}`. No access to spare capacity. Never substitute a copied value where the declaration promises retained identity or visible writes. Require a suitable handle or a compatible binding for such a promise. For an opaque npm input with no such promise keep the declared copy boundary. Never infer retention from the returned JS object. Keep each retained callback in the registering thread's native registration until detach and last invocation.
 
-**What is converted.** Convert bytes and other differing payloads inside promised results, iterator items, lists, records, union arms and callback signatures. Preserve a supplied address. For a contents-only slice the native view can point directly at the selected range. For a replaceable value pass the original location. The one-argument object convention requires a contents-only provider. No temporary copy can stand in for observable writes.
+**What is converted.** Convert bytes and other differing payloads inside promised results, iterator items, lists, records, union arms and callback signatures. Preserve a supplied address. For a contents-only slice the native view can point directly at the selected range. On a Replace effect pass the original location. No temporary copy can stand in for observable writes.
 
 `selection/native` prepares conversions for `emit/adapters/library`. Assign a helper binding before converting recursive component types. A native call with matching representations needs no value conversion.
 
