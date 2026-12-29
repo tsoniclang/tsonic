@@ -554,6 +554,11 @@ export class Discovery {
         for (let i: uint32 = 0; i < body.placeCount(); i += 1) {
             this.put(body.place(new Id<Place>(i)).type, layout, at);
         }
+        // A narrowed or converted view need not have storage of its own.
+        const tree = body.structure();
+        for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+            this.put(rowAt(tree.expressions, i).type, layout, at);
+        }
         // A device body needs its storage types. Only the checked launch plan
         // selects its calls, and it contributes no host execution or cleanup.
         if (onDevice) {

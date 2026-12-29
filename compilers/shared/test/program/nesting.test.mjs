@@ -5,7 +5,11 @@ import { addExecutor, addFrame } from "./entry/executor.mjs";
 
 let api;
 before(async () => {
-    api = await bodyClient(["test/program/bodies/phase.tsonic.ts", "test/program/bodies/variants.tsonic.ts"]);
+    api = await bodyClient([
+        "test/program/bodies/phase.tsonic.ts",
+        "test/program/bodies/variants.tsonic.ts",
+        "test/program/bodies/read.tsonic.ts",
+    ]);
 });
 
 function compile(text, driver = null) {
@@ -284,6 +288,22 @@ function second(x: int32, y: int32): int32 { if (y === 0) throw new Error("y"); 
     }
 });
 
+test("layout demand includes expression types with no slot or place of their own", () => {
+    const body = compile(`
+        export function run(): int32 {
+            let value: int32 | string | null = null;
+            value ??= "ab";
+            return is<string>(value) ? 2 : 1;
+        }`)();
+    const types = new Set(
+        body.sample.selection.facts.demand.filter(row => row.reason === "Type").map(row => row.subject.value.position),
+    );
+    assert.ok(body.expressions.some(({ row }) => api.variantExpression(row.kind) === "Cast"));
+    for (const { row } of body.expressions) {
+        assert.ok(types.has(row.type.position), api.variantExpression(row.kind));
+    }
+});
+
 test("only a discarded task call hands its result to a background start", () => {
     const select = compile(
         `
@@ -331,6 +351,18 @@ test("closing an open call result preserves child delivery with and without a tr
             },
         )();
         assert.equal(body.named("call").length, 1);
+        const selected = api.textBody(body.sample.selection, "use", null);
+        const block = api.textStatement(selected, selected.root).kind.value;
+        const statement = api.textStatement(selected, block.children[0]);
+        assert.equal(api.variantStatement(statement.kind), "Evaluate");
+        const delivered = statement.kind.value.value;
+        const result = api.textExpression(selected, delivered.expression);
+        assert.equal(api.variantExpression(result.kind), type === "int32" ? "Call" : "Start");
+        if (type === "Task<void>") {
+            const start = result.kind.value;
+            assert.equal(start.background, true);
+            assert.equal(api.variantExpression(api.textExpression(selected, start.task.expression).kind), "Call");
+        }
     }
 });
 
