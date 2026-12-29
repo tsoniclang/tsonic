@@ -50,10 +50,10 @@ internal partial struct Text
         if (capacity == 0) { destination = default; return default; }
         var buffer = new Buffer(capacity, (int)length);
         destination = buffer.Data.AsSpan(0, (int)length);
-        return new Text { backing = buffer, units = (uint)length };
+        return new Text { backing = buffer, first = 0, units = (uint)length };
     }
 
-    internal static Text Literal(string source) => new() { backing = source, units = (uint)source.Length };
+    internal static Text Literal(string source) => new() { backing = source, first = 0, units = (uint)source.Length };
     internal static uint Width(uint code) => code < 0x10000 ? 1u : 2u;
 
     internal static uint CodeAt(Text value, uint index)

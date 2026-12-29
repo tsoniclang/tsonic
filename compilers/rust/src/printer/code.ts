@@ -720,6 +720,9 @@ function common(out: mut<Writer>, tree: Tree, row: Common): void {
 }
 function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
     const name = row.form;
+    if (name === "executor-loan") {
+        return out.executor();
+    }
     if (name === "executor-owner") {
         expression(out, tree, row.value);
         return out.text(".clone()");
@@ -794,16 +797,22 @@ function launch(out: mut<Writer>, tree: Tree, row: Launch, propagate: boolean): 
     if (row.action === "retain") {
         if (!propagate) {
             printExpression(out, tree, row.value, false);
-            return out.text(".and_then(|task| crate::tsonic_driver::retain(task, ts0_executor))");
+            out.text(".and_then(|task| crate::tsonic_driver::retain(task, ");
+            out.executor();
+            return out.text("))");
         }
         out.text("crate::tsonic_driver::retain(");
         expression(out, tree, row.value);
-        return out.text(", ts0_executor)?");
+        out.text(", ");
+        out.executor();
+        return out.text(")?");
     }
     if (row.action === "detach") {
         out.text("crate::tsonic_driver::detach(");
         expression(out, tree, row.value);
-        return out.text(", ts0_executor)");
+        out.text(", ");
+        out.executor();
+        return out.text(")");
     }
     const completion = row.completion;
     if (completion !== null) {
@@ -845,16 +854,36 @@ function shape(out: mut<Writer>, tree: Tree, row: Optional | Payload): void {
     }
 }
 function template(out: mut<Writer>, tree: Tree, row: Template): void {
-    out.text('tsonic_runtime::template(format_args!("');
+    // A tuple fixes evaluation order before either sizing or formatting.
+    out.text("{ let ts0_parts = (");
+    for (let i: uint32 = 0; i < row.parts.count; i += 1) {
+        const part = tree.templateParts.at(tree.templateParts.item(row.parts, i));
+        expression(out, tree, part.value);
+        out.text(",");
+    }
+    out.text("); let mut ts0_text = String::with_capacity(0usize");
+    for (let i: uint32 = 0; i < row.parts.count; i += 1) {
+        const part = tree.templateParts.at(tree.templateParts.item(row.parts, i));
+        out.text(".checked_add(");
+        if (part.bound === 0) {
+            out.text("ts0_parts.");
+            out.text(decimal(i));
+            out.text(".as_str().len()");
+        } else {
+            out.text(decimal(part.bound));
+        }
+        out.text(").unwrap_or_else(|| std::process::abort())");
+    }
+    out.text('); core::fmt::Write::write_fmt(&mut ts0_text, format_args!("');
     for (let i: uint32 = 0; i < row.parts.count; i += 1) {
         out.text("{}");
     }
     out.text('"');
     for (let i: uint32 = 0; i < row.parts.count; i += 1) {
-        out.text(", ");
-        expression(out, tree, tree.expressions.item(row.parts, i));
+        out.text(", ts0_parts.");
+        out.text(decimal(i));
     }
-    out.text("))");
+    out.text(")).unwrap(); tsonic_runtime::Text::from(ts0_text) }");
 }
 function conversion(out: mut<Writer>, tree: Tree, row: Converted | NativeField | Tuple): void {
     if (is<Tuple>(row)) {

@@ -129,7 +129,7 @@ export function invocation(project, call) {
     const values = call.with ?? [];
     const locals = [];
     const inputs = values.map((v, i) => input(project, locals, v, entry.types[i]));
-    if (project.frame && entry.types.at(-1) === "&crate::case_driver::Executor") {
+    if (project.frame && entry.types.at(-1) === "& crate::tsonic_types::Executor") {
         inputs.push("&crate::case_driver::Executor");
     }
     assert.equal(inputs.length, entry.types.length);

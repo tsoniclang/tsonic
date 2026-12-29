@@ -120,9 +120,19 @@ export class Cloned implements ImplicitlyCopyable {
     }
 }
 
+// A zero bound means the UTF-8 length is available from the prepared Text.
+export class TemplatePart implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly bound: uint32;
+    constructor(value: Id<Expression>, bound: uint32) {
+        this.value = value;
+        this.bound = bound;
+    }
+}
+
 export class Template implements ImplicitlyCopyable {
-    readonly parts: Run<Expression>;
-    constructor(parts: Run<Expression>) {
+    readonly parts: Run<TemplatePart>;
+    constructor(parts: Run<TemplatePart>) {
         this.parts = parts;
     }
 }

@@ -148,7 +148,7 @@ export class MachinePrinter {
         if (end && row.element.policy === 0) {
             out.text("; }");
         } else if (end) {
-            out.text(endTail(row.element.executor));
+            endTail(out, row.element.executor);
             if (row.element.policy === 2 && propagate) {
                 out.text("?");
             }
@@ -223,7 +223,7 @@ export class MachinePrinter {
         }
         out.text(endCall(fails, row.element.executor));
         out.text("ts0_item");
-        out.text(endTail(row.element.executor));
+        endTail(out, row.element.executor);
         out.text(fails ? ");" : ";");
     }
 
@@ -264,7 +264,8 @@ export class MachinePrinter {
                 out.text("unsafe { ");
             }
             routinePath(out, clone.routine);
-            out.text(clone.executor ? "(ts0_value, ts0_executor)" : "(ts0_value)");
+            out.text("(ts0_value");
+            endTail(out, clone.executor);
             if (access) {
                 out.text(" }");
             }

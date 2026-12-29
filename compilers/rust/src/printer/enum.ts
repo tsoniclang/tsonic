@@ -74,7 +74,7 @@ function release(out: mut<Writer>, tree: Tree, row: Enumeration): void {
             out.text(lift ? "(item) => { " : "(item) => ");
             out.text(endCall(arm.fails, arm.executor));
             out.text("item");
-            out.text(endTail(arm.executor));
+            endTail(out, arm.executor);
             out.text(lift ? "; Ok(()) }," : ",");
         }
     }

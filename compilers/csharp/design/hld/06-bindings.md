@@ -26,9 +26,10 @@ with exactly one owner of disposal, including on early close.
 ## Native signatures across modules
 
 Use part 1 for required providers, including layout references without calls.
-Inspect evaluated Compile items except prior output. Scope linked sources by project and framework with applicable Using items, language version and effective defines. Read resolved project edges and nearest frameworks from the restored graph. Respect ReferenceOutputAssembly and DisableTransitiveProjectReferences.
+Inspect evaluated Compile items except prior output. Keep one compilation per source project and selected framework. Parse a linked file in each owning project with its Using items, language version and effective defines. Resolve partial types in that compilation. Pass dependencies by project reference within this graph and use the selected images for ordinary references. Respect ReferenceOutputAssembly and DisableTransitiveProjectReferences.
+Return one metadata image per source project. Associate each import with the declarations in its own file and project. Only add sources without an SDK owner to the consuming project. Check the imported provider's project reference before inspection.
 Do not execute targets to manufacture missing facts. Use part 7 for stale inputs. Require the pinned SDK and pack for app and suppliers. Check owner array element types.
-Fieldless copyable values require public unmanaged non-ref structs. Reject positive arrays of unknown stride.
+For a fieldless copyable value carry Roslyn's public, unmanaged, non-ref struct answer from the declaring tree through the type binding. Check it on type demand at the declaration, even without a method call. Accept a private long in Stamp. Refuse a string in Stamp or inside a nested field with CSHARP_LINK. Reject positive arrays of unknown stride.
 Check file, declaration and public field defects at the declaration. Have Roslyn bind the exact closed call for generic constraints.
 Keep each demand site with its selected binding through adapter creation and inspection in that order. Check each closed ABI at its first use. For `id<int32>(1)` then `id<string>("x")` an incompatible second substitution gives CSHARP_LINK at the second call. Test id<int32>(1) against where T : class too. The SDK binds the implementation with generated types.
 
@@ -265,6 +266,8 @@ namespace for an import with null source. Key a file module by its
 installation and canonical relative specifier. Group requests before
 reading. Two directories with a Tools.cs are distinct. A second alias
 of one file keeps one actual CLR type and member identity.
+
+Identify each tree by project, selected framework and path. Keep linked files in every owning compilation. Refuse a file import with several owners in its package.
 
 Inspect a file as part of the selected SDK compilation. Use the SDK
 inspector's Roslyn trees with the project language version, symbols,

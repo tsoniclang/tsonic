@@ -45,6 +45,9 @@ export function pinned(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
         return;
     }
     const manual = tree.bindings.at(row.target).manual;
+    if (mode === immediateTask && !manual) {
+        out.text("let ");
+    }
     if (manual) {
         out.text("unsafe { ");
     }

@@ -2,7 +2,7 @@ import { type Carrier, carrierBlock } from "@types/rows/carrier";
 import { Element, carrierType } from "./carrier.js";
 import { rolePointer } from "@source/facts";
 import { qualified } from "./platform.js";
-import { distinct } from "../tree/item.js";
+import { distinct, reserveStorage } from "../tree/item.js";
 import { whole } from "@types/domains/integers";
 import { numeric, floating } from "@types/domains/domains";
 import type { Scalar } from "@types/domains/value";
@@ -188,6 +188,7 @@ export function prepareShapes(
     let aggregates: Type[] = [];
     const shapes = new Shapes(program, table, selected, owners, declarations);
     let used = new Set<string>();
+    reserveStorage(used);
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
         if (!ownStruct(program, type) && !program.types.kind(type).same(kindUnion)) {

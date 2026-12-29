@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, utimesSync } from "
 import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { project, build, moduleSource } from "../support/project.mjs";
+import { project, build, moduleSource, sdkTargets } from "../support/project.mjs";
 import { installExecutor } from "../support/executor.mjs";
 
 test("a CLR client sees deprecation on its method, data type, property and handle", () => {
@@ -43,7 +43,10 @@ class Probe {
     }
 }`,
     );
-    execFileSync("dotnet", ["run", "-c", "Release", "--project", "Example.csproj"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "-c", "Release", "--project", "Example.csproj", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 60000,
+    });
 });
 
 test("a property-only request permits whole values and refuses an address or a field-only marker", () => {
@@ -63,8 +66,11 @@ export function main(): void {
 }`;
     build(cwd, source(property, "x.n = 8;"));
     const types = readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8");
-    assert.match(types, /NotifyParentPropertyAttribute\(true\)\] internal int f0 \{ get; set; \}/);
-    execFileSync("dotnet", ["run", "-c", "Release", "--project", "Example.csproj"], { cwd, timeout: 60000 });
+    assert.match(types, /NotifyParentPropertyAttribute\(true\)\] internal int n \{ get; set; \}/);
+    execFileSync("dotnet", ["run", "-c", "Release", "--project", "Example.csproj", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 60000,
+    });
     assert.match(build(cwd, source(property, "put(x.n);"), 1), /CSHARP_ATTRIBUTE/);
     for (const order of [
         [field, property],
@@ -102,7 +108,8 @@ function dequeClient() {
         join(cwd, "src/QueueApi.ts"),
         `import { Sequence } from "lang:sequences";
 import { attr, native } from "lang:attributes";
-attr(native({category:"owner", release:"platform", types:[{takes:"any"}]}), {
+import { QueueApi as Api, QueueApi_Deque as NativeDeque } from "./QueueApi.cs";
+attr(native({binds:NativeDeque,category:"owner", release:"platform", types:[{takes:"any"}]}), {
     constructor:native({thread:"any", requires:"nothing", fails:false, reenters:false}),
     push:[native({thread:"any", requires:"nothing", fails:false, reenters:false,
         receiver:{escapes:"no",writes:["contents","none"]}}), {item:native({keeps:true})}],
@@ -115,9 +122,9 @@ export declare class Deque<T> {
     push(this: mut<Deque<T>>, item: owned<T>): void;
     pop(this: mut<Deque<T>>): T | null;
 }
-attr(native({thread:"any",requires:"nothing",fails:false,reenters:false}));
+attr(native({binds:Api.note,thread:"any",requires:"nothing",fails:false,reenters:false}));
 export declare function note(n: int32): void;
-attr(native({thread:"program",requires:"nothing",fails:false,reenters:false}));
+attr(native({binds:Api.started,thread:"program",requires:"nothing",fails:false,reenters:false}));
 export declare function started(items: owned<Sequence<int32>>): Sequence<int32>;`,
     );
     writeFileSync(
@@ -183,7 +190,10 @@ export function main(): void {
     q.push(1);
 }`,
     );
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 60000,
+    });
 });
 
 test("a framework span writes the caller's bytes without replacing the range", () => {
@@ -198,7 +208,10 @@ export function main(): void {
     if (!written || data[0] !== 0 || data[15] !== 0) throw new Error("span contents");
 }`,
     );
-    execFileSync("dotnet", ["run", "--no-restore", "--project", "Example.csproj"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--no-restore", "--project", "Example.csproj", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 60000,
+    });
 });
 
 test("an omitted span overload keeps its exact input type without a passing mode", () => {
@@ -211,7 +224,10 @@ export function main(): void {
 }`;
     assert.match(build(cwd, source.replace("int32(16843009)", "uint16(1)"), 1), /LINK10/);
     build(cwd, source);
-    execFileSync("dotnet", ["run", "--no-restore", "--project", "Example.csproj"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--no-restore", "--project", "Example.csproj", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 60000,
+    });
 });
 
 test("a rejected async handle lease leaves no argument cell or earlier lease", () => {
@@ -252,7 +268,10 @@ class Probe {
     });
 }`,
     );
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 60000,
+    });
 });
 
 test("public Text, M0 and Projection0 keep their names across the CLR boundary", () => {
@@ -289,7 +308,10 @@ class Probe {
     }
 }`,
     );
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 60000,
+    });
 });
 
 test("the generated handle does not declare a property or method with the name of its class", () => {
@@ -324,7 +346,10 @@ class Probe {
     }
 }`,
     );
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 60000,
+    });
 });
 
 test("a public keyword uses CLR names and keeps a second alias in a different module", () => {
@@ -356,7 +381,10 @@ class Probe {
     }
 }`,
     );
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 60000,
+    });
 });
 
 function assembly(source) {
@@ -421,11 +449,15 @@ export function main(): void {
     const generated = moduleSource(cwd);
     assert.match(generated, /@Next\(out int out0, in a0\)/);
     assert.match(generated, /@Sum\(new global::@System\.@Int32\[\] \{ a0, a1 \}\)/);
-    assert.match(generated, /@Sum\(Arrays.Export\(a0\)\)/);
-    execFileSync("dotnet", ["run", "--no-restore", "--project", "Example.csproj", "-c", "Release"], {
-        cwd,
-        timeout: 60000,
-    });
+    assert.match(generated, /@Sum\(global::Tsonic\.Runtime\.Arrays\.Export\(a0\)\)/);
+    execFileSync(
+        "dotnet",
+        ["run", "--no-restore", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)],
+        {
+            cwd,
+            timeout: 60000,
+        },
+    );
 });
 
 test("a CLR name and its generic arity stay distinct in declarations, parameters and results", () => {
@@ -460,10 +492,14 @@ export function main(): void {
     if (new Single<int32>().Echo(5) !== 5) throw new Error("member");
 }`,
     );
-    execFileSync("dotnet", ["run", "--no-restore", "--project", "Example.csproj", "-c", "Release"], {
-        cwd,
-        timeout: 60000,
-    });
+    execFileSync(
+        "dotnet",
+        ["run", "--no-restore", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)],
+        {
+            cwd,
+            timeout: 60000,
+        },
+    );
     const collision = build(
         cwd,
         `import { Name_1 } from "Probe";
@@ -479,7 +515,8 @@ function genericClient(signature) {
         join(cwd, "src/Native.ts"),
         `import { Plain } from "lang:capabilities";
 import { attr, native } from "lang:attributes";
-attr(native({types:[{takes:"any"}], thread:"any", requires:"nothing", fails:false, reenters:false}),
+import { Native as ProviderApi } from "./Native.cs";
+attr(native({binds:ProviderApi.id,types:[{takes:"any"}], thread:"any", requires:"nothing", fails:false, reenters:false}),
     {value:native({escapes:"no"})});
 export declare function id<T extends Plain>(value: T): T;`,
     );
@@ -615,12 +652,13 @@ test("the first SDK inspection excludes explicit generated sources before path r
     );
     writeFileSync(join(cwd, "src/main.cs"), "public static class main { public static int next() => 3; }");
     const client = `import { attr, native } from "lang:attributes";
-attr(native({thread:"any",requires:"nothing",fails:false,reenters:false}));
+import { main as ProviderApi } from "./main.cs";
+attr(native({binds:ProviderApi.next,thread:"any",requires:"nothing",fails:false,reenters:false}));
 declare function next(): int32;
 export function main(): void { if(next() !== 3) throw new Error('next'); }`;
     build(cwd, client);
     build(cwd, client);
-    execFileSync("dotnet", ["run", "--project", file, "-c", "Release"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", file, "-c", "Release", ...sdkTargets(cwd)], { cwd, timeout: 60000 });
 });
 
 test("a source library checks the framework before requiring the installed driver graph", () => {
@@ -702,7 +740,8 @@ test("the SDK alphabet distinguishes café from caf_ and keeps Unicode member na
         writeFileSync(
             join(cwd, "src", name + ".ts"),
             `import { attr, native } from "lang:attributes";
-attr(native({thread:"any",requires:"nothing",fails:false,reenters:false}));
+import { ${owner.replace(/^@/, "")} as ProviderApi } from "./${name}.cs";
+attr(native({binds:ProviderApi.幅,thread:"any",requires:"nothing",fails:false,reenters:false}));
 export declare function 幅(): int32;`,
         );
         writeFileSync(
@@ -718,7 +757,10 @@ import { 幅 as c } from "./1café";
 import { 幅 as d } from "./class";
 export function main(): void { if(a()+b()+c()+d() !== 10) throw new Error("names"); }`,
     );
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 60000,
+    });
 });
 
 test("an evaluated SDK input inside marked output prevents its replacement", () => {

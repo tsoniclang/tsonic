@@ -15,7 +15,7 @@ export function emit(text, application = false, testBuild = false, imports = [])
     if (!application) {
         api.programEntries(checked.program).forEach((_, index) => api.selectEntry(options, index));
     }
-    return emitClient(checked.program, options);
+    return emitClient(checked.program, options, true);
 }
 
 export function checkClient(project, body) {

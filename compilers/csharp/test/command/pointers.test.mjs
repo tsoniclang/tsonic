@@ -69,20 +69,20 @@ test("closed pointer operations preserve physical values and isolate the compile
     assert.match(compile(cwd, 1), /CS0227/);
 });
 
-const declarations = `import { Plain, Copy } from "lang:capabilities";
+const declarations = `import { Plain, Copy, ThreadBound } from "lang:capabilities";
 import { attr, native } from "lang:attributes";
-attr(native({runtime:"pointer.Pointer", category:"handle", identity:true, types:[{takes:"any"}]}), {
+attr(native({runtime:"pointer.Pointer", category:"handle", identity:true, types:[{takes:"any", storage:"absent"}]}), {
     cast:native({runtime:"pointer.cast", types:[{takes:"any"}], fails:false, reenters:false,
-        thread:"any", requires:"nothing", receiver:{}}),
-    offset:native({runtime:"pointer.offset", fails:false, reenters:false, thread:"any", receiver:{},
+        thread:"any", requires:"nothing"}),
+    offset:native({runtime:"pointer.offset", fails:false, reenters:false, thread:"any",
         requires:{text:"Use a representable element displacement within one live allocation or one element past its end."}}),
-    read:native({runtime:"pointer.read", fails:false, reenters:false, thread:"any", receiver:{},
+    read:native({runtime:"pointer.read", fails:false, reenters:false, thread:"any",
         requires:{text:"Read one aligned, live, initialized element without conflicting access."}}),
-    write:[native({runtime:"pointer.write", fails:false, reenters:false, thread:"any", receiver:{},
+    write:[native({runtime:"pointer.write", fails:false, reenters:false, thread:"any",
         requires:{text:"Hold exclusive access to one aligned, live element and supply its complete value."}}),
         {value:native({escapes:"no"})}]
 });
-export declare class Pointer<T extends Plain> implements Copy {
+export declare class Pointer<T extends Plain> implements Copy, ThreadBound {
     cast<U extends Plain>(): Pointer<U>;
     offset(delta: int64): Pointer<T>;
     read(): T;

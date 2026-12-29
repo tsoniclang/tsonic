@@ -60,5 +60,5 @@ export function executorReference(tree: mut<Tree>, layout: Layout): Type | null 
 export function callerArgument(tree: mut<Tree>, inputs: mut<IdList<Expression>>, held: boolean): void {
     const binding = caller(tree);
     const value = tree.read(binding);
-    inputs.append(held ? tree.expressions.add(new Adapt(value, "executor-owner")) : value);
+    inputs.append(tree.expressions.add(new Adapt(value, held ? "executor-owner" : "executor-loan")));
 }

@@ -30,10 +30,10 @@
     ["runtime/storage/Word.cs", 74, "c20a45bbed3a25cda38e7c608e4146bfe53cd991c0c05f03fe99754b9c4e78ed", "Claude and Ada, 29 December 2026, A-2817"],
     ["runtime/text/Boundary.cs", 62, "c0c7d600f2529db58d62eb5bfc96f54ed65288acbd6788a208fb64324bc7e443", "Claude and Ada, 29 December 2026, A-2817"],
     ["runtime/text/Message.cs", 19, "bb3a8b6346e5e9c22bb5dace0b522ab1496fe13eac79197de2adde508e9b0a23", "Claude and Ada, 29 December 2026, A-2817"],
-    ["runtime/text/Text.cs", 78, "e1a0d9419b4fc277923ffaee07b442d952860a496c3b14548eddc41f2c8e9965", "Claude and Ada, 29 December 2026, A-2817"],
+    ["runtime/text/Text.cs", 78, "337a82644374c829930f8948be15d4589b028acab4513ff7417122c3629fbaea", "Claude and Ada, 29 December 2026, 593 and A-2914, initialize the start of each text range."],
     ["runtime/sharing/Bounded.cs", 47, "43e78bd169ac78aa86d5e4e60c914ae7ce68cfa0cdd6dcfb84567e8510683d70", "Claude and Ada, 29 December 2026, host failure interface"],
     ["reader/packages/assets.cs", 224, "995e43b757bafd01d4bbf67d141cc78eb6536a8c2bee4610ac6524619f52ab20", "Claude and Ada, 28 December 2026, 260 and A-2468. LLD 6 §21, inspector patch faecbe59."],
-    ["reader/inspection/Fields.cs", 404, "2bfaa61d37f4eca60811647687ec42a096cb64b401a2e812286e9d10598826ee", "Claude 585 and 586, Ada A-2907. HLD 6 §21. Bind SDK usings in each compilation and pass the raw set to the checked target."]
+    ["reader/inspection/Fields.cs", 434, "a526f548ca7c9eadd6d57a83bc69bca91f8499f3ce0c18c1f2d988136ccb7a1d", "Claude and Ada, 29 December 2026, 594 and A-2919, inspect linked files in each SDK project."]
   ],
   "remaining": [
     ["runtime/async/Closed.cs", 11, "6f7526af2f6ad94dd90330e1594d416d2a2e1c2b943e2a5b872250429a72a1f1"],

@@ -42,15 +42,30 @@ See [native identities and omitted methods](06c-rustdoc.md) for publication of c
 
 ## 3. Reading
 
-**When a tool runs.** A program without Rust imports and native files starts
-no tool. Read the local project settings directly. An import resolved through Cargo counts
-as a Rust package import. Finding a Tsonic package through npm starts no Cargo tool.
-Use its locked offline graph on demand. Local source paths need no
-Cargo query. Reading a Tsonic source module
-alone needs no Rustdoc. For an imported Rust declaration `describe` reads
-the library, and for a reached native link `emit` reads that module.
-Both `check` and `build` obtain the signatures themselves, on demand.
-Neither compiles the generated program.
+**When a tool runs.** Cargo owns the local manifest, workspace inheritance,
+target paths and resolved dependency edges. Ask Cargo for manifest metadata
+offline and without resolving the graph for a plain program. This also applies
+to `check`. A source-only library needs no project manifest. Finding a Tsonic
+package through npm and reading local source files require no Cargo queries.
+
+Only when the cargo executable is absent, a plain `check` still checks the
+language and prints one line, `Cargo.toml was not checked because cargo was not found.`
+For a build or a native package give the usual setup diagnostic instead.
+A malformed manifest, a failed invocation and a missing required lock or crate
+are errors. None of them means the executable is absent.
+
+Resolve the locked offline graph on demand. For an imported Rust declaration
+`describe` reads the library. For a reached native link `emit` reads that module.
+Both `check` and `build` obtain signatures on demand. Neither compiles the
+generated program. Inspect an installed provider independently of the enclosing
+application workspace with an isolated manifest and lock under the inspection
+cache. Keep the resolved dependency identities. Do not edit either package
+or ask the user to exclude the provider.
+
+The two host bindings run argument vectors and return status and the original
+output streams. The Tsonic reader interprets Cargo and Rustdoc JSON once with
+`@tsonic/json`. It uses `common:fs` for temporary folders and `common:hash` for
+digests. Retain the locked graph, feature and cache checks below on both hosts.
 
 Before inspection, the reader checks the toolchain once per working
 folder. `toolVersion(folder, name)` in both hosts returns the output of

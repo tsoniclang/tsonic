@@ -68,6 +68,11 @@ Background transfers the sole handle to this loop. End the result once. Deliver 
 
 ## 4. Await
 
+For a call paired with an immediate await by the shared selection, bind the delivery at the call.
+Its scope ends with the pair. An enclosing loop cannot carry an earlier delivery into another poll.
+The future owns the selected executor. Lend that owner at each use. Keeping a reference into the
+same future across a wait would add a second field even for a zero-sized executor.
+
 Use `match wait(task).await` with the exact delivery or close route. Immediate readiness enters the same edge without a synthetic Suspend. Record a paused frame only on Pending. A delivered result stays in the wait until the owning thread actually takes it. One event wins even when close and a wake are both queued.
 
 | Operation | Delivery and Rust branch |

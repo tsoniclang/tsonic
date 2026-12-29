@@ -21,17 +21,8 @@ import { Refusal, siteOf } from "@program/targets/refusal";
 import { concat } from "../../platform/format.js";
 import { internal } from "../../selection/diagnostic.js";
 import { externalName } from "../../selection/names.js";
-import {
-    Builtin,
-    type Expression,
-    Mapping,
-    Method,
-    Remap,
-    RuntimeOperation,
-    VariantPath,
-} from "../../tree/expression.js";
-import { kindInt32, kindString } from "@types/domains/domains";
-import { tag } from "../values/union.js";
+import { Builtin, type Expression, Method, RuntimeOperation } from "../../tree/expression.js";
+import { nativeCode } from "../values/union.js";
 import { type Effects, Routine } from "../../tree/routine.js";
 import { Run } from "../../tree/run.js";
 import { Return, type Statement } from "../../tree/statement.js";
@@ -60,20 +51,10 @@ function parameter(tree: mut<Tree>, inputs: Run<Parameter>, index: uint32): Id<E
 function restored(tree: mut<Tree>, forms: Forms, id: ExternalId, inputs: Run<Parameter>): Id<Expression> {
     const signature = forms.program.external(id).signature;
     const code = forms.program.input(forms.program.at(signature.inputs, 1)).type;
-    let arms = new IdList<Mapping>();
-    for (let i: uint32 = 0; i < forms.program.types.memberCount(code); i += 1) {
-        const arm = forms.program.types.member(code, i);
-        const kind = forms.program.types.kind(arm);
-        const text = kind.same(kindString);
-        const name = text ? "Name" : kind.same(kindInt32) ? "Number" : "Absent";
-        const path = new VariantPath(concat("tsonic_runtime::fault::NativeCode::", name), false);
-        const source = tag(tree, forms, code, arm, true);
-        arms.append(tree.mappings.add(new Mapping(source, path, text ? "read" : "same")));
-    }
     let argumentsList = new IdList<Expression>();
     argumentsList.append(parameter(tree, inputs, 0));
     const value = parameter(tree, inputs, 1);
-    argumentsList.append(tree.expressions.add(new Remap(value, tree.mappings.run(arms), false, false)));
+    argumentsList.append(nativeCode(tree, forms, code, value));
     for (let i: uint32 = 2; i < 4; i += 1) {
         const input = parameter(tree, inputs, i);
         argumentsList.append(tree.expressions.add(new Method(input, "clone")));

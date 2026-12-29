@@ -72,9 +72,6 @@ export function runtimeFiles(used: Runtime): string[] {
     if (used.policies || used.managed || used.message || used.tasks || used.records || used.collections) {
         files.push("collections/Items.cs");
     }
-    if (used.bounded) {
-        files.push("sharing/Bounded.cs");
-    }
     if (used.blocks || used.collections) {
         files.push("storage/Capacity.cs");
     }

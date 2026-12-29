@@ -16,6 +16,8 @@ export function retainedPlace(symbols: Symbols, value: Reference): string {
         const type = part.armType;
         if (name === "object") {
             place = `${place}.Value.Place<${symbols.product(n)}>()`;
+        } else if (name === "cell") {
+            place = `global::Tsonic.Runtime.Loan.Field(${place}, static cell => ref cell.Value.Value)`;
         } else if (name === "Value") {
             place += ".Value";
         } else if (name === "payload" && type !== null) {

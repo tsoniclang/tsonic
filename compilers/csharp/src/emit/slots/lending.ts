@@ -41,7 +41,7 @@ export function lendReads(plan: Plan, routine: mut<Routine>): void {
             }
             const index = op.result.position;
             const slot = routine.slots[index];
-            if (!slot.type.storage()) {
+            if (!slot.type.storage() && slot.type.keyword !== "global::Tsonic.Runtime.Text") {
                 continue;
             }
             const place = placeValue(plan.shapes, code.body, source.place);
