@@ -32,7 +32,6 @@ import {
 } from "../../../core/bodies/release.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import { Edge, wayFailed, wayLeft } from "../../../core/bodies/edge.js";
-import { Call } from "../../../core/operations/call.js";
 import { BreakExit, ContinueExit, Leave, ReturnExit, ThrowExit } from "../../../core/operations/control.js";
 import {
     Breaking,
@@ -466,7 +465,7 @@ function terminal(code: Verified, edge: Edge, route: Route): boolean {
         if (!is<ThrowExit>(exit)) {
             return false;
         }
-    } else if (!is<Call>(op) || !edge.way.same(wayFailed)) {
+    } else if (!edge.way.same(wayFailed) || !code.fails(edge.operation)) {
         return false;
     }
     if (is<Raising>(reason)) {

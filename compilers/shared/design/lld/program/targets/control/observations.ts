@@ -118,7 +118,17 @@ export class Observations {
      * After decomposition, require the first source binding, layout
      * position and consumed field slot to match the same Unpack.
      * Never infer a copy from missing evidence.
+     * Publish a predicate's handoff at the parent's acceptance of its
+     * truth value. Complete that transfer, including the evaluation
+     * scope's ends, before following the separate decision when present.
      * Save only the value or selectors required at the observation.
+     * Use the operation that actually consumes the observed result.
+     * A parent may read a whole temporary before its handoff phase,
+     * without a separate take. Match that read to the unique producer
+     * in the child. Apply the same interval test to reads and takes,
+     * including every earlier operand. A block change, suspension or
+     * intervening effect requires the observed binding. Uninterrupted
+     * copies and borrows need no snapshot.
      * When the child creates an owned temporary and lends that whole
      * value, name the newly filled backing as its save, even for immediate
      * handoff. The loan needs that home before it can be activated.
@@ -129,6 +139,8 @@ export class Observations {
      * for the selection, the displaced value's end and installation.
      * SelectOnly does not fetch the contents of that location. The
      * first argument remains owned across a failing sibling until handoff.
+     * Count the direct non-write consumers of each slot once for switch
+     * subjects and read arguments, apart from transitive support demands.
      * For read arguments follow the delivered loan back through widening to
      * the original observation. Check stability through the whole call,
      * including mutable inputs of that same call.
@@ -182,7 +194,10 @@ export class Observations {
      * begins at availability and runs through every last use, dependent end,
      * held transfer and resume. Require the same whole-replacement address
      * along a retained loan's path from the originating binding through
-     * forwarded parameters and stored loans. Retention alone imposes none.
+     * forwarded parameters and stored loans. Read the closed selection
+     * result for both sides of each boundary, including indirect calls
+     * and the default effects of external inputs. Retention alone imposes
+     * no address when all subsequent uses exclude whole replacement.
      * Use occupancy evidence and exact live parts for conditional and partial.
      * For replacesInput propagate LoanFlow.replaced to the mutable inputs
      * along selected paths preserving the whole referent, including reborrows,

@@ -40,7 +40,7 @@ function inferenceDomainTests(client, check, accepted) {
                 export function run(u: uint32, i: int32): void { take(${pair}); }
             `;
             const result = check({ "entry.ts": text });
-            assert.equal(result.program, null);
+            assert.equal(result.assembly, null);
             assert.deepEqual(
                 result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
                 [["CALL06", text.indexOf(pair) + pair.indexOf(", ") + 2, text.indexOf(pair)]],
@@ -79,7 +79,7 @@ function inferenceEquationTests(client, check, accepted) {
         ]) {
             const text = source(call);
             const result = check({ "entry.ts": text });
-            assert.equal(result.program, null);
+            assert.equal(result.assembly, null);
             assert.deepEqual(
                 result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
                 [["CALL06", text.indexOf(call), text.indexOf(binder)]],
@@ -90,7 +90,7 @@ function inferenceEquationTests(client, check, accepted) {
     test("a result expectation is never an equation for a missing call input", () => {
         const text = "export function recur<T>(): T { return recur(); }";
         const result = check({ "entry.ts": text });
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
         assert.deepEqual(
             result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
             [["CALL06", text.indexOf("recur()"), text.indexOf("T>")]],

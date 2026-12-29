@@ -105,7 +105,7 @@ test("the declarations refuse a wrong caller", () => {
     assert.deepEqual(
         refusals([
             api +
-                "declare const p: api.SourceProject; const r = api.checkSource(p); if (r.program) api.programEntries(r.program);",
+                "declare const p: api.SourceProject; const r = api.checkSource(p); if (r.assembly) api.programEntries(r.assembly.program);",
             api + "declare const p: api.Program; api.checkSource(p);",
             api + "api.checkSource();",
             api + "api.programModules({});",

@@ -52,7 +52,7 @@ test("code pays for UTF-8 from the remaining source bytes", () => {
             trail: [{ instance: "app", module: "main.ts", start: place, end: place + 4, text: null }],
         });
     }
-    assert.ok(check(121).program);
+    assert.ok(check(121).assembly?.program);
 });
 
 test("two code sites pay for their texts in source order", () => {
@@ -69,7 +69,7 @@ test("two code sites pay for their texts in source order", () => {
         operation: "function",
         trail: [{ instance: "app", module: "main.ts", start: place, end: place + 4, text: null }],
     });
-    assert.ok(check(14).program);
+    assert.ok(check(14).assembly?.program);
 });
 
 test("an array size or a class constant does not move an earlier code site to a later round", () => {
@@ -111,7 +111,7 @@ test("an array size or a class constant does not move an earlier code site to a 
                 trail: [{ instance: "app", module: "main.ts", start: place, end: place + 4, text: null }],
             });
         }
-        assert.ok(check(16).program);
+        assert.ok(check(16).assembly?.program);
     }
 });
 
@@ -216,7 +216,8 @@ test("a project that was collected in steps is the project that was given at onc
             }
             add(project, ...files[position]);
         }
-        const { program, limit, issue, diagnostics } = api.checkSource(project);
+        const { assembly, limit, issue, diagnostics } = api.checkSource(project);
+        const program = assembly?.program ?? null;
         assert.deepEqual([issue, diagnostics], [null, []]);
         return program === null
             ? [limit.dimension, limit.ceiling]
@@ -276,7 +277,7 @@ test("the compiler answers reserved names before asking for libraries", () => {
         const project = start(source(name));
         assert.deepEqual(open(project), ["app " + name + ": z"]);
         map(project, name);
-        assert.ok(api.checkSource(project).program);
+        assert.ok(api.checkSource(project).assembly?.program);
     }
     const both = start('import { unused } from "tsonic"; ' + source("other"));
     assert.deepEqual(open(both), ["app other: z"]);
@@ -289,7 +290,7 @@ test("the compiler answers reserved names before asking for libraries", () => {
     assert.deepEqual(codes(api.checkSource(ambient)), [["LINK07", "tsonic.json", "tsonic", reason]]);
     const local = start(source("./tsonic"));
     add(local, "tsonic.ts", "export function z(): int32 { return 1; }");
-    assert.ok(api.checkSource(local).program);
+    assert.ok(api.checkSource(local).assembly?.program);
 });
 
 test("a refused library has the reason of the caller, and a question without an answer has none", () => {
@@ -394,7 +395,7 @@ test("an answer is final, and what the first question fixed cannot change", () =
     );
     assert.throws(() => later(project => api.nameModule(project, "b.ts", "b.ts", "b.ts")), /Nothing was added/);
     const project = start("export function main(): void {}");
-    assert.ok(api.checkSource(project).program);
+    assert.ok(api.checkSource(project).assembly?.program);
     assert.deepEqual(refusedInput(project), ["IN10", "project", null]);
     assert.equal(stateOf(project), "stopped");
 });
@@ -481,7 +482,7 @@ test("a bound class asks for uncalled members before the reader builds its descr
         api.declareBinding(project, name, "Group", name, kind, 0);
     }
     const result = api.checkSource(project);
-    assert.ok(result.program, JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
+    assert.ok(result.assembly?.program, JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
 });
 
 test("a name behind a local that hides the module is asked for, but is no finding", () => {
@@ -528,7 +529,7 @@ test("the first native description closes file mappings, even in a single batch"
         if (late) {
             assert.deepEqual(refusedInput(p), ["IN10", "mapping", "misc"]);
         } else {
-            assert.ok(api.checkSource(p).program);
+            assert.ok(api.checkSource(p).assembly?.program);
         }
     }
 });
@@ -542,7 +543,7 @@ test("descriptions require resolved source paths and may themselves be mapped la
     const early = local();
     add(early, "misc.ts", "export function x():void {}");
     describe(early);
-    assert.ok(api.checkSource(early).program);
+    assert.ok(api.checkSource(early).assembly?.program);
     const missing = local();
     api.answerMissing(missing, "app", "misc.ts");
     describe(missing);
@@ -558,7 +559,7 @@ test("descriptions require resolved source paths and may themselves be mapped la
     describe(target);
     api.declareItem(target, "N", "N", "N", "export const N:int32 = 1;");
     api.mapModule(target, "app", "math", "lib", "math");
-    assert.ok(api.checkSource(target).program);
+    assert.ok(api.checkSource(target).assembly?.program);
 });
 
 function withSystem(body, declaration = "export declare function linux(): boolean;", fails = false) {
@@ -588,7 +589,7 @@ test("native imports have a single canonical address per installation and exact 
     }
     api.mapModule(project, "app", "./native/items.cs", "imported", "items");
     const result = api.checkSource(project);
-    assert.ok(result.program, JSON.stringify([result.issue, codes(result)]));
+    assert.ok(result.assembly?.program, JSON.stringify([result.issue, codes(result)]));
     const missing = start('import { f } from "./sub/file.rs";');
     api.nativeEnding(missing, ".rs");
     assert.deepEqual(open(missing), ["app ./sub/file.rs: f"]);
@@ -665,7 +666,7 @@ test("the system can exclude a whole native request and the rest of a block afte
         assert.equal(open(project).length, 1);
         assert.equal(api.activeModules(project, true).state, "complete", code);
         const checked = api.checkSource(project);
-        assert.ok(checked.program, code + JSON.stringify([checked.issue, codes(checked)]));
+        assert.ok(checked.assembly?.program, code + JSON.stringify([checked.issue, codes(checked)]));
     }
 });
 
@@ -676,7 +677,7 @@ export function second(): void { if (!os()) absent(); }`);
     open(project);
     assert.equal(api.activeModules(project, true).state, "complete");
     const checked = api.checkSource(project);
-    assert.ok(checked.program, JSON.stringify([checked.issue, codes(checked)]));
+    assert.ok(checked.assembly?.program, JSON.stringify([checked.issue, codes(checked)]));
 });
 
 test("native type uses follow the chosen arm, including a renamed type-only import", () => {
@@ -692,7 +693,7 @@ test("native type uses follow the chosen arm, including a renamed type-only impo
         );
         if (linux) {
             const result = api.checkSource(project);
-            assert.ok(result.program, JSON.stringify([result.issue, codes(result)]));
+            assert.ok(result.assembly?.program, JSON.stringify([result.issue, codes(result)]));
         }
     }
     const signature = withSystem(body + "export function keep(e: Event): void {}");
@@ -763,7 +764,7 @@ export function read(): void { if (!onLinux()) absent(); }`);
     assert.deepEqual(open(project), ["app x:c: absent"]);
     assert.equal(api.activeModules(project, true).state, "complete");
     const result = api.checkSource(project);
-    assert.ok(result.program, JSON.stringify([result.issue, codes(result)]));
+    assert.ok(result.assembly?.program, JSON.stringify([result.issue, codes(result)]));
 });
 
 test("ordinary functions, incorrect contracts and different marker bindings keep both paths", () => {

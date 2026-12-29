@@ -90,7 +90,7 @@ function prerequisiteDependencyTests(check, accepted) {
         ]) {
             const text = `${dim} type A = Dim<size>; type B = A; const size: ${definition}; export function run(): void {}`;
             const result = check({ "entry.ts": text });
-            assert.equal(result.program, null);
+            assert.equal(result.assembly, null);
             assert.deepEqual(
                 result.diagnostics.map(d => [d.code, d.site.start]),
                 [[code, text.indexOf(at)]],
@@ -120,10 +120,10 @@ function prerequisiteBudgetTests(check) {
                 check({ "entry.ts": source + " function wrong(): int32 { return " + value + "; }" }, { work });
             let low = 0,
                 high = 16384;
-            assert.ok(run("1", high).program);
+            assert.ok(run("1", high).assembly?.program);
             while (low < high) {
                 const work = (low + high) >>> 1;
-                if (run("1", work).program) {
+                if (run("1", work).assembly?.program) {
                     high = work;
                 } else {
                     low = work + 1;
@@ -160,14 +160,14 @@ function prerequisiteBudgetTests(check) {
             assert.deepEqual(result.diagnostics, [], text);
             assert.equal(result.limit?.dimension, "evaluationSteps", text);
             assert.equal(result.limit.trail[0].start, text.indexOf(first), text);
-            assert.ok(check({ "entry.ts": text }).program, text);
+            assert.ok(check({ "entry.ts": text }).assembly?.program, text);
         }
     });
 
     test("a refusal while evaluating a header input stops publication", () => {
         const text = `${dim} type A = Dim<size>; const size: uint32 = 2 + 2; export function run(): void {}`;
         const result = check({ "entry.ts": text }, { steps: 0 });
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
         assert.deepEqual(result.diagnostics, []);
         assert.equal(result.limit.dimension, "evaluationSteps");
     });

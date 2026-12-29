@@ -26,10 +26,10 @@ function check(text, refusal = null) {
     assert.equal(result.limit, null);
     if (refusal === null) {
         assert.deepEqual(codes, []);
-        assert.ok(result.program);
+        assert.ok(result.assembly?.program);
     } else {
         assert.ok(codes.includes(refusal), `Expected ${refusal}, saw ${codes.join(", ") || "acceptance"}`);
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
     }
 }
 

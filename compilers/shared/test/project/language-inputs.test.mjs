@@ -25,9 +25,9 @@ function check(project, expected) {
     const codes = result.diagnostics.map(d => d.code);
     const details = JSON.stringify([result.issue, result.limit, result.diagnostics]);
     if (!expected) {
-        assert.ok(result.program, details);
+        assert.ok(result.assembly?.program, details);
     } else {
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
         if (expected === "invalid") {
             assert.equal(result.issue?.code, "IN10", details);
             assert.equal(result.issue.field, "EXTERNAL02", details);
@@ -396,7 +396,7 @@ test("the task type is exported and other names use ordinary lookup", () => {
         check(begin("type OtherJob<T> = T; export function run(x:OtherJob<string>):string { return x; }", [home]));
     }
     const result = api.checkSource(begin("export async function load(): Promise<string> { return 'ok'; }"));
-    assert.equal(result.program, null);
+    assert.equal(result.assembly, null);
     assert.ok(result.diagnostics.some(d => d.code === "BIND02" && d.spelling === "Promise" && !d.reason));
 });
 
@@ -796,10 +796,10 @@ export function drive(job: owned<once<() => Task<void>>>): void {}`;
         const issue = result.issue;
         const details = JSON.stringify([issue, result.diagnostics, result.limit]);
         if (thread === "any") {
-            assert.ok(result.program, details);
+            assert.ok(result.assembly?.program, details);
             continue;
         }
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
         assert.deepEqual(result.diagnostics, []);
         assert.deepEqual([issue?.code, issue?.field, issue?.module], ["IN10", "SEND01", "launch.ts"], details);
         assert.equal(issue.site.site.path, "<generated driver>");
@@ -871,7 +871,7 @@ test("a failed thread proof points to the type of the matching overload", () => 
             ["slot(new Process(),()=>new Local());", "()=>new Local()"],
         ]) {
             const result = api.checkSource(probe(call));
-            assert.equal(result.program, null);
+            assert.equal(result.assembly, null);
             assert.deepEqual(
                 result.diagnostics.map(row => row.code),
                 ["SEND01"],
@@ -969,7 +969,7 @@ test("a native shape belongs solely to an authored binding", () => {
     check(input(callable.replace("binds:host", "binds:host.make"), cls, factory));
     for (const bad of [fn.with(2, "different"), fn.with(0, "different"), method, fn.with(3, "unknown")]) {
         const result = api.checkSource(input(callable, fn, bad));
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
         assert.equal(result.issue?.code, "IN10");
         assert.equal(result.issue.field, "native binding");
     }

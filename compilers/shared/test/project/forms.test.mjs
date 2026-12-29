@@ -17,7 +17,8 @@ function check(state, modules = 10) {
     api.limitEvaluation(project, 1000, 64, 10000);
     api.addRoot(project, "app", "p.t.ts");
     state(project);
-    const { issue, limit, diagnostics, program } = api.checkSource(project);
+    const { issue, limit, diagnostics, assembly } = api.checkSource(project);
+    const program = assembly?.program ?? null;
     return {
         program,
         issue: issue && [issue.code, issue.field],
@@ -57,10 +58,11 @@ test("a file for all targets needs a module with the same logical path", () => {
 });
 
 test("a file for all targets is no module of the program", () => {
-    const { program } = check(project => {
-        add(project, "p.t.ts", "p.ts", text);
-        add(project, "p.ts", "p.ts", text + " export const n: int32 = 1;", true);
-    });
+    const program =
+        check(project => {
+            add(project, "p.t.ts", "p.ts", text);
+            add(project, "p.ts", "p.ts", text + " export const n: int32 = 1;", true);
+        }).assembly?.program ?? null;
     assert.equal(program, null);
     const fitting = check(project => {
         add(project, "p.t.ts", "p.ts", text);
