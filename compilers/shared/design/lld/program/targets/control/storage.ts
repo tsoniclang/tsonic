@@ -6,6 +6,7 @@
 import { design } from "../../../design.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { type Fillers } from "../../../core/bodies/fillers.js";
+import type { ActionId } from "../../../core/bodies/release.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import type { Use, Verified } from "../../../core/bodies/verified.js";
 import type { OperationId } from "../../../core/operations/operation.js";
@@ -49,6 +50,13 @@ export function unchangedSource(
     number: uint32,
     source: Child | SlotId,
 ): boolean {
+    design();
+}
+
+/** [lld] Root storage of a released place, remaining collection or displaced result. The same root
+ * determines the demand for storage at observation and the location named by the end.
+ */
+export function endedSlot(code: Verified, id: ActionId): SlotId | null {
     design();
 }
 

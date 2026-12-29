@@ -102,7 +102,11 @@ export function checkMap(files: readonly string[]): void {
         byModule.set(folder, group);
     }
     assert.deepEqual(new Set(byModule.keys()), new Set(modules.keys()), "skeleton and module map");
-    const order = readFileSync("design/HLD.md", "utf8").split("## 2. Folders")[1]!.split("Beside")[0]!;
+    const hld = readFileSync("design/HLD.md", "utf8");
+    const start = hld.indexOf("## 2. Folders");
+    const end = hld.indexOf("\n## 3. Data", start);
+    assert.ok(start >= 0 && end > start, "HLD section 2 and its following heading");
+    const order = hld.slice(start, end);
     assert.deepEqual(
         [...order.matchAll(/^\| ([a-z]+) \|/gm)].map(row => row[1]),
         frontend.folders,

@@ -3,21 +3,23 @@
  * The working indices die when publication finishes.
  */
 
+import type { Initializations } from "./flags.js";
 import { design } from "../../../design.js";
 import type { KernelLinks } from "../selection/kernel-links.js";
 import type { StorageUses } from "../selection/storage.js";
 import type { Child } from "../../../core/bodies/links.js";
-import type { Frame } from "../../../core/bodies/release.js";
+import type { Frame, Install } from "../../../core/bodies/release.js";
 import type { BindingRef, BodyStamp, ExpressionRef, Point } from "../../../core/bodies/structure.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import type { Verified } from "../../../core/bodies/verified.js";
+import type { ConstantId } from "../../../core/storage/constant.js";
 import type { PlaceId } from "../../../core/storage/place.js";
 import type { SlotId } from "../../../core/storage/slot.js";
 import type { borrow, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
 import type { Facts } from "../selection/facts.js";
-import type { Binding, Domain } from "./bodies.js";
+import type { Binding, Domain, InputHome } from "./bodies.js";
 import type { ItemDelivery, Location, MeasuredLength, Resumption, Use } from "./events.js";
 
 /** [lld]
@@ -44,6 +46,8 @@ export class Observations {
     readonly code: borrow<Verified, program>;
     /** [lld] Index that body's links once for uses, outcomes and suspension. */
     readonly points: PointUses;
+    /** [lld] Share direct completion ownership with departures and cleanup. Only a separate replacement names an installation source. */
+    readonly initial: Initializations;
 
     /** [lld] First expression lacking a proven access after indexing a valid body. Never publish a partial answer. */
     readonly unresolved: ExpressionRef | null;
@@ -55,6 +59,31 @@ export class Observations {
 
     /** [lld] Require a local point in the closed structure. Preserve its family and both positions. */
     point(at: Point): Point {
+        design();
+    }
+
+    /** [lld]
+     * Resolve the source once for both the supply check and the plan.
+     * A temporary produced in this operation and taken only by this write can stay
+     * implicit. This includes the exact acquisition of a child into its retained
+     * home at handoff. Require a unique producer, the original consumer, no
+     * independent backing or suspension and the same occurrence. The plan
+     * verifies that each normal and residual installation matches that write.
+     * Otherwise retain the source binding or constant.
+     */
+    installSource(row: Install): BindingRef | ConstantId | null {
+        design();
+    }
+
+    /** [lld] Before publication require a supplier for every binding used by an end or an installation,
+     * including the replacement operand, destination and saved selectors. A slot number alone proves
+     * no supply. Recognize entry inputs and captures, declared homes, explicit structural and protocol
+     * deliveries, and saves at the producing operand. A spread supplies every destination of
+     * its Unpack before later fields replace any members. An installation of a whole binding supplies
+     * its destination. A projected write needs the existing base. Pending return and constructor
+     * results have their dedicated result home. Report the first unresolved binding.
+     */
+    missingSupply(inputs: List<InputHome>): BindingRef | null {
         design();
     }
 
@@ -126,6 +155,10 @@ export class Observations {
      * truth value. Complete that transfer, including the evaluation
      * scope's ends, before following the separate decision when present.
      * Save only the value or selectors required at the observation.
+     * A direct Read of a retained binding consumes the value already
+     * in that home. Never save that same binding again on its incoming
+     * edge, even when later operands have effects. A new load into a
+     * distinct slot still needs the interval proof.
      * Use the operation that actually consumes the observed result.
      * A parent may read a whole temporary before its handoff phase,
      * without a separate take. Match that read to the unique producer
@@ -136,11 +169,22 @@ export class Observations {
      * When the child creates an owned temporary and lends that whole
      * value, name the newly filled backing as its save, even for immediate
      * handoff. The loan needs that home before it can be activated.
-     * A loan of an existing place introduces no such save.
+     * For an interface delivery the referent of the child's selected place can be the newly
+     * filled home even when the delivery changes its view. Preserve the actual root there.
+     * When the parent widens a child before lending it, use the verified
+     * whole backing of that argument at the conversion, never a sibling
+     * or the newly issued loan. A loan of an existing place introduces no such save.
+     * A result needed by cleanup or a replacement needs storage even when discarded or handed
+     * off immediately. If no structural delivery supplies it, save the actual temporary filled
+     * by its producer at observation. An operand may finish a computation
+     * after its first observation. Name the unique result that reaches
+     * the installation. Do not save a constructor's own receiver a second time.
      * A computed address selected through one or more projections
      * needs its original result when the verified location is rooted
      * there. Save that root at its producer, once. Use it unchanged
      * for the selection, the displaced value's end and installation.
+     * Require supplies for those same selected destinations and their
+     * selectors, after resolving any private change loan through PointUses.
      * SelectOnly does not fetch the contents of that location. The
      * first argument remains owned across a failing sibling until handoff.
      * Count the direct non-write consumers of each slot once for switch

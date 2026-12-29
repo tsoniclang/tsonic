@@ -14,7 +14,6 @@ import {
     CallerError,
     IfReady,
     Install as Write,
-    Lose,
     Occupied,
     Possible,
     Range,
@@ -26,7 +25,7 @@ import {
 } from "../../../core/bodies/release.js";
 import { Declare } from "../../../core/bodies/statements.js";
 import { BindingRef, Enter, type Point, ScopeRef, StatementRef } from "../../../core/bodies/structure.js";
-import { ClosingBody, Raising, Value } from "../../../core/bodies/ways.js";
+import { ClosingBody, Raising } from "../../../core/bodies/ways.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import { Cleanup as Duty } from "../../../core/storage/layout.js";
 import type { ScopeId } from "../../../core/storage/marks.js";
@@ -74,6 +73,7 @@ import {
 import type { Departures } from "./departures.js";
 import { Change, type Component, EntryKey, Guard, Location } from "./events.js";
 import type { Observations } from "./observations.js";
+import { endedSlot } from "./storage.js";
 import { CleanupPlan } from "./projection.js";
 
 function scope(view: Observations, id: ScopeId): ScopeRef {
@@ -107,22 +107,6 @@ function before(exits: Departures, id: ActionId | StartId): List<Change> {
     return move(rows);
 }
 
-function source(view: Observations, id: ActionId): SlotId | null {
-    const code: borrow<Verified> = view.code;
-    const work = code.action(id).work;
-    if (is<RunEnd>(work)) {
-        const root = code.body.place(code.release(work.step).place).root;
-        if (is<Id<Slot>>(root)) {
-            return root;
-        }
-    } else if (is<EndRemaining>(work)) {
-        return code.remaining(work.parts).source;
-    } else if (is<Lose>(work) && is<Value>(work.result)) {
-        return work.result.slot;
-    }
-    return null;
-}
-
 function origin(view: Observations, id: ActionId): SourceSite {
     const code: borrow<Verified> = view.code;
     const work = code.action(id).work;
@@ -135,7 +119,7 @@ function origin(view: Observations, id: ActionId): SourceSite {
             return siteOf(view.program, code.body.row(live.bounds).origin);
         }
     }
-    const slot = source(view, id);
+    const slot = endedSlot(code, id);
     if (slot !== null) {
         const name = code.body.slot(slot).name;
         if (name !== null) {
@@ -152,9 +136,8 @@ function ending(view: Observations, value: BindingRef, type: TypeId): EndValue {
 }
 
 function install(view: Observations, row: Write): InstallValue {
-    const value = row.value;
     const at = view.point(view.code.body.structure().link(row.write).point);
-    return new InstallValue(view.location(row.place), is<Id<Slot>>(value) ? view.binding(value) : value, at);
+    return new InstallValue(view.location(view.points.destination(row.place)), view.installSource(row), at);
 }
 
 // An arm returns to its Select. A failure leaves that arm and must
@@ -210,7 +193,7 @@ class Installations {
             const answer = code.answer(id);
             if (is<Replace>(at) && is<Possible>(answer)) {
                 const first = code.route(answer.route).first;
-                if (exits.flags().initialization(id)) {
+                if (exits.view.initial.owner(id) !== null) {
                     const store = code.body.row(at.write).operation;
                     const action = first === null ? null : code.action(first).work;
                     if (!is<Store>(store) || !is<Write>(action) || !matches(store, action)) {
@@ -302,7 +285,9 @@ function duty(exits: Departures, installs: Installations, id: ActionId): Work {
     if (is<Write>(work)) {
         return new Install(installs.entry(view, id));
     }
-    const slot = source(view, id);
+    const slot = is<RunEnd>(work)
+        ? slotOf(code, view.points.destination(code.release(work.step).place))
+        : endedSlot(code, id);
     if (slot === null) {
         throw new Error("Cleanup action has no local owner");
     }
@@ -316,7 +301,11 @@ function duty(exits: Departures, installs: Installations, id: ActionId): Work {
             return new EndOffer(local);
         }
         const end = view.program.cleanup(release.type);
-        return new EndValue(view.location(release.place), release.type, is<Duty>(end) ? end.hook : null);
+        return new EndValue(
+            view.location(view.points.destination(release.place)),
+            release.type,
+            is<Duty>(end) ? end.hook : null,
+        );
     }
     const type = code.body.slot(slot).type;
     if (is<EndRemaining>(work)) {
@@ -701,7 +690,7 @@ export function bindPlan(exits: Departures, bindingCount: uint32): CleanupPlan |
     }
     for (let i: uint32 = 0; i < code.startCount(); i += 1) {
         const id = new Id<Start>(i);
-        if (!is<Possible>(code.answer(id)) || exits.flags().initialization(id)) {
+        if (!is<Possible>(code.answer(id)) || exits.view.initial.owner(id) !== null) {
             continue;
         }
         const count = code.exits(id).count;

@@ -1,4 +1,3 @@
-import { sameNode } from "../../../core/bodies/uses.js";
 import { type borrow, Error, is, move } from "../../../platform/core.js";
 import type { ImplicitlyCopyable, owned, uint32 } from "../../../platform/core.js";
 import { createList, type List, rowAt, rowCount } from "../../../platform/list.js";
@@ -12,6 +11,7 @@ import {
     Point,
     type ScopeRef,
     type StatementRef,
+    sameNode,
 } from "../../../core/bodies/structure.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
 import type { SharedField } from "../../../core/bodies/expressions.js";

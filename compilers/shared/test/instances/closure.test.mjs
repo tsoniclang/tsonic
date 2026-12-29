@@ -115,3 +115,18 @@ test("an optional loop step survives exactly when the generic body can reach it"
         assert.equal(outcome({ source, library: true }), "accepted", exit);
     }
 });
+
+test("a folded conditional lends its retained literal to the original call", () => {
+    const source = `
+        import { Copy } from "lang:capabilities";
+        function stop(): never { throw new Error("stop"); }
+        function set<T extends Copy>(a: mut<T | null>, n: int32): void { a = null; }
+        function f<T extends Copy>(v: T): int32 {
+            let x: T | null = v;
+            set<T>(x, x === null ? stop() : 0);
+            return x === null ? 1 : 2;
+        }
+        export function run(): int32 { return f<int32>(5); }
+    `;
+    assert.equal(outcome({ source, library: true }), "accepted");
+});

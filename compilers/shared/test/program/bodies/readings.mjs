@@ -377,6 +377,58 @@ export function mutableAddresses(api) {
     );
 }
 
+export function indirectAddresses(api) {
+    const signature = "(x: mut<int32 | null>) => void";
+    function binding(selected, name, local) {
+        const body = api.textBody(selected, name, null);
+        return body.bindings.find(item => item.name === local).storage;
+    }
+    const open = `
+        class Box { n: int32 | null; constructor() { this.n = 1; } }
+        function change(x: mut<int32 | null>): void {}
+        export function run(fn: ${signature}, x: mut<int32 | null>): int32 {
+            let a: int32 | null = 8;
+            let b: int32 | null = 7;
+            let box = new Box();
+            fn(a);
+            fn(x);
+            fn(box.n);
+            change(b);
+            return 1;
+        }
+    `;
+    const selected = selection(api, { library: true, source: open }, "run");
+    assert.equal(binding(selected, "run", "a").addressRequired, true);
+    assert.equal(binding(selected, "run", "x").addressRequired, true);
+    assert.equal(binding(selected, "run", "x").replacesInput, true);
+    assert.equal(binding(selected, "run", "box").addressRequired, false);
+    assert.equal(binding(selected, "run", "b").addressRequired, false);
+    assert.equal(binding(selected, "change", "x").replacesInput, false);
+
+    const forward = `function call(fn: ${signature}, y: mut<int32 | null>): void { fn(y); }`;
+    const body = "let a: int32 | null = 8; call(g, a); return 1;";
+    for (const [supplier, write] of [
+        ["open", true],
+        ["closed", false],
+        ["closed", true],
+    ]) {
+        const external = supplier === "open";
+        const type = `(${signature}) & Send`;
+        const source = `
+            ${forward}
+            function change(x: mut<int32 | null>): void { ${write ? "x = 9;" : ""} }
+            export function run(${external ? "g: " + type : ""}): int32 {
+                ${external ? "" : "const g: " + type + " = change;"}
+                ${body}
+            }
+        `;
+        const root = selection(api, { library: true, source }, "run");
+        assert.equal(binding(root, "run", "a").addressRequired, write, source);
+        assert.equal(binding(root, "call", "y").addressRequired, write, source);
+        assert.equal(binding(root, "call", "y").replacesInput, write, source);
+    }
+}
+
 export function retainedAddresses(api) {
     for (const replace of [false, true]) {
         const source = `

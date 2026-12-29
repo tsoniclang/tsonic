@@ -47,6 +47,7 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
  * Before exposing a body, reject any lost or multiply assigned observable
  * transition at its source site. No writer reconstructs a proof-only exit.
  * Reject an unresolved operand access at the source site of its expression.
+ * Reject missing storage for an end or an installation at the affected binding before publishing the body.
  * An update uses the selected old snapshot if needed, before its right use.
  * Publish Store.previous with its observation and the exact first input
  * binding in the selected owner. Never repeat the destination read.

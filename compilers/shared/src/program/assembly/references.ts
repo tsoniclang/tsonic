@@ -17,7 +17,7 @@ import type { Child, OpenQuotation, OpenScalar, Pause, Structure } from "../../c
 import { PatternCheck } from "../../core/bodies/statements.js";
 import { Bound } from "../../core/operations/compute.js";
 import type { OperationRow } from "../../core/operations/operation.js";
-import { BindingRef, ExpressionRef, Install, Observe, StatementRef } from "../../core/bodies/structure.js";
+import { BindingRef, ExpressionRef, Install, Observe, StatementRef, sameNode } from "../../core/bodies/structure.js";
 import { Call, type Target } from "../../core/operations/call.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 import { widthOf } from "../../types/domains/numbers.js";
@@ -27,7 +27,7 @@ import { Id } from "../../base/identity/id.js";
 import { fits } from "../../base/order/range.js";
 import type { Body } from "../../core/bodies/body.js";
 import { behind, Fillers, wholeSlot } from "../../core/bodies/fillers.js";
-import { observedPresence, sameNode } from "../../core/bodies/uses.js";
+import { observedPresence } from "../../core/bodies/uses.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import type { PlaceId } from "../../core/storage/place.js";
 import { isTemporary } from "../../core/storage/slot.js";
