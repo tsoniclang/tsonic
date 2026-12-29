@@ -61,7 +61,7 @@ import {
 } from "../../tree/statement.js";
 import { applyChanges, initialize } from "../cleanup/ends.js";
 import { complete, onExit, quiet } from "../cleanup/entries.js";
-import { bounds, decision, transferUse, writeUse } from "../expressions/expression.js";
+import { bounds, decision, transferUse, writeAs, writeUse } from "../expressions/expression.js";
 import { selectPlace } from "../expressions/places.js";
 import { binding, declare } from "../frame/bindings.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
@@ -80,7 +80,7 @@ import { FaultSite } from "../frame/frame.js";
 import { closePaused } from "../suspension/close.js";
 import { activeCase, resume, suspend } from "../suspension/resume.js";
 import { arithmetic } from "../values/number.js";
-import { type Address, content, fieldRow, Stored } from "../values/place.js";
+import { Address, content, fieldRow, Stored } from "../values/place.js";
 import { countOf, Whole } from "../values/slice.js";
 import { present } from "../values/union.js";
 import { jump, usedLabel } from "./exits.js";
@@ -122,8 +122,13 @@ export function writeEvaluate(frame: mut<Frame>, source: Source, id: StatementRe
 
 export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef, node: Declare<Use>): void {
     const initial: borrow<Use | null> = node.initial;
-    const input = initial === null ? null : writeUse(frame, source, initial);
-    declare(frame, source, node.binding, input);
+    if (initial === null) {
+        declare(frame, source, node.binding, null);
+    } else {
+        const observed = writeUse(frame, source, initial);
+        const input = writeAs(frame, source, initial, source.body.binding(node.binding).type, observed);
+        declare(frame, source, node.binding, input);
+    }
     complete(frame, source, node.complete);
 }
 
@@ -402,7 +407,8 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
         frame.statement(new Return(null));
         return;
     }
-    const result = transferUse(frame, source, value);
+    const raw = transferUse(frame, source, value);
+    const result = writeAs(frame, source, value, source.body.signature.result.type, raw);
     const key = result.key;
     const output = frame.outputKey;
     if (key !== null && output !== null) {
@@ -585,11 +591,13 @@ function leave(frame: mut<Frame>, source: Source, id: StatementRef): BindingRef 
 
 function selectedAddress(frame: mut<Frame>, source: Source, use: Use): Address {
     const place: borrow<Location | null> = use.place;
+    const selected = writeUse(frame, source, use);
+    if (selected.key !== null) {
+        return new Address(selected.value, selected.key, null);
+    }
     if (place === null) {
         throw new Error("Missing assignment location");
     }
-    // Visiting the selected operand emits selector saves and checks without loading the final location.
-    writeUse(frame, source, use);
     return selectPlace(frame, source, place);
 }
 

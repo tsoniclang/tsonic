@@ -1,9 +1,13 @@
+import type { TypeId } from "@types/rows/type-rows";
+import { CallSignature } from "@core/storage/signature";
+import { direct } from "../../layout/loans/forms.js";
+import { Lend } from "@program/targets/control/events";
 import { declare } from "../frame/bindings.js";
 import { MachineTarget } from "@core/operations/machine";
 import { Id } from "@base/identity/id";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import { kindTask, kindVoid } from "@types/domains/domains";
-import { keywordEmpty } from "../../tree/literal.js";
+import { TruthLiteral, keywordEmpty } from "../../tree/literal.js";
 import { SelectOnly } from "@program/targets/control/events";
 import { checkDelivery } from "../../selection/async.js";
 import type { Fault } from "@types/domains/operators";
@@ -39,7 +43,14 @@ import {
 import { BindingRef, type ExpressionRef, type Point } from "@core/bodies/structure";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import type { Outcome, Location, Change, Suspension, Use } from "@program/targets/control/events";
-import { type Target, DispatchSlot, Forward, type Invocation, Submissions } from "@program/targets/control/bodies";
+import {
+    Host,
+    type Target,
+    DispatchSlot,
+    Forward,
+    type Invocation,
+    Submissions,
+} from "@program/targets/control/bodies";
 import { Address, content, fieldRow, Stored } from "../values/place.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -47,11 +58,11 @@ import type { Source } from "../frame/source.js";
 import { IdList } from "@base/identity/list";
 import { type List, replaceRow, appendRow, createList, popRow, rowAt, rowCount } from "@platform/list";
 import { BoundCheck, type Event, Path } from "@program/targets/control/events";
-import { ArrayShape, ListShape, SliceShape } from "../../layout/model/shape.js";
+import { UnionShape, ArrayShape, ListShape, SliceShape } from "../../layout/model/shape.js";
 import { runtimeBackground, runtimeObserved, runtimeTakeTask } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { same } from "../adapters/helper.js";
-import { Spread, Assign, Choice, Element as Index, type Expression, type FieldValue } from "../../tree/expression.js";
+import { Spread, Assign, Choice, type Expression, type FieldValue } from "../../tree/expression.js";
 import {
     operatorAdd,
     operatorAnd,
@@ -90,16 +101,20 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
 }
 
 export function writeUse(frame: mut<Frame>, source: Source, use: Use): Stored {
+    return operand(frame, source, use, true);
+}
+
+function operand(frame: mut<Frame>, source: Source, use: Use, passLocation: boolean): Stored {
     const value = writeExpression(frame, source, use.expression);
     const child = source.body.expression(use.expression);
     if (source.program.types.kind(child.type).same(kindTask)) {
         const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = child.kind;
         if (is<Call<Use, Invocation>>(kind) && !kind.target.retainsTask) {
             const watched = frame.link.invoke1(runtimeObserved, value.value);
-            return observedUse(frame, source, use, new Stored(watched, null), true);
+            return observedUse(frame, source, use, new Stored(watched, null), passLocation);
         }
     }
-    return observedUse(frame, source, use, value, true);
+    return observedUse(frame, source, use, value, passLocation);
 }
 
 export function transferUse(frame: mut<Frame>, source: Source, use: Use): Stored {
@@ -161,7 +176,7 @@ export function writeProjection(frame: mut<Frame>, source: Source, id: Expressio
         if (is<SliceShape>(shape) || (is<ListShape>(shape) && shape.packed)) {
             value = member(frame.link.tree, value, "data");
         }
-        value = frame.link.tree.addExpression(new Index(value, index));
+        return new Stored(value, index);
     }
     return new Stored(value, null);
 }
@@ -170,6 +185,15 @@ export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionR
     const type = source.body.expression(node.value.expression).type;
     const input = writeUse(frame, source, node.value);
     const value = frame.keep(input.value, null);
+    if (!is<UnionShape>(source.layout.shapes.at(type))) {
+        let matches = false;
+        for (let i: uint32 = 0; i < rowCount(node.types); i += 1) {
+            if (type.same(rowAt(node.types, i))) {
+                matches = true;
+            }
+        }
+        return new Stored(frame.link.tree.addExpression(new TruthLiteral(matches)), null);
+    }
     let result = active(frame.link.tree, source.layout, type, value, rowAt(node.types, 0));
     for (let i: uint32 = 1; i < rowCount(node.types); i += 1) {
         const test = active(frame.link.tree, source.layout, type, value, rowAt(node.types, i));
@@ -180,7 +204,6 @@ export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionR
 
 export function writeCast(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Cast<Use>): Stored {
     const input = writeUse(frame, source, node.value);
-    const from = source.body.expression(node.value.expression).type;
     const to = source.body.expression(id).type;
     const numeric = node.numeric;
     if (numeric !== null) {
@@ -191,8 +214,7 @@ export function writeCast(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     if (delivery !== null) {
         return new Stored(buildView(frame, source, delivery, input), null);
     }
-    const value = widensByArm(source.layout, from, to) ? frame.keep(input.value, null) : input.value;
-    return new Stored(widen(frame.link.tree, source, from, to, value), input.key);
+    return writeAs(frame, source, node.value, to, input);
 }
 
 export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Scalar<Use>): Stored {
@@ -277,10 +299,13 @@ export function writeConditional(frame: mut<Frame>, source: Source, id: Expressi
     const given = writeUse(frame, source, node.test);
     const test = decision(frame, source, node.test.decision, given, false);
     frame.enter();
-    const yes = writeUse(frame, source, node.yes);
+    const type = source.body.expression(id).type;
+    const yesValue = writeUse(frame, source, node.yes);
+    const yes = writeAs(frame, source, node.yes, type, yesValue);
     let first = frame.leave();
     frame.enter();
-    const no = writeUse(frame, source, node.no);
+    const noValue = writeUse(frame, source, node.no);
+    const no = writeAs(frame, source, node.no, type, noValue);
     let second = frame.leave();
     if (first.count() === 0 && second.count() === 0 && yes.key === null && no.key === null) {
         return new Stored(frame.link.tree.addExpression(new Choice(test.value, yes.value, no.value)), null);
@@ -381,8 +406,27 @@ export function writeFunctionValue(
     let captures = createList<Stored>();
     for (let i: uint32 = 0; i < rowCount(node.captures); i += 1) {
         const use = rowAt(node.captures, i);
-        const item = writeUse(frame, source, use);
         const place: borrow<Location | null> = use.place;
+        if (
+            place !== null &&
+            is<BindingRef>(place.root) &&
+            rowCount(place.path) === 0 &&
+            is<Lend>(use.access) &&
+            use.save === null
+        ) {
+            const local = source.body.binding(place.root);
+            if (
+                local.storage.captured &&
+                !local.storage.sharedCell &&
+                !local.storage.addressRequired &&
+                frame.homes.key(place.root) === null
+            ) {
+                const lexical = operand(frame, source, use, false);
+                appendRow(captures, lexical);
+                continue;
+            }
+        }
+        const item = writeUse(frame, source, use);
         if (
             place !== null &&
             is<BindingRef>(place.root) &&
@@ -432,8 +476,8 @@ export function writeCall(
         frame.enter();
         const item =
             i === 0 && receiver !== null
-                ? writeUse(frame, source, receiver)
-                : writeUse(frame, source, rowAt(node.inputs, i - skip));
+                ? callInput(frame, source, node.target, receiver, i)
+                : callInput(frame, source, node.target, rowAt(node.inputs, i - skip), i);
         const prefix = frame.leave();
         if (prefix.count() !== 0) {
             first = holdInputs(frame, args, first);
@@ -781,4 +825,39 @@ export function decision(
         frame.statement(new If(test, take, skip));
     }
     return saved;
+}
+
+export function writeAs(frame: mut<Frame>, source: Source, use: Use, target: TypeId, value: Stored): Stored {
+    const from = source.body.expression(use.expression).type;
+    if (value.key !== null || from.same(target)) {
+        return value;
+    }
+    const input = widensByArm(source.layout, from, target) ? frame.keep(value.value, null) : value.value;
+    return new Stored(widen(frame.link.tree, source, from, target, input), null);
+}
+
+function callInput(frame: mut<Frame>, source: Source, invocation: Invocation, use: Use, index: uint32): Stored {
+    const target: borrow<Target> = invocation.target;
+    if (is<MachineTarget>(target)) {
+        return writeUse(frame, source, use);
+    }
+    const signature: borrow<CallSignature | TypeId> = invocation.signature;
+    let pass = true;
+    if (use.mode.mutable() && is<Id<InstanceKey>>(target) && is<Host>(invocation.domain)) {
+        const number = source.layout.selection.facts.bodies.instance(target);
+        if (source.layout.selection.facts.index.body(number)) {
+            const body = source.layout.selection.body(number, new Host());
+            const receiver = body.signature.receiver;
+            const formal =
+                index === 0 && receiver !== null
+                    ? receiver
+                    : rowAt(body.signature.parameters, receiver === null ? index : index - 1);
+            pass = !direct(source.program, source.layout.selection, body, formal);
+        }
+    }
+    const input = operand(frame, source, use, pass);
+    const type = is<CallSignature>(signature)
+        ? source.program.input(source.program.at(signature.inputs, index)).type
+        : source.program.types.parameterType(signature, index);
+    return writeAs(frame, source, use, type, input);
 }

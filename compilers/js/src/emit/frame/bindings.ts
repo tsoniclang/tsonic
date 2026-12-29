@@ -5,7 +5,7 @@ import { type BindingRef } from "@core/bodies/structure";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import { createList, type List, rowAt, rowCount } from "@platform/list";
 import { type Binding, ConstructorBody, type SelectedBody } from "@program/targets/control/bodies";
-import { cell } from "../../layout/loans/forms.js";
+import { cell, direct } from "../../layout/loans/forms.js";
 import { replaceable } from "../../layout/model/shape.js";
 import { Binding as Native } from "../../tree/binding.js";
 import { Element, type Expression } from "../../tree/expression.js";
@@ -39,6 +39,22 @@ function captures(source: Source): Uint32Vector {
     return move(positions);
 }
 
+function directInputs(source: Source): Uint32Vector {
+    const body: borrow<SelectedBody> = source.body;
+    let result = zeros(rowCount(body.bindings));
+    const receiver = body.signature.receiver;
+    if (receiver !== null && direct(source.program, source.layout.selection, body, receiver)) {
+        result.replace(receiver.position, 1);
+    }
+    for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
+        const input = rowAt(body.signature.parameters, i);
+        if (direct(source.program, source.layout.selection, body, input)) {
+            result.replace(input.position, 1);
+        }
+    }
+    return move(result);
+}
+
 export class Homes {
     private readonly owner: uint32;
     private readonly values: IdList<Expression>;
@@ -51,6 +67,7 @@ export class Homes {
         const body: borrow<SelectedBody> = source.body;
         const form = body.form;
         const slots = captures(source);
+        const inputs = directInputs(source);
         let values = new IdList<Expression>();
         let bases = new IdList<Expression>();
         let keys = zeros(rowCount(body.bindings));
@@ -59,7 +76,7 @@ export class Homes {
         for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
             const row = rowAt(body.bindings, i);
             const captured = slots.at(i);
-            const keyed = replaceable(source.program.types, row.type, row.mode.local());
+            const keyed = inputs.at(i) === 0 && replaceable(source.program.types, row.type, row.mode.local());
             const boxed = cell(row);
             let base: ExpressionId;
             let key: ExpressionId | null = null;

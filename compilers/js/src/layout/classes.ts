@@ -143,7 +143,11 @@ export class Classes {
                 }
                 const body = selection.body(i, new Host());
                 const receiver = body.signature.receiver;
-                if (receiver === null || body.binding(receiver).storage.addressRequired) {
+                if (
+                    receiver === null ||
+                    body.binding(receiver).storage.addressRequired ||
+                    body.binding(receiver).storage.replacesInput
+                ) {
                     continue;
                 }
             }
