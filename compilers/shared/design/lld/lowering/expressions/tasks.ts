@@ -69,6 +69,21 @@ export class Finish implements ImplicitlyCopyable {
 }
 
 /** [lld]
+ * Finish a coalescing expression whose left operand is always absent.
+ * Keep its evaluation before the fallback. Widen the fallback only when
+ * the surrounding place has no further projection.
+ */
+export class Fallback implements ImplicitlyCopyable {
+    readonly visit: Visit;
+    readonly child: ExpressionId;
+    readonly widenTo: TypeId | null;
+
+    constructor(visit: Visit, child: ExpressionId, widenTo: TypeId | null) {
+        design();
+    }
+}
+
+/** [lld]
  * Suspend the parent while evaluating each branch. Preserve the completed
  * test and its decision in the fork across both arms, including empty ones.
  */
@@ -223,6 +238,7 @@ export type Task =
     | Visit
     | Fill
     | Finish
+    | Fallback
     | Arm
     | Project
     | Selection

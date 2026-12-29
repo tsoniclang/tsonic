@@ -15,6 +15,8 @@ import {
     accountReadings,
     awaitedAccess,
     callablePairs,
+    switchSubjects,
+    mutableAddresses,
     capturedAddress,
     closureUses,
     compileBodyClient,
@@ -95,9 +97,11 @@ test("every admitted root publishes both cleanup projections in each reached dom
         await context.test("reject " + name, () => rejectDamaged(api, damage));
     }
     await context.test("reject a noncopyable load without acquisition", () => missingAccess(api));
+    await context.test("read stable switch subjects directly and preserve projections", () => switchSubjects(api));
     await context.test("list each selected callable widening once in supplier order", () => callablePairs(api));
     await context.test("prove every value use of a local closure is a direct call", () => closureUses(api));
     await context.test("forward whole writes and stop at fields", () => inputReplacement(api));
+    await context.test("require mutable argument addresses only for replacement", () => mutableAddresses(api));
     await context.test("separate lexical capture from a retained address", () => capturedAddress(api));
     await context.test("initialize owned input homes once before suspension", () => entryHomes(api));
     await context.test("await takes fresh tasks with both owned and scalar results", () => awaitedAccess(api));

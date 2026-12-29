@@ -36,7 +36,7 @@ import {
     type StartId,
 } from "../../../core/bodies/release.js";
 import type { Child, Pause } from "../../../core/bodies/links.js";
-import { Loop, Sequence, Traversal } from "../../../core/bodies/statements.js";
+import { Loop, Protected, Sequence, Traversal } from "../../../core/bodies/statements.js";
 import { ExpressionRef, Point, ProofOnly, StatementRef } from "../../../core/bodies/structure.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import { Call } from "../../../core/operations/call.js";
@@ -48,7 +48,7 @@ import { Write } from "../../../core/operations/transfer.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { Outline } from "../../rows/outline.js";
-import { ClosingBody, Normal, Raising, Returning, Value } from "../../../core/bodies/ways.js";
+import { Breaking, ClosingBody, Normal, Raising, Returning, Value } from "../../../core/bodies/ways.js";
 import type { Actions } from "./exits.js";
 
 export function proofOnly(code: Verified, point: Point): boolean {
@@ -404,8 +404,55 @@ function changedStarts(code: Verified, actions: Actions): Uint32Vector {
     return move(changed);
 }
 
-// Resolve forwarding chains once. A named completion stops the chain
-// even when no end runs there. Only unnamed normal steps can forward.
+function samePoint(x: Point, y: Point): boolean {
+    return (
+        x.phase === y.phase &&
+        (is<StatementRef>(x.node)
+            ? is<StatementRef>(y.node) && x.node.position === y.node.position
+            : is<ExpressionRef>(y.node) && x.node.position === y.node.position)
+    );
+}
+
+// A route may be shared. Only a unique preceding start can establish
+// that a named completion belongs to the same public occurrence.
+function sourceStarts(code: Verified): Uint32Vector {
+    let sources = zeros(code.routeCount());
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        const answer = code.answer(new Id<Start>(i));
+        if (is<Possible>(answer)) {
+            const at = answer.route.position;
+            const old = sources.at(at);
+            sources.replace(at, old === 0 ? i + 1 : code.startCount() + 1);
+        }
+    }
+    return move(sources);
+}
+
+function consecutive(code: Verified, points: List<Point | null>, number: uint32, step: StartId): boolean {
+    if (number === 0 || number > code.startCount() || number === step.position + 1) {
+        return false;
+    }
+    const previous = new Id<Start>(number - 1);
+    const left = code.start(previous);
+    const right = code.start(step);
+    const a = left.site;
+    const b = right.site;
+    if (
+        !is<Edge>(a) ||
+        !is<Edge>(b) ||
+        !a.way.same(wayCompleted) ||
+        a.operation.same(b.operation) ||
+        !same(left, right)
+    ) {
+        return false;
+    }
+    const x = rowAt(points, previous.position);
+    const y = rowAt(points, step.position);
+    return x !== null && y !== null && samePoint(x, y);
+}
+
+// Resolve forwarding chains once. A new public occurrence stops the
+// chain even when no end runs there.
 function terminals(code: Verified, links: Uint32Vector): Uint32Vector {
     const count = links.count();
     let result = zeros(count);
@@ -441,12 +488,15 @@ export class Landings {
     private readonly links: Uint32Vector;
     private readonly last: Uint32Vector;
     private readonly changed: Uint32Vector;
+    private readonly continuations: Uint32Vector;
     readonly conflict: Point | null;
 
     constructor(code: Verified, points: List<Point | null>, actions: Actions) {
         const changed = changedStarts(code, actions);
         let targets = createList<Point | null>();
         let links = zeros(code.routeCount());
+        const sources = sourceStarts(code);
+        let named = zeros(code.startCount());
         let linked = zeros(code.startCount());
         let conflict: Point | null = null;
         for (let i: uint32 = 0; i < code.routeCount(); i += 1) {
@@ -468,12 +518,19 @@ export class Landings {
                     if (step !== null) {
                         const actual = rowAt(points, step.position);
                         const answer = code.answer(step);
-                        if (actual !== null && !proofOnly(code, actual)) {
+                        const chain =
+                            actual !== null &&
+                            !proofOnly(code, actual) &&
+                            is<Normal>(code.route(id).reason) &&
+                            consecutive(code, points, sources.at(i), step);
+                        if (actual !== null && !proofOnly(code, actual) && !chain) {
                             target = actual;
+                            named.replace(step.position, 1);
                         } else if (
                             is<Possible>(answer) &&
                             is<Normal>(code.route(answer.route).reason) &&
-                            (resumption(code, step) ||
+                            (chain ||
+                                resumption(code, step) ||
                                 (!carriesWork(code, actions, step) && changed.at(step.position) === 0))
                         ) {
                             target = null;
@@ -490,6 +547,10 @@ export class Landings {
         }
         for (let i: uint32 = 0; i < code.startCount(); i += 1) {
             const id = new Id<Start>(i);
+            if (linked.at(i) !== 0 && named.at(i) !== 0) {
+                conflict = rowAt(points, i);
+                break;
+            }
             if (linked.at(i) === 0 && resumption(code, id)) {
                 const at = code.start(id).site;
                 if (is<Edge>(at)) {
@@ -506,12 +567,17 @@ export class Landings {
         this.links = move(links);
         this.last = move(last);
         this.changed = move(changed);
+        this.continuations = move(linked);
         this.conflict = conflict;
     }
 
     next(route: RouteId): StartId | null {
         const n = this.links.at(route.position);
         return n === 0 ? null : new Id<Start>(n - 1);
+    }
+
+    continued(id: StartId): boolean {
+        return this.continuations.at(id.position) !== 0;
     }
 
     changes(id: StartId): boolean {
@@ -528,14 +594,7 @@ function sameTarget(code: Verified, a: Landing, b: Landing): boolean {
     const x = a.point;
     const y = b.point;
     if (x !== null || y !== null) {
-        return (
-            x !== null &&
-            y !== null &&
-            x.phase === y.phase &&
-            (is<StatementRef>(x.node)
-                ? is<StatementRef>(y.node) && x.node.position === y.node.position
-                : is<ExpressionRef>(y.node) && x.node.position === y.node.position)
-        );
+        return x !== null && y !== null && samePoint(x, y);
     }
     const left = code.route(a.route).to;
     const right = code.route(b.route).to;
@@ -577,7 +636,16 @@ function sameWork(code: Verified, a: StartId, b: StartId): boolean {
     return sameAction(code.route(u.route).first, code.route(v.route).first);
 }
 
-function localPath(code: Verified, landings: Landings, a: StartId, b: StartId): boolean {
+function localRoute(route: Route, exhaustion: boolean): boolean {
+    if (!exhaustion) {
+        return is<Normal>(route.reason);
+    }
+    const reason = route.reason;
+    const to = route.to;
+    return is<Breaking>(reason) && is<AfterLoop>(to) && reason.loop.same(to.loop);
+}
+
+function localPath(code: Verified, landings: Landings, a: StartId, b: StartId, exhaustion: boolean): boolean {
     let left = a;
     let right = b;
     while (true) {
@@ -586,8 +654,8 @@ function localPath(code: Verified, landings: Landings, a: StartId, b: StartId): 
         if (
             !is<Possible>(x) ||
             !is<Possible>(y) ||
-            !is<Normal>(code.route(x.route).reason) ||
-            !is<Normal>(code.route(y.route).reason) ||
+            !localRoute(code.route(x.route), exhaustion) ||
+            !localRoute(code.route(y.route), exhaustion) ||
             landings.changes(left) ||
             landings.changes(right) ||
             !sameWork(code, left, right) ||
@@ -606,15 +674,20 @@ function localPath(code: Verified, landings: Landings, a: StartId, b: StartId): 
     }
 }
 
-export function commonCompletion(code: Verified, landings: Landings, rows: List<AlternativesAt>): boolean {
+export function commonLocal(
+    code: Verified,
+    landings: Landings,
+    rows: List<AlternativesAt>,
+    exhaustion: boolean,
+): boolean {
     let first: StartId | null = null;
     for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
         const row = rowAt(rows, i);
-        const id = row.completed;
+        const id = exhaustion ? row.left : row.completed;
         if (
             id === null ||
             row.failed !== null ||
-            row.left !== null ||
+            (exhaustion ? row.completed !== null : row.left !== null) ||
             row.yes !== null ||
             row.no !== null ||
             row.closed !== null ||
@@ -623,12 +696,90 @@ export function commonCompletion(code: Verified, landings: Landings, rows: List<
         ) {
             return false;
         }
-        if (first !== null && !localPath(code, landings, first, id)) {
+        if (first !== null && !localPath(code, landings, first, id, exhaustion)) {
             return false;
         }
         first = id;
     }
     return first !== null;
+}
+
+// A native finally cannot select a saved wait. Check its own completion
+// and each intervening scope, stopping at the resumption of that wait.
+function unchangedResume(
+    code: Verified,
+    landings: Landings,
+    actions: Actions,
+    id: StartId,
+    body: StatementRef,
+): boolean {
+    const incoming = code.start(id);
+    const waiting = incoming.waiting;
+    if (waiting === null) {
+        return false;
+    }
+    const tree = code.body.structure();
+    const owner = tree.link(code.waiting(waiting).protect).point.node;
+    if (!is<StatementRef>(owner)) {
+        return false;
+    }
+    const row = rowAt(tree.statements, owner.position);
+    if (!is<Protected>(row.kind)) {
+        return false;
+    }
+    const finalizer = row.kind.finalizer;
+    if (finalizer === null || finalizer.position !== body.position) {
+        return false;
+    }
+    let current = id;
+    while (true) {
+        const answer = code.answer(current);
+        if (!is<Possible>(answer) || landings.changes(current) || carriesWork(code, actions, current)) {
+            return false;
+        }
+        const route = code.route(answer.route);
+        if (!is<Normal>(route.reason)) {
+            return false;
+        }
+        const to = route.to;
+        if (is<ResumeWaiting>(to)) {
+            return to.waiting.same(waiting);
+        }
+        const next = landings.next(answer.route);
+        if (next === null || !same(incoming, code.start(next))) {
+            return false;
+        }
+        current = next;
+    }
+}
+
+export function resumesWaiting(
+    code: Verified,
+    landings: Landings,
+    actions: Actions,
+    point: Point,
+    rows: List<AlternativesAt>,
+): boolean {
+    const node = point.node;
+    if (!is<StatementRef>(node) || rowCount(rows) === 0) {
+        return false;
+    }
+    const row = rowAt(code.body.structure().statements, node.position);
+    if (!is<Sequence>(row.kind) || row.kind.fallthrough.phase !== point.phase) {
+        return false;
+    }
+    let possible = false;
+    for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+        const id = rowAt(rows, i).completed;
+        if (id === null || !is<Possible>(code.answer(id))) {
+            continue;
+        }
+        if (!unchangedResume(code, landings, actions, id, node)) {
+            return false;
+        }
+        possible = true;
+    }
+    return possible;
 }
 
 function leaves(code: Verified, id: StartId): boolean {
