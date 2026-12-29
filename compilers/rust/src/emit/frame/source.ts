@@ -32,6 +32,7 @@ import { Advance, Await, Choose, Leave, Produce, ReturnExit } from "@core/operat
 import { Begin, Widen } from "@core/operations/build";
 import type { Releasing } from "@program/targets/releasing";
 import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
+import { MachineTarget, ReplaceValue } from "@core/operations/machine";
 import { Call, ValueTarget } from "@core/operations/call";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -268,8 +269,10 @@ function inputs(
     }
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const operation = code.body.row(id).operation;
+        let replacement = false;
         if (is<Call>(operation)) {
             const target = layout.selection.index.target(slots.body, id, operation);
+            replacement = is<MachineTarget>(target) && is<ReplaceValue>(target.operation);
             if (is<Id<InstanceKey>>(target) && layout.selection.bodies.instance(target) === slots.body) {
                 slots.callsSelf = true;
             }
@@ -307,6 +310,11 @@ function inputs(
             const producer = at.producer;
             const made = code.body.row(producer).operation;
             const address = is<Call>(operation) && is<Borrow>(made);
+            // Evaluate the incoming value before activating the destination loan.
+            // Keep the address grant, including the checked projection and indices.
+            if (replacement && !address) {
+                continue;
+            }
             let plain = scalar(made) || is<Test>(made);
             if (is<Write>(made)) {
                 plain = is<Choose | Leave>(operation);

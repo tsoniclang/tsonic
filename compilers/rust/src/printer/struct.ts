@@ -1,3 +1,4 @@
+import { TaskStart } from "../tree/expression.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { cleanupBody, descent, endCall, endTail, header, releaseHeader, structureStep } from "./step.js";
 import { concat, decimal } from "../platform/format.js";
@@ -234,6 +235,10 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
     for (let n: uint32 = 0; n < call.count; n += 1) {
         out.text(", a");
         out.text(decimal(n));
+        const effect = call.effect;
+        if (is<TaskStart>(effect) && effect.caller && n + 1 === call.count) {
+            out.text(".clone()");
+        }
     }
     out.text(")");
     if (call.contract) {

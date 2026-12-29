@@ -6,6 +6,7 @@ import {
     Possible,
     type Start as Departure,
 } from "@core/bodies/release";
+import type { Selection } from "@program/targets/selection/selection";
 import { wayCompleted, wayEnded, wayFailed } from "@core/bodies/edge";
 import type { Block } from "../../tree/block.js";
 import { Id } from "@base/identity/id";
@@ -50,6 +51,28 @@ export function launch(
     if (!is<Call>(op)) {
         return statement;
     }
+    const selected: borrow<Selection> = ending.frame.layout.selection;
+    const body = ending.frame.uses.body;
+    const action = startCall(tree, ending, program, id, statement);
+    if (!tree.installed || !selected.index.retainsTask(body, id) || !is<Assign>(action)) {
+        return action;
+    }
+    const retained = new Launch(action.value, placeText(program, row.origin), 0, "retain", null);
+    return new Assign(action.target, tree.expressions.add(retained));
+}
+
+function startCall(
+    tree: mut<Tree>,
+    ending: Ending,
+    program: Program,
+    id: OperationId,
+    statement: Statement,
+): Statement {
+    const row = ending.code.body.row(id);
+    const op = row.operation;
+    if (!is<Call>(op)) {
+        return statement;
+    }
     const target = ending.frame.layout.selection.index.target(ending.frame.uses.body, id, op);
     if (!is<Id<InstanceKey>>(target)) {
         return statement;
@@ -71,7 +94,7 @@ export function launch(
     if (local > 1) {
         return new PinnedFrame(statement.target, statement.value, release, local);
     }
-    const task = new Launch(statement.value, placeText(program, row.origin), release, false, null);
+    const task = new Launch(statement.value, placeText(program, row.origin), release, "start", null);
     return new Assign(statement.target, tree.expressions.add(task));
 }
 
@@ -212,5 +235,5 @@ export function detach(tree: mut<Tree>, ending: Ending, program: Program, id: Op
     if (value === null) {
         return null;
     }
-    return new Evaluate(tree.expressions.add(new Launch(value, placeText(program, row.origin), 0, true, null)));
+    return new Evaluate(tree.expressions.add(new Launch(value, placeText(program, row.origin), 0, "detach", null)));
 }

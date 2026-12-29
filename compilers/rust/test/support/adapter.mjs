@@ -5,21 +5,17 @@ export const shared = name => import(new URL("../test/cases/" + name, import.met
 const { compiler, build } = await shared("current.mjs");
 const { projectOf } = await shared("read.mjs");
 
-const { addFrame, addExecutor } = await import(
+const { caseFrame, withCaseDriver } = await import(
     new URL("../test/program/entry/executor.mjs", import.meta.resolve("@tsonic/host/build"))
 );
 
-export const caseApi = {
-    ...api,
-    checkSource(project) {
-        addFrame(api, project);
-        addExecutor(api, project);
-        return api.checkSource(project);
-    },
-};
+export const caseApi = withCaseDriver(api, caseFrame);
 
-export function sourceProject(application) {
-    return build(api, projectOf({ modules: [], roots: [], library: !application, ambient: { project: ["lang:all"] } }));
+export function sourceProject(application, text = null) {
+    const instance = text === null ? "project" : "app";
+    const modules = text === null ? [] : [{ instance, module: "main.ts", text }];
+    const roots = text === null ? [] : [[instance, "main.ts"]];
+    return build(caseApi, projectOf({ modules, roots, library: !application, ambient: { [instance]: ["lang:all"] } }));
 }
 
 export function emit(program, root, names) {

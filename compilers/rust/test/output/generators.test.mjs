@@ -39,7 +39,7 @@ fn main() {
             exposed
                 ? `
         use tsonic_runtime::sequence::Advance;
-        let mut xs = unsafe { library::outer(4)?.transfer() };
+        let mut xs = unsafe { library::outer(4).transfer() };
         for n in [4, 3, 2, 1] {
             let Advance::Item(rest, item) = xs.next() else { panic!() };
             assert_eq!(item, n);
@@ -340,7 +340,7 @@ fn main() {
         for stop in [true, false] {
             for fail in [true, false] {
                 let n = if stop { 7 } else { 18 };
-                assert_eq!(library::sum(stop, fail)?, if fail { -n } else { n });
+                assert_eq!(library::sum(stop, fail), if fail { -n } else { n });
             }
         }
         Ok(())
@@ -465,7 +465,7 @@ fn main() {
                 let input = Owned::new(rest, TryRelease::try_release);
                 let stream = if changed { library::plus(input) } else { library::relay(input) };
                 assert_eq!(events.get(), 1);
-                let result = library::read(stream?, stop);
+                let result = library::read(stream, stop);
                 if fail { assert_eq!(result.unwrap_err().place(), "inner"); }
                 else { assert_eq!(result?, if stop { 2 + changed as i32 } else { 23 + 11 * changed as i32 }); }
                 assert_eq!(events.get(), if stop { 124 } else { 1235 });

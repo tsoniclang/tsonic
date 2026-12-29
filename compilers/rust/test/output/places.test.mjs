@@ -640,3 +640,22 @@ test("a failed constructor ends either the installed field or the assembled rece
     assert.match(body, /Release::release\(part\d+\)/);
     assert.match(body, /Release::release\(crate::tsonic_types::Pair \{/);
 });
+
+test("nested fixed mutable arguments split a repeated outer index only once", () => {
+    const { project, body } = example(`
+        function change(a: mut<int32>, b: mut<int32>, c: mut<int32>): void {
+            a += 1;
+            b += 2;
+            c += 3;
+        }
+        export function run(): int32 {
+            let m: int32[2][2] = [[1,2],[3,4]];
+            change(m[1][0], m[0][1], m[1][1]);
+            return m[1][0] * 100 + m[0][1] * 10 + m[1][1];
+        }
+    `);
+    assert.match(body, /get_disjoint_mut\(\[1usize, 0usize\]\)/);
+    assert.match(body, /get_disjoint_mut\(\[0usize, 1usize\]\)/);
+    assert.doesNotMatch(body, /&raw|\.get_unchecked/);
+    checkClient(project, "assert_eq!(library::run(), 447);");
+});
