@@ -48,6 +48,7 @@ export function makeFields(
     design();
 }
 
+/** [lld] For a borrowed pointer arm construct the destination typed Optional explicitly. Convert the pointer at the input of the Optional while the granted origin is known. Do not assume implicit conversion through a nested generic. */
 export function insertField(
     link: mut<Link>,
     union: TypeId,
@@ -58,7 +59,12 @@ export function insertField(
     design();
 }
 
-/** [lld] Repack a field read into another field read. Preserve the dynamic tag, forward matching typed optional fields by identity in destination order and supply None for additional arms. Never unwrap a possibly inactive field. */
+/** [lld] Repack a field read into another field read. Preserve the dynamic tag, match fields by arm identity in destination order and supply None for additional arms. A nested optional pointer with a more precise origin needs an explicit typed Optional at the destination. Read its value only under its presence test. Preserve the backing and read access. Never cast away an origin. */
 export function readFields(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Wrap a present pointer for an optional read field of the declared arm. Its origin conversion must be accepted by Mojo at the pointer boundary. */
+function readItem(link: mut<Link>, arm: TypeId, value: ExpressionId): ExpressionId {
     design();
 }

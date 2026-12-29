@@ -103,3 +103,8 @@ export function frameType(link: mut<Link>, body: uint32): Id<Type> {
 export function frameTypeAt(link: mut<Link>, position: uint32): Id<Type> {
     design();
 }
+
+/** [lld] A read of a type containing an inline cell that would otherwise use an ordinary place is passed as its typed pointer. Use the same convention on calls, function entry and suspended entry. Whole read values, mutable references and device register values retain their own conventions. */
+export function cellInput(link: Link, type: TypeId, content: PassingMode): boolean {
+    design();
+}

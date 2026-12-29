@@ -60,3 +60,14 @@ export function invoke(
 ): ExpressionId | null {
     design();
 }
+
+/** [lld] At a host function or dispatch boundary deliver the typed pointer for a read of an inline cell. A projected read reuses its pointer. A separately declared native method receives self directly. Device, machine and library operations use their own conventions. */
+export function callInput(
+    reading: Reading,
+    frame: mut<Frame>,
+    call: Call<Use, Invocation>,
+    input: Use,
+    value: ExpressionId,
+): ExpressionId {
+    design();
+}

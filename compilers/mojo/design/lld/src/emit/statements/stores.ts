@@ -11,7 +11,7 @@ import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
 import type { ExpressionId } from "../frame/expression.js";
-import type { InstallValue } from "@program/targets/control/cleanup";
+import type { Entry, InstallValue } from "@program/targets/control/cleanup";
 
 /** [lld] Own the prepared operands of one replacement across both successful and failing ends. The destination determines how to install. A native variable or direct field has Mojo initialization tracking, including an out receiver during construction. A take through a pointer or another untracked projection instead requires fillplace. Never decide this from the incoming type. Nested cleanup gets its own installation. */
 export class Installation implements ImplicitlyCopyable {
@@ -48,7 +48,7 @@ export function install(
     design();
 }
 
-/** [lld] Install for the active row. The caller controls the selector and completes a direct installation. Record replacement at the actual installation plan. */
+/** [lld] Install for the active row. The caller controls the selector and completes a direct installation. Record replacement at the actual installation plan. Stage a computed right side before any intervening end, flag change, branch or failure region. For an immediate install with no saved input the native assignment itself is the delivery. In reading 1 total = total + x needs no temporary. In File the constructor input currently names a selected save. In work the copied read has a selected whole backing. Preserve a required backing across the call, and otherwise leave the value in place when Mojo can pass it directly. */
 function replaceAt(
     reading: Reading,
     frame: mut<Frame>,
@@ -67,5 +67,10 @@ export function splitOwner(
     owner: ExpressionId,
     skipped: BindingRef,
 ): void {
+    design();
+}
+
+/** [lld] True only for an entry starting with its own unguarded Install and no samples, changes or failure handler before that installation. Inspect the first selected action only. */
+function immediateInstall(reading: Reading, entry: Entry): boolean {
     design();
 }
