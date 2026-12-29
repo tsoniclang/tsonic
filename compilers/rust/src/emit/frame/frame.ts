@@ -46,6 +46,8 @@ export class Frame {
     readonly owner: uint32;
     readonly storage: List<Home>;
     context: FinalizeAt | null;
+    usesPending: boolean;
+    insideFinalizer: boolean;
     assembled: boolean;
     private blocks: Uint32Vector;
     private pending: IdList<Statement>;
@@ -115,6 +117,8 @@ export class Frame {
         this.storage = move(storage);
 
         this.context = null;
+        this.usesPending = false;
+        this.insideFinalizer = false;
         this.assembled = false;
         this.blocks = new Uint32Vector(0xffff_ffff);
         this.pending = new IdList<Statement>();

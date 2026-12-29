@@ -30,7 +30,6 @@ export function install(frame: mut<Frame>, page: Source, work: InstallValue, pre
     design();
 }
 
-
 /** [lld] Match the existing route number to the innermost Waiting.entry of each supplied native group. Stage the right operand only once. */
 function splitReplacement(frame: mut<Frame>, page: Source, event: Event, input: Prepared): boolean {
     design();

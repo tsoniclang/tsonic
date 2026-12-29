@@ -282,6 +282,10 @@ function writeDestructure(frame: mut<Frame>, page: Source, id: StatementRef, nod
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         const binding = part.binding;
+        if (binding !== null && eventAt(page.body, part.acquire).priorWrite) {
+            const name = frame.name(binding);
+            frame.tree.markWrite(name);
+        }
         if (dynamic && binding !== null) {
             const param = new Parameter(frame.name(binding), frame.type(page, binding));
             frame.statement(new Local(param));
@@ -341,6 +345,9 @@ function writePatternCheck(frame: mut<Frame>, page: Source, id: StatementRef, no
     const delivered = node.delivery;
     if (delivered !== null) {
         const target = frame.name(delivered.binding);
+        if (eventAt(page.body, delivered.acquire).priorWrite) {
+            frame.tree.markWrite(target);
+        }
         const staged = frame.local(delivered.staged);
         const source = page.body.binding(delivered.staged).type;
         const destination = page.body.binding(delivered.binding).type;
@@ -572,9 +579,18 @@ function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node:
         return;
     }
     const outer = frame.context;
+    const earlier = frame.usesPending;
+    const inside = frame.insideFinalizer;
     frame.context = active;
+    frame.usesPending = false;
+    frame.insideFinalizer = true;
     const cleanup = block(frame, page, finalizer);
     const resume = completes(frame, page, finalizer);
+    if (frame.usesPending) {
+        forward = false;
+    }
+    frame.usesPending = earlier;
+    frame.insideFinalizer = inside;
     frame.context = outer;
     let wrapped = new Finalized(finalizer.position, body, cleanup, carries);
     wrapped.forward = forward;

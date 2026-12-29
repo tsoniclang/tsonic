@@ -56,6 +56,7 @@ import {
     Negated,
     Template,
     TextValue,
+    PendingPart,
     Variable,
 } from "../tree/expression.js";
 import { Character, Literal } from "../tree/literal.js";
@@ -185,6 +186,13 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
         out.text(character(row.scalar));
     } else if (is<TextValue>(row)) {
         textValue(out, row);
+    } else if (is<PendingPart>(row)) {
+        if (row.payload) {
+            out.text("match ");
+        }
+        out.text("_ts0_pending");
+        out.text(decimal(row.label));
+        out.text(row.payload ? ".1 { Ok(Some(value)) => value, _ => unreachable!() }" : ".0");
     } else if (is<Variable>(row)) {
         out.text(binding(tree, row.name));
     } else if (is<Cloned | Negated>(row)) {

@@ -33,6 +33,15 @@ export class Instruction implements ImplicitlyCopyable {
     }
 }
 
+export class PendingPart implements ImplicitlyCopyable {
+    readonly label: uint32;
+    readonly payload: boolean;
+    constructor(label: uint32, payload: boolean) {
+        this.label = label;
+        this.payload = payload;
+    }
+}
+
 export class Variable implements ImplicitlyCopyable {
     readonly name: Id<Binding>;
     constructor(name: Id<Binding>) {
@@ -361,6 +370,7 @@ export type Expression =
     | Builtin
     | Cloned
     | Literal
+    | PendingPart
     | Variable
     | Binary
     | Negated

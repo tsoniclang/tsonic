@@ -1,7 +1,9 @@
+import { Address, Builtin, Element, type Expression } from "../../tree/expression.js";
+import { IdList } from "@base/identity/list";
 import { Task, AsyncSequence, SequenceBody } from "@program/targets/control/bodies";
 import { Raise, Finish, EntryKey } from "@program/targets/control/events";
-import { type Action, Arrive } from "@program/targets/control/cleanup";
-import { SaveEnd, ReportEnd } from "../../tree/statement.js";
+import { Action, Arrive, EndValue } from "@program/targets/control/cleanup";
+import { SaveEnd, ReportEnd, End as EndCall, Destroy } from "../../tree/statement.js";
 import { entryBlock, Prepared } from "./entries.js";
 import type { Block } from "../../tree/block.js";
 import type { CleanupInput } from "./entries.js";
@@ -13,7 +15,7 @@ import { is, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { Guarded, Install } from "@program/targets/control/cleanup";
 import { Branch } from "../../tree/statement.js";
-import { finishInterval, depart } from "../statements/exits.js";
+import { finishInterval, depart, proceed } from "../statements/exits.js";
 import { install } from "../statements/stores.js";
 import type { InstallValue } from "@program/targets/control/cleanup";
 import { Error } from "@platform/core";
@@ -21,7 +23,7 @@ import { sampled } from "./entries.js";
 import { writeEnd, applyChanges } from "./ends.js";
 
 import type { mut } from "@platform/core";
-import type { Frame } from "../frame/frame.js";
+import type { Frame, ExpressionId } from "../frame/frame.js";
 import { type GeneralRef, StepRef } from "@program/targets/control/cleanup";
 
 export function writeGeneral(frame: mut<Frame>, page: Source, plan: GeneralRef): void {
@@ -62,6 +64,40 @@ export function writeStep(frame: mut<Frame>, page: Source, at: StepRef, input: C
         install(frame, page, value, is<Prepared>(input) ? input : null);
     } else {
         const failed: borrow<Departure | null> = step.failure;
+        const after = step.success;
+        if (
+            failed === null &&
+            after !== null &&
+            is<EndValue>(work) &&
+            is<Prepared>(input) &&
+            is<Element>(frame.tree.expressions.at(input.place))
+        ) {
+            const following = rowAt(rowAt(page.cleanup.generals, after.plan.position).steps, after.position);
+            if (is<Action>(following) && following.failure === null && rowCount(following.before) === 0) {
+                const action: borrow<Work> = following.work;
+                if (is<Install>(action)) {
+                    const selected = rowAt(page.cleanup.entries, action.entry.position);
+                    const value: borrow<InstallValue | null> = selected.install;
+                    if (value === null || selected.key.owner.serial !== action.entry.owner.serial) {
+                        throw new Error("Missing indexed installation");
+                    }
+                    const old = exchange(frame, input);
+                    const executor = page.layout.releaseExecutor(work.type) !== null;
+                    if (page.layout.releasing.throws(work.type)) {
+                        frame.statement(new EndCall(old, null, executor));
+                    } else {
+                        const native = page.layout.drops(page.program, work.type) || !page.layout.ends(work.type);
+                        frame.statement(new Destroy(old, native, executor));
+                    }
+                    proceed(frame, page, value.at);
+                    const rest = following.success;
+                    if (rest !== null) {
+                        writeStep(frame, page, rest, input);
+                    }
+                    return;
+                }
+            }
+        }
         if (failed !== null && commonInstall(frame, page, step, failed, input)) {
             return;
         }
@@ -126,8 +162,15 @@ function commonInstall(frame: mut<Frame>, page: Source, step: Action, failed: De
         throw new Error("Missing common installation");
     }
     const saved = frame.fresh();
-    writeEnd(frame, page, end, new SaveEnd(saved), input);
-    install(frame, page, value, is<Prepared>(input) ? input : null);
+    if (is<Prepared>(input) && is<EndValue>(end) && is<Element>(frame.tree.expressions.at(input.place))) {
+        const old = exchange(frame, input);
+        const executor = page.layout.releaseExecutor(end.type) !== null;
+        frame.statement(new EndCall(old, new SaveEnd(saved), executor));
+        proceed(frame, page, value.at);
+    } else {
+        writeEnd(frame, page, end, new SaveEnd(saved), input);
+        install(frame, page, value, is<Prepared>(input) ? input : null);
+    }
     const following = entry.success;
     const direct =
         is<Finish>(failed.arrival) &&
@@ -149,4 +192,12 @@ function commonInstall(frame: mut<Frame>, page: Source, step: Action, failed: De
         writeStep(frame, page, success, input);
     }
     return true;
+}
+
+function exchange(frame: mut<Frame>, input: Prepared): ExpressionId {
+    let args = new IdList<Expression>();
+    args.append(frame.expression(new Address(input.place, true, true)));
+    args.append(input.value);
+    const inputs = frame.tree.expressions.run(args);
+    return frame.expression(new Builtin("std::mem::replace", inputs, false));
 }

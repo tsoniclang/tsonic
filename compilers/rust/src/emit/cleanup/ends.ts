@@ -1,9 +1,12 @@
 import { Prepared, RangeCall } from "./entries.js";
-import { Method } from "../../tree/expression.js";
+import { Sequence, type StatementKind } from "@core/bodies/statements";
+import { ReturnResult, type Use, type Suspension, type ItemDelivery } from "@program/targets/control/events";
+import { eventAt } from "../frame/events.js";
+import { Method, PendingPart } from "../../tree/expression.js";
 import type { EndFailure } from "../../tree/statement.js";
 import type { CleanupInput } from "./entries.js";
 import type { Source } from "../frame/source.js";
-import { type uint32, is, Error } from "@platform/core";
+import { type uint32, type borrow, is, Error } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
 import { Truth, Negated } from "../../tree/expression.js";
@@ -37,6 +40,19 @@ export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndF
             is<BindingRef>(root) && rowCount(end.value.path) === 0
                 ? ownerValue(frame, root, true, false)
                 : location(frame, page, end.value);
+        const active = frame.context;
+        if (frame.insideFinalizer && active !== null && is<BindingRef>(root) && rowCount(end.value.path) === 0) {
+            const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(active.body).kind;
+            if (is<Sequence>(node)) {
+                const enter = eventAt(page.body, node.enter).at(active.context);
+                const pending = rowAt(enter.context.waiting, 0).pending;
+                const held = pending.payload;
+                if (is<ReturnResult>(pending.reason) && held !== null && held.position === root.position) {
+                    frame.usesPending = true;
+                    value = frame.expression(new PendingPart(active.body.position, true));
+                }
+            }
+        }
         if (
             slot !== null &&
             is<BindingRef>(root) &&

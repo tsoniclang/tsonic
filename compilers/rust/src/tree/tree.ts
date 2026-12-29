@@ -167,7 +167,7 @@ export class Tree {
                 const name = place.name;
                 const target = this.bindings.at(name);
                 const wanted = target.wanted;
-                if (target.local !== null || (wanted !== null && wanted === "part")) {
+                if ((target.local !== null && row.authored === null) || (wanted !== null && wanted === "part")) {
                     this.writeBinding(name, loop);
                 }
             }
