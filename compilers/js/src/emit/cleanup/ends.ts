@@ -3,7 +3,6 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { editRow, type List, rowAt, rowCount } from "@platform/list";
-import type { ScopeRef } from "@core/bodies/structure";
 import type { SourceSite } from "@program/rows/program";
 import { type End, EndOffer, EndRange, EndValue } from "@program/targets/control/cleanup";
 import { BoundCheck, type Change, type Guard } from "@program/targets/control/events";
@@ -22,17 +21,19 @@ import type { Source } from "../frame/source.js";
 import { coordinate, content, placeAddress } from "../values/place.js";
 import { endAction, released } from "./release.js";
 
-export function initialize(frame: mut<Frame>, source: Source, scope: ScopeRef): void {
-    const region = rowAt(source.cleanup.regions, scope.position);
-    if (region === null) {
-        return;
-    }
-    for (let i: uint32 = 0; i < rowCount(region.initial); i += 1) {
-        const initial = rowAt(region.initial, i);
-        const id = frame.link.tree.bindings.add(new Binding("live"));
-        frame.guards.insert(initial.guard.scope.position, initial.guard.position, id.position);
-        const value = frame.link.tree.addExpression(new TruthLiteral(initial.value));
-        frame.statement(new Variable(id, value));
+export function initialize(frame: mut<Frame>, source: Source): void {
+    for (let position: uint32 = 0; position < rowCount(source.cleanup.regions); position += 1) {
+        const region = rowAt(source.cleanup.regions, position);
+        if (region === null) {
+            continue;
+        }
+        for (let i: uint32 = 0; i < rowCount(region.initial); i += 1) {
+            const initial = rowAt(region.initial, i);
+            const id = frame.link.tree.bindings.add(new Binding("live"));
+            frame.guards.insert(initial.guard.scope.position, initial.guard.position, id.position);
+            const value = frame.link.tree.addExpression(new TruthLiteral(initial.value));
+            frame.statement(new Variable(id, value));
+        }
     }
 }
 

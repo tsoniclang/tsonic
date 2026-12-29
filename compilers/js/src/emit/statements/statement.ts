@@ -61,9 +61,17 @@ import {
     Switch,
     Variable,
 } from "../../tree/statement.js";
-import { applyChanges, initialize } from "../cleanup/ends.js";
+import { applyChanges } from "../cleanup/ends.js";
 import { complete, onExit, quiet } from "../cleanup/entries.js";
-import { bounds, decision, knownDecision, transferUse, writeAs, writeUse } from "../expressions/expression.js";
+import {
+    bounds,
+    decision,
+    knownDecision,
+    transferUse,
+    writeAs,
+    writeUse,
+    writeValue,
+} from "../expressions/expression.js";
 import { selectPlace } from "../expressions/places.js";
 import { binding, declare } from "../frame/bindings.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
@@ -103,7 +111,6 @@ export function writeStatement(frame: mut<Frame>, source: Source, id: StatementR
 }
 
 export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRef, node: Sequence): void {
-    initialize(frame, source, node.scope);
     complete(frame, source, node.enter);
     for (let i: uint32 = 0; i < rowCount(node.children); i += 1) {
         const child = rowAt(node.children, i);
@@ -231,6 +238,12 @@ export function writePatternCheck(frame: mut<Frame>, source: Source, id: Stateme
     }
 }
 
+function replacementValue(frame: mut<Frame>, source: Source, node: Store<Use>): Stored {
+    const target = source.body.expression(node.place.expression).type;
+    const input = writeUse(frame, source, node.value);
+    return writeAs(frame, source, node.value, target, input);
+}
+
 export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, node: Store<Use>): void {
     const destination = selectedAddress(frame, source, node.place);
     const previous = node.previous;
@@ -244,7 +257,7 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
     }
     const condition = node.condition;
     if (condition === null) {
-        const value = writeUse(frame, source, node.value);
+        const value = replacementValue(frame, source, node);
         replace(frame, source, node, destination, value);
         return;
     }
@@ -256,7 +269,7 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
     if (known !== null) {
         frame.effect(saved.value);
         if (known === condition.when) {
-            const value = writeUse(frame, source, node.value);
+            const value = replacementValue(frame, source, node);
             replace(frame, source, node, destination, value);
         }
         return;
@@ -264,7 +277,7 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
     const test = condition.presence ? present(frame.link.tree, saved.value) : saved.value;
     const branch = condition.when ? test : unary(frame.link.tree, operatorNot, test);
     frame.enter();
-    const value = writeUse(frame, source, node.value);
+    const value = replacementValue(frame, source, node);
     replace(frame, source, node, destination, value);
     const items = frame.leave();
     const yes = frame.link.tree.block(items);
@@ -297,8 +310,8 @@ export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef,
 }
 
 export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, node: Split<Use>): void {
-    const sourceValue = writeUse(frame, source, node.source);
-    const base = frame.keep(sourceValue.value, "source");
+    const sourceValue = writeValue(frame, source, node.source);
+    const base = frame.keep(sourceValue, "source");
     const boundary = writeUse(frame, source, node.at);
     const at = frame.keep(boundary.value, "boundary");
     const type = source.body.expression(node.source.expression).type;

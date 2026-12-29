@@ -1,3 +1,5 @@
+import { initialize } from "./cleanup/ends.js";
+import { emptyObject } from "./values/place.js";
 import { keywordThis } from "../tree/literal.js";
 import { kindTask } from "@types/domains/domains";
 import type { InstanceKey } from "@core/storage/key";
@@ -26,7 +28,7 @@ import {
     runtimeLibraryExecutor,
 } from "../runtime/catalog.js";
 import { Binding } from "../tree/binding.js";
-import { Anonymous, Arrow, Assign, type Expression, type FieldValue } from "../tree/expression.js";
+import { Anonymous, Arrow, Assign, type Expression } from "../tree/expression.js";
 import { operatorCoalesce } from "../tree/operator.js";
 import {
     asyncGeneratorRoutine,
@@ -41,7 +43,7 @@ import { inputNote } from "./attributes.js";
 import { nativeLimits } from "./cleanup/ordered.js";
 import { Stored } from "./values/place.js";
 import { declare, Homes } from "./frame/bindings.js";
-import { binary, invoke, invokeMember, list, nothing, object, reference } from "./frame/expression.js";
+import { binary, invoke, invokeMember, list, nothing, reference } from "./frame/expression.js";
 import { Frame } from "./frame/frame.js";
 import type { Link } from "./frame/link.js";
 import { Source } from "./frame/source.js";
@@ -153,6 +155,7 @@ export function writeBody(link: mut<Link>, source: Source): Anonymous {
     const inputs = parameters(frame, source);
     const params = frame.link.tree.bindings.run(inputs);
     frame.enter();
+    initialize(frame, source);
     const signature: borrow<Signature> = body.signature;
     for (let i: uint32 = 0; i < rowCount(signature.homes); i += 1) {
         const pair = rowAt(signature.homes, i);
@@ -179,7 +182,7 @@ export function writeBody(link: mut<Link>, source: Source): Anonymous {
     const plain = is<ConstructorBody>(form) && source.layout.classes.maker(body.signature.result.type) === null;
     if (is<ConstructorBody>(form) && (plain || cell(body.binding(form.receiver)))) {
         const initial = plain
-            ? object(frame.link.tree, new IdList<FieldValue>())
+            ? emptyObject(frame, source, body.binding(form.receiver).type)
             : frame.link.tree.addExpression(keywordThis);
         declare(frame, source, form.receiver, new Stored(initial, null));
     }

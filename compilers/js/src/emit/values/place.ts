@@ -9,11 +9,12 @@ import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@plat
 import { fieldAt } from "../../layout/model/place.js";
 import { ListShape, replaceable, SliceShape } from "../../layout/model/shape.js";
 import { concat, decimal } from "../../platform/format.js";
-import { Element } from "../../tree/expression.js";
+import { IdList } from "@base/identity/list";
+import { FieldValue, Element } from "../../tree/expression.js";
 import { operatorAdd } from "../../tree/operator.js";
 import type { Tree } from "../../tree/tree.js";
 import { constantValue } from "./constant.js";
-import { binary, type ExpressionId, integer, member, text } from "../frame/expression.js";
+import { object, nothing, binary, type ExpressionId, integer, member, text } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
@@ -179,4 +180,13 @@ export function coordinate(frame: mut<Frame>, source: Source, input: Location | 
         return content(frame.link.tree, address);
     }
     return constantValue(frame.link, source.program, source.layout, input);
+}
+
+export function emptyObject(frame: mut<Frame>, source: Source, type: TypeId): ExpressionId {
+    let fields = new IdList<FieldValue>();
+    if (written(source, type, "__proto__")) {
+        const empty = nothing(frame.link.tree);
+        fields.append(frame.link.tree.fields.add(new FieldValue("__proto__", empty)));
+    }
+    return object(frame.link.tree, fields);
 }

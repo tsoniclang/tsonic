@@ -14,6 +14,7 @@ import type { Fault } from "@types/domains/operators";
 import {
     type ExpressionKind,
     type ThroughLoan,
+    type Initializer,
     Literal,
     Element,
     Field,
@@ -40,7 +41,7 @@ import {
     Start,
     Wait,
 } from "@core/bodies/expressions";
-import { BindingRef, type ExpressionRef, type Point } from "@core/bodies/structure";
+import { Acquire, BindingRef, type ExpressionRef, type Point } from "@core/bodies/structure";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import type { Outcome, Location, Change, Suspension, Use } from "@program/targets/control/events";
 import {
@@ -51,7 +52,7 @@ import {
     type Invocation,
     Submissions,
 } from "@program/targets/control/bodies";
-import { Address, content, fieldAddress, Stored } from "../values/place.js";
+import { Address, content, fieldAddress, fieldRow, emptyObject, Stored } from "../values/place.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
@@ -62,7 +63,7 @@ import { UnionShape, ArrayShape, ListShape, SliceShape } from "../../layout/mode
 import { runtimeBackground, runtimeObserved, runtimeTakeTask } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { same } from "../adapters/helper.js";
-import { Spread, Assign, Choice, type Expression, type FieldValue } from "../../tree/expression.js";
+import { Spread, Assign, Choice, type Expression } from "../../tree/expression.js";
 import {
     operatorAdd,
     operatorAnd,
@@ -76,7 +77,7 @@ import { applyChanges } from "../cleanup/ends.js";
 import { complete, quiet, onExit, protectedWork } from "../cleanup/entries.js";
 import { releaser } from "../cleanup/release.js";
 import { eventAt, outcomesAt, silent, silentTransfer } from "../frame/events.js";
-import { list, binary, type ExpressionId, integer, member, object, reference, unary } from "../frame/expression.js";
+import { list, binary, type ExpressionId, integer, member, reference, unary } from "../frame/expression.js";
 import { FaultSite } from "../frame/frame.js";
 import { activeCase, resume, suspend } from "../suspension/resume.js";
 import { emptyArray, emptyList, zeroArray } from "../values/array.js";
@@ -95,13 +96,28 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
     const site = source.body.expression(id).site;
     const mark = frame.link.tree.current;
     frame.link.from(source.program, site);
-    const result = selected(frame, source, id, passLocation);
+    let result = selected(frame, source, id, passLocation);
+    const row = source.body.expression(id);
+    if (is<Read>(row.kind) || is<Projection<Use>>(row.kind)) {
+        for (let i: uint32 = 0; i < rowCount(row.events); i += 1) {
+            const event = rowAt(row.events, i);
+            if (is<Acquire>(event.phase) && !quiet(frame, source, event.point)) {
+                result = held(frame, result);
+                complete(frame, source, event.point);
+            }
+        }
+    }
     frame.link.tree.from(mark);
     return result;
 }
 
 export function writeUse(frame: mut<Frame>, source: Source, use: Use): Stored {
     return operand(frame, source, use, true);
+}
+
+export function writeValue(frame: mut<Frame>, source: Source, use: Use): ExpressionId {
+    const input = operand(frame, source, use, false);
+    return load(frame, input);
 }
 
 function operand(frame: mut<Frame>, source: Source, use: Use, passLocation: boolean): Stored {
@@ -378,6 +394,17 @@ export function writeCoalesce(
     return shortcut(frame, source, node.left, node, passLocation);
 }
 
+function initializer(frame: mut<Frame>, source: Source, type: TypeId, part: Initializer<Use>): Stored {
+    const shape = source.layout.shapes.at(type);
+    const target = is<ArrayShape>(shape)
+        ? shape.element
+        : is<ListShape>(shape)
+          ? shape.element
+          : fieldRow(source, type, part.position).type;
+    const input = writeUse(frame, source, part.value);
+    return writeAs(frame, source, part.value, target, input);
+}
+
 export function writeConstruct(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Construct<Use>): Stored {
     const type = source.body.expression(id).type;
     const shape = source.layout.shapes.at(type);
@@ -385,7 +412,7 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
         is<ListShape>(shape) &&
         !shape.packed &&
         same(source.layout, shape.element) &&
-        directList(frame, source, node)
+        directList(frame, source, node, shape.element)
     ) {
         return literalList(frame, source, node);
     }
@@ -397,7 +424,7 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
         const zero = integer(frame.link.tree, 0);
         initial = emptyList(frame.link, shape, zero);
     } else {
-        initial = object(frame.link.tree, new IdList<FieldValue>());
+        initial = emptyObject(frame, source, type);
     }
     declare(frame, source, node.receiver, new Stored(initial, null));
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
@@ -410,11 +437,11 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
             installGroup(frame, source, part, value);
             for (let j: uint32 = 0; j < rowCount(part.fields); j += 1) {
                 const field = rowAt(part.fields, j);
-                const input = writeUse(frame, source, field.value);
+                const input = initializer(frame, source, type, field);
                 installField(frame, source, receiver, field, input);
             }
         } else {
-            const input = writeUse(frame, source, part.value);
+            const input = initializer(frame, source, type, part);
             installField(frame, source, receiver, part, input);
         }
     }
@@ -669,6 +696,10 @@ function selected(frame: mut<Frame>, source: Source, id: ExpressionRef, passLoca
 }
 
 function load(frame: mut<Frame>, value: Stored): ExpressionId {
+    const field = value.field;
+    if (field !== null && field.companion !== null) {
+        return content(frame.link.tree, new Address(value.value, field.companion, null, null));
+    }
     return value.key === null ? value.value : content(frame.link.tree, new Address(value.value, value.key, null, null));
 }
 
@@ -769,7 +800,8 @@ function shortcut(
     }
     assign(frame, items, result, alternative);
     const body = frame.link.tree.block(items);
-    const test = decisive === null ? present(frame.link.tree, result.value) : result.value;
+    const current = load(frame, result);
+    const test = decisive === null ? present(frame.link.tree, current) : current;
     const enter = decisive !== null && !decisive ? test : unary(frame.link.tree, operatorNot, test);
     frame.statement(new If(enter, body, null));
     return result;
@@ -811,7 +843,7 @@ function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored
 }
 
 // A JS literal evaluates these operands in order without any prefix statements.
-function directList(frame: Frame, source: Source, node: Construct<Use>): boolean {
+function directList(frame: Frame, source: Source, node: Construct<Use>, element: TypeId): boolean {
     if (!quiet(frame, source, node.complete)) {
         return false;
     }
@@ -830,7 +862,10 @@ function directList(frame: Frame, source: Source, node: Construct<Use>): boolean
             if (!part.whole || !is<ListShape>(shape) || shape.packed || !simpleItem(frame, source, part.source)) {
                 return false;
             }
-        } else if (!simpleItem(frame, source, part.value)) {
+        } else if (
+            !source.body.expression(part.value.expression).type.same(element) ||
+            !simpleItem(frame, source, part.value)
+        ) {
             return false;
         }
     }
@@ -895,7 +930,8 @@ export function decision(
     applyChanges(frame, event.changes);
     onExit(frame, source, exits.completed);
     if (yes || no) {
-        const test = presence ? present(frame.link.tree, saved.value) : saved.value;
+        const current = load(frame, saved);
+        const test = presence ? present(frame.link.tree, current) : current;
         frame.enter();
         onExit(frame, source, exits.yes);
         const first = frame.leave();
