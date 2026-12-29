@@ -676,4 +676,8 @@ function prelude(out: mut<Writer>, tree: Tree, types: Tree): void {
     }
     out.text("#![deny(unsafe_op_in_unsafe_fn)]");
     out.line();
+    if (tree.usesAlloc || types.usesAlloc) {
+        out.text("extern crate alloc;");
+        out.line();
+    }
 }

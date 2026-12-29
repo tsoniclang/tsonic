@@ -2,10 +2,12 @@ import { carrierWord, type Carrier } from "@types/rows/carrier";
 import { optionalPayload } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
 import type { Layout } from "../../layout/layout.js";
-import type { borrow, mut } from "@platform/core";
+import type { borrow, mut, uint32 } from "@platform/core";
 import type { Tree } from "../../tree/tree.js";
 import type { Program } from "@program/rows/program";
-import { arrowPath } from "../../selection/names.js";
+import { startsAt, sliceUnits, scalarAt, unitLength } from "@platform/strings";
+import { unitWidth } from "@platform/text";
+import { arrowPath, identifier } from "../../selection/names.js";
 import { concat, decimal } from "../../platform/format.js";
 import { readPath, viewPath } from "../../layout/view.js";
 import {
@@ -235,4 +237,35 @@ export function lentArm(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null 
         return null;
     }
     return new Type("core::ptr::NonNull", tree.types.add(payload), null, null);
+}
+
+// Selection has validated the grammar. Preserve the syntax in
+// <Owner as Trait<Argument>>::member and escape only identifiers.
+export function rustPath(tree: mut<Tree>, path: string): string {
+    const length = unitLength(path);
+    let start: uint32 = 0;
+    let result = "";
+    for (let at: uint32 = 0; at <= length;) {
+        const code = at === length ? null : scalarAt(path, at);
+        if (code !== null && code !== 58 && code !== 60 && code !== 62 && code !== 44 && code !== 32) {
+            at += unitWidth(code);
+            continue;
+        }
+        if (start !== at) {
+            const word = sliceUnits(path, start, at) ?? "";
+            const root = word === "crate" || word === "self" || word === "Self" || word === "super";
+            const separator = word === "as" && start !== 0 && startsAt(path, start - 1, " as ");
+            if (startsAt(path, start, "alloc::") && (start === 0 || !startsAt(path, start - 1, ":"))) {
+                tree.usesAlloc = true;
+            }
+            result = concat(result, root || separator ? word : identifier(word));
+        }
+        if (code === null) {
+            break;
+        }
+        result = concat(result, sliceUnits(path, at, at + 1) ?? "");
+        at += 1;
+        start = at;
+    }
+    return result;
 }

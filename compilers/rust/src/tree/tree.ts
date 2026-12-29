@@ -60,6 +60,7 @@ import type { Parameter, Type } from "./type.js";
 // One output module. Its items are printed in the order in which they were added.
 export class Tree {
     unicodeModule: boolean;
+    usesAlloc: boolean;
     usage: Usage;
     activeArm: Id<Expression> | null;
     joint: PairIndex;
@@ -532,6 +533,7 @@ export class Tree {
 
     constructor() {
         this.unicodeModule = false;
+        this.usesAlloc = false;
         this.usage = new Usage();
         this.activeArm = null;
         this.joint = new PairIndex();

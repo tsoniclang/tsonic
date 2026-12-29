@@ -1,3 +1,5 @@
+import type { RustOptions } from "../../selection/options.js";
+import { satisfies } from "../../selection/arguments.js";
 import { callerParameter, externalExecutor } from "../../machine/driver.js";
 import { addresses, runtimeBody } from "./runtime.js";
 import { boundFresh, boundReceiver } from "@source/external";
@@ -35,7 +37,7 @@ import { Convention, Effects, Routine, requestsOnly, walkOnly } from "../../tree
 import { Declare, Assign, Return, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { type ArrowForm, Parameter, Type } from "../../tree/type.js";
-import { Forms, contentType, nativeArgument } from "../types/typing.js";
+import { Forms, contentType, nativeArgument, rustPath } from "../types/typing.js";
 import { children, convert, Side } from "./conversion.js";
 
 function nativeEffects(fails: boolean, isolated: boolean, inline: boolean): Effects {
@@ -48,14 +50,15 @@ export function foreign(
     tree: mut<Tree>,
     forms: Forms,
     id: ExternalId,
-    links: Links,
+    options: RustOptions,
     link: Link | null,
 ): Refusal | null {
     const program: borrow<Program> = forms.program;
+    const links: borrow<Links> = options.links;
     const external = program.external(id);
     const signature = external.signature;
     const site = siteOf(program, external.origin);
-    const args = argumentsOf(tree, forms, id, links, link);
+    const args = argumentsOf(tree, forms, id, options, link);
     if (is<Refusal>(args)) {
         return args;
     }
@@ -74,6 +77,7 @@ export function foreign(
         return internal("native result", site);
     }
 
+    const close = link.close === null ? null : rustPath(tree, link.close);
     const resultForm = links.conversion(link, signature.inputs.count);
     const target = foreignName(tree, forms, id, links, link);
     if (target === null) {
@@ -88,7 +92,7 @@ export function foreign(
     let adapter: Completion | null = null;
     if (link.waits) {
         const slot = tree.bindings.add(new Binding(0, null, false, null));
-        adapter = new Completion(slot, link.close);
+        adapter = new Completion(slot, close);
         const parameter = new Parameter(slot, new Type("_", null, null, null));
         rows.append(tree.addStatement(new Declare(parameter)));
         rows.append(tree.addStatement(new Assign(slot, value)));
@@ -108,7 +112,7 @@ export function foreign(
         forms,
         raw,
         conversion,
-        new Side(idResult, payload, false, true, link.waits ? null : link.close),
+        new Side(idResult, payload, false, true, link.waits ? null : close),
     );
     if (converted === null) {
         return new Refusal("RUST_LINK", "Result conversion does not match the declared Rust return type", site);
@@ -171,11 +175,11 @@ function foreignName(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Links
     }
     const run = tree.types.run(types);
     if (constantAccess(result)) {
-        return new ForeignName(path, run, "constant");
+        return new ForeignName(rustPath(tree, path), run, "constant");
     }
     const field = result === "field-write" || result === "field-ref" || startsField(result);
     if (!field) {
-        return new ForeignName(path, run, "call");
+        return new ForeignName(rustPath(tree, path), run, "call");
     }
     const at = lastUnits(path, "::");
     const member = at === null ? path : sliceUnits(path, at + 2, unitLength(path));
@@ -268,10 +272,11 @@ function argumentsOf(
     tree: mut<Tree>,
     forms: Forms,
     id: ExternalId,
-    links: Links,
+    options: RustOptions,
     link: Link | null,
 ): Arguments | Refusal {
     const program: borrow<Program> = forms.program;
+    const links: borrow<Links> = options.links;
     const external = program.external(id);
     const signature = external.signature;
     const site = siteOf(program, external.origin);
@@ -333,7 +338,15 @@ function argumentsOf(
         }
         let side = new Side(input.type, type, true, !lendsInput(program, signature, i), null);
         side.executor = external.rules.input(i).executor;
-        const value = convert(tree, forms, variable, links.conversion(link, i), side);
+        // A by-value native parameter may receive a read loan of a Copy
+        // handle. The source call retains its grant until this call ends.
+        const conversion = links.conversion(link, i);
+        const copy =
+            conversion === "direct" &&
+            type.name === "&" &&
+            program.copies(input.type) &&
+            satisfies(program, forms.layout, input.type, "core::marker::Copy", options.bounds);
+        const value = convert(tree, forms, variable, copy ? "copy" : conversion, side);
         if (value === null) {
             return new Refusal("RUST_LINK", "Input conversion does not match the declared Rust parameter", site);
         }
