@@ -37,7 +37,9 @@ for (const name of ["@tsonic/javascript", "@tsonic/csharp", "@tsonic/rust", "@ts
         const file = fileOf(c, view);
         const nodes = [read(c.rootNode(view, file))];
         for (const node of nodes) {
-            for (const child of read(c.children(view, node))) nodes.push(child.node);
+            for (const child of read(c.children(view, node))) {
+                nodes.push(child.node);
+            }
         }
         const call = nodes.find(node => read(c.nodeInfo(view, node)).kind === "Call");
         const context = read(c.contexts(view, call))[0];
@@ -55,7 +57,9 @@ for (const name of ["@tsonic/javascript", "@tsonic/csharp", "@tsonic/rust", "@ts
         assert.ok(errors.length > 0);
         assert.equal(read(c.sourceText(view, file, 0, source.length)), source);
         const answer = [read(c.printSignature(view, binding.signature)), nodes.length, errors];
-        if (answers.length) assert.deepEqual(answer, answers[0]);
+        if (answers.length) {
+            assert.deepEqual(answer, answers[0]);
+        }
         answers.push(answer);
     });
 }
