@@ -19,7 +19,7 @@ export function arrive(frame: mut<Frame>, source: Source, target: Arrival, pendi
 }
 
 /** [lld] Read a label already referenced by a jump. A loop never requests one just for its header. */
-export function usedLabel(frame: Frame, id: StatementRef): Id<Label> | null {
+export function usedLabel(frame: Frame, id: StatementRef, step: boolean): Id<Label> | null {
     design();
 }
 
@@ -28,7 +28,7 @@ export function label(frame: mut<Frame>, id: StatementRef, step: boolean): Id<La
     design();
 }
 
-/** [lld] Route a continue through the selected step when present and a break to the loop exit. */
-export function jump(frame: mut<Frame>, id: StatementRef, again: boolean): void {
+/** [lld] Read the target of a continue directly. Exit its body through the selected step, post-test or explicit continuation work when present. Otherwise continue the native loop. A break targets the loop exit. */
+export function jump(frame: mut<Frame>, source: Source, id: StatementRef, again: boolean): void {
     design();
 }

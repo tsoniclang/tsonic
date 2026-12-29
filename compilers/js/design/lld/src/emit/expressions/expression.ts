@@ -176,3 +176,14 @@ function holdInputs(frame: mut<Frame>, inputs: mut<List<Stored>>, first: uint32)
 export function transferUse(frame: mut<Frame>, source: Source, use: Use): Stored {
     design();
 }
+
+/** [lld] Keep an evaluated test across explicit changes and yes or no work, selecting by presence for coalescing. With silent paths keep the native conditional. */
+export function decision(
+    frame: mut<Frame>,
+    source: Source,
+    point: Point | null,
+    result: Stored,
+    presence: boolean,
+): Stored {
+    design();
+}

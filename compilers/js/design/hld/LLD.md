@@ -83,6 +83,8 @@ A full unmodified range of a dense array with identity element copies can use ar
 
 ## Control and cleanup
 
+At Use.decision and StoreCondition.decision read the named yes and no paths. Keep the tested value once before any explicit changes or edge work. For a presence test keep the original value for delivery as well. Use the native operator directly on silent paths. A loop test with no statement prefix goes in the while or do-while condition. Otherwise keep its work and conditional break inside the iteration at the selected phase. Allocate a body label only when a continue needs to execute an explicit step, post-test or continuation action first. This also applies to traversals. Read the named loop directly from a jump.
+
 One native declaration owns a selected home. A staged Construct declares its receiver before the parts and uses the same value identity for the result. If an operand save already has that direct home, keep it. A copy or a different home still needs its own binding. Use the native identities kept by Homes, without inspecting the emitted expression.
 
 Evaluate a return value or a thrown error before explicit cleanup. If the departure names a pending payload, store it at that home so a failing end can consume the displaced value. Carry it on the native stack for a silent departure. A fallible end followed by exactly the same unconditional Install on either outcome can use a native finally if the failure path has no other changes or work outside already open finalizers. Keep the installation at its original position relative to every residual action.

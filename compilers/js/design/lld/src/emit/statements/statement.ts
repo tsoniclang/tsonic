@@ -1,5 +1,4 @@
 import type { Stored } from "../values/place.js";
-import type { ExpressionId } from "../frame/expression.js";
 import type { Block } from "../../tree/block.js";
 import type { ExpressionId } from "../frame/expression.js";
 /** [lld] Dispatch the selected statement directly. Keep recursion in this file and use native fragments for children requiring preparation. */
@@ -153,5 +152,15 @@ function leave(frame: mut<Frame>, source: Source, id: StatementRef): BindingRef 
 
 /** [lld] Evaluate a return or error once before explicit exit work. Bind the selected pending home for cleanup, including loss of a displaced result. A silent exit uses the native expression. */
 function exitingValue(frame: mut<Frame>, source: Source, id: StatementRef, result: Stored): ExpressionId {
+    design();
+}
+
+/** [lld] Emit a pretest or posttest at its selected phase. Return the native header expression when there is no statement prefix, otherwise put the prefix and conditional break at the test. */
+function loopTest(frame: mut<Frame>, source: Source, test: Use): ExpressionId | null {
+    design();
+}
+
+/** [lld] Label the body only when a continue requested the route through the selected step, test or continuation work. Apply the same rule to traversals. */
+export function loopBody(frame: mut<Frame>, source: Source, id: StatementRef, body: StatementRef): void {
     design();
 }
