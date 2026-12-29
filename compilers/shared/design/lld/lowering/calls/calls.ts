@@ -4,13 +4,12 @@
  */
 
 import { design } from "../../design.js";
-import type { Child } from "../../core/bodies/links.js";
-import type { Call } from "../../core/bodies/expressions.js";
+import type { Point } from "../../core/bodies/structure.js";
 import { EvaluationTarget, type Target } from "../../core/operations/call.js";
 import type { Taken } from "../../core/storage/place.js";
 import { Run, type BodyPool } from "../../core/storage/run.js";
 import type { SlotId } from "../../core/storage/slot.js";
-import { type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import { type DirectCall, type TypedExpression, type ValueCall } from "../../typing/rows/expressions.js";
 import { type TypeId } from "../../types/rows/type-rows.js";
@@ -20,13 +19,17 @@ import type { Frame } from "../frame/frame.js";
  * Return the actual call and its optional proof slot together. The evaluator
  * completes delivery in the same occurrence before it hands the result on.
  */
-export class Invoked {
+export class Invoked implements ImplicitlyCopyable {
     /** [lld] Absent on a void or nonreturning path. */
     readonly result: SlotId | null;
-    /** [lld] Prepared children and selected target of this invocation. */
-    call: Call<Child, Target>;
+    /** [lld] The same target that the proof operation invokes. */
+    readonly target: Target;
+    /** [lld] The exact point at which the prepared inputs change hands. */
+    readonly handoff: Point;
+    /** [lld] The invocation after handoff. */
+    readonly invoke: Point;
 
-    constructor(result: SlotId | null, call: owned<Call<Child, Target>>) {
+    constructor(result: SlotId | null, target: Target, handoff: Point, invoke: Point) {
         design();
     }
 }
