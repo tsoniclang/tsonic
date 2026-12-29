@@ -25,10 +25,6 @@ export function nativeEnding(project: mut<SourceProject>, extension: string): vo
     design();
 }
 
-export function nativeSlots(project: mut<SourceProject>, slots: owned<NativeSlots>): void {
-    design();
-}
-
 export function limitSource(
     project: mut<SourceProject>,
     modules: uint32,
@@ -295,6 +291,10 @@ export function stateTruth(project: mut<SourceProject>, id: string, position: ui
 }
 
 export function checkSource(project: mut<SourceProject>): Check {
+    design();
+}
+
+export function checkWithSlots(project: mut<SourceProject>, slots: NativeSlots | null): Check {
     design();
 }
 

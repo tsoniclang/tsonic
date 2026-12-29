@@ -1,4 +1,5 @@
 import { design } from "../design.js";
+import type { NativeSlots } from "@index";
 import type { InputBytes } from "@platform/input";
 import type { Program } from "@program/rows/program";
 import { Output } from "@command/output/output";
@@ -24,6 +25,9 @@ export class JavaScript implements Target {
         design();
     }
     sourceEnding(): string {
+        design();
+    }
+    slots(): NativeSlots | null {
         design();
     }
     input(content: owned<uint8[]>): InputBytes {

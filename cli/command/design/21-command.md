@@ -230,7 +230,8 @@ Repeated entries in one module keep their individual export choices.
     export interface Target {
         name(): string;                                                 // "js"
         program(): string;                                              // "tsonic-js 0.3.0"
-        sourceEnding(): string;                                 // explicit source imports, e.g. ".js"
+        sourceEnding(): string;
+        slots(): NativeSlots | null;                                 // explicit source imports, e.g. ".js"
         input(content: owned<uint8[]>): InputBytes;                     // bytes for the frontend
         configure(this: mut<this>, own: mut<Fields>, plan: mut<Plan>): void;
         installed(folder: string, application: boolean): Installed[];
@@ -273,7 +274,7 @@ and specialize it for the application signature. No library root acquires
 a main function. Demand only reached operations from the selected program.
 
 **Native bindings.** A target whose input or result layout changes the number of formals supplies
-its signature counting function with `answer.slots(slots)` in `describe`. This applies to the whole project.
+its signature counting function with `target.slots()` at the check. Other targets return null. Never retain the function in the project.
 After `answer.module`, pass the native implementation shape with
 `answer.binding(id, owner, name, form, arity)`. Use a unique id for each export or member and give the
 class before its members. The owner is the exported class name for a member and null for a top-level
