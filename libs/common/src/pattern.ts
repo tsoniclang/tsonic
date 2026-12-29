@@ -1,8 +1,8 @@
 import { Clone } from "lang:capabilities";
 import { operators } from "lang:arithmetic";
 import { Position, start, slice } from "./text/positions";
-import { readPattern } from "./patterns/reader";
-import { readFlags } from "./patterns/flags";
+import { readPattern, spelling } from "./patterns/reader";
+import { PatternMistake, readFlags } from "./patterns/flags";
 import { Pattern } from "./patterns/program";
 import { translate } from "./patterns/translate";
 import { type Prepared, shared, find, test as accepts } from "./patterns/search";
@@ -16,15 +16,16 @@ export function literal(pattern: string, flags: string): Parsed {
 }
 
 function prepare(pattern: string, flags: string): Pattern | Problem {
-    const syntax = readPattern(pattern);
+    const codes = spelling(pattern);
+    const syntax = readPattern(codes);
     if (syntax !== null) {
         return { flags: false, offset: syntax.start, reason: syntax.reason };
     }
     const flag = readFlags(flags);
-    if (flag !== null) {
+    if (is<PatternMistake>(flag)) {
         return { flags: true, offset: flag.start, reason: flag.reason };
     }
-    return translate(pattern, flags);
+    return translate(pattern, flags, codes, flag);
 }
 
 function dynamic(pattern: string, flags: string): Prepared {

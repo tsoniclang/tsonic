@@ -1,25 +1,25 @@
 // The exported task needs the package registration as well as the executor.
 // Its two callbacks end here. An independent host supplies the two handles.
 // Only this supporting body uses the verifier. Ticket's facts stay handwritten.
-import { Id } from "../../../src/base/identity/id.js";
-import { IdList } from "../../../src/base/identity/list.js";
-import { Body, BodyRows, Result } from "../../../src/core/bodies/body.js";
-import { Application, Instance, ordinaryForm } from "../../../src/core/bodies/function.js";
-import { Call } from "../../../src/core/operations/call.js";
-import { Leave, ReturnExit } from "../../../src/core/operations/control.js";
-import { OperationRow } from "../../../src/core/operations/operation.js";
-import type { ExternalKey, InstanceKey } from "../../../src/core/storage/key.js";
-import { Cleanup, type CleanupPart, Field, FieldPart, RecordLayout } from "../../../src/core/storage/layout.js";
-import { ScopeMark } from "../../../src/core/storage/marks.js";
-import type { Origin } from "../../../src/core/storage/origin.js";
-import type { Taken } from "../../../src/core/storage/place.js";
-import { type BodyPool, type ProgramPool, Run } from "../../../src/core/storage/run.js";
-import { CallSignature, Definition, Input } from "../../../src/core/storage/signature.js";
-import { InputSlot, Slot, temporarySlot } from "../../../src/core/storage/slot.js";
-import { Error, move, type mut, type uint32 } from "../../../src/platform/core.js";
-import { createList } from "../../../src/platform/list.js";
-import { External, Overload } from "../../../src/program/rows/boundary.js";
-import type { ProgramRows } from "../../../src/program/rows/program.js";
+import { Id } from "../../../../src/base/identity/id.js";
+import { IdList } from "../../../../src/base/identity/list.js";
+import { Body, BodyRows, Result } from "../../../../src/core/bodies/body.js";
+import { Application, Instance, ordinaryForm } from "../../../../src/core/bodies/function.js";
+import { Call } from "../../../../src/core/operations/call.js";
+import { Leave, ReturnExit } from "../../../../src/core/operations/control.js";
+import { OperationRow } from "../../../../src/core/operations/operation.js";
+import type { ExternalKey, InstanceKey } from "../../../../src/core/storage/key.js";
+import { Cleanup, type CleanupPart, Field, FieldPart, RecordLayout } from "../../../../src/core/storage/layout.js";
+import { ScopeMark } from "../../../../src/core/storage/marks.js";
+import type { Origin } from "../../../../src/core/storage/origin.js";
+import type { Taken } from "../../../../src/core/storage/place.js";
+import { type BodyPool, type ProgramPool, Run } from "../../../../src/core/storage/run.js";
+import { CallSignature, Definition, Input } from "../../../../src/core/storage/signature.js";
+import { InputSlot, Slot, temporarySlot } from "../../../../src/core/storage/slot.js";
+import { Error, move, type mut, type uint32 } from "../../../../src/platform/core.js";
+import { createList } from "../../../../src/platform/list.js";
+import { External, Overload } from "../../../../src/program/rows/boundary.js";
+import type { ProgramRows } from "../../../../src/program/rows/program.js";
 import {
     ExternalRules,
     Failures,
@@ -29,14 +29,14 @@ import {
     OperationSupport,
     type ParameterRule,
     type PlaceRule,
-} from "../../../src/source/external.js";
-import { ModuleKey } from "../../../src/source/project.js";
-import { Span } from "../../../src/source/span.js";
-import { kindAbsence, kindBoolean, kindVoid } from "../../../src/types/domains/domains.js";
-import type { Types } from "../../../src/types/formation/formation.js";
-import { RecordFields } from "../../../src/types/rows/records.js";
-import { ownedPassing, ParameterList, type TypeId, type TypeRow } from "../../../src/types/rows/type-rows.js";
-import { checked, createReports } from "../../evaluate/client/checked.tsonic.js";
+} from "../../../../src/source/external.js";
+import { ModuleKey } from "../../../../src/source/project.js";
+import { Span } from "../../../../src/source/span.js";
+import { kindAbsence, kindBoolean, kindVoid } from "../../../../src/types/domains/domains.js";
+import type { Types } from "../../../../src/types/formation/formation.js";
+import { RecordFields } from "../../../../src/types/rows/records.js";
+import { ownedPassing, ParameterList, type TypeId, type TypeRow } from "../../../../src/types/rows/type-rows.js";
+import { checked, createReports } from "../../../evaluate/client/checked.tsonic.js";
 
 function rights(types: mut<Types>, rows: mut<ProgramRows>, action: TypeId, place: Span): TypeId {
     const wake = types.qualify(action, true, false, false);

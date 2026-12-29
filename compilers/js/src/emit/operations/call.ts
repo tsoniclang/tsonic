@@ -1,3 +1,4 @@
+import type { Selection } from "@program/targets/selection/selection";
 import { MachineTarget, ReplaceValue } from "@core/operations/machine";
 import { emitMachine } from "./machine-call.js";
 import { Await, Background } from "@core/operations/control";
@@ -6,6 +7,7 @@ import { Write } from "@core/operations/transfer";
 import { isResult, type Slot, type SlotId } from "@core/storage/slot";
 import { directNext } from "../frame/next.js";
 import { kindTask } from "@types/domains/domains";
+import { roleTaskSuspend } from "@source/facts";
 import { runtimeObserved } from "../../runtime/catalog.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -142,6 +144,28 @@ function kernel(source: Source, target: Target, position: uint32): boolean {
     return source.program.external(target).rules.input(position).calls.kernel;
 }
 
+function caller(source: Source, operation: Call, target: Target): boolean {
+    const selection: borrow<Selection> = source.layout.selection;
+    if (is<Id<InstanceKey>>(target)) {
+        return selection.needsExecutor(selection.bodies.instance(target));
+    }
+    if (is<SlotTarget>(target)) {
+        const view = inputAt(source, operation, 0);
+        const type = takenType(source.program, source.code.body, view);
+        return selection.needsExecutorRequirement(source.program.requirementAt(type, target.position));
+    }
+    if (is<ValueTarget>(target)) {
+        return selection.needsExecutorValue(takenType(source.program, source.code.body, target.callee));
+    }
+    if (is<Id<ExternalKey>>(target)) {
+        const uncaught = selection.driver.uncaught;
+        return (
+            source.program.external(target).rules.effects.needsExecutor || (uncaught !== null && uncaught.same(target))
+        );
+    }
+    return false;
+}
+
 function invocation(frame: mut<Frame>, source: Source, operation: Call, target: Target): ExpressionId {
     let inputs = new IdList<Expression>();
     let start: uint32 = 0;
@@ -175,6 +199,23 @@ function invocation(frame: mut<Frame>, source: Source, operation: Call, target: 
     }
     if (locationResult(source, operation, target)) {
         inputs.append(frame.keys());
+    }
+    if (is<Id<ExternalKey>>(target)) {
+        const role = source.program.external(target).rules.effects.runtime;
+        if (role !== null && roleTaskSuspend.same(role)) {
+            const install = source.layout.selection.driver.install;
+            if (install === null) {
+                throw new Error("Missing selected subscription installer");
+            }
+            if (operation.inputs.count === 2) {
+                inputs.append(nothing(frame.link.tree));
+            }
+            const installer = frame.link.instance(source.program, install);
+            inputs.append(reference(frame.link.tree, installer));
+        }
+    }
+    if (caller(source, operation, target)) {
+        inputs.append(frame.executorValue());
     }
     if (is<Id<InstanceKey>>(target) && source.layout.classes.constructs(source.program, target)) {
         return create(frame.link.tree, called, inputs);

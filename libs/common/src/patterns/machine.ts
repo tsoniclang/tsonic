@@ -54,9 +54,9 @@ function reference(data: Unicode, work: mut<Work>, index: uint32, back: boolean,
 function consume(data: Unicode, pattern: Pattern, atom: Atom, work: mut<Work>, back: boolean): boolean {
     switch (atom) {
         case is<Boundary>:
-            return boundary(data, atom.kind, work.at, pattern.multiline, pattern.ignoreCase);
+            return boundary(data, atom.kind, work.at, pattern.options.multiline, pattern.options.ignoreCase);
         case is<Reference>:
-            return reference(data, work, pattern.group(atom.key), back, pattern.ignoreCase);
+            return reference(data, work, pattern.group(atom.key), back, pattern.options.ignoreCase);
         case is<Group>:
             if (atom.capture !== 0) {
                 work.push(new EndGroup(atom.capture, work.at));
@@ -83,13 +83,13 @@ function consume(data: Unicode, pattern: Pattern, atom: Atom, work: mut<Work>, b
             work.at = back ? at : (at.next() ?? at);
             switch (atom) {
                 case is<Dot>:
-                    return pattern.dotAll || !line(c);
+                    return pattern.options.dotAll || !line(c);
                 case is<CharacterClass>:
-                    return inClass(data, atom, pattern.members, c, pattern.ignoreCase);
+                    return inClass(data, atom, pattern.members, c, pattern.options.ignoreCase);
                 case is<Range>:
-                    return accepts(data, atom, c, pattern.ignoreCase);
+                    return accepts(data, atom, c, pattern.options.ignoreCase);
                 case is<Predicate>:
-                    return accepts(data, atom, c, pattern.ignoreCase);
+                    return accepts(data, atom, c, pattern.options.ignoreCase);
             }
         }
     }

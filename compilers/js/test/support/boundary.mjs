@@ -28,6 +28,9 @@ export function started(items) {
     return items;
 }
 
+export function abs(value) {
+    return typeof value === "boolean" ? truth(value) : magnitude(value);
+}
 export function magnitude(n) {
     return Math.abs(n);
 }
