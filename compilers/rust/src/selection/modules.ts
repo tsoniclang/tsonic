@@ -70,7 +70,6 @@ export function rootNames(aliases: List<string>, structs: OutputStructs, links: 
     words.occupy("", "core");
     words.occupy("", "std");
     words.occupy("", "tsonic_types");
-    words.occupy("", "tsonic_driver");
     words.occupy("", "tsonic_runtime");
     if (structs.exposed !== 0 || structs.sequences.count() !== 0) {
         words.occupy("", "types");

@@ -44,7 +44,7 @@ function representation(
     selected: Selection,
     type: TypeId,
     owner: Releasing,
-    driver: boolean,
+    qualified: boolean,
 ): uint32 {
     const once = program.callableOnce(type);
     let form: uint32 = simple;
@@ -74,7 +74,7 @@ function representation(
         if (!access.owned() || owner.group(edge.type) !== null || parts.containsLoan(edge.type)) {
             return 0;
         }
-        if (!driver && (parts.finish(edge.type) || owner.has(edge.type))) {
+        if (!qualified && (parts.finish(edge.type) || owner.has(edge.type))) {
             return 0;
         }
         if (owner.has(edge.type)) {

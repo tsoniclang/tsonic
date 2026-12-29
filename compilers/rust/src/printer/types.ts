@@ -1,14 +1,14 @@
 import { endCall, endTail, releaseHeader } from "./step.js";
 import { binding, bindingAttributes, typeSpelling } from "./names.js";
 import { concat, decimal } from "../platform/format.js";
-import type { Captured, FunctionValue } from "../tree/expression.js";
-import type { ArrowForm } from "../tree/type.js";
+import { type Captured, type FunctionValue, TaskStart } from "../tree/expression.js";
+import type { ArrowForm, Parameter, Type } from "../tree/type.js";
 import type { Arrow } from "../tree/item.js";
 import { quote } from "./words.js";
-import { TaskStart } from "../tree/expression.js";
+
 import { is, type mut, type uint32 } from "@platform/core";
 import type { Tree } from "../tree/tree.js";
-import type { Parameter, Type } from "../tree/type.js";
+
 import type { Writer } from "./writer.js";
 
 export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
@@ -526,8 +526,7 @@ function sequenceAlias(out: mut<Writer>, tree: Tree, type: Type): boolean {
 }
 
 export function beginTask(out: mut<Writer>, completion: boolean): void {
-    const driver = out.driver;
-    out.text(driver ? "crate::tsonic_driver::" : "tsonic_runtime::task::");
+    out.text("tsonic_runtime::task::");
     out.text(completion ? "begin_with(tsonic_runtime::native_future(" : "begin(");
 }
 

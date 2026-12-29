@@ -63,7 +63,6 @@ function promise(tree: mut<Tree>, forms: Forms, type: TypeId, row: mut<Struct>, 
 
 export function emitTypes(program: Program, forms: Layout, structs: OutputStructs): Tree | Refusal {
     let tree = new Tree();
-    tree.application = forms.application;
     const reason = declarations(tree, program, forms, structs);
     return reason === null ? move(tree) : reason;
 }

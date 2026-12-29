@@ -45,7 +45,7 @@ export class Forms {
 function resource(forms: Forms, id: TypeId): string | null {
     const kind = forms.program.types.kind(id);
     if (kind.same(kindTask)) {
-        return forms.layout.application ? "crate::tsonic_driver::Task" : "tsonic_runtime::task::Task";
+        return "tsonic_runtime::task::Task";
     }
     if (kind.same(kindSequence)) {
         return "tsonic_runtime::sequence::Sequence";

@@ -24,7 +24,7 @@ import { Run } from "../../tree/run.js";
 import { Return, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Parameter, Type } from "../../tree/type.js";
-import { placeText } from "../frame/link.js";
+
 import { contentType, type Forms, valueType } from "../types/typing.js";
 
 export function addresses(role: RuntimeRole | null): boolean {
@@ -66,12 +66,11 @@ export function runtimeBody(
             return internal("pointer cast result element", site);
         }
     }
-    const place = placeText(forms.program, row.origin);
     const result = contentType(tree, forms, row.signature.result, row.signature.content, false);
     if (result === null) {
         return internal("runtime result", site);
     }
-    const value = tree.expressions.add(new RuntimeOperation(role.key, inputs, element, place, null));
+    const value = tree.expressions.add(new RuntimeOperation(role.key, inputs, element));
     let rows = new IdList<Statement>();
     rows.append(tree.addStatement(new Return(value, effects.fails, false)));
     const body = tree.block(rows);
