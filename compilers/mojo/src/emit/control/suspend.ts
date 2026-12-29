@@ -304,7 +304,7 @@ export function progress(
         !waits &&
         is<Element>(operation.item) &&
         !source.slot(operation.source).content.mutable() &&
-        source.program.copies(source.program.types.argument(source.slot(operation.source).type, 0)) &&
+        source.program.implicit(source.program.types.argument(source.slot(operation.source).type, 0)) &&
         quiet(source, projection, request, wayEnded) &&
         quiet(source, projection, source.code.body.operation(operation.end, 0), wayLeft)
     ) {

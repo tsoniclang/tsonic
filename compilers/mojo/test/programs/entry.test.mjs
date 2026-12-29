@@ -134,3 +134,31 @@ export function main(): void {
     assert.equal(failed.out, "");
     assert.match(failed.errors, /^Error: last\n +at outside\n$/);
 });
+
+test("a checked clone method runs without granting native field copies", () => {
+    const project = compile(`import { Clone } from "lang:capabilities";
+import { operators } from "lang:arithmetic";
+import { Error } from "lang:basics";
+
+class Token implements Clone {
+    readonly text: string;
+    constructor(text: string) { this.text = text; }
+    [operators.clone](this: Token): Token {
+        return new Token(this.text + "!");
+    }
+}
+
+export function main(): void {
+    const original = new Token("a");
+    const copy = original.clone();
+    if (copy.text !== "a!" || original.text !== "a") {
+        throw new Error("clone");
+    }
+}
+`);
+    const declaration = project.files.flatMap(file => file.text.split("\n")).find(line => line.startsWith("struct Token("));
+    assert.ok(declaration);
+    assert.doesNotMatch(declaration, /Copyable/);
+    const result = execute(project);
+    assert.equal(result.code, 0, result.errors);
+});

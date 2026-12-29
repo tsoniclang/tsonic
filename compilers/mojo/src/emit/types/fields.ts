@@ -149,7 +149,7 @@ function convert(link: mut<Link>, type: TypeId, result: Id<Type>, read: boolean)
     let body = new IdList<Statement>();
     for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
         const arm = link.program.types.member(type, i);
-        if (!read && !absence(link.program, arm) && !link.program.copies(arm)) {
+        if (!read && !absence(link.program, arm) && !link.program.implicit(arm)) {
             continue;
         }
         const value = transfer(link, type, arm, self, read);
@@ -243,7 +243,7 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
     if (conversion !== null) {
         methods.append(link.tree.methods.add(conversion));
     }
-    const copies = link.program.copies(type) ? copyWritten : copyNever;
+    const copies = link.program.implicit(type) ? copyWritten : copyNever;
     let form = read ? new StructForm(true, false, copySilent, null, null) : structForm(link, type, copies);
     if (read && count > 1) {
         form.readOrigins = count;

@@ -214,7 +214,7 @@ function copying(link: mut<Link>, type: TypeId, device: boolean): Method {
     let chain: If | null = null;
     for (let position = link.program.types.memberCount(type); !device && position > 0; position -= 1) {
         const arm = link.program.types.member(type, position - 1);
-        if (link.layout.bitsOnly(arm) || plainType(link.program, arm) || !link.program.copies(arm)) {
+        if (link.layout.bitsOnly(arm) || plainType(link.program, arm) || !link.program.implicit(arm)) {
             continue;
         }
         if (link.layout.boxes.has(arm)) {
@@ -255,7 +255,7 @@ function copyingLoan(link: mut<Link>, type: TypeId): Method {
     let chain: If | null = null;
     for (let position = link.program.types.memberCount(type); position > 0; position -= 1) {
         const arm = link.program.types.member(type, position - 1);
-        if (absence(link.program, arm) || !link.program.copies(arm)) {
+        if (absence(link.program, arm) || !link.program.implicit(arm)) {
             continue;
         }
         const inside = loanType(link, arm, false);
@@ -350,7 +350,7 @@ export function deviceUnion(link: mut<Link>, type: TypeId): Id<Type> {
 
 function variant(link: mut<Link>, type: TypeId, binding: Id<Binding>, device: boolean): void {
     const bits = device || link.layout.bitsOnly(type);
-    const copies = link.program.copies(type);
+    const copies = link.program.implicit(type);
     const form = device
         ? new StructForm(false, false, copySilent, null, null)
         : structForm(link, type, copies ? copyWritten : copyNever);
