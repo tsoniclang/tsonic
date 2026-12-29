@@ -1,0 +1,6 @@
+cwd roundtrip
+relative roundtrip
+utf8 decode
+file encoding
+wrong scheme rejected
+malformed rejected

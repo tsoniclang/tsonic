@@ -1,0 +1,2 @@
+import { Set } from "common:collections";
+export function run(): int32 { let set = new Set<int32>(); set.insert(4); let sum = 0; for (const key of set) sum += key; for (const { key } of set) sum += key; return sum; }

@@ -1,0 +1,30 @@
+{
+  "name": "@tsonic/globals-js",
+  "version": "0.3.0",
+  "description": "Tsonic JavaScript modules for values, streams, timers and events.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=26.13.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tsoniclang/libs.git",
+    "directory": "globals-js"
+  },
+  "files": [
+    "src",
+    "tsonic.json"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "check:native": "node test/architecture/native-files.test.mjs && node ../test/architecture/native-files.test.mjs",
+    "prepublishOnly": "node test/architecture/native-files.test.mjs && node ../test/architecture/native-files.test.mjs --publish",
+    "test": "node test/architecture/native-files.test.mjs && node ../test/architecture/native-files.test.mjs && node test/architecture/structure.mjs && node test/architecture/api/scope.mjs && node test/native/subscriptions/kept.mjs && node test/native/fetch/cancellation.mjs && node test/native/fetch/transport.mjs && node test/native/streams/lifetime.mjs && node test/native/streams/identity.mjs && node test/native/streams/tee.mjs && node test/support/run.mjs"
+  },
+  "dependencies": {
+    "@tsonic/common": "0.3.0"
+  }
+}

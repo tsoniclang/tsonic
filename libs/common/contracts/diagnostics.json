@@ -1,0 +1,13 @@
+{
+    "stack": {
+        "inputs": [],
+        "result": "string",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Only the executing target can capture the current call stack.",
+        "demand": "common/src/console/program.ts#stack",
+        "behavior": "Return the complete native display of the calling thread’s stack as a single string. An empty display is valid."
+    }
+}

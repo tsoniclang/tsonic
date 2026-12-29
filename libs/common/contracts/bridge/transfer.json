@@ -1,0 +1,15 @@
+{
+    "duplicateDescriptor": {
+        "targets": ["rust"],
+        "inputs": [
+            {"name": "port", "type": "Endpoint", "mode": "read", "escapes": false}
+        ],
+        "result": "int32",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Duplicate the watch endpoint under a lease. Transfer the duplicate without consuming the original.",
+        "demand": "common/src/fs/bridge.ts#duplicateDescriptor"
+    }
+}

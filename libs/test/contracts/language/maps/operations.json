@@ -1,0 +1,456 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "An entry is set, found and removed",
+      "cases": [
+        {
+          "name": "every-operation-of-a-map",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 21082
+            }
+          ]
+        },
+        {
+          "name": "every-operation-of-a-set",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 1111111
+            }
+          ]
+        },
+        {
+          "name": "values-that-cannot-be-copied",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 123
+            }
+          ]
+        },
+        {
+          "name": "get-lends-a-value-that-is-not-copied",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "a-value-that-can-be-null-has-no-get",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "get",
+              "start": 120,
+              "end": 123
+            }
+          ]
+        },
+        {
+          "name": "nor-replace",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "replace",
+              "start": 125,
+              "end": 132
+            }
+          ]
+        },
+        {
+          "name": "nor-remove",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "remove",
+              "start": 115,
+              "end": 121
+            }
+          ]
+        },
+        {
+          "name": "but-it-is-set-and-found",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 4
+            }
+          ]
+        },
+        {
+          "name": "a-key-of-another-type",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "1",
+              "start": 125,
+              "end": 126,
+              "expected": "String",
+              "actual": "Integer"
+            }
+          ]
+        },
+        {
+          "name": "a-value-of-another-type",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "\"b\"",
+              "start": 117,
+              "end": 120,
+              "expected": "Int32",
+              "actual": "String"
+            }
+          ]
+        },
+        {
+          "name": "a-loan-for-reading-does-not-change-it",
+          "library": true,
+          "refused": [
+            {
+              "code": "ACCESS01",
+              "at": "items",
+              "start": 97,
+              "end": 102
+            }
+          ]
+        },
+        {
+          "name": "the-value-moves",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY04",
+              "at": "item",
+              "start": 190,
+              "end": 194,
+              "related": [
+                {
+                  "at": "item: owned<Item>",
+                  "start": 148,
+                  "end": 165
+                }
+              ],
+              "expected": "Copy",
+              "actual": "Nominal"
+            }
+          ]
+        },
+        {
+          "name": "it-is-gone-afterwards",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOCAL01",
+              "at": "item",
+              "start": 211,
+              "end": 215,
+              "related": [
+                {
+                  "at": "item: owned<Item>",
+                  "start": 148,
+                  "end": 165
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-member-that-there-is-not",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "size",
+              "start": 112,
+              "end": 116
+            }
+          ]
+        },
+        {
+          "name": "a-set-has-no-get",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "get",
+              "start": 106,
+              "end": 109
+            }
+          ]
+        },
+        {
+          "name": "a-union-of-values",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Brackets lead to the value of a key",
+      "cases": [
+        {
+          "name": "read",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "bob"
+              ],
+              "gives": 40
+            },
+            {
+              "call": "run",
+              "with": [
+                "eve"
+              ],
+              "throws": "The key is not in the map"
+            }
+          ]
+        },
+        {
+          "name": "written",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 71
+            }
+          ]
+        },
+        {
+          "name": "writing-does-not-add-an-entry",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "throws": "The key is not in the map"
+            }
+          ]
+        },
+        {
+          "name": "brackets-with-a-key-of-another-type",
+          "library": true,
+          "refused": [
+            {
+              "code": "INDEX02",
+              "at": "0",
+              "start": 109,
+              "end": 110,
+              "related": [
+                {
+                  "at": "ages",
+                  "start": 104,
+                  "end": 108
+                }
+              ],
+              "expected": "String",
+              "actual": "Int32"
+            }
+          ]
+        },
+        {
+          "name": "a-key-gets-the-type-of-the-map",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 1
+            }
+          ]
+        },
+        {
+          "name": "a-key-is-calculated",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "b"
+              ],
+              "gives": 3
+            }
+          ]
+        },
+        {
+          "name": "a-text-as-key-is-not-taken",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "a-part-of-a-value-is-changed",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 7
+            }
+          ]
+        },
+        {
+          "name": "a-list-in-a-map",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 52
+            }
+          ]
+        },
+        {
+          "name": "a-map-in-a-list",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 4
+            }
+          ]
+        },
+        {
+          "name": "a-map-in-a-map",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 4
+            }
+          ]
+        },
+        {
+          "name": "a-value-does-not-move-out",
+          "library": true,
+          "refused": [
+            {
+              "code": "MOVE01",
+              "at": "items[\"a\"]",
+              "start": 168,
+              "end": 178,
+              "related": [
+                {
+                  "at": "move",
+                  "start": 163,
+                  "end": 167
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-set-has-no-brackets",
+          "library": true,
+          "refused": [
+            {
+              "code": "INDEX02",
+              "at": "items",
+              "start": 99,
+              "end": 104,
+              "expected": "Array",
+              "actual": "Set"
+            }
+          ]
+        },
+        {
+          "name": "brackets-of-a-loan-for-reading",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD06",
+              "at": "items[\"a\"]",
+              "start": 97,
+              "end": 107,
+              "related": [
+                {
+                  "at": "items",
+                  "start": 97,
+                  "end": 102
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "of-an-open-value-type",
+          "library": true,
+          "accepted": []
+        }
+      ]
+    }
+  ]
+}

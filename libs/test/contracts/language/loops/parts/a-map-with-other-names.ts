@@ -1,0 +1,2 @@
+import { Map } from "common:collections";
+export function run(): int32 { let map = new Map<int32, { x: int32, y: int32 }>(); map.set(1, { x: 2, y: 3 }); map.set(4, { x: 5, y: 6 }); let sum = 0; for (const { value: { y, x }, key: k } of map) sum = sum * 1000 + k * 100 + x * 10 + y; return sum; }

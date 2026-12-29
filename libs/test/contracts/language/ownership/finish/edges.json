@@ -1,0 +1,37 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a finalizer that leaves gives up the value that a return has taken",
+      "cases": [
+        {
+          "name": "a-finally-return-releases-the-pending-result",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": 11,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": 1,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

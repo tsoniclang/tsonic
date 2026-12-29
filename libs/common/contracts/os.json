@@ -1,0 +1,135 @@
+{
+    "systemQuery": {
+        "inputs": [{"name": "query", "type": "MachineQuery", "mode": "read", "escapes": false}],
+        "result": "Capacity | BootTime | Load",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Read one typed Darwin sysctl observation for physical byte capacity, boot epoch in microseconds or three fixed-point loads and their scale.",
+        "demand": "common/src/process/machine.ts#systemQuery"
+    },
+    "vmPages": {
+        "targets": ["csharp", "mojo"],
+        "via": "../os/host",
+        "inputs": [],
+        "result": "VmPages",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Read the Darwin VM free, inactive and purgeable page counts and actual page size.",
+        "demand": "common/src/process/machine.ts#vmPages"
+    },
+    "targetArchitecture": {
+        "inputs": [],
+        "result": "string",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Report the running program architecture independently of the kernel machine name.",
+        "demand": "common/src/process/machine.ts#targetArchitecture"
+    },
+    "processors": {
+        "inputs": [],
+        "result": "uint32",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Observe the current process CPU allowance including scheduler affinity.",
+        "demand": "common/src/process/machine.ts#processors"
+    },
+    "kernelSnapshot": {
+        "inputs": [],
+        "result": "string[5]",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Read the uname fields system, node, release, version and machine together.",
+        "demand": "common/src/process/machine.ts#kernel"
+    },
+    "priority": {
+        "inputs": [{"name": "pid", "type": "int32", "mode": "read", "escapes": false}, {"name": "value", "type": "int32 | null", "mode": "read", "escapes": false}],
+        "result": "int32",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Read the kernel scheduling priority on null or install the given value and return it.",
+        "demand": "common/src/process/machine.ts#priority"
+    },
+    "accountDetails": {
+        "inputs": [{"name": "number", "type": "uint32", "mode": "read", "escapes": false}],
+        "result": "Account",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Read the username, uid, gid, optional shell and home together from the system account database.",
+        "demand": "common/src/process/snapshots.ts#lookup"
+    },
+    "nativeCpus": {
+        "targets": ["csharp", "mojo"],
+        "via": "../os/host",
+        "inputs": [],
+        "result": "CpuSample[]",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Read Darwin processor models, MHz and user, nice, system, idle and IRQ milliseconds without procfs.",
+        "demand": "common/src/process/snapshots.ts#nativeCpus"
+    },
+    "networkSnapshot": {
+        "targets": ["csharp", "mojo"],
+        "via": "../os/host",
+        "inputs": [],
+        "result": "Interfaces",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Obtain interface names and address records including netmasks, link addresses and scope from the OS.",
+        "demand": "common/src/process/snapshots.ts#interfaces"
+    },
+    "machPort": {
+        "targets": ["rust"],
+        "inputs": [],
+        "result": "uint32",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Obtain the Darwin host port for the process slot.",
+        "demand": "common/src/os/host.rust.ts#machPort"
+    },
+    "readPages": {
+        "targets": ["rust"],
+        "inputs": [
+            {"name": "port", "type": "uint32", "mode": "read", "escapes": false}
+        ],
+        "result": "VmPages",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Read Darwin page counts and page size through the cached port.",
+        "demand": "common/src/os/host.rust.ts#readPages"
+    },
+    "readCpus": {
+        "targets": ["rust"],
+        "inputs": [
+            {"name": "port", "type": "uint32", "mode": "read", "escapes": false}
+        ],
+        "result": "CpuSample[]",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Read Darwin processor information through the cached port. Release the kernel result after copying.",
+        "demand": "common/src/os/host.rust.ts#readCpus"
+    }
+}

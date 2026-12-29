@@ -1,0 +1,314 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A key is a text, a truth value or an exact number",
+      "cases": [
+        {
+          "name": "numbers-texts-and-truth-values",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 3
+            }
+          ]
+        },
+        {
+          "name": "not-a-fraction",
+          "library": true,
+          "refused": [
+            {
+              "at": "float64",
+              "start": 73,
+              "end": 80,
+              "related": [
+                {
+                  "at": "Map",
+                  "start": 69,
+                  "end": 72
+                }
+              ],
+              "formerCode": "MAP01"
+            }
+          ]
+        },
+        {
+          "name": "not-a-class",
+          "library": true,
+          "refused": [
+            {
+              "at": "Point",
+              "start": 129,
+              "end": 134,
+              "related": [
+                {
+                  "at": "Set",
+                  "start": 125,
+                  "end": 128
+                }
+              ],
+              "formerCode": "MAP01"
+            }
+          ]
+        },
+        {
+          "name": "not-a-type-parameter",
+          "library": true,
+          "refused": [
+            {
+              "at": "K",
+              "start": 76,
+              "end": 77,
+              "related": [
+                {
+                  "at": "Map",
+                  "start": 72,
+                  "end": 75
+                }
+              ],
+              "formerCode": "MAP01"
+            }
+          ]
+        },
+        {
+          "name": "not-a-union",
+          "library": true,
+          "refused": [
+            {
+              "at": "string | null",
+              "start": 88,
+              "end": 101,
+              "related": [
+                {
+                  "at": "Set",
+                  "start": 84,
+                  "end": 87
+                }
+              ],
+              "formerCode": "MAP01"
+            }
+          ]
+        },
+        {
+          "name": "the-value-is-any-type",
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "two-type-arguments",
+          "library": true,
+          "refused": [
+            {
+              "code": "SIG03",
+              "at": "Map<string>",
+              "start": 69,
+              "end": 80,
+              "expected": 2,
+              "actual": 1
+            }
+          ]
+        },
+        {
+          "name": "one-type-argument",
+          "library": true,
+          "refused": [
+            {
+              "code": "SIG03",
+              "at": "Set<string, int32>",
+              "start": 69,
+              "end": 87,
+              "expected": 1,
+              "actual": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A new map is empty and says its types",
+      "cases": [
+        {
+          "name": "without-type-arguments",
+          "library": true,
+          "refused": [
+            {
+              "code": "SIG03",
+              "at": "Map",
+              "start": 84,
+              "end": 87,
+              "expected": 2,
+              "actual": 0
+            }
+          ]
+        },
+        {
+          "name": "with-an-input",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL02",
+              "at": "new Map<string, int32>(other)",
+              "start": 105,
+              "end": 134,
+              "related": [
+                {
+                  "at": "Map<string, int32>",
+                  "start": 109,
+                  "end": 127
+                }
+              ],
+              "expected": 0,
+              "actual": 1
+            }
+          ]
+        },
+        {
+          "name": "of-a-name-for-the-type",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 1
+            }
+          ]
+        },
+        {
+          "name": "a-literal-is-no-map",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL06",
+              "at": "[]",
+              "start": 100,
+              "end": 102
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A map belongs to one owner",
+      "cases": [
+        {
+          "name": "it-is-not-copied",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY04",
+              "at": "a",
+              "start": 112,
+              "end": 113,
+              "related": [
+                {
+                  "at": "a: owned<Map<string, int32>>",
+                  "start": 62,
+                  "end": 90
+                }
+              ],
+              "expected": "Copy",
+              "actual": "Map"
+            }
+          ]
+        },
+        {
+          "name": "not-with-copy-either",
+          "library": true,
+          "refused": [
+            {
+              "code": "CAP04",
+              "at": "a",
+              "start": 114,
+              "end": 115,
+              "related": [
+                {
+                  "at": "clone",
+                  "start": 116,
+                  "end": 121
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "it-can-move",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "it-has-no-start-value",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL02",
+              "at": "[]",
+              "start": 103,
+              "end": 105,
+              "expected": 2,
+              "actual": 0
+            }
+          ]
+        },
+        {
+          "name": "two-maps-are-not-compared",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY03",
+              "at": "a",
+              "start": 126,
+              "end": 127,
+              "expected": "Scalar",
+              "actual": "Map"
+            }
+          ]
+        },
+        {
+          "name": "the-type-itself-does-not-contain-itself",
+          "library": true,
+          "refused": [
+            {
+              "code": "BIND03",
+              "at": "Tree",
+              "start": 73,
+              "end": 77,
+              "related": [
+                {
+                  "at": "Tree",
+                  "start": 47,
+                  "end": 51
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-map-in-a-union-with-itself",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 2
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "Cleanup visits each owner in order and resumes a suspended release after a nested failure",
+      "cases": [
+        {
+          "name": "every-link-ends-once-from-the-outside",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                0
+              ],
+              "gives": 0,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                1
+              ],
+              "gives": 0,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                7
+              ],
+              "gives": 0,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                50000
+              ],
+              "gives": 0,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

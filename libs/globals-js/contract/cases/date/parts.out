@@ -1,0 +1,24 @@
+zero t=0 y=1970 mo=0 d=1 wd=4 h=0 mi=0 s=0 ms=0
+minus1 t=-1 y=1969 mo=11 d=31 wd=3 h=23 mi=59 s=59 ms=999
+leap t=951782400000 y=2000 mo=1 d=29 wd=2 h=0 mi=0 s=0 ms=0
+chosen t=1704164645006 y=2024 mo=0 d=2 wd=2 h=3 mi=4 s=5 ms=6
+month 0: 2024-01-01T00:00:00.000Z
+month 1: 2024-02-01T00:00:00.000Z
+month 2: 2024-03-01T00:00:00.000Z
+month 3: 2024-04-01T00:00:00.000Z
+month 4: 2024-05-01T00:00:00.000Z
+month 5: 2024-06-01T00:00:00.000Z
+month 6: 2024-07-01T00:00:00.000Z
+month 7: 2024-08-01T00:00:00.000Z
+month 8: 2024-09-01T00:00:00.000Z
+month 9: 2024-10-01T00:00:00.000Z
+month 10: 2024-11-01T00:00:00.000Z
+month 11: 2024-12-01T00:00:00.000Z
+bad month low: null
+bad month high: null
+bad feb 29: null
+bad feb 30: null
+bad apr 31: null
+bad day zero: null
+bad day 32: null
+year 99: 0099-01-01T00:00:00.000Z

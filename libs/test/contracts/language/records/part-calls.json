@@ -1,0 +1,88 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a finding about a part names the whole call",
+      "cases": [
+        {
+          "name": "the-call-has-an-input",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "hold(() => n.value)",
+              "start": 189,
+              "end": 208,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 153,
+                  "end": 181
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "the-next-call-has-none",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "hold(() => n.value)",
+              "start": 271,
+              "end": 290,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 202,
+                  "end": 230
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-move",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(g)",
+              "start": 142,
+              "end": 149,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 83,
+                  "end": 111
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-part-with-a-name",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(a)",
+              "start": 212,
+              "end": 219,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 141,
+                  "end": 169
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

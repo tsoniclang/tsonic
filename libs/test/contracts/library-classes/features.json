@@ -1,0 +1,242 @@
+{
+    "profiles": {
+        "language": {
+            "autoImport": [
+                "lang:defaults"
+            ]
+        },
+        "pattern": {
+            "autoImport": [
+                "lang:defaults"
+            ],
+            "slash": {
+                "module": "common:pattern",
+                "export": "literal"
+            }
+        },
+        "prelude": {
+            "autoImport": [
+                "lang:defaults",
+                "common:prelude"
+            ],
+            "slash": {
+                "module": "common:pattern",
+                "export": "literal"
+            }
+        },
+        "stranger": {
+            "autoImport": [
+                "lang:defaults"
+            ],
+            "slash": {
+                "module": "./grammar",
+                "export": "literal"
+            }
+        },
+        "strangerWithPrelude": {
+            "autoImport": [
+                "lang:defaults",
+                "common:prelude"
+            ],
+            "slash": {
+                "module": "./grammar",
+                "export": "literal"
+            }
+        }
+    },
+    "strangerFiles": {
+        "grammar.ts": "stranger/grammar.ts"
+    },
+    "strangerRefused": {
+        "entry": "stranger/refused.ts",
+        "profile": "stranger",
+        "at": "a in /+a+/p",
+        "reason": "Expected +"
+    },
+    "modules": [
+        {
+            "module": "common:ast",
+            "profile": "language",
+            "use": "ast/use.ts",
+            "refused": {
+                "entry": "ast/refused.ts",
+                "at": "t.fields.clear()",
+                "reason": "ACCESS01 on the attempt to mutate the graph"
+            },
+            "stranger": {
+                "entry": "ast/stranger.ts",
+                "profile": "stranger"
+            },
+            "speed": {
+                "operation": "field counts evaluated before the program starts",
+                "entry": "ast/speed.ts",
+                "total": 32768,
+                "handwritten": {
+                    "js": "ast/speed.mjs",
+                    "csharp": "ast/speed.cs",
+                    "rust": "ast/speed.rs",
+                    "mojo": "ast/speed.mojo"
+                }
+            }
+        },
+        {
+            "module": "common:text",
+            "profile": "language",
+            "use": "text/use.ts",
+            "refused": {
+                "entry": "text/refused.ts",
+                "at": "slice(uint32(1))",
+                "reason": "slice takes a Position"
+            },
+            "stranger": {
+                "entry": "text/stranger.ts",
+                "profile": "stranger"
+            },
+            "speed": {
+                "operation": "UTF-8 byte count",
+                "entry": "text/speed.ts",
+                "total": 32768,
+                "handwritten": {
+                    "js": "text/speed.mjs",
+                    "csharp": "text/speed.cs",
+                    "rust": "text/speed.rs",
+                    "mojo": "text/speed.mojo"
+                }
+            }
+        },
+        {
+            "module": "common:pattern",
+            "profile": "pattern",
+            "use": "pattern/use.ts",
+            "refused": {
+                "entry": "pattern/refused.ts",
+                "at": "(",
+                "reason": "This group has no end"
+            },
+            "stranger": {
+                "entry": "pattern/stranger.ts",
+                "profile": "stranger"
+            },
+            "speed": {
+                "operation": "whole-string match of ^ab$",
+                "entry": "pattern/speed.ts",
+                "total": 32768,
+                "handwritten": {
+                    "js": "pattern/speed.mjs",
+                    "csharp": "pattern/speed.cs",
+                    "rust": "pattern/speed.rs",
+                    "mojo": "pattern/speed.mojo"
+                }
+            }
+        },
+        {
+            "module": "common:interop",
+            "profile": "language",
+            "use": "interop/use.ts",
+            "refused": {
+                "entry": "interop/refused.ts",
+                "at": "asNumber<string>",
+                "reason": "the result must be numeric"
+            },
+            "stranger": {
+                "entry": "interop/stranger.ts",
+                "profile": "stranger"
+            },
+            "speed": {
+                "operation": "exact float64 to int32 projection",
+                "entry": "interop/speed.ts",
+                "total": 32768,
+                "handwritten": {
+                    "js": "interop/speed.mjs",
+                    "csharp": "interop/speed.cs",
+                    "rust": "interop/speed.rs",
+                    "mojo": "interop/speed.mojo"
+                }
+            }
+        },
+        {
+            "module": "common:failure",
+            "profile": "language",
+            "use": "failure/use.ts",
+            "refused": {
+                "entry": "failure/refused.ts",
+                "at": ".message",
+                "reason": "a string has no error message field"
+            },
+            "stranger": {
+                "entry": "failure/stranger.ts",
+                "profile": "stranger"
+            },
+            "speed": {
+                "operation": "read an error message",
+                "entry": "failure/speed.ts",
+                "total": 32768,
+                "handwritten": {
+                    "js": "failure/speed.mjs",
+                    "csharp": "failure/speed.cs",
+                    "rust": "failure/speed.rs",
+                    "mojo": "failure/speed.mojo"
+                }
+            }
+        },
+        {
+            "module": "common:host-failure",
+            "profile": "language",
+            "use": "host-failure/use.ts",
+            "refused": {
+                "entry": "host-failure/refused.ts",
+                "at": "hostFailure(\"error\")",
+                "reason": "the argument must be an Error"
+            },
+            "stranger": {
+                "entry": "host-failure/stranger.ts",
+                "profile": "stranger"
+            },
+            "speed": {
+                "operation": "query host detail of a local error",
+                "entry": "host-failure/speed.ts",
+                "total": 65536,
+                "handwritten": {
+                    "js": "host-failure/speed.mjs",
+                    "csharp": "host-failure/speed.cs",
+                    "rust": "host-failure/speed.rs",
+                    "mojo": "host-failure/speed.mojo"
+                }
+            }
+        },
+        {
+            "module": "common:prelude",
+            "profile": "prelude",
+            "use": "prelude/use.ts",
+            "refused": {
+                "entry": "prelude/refused.ts",
+                "at": "Unknown",
+                "reason": "Unknown requires an explicit import"
+            },
+            "stranger": {
+                "entry": "prelude/stranger.ts",
+                "profile": "strangerWithPrelude"
+            },
+            "speed": {
+                "operation": "startsWith through a receiver from the prelude",
+                "entry": "prelude/speed.ts",
+                "total": 32768,
+                "handwritten": {
+                    "js": "prelude/speed.mjs",
+                    "csharp": "prelude/speed.cs",
+                    "rust": "prelude/speed.rs",
+                    "mojo": "prelude/speed.mojo"
+                }
+            }
+        }
+    ],
+    "literalPair": {
+        "profile": "pattern",
+        "entry": "pattern/literal-1000.ts",
+        "before": "c92baec",
+        "after": "7b4d19a",
+        "calls": 1000,
+        "total": 500,
+        "measurement": "pattern/literal-1000.md"
+    }
+}

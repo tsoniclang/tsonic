@@ -1,0 +1,31 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "An async function has its own copy of an input whose declared type is copied implicitly, and can use it after an `await`.",
+      "cases": [
+        {
+          "name": "number-and-text",
+          "turn": true,
+          "library": true,
+          "accepted": [
+            "f"
+          ],
+          "calls": [
+            {
+              "call": "f",
+              "with": [
+                7,
+                "é"
+              ],
+              "gives": 10,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

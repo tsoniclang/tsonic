@@ -1,0 +1,85 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "`split` stands only opposite one or two names",
+      "cases": [
+        {
+          "name": "of-a-map",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "split",
+              "start": 123,
+              "end": 128,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The type in front of `split` and the type behind the names decide",
+      "cases": [
+        {
+          "name": "of-a-text",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": "yx"
+            }
+          ]
+        },
+        {
+          "name": "of-a-text-with-a-type",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": "yx"
+            }
+          ]
+        },
+        {
+          "name": "of-a-text-for-change",
+          "library": true,
+          "refused": [
+            {
+              "code": "PATTERN03",
+              "at": "mut<string[]>",
+              "start": 81,
+              "end": 94,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "one-text-and-a-default",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": "xnone"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

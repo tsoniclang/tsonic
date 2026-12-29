@@ -1,0 +1,140 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "an extent is one typed term across array, index and forwarded static arguments",
+      "cases": [
+        {
+          "name": "extent-one-typed-term-across",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "array and index slots require the declared arity and a static integer fitting uint32",
+      "cases": [
+        {
+          "name": "array-index-slots-require-declared-1",
+          "refused": [
+            {
+              "code": "SIG03",
+              "at": "Index",
+              "start": 47,
+              "end": 52,
+              "expected": 1,
+              "actual": 0
+            }
+          ]
+        },
+        {
+          "name": "array-index-slots-require-declared-2",
+          "refused": [
+            {
+              "code": "SIG03",
+              "at": "Index<4,8>",
+              "start": 47,
+              "end": 57
+            },
+            {
+              "code": "KIND03",
+              "at": "4",
+              "start": 53,
+              "end": 54
+            },
+            {
+              "code": "KIND03",
+              "at": "8",
+              "start": 55,
+              "end": 56
+            }
+          ]
+        },
+        {
+          "name": "array-index-slots-require-declared-4",
+          "refused": [
+            {
+              "code": "KIND03",
+              "at": "true",
+              "start": 53,
+              "end": 57
+            }
+          ]
+        },
+        {
+          "name": "array-index-slots-require-declared-5",
+          "refused": [
+            {
+              "code": "KIND03",
+              "at": "4294967296",
+              "start": 53,
+              "end": 63
+            }
+          ]
+        },
+        {
+          "name": "array-index-slots-require-declared-7",
+          "refused": [
+            {
+              "code": "KIND02",
+              "at": "Index",
+              "start": 92,
+              "end": 97,
+              "related": [
+                {
+                  "at": "F extends typefn<1>",
+                  "start": 48,
+                  "end": 67
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "array-index-slots-require-declared-8",
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "n",
+              "start": 96,
+              "end": 97,
+              "reason": "A mutable local has no compile-time value.",
+              "related": [
+                {
+                  "at": "let n=uint32(4);",
+                  "start": 66,
+                  "end": 82
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "array-index-slots-require-declared-10",
+          "refused": [
+            {
+              "code": "KIND03",
+              "at": "width",
+              "start": 78,
+              "end": 83
+            }
+          ]
+        },
+        {
+          "name": "array-index-slots-require-declared-11",
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "width",
+              "start": 79,
+              "end": 84,
+              "reason": "A parameter gets its value when the program runs.",
+              "related": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+import { replaceAll } from "common:text";
+export function run(a: string): string { return a.replaceAll(5, "b"); }

@@ -1,0 +1,240 @@
+{
+    "programArguments": {
+        "inputs": [],
+        "result": "string[]",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Only the launcher supplies the actual argument vector including the invocation name.",
+        "demand": "common/src/process/current.ts#programArguments"
+    },
+    "processNumber": {
+        "inputs": [{"name": "parent", "type": "boolean", "mode": "read", "escapes": false}],
+        "result": "int32",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Read the current or parent process id from the OS.",
+        "demand": "common/src/process/greeting.ts#processNumber"
+    },
+    "identityNumber": {
+        "inputs": [{"name": "user", "type": "boolean", "mode": "read", "escapes": false}, {"name": "effective", "type": "boolean", "mode": "read", "escapes": false}],
+        "result": "uint32",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Read real or effective user or group identity from process credentials.",
+        "demand": "common/src/process/current.ts#identityNumber"
+    },
+    "groupNumbers": {
+        "inputs": [],
+        "result": "uint32[]",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Read the actual supplementary group vector in host order.",
+        "demand": "common/src/process/current.ts#groupNumbers"
+    },
+    "executablePath": {
+        "inputs": [],
+        "result": "string",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Read the executable image path independently of the invocation name.",
+        "demand": "common/src/process/current.ts#executablePath"
+    },
+    "changeDirectory": {
+        "inputs": [{"name": "path", "type": "string", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Change the process working directory through the OS.",
+        "demand": "common/src/process/current.ts#changeDirectory"
+    },
+    "abortProgram": {
+        "inputs": [],
+        "result": "never",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Request the operating system abnormal termination operation.",
+        "demand": "common/src/process/current.ts#abortProgram",
+        "ends": false
+    },
+    "signalProcess": {
+        "inputs": [{"name": "pid", "type": "int32", "mode": "read", "escapes": false}, {"name": "signal", "type": "int32", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Deliver the requested process signal including signal zero for an existence query.",
+        "demand": "common/src/process/current.ts#signalProcess"
+    },
+    "fileMask": {
+        "targets": ["csharp", "mojo"],
+        "via": "./host",
+        "inputs": [{"name": "mask", "type": "uint32 | null", "mode": "read", "escapes": false}],
+        "result": "uint32",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Return the prior file mask. A non-null argument replaces it. Linux reads without changing the mask. Darwin temporarily sets 0077 and restores it immediately, so concurrent creation can observe 0077.",
+        "demand": "common/src/process/current.ts#fileMask"
+    },
+    "accountNumber": {
+        "inputs": [{"name": "name", "type": "string", "mode": "read", "escapes": false}, {"name": "user", "type": "boolean", "mode": "read", "escapes": false}],
+        "result": "uint32",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Resolve a user or group name through the system account database.",
+        "demand": "common/src/process/current.ts#accountNumber"
+    },
+    "setNumber": {
+        "inputs": [{"name": "user", "type": "boolean", "mode": "read", "escapes": false}, {"name": "effective", "type": "boolean", "mode": "read", "escapes": false}, {"name": "number", "type": "uint32", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Change the real or effective user or group through the credential API.",
+        "demand": "common/src/process/current.ts#setNumber"
+    },
+    "setSupplementary": {
+        "inputs": [{"name": "groups", "type": "uint32[]", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Submit a complete replacement supplementary group vector to the kernel.",
+        "demand": "common/src/process/current.ts#setSupplementary"
+    },
+    "initializeGroups": {
+        "inputs": [{"name": "user", "type": "string", "mode": "read", "escapes": false}, {"name": "extraGroup", "type": "uint32", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Initialize supplementary groups with the system membership database.",
+        "demand": "common/src/process/current.ts#initializeGroups"
+    },
+    "resourceNumbers": {
+        "inputs": [{"name": "thread", "type": "boolean", "mode": "read", "escapes": false}],
+        "result": "Resources",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Read user and system CPU microseconds on this thread or process. The process sample also returns fourteen remaining resource counters in ResourceUsage order and peak RSS in KiB.",
+        "demand": "common/src/process/observations.ts#resources"
+    },
+    "addressLimit": {
+        "inputs": [],
+        "result": "int64 | null",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Read the finite soft process address-space ceiling in bytes or null if unlimited.",
+        "demand": "common/src/process/observations.ts#addressLimit"
+    },
+    "finishProgram": {
+        "inputs": [{"name": "code", "type": "int32", "mode": "read", "escapes": false}],
+        "result": "never",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Stop the host program after event delivery with the last selected exit code.",
+        "demand": "common/src/process/status.ts#finishProgram",
+        "ends": false
+    },
+    "signalSource": {
+        "targets": ["csharp", "mojo"],
+        "via": "./host",
+        "inputs": [
+            {"name": "number", "type": "int32", "mode": "read", "escapes": false},
+            {"name": "nativeCode", "type": "(error: Error) => int32 | null", "mode": "read", "escapes": false}
+        ],
+        "result": "Endpoint",
+        "fails": true,
+        "reenters": true,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Subscribe to an OS signal, producing a wake byte and retaining the disposition until releaseSignal.",
+        "demand": "common/src/process/signals.ts#signalSource"
+    },
+    "releaseSignal": {
+        "targets": ["csharp", "mojo"],
+        "via": "./host",
+        "inputs": [
+            {"name": "number", "type": "int32", "mode": "read", "escapes": false}
+        ],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Restore the saved disposition on the last subscription independently of outstanding file leases.",
+        "demand": "common/src/process/signals.ts#restore"
+    },
+    "taskSnapshot": {
+        "inputs": [],
+        "result": "TaskInfo",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Read the Darwin process start epoch in microseconds and virtual and resident bytes in one task observation.",
+        "demand": "common/src/process/observations.ts#taskSnapshot"
+    },
+    "statusText": {
+        "targets": ["rust"],
+        "inputs": [],
+        "result": "string",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Read the current Linux process status without changing the file creation mask.",
+        "demand": "common/src/process/host.rust.ts#statusText"
+    },
+    "changeMask": {
+        "targets": ["rust"],
+        "inputs": [
+            {"name": "bits", "type": "uint32", "mode": "read", "escapes": false}
+        ],
+        "result": "uint32",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Exchange the process file creation mask and return the previous bits under the common lock.",
+        "demand": "common/src/process/host.rust.ts#changeMask"
+    },
+    "invalidSignal": {
+        "targets": ["rust"],
+        "inputs": [],
+        "result": "never",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Raise the operating system error for an invalid signal number before indexing the table.",
+        "demand": "common/src/process/host.rust.ts#invalidSignal"
+    }
+}

@@ -1,0 +1,243 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a launch reads the values of its environment without retaining loans or writable host names",
+      "cases": [
+        {
+          "name": "truth-union-and-index",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts"
+            },
+            {
+              "instance": "app",
+              "module": "native.ts"
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "entry.ts"
+            ]
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "reject-map",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts"
+            },
+            {
+              "instance": "app",
+              "module": "native.ts"
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "entry.ts"
+            ]
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "KERNEL01",
+              "at": "value",
+              "start": 180,
+              "end": 185,
+              "related": [
+                {
+                  "at": "each(i => { touch(value); })",
+                  "start": 162,
+                  "end": 190
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "reject-set",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts"
+            },
+            {
+              "instance": "app",
+              "module": "native.ts"
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "entry.ts"
+            ]
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "KERNEL01",
+              "at": "value",
+              "start": 173,
+              "end": 178,
+              "related": [
+                {
+                  "at": "each(i => { touch(value); })",
+                  "start": 155,
+                  "end": 183
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "reject-shared",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts"
+            },
+            {
+              "instance": "app",
+              "module": "native.ts"
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "entry.ts"
+            ]
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "KERNEL01",
+              "at": "value",
+              "start": 165,
+              "end": 170,
+              "related": [
+                {
+                  "at": "each(i => { touch(value); })",
+                  "start": 147,
+                  "end": 175
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "reject-weak",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts"
+            },
+            {
+              "instance": "app",
+              "module": "native.ts"
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "entry.ts"
+            ]
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "KERNEL01",
+              "at": "value",
+              "start": 167,
+              "end": 172,
+              "related": [
+                {
+                  "at": "each(i => { touch(value); })",
+                  "start": 149,
+                  "end": 177
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "reject-mutex",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts"
+            },
+            {
+              "instance": "app",
+              "module": "native.ts"
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "entry.ts"
+            ]
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "KERNEL01",
+              "at": "value",
+              "start": 171,
+              "end": 176,
+              "related": [
+                {
+                  "at": "each(i => { touch(value); })",
+                  "start": 153,
+                  "end": 181
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "reject-atomic",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts"
+            },
+            {
+              "instance": "app",
+              "module": "native.ts"
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "entry.ts"
+            ]
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "KERNEL01",
+              "at": "value",
+              "start": 174,
+              "end": 179,
+              "related": [
+                {
+                  "at": "each(i => { touch(value); })",
+                  "start": 156,
+                  "end": 184
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

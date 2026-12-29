@@ -1,0 +1,2 @@
+import { Index } from "common:index";
+class Box<T,N extends comptime<uint32>>{items:T[N]|null;constructor(){this.items=null;}}class Empty{field:Box<Empty,0>|null;constructor(){this.field=null;}}class Finite{field:Box<Index<4>,1>|null;constructor(){this.field=null;}}export function main(): void {}

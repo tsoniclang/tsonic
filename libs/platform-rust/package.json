@@ -1,0 +1,23 @@
+{
+    "name": "@tsonic/platform-rust",
+    "version": "0.3.0",
+    "private": true,
+    "license": "MIT",
+    "type": "module",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/tsoniclang/libs.git",
+        "directory": "platform-rust"
+    },
+    "files": [
+        "src",
+        "Cargo.toml",
+        "Cargo.lock",
+        "tsonic.json"
+    ],
+    "dependencies": { "@tsonic/rust": "0.3.0" },
+    "scripts": {
+        "check:native": "node ../test/architecture/native-files.test.mjs",
+        "prepublishOnly": "node ../test/architecture/native-files.test.mjs --publish"
+    }
+}

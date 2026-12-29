@@ -1,0 +1,443 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A value that is lent keeps the map as it is",
+      "cases": [
+        {
+          "name": "nothing-is-added",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "one",
+              "start": 174,
+              "end": 177,
+              "related": [
+                {
+                  "at": "const one: borrow<int32[]> = items[\"a\"];",
+                  "start": 106,
+                  "end": 146
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "nothing-is-removed",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "one",
+              "start": 173,
+              "end": 176,
+              "related": [
+                {
+                  "at": "const one: borrow<int32[]> = items[\"a\"];",
+                  "start": 106,
+                  "end": 146
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "no-other-value-is-changed",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "one",
+              "start": 165,
+              "end": 168,
+              "related": [
+                {
+                  "at": "const one: borrow<int32> = items[\"a\"];",
+                  "start": 103,
+                  "end": 141
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "it-is-free-afterwards",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 1
+            }
+          ]
+        },
+        {
+          "name": "others-are-read-at-the-same-time",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 5
+            }
+          ]
+        },
+        {
+          "name": "a-value-leaves-with-its-map",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "but-not-with-an-own-one",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "items[\"a\"]",
+              "start": 171,
+              "end": 181,
+              "related": [
+                {
+                  "at": "let items = new Map<string, int32[]>();",
+                  "start": 104,
+                  "end": 143
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "the-key-is-free-after-the-search",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "the-value-does-not-change-the-map-first",
+          "library": true,
+          "refused": [
+            {
+              "code": "ACCESS03",
+              "at": "items",
+              "start": 202,
+              "end": 207,
+              "related": [
+                {
+                  "at": "items[\"a\"]",
+                  "start": 184,
+                  "end": 194
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "nor-does-the-key",
+          "library": true,
+          "refused": [
+            {
+              "code": "ACCESS03",
+              "at": "items",
+              "start": 206,
+              "end": 211,
+              "related": [
+                {
+                  "at": "items[grow(items)]",
+                  "start": 195,
+                  "end": 213
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "an-entry-of-the-same-map-is-set",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 2
+            }
+          ]
+        },
+        {
+          "name": "the-count-of-the-map-that-changes",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A map can hold loans",
+      "cases": [
+        {
+          "name": "only-inside-of-a-class",
+          "library": true,
+          "refused": [
+            {
+              "code": "SIG08",
+              "at": "borrow<int32>",
+              "start": 120,
+              "end": 133
+            }
+          ]
+        },
+        {
+          "name": "a-value-with-a-loan",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "views[\"a\"]",
+              "start": 245,
+              "end": 255,
+              "related": [
+                {
+                  "at": "let views = new Map<string, View>();",
+                  "start": 165,
+                  "end": 201
+                }
+              ]
+            },
+            {
+              "code": "LOAN02",
+              "at": "views[\"a\"].n",
+              "start": 245,
+              "end": 257,
+              "related": [
+                {
+                  "at": "let views = new Map<string, View>();",
+                  "start": 165,
+                  "end": 201
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "whose-source-does-not-change",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Only clearing one whole container ends all its stored loans",
+      "cases": [
+        {
+          "name": "clear-ends-the-stored-loan",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0
+            }
+          ]
+        },
+        {
+          "name": "clear-and-lend-again",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1
+            }
+          ]
+        },
+        {
+          "name": "clear-through-a-single-loan",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0
+            }
+          ]
+        },
+        {
+          "name": "clear-runs-the-nested-hook",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 2
+            }
+          ]
+        },
+        {
+          "name": "clear-only-one-path",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "m[1]",
+              "start": 254,
+              "end": 258,
+              "related": [
+                {
+                  "at": "let m = new Map<int32, D>();",
+                  "start": 170,
+                  "end": 198
+                }
+              ]
+            },
+            {
+              "code": "LOAN02",
+              "at": "m[1].n",
+              "start": 254,
+              "end": 260,
+              "related": [
+                {
+                  "at": "let m = new Map<int32, D>();",
+                  "start": 170,
+                  "end": 198
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "clear-only-one-of-two-maps",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "m[1]",
+              "start": 325,
+              "end": 329,
+              "related": [
+                {
+                  "at": "let m = new Map<int32, D>();",
+                  "start": 170,
+                  "end": 198
+                }
+              ]
+            },
+            {
+              "code": "LOAN02",
+              "at": "m[1].n",
+              "start": 325,
+              "end": 331,
+              "related": [
+                {
+                  "at": "let m = new Map<int32, D>();",
+                  "start": 170,
+                  "end": 198
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "set-leaves-another-entry",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "m[1]",
+              "start": 295,
+              "end": 299,
+              "related": [
+                {
+                  "at": "let m = new Map<int32, D>();",
+                  "start": 170,
+                  "end": 198
+                }
+              ]
+            },
+            {
+              "code": "LOAN02",
+              "at": "m[1].n",
+              "start": 295,
+              "end": 301,
+              "related": [
+                {
+                  "at": "let m = new Map<int32, D>();",
+                  "start": 170,
+                  "end": 198
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "clear-another-inner-map",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "both[0][1]",
+              "start": 293,
+              "end": 303,
+              "related": [
+                {
+                  "at": "let both = [move(m), new Map<int32, D>()…",
+                  "start": 219,
+                  "end": 261
+                }
+              ]
+            },
+            {
+              "code": "LOAN02",
+              "at": "both[0][1].n",
+              "start": 293,
+              "end": 305,
+              "related": [
+                {
+                  "at": "let both = [move(m), new Map<int32, D>()…",
+                  "start": 219,
+                  "end": 261
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

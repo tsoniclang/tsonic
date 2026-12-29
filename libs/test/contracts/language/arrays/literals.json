@@ -1,0 +1,31 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "without a type the elements decide",
+      "cases": [
+        {
+          "name": "the-type-of-a-parameter-of-a-template",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a constant",
+      "cases": [
+        {
+          "name": "a-table",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        }
+      ]
+    }
+  ]
+}

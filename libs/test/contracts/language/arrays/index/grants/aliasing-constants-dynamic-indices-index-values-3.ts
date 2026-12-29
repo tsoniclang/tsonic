@@ -1,0 +1,2 @@
+import { Index } from "common:index";
+function pair(first:mut<int32>,second:mut<int32>):void{}function view(first:int32,second:int32):void{}function run(values:mut<int32[65536]>,index:uint32,slot:Index<65536>):void{pair(values[2],values[index]);}export function main(): void {}

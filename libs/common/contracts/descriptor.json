@@ -1,0 +1,17 @@
+{
+    "waitReady": {
+        "targets": ["rust", "csharp", "mojo"],
+        "inputs": [
+            {"name": "fds", "type": "Slice<int32>", "mode": "read", "escapes": false},
+            {"name": "writing", "type": "Slice<boolean>", "mode": "read", "escapes": false},
+            {"name": "milliseconds", "type": "int32", "mode": "read", "escapes": false}
+        ],
+        "result": "uint32[]",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Poll borrowed descriptors including the wake reader. Report each ready row once, including hangup and errors. The executor holds the registration leases through removal.",
+        "demand": "common/src/executor/wait.ts#waitReady"
+    }
+}

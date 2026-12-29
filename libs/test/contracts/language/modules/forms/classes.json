@@ -1,0 +1,56 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a class can go to the same threads and holds the same loans",
+      "cases": [
+        {
+          "name": "threads-of-a-lock-in-a-shared-value",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts"
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "p.t.ts"
+            ]
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "LINK08",
+              "at": "A",
+              "start": 47,
+              "end": 48,
+              "related": [
+                {
+                  "module": [
+                    "app",
+                    "p.ts"
+                  ],
+                  "at": "A",
+                  "start": 85,
+                  "end": 86
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
+import { setTimeout, setImmediate, setInterval } from "js:timers";
+import { setTimeout as delay, setImmediate as turn } from "node:timers/promises";
+import { stdout } from "node:process";
+
+export async function main(): Task<void> {
+    const timer = setTimeout((): void => { stdout().write("unexpected\n"); }, 100000);
+    timer.unref();
+    if (timer.hasRef()) throw new Error("unref");
+    timer.ref();
+    if (!timer.hasRef()) throw new Error("ref");
+    timer.refresh();
+    timer.cancel();
+    timer.cancel();
+    if (!timer.isClosed()) throw new Error("close");
+    const repeat = setInterval((): void => { stdout().write("unexpected\n"); }, 100000);
+    repeat.cancel();
+    const next = setImmediate((): void => { stdout().write("immediate\n"); });
+    await turn();
+    if (!next.isClosed()) throw new Error("immediate");
+    const timed = setTimeout((): void => { stdout().write("timer\n"); }, 0);
+    await delay(10);
+    if (!timed.isClosed()) throw new Error("timeout");
+    timer.refresh();
+    timed.refresh();
+    timer.ref();
+    timed.unref();
+    if (!timer.isClosed() || !timed.isClosed() || timed.hasRef()) throw new Error("reopened");
+    next.cancel();
+    next.ref();
+    next.unref();
+    if (next.hasRef()) throw new Error("late ref");
+    const count = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const observed = count.clone();
+    const live = setInterval(move((): void => { observed.value.store(observed.value.load() + 1); }), 1);
+    while (count.value.load() < 2) await delay(2);
+    if (live.isClosed()) throw new Error("interval stopped");
+    live.cancel();
+    const last = count.value.load();
+    await delay(4);
+    if (count.value.load() !== last) throw new Error("interval leaked");
+    stdout().write("closed\n");
+}

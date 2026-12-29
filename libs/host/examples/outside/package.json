@@ -1,0 +1,6 @@
+{
+    "name": "@example/vendor",
+    "version": "1.0.0",
+    "private": true,
+    "dependencies": { "@tsonic/rust": "0.3.0" }
+}

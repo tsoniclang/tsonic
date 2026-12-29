@@ -1,0 +1,2 @@
+import { Index } from "common:index";
+function empty():void { const made: Index<0>[0] = []; }function numbers():void { new uint32[65536](); }function flags():void { new boolean[3](); }function nullable():void { new (int32 | null)[2](); }export function main(): void {}

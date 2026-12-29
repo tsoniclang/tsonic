@@ -1,0 +1,907 @@
+{
+    "deviceCount": {
+        "targets": [
+            "mojo",
+            "js"
+        ],
+        "inputs": [],
+        "result": "uint32",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Only the target can discover usable accelerators.",
+        "behavior": "Return zero on JS or absent hardware. Propagate an error on an available adapter.",
+        "demand": "common/src/gpu/memory.ts#deviceCount"
+    },
+    "openQueue": {
+        "targets": [
+            "mojo"
+        ],
+        "inputs": [
+            {
+                "name": "index",
+                "type": "uint32",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "NativeQueue",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "The driver creates streams.",
+        "behavior": "Check the device index. Open a distinct stream on the physical device. Retain its identity and initialize its fault slot.",
+        "demand": "common/src/gpu/memory.ts#openQueue"
+    },
+    "properties": {
+        "targets": [
+            "mojo"
+        ],
+        "inputs": [
+            {
+                "name": "queue",
+                "type": "NativeQueue",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "Properties",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Only the adapter exposes physical limits and driver family.",
+        "behavior": "Read the cached device number and physical attributes from stream creation. Supply groupsX/Y/Z, threadsX/Y/Z, threadsPerGroup and sharedBytes as uint32, memoryBytes as uint64, api and architecture as strings and major as uint32.",
+        "demand": "common/src/gpu/memory.ts#properties"
+    },
+    "canReach": {
+        "targets": [
+            "mojo"
+        ],
+        "inputs": [
+            {
+                "name": "queue",
+                "type": "NativeQueue",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "peer",
+                "type": "uint32",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "boolean",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Access is directional and depends on the driver.",
+        "behavior": "Query access from the selected stream device to the specified other device.",
+        "demand": "common/src/gpu/memory.ts#canReach"
+    },
+    "capacity": {
+        "targets": [
+            "mojo"
+        ],
+        "typeParameters": [
+            "T extends Plain"
+        ],
+        "inputs": [
+            {
+                "name": "buffer",
+                "type": "NativeBuffer<T>",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "bytes",
+                "type": "uint32",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "uint32",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Only the selected projection has the closed device layout.",
+        "behavior": "Return zero for alignment over 16 or zero element size. Otherwise divide bytes by the element size.",
+        "demand": "common/src/gpu/memory.ts#capacity"
+    },
+    "room": {
+        "targets": [
+            "mojo"
+        ],
+        "typeParameters": [
+            "T extends Plain"
+        ],
+        "inputs": [
+            {
+                "name": "count",
+                "type": "uint32",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "NativeRoom<T>",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "The launch projection requires a typed shared storage request.",
+        "behavior": "Carry the count without allocating storage. The launch checks alignment and the active byte range.",
+        "demand": "common/src/gpu/core.ts#room"
+    },
+    "subview": {
+        "targets": [
+            "mojo"
+        ],
+        "typeParameters": [
+            "T extends Plain"
+        ],
+        "inputs": [
+            {
+                "name": "buffer",
+                "type": "NativeBuffer<T>",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "start",
+                "type": "uint32",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "count",
+                "type": "uint32",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "NativeBuffer<T>",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "The encoded device view must retain its parent allocation.",
+        "behavior": "Use a checked relative element range. Preserve home and allocation identity. Do not form an address for an empty view.",
+        "demand": "common/src/gpu/buffer.ts#subview"
+    },
+    "allocate": {
+        "targets": [
+            "mojo"
+        ],
+        "typeParameters": [
+            "T extends Plain"
+        ],
+        "inputs": [
+            {
+                "name": "queue",
+                "type": "NativeQueue",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "count",
+                "type": "uint32",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "NativeBuffer<T>",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "MAX owns storage in the actual device layout.",
+        "behavior": "Check the byte product. Keep home, allocation identity, zero start and count. Retire only after the last submitting stream.",
+        "demand": "common/src/gpu/transfer.ts#allocate"
+    },
+    "zero": {
+        "targets": [
+            "mojo"
+        ],
+        "typeParameters": [
+            "T extends Plain"
+        ],
+        "inputs": [
+            {
+                "name": "buffer",
+                "type": "NativeBuffer<T>",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "The stream initializes device memory.",
+        "behavior": "Clear the selected device bytes in order. Retain a recorded allocation until replay completes.",
+        "demand": "common/src/gpu/transfer.ts#zero"
+    },
+    "snapshot": {
+        "targets": [
+            "mojo"
+        ],
+        "typeParameters": [
+            "T extends Plain"
+        ],
+        "inputs": [
+            {
+                "name": "queue",
+                "type": "NativeQueue",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "values",
+                "type": "Slice<T>",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "Pin<T>",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "The caller cannot lend its address to an asynchronous copy.",
+        "behavior": "Copy the values into an owned pin before returning. Do not retain the input address.",
+        "demand": "common/src/gpu/transfer.ts#snapshot"
+    },
+    "sendPin": {
+        "targets": [
+            "mojo"
+        ],
+        "typeParameters": [
+            "T extends Plain"
+        ],
+        "inputs": [
+            {
+                "name": "queue",
+                "type": "NativeQueue",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "buffer",
+                "type": "NativeBuffer<T>",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "data",
+                "type": "Pin<T>",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "The selected stream issues the device write.",
+        "behavior": "Retain the pin and device allocation to completion, even after later failure. Capture freezes an immutable device snapshot for every replay.",
+        "demand": "common/src/gpu/transfer.ts#sendPin"
+    },
+    "readPin": {
+        "targets": [
+            "mojo"
+        ],
+        "typeParameters": [
+            "T extends Plain"
+        ],
+        "inputs": [
+            {
+                "name": "buffer",
+                "type": "NativeBuffer<T>",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "data",
+                "type": "Pin<T>",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "The home stream schedules a device read.",
+        "behavior": "Retain both owners through completion. No address escapes into caller storage. Preserve ownership on failure to enqueue a later checkpoint.",
+        "demand": "common/src/gpu/transfer.ts#readPin"
+    },
+    "pin": {
+        "targets": [
+            "mojo"
+        ],
+        "typeParameters": [
+            "T extends Plain"
+        ],
+        "inputs": [
+            {
+                "name": "queue",
+                "type": "NativeQueue",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "count",
+                "type": "uint32",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "clear",
+                "type": "boolean",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "Pin<T>",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Pinned storage has device-specific alignment and lifetime.",
+        "behavior": "Check the element byte count. Clear before public use if requested. Uninitialized private pins require a full device read before observation.",
+        "demand": "common/src/gpu/transfer.ts#pin"
+    },
+    "clonePin": {
+        "targets": [
+            "mojo"
+        ],
+        "typeParameters": [
+            "T extends Plain"
+        ],
+        "inputs": [
+            {
+                "name": "data",
+                "type": "Pin<T>",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "Pin<T>",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "A host mutation may not change bytes already queued for upload.",
+        "behavior": "Clone into an equally sized pin on the same device without changing the issued storage.",
+        "demand": "common/src/gpu/transfer.ts#clonePin"
+    },
+    "pinnedLoad": {
+        "targets": [
+            "mojo"
+        ],
+        "typeParameters": [
+            "T extends Plain"
+        ],
+        "inputs": [
+            {
+                "name": "data",
+                "type": "Pin<T>",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "index",
+                "type": "uint32",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "T",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "The device layout determines element addresses.",
+        "behavior": "Read one checked initialized element without retaining its address.",
+        "demand": "common/src/gpu/transfer.ts#pinnedLoad"
+    },
+    "pinnedStore": {
+        "targets": [
+            "mojo"
+        ],
+        "typeParameters": [
+            "T extends Plain"
+        ],
+        "inputs": [
+            {
+                "name": "data",
+                "type": "Pin<T>",
+                "mode": "mut",
+                "escapes": false,
+                "writes": [
+                    "contents",
+                    "none"
+                ]
+            },
+            {
+                "name": "index",
+                "type": "uint32",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "value",
+                "type": "T",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "The pin owns its aligned host address.",
+        "behavior": "Store one checked element in exclusive detached storage.",
+        "demand": "common/src/gpu/transfer.ts#pinnedStore"
+    },
+    "materialize": {
+        "targets": [
+            "mojo"
+        ],
+        "typeParameters": [
+            "T extends Plain"
+        ],
+        "inputs": [
+            {
+                "name": "data",
+                "type": "Pin<T>",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "T[]",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Only the pin supplier knows when every byte is initialized.",
+        "behavior": "Copy a completed pin into a new typed list of its element count.",
+        "demand": "common/src/gpu/transfer.ts#materialize"
+    },
+    "materializeInto": {
+        "targets": [
+            "mojo"
+        ],
+        "typeParameters": [
+            "T extends Plain"
+        ],
+        "inputs": [
+            {
+                "name": "data",
+                "type": "Pin<T>",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "values",
+                "type": "T[]",
+                "mode": "owned",
+                "escapes": false
+            }
+        ],
+        "result": "T[]",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "A completed pin must be read in its actual layout.",
+        "behavior": "Require equal lengths. Populate and return the same owned list.",
+        "demand": "common/src/gpu/transfer.ts#materializeInto"
+    },
+    "enablePeer": {
+        "targets": [
+            "mojo"
+        ],
+        "inputs": [
+            {
+                "name": "target",
+                "type": "NativeQueue",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "source",
+                "type": "NativeQueue",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Only the driver can enable direct peer reads.",
+        "behavior": "Enable access from target to source. Prior enablement is success.",
+        "demand": "common/src/gpu/transfer.ts#enablePeer"
+    },
+    "order": {
+        "targets": [
+            "mojo"
+        ],
+        "inputs": [
+            {
+                "name": "target",
+                "type": "NativeQueue",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "source",
+                "type": "NativeQueue",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Only device streams can express a dependency without blocking the host.",
+        "behavior": "Insert a wait on the target through the source work submitted so far.",
+        "demand": "common/src/gpu/transfer.ts#order"
+    },
+    "blit": {
+        "targets": [
+            "mojo"
+        ],
+        "typeParameters": [
+            "T extends Plain"
+        ],
+        "inputs": [
+            {
+                "name": "target",
+                "type": "NativeBuffer<T>",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "source",
+                "type": "NativeBuffer<T>",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Device memory is inaccessible to common.",
+        "behavior": "Submit the disjoint copy on the target stream. Retain both owners through completion and any recorded replay.",
+        "demand": "common/src/gpu/transfer.ts#blit"
+    },
+    "repeat": {
+        "targets": [
+            "mojo"
+        ],
+        "typeParameters": [
+            "T extends Plain"
+        ],
+        "inputs": [
+            {
+                "name": "buffer",
+                "type": "NativeBuffer<T>",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "value",
+                "type": "T",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Filling a device view requires a device instruction or typed kernel.",
+        "behavior": "Fill every element in order. Preserve the original value across recorded replays.",
+        "demand": "common/src/gpu/transfer.ts#repeat"
+    },
+    "checkpoint": {
+        "targets": [
+            "mojo"
+        ],
+        "inputs": [
+            {
+                "name": "queue",
+                "type": "NativeQueue",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "timed",
+                "type": "boolean",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "Point",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "MAX supplies events and the device clock.",
+        "behavior": "Optionally snapshot the device clock. Save dirty fault bytes and reset in order. Record the event and ordinal. Keep the stream alive.",
+        "demand": "common/src/gpu/completion.ts#checkpoint"
+    },
+    "claim": {
+        "targets": [
+            "mojo"
+        ],
+        "inputs": [
+            {
+                "name": "point",
+                "type": "Point",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "Pending",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Only the stream can transfer its disjoint pending event storage.",
+        "behavior": "Atomically detach snapshots through the ordinal once. Retain the event, places and owners on abandonment. Never pass a program handle to a worker.",
+        "demand": "common/src/gpu/completion.ts#claim"
+    },
+    "synchronize": {
+        "targets": [
+            "mojo"
+        ],
+        "inputs": [
+            {
+                "name": "work",
+                "type": "Pending",
+                "mode": "owned",
+                "escapes": false
+            }
+        ],
+        "result": "Observation",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "The driver waits on an owned device event.",
+        "behavior": "Wait through the claimed event. Report the first fault code and its source place, plus the optional nanosecond stamp. Release once even on failure.",
+        "demand": "common/src/gpu/completion.ts#synchronize"
+    },
+    "recording": {
+        "targets": [
+            "mojo"
+        ],
+        "inputs": [
+            {
+                "name": "queue",
+                "type": "NativeQueue",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "boolean",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "The actual builder owns the recording context.",
+        "behavior": "True only while this stream has the scoped recording context.",
+        "demand": "common/src/gpu/completion.ts#recording"
+    },
+    "depend": {
+        "targets": [
+            "mojo"
+        ],
+        "inputs": [
+            {
+                "name": "queue",
+                "type": "NativeQueue",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "point",
+                "type": "Point",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "The stream can wait for one event without blocking the host.",
+        "behavior": "Add the dependency through this event only. Reject unsupported combinations.",
+        "demand": "common/src/gpu/schedule.ts#depend"
+    },
+    "capture": {
+        "targets": [
+            "mojo"
+        ],
+        "inputs": [
+            {
+                "name": "queue",
+                "type": "NativeQueue",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "commands",
+                "type": "() => void",
+                "mode": "read",
+                "escapes": false,
+                "calls": [
+                    "during"
+                ],
+                "accepts": "passes"
+            }
+        ],
+        "result": "Graph",
+        "fails": true,
+        "reenters": true,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "MAX builder lifetimes require a synchronous callback.",
+        "behavior": "Install the scoped context, call once, restore on either exit. Preserve the original failure. Retain streams, snapshots and operands until the last replay retires.",
+        "demand": "common/src/gpu/schedule.ts#capture"
+    },
+    "replayGraph": {
+        "targets": [
+            "mojo"
+        ],
+        "inputs": [
+            {
+                "name": "graph",
+                "type": "Graph",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "A recorded graph must execute on the building context.",
+        "behavior": "Replay on the original stream, mark its slot dirty and retain the graph through completion.",
+        "demand": "common/src/gpu/schedule.ts#replayGraph"
+    },
+    "transferFaults": {
+        "targets": [
+            "mojo"
+        ],
+        "inputs": [
+            {
+                "name": "target",
+                "type": "NativeQueue",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "source",
+                "type": "NativeQueue",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Only the device can transfer a live error slot.",
+        "behavior": "Copy the source fault slot into the target stream, include places and mark it dirty. Preserve preceding snapshots on both streams.",
+        "demand": "common/src/gpu/schedule.ts#transferFaults"
+    },
+    "clearFaults": {
+        "targets": [
+            "mojo"
+        ],
+        "inputs": [
+            {
+                "name": "queue",
+                "type": "NativeQueue",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "The device must order the reset after the previous read.",
+        "behavior": "Reset the transferred slot without discarding any previously recorded snapshot.",
+        "demand": "common/src/gpu/schedule.ts#clearFaults"
+    },
+    "viewRange": {
+        "targets": [
+            "mojo"
+        ],
+        "typeParameters": [
+            "T extends Plain"
+        ],
+        "inputs": [
+            {
+                "name": "buffer",
+                "type": "NativeBuffer<T>",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "ViewRange",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Only the projected view holds the actual allocation identity.",
+        "behavior": "Read the immutable home, allocation, absolute start and count without accessing storage.",
+        "demand": "common/src/gpu/buffer.ts#viewRange"
+    },
+    "pointInfo": {
+        "targets": [
+            "mojo"
+        ],
+        "inputs": [
+            {
+                "name": "point",
+                "type": "Point",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "PointInfo",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "An opaque event owns its clock capability and device.",
+        "behavior": "Read the timed flag and device number without waiting or claiming snapshots.",
+        "demand": "common/src/gpu/schedule.ts#pointInfo"
+    },
+    "graphHome": {
+        "targets": [
+            "mojo"
+        ],
+        "inputs": [
+            {
+                "name": "graph",
+                "type": "Graph",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "NativeQueue",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "A graph is bound to its original submission context.",
+        "behavior": "Return the original stream identity without executing the graph.",
+        "demand": "common/src/gpu/schedule.ts#graphHome"
+    }
+}

@@ -1,0 +1,48 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "requests have their own failure boundary, including under an unchosen runtime branch",
+      "cases": [
+        {
+          "name": "requests-have-their-own-failure-3",
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "bad",
+              "start": 44,
+              "end": 47,
+              "related": [
+                {
+                  "at": "int8(127), 1",
+                  "start": 61,
+                  "end": 73
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Copying the selected arm preserves its value and the tag of the resulting union.",
+      "cases": [
+        {
+          "name": "choice-storage-receiver",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 13
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

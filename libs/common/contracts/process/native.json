@@ -1,0 +1,35 @@
+{
+    "terminalState": {
+        "inputs": [],
+        "result": "TerminalState",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Own the original stdin attributes until the executor slot ends. Creation does not change stdin.",
+        "demand": "common/src/process/terminal.ts#terminalState"
+    },
+    "updateRawMode": {
+        "inputs": [
+            {"name": "state", "type": "TerminalState", "mode": "read", "escapes": false},
+            {"name": "enabled", "type": "boolean | null", "mode": "read", "escapes": false}
+        ],
+        "result": "boolean",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Observe raw mode on null or change it on stdin. Restore the saved settings on disable or retirement.",
+        "demand": "common/src/process/terminal.ts#updateRawMode"
+    },
+    "terminal": {
+        "inputs": [{"name": "fd", "type": "int32", "mode": "read", "escapes": false}],
+        "result": "Terminal | null",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Query terminal identity, returning null for a nonterminal. A terminal can lack a size. A known size packs columns in the low half and rows in the high half.",
+        "demand": "common/src/process/terminal.ts#terminal"
+    }
+}

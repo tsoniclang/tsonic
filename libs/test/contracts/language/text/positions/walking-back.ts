@@ -1,0 +1,2 @@
+import { Position, end } from "common:text";
+export function run(text: string): string { let at: Position | null = text.end(); let codes = ""; while (at !== null) { at = at.previous(); if (at !== null) { const code = at.code(); if (code !== null) codes += `${code} `; } } return codes; }

@@ -1,0 +1,11 @@
+{
+    "name": "@tsonic/service-producer",
+    "version": "0.3.0",
+    "private": true,
+    "type": "module",
+    "dependencies": {
+        "@tsonic/common": "0.3.0",
+        "@tsonic/rust": "0.3.0",
+        "@tsonic/platform-rust": "0.3.0"
+    }
+}

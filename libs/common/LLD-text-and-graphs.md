@@ -1,0 +1,165 @@
+# Text, patterns, failure and evaluation data
+
+This implements sections 2 and 7 of the package surface in part 16,
+the results in library-results and the public contracts of part 26.
+The common package imports its dependencies explicitly. The prelude
+for clients exports the text receivers, pattern vocabulary, collections,
+and index. Read error.message directly. Import exchange separately from common:ownership.
+
+## Representation and work
+
+* A position owns the immutable string and its boundary. Equality of
+  the backing values permits a position to cross equal allocations.
+  Validate ownership before comparing offsets, taking a slice or
+  beginning a search. Advance by the width of one scalar. Reject an
+  interior unit. Convert foreign widths by counting the prefix once.
+  Each selected unit module declares the encoding as a constant.
+  Evaluation, C# and JavaScript use UTF-16. Rust and Mojo use UTF-8.
+  The platform provides unit access and construction only. Count bytes,
+  validate UTF-8, compare scalars and handle case in the package.
+  Retain the existing Unicode 17 tables and the context for final sigma.
+* Search keeps prefix links for the needle and two advancing positions.
+  A hit is a half-open span. Split reuses the needle, accepts adjacent
+  hits and keeps the empty ends. Join consumes the parts in order.
+  Pattern and text overloads share the same declaration module.
+* Read an integer as a magnitude with a sign-specific limit and check
+  before each multiply and add. Reuse the decimal ratio, rounding and
+  shortest output routines for all four floating widths. Round once
+  against the requested precision including subnormal carry. Preserve
+  negative zero. An exact projection must recover the original numeric
+  value, including its zero sign. Exclude lossy conversions before
+  performing an integer conversion.
+
+## Pattern lifetime
+
+Read the entire pattern before the flags. Use the shared grammar and
+property names for both entry points. Map errors to UTF-16 source offsets
+in the flagged spelling. Translate the accepted grammar once.
+Keep the ordered names and group numbers with the alternatives and terms
+as ordinary constant data. A literal stores this data directly. No map
+allocation, platform handle or running cursor belongs to a constant.
+
+Share a dynamic program through Arc. Its owner also holds the engine
+on JavaScript. Use Clone for explicit duplication. A dynamic clone
+retains its owner. An explicit clone of a literal takes the prepared
+data into a new owner. No search duplicates a program or its tables.
+
+A generator cannot retain borrowed inputs under part 9. Return an
+iterable holding the loan of RegExp and the immutable input string.
+Its iterate hook creates an independent cursor with a next hook.
+Use the same query for find and each advance. Copy the group names
+into the existing capture slots on success. A Match can therefore
+outlive both the input expression and the cursor.
+
+The JavaScript supplier keeps up to 256 entries by literal spelling
+and flags. Evict the earliest inserted entry on a miss at capacity.
+An evicted expression can be prepared again. Keep the bound even
+if a caller invokes the pure factory with runtime strings. A dynamic constructor makes its own engines without that
+cache. Use a plain engine for tests and the indices variant for
+capture queries.
+Reset the cursor even after a failed call. A suspended sequence holds
+its own next boundary. The engine can service a nested call between
+matches. A match owns its captures, names and source after the search advances.
+Replacement snapshots the match before invoking a callback. After an
+empty match advance only the search. Split omits capture groups, skips
+an empty match at the piece start and never seeks a start at the end.
+
+## Failure and graph boundaries
+
+The platform returns a nullable owned Fault over the original host
+exception, including a retained cause. Read it on any thread without
+claiming the payload. Only common:host-failure constructs the nominal
+kind and immutable detail. Common:failure re-exports them.
+Error delivery owns the report. A read of the message or host detail
+preserves that report and its delivery state. Stack and terminal failure
+belong to the platform. Unknown owns the selected scalar or a retained
+host identity. Keep absence as a separate case. Never infer an object's
+contents by reflection. The wrapper is bound to its thread.
+
+Part 22 defines the graph vocabulary. Only an evaluation request
+supplies a graph. Private constructors take ownership of child nodes
+and arrays. Type references copy and compare by closed type identity.
+Public lists remain read-only through their node. No graph path calls
+a writer or native supplier.
+
+## Native fault numbers
+
+`platform:diagnostics.fault(error)` returns null for a local error.
+For a host error, map the native error number or symbolic code
+directly to a kind below. Preserve an unclassified error as Other.
+These are explicit interface values shared by all four targets.
+Never parse a message, depend on enum layout or register tag classes.
+
+`Fault.kind()` returns the uint32 below. `code()` returns the original
+int32 if numeric. `name()` returns the original string if symbolic.
+An unavailable field is null. A numeric zero is present. If an origin
+supplies both facts, the public nativeCode retains the numeric code.
+The host detail can outlive the raw snapshot. Reading it never
+changes the single delivery flag.
+
+| Number | HostKind | POSIX names |
+| ---: | --- | --- |
+| 0 | `Other` | ELOOP and every unlisted code |
+| 1 | `NotFound` | ENOENT |
+| 2 | `NotDirectory` | ENOTDIR |
+| 3 | `PermissionDenied` | EACCES, EPERM |
+| 4 | `AlreadyExists` | EEXIST |
+| 5 | `IsDirectory` | EISDIR |
+| 6 | `DirectoryNotEmpty` | ENOTEMPTY |
+| 7 | `InvalidInput` | EINVAL |
+| 8 | `ReadOnlyFilesystem` | EROFS |
+| 9 | `CrossesDevices` | EXDEV |
+| 10 | `TooManyLinks` | EMLINK |
+| 11 | `Busy` | EBUSY, ETXTBSY |
+| 12 | `NameTooLong` | ENAMETOOLONG |
+| 13 | `NoSpace` | ENOSPC |
+| 14 | `TooManyOpenFiles` | EMFILE |
+| 15 | `SystemFileLimit` | ENFILE |
+| 16 | `NoBuffers` | ENOBUFS |
+| 17 | `OutOfMemory` | ENOMEM |
+| 18 | `FamilyUnsupported` | EAFNOSUPPORT |
+| 19 | `AddressUnavailable` | EADDRNOTAVAIL |
+| 20 | `ConnectionRefused` | ECONNREFUSED |
+| 21 | `WouldBlock` | EAGAIN, EWOULDBLOCK |
+| 22 | `BrokenPipe` | EPIPE |
+
+On every target, a second close of the same `platform:io` Endpoint fails.
+
+## Contract programs
+
+Use a positive and a rejected client per public module. A separate
+package binds slash to its own constant grammar. Pair each measured
+operation with the same workload and observable result in each target
+language. Build and run these programs only when the new source
+contracts are available in the compiler.
+
+## Static orders, graph declarations and slash requests
+
+The overloads in sync/orders.ts are the concrete signatures of library
+surface §5. Each success tag fixes one of 0, 1, 2, 3 and 4. For each,
+offer three independent failure tags fixing 0, 1 and 4. The five
+success-only calls pair 0 with 0, 1 with 1, 2 with 0, 3 with 1 and 4
+with 4. With neither tag use 4 and 4. Each of these 21 overloads calls
+the checked primitive directly. A union cannot stand in for a tag.
+The previous value originates in the receiver.
+
+The public graph is exactly the type, function and expression vocabulary
+of part 22 §2. Keep LaterType and LaterExpression private. TypeReference
+compares the closed type. ClassType compares the declaration and exposes
+its ordered, possibly absent argument references. Only evaluation
+supplies those two private identities. A quoted function contains an
+expression result. There is no statement node.
+
+The pattern reader and literal share the edition 15 grammar, including
+the 15.1 name ranges used by the scanner for capture names and references.
+Use the pinned property aliases for the grammar and the Unicode 17.0
+sets and folds for matching. A reader error retains its half-open range
+in UTF-16 units of the original spelling. The factory returns the start
+and the flag selector in Problem. Translation keeps the spelling and
+scalar values without positions into a particular target's storage.
+A target search obtains positions from the text unit module. Only
+dynamic construction needs a shared owner.
+
+Keep the six reader checks, the Test262 corpus and the factory probes
+with the common package. Run the checked reader through the evaluator
+with the actual package modules, including on randomized inputs.

@@ -1,0 +1,2 @@
+import { parseInt32, parseInt64, parseUint8 } from "common:text";
+export function run(text: string): string { const a = parseInt32(text); const b = parseUint8(text); const c = parseInt64(text); return `${a ?? 0} ${b ?? 0} ${c ?? 0}`; }

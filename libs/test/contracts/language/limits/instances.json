@@ -1,0 +1,20 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "the release of a type that grows in each instance is looked at once, so the instances end first and not the work",
+      "cases": [
+        {
+          "name": "a-union-in-each-class",
+          "limited": {
+            "dimension": "instances",
+            "used": 100000,
+            "requested": "1"
+          }
+        }
+      ]
+    }
+  ]
+}

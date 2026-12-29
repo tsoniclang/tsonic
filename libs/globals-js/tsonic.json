@@ -1,0 +1,30 @@
+{
+    "name": "js:",
+    "targets": [
+        "js"
+    ],
+    "internal": [
+        "abort/handles",
+        "date/calendar",
+        "date/iso",
+        "date/local",
+        "date/range",
+        "fetch/body",
+        "fetch/entities",
+        "fetch/formdata",
+        "fetch/handles",
+        "fetch/model",
+        "fetch/request",
+        "fetch/response",
+        "fetch/validation",
+        "streams/handles",
+        "streams/model",
+        "streams/sequence",
+        "subscriptions/handle",
+        "subscriptions/report",
+        "timers/handles",
+        "uri/component",
+        "url/handles",
+        "websocket/handles"
+    ]
+}

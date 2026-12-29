@@ -1,0 +1,172 @@
+# File and terminal I/O
+
+## node:fs
+
+    export class CopyOptions { recursive: boolean | null; dereference: boolean | null; force: boolean | null; errorOnExist: boolean | null; preserveTimestamps: boolean | null; verbatimSymlinks: boolean | null; constructor() }
+    export class GlobOptions { cwd: string | null; exclude: string[] | null; constructor() }
+    export class MakeDirectoryOptions { recursive: boolean | null; constructor() }
+    export class OpenOptions { flags: string; mode: uint32 | null; constructor(flags: string) }
+    export class ReadDirectoryEntriesOptions { recursive: boolean | null; constructor() }
+    export class ReadDirectoryOptions { recursive: boolean | null; constructor() }
+    export class RmOptions { force: boolean | null; recursive: boolean | null; constructor() }
+    export class StatOptions { throwIfNoEntry: boolean | null; constructor() }
+    export class StreamOptions { flags: string | null; encoding: string | null; start: int64 | null; end: int64 | null; highWaterMark: uint32 | null; autoClose: boolean | null; constructor() }
+    export class WatchOptions { persistent: boolean | null; recursive: boolean | null; constructor() }
+    export class WriteStreamOptions { flags: string | null; encoding: string | null; mode: uint32 | null; highWaterMark: uint32 | null; autoClose: boolean | null; start: int64 | null; constructor() }
+    export class Dirent { readonly name: string; readonly parentPath: string; constructor(name: string, parentPath: string, file: boolean, folder: boolean, link: boolean, fifo: boolean, socket: boolean, blockDevice: boolean, characterDevice: boolean); isFile(): boolean; isDirectory(): boolean; isSymbolicLink(): boolean; isFIFO(): boolean; isSocket(): boolean; isBlockDevice(): boolean; isCharacterDevice(): boolean }
+    export class StatFs { readonly type: int64; readonly bsize: int64; readonly blocks: int64; readonly bfree: int64; readonly bavail: int64; readonly files: int64; readonly ffree: int64; constructor(type: int64, bsize: int64, blocks: int64, bfree: int64, bavail: int64, files: int64, ffree: int64) }
+    export class Stats { readonly size: int64; readonly mtimeMs: float64; constructor(size: int64, mtimeMs: float64, file: boolean, folder: boolean, link: boolean); isFile(): boolean; isDirectory(): boolean; isSymbolicLink(): boolean }
+    export class WatchEvent { readonly eventType: string; readonly filename: string | null; constructor(eventType: string, filename: string | null) }
+    export function createReadStream(path: string): Readable;
+    export function createReadStream(path: string, options: StreamOptions): Readable;
+    export function createWriteStream(path: string): Writable;
+    export function createWriteStream(path: string, options: WriteStreamOptions): Writable;
+    export class FSWatcher { onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; onChange(listener: owned<(event: WatchEvent) => void>): origins<EventSubscription, listener>; close(): void; isClosed(): boolean }
+    export function watch(path: string, listener: owned<(event: WatchEvent) => void>): origins<FSWatcher, listener>;
+    export function watch(path: string, options: WatchOptions, listener: owned<(event: WatchEvent) => void>): origins<FSWatcher, listener>;
+    export class constants { static readonly F_OK: uint32 = 0; static readonly R_OK: uint32 = 4; static readonly W_OK: uint32 = 2; static readonly X_OK: uint32 = 1 }
+    export class FileHandle { read(position: int64 | null, length: uint32): Task<uint8[]>; write(data: owned<uint8[]>, position: int64 | null): Task<uint32>; write(data: string, position: int64 | null): Task<uint32>; stat(): Task<Stats>; truncate(length: int64): Task<void>; sync(): Task<void>; close(): Task<void>; readSync(buffer: mut<Slice<uint8>>, position: int64 | null): uint32; writeSync(data: Slice<uint8>, position: int64 | null): uint32; writeSync(data: string, position: int64 | null): uint32; closeSync(): void; isClosed(): boolean; release(this: mut<FileHandle>): void }
+    export function accessSync(path: string): void;
+    export function accessSync(path: string, mode: uint32): void;
+    export function appendFileSync(path: string, data: string): void;
+    export function appendFileSync(path: string, data: Slice<uint8>): void;
+    export function chmodSync(path: string, mode: uint32): void;
+    export function chownSync(path: string, uid: int32, gid: int32): void;
+    export function copyFileSync(from: string, to: string): void;
+    export function cpSync(from: string, to: string): void;
+    export function cpSync(from: string, to: string, options: CopyOptions): void;
+    export function existsSync(path: string): boolean;
+    export function globSync(pattern: string): string[];
+    export function globSync(pattern: string, options: GlobOptions): string[];
+    export function lchownSync(path: string, uid: int32, gid: int32): void;
+    export function linkSync(existing: string, path: string): void;
+    export function lstatSync(path: string): Stats;
+    export function lstatSync(path: string, options: StatOptions): Stats | null;
+    export function lutimesSync(path: string, atimeSeconds: float64, mtimeSeconds: float64): void;
+    export function mkdirSync(path: string): void;
+    export function mkdirSync(path: string, options: MakeDirectoryOptions): string | null;
+    export function mkdtempSync(prefix: string): string;
+    export function openSync(path: string): FileHandle;
+    export function openSync(path: string, options: OpenOptions): FileHandle;
+    export function opendirSync(path: string): Sequence<Dirent>;
+    export function readFileSync(path: string): uint8[];
+    export function readFileSync(path: string, encoding: string): string;
+    export function readdirEntriesSync(path: string): Dirent[];
+    export function readdirEntriesSync(path: string, options: ReadDirectoryEntriesOptions): Dirent[];
+    export function readdirSync(path: string): string[];
+    export function readdirSync(path: string, options: ReadDirectoryOptions): string[];
+    export function readlinkSync(path: string): string;
+    export function realpathSync(path: string): string;
+    export function renameSync(from: string, to: string): void;
+    export function rmSync(path: string): void;
+    export function rmSync(path: string, options: RmOptions): void;
+    export function rmdirSync(path: string): void;
+    export function statSync(path: string): Stats;
+    export function statSync(path: string, options: StatOptions): Stats | null;
+    export function statfsSync(path: string): StatFs;
+    export function symlinkSync(target: string, path: string): void;
+    export function symlinkSync(target: string, path: string, type: string): void;
+    export function truncateSync(path: string, length: int64): void;
+    export function unlinkSync(path: string): void;
+    export function utimesSync(path: string, atimeSeconds: float64, mtimeSeconds: float64): void;
+    export function writeFileSync(path: string, data: string): void;
+    export function writeFileSync(path: string, data: Slice<uint8>): void;
+
+### Provider construction
+
+Only the provider holds these handles. Applications use the public operations above.
+
+    export FSWatcher: constructor(handle: owned<FSWatcherHandle>, listener: owned<(event: WatchEvent) => void>);
+    export FileHandle: constructor(handle: owned<FileHandleHandle>);
+
+## node:crypto
+
+    export class Hash { update(this: mut<Hash>, data: string): Hash; update(this: mut<Hash>, data: Slice<uint8>): Hash; update(this: mut<Hash>, data: string, encoding: string): Hash; digest(this: mut<Hash>): uint8[]; digest(this: mut<Hash>, encoding: string): string; copy(): Hash }
+    export class Hmac { update(this: mut<Hmac>, data: string): Hmac; update(this: mut<Hmac>, data: Slice<uint8>): Hmac; update(this: mut<Hmac>, data: string, encoding: string): Hmac; digest(this: mut<Hmac>): uint8[]; digest(this: mut<Hmac>, encoding: string): string }
+    export function hash(algorithm: string, data: string): string;
+    export function hash(algorithm: string, data: Slice<uint8>): string;
+    export function createHash(algorithm: string): Hash;
+    export function createHmac(algorithm: string, key: Slice<uint8>): Hmac;
+    export function timingSafeEqual(a: Slice<uint8>, b: Slice<uint8>): boolean;
+    export function randomBytes(count: uint32): uint8[];
+    export function randomUUID(): string;
+    export function randomInt(max: uint32): uint32;
+    export function randomInt(min: uint32, max: uint32): uint32;
+    export function pbkdf2Sync(password: Slice<uint8>, salt: Slice<uint8>, iterations: uint32, keylen: uint32, digest: string): uint8[];
+    export function hkdfSync(digest: string, key: Slice<uint8>, salt: Slice<uint8>, info: Slice<uint8>, length: uint32): uint8[];
+    export function randomFillSync(buffer: mut<Slice<uint8>>): void;
+    export function randomFill(buffer: owned<uint8[]>): Task<uint8[]>;
+    export function getHashes(): string[];
+
+### Provider construction
+
+Only the provider holds these handles. Applications use the public operations above.
+
+    export Hash: constructor(handle: owned<HashHandle>);
+    export Hmac: constructor(handle: owned<HashHandle>);
+
+## node:fs/promises
+
+    export function copyFile(from: string, to: string): Task<void>;
+    export function mkdir(path: string): Task<void>;
+    export function mkdtemp(prefix: string): Task<string>;
+    export function readFile(path: string): Task<uint8[]>;
+    export function readFile(path: string, encoding: string): Task<string>;
+    export function readdir(path: string): Task<string[]>;         // in no fixed order
+    export function rename(from: string, to: string): Task<void>;
+    export function rm(path: string): Task<void>;
+    export function rm(path: string, options: RmOptions): Task<void>;
+    export function stat(path: string): Task<Stats>;
+    export function unlink(path: string): Task<void>;
+    export function writeFile(path: string, data: string): Task<void>;
+    export function writeFile(path: string, data: owned<uint8[]>): Task<void>;
+These are the functions of `node:fs` with `Sync`, with the result as a `Task`. The classes `MakeDirectoryOptions`, `RmOptions` and `Stats` are those of `node:fs`.
+    export function cp(from: string, to: string): Task<void>;
+    export function cp(from: string, to: string, options: CopyOptions): Task<void>;
+    export function rmdir(path: string): Task<void>;
+    export function link(existing: string, path: string): Task<void>;
+    export function chown(path: string, uid: int32, gid: int32): Task<void>;
+    export function lchown(path: string, uid: int32, gid: int32): Task<void>;
+    export function lutimes(path: string, atimeSeconds: float64, mtimeSeconds: float64): Task<void>;
+    export function statfs(path: string): Task<StatFs>;
+    export function opendir(path: string): AsyncSequence<Dirent>;
+    export function glob(pattern: string): AsyncSequence<string>;
+    export function glob(pattern: string, options: owned<GlobOptions>): AsyncSequence<string>;
+    export function readdir(path: string, options: ReadDirectoryOptions): Task<string[]>;
+    export function mkdir(path: string, options: MakeDirectoryOptions): Task<string | null>;
+    export function symlink(target: string, path: string): Task<void>;
+    export function symlink(target: string, path: string, type: string): Task<void>;
+    export function access(path: string): Task<void>;
+    export function access(path: string, mode: uint32): Task<void>;
+    export function appendFile(path: string, data: string): Task<void>;
+    export function appendFile(path: string, data: owned<uint8[]>): Task<void>;
+    export function chmod(path: string, mode: uint32): Task<void>;
+    export function lstat(path: string): Task<Stats>;
+    export function lstat(path: string, options: StatOptions): Task<Stats | null>;
+    export function open(path: string): Task<FileHandle>;
+    export function open(path: string, options: OpenOptions): Task<FileHandle>;
+    export function readdirEntries(path: string): Task<Dirent[]>;
+    export function readdirEntries(path: string, options: ReadDirectoryEntriesOptions): Task<Dirent[]>;
+    export function readlink(path: string): Task<string>;
+    export function truncate(path: string, length: int64): Task<void>;
+    export function utimes(path: string, atimeSeconds: float64, mtimeSeconds: float64): Task<void>;
+    export function watch(path: string): AsyncSequence<WatchEvent>;
+    export function watch(path: string, options: WatchOptions): AsyncSequence<WatchEvent>;
+
+## node:readline
+
+    export class ReadLineOptions { input: ReadableSource; output: WritableSink | null; prompt: string | null; terminal: boolean | null; historySize: uint32 | null; removeHistoryDuplicates: boolean | null; crlfDelay: uint32 | null; tabSize: uint32 | null; constructor(input: owned<ReadableSource>) }
+    export class Interface { lines(): AsyncSequence<string>; question(query: string): Task<string>; prompt(preserveCursor: boolean): void; prompt(): void; setPrompt(prompt: string): void; getPrompt(): string; write(data: string): void; pause(): void; resume(): void; close(): void; isClosed(): boolean }
+    export function createInterface(input: owned<ReadableSource>, output: owned<WritableSink>): Interface;
+    export function createInterface(options: owned<ReadLineOptions>): Interface;
+
+### Provider construction
+
+Only the provider holds these handles. Applications use the public operations above.
+
+    export Interface: constructor(handle: owned<InterfaceHandle>);
+
+## node:tty
+
+    export class WindowSize implements Copy { readonly columns: uint32; readonly rows: uint32; constructor(columns: uint32, rows: uint32) }
+    export function isatty(fd: int32): boolean;

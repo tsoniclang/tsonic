@@ -1,0 +1,45 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "the end of an arrow releases what it owns and not what is lent to it",
+      "cases": [
+        {
+          "name": "close-the-captured-owner-before-the-lent-value",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 112,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the caller has put a function into an input before the body stores another one",
+      "cases": [
+        {
+          "name": "replace-and-release-the-function-supplied-by-the-caller",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 217,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

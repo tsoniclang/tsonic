@@ -1,0 +1,49 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a unique formal supplies literal arithmetic context, but cannot coerce an established result",
+      "cases": [
+        {
+          "name": "unique-formal-supplies-literal-arithmetic-1",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "only established constant counts cause static rejection; known faults remain runtime faults",
+      "cases": [
+        {
+          "name": "only-established-constant-counts-cause-11",
+          "refused": [
+            {
+              "code": "NUM04",
+              "at": "toUint32(int64(32))",
+              "start": 94,
+              "end": 113,
+              "expected": 31,
+              "actual": 32,
+              "related": [
+                {
+                  "at": "input",
+                  "start": 85,
+                  "end": 90
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "only-established-constant-counts-cause-16",
+          "accepted": true
+        },
+        {
+          "name": "only-established-constant-counts-cause-17",
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

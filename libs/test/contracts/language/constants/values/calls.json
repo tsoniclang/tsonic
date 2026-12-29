@@ -1,0 +1,36 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a reached arithmetic failure preserves caller, call chain, exact cause and original operation",
+      "cases": [
+        {
+          "name": "reached-arithmetic-failure-preserves-caller-3",
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "out",
+              "start": 44,
+              "end": 47,
+              "actual": "Overflow",
+              "related": [
+                {
+                  "at": "f(127)",
+                  "start": 48,
+                  "end": 54
+                },
+                {
+                  "at": "n, 1",
+                  "start": 90,
+                  "end": 94
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

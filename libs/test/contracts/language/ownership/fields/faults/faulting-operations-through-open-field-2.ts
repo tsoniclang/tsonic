@@ -1,0 +1,2 @@
+import { add } from "common:checked";
+class Pair {left:int32;right:int32;constructor(){this.left=1;this.right=2;}}function build(value:int32):int32 {let local=new Pair();const old=move(local.left);const risky=add(local.right, value);local.left=old;return risky+local.left;}export function main(): void {}

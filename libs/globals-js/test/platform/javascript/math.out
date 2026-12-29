@@ -1,0 +1,13 @@
+min(1, NaN) is NaN: true
+min(NaN, 1) is NaN: true
+max(1, NaN) is NaN: true
+max(NaN, 1) is NaN: true
+min(0, -0) is negative zero: true
+min(-0, 0) is negative zero: true
+max(0, -0) is positive zero: true
+max(-0, 0) is positive zero: true
+round(-0.5) is negative zero: true
+round(0.5): 1
+round(1.5): 2
+round(-1.5): -1
+round(2.5): 3

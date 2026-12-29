@@ -1,0 +1,78 @@
+import {
+    Executor as HostExecutor, Reservation as HostReservation, ProcessReservation as HostProcessReservation, endthread as HostEndthread,
+    reserveProcess, reserveThread, reserveExecutor
+} from "./native/loop.js";
+import { attr, native } from "lang:attributes";
+import { once } from "lang:ownership";
+import { Send, Sync, ThreadBound } from "lang:capabilities";
+import { Allocation } from "./allocation";
+
+// One slot table per execution. The callback inherits
+// this particular executor even if its source signature has no inputs.
+attr(native({ binds: HostExecutor, category: "owner", release: "platform" }), {
+    constructor: native({ thread: "any", fails: true, reenters: false,
+        requires: { text: "Create one executor for this driver entry. Close it before thread retirement." } }),
+    enter: [native({ receiver: { escapes: "no" }, thread: "any", fails: true, reenters: true,
+        requires: { text: "Enter on the owning thread once. Drain work before returning." } }),
+        { body: native({ executor: "receiver", keeps: false, calls: ["during"], accepts: "passes" }) }],
+    close: native({ receiver: { escapes: "no" }, thread: "any", fails: true, reenters: true,
+        requires: { text: "Retire this executor once, after its last entry and all pending work." } })
+});
+export declare class Executor implements ThreadBound {
+    constructor();
+    enter(this: Executor, body: owned<once<() => void>>): void;
+    close(this: mut<Executor>): void;
+}
+
+attr(native({ binds: HostEndthread, thread: "any", fails: true, reenters: true,
+    requires: { text: "Retire slots once on actual thread exit, after its last executor. Never end them between pool jobs." } }));
+export declare function endthread(): void;
+
+export class ProcessScope {}
+export class ThreadScope {}
+export class ExecutorScope {}
+export const process = new ProcessScope();
+export const thread = new ThreadScope();
+export const executor = new ExecutorScope();
+
+// A vacant reservation serializes the initializer. Reserve publication
+// space before handing it out. Detect self reentry instead of blocking.
+// An abandoned reservation rolls back and wakes contenders. An occupied
+// reservation carries only the stable identity, without a registry lock.
+attr(native({ binds: HostReservation, category: "owner", release: "platform", types: [{ takes: "any", storage: "pending" }, { takes: "any", storage: "pending" }] }), {
+    current: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: false, reenters: false }),
+    publish: [native({ thread: "any", fails: false, reenters: false,
+        requires: { text: "Publish into this vacant scope only. Retire the identity in the supplied job exactly once." } }),
+        { retire: native({ keeps: true, calls: ["later"], accepts: "native" }) }]
+});
+export declare class Reservation<H, T> implements ThreadBound {
+    current(): Allocation<H, T> | null;
+    publish(this: owned<Reservation<H, T>>, id: Allocation<H, T>, retire: owned<once<() => void>>): void;
+}
+
+// Detached readers can outlive the main thread. Once published, this
+// root remains valid until process exit and has no retirement job.
+attr(native({ binds: HostProcessReservation, category: "owner", release: "platform", types: [{ takes: "any", storage: "pending" }, { takes: "any", storage: "pending" }] }), {
+    current: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: false, reenters: false }),
+    publish: native({ thread: "any", fails: false, reenters: false,
+        requires: { text: "Publish a process-lifetime allocation once into this vacant process slot." } })
+});
+export declare class ProcessReservation<H extends Send & Sync, T extends Send & Sync> implements ThreadBound {
+    current(): Allocation<H, T> | null;
+    publish(this: owned<ProcessReservation<H, T>>, id: Allocation<H, T>): void;
+}
+
+// A key names one closed type. Use it only inside its actual scope.
+// On thread or executor shutdown invoke the jobs in reverse publication order.
+attr(native({ binds: reserveProcess, thread: "any", requires: { text: "Use the unique closed type key with the same header, payload and cleanup in this scope." }, fails: true, reenters: false,
+    types: [{ takes: "any" }, { takes: "any" }] }),
+    { scope: native({ escapes: "no" }) });
+export declare function reserve<H extends Send & Sync, T extends Send & Sync>(scope: ProcessScope, key: uint32): ProcessReservation<H, T>;
+attr(native({ binds: reserveThread, thread: "any", requires: { text: "Use the unique closed type key with the same header, payload and cleanup in this scope." }, fails: true, reenters: false,
+    types: [{ takes: "any" }, { takes: "any" }] }),
+    { scope: native({ escapes: "no" }) });
+export declare function reserve<H, T>(scope: ThreadScope, key: uint32): Reservation<H, T>;
+attr(native({ binds: reserveExecutor, thread: "program", executor: "caller", requires: { text: "Use the unique closed type key with the same header, payload and cleanup in this scope." }, fails: true, reenters: false,
+    types: [{ takes: "any" }, { takes: "any" }] }),
+    { scope: native({ escapes: "no" }) });
+export declare function reserve<H, T>(scope: ExecutorScope, key: uint32): Reservation<H, T>;

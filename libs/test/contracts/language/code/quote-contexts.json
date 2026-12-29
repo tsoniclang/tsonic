@@ -1,0 +1,147 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "an arrow has nothing of the function or the class around it",
+      "cases": [
+        {
+          "name": "a-function",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "int32:(a greater 18)int32:(a greater 18)"
+            }
+          ]
+        },
+        {
+          "name": "a-class",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "int32:(a greater 18)int32:(a greater 18)"
+            }
+          ]
+        },
+        {
+          "name": "a-type-parameter-with-a-value",
+          "library": true,
+          "refused": [
+            {
+              "code": "AST04",
+              "at": "N",
+              "start": 1036,
+              "end": 1037,
+              "related": [],
+              "reason": "The code of an arrow for an ast parameter knows only the parameters of the arrow. Pass the value as an input of the function."
+            }
+          ]
+        },
+        {
+          "name": "comptime-of-a-type-parameter",
+          "library": true,
+          "refused": [
+            {
+              "code": "AST04",
+              "at": "comptime(N)",
+              "start": 1036,
+              "end": 1047,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            }
+          ]
+        },
+        {
+          "name": "a-test-of-a-type-parameter",
+          "library": true,
+          "refused": [
+            {
+              "code": "AST04",
+              "at": "is<U>(n)",
+              "start": 1032,
+              "end": 1040,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            }
+          ]
+        },
+        {
+          "name": "a-call-with-a-type-parameter",
+          "library": true,
+          "refused": [
+            {
+              "code": "AST04",
+              "at": "same<U>()",
+              "start": 1077,
+              "end": 1086,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            }
+          ]
+        },
+        {
+          "name": "this",
+          "library": true,
+          "refused": [
+            {
+              "code": "AST04",
+              "at": "this",
+              "start": 1127,
+              "end": 1131,
+              "related": [],
+              "reason": "The code of an arrow for an ast parameter knows only the parameters of the arrow. Pass the value as an input of the function."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a type in an arrow that an AST does not show is a finding of the instance",
+      "cases": [
+        {
+          "name": "written-there",
+          "library": true,
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "n",
+              "start": 1017,
+              "end": 1018,
+              "related": [],
+              "reason": "A function is no data."
+            }
+          ]
+        },
+        {
+          "name": "in-a-generic-function",
+          "library": true,
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "around<() => void>()",
+              "start": 1078,
+              "end": 1098,
+              "related": [
+                {
+                  "at": "n",
+                  "start": 1007,
+                  "end": 1008
+                }
+              ],
+              "reason": "A function is no data."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

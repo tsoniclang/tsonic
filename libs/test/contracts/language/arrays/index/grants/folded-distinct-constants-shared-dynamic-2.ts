@@ -1,0 +1,2 @@
+import { Index } from "common:index";
+function view(first:int32,second:int32):void{}function run(values:int32[65536],index:uint32,slot:Index<65536>):void{view(values[index],values[index]);view(slot.of(values),slot.of(values));view(values[index],slot.of(values));view(values[2],values[index]);}export function main(): void {}

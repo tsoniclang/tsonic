@@ -1,0 +1,146 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "The items of a loop in a pattern",
+      "cases": [
+        {
+          "name": "a-map",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 12
+            }
+          ]
+        },
+        {
+          "name": "a-map-with-other-names",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 123456
+            }
+          ]
+        },
+        {
+          "name": "a-map-with-one-name",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 2413
+            }
+          ]
+        },
+        {
+          "name": "an-entry-has-no-other-field",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "item",
+              "start": 127,
+              "end": 131,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "an-entry-has-no-default",
+          "library": true,
+          "refused": [
+            {
+              "code": "PATTERN02",
+              "at": "3",
+              "start": 135,
+              "end": 136,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "an-entry-has-no-rest",
+          "library": true,
+          "refused": [
+            {
+              "code": "PATTERN03",
+              "at": "...rest",
+              "start": 127,
+              "end": 134,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "an-entry-has-no-positions",
+          "library": true,
+          "refused": [
+            {
+              "code": "PATTERN01",
+              "at": "[key, value]",
+              "start": 120,
+              "end": 132,
+              "related": [
+                {
+                  "at": "map",
+                  "start": 136,
+                  "end": 139
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-set-has-items",
+          "library": true,
+          "refused": [
+            {
+              "code": "PATTERN01",
+              "at": "{ key }",
+              "start": 175,
+              "end": 182,
+              "related": [
+                {
+                  "at": "set",
+                  "start": 186,
+                  "end": 189
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "the-order-of-release-of-new-items",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 291493,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

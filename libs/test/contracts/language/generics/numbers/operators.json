@@ -1,0 +1,31 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "an operator needs every type of the bound",
+      "cases": [
+        {
+          "name": "as-a-key",
+          "library": true,
+          "refused": [
+            {
+              "at": "T",
+              "start": 116,
+              "end": 117,
+              "related": [
+                {
+                  "at": "Map",
+                  "start": 112,
+                  "end": 115
+                }
+              ],
+              "formerCode": "MAP01"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

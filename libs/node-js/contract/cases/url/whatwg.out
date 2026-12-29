@@ -1,0 +1,12 @@
+full
+relative
+opaque
+utf8
+live
+setters
+authority
+invalid constructor
+invalid setter
+http://example.test:8080/path?x=1
+auth a@b:p@ss
+bare

@@ -1,0 +1,82 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "The elements of an array or a list",
+      "cases": [
+        {
+          "name": "the-release-of-what-is-left",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 4132,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "a-default-before-a-missing-position",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 100,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Values in brackets opposite a pattern are all evaluated before a name has its value",
+      "cases": [
+        {
+          "name": "a-later-value-fails",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 231,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The length of an array is known where the function is used",
+      "cases": [
+        {
+          "name": "a-new-array-that-is-long-enough",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 2317564,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

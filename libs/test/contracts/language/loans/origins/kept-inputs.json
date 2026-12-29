@@ -1,0 +1,58 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "Stores through a mutable input keep a callback. The call that supplies borrowed storage is the error.",
+      "cases": [
+        {
+          "name": "map-independent",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        },
+        {
+          "name": "map-lent",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "()=>n",
+              "start": 332,
+              "end": 337,
+              "related": [
+                {
+                  "at": "const n:int32=7;",
+                  "start": 292,
+                  "end": 308
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "shared-owner-moved-into-callback",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

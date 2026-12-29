@@ -1,0 +1,101 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "publication on guard release includes a write before failure",
+      "cases": [
+        {
+          "name": "guard-exit",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "reused",
+              "gives": [
+                0,
+                41,
+                42,
+                43,
+                45
+              ],
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "failed",
+              "throws": "Division by zero",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "reentered",
+              "gives": 2,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "payments through a guarded record observe earlier withdrawals",
+      "cases": [
+        {
+          "name": "balance",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "remaining",
+              "gives": {
+                "integer": "42"
+              },
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a guarded union starts empty then holds each numeric type",
+      "cases": [
+        {
+          "name": "reading",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "reading",
+              "gives": true,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a guarded list and a number retain each change",
+      "cases": [
+        {
+          "name": "list-and-number",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "append",
+              "gives": 2,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "change",
+              "gives": [
+                2,
+                3
+              ],
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

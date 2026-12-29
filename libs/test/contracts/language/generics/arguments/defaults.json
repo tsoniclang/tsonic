@@ -1,0 +1,87 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A type parameter of a class, an interface or an alias can have a default, which stands for an argument that is left out.",
+      "cases": [
+        {
+          "name": "a-bad-domain-leaves-the-next-default-independent",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND01",
+              "at": "comptime<Unknown>",
+              "start": 60,
+              "end": 77
+            },
+            {
+              "code": "KIND03",
+              "at": "2",
+              "start": 117,
+              "end": 118,
+              "related": [
+                {
+                  "at": "M extends comptime<boolean> = 2",
+                  "start": 87,
+                  "end": 118
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "in-types-of-the-language",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "What a default has inside is known where it is left out.",
+      "cases": [
+        {
+          "name": "loan-in-a-default",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "n.items[0]",
+              "start": 544,
+              "end": 554,
+              "related": [
+                {
+                  "at": "const n = g(t);",
+                  "start": 512,
+                  "end": 527
+                }
+              ]
+            },
+            {
+              "code": "LOAN02",
+              "at": "n.items[0].item.text",
+              "start": 544,
+              "end": 564,
+              "related": [
+                {
+                  "at": "const n = g(t);",
+                  "start": 512,
+                  "end": 527
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

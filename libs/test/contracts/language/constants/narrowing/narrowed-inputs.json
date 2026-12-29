@@ -1,0 +1,63 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a request behind a test reads the value of the initializer",
+      "cases": [
+        {
+          "name": "text-of-three",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 3
+            }
+          ]
+        },
+        {
+          "name": "two-members-of-three",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a value that the tests rule out is refused at the name",
+      "cases": [
+        {
+          "name": "null-of-three",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "y",
+              "start": 240,
+              "end": 241,
+              "related": [
+                {
+                  "at": "comptime(size(y))",
+                  "start": 226,
+                  "end": 243
+                }
+              ],
+              "reason": "The tested value is null here."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

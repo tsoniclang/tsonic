@@ -1,0 +1,129 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A class application evaluates only required members and identifies failed requests and cycles.",
+      "cases": [
+        {
+          "name": "class-size-unused",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0
+            }
+          ]
+        },
+        {
+          "name": "class-size-failure",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "Ring<0>",
+              "start": 267,
+              "end": 274,
+              "actual": "Overflow",
+              "reason": "The result does not fit the type",
+              "related": [
+                {
+                  "at": "static readonly last: uint32 = subtract(…",
+                  "start": 85,
+                  "end": 131
+                },
+                {
+                  "at": "N, 1",
+                  "start": 125,
+                  "end": 129
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "class-size-fail-use",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "new Ring<0>().width()",
+              "start": 211,
+              "end": 232,
+              "actual": "Overflow",
+              "reason": "The result does not fit the type",
+              "related": [
+                {
+                  "at": "static readonly last: uint32 = subtract(…",
+                  "start": 85,
+                  "end": 131
+                },
+                {
+                  "at": "N, 1",
+                  "start": 125,
+                  "end": 129
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "class-size-branch",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 8
+            }
+          ]
+        },
+        {
+          "name": "class-size-unused-method",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0
+            }
+          ]
+        },
+        {
+          "name": "class-size-field-only",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "Ring<0>",
+              "start": 197,
+              "end": 204,
+              "actual": "Overflow",
+              "reason": "The result does not fit the type",
+              "related": [
+                {
+                  "at": "static readonly last: uint32 = subtract(…",
+                  "start": 84,
+                  "end": 130
+                },
+                {
+                  "at": "N, 1",
+                  "start": 124,
+                  "end": 128
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

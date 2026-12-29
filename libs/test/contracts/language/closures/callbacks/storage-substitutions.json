@@ -1,0 +1,168 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "written and substituted callback origins agree for Shared<P>",
+      "cases": [
+        {
+          "name": "written-substituted-callback-origins-agree-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more",
+          "accepted": true
+        },
+        {
+          "name": "pass-a-shared-owner-through-both-callbacks",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "written and substituted callback origins agree for Weak<P>",
+      "cases": [
+        {
+          "name": "written-substituted-callback-origins-agree-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more",
+          "accepted": true
+        },
+        {
+          "name": "pass-a-weak-handle-through-both-callbacks",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "written and substituted callback origins agree for Atomic<int32>",
+      "cases": [
+        {
+          "name": "written-substituted-callback-origins-agree-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more",
+          "accepted": true
+        },
+        {
+          "name": "pass-a-counter-through-both-callbacks",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "written and substituted callback origins agree for Mutex<int32>",
+      "cases": [
+        {
+          "name": "written-substituted-callback-origins-agree-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more",
+          "accepted": true
+        },
+        {
+          "name": "pass-a-mutex-through-both-callbacks",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "written and substituted callback origins agree for Shared<P>|null",
+      "cases": [
+        {
+          "name": "written-substituted-callback-origins-agree-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more",
+          "accepted": true
+        },
+        {
+          "name": "pass-a-nullable-owner-through-both-callbacks",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "written and substituted callback origins agree for Shared<P>[2]",
+      "cases": [
+        {
+          "name": "written-substituted-callback-origins-agree-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more",
+          "accepted": true
+        },
+        {
+          "name": "pass-a-pair-of-owners-through-both-callbacks",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "written and substituted callback origins agree for Box<Shared<P>>",
+      "cases": [
+        {
+          "name": "written-substituted-callback-origins-agree-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more",
+          "accepted": true
+        },
+        {
+          "name": "pass-a-boxed-owner-through-both-callbacks",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

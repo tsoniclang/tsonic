@@ -1,0 +1,13 @@
+options default
+invalid flags sync
+invalid flags task
+exists sync
+exists task
+missing sync
+missing task
+r+ positioning
+append flag
+w truncates
+mode option
+default open
+M

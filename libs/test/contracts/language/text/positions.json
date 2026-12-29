@@ -1,0 +1,811 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A position is found and used with its text",
+      "cases": [
+        {
+          "name": "mismatch-and-overrun-after-a-mark",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "aéx",
+                "éx"
+              ],
+              "gives": true
+            },
+            {
+              "call": "run",
+              "with": [
+                "aéx",
+                "éy"
+              ],
+              "gives": false
+            },
+            {
+              "call": "run",
+              "with": [
+                "aéx",
+                "éxy"
+              ],
+              "gives": false
+            }
+          ]
+        },
+        {
+          "name": "the-part-between-two-marks",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "é{{name}}!"
+              ],
+              "gives": "name"
+            },
+            {
+              "call": "run",
+              "with": [
+                "{{name"
+              ],
+              "gives": null
+            }
+          ]
+        },
+        {
+          "name": "the-ends",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "a😀"
+              ],
+              "gives": "a😀a😀"
+            }
+          ]
+        },
+        {
+          "name": "finding-nothing",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "ab"
+              ],
+              "gives": true
+            }
+          ]
+        },
+        {
+          "name": "the-last-one",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "a/b/c"
+              ],
+              "gives": "/c"
+            },
+            {
+              "call": "run",
+              "with": [
+                "abc"
+              ],
+              "gives": "abc"
+            }
+          ]
+        },
+        {
+          "name": "walking-over-the-characters",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "a😀b"
+              ],
+              "gives": "97 128512 98 "
+            }
+          ]
+        },
+        {
+          "name": "walking-back",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "a😀b"
+              ],
+              "gives": "98 128512 97 "
+            }
+          ]
+        },
+        {
+          "name": "numbers-in-utf-8",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "",
+                0
+              ],
+              "gives": 0
+            },
+            {
+              "call": "run",
+              "with": [
+                "",
+                1
+              ],
+              "gives": null
+            },
+            {
+              "call": "run",
+              "with": [
+                "a😀b",
+                0
+              ],
+              "gives": 0
+            },
+            {
+              "call": "run",
+              "with": [
+                "a😀b",
+                1
+              ],
+              "gives": 1
+            },
+            {
+              "call": "run",
+              "with": [
+                "a😀b",
+                2
+              ],
+              "gives": null
+            },
+            {
+              "call": "run",
+              "with": [
+                "a😀b",
+                3
+              ],
+              "gives": null
+            },
+            {
+              "call": "run",
+              "with": [
+                "a😀b",
+                4
+              ],
+              "gives": null
+            },
+            {
+              "call": "run",
+              "with": [
+                "a😀b",
+                5
+              ],
+              "gives": 5
+            },
+            {
+              "call": "run",
+              "with": [
+                "a😀b",
+                6
+              ],
+              "gives": 6
+            },
+            {
+              "call": "run",
+              "with": [
+                "a😀b",
+                7
+              ],
+              "gives": null
+            },
+            {
+              "call": "run",
+              "with": [
+                "é€😀b",
+                1
+              ],
+              "gives": null
+            },
+            {
+              "call": "run",
+              "with": [
+                "é€😀b",
+                2
+              ],
+              "gives": 2
+            },
+            {
+              "call": "run",
+              "with": [
+                "é€😀b",
+                4
+              ],
+              "gives": null
+            },
+            {
+              "call": "run",
+              "with": [
+                "é€😀b",
+                9
+              ],
+              "gives": 9
+            },
+            {
+              "call": "run",
+              "with": [
+                "é",
+                4294967295
+              ],
+              "gives": null
+            }
+          ]
+        },
+        {
+          "name": "numbers-in-utf-16",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "a😀b",
+                3
+              ],
+              "gives": 3
+            },
+            {
+              "call": "run",
+              "with": [
+                "a😀b",
+                2
+              ],
+              "gives": null
+            },
+            {
+              "call": "run",
+              "with": [
+                "a😀b",
+                4
+              ],
+              "gives": 4
+            },
+            {
+              "call": "run",
+              "with": [
+                "a😀b",
+                5
+              ],
+              "gives": null
+            },
+            {
+              "call": "run",
+              "with": [
+                "é",
+                4294967295
+              ],
+              "gives": null
+            },
+            {
+              "call": "run",
+              "with": [
+                "a😀b",
+                4294967294
+              ],
+              "gives": null
+            },
+            {
+              "call": "run",
+              "with": [
+                "é€😀b",
+                1
+              ],
+              "gives": 1
+            },
+            {
+              "call": "run",
+              "with": [
+                "é€😀b",
+                2
+              ],
+              "gives": 2
+            },
+            {
+              "call": "run",
+              "with": [
+                "é€😀b",
+                3
+              ],
+              "gives": null
+            },
+            {
+              "call": "run",
+              "with": [
+                "é€😀b",
+                4
+              ],
+              "gives": 4
+            },
+            {
+              "call": "run",
+              "with": [
+                "é€😀b",
+                5
+              ],
+              "gives": 5
+            },
+            {
+              "call": "run",
+              "with": [
+                "é€😀b",
+                6
+              ],
+              "gives": null
+            }
+          ]
+        },
+        {
+          "name": "order-and-equality",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "ab"
+              ],
+              "gives": "true true false true false true"
+            },
+            {
+              "call": "run",
+              "with": [
+                ""
+              ],
+              "gives": "false true false true true false"
+            }
+          ]
+        },
+        {
+          "name": "equal-texts-share-their-positions",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "a",
+                "ab"
+              ],
+              "gives": "ab"
+            }
+          ]
+        },
+        {
+          "name": "a-field-of-this-type",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "ab"
+              ],
+              "gives": "97 98 true"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A position of another text fails",
+      "cases": [
+        {
+          "name": "a-part-with-two-texts",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "a",
+                "a"
+              ],
+              "gives": "a"
+            },
+            {
+              "call": "run",
+              "with": [
+                "a",
+                "b"
+              ],
+              "throws": "The position belongs to another text"
+            }
+          ]
+        },
+        {
+          "name": "searching-from-it",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "a",
+                "b"
+              ],
+              "throws": "The position belongs to another text"
+            }
+          ]
+        },
+        {
+          "name": "its-byte-number",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "a",
+                "b"
+              ],
+              "throws": "The position belongs to another text"
+            },
+            {
+              "call": "run",
+              "with": [
+                "😀",
+                "😀"
+              ],
+              "gives": 4
+            }
+          ]
+        },
+        {
+          "name": "its-number",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "a",
+                "b"
+              ],
+              "throws": "The position belongs to another text"
+            }
+          ]
+        },
+        {
+          "name": "comparing-two",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "a",
+                "b"
+              ],
+              "throws": "The position belongs to another text"
+            }
+          ]
+        },
+        {
+          "name": "the-order-of-two",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "a",
+                "b"
+              ],
+              "throws": "The position belongs to another text"
+            }
+          ]
+        },
+        {
+          "name": "the-end-before-the-start",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                ""
+              ],
+              "gives": ""
+            },
+            {
+              "call": "run",
+              "with": [
+                "a"
+              ],
+              "throws": "The end is before the start"
+            }
+          ]
+        },
+        {
+          "name": "caught",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "a",
+                "b"
+              ],
+              "gives": "The position belongs to another text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A position is not a number",
+      "cases": [
+        {
+          "name": "adding-to-it",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY03",
+              "at": "text.start",
+              "start": 100,
+              "end": 110,
+              "expected": "Numeric",
+              "actual": "Position"
+            }
+          ]
+        },
+        {
+          "name": "a-number-in-its-place",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "0",
+              "start": 99,
+              "end": 100,
+              "expected": "Position",
+              "actual": "Integer"
+            }
+          ]
+        },
+        {
+          "name": "a-position-and-a-number",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY03",
+              "at": "1",
+              "start": 104,
+              "end": 105,
+              "related": [
+                {
+                  "at": "text.start",
+                  "start": 89,
+                  "end": 99
+                }
+              ],
+              "expected": "Position",
+              "actual": "Int32"
+            }
+          ]
+        },
+        {
+          "name": "a-constant-of-a-module",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "start",
+              "start": 46,
+              "end": 51,
+              "related": [
+                {
+                  "at": "\"abc\".start",
+                  "start": 64,
+                  "end": 75
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "making-one",
+          "library": true,
+          "refused": [
+            {
+              "code": "BIND04",
+              "at": "Position",
+              "start": 85,
+              "end": 93,
+              "spelling": "Position"
+            }
+          ]
+        },
+        {
+          "name": "a-position-that-may-be-missing",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "text.find(\"a\")",
+              "start": 105,
+              "end": 119,
+              "expected": "Position",
+              "actual": "Union"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A search needs text and only at16 takes a numeric position",
+      "cases": [
+        {
+          "name": "find-a-number",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "1",
+              "start": 110,
+              "end": 111,
+              "expected": "String",
+              "actual": "Integer"
+            }
+          ]
+        },
+        {
+          "name": "find-last-number",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "1",
+              "start": 118,
+              "end": 119,
+              "expected": "String",
+              "actual": "Integer"
+            }
+          ]
+        },
+        {
+          "name": "after-a-number",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "1",
+              "start": 107,
+              "end": 108,
+              "expected": "String",
+              "actual": "Integer"
+            }
+          ]
+        },
+        {
+          "name": "search-from-a-number",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "1",
+              "start": 113,
+              "end": 114,
+              "expected": "Position",
+              "actual": "Integer"
+            }
+          ]
+        },
+        {
+          "name": "end-at-a-number",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "1",
+              "start": 111,
+              "end": 112,
+              "expected": "Position",
+              "actual": "Integer"
+            }
+          ]
+        },
+        {
+          "name": "byte-offset-of-a-number",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "1",
+              "start": 97,
+              "end": 98,
+              "expected": "Position",
+              "actual": "Integer"
+            }
+          ]
+        },
+        {
+          "name": "offset-of-a-number",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "1",
+              "start": 99,
+              "end": 100,
+              "expected": "Position",
+              "actual": "Integer"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a generic storage decision cannot be reused at another extent in either discovery order",
+      "cases": [
+        {
+          "name": "generic-storage-decision-cannot-be-1",
+          "accepted": true
+        },
+        {
+          "name": "generic-storage-decision-cannot-be-3",
+          "accepted": true
+        },
+        {
+          "name": "generic-storage-decision-cannot-be-5",
+          "accepted": true
+        },
+        {
+          "name": "generic-storage-decision-cannot-be-7",
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

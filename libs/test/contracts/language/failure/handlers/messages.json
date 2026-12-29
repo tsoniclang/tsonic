@@ -1,0 +1,107 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "an evaluation gives the same text",
+      "cases": [
+        {
+          "name": "every-fault",
+          "library": true,
+          "accepted": [
+            "run",
+            "text",
+            "texted"
+          ],
+          "calls": [
+            {
+              "call": "text",
+              "with": [
+                0
+              ],
+              "gives": "The index is out of range"
+            },
+            {
+              "call": "texted",
+              "with": [
+                0
+              ],
+              "gives": "The index is out of range"
+            },
+            {
+              "call": "text",
+              "with": [
+                1
+              ],
+              "gives": "Division by zero"
+            },
+            {
+              "call": "texted",
+              "with": [
+                1
+              ],
+              "gives": "Division by zero"
+            },
+            {
+              "call": "text",
+              "with": [
+                2
+              ],
+              "gives": "The value does not fit the type"
+            },
+            {
+              "call": "texted",
+              "with": [
+                2
+              ],
+              "gives": "The value does not fit the type"
+            },
+            {
+              "call": "text",
+              "with": [
+                3
+              ],
+              "gives": "The shift count is out of range"
+            },
+            {
+              "call": "texted",
+              "with": [
+                3
+              ],
+              "gives": "The shift count is out of range"
+            },
+            {
+              "call": "text",
+              "with": [
+                4
+              ],
+              "gives": "The result does not fit the type"
+            },
+            {
+              "call": "texted",
+              "with": [
+                4
+              ],
+              "gives": "The result does not fit the type"
+            },
+            {
+              "call": "text",
+              "with": [
+                5
+              ],
+              "gives": "own"
+            },
+            {
+              "call": "texted",
+              "with": [
+                5
+              ],
+              "gives": "own"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,161 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a text can need further texts, until no place is left",
+      "cases": [
+        {
+          "name": "types-beside-each-other",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "{a={n=1;};b={n=2;};s=x;}3",
+              "evaluation": "CODE03"
+            }
+          ]
+        },
+        {
+          "name": "nested-lists",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "[[1,2,],[3,],]",
+              "evaluation": "CODE03"
+            }
+          ]
+        },
+        {
+          "name": "a-type-that-contains-itself",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "{name=a;children=[{name=b;children=[];},];}",
+              "evaluation": "CODE03"
+            }
+          ]
+        },
+        {
+          "name": "two-types-that-contain-each-other",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "{n=1;right=[{s=r;left=[{n=2;right=[];},];},];}",
+              "evaluation": "CODE03"
+            }
+          ]
+        },
+        {
+          "name": "after-one-text-and-after-two",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "{n=1;}{a={n=3;};b={a={n=2;};};}",
+              "evaluation": "CODE03"
+            }
+          ]
+        },
+        {
+          "name": "a-generic-function-between-two-texts",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "[1;2;][a;]",
+              "evaluation": "CODE03"
+            }
+          ]
+        },
+        {
+          "name": "one-place-on-two-ways",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "{n=1;}{n=2;}",
+              "evaluation": "CODE03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a method that only the claim of a thread asks for has its texts",
+      "cases": [
+        {
+          "name": "nobody-calls-it",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1
+            }
+          ]
+        },
+        {
+          "name": "a-claim-in-a-text",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 2,
+              "evaluation": "CODE03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a block that the type rules out asks for no text",
+      "cases": [
+        {
+          "name": "a-block-that-the-type-rules-out",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 12,
+              "evaluation": "CODE03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

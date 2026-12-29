@@ -1,0 +1,18 @@
+{
+  "source": "allocations.ts",
+  "handwritten": {
+    "js": "speed/allocations.mjs",
+    "rust": "speed/allocations.rs",
+    "csharp": "speed/allocations.cs",
+    "mojo": "speed/allocations.mojo"
+  },
+  "input": 7,
+  "timeoutMs": 10000,
+  "metric": "allocation count between entry and return, per invocation",
+  "runs": [
+    { "name": "localOwner", "family": "rc", "value": 7 },
+    { "name": "sharedOwner", "family": "arc", "value": 7 },
+    { "name": "mutex", "family": "mutex", "value": 7 },
+    { "name": "table", "family": "map", "entries": 1000, "key": 999, "value": 1006 }
+  ]
+}

@@ -1,0 +1,9 @@
+mode=fast,slow
+verbose=true
+name=Ada
+positionals=file.txt|--literal|-v
+default=anon
+unknown-long
+unknown-short
+missing-value
+bad-type

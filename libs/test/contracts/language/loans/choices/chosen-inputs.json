@@ -1,0 +1,94 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "Choose among eligible inputs at the signature. A number, text or boolean read by the function only counts when no other candidate remains.",
+      "cases": [
+        {
+          "name": "map-and-text-key",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The body must respect the inferred origin. An explicit origin takes precedence over the preference.",
+      "cases": [
+        {
+          "name": "the-key-is-not-the-map",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "k",
+              "start": 109,
+              "end": 110,
+              "related": [
+                {
+                  "at": "k:string",
+                  "start": 77,
+                  "end": 85
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "the-key-is-not-the-map-explicit",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "k",
+              "start": 111,
+              "end": 112,
+              "related": [
+                {
+                  "at": "k:string",
+                  "start": 77,
+                  "end": 85
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "explicit-key-wins",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "other"
+            }
+          ]
+        },
+        {
+          "name": "written-set-includes-the-key",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "missing"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "The loans of the old value go to the result, and those of the new one into the place.",
+      "cases": [
+        {
+          "name": "the-replaced-entry-of-a-map",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "old",
+              "start": 375,
+              "end": 378,
+              "related": [
+                {
+                  "at": "const old = m.replace(\"a\", new View(two)…",
+                  "start": 314,
+                  "end": 356
+                }
+              ]
+            },
+            {
+              "code": "LOAN02",
+              "at": "old.box.n",
+              "start": 394,
+              "end": 403,
+              "related": [
+                {
+                  "at": "const old = m.replace(\"a\", new View(two)…",
+                  "start": 314,
+                  "end": 356
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "No method of a class runs while the values change places. The old value ends when its owner ends.",
+      "cases": [
+        {
+          "name": "the-old-value-ends-with-its-name",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 9182,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "the-old-value-ends-at-once-if-nobody-takes-it",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 182,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

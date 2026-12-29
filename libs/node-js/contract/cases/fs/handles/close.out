@@ -1,0 +1,9 @@
+sync read closed
+sync write closed
+concurrent close
+async read closed
+async write closed
+async stat closed
+async truncate closed
+async sync closed
+async close idempotent

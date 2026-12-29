@@ -1,0 +1,33 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "An element is a place",
+      "cases": [
+        {
+          "name": "an-index-type-says-nothing-about-a-list",
+          "library": true,
+          "refused": [
+            {
+              "code": "INDEX02",
+              "at": "i",
+              "start": 99,
+              "end": 100,
+              "related": [
+                {
+                  "at": "a",
+                  "start": 104,
+                  "end": 105
+                }
+              ],
+              "expected": "UInt32",
+              "actual": "Index"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

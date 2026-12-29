@@ -1,0 +1,28 @@
+{
+    "name": "@tsonic/common",
+    "version": "0.3.0",
+    "private": true,
+    "license": "MIT",
+    "type": "module",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/tsoniclang/libs.git",
+        "directory": "common"
+    },
+    "files": [
+        "src",
+        "tsonic.json",
+        "RFC7932-NOTICE.txt"
+    ],
+    "scripts": {
+        "check:native": "node ../test/architecture/native-files.test.mjs",
+        "prepublishOnly": "node ../test/architecture/native-files.test.mjs --publish",
+        "check:demand": "node ../test/architecture/demand.test.mjs"
+    },
+    "dependencies": {
+        "@tsonic/platform-csharp": "0.3.0",
+        "@tsonic/platform-rust": "0.3.0",
+        "@tsonic/platform-mojo": "0.3.0",
+        "@tsonic/platform-js": "0.3.0"
+    }
+}

@@ -1,0 +1,27 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "every limit stops the check until it is large enough",
+      "cases": [
+        {
+          "name": "accepted-program",
+          "cuts": [
+            "modules",
+            "bytes",
+            "nodes",
+            "depth",
+            "work",
+            "instances",
+            "evaluationSteps",
+            "evaluationFrames",
+            "evaluationBytes"
+          ],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

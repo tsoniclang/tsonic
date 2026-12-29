@@ -1,0 +1,43 @@
+{
+    "Slot.constructor": {
+        "targets": ["rust"],
+        "inputs": [],
+        "result": "Slot",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Hold the two native stream ends and saved disposition for one signal. Start with both absent.",
+        "demand": "common/src/process/host.rust.ts#Slot.constructor"
+    },
+    "register": {
+        "targets": ["rust"],
+        "inputs": [
+            {"name": "target", "type": "Slot", "mode": "mut", "escapes": false},
+            {"name": "number", "type": "int32", "mode": "read", "escapes": false},
+            {"name": "nativeCode", "type": "(error: Error) => int32 | null", "mode": "read", "escapes": false}
+        ],
+        "result": "File",
+        "fails": true,
+        "reenters": true,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Install the signal handler after draining its nonblocking pair. Return a separate reader.",
+        "behavior": "Call nativeCode synchronously on read errors. Save the prior disposition only on successful installation.",
+        "demand": "common/src/process/host.rust.ts#register"
+    },
+    "unregister": {
+        "targets": ["rust"],
+        "inputs": [
+            {"name": "target", "type": "Slot", "mode": "mut", "escapes": false},
+            {"name": "number", "type": "int32", "mode": "read", "escapes": false}
+        ],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Restore the saved disposition. Keep the stream pair for any handler still in flight.",
+        "demand": "common/src/process/host.rust.ts#unregister"
+    }
+}

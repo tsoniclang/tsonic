@@ -1,0 +1,19 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a call finds a type argument in a member of a union",
+      "cases": [
+        {
+          "name": "a-map",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        }
+      ]
+    }
+  ]
+}

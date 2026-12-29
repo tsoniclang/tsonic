@@ -1,0 +1,16 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "methods that a type argument relies on",
+      "cases": [
+        {
+          "name": "methods-type-argument-relies-11",
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

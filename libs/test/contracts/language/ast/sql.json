@@ -1,0 +1,603 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a condition is a text with places for its values",
+      "cases": [
+        {
+          "name": "conditions",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "sql.ts",
+              "path": "src/sql.ts",
+              "text": {
+                "file": "ast/sql.tsonic.ts"
+              }
+            },
+            {
+              "instance": "app",
+              "module": "a.ts",
+              "path": "src/a.ts"
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "a.ts"
+            ]
+          ],
+          "accepted": [
+            "equal",
+            "different",
+            "less",
+            "lessOrEqual",
+            "greater",
+            "greaterOrEqual",
+            "isNull",
+            "narrow",
+            "nullWord",
+            "nested",
+            "prefix",
+            "escaped",
+            "group",
+            "quotedText"
+          ],
+          "calls": [
+            {
+              "call": "equal",
+              "gives": "\"age\" = ?|i:18",
+              "evaluation": "CODE03"
+            },
+            {
+              "call": "different",
+              "gives": "\"age\" <> ?|i:18",
+              "evaluation": "CODE03"
+            },
+            {
+              "call": "less",
+              "gives": "\"age\" < ?|i:18",
+              "evaluation": "CODE03"
+            },
+            {
+              "call": "lessOrEqual",
+              "gives": "\"age\" <= ?|i:18",
+              "evaluation": "CODE03"
+            },
+            {
+              "call": "greater",
+              "gives": "\"age\" > ?|i:18",
+              "evaluation": "CODE03"
+            },
+            {
+              "call": "greaterOrEqual",
+              "gives": "\"age\" >= ?|i:18",
+              "evaluation": "CODE03"
+            },
+            {
+              "call": "isNull",
+              "gives": "\"score\" IS NULL",
+              "evaluation": "CODE03"
+            },
+            {
+              "call": "narrow",
+              "gives": "(\"score\" IS NOT NULL AND \"score\" > ?)|i:0",
+              "evaluation": "CODE03"
+            },
+            {
+              "call": "nullWord",
+              "gives": "\"name\" = ?|s:null",
+              "evaluation": "CODE03"
+            },
+            {
+              "call": "nested",
+              "gives": "\"address.city\" = ?|s:Oslo",
+              "evaluation": "CODE03"
+            },
+            {
+              "call": "prefix",
+              "gives": "\"name\" LIKE ? ESCAPE '!'|s:A!%!_%",
+              "evaluation": "CODE03"
+            },
+            {
+              "call": "escaped",
+              "gives": "\"name\" LIKE ? ESCAPE '!'|s:!!!_%",
+              "evaluation": "CODE03"
+            },
+            {
+              "call": "group",
+              "gives": "(NOT (\"age\" < ? OR \"active\" = ?))|i:18|b:false",
+              "evaluation": "CODE03"
+            },
+            {
+              "call": "quotedText",
+              "gives": "\"name\" = ?|s:O\\Neil \"X\"\n2",
+              "evaluation": "CODE03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a condition has a second input",
+      "cases": [
+        {
+          "name": "second-input",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "sql.ts",
+              "path": "src/sql.ts",
+              "text": {
+                "file": "ast/sql.tsonic.ts"
+              }
+            },
+            {
+              "instance": "app",
+              "module": "a.ts",
+              "path": "src/a.ts"
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "a.ts"
+            ]
+          ],
+          "accepted": [
+            "bound",
+            "boundPrefix"
+          ],
+          "calls": [
+            {
+              "call": "bound",
+              "gives": "\"age\" >= ?|i:65",
+              "evaluation": "CODE03"
+            },
+            {
+              "call": "boundPrefix",
+              "gives": "(\"age\" >= ? AND \"name\" LIKE ? ESCAPE '!')|i:18|s:A!%!_%",
+              "evaluation": "CODE03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the library refuses an operation when the program is compiled",
+      "cases": [
+        {
+          "name": "refused-operations",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "sql.ts",
+              "path": "src/sql.ts",
+              "text": {
+                "file": "ast/sql.tsonic.ts"
+              }
+            },
+            {
+              "instance": "app",
+              "module": "a.ts",
+              "path": "src/a.ts"
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "a.ts"
+            ]
+          ],
+          "refused": [
+            {
+              "code": "CONST04",
+              "module": [
+                "app",
+                "a.ts"
+              ],
+              "at": "where<User>(u => u.age + 1 > 18)",
+              "start": 420,
+              "end": 452,
+              "actual": "Throw",
+              "reason": "expected column",
+              "related": [
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "code",
+                  "start": 4848,
+                  "end": 4852
+                },
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "query(test)",
+                  "start": 4866,
+                  "end": 4877
+                },
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "condition(test.result, args)",
+                  "start": 4453,
+                  "end": 4481
+                },
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "column(left)",
+                  "start": 3789,
+                  "end": 3801
+                },
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "throw new Error(\"expected column\");",
+                  "start": 1863,
+                  "end": 1898
+                }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "module": [
+                "app",
+                "a.ts"
+              ],
+              "at": "where<User>(u => u.age / 2 > 3)",
+              "start": 505,
+              "end": 536,
+              "actual": "Throw",
+              "reason": "expected column",
+              "related": [
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "code",
+                  "start": 4848,
+                  "end": 4852
+                },
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "query(test)",
+                  "start": 4866,
+                  "end": 4877
+                },
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "condition(test.result, args)",
+                  "start": 4453,
+                  "end": 4481
+                },
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "column(left)",
+                  "start": 3789,
+                  "end": 3801
+                },
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "throw new Error(\"expected column\");",
+                  "start": 1863,
+                  "end": 1898
+                }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "module": [
+                "app",
+                "a.ts"
+              ],
+              "at": "where<User>(u => u.name.contains(\"a\"))",
+              "start": 592,
+              "end": 630,
+              "actual": "Throw",
+              "reason": "unsupported SQL operation",
+              "related": [
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "code",
+                  "start": 4848,
+                  "end": 4852
+                },
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "query(test)",
+                  "start": 4866,
+                  "end": 4877
+                },
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "condition(test.result, args)",
+                  "start": 4453,
+                  "end": 4481
+                },
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "comparison(name)",
+                  "start": 3646,
+                  "end": 3662
+                },
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "throw new Error(\"unsupported SQL operati…",
+                  "start": 3089,
+                  "end": 3134
+                }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "module": [
+                "app",
+                "a.ts"
+              ],
+              "at": "where<User>(u => u.rating >= 0.5)",
+              "start": 680,
+              "end": 713,
+              "actual": "Throw",
+              "reason": "unsupported SQL type",
+              "related": [
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "code",
+                  "start": 4848,
+                  "end": 4852
+                },
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "query(test)",
+                  "start": 4866,
+                  "end": 4877
+                },
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "condition(test.result, args)",
+                  "start": 4453,
+                  "end": 4481
+                },
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "kindOf(right)",
+                  "start": 3817,
+                  "end": 3830
+                },
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "valueKind(ast(e.type))",
+                  "start": 2318,
+                  "end": 2340
+                },
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "throw new Error(\"unsupported SQL type\");",
+                  "start": 2137,
+                  "end": 2177
+                }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "module": [
+                "app",
+                "a.ts"
+              ],
+              "at": "where<User>(u => u.age === u.age)",
+              "start": 768,
+              "end": 801,
+              "actual": "Throw",
+              "reason": "wrong input",
+              "related": [
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "code",
+                  "start": 4848,
+                  "end": 4852
+                },
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "query(test)",
+                  "start": 4866,
+                  "end": 4877
+                },
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "condition(test.result, args)",
+                  "start": 4453,
+                  "end": 4481
+                },
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "argument(right)",
+                  "start": 4103,
+                  "end": 4118
+                },
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "columnPath(e, 1)",
+                  "start": 2481,
+                  "end": 2497
+                },
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "columnPath(e.object, input)",
+                  "start": 1698,
+                  "end": 1725
+                },
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "throw new Error(\"wrong input\");",
+                  "start": 1555,
+                  "end": 1586
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the compiler refuses an arrow that is no single expression of its parameters",
+      "cases": [
+        {
+          "name": "refused-arrows",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "sql.ts",
+              "path": "src/sql.ts",
+              "text": {
+                "file": "ast/sql.tsonic.ts"
+              }
+            },
+            {
+              "instance": "app",
+              "module": "a.ts",
+              "path": "src/a.ts"
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "a.ts"
+            ]
+          ],
+          "refused": [
+            {
+              "code": "AST04",
+              "module": [
+                "app",
+                "a.ts"
+              ],
+              "at": "limit",
+              "start": 236,
+              "end": 241,
+              "related": [],
+              "reason": "The code of an arrow for an ast parameter knows only the parameters of the arrow. Pass the value as an input of the function."
+            },
+            {
+              "code": "AST03",
+              "module": [
+                "app",
+                "a.ts"
+              ],
+              "at": "u => {return u.age > 18;}",
+              "start": 303,
+              "end": 328,
+              "related": [
+                {
+                  "module": [
+                    "app",
+                    "sql.ts"
+                  ],
+                  "at": "test: ast<(row: Row) => boolean>",
+                  "start": 4787,
+                  "end": 4819
+                }
+              ],
+              "reason": "Write an arrow with one expression here, as in u => u.age >= 18."
+            },
+            {
+              "code": "AST04",
+              "module": [
+                "app",
+                "a.ts"
+              ],
+              "at": "u.age & 1",
+              "start": 408,
+              "end": 417,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

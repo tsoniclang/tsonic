@@ -1,0 +1,2 @@
+import { FunctionAst, ListType, TypeAst, TypeReference } from "common:ast";
+function make(type: TypeAst): TypeAst { if (is<ListType>(type)) return new ListType(type.element); throw new Error("no list"); }

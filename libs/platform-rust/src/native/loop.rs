@@ -1,0 +1,185 @@
+// Keys are supplied by the checked slot call. A reservation owns the
+// pending entry until it publishes or rolls back, never a table lock.
+use crate::allocation::Allocation;
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::marker::PhantomData;
+use std::ptr::NonNull;
+use std::rc::Rc;
+use std::sync::{Condvar, LazyLock, Mutex};
+use std::thread::{self, ThreadId};
+use tsonic_runtime::{Failure, Text, remember};
+
+fn failed(message: &'static str) -> Failure { Failure::new(Text::literal(message), "reserve") }
+
+struct ProcessRoot(NonNull<()>);
+// SAFETY: only a Send + Sync header and payload can enter this permanent table.
+unsafe impl Send for ProcessRoot {}
+
+enum ProcessEntry {
+    Initializing(ThreadId),
+    Published(ProcessRoot),
+}
+
+static PROCESS: LazyLock<Mutex<HashMap<u32, ProcessEntry>>> = LazyLock::new(Mutex::default);
+static PUBLISHED: Condvar = Condvar::new();
+
+pub struct ProcessReservation<H, T> {
+    key: u32,
+    current: Option<Allocation<H, T>>,
+    local: PhantomData<Rc<()>>,
+}
+
+/// # Safety
+/// A key must always name exactly the same closed header and payload.
+pub unsafe fn reserve_process<H: Send + Sync, T: Send + Sync>(_: impl Sized, key: u32)
+    -> Result<ProcessReservation<H, T>, Failure>
+{
+    let me = thread::current().id();
+    let mut entries = PROCESS.lock().unwrap();
+    let current = loop {
+        match entries.get(&key) {
+            Some(ProcessEntry::Published(root)) => break Some(Allocation::from_slot(root.0)),
+            Some(ProcessEntry::Initializing(owner)) if *owner == me => {
+                return Err(failed("Recursive process slot initialization"));
+            }
+            Some(ProcessEntry::Initializing(_)) => entries = PUBLISHED.wait(entries).unwrap(),
+            None => {
+                entries.try_reserve(1).map_err(|_| failed("Process slot allocation failed"))?;
+                entries.insert(key, ProcessEntry::Initializing(me));
+                break None;
+            }
+        }
+    };
+    Ok(ProcessReservation { key, current, local: PhantomData })
+}
+
+impl<H: Send + Sync, T: Send + Sync> ProcessReservation<H, T> {
+    pub fn current(&self) -> Option<Allocation<H, T>> { self.current }
+
+    /// # Safety
+    /// Publish into a vacant slot and retain the allocation for process lifetime.
+    pub unsafe fn publish(mut self, id: Allocation<H, T>) {
+        assert!(self.current.is_none());
+        let mut entries = PROCESS.lock().unwrap();
+        *entries.get_mut(&self.key).unwrap() = ProcessEntry::Published(ProcessRoot(id.erased()));
+        self.current = Some(id);
+        PUBLISHED.notify_all();
+    }
+}
+
+impl<H, T> Drop for ProcessReservation<H, T> {
+    fn drop(&mut self) {
+        if self.current.is_none() {
+            PROCESS.lock().unwrap().remove(&self.key);
+            PUBLISHED.notify_all();
+        }
+    }
+}
+
+type Retire = Box<dyn FnOnce() -> Result<(), Failure>>;
+
+#[derive(Default)]
+struct Slots {
+    entries: HashMap<u32, Option<NonNull<()>>>,
+    retirement: Vec<Retire>,
+    closed: bool,
+}
+
+type Local = Rc<RefCell<Slots>>;
+
+impl Slots {
+    fn reserve(&mut self, key: u32) -> Result<Option<NonNull<()>>, Failure> {
+        if self.closed { return Err(failed("Closed slot scope")); }
+        if let Some(current) = self.entries.get(&key) {
+            return current.map(Some).ok_or_else(|| failed("Recursive slot initialization"));
+        }
+        self.entries.try_reserve(1).map_err(|_| failed("Slot allocation failed"))?;
+        // Nested initializers can publish before this one. Reserve for all
+        // outstanding jobs now so publication cannot fail.
+        let pending = self.entries.len() - self.retirement.len();
+        self.retirement.try_reserve(pending + 1).map_err(|_| failed("Slot retirement allocation failed"))?;
+        self.entries.insert(key, None);
+        Ok(None)
+    }
+
+    fn detach(&mut self) -> Vec<Retire> {
+        self.closed = true;
+        self.entries.clear();
+        std::mem::take(&mut self.retirement)
+    }
+}
+
+fn close(local: &Local) -> Result<(), Failure> {
+    let jobs = local.borrow_mut().detach();
+    let mut result = Ok(());
+    for retire in jobs.into_iter().rev() { remember(&mut result, retire()); }
+    result
+}
+
+struct ThreadSlots(Local);
+
+impl Drop for ThreadSlots {
+    fn drop(&mut self) {
+        // Foreign threads have no language caller at their TLS destructor.
+        if let Err(error) = close(&self.0) { eprintln!("{error}"); }
+    }
+}
+
+thread_local! {
+    static THREAD: ThreadSlots = ThreadSlots(Local::default());
+}
+
+pub fn endthread() -> Result<(), Failure> { THREAD.with(|slots| close(&slots.0)) }
+
+#[derive(Default)]
+pub struct Executor(Local);
+
+impl Executor {
+    pub fn new() -> Self { Self::default() }
+    pub fn enter(&self, body: impl FnOnce(&Self) -> Result<(), Failure>) -> Result<(), Failure> { body(self) }
+    pub fn close(&mut self) -> Result<(), Failure> { close(&self.0) }
+}
+
+pub struct Reservation<H, T> {
+    local: Local,
+    key: u32,
+    current: Option<Allocation<H, T>>,
+}
+
+impl<H, T> Reservation<H, T> {
+    fn reserve(local: &Local, key: u32) -> Result<Self, Failure> {
+        let current = local.borrow_mut().reserve(key)?.map(Allocation::from_slot);
+        Ok(Self { local: Rc::clone(local), key, current })
+    }
+
+    pub fn current(&self) -> Option<Allocation<H, T>> { self.current }
+
+    /// # Safety
+    /// The job must retire this identity once when its scope closes.
+    pub unsafe fn publish(mut self, id: Allocation<H, T>, retire: Retire) {
+        assert!(self.current.is_none());
+        let mut slots = self.local.borrow_mut();
+        *slots.entries.get_mut(&self.key).unwrap() = Some(id.erased());
+        slots.retirement.push(retire);
+        self.current = Some(id);
+    }
+}
+
+impl<H, T> Drop for Reservation<H, T> {
+    fn drop(&mut self) {
+        if self.current.is_none() { self.local.borrow_mut().entries.remove(&self.key); }
+    }
+}
+
+/// # Safety
+/// The checked thread slot key fixes both types and its retirement.
+pub unsafe fn reserve_thread<H, T>(_: impl Sized, key: u32) -> Result<Reservation<H, T>, Failure> {
+    THREAD.with(|slots| Reservation::reserve(&slots.0, key))
+}
+
+/// # Safety
+/// The checked executor slot key fixes both types and its retirement.
+pub unsafe fn reserve_executor<H, T>(_: impl Sized, key: u32, executor: &Executor) -> Result<Reservation<H, T>, Failure> {
+    Reservation::reserve(&executor.0, key)
+}

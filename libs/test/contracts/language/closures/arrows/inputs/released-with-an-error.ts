@@ -1,0 +1,5 @@
+import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+class Item { log: Arc<Atomic<int32>>; k: int32; constructor(log: owned<Arc<Atomic<int32>>>, k: int32) { this.log = move(log); this.k = k; } @drop close(this: mut<Item>): void { this.log.value.store(this.log.value.load() * 10 + this.k); } }
+function each(log: Arc<Atomic<int32>>, call: (a: int32, t: owned<Item>, u: owned<Item>) => int32): void { try { call(1, new Item(log.clone(), 4), new Item(log.clone(), 5)); } catch { log.value.store(log.value.load() * 10 + 9); } }
+export function run(): int32 { const log = new Arc<Atomic<int32>>(new Atomic<int32>(0)); each(log, x => { const l = new Item(log.clone(), 3); throw new Error("no"); }); const one = log.value.load(); log.value.store(0); each(log, (x, t, u) => { const l = new Item(log.clone(), 3); throw new Error("no"); }); return one * 10000 + log.value.load(); }

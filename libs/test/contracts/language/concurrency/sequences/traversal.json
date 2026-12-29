@@ -1,0 +1,57 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "one library uses interfaces, hooks, static arguments, callbacks and mappings together",
+      "cases": [
+        {
+          "name": "observe-each-part-of-the-library",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": 1162,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": 1126,
+              "evaluation": "CONST03"
+            }
+          ],
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry"
+            },
+            {
+              "instance": "package",
+              "module": "math"
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "helpers",
+              [
+                "package",
+                "math"
+              ]
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "the finding says how a value can be handed over from this place",
+      "cases": [
+        {
+          "name": "shared-local",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY04",
+              "at": "all",
+              "start": 146,
+              "end": 149,
+              "related": [
+                {
+                  "start": 103,
+                  "end": 106,
+                  "at": "all"
+                }
+              ],
+              "reason": "Write move(…) to give it away, or copy(…) to keep it. A return does not do that by itself either."
+            }
+          ]
+        },
+        {
+          "name": "shared-field",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY04",
+              "at": "c.all",
+              "start": 176,
+              "end": 181,
+              "related": [
+                {
+                  "start": 44,
+                  "end": 47,
+                  "at": "all"
+                }
+              ],
+              "reason": "It cannot be given away from here. Write copy(…)."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

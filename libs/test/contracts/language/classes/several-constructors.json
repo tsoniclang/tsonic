@@ -1,0 +1,25 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "Code that is made from a class sees the public constructor that gives the most fields.",
+      "cases": [
+        {
+          "name": "constructions",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "b,a,;b,a,;no;a,b,;a,-b;a,;no;"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

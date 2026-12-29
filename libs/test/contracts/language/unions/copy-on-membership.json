@@ -1,0 +1,35 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a union is copied where a test has excluded the members without a copy",
+      "cases": [
+        {
+          "name": "union-copy-excluded-members",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "go",
+              "with": [
+                0
+              ],
+              "gives": "x none none ",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "go",
+              "with": [
+                1
+              ],
+              "gives": "other none none ",
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

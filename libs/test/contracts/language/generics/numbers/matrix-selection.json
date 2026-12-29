@@ -1,0 +1,16 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "generic matrix multiplication yields the 2 by 4 result and ordered slots",
+      "cases": [
+        {
+          "name": "generic-matrix-multiplication-yields-2",
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "loans, private fields, open members and bounds",
+      "cases": [
+        {
+          "name": "a-bound-gives-the-field",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

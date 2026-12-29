@@ -1,0 +1,23 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "uppercase and lowercase agree before and during execution",
+      "cases": [
+        {
+          "name": "constant-and-argument",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "agree",
+              "gives": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

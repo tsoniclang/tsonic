@@ -1,0 +1,158 @@
+{
+    "heapAllocate": {
+        "typeParameters": [
+            "T extends Plain"
+        ],
+        "inputs": [
+            {
+                "name": "count",
+                "type": "uint32",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "Pointer<T>",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Only the machine allocator can reserve stable aligned storage or supply its empty sentinel.",
+        "demand": "common/src/pointers.ts#heapAllocate"
+    },
+    "freeBlock": {
+        "typeParameters": [
+            "T extends Plain"
+        ],
+        "inputs": [
+            {
+                "name": "first",
+                "type": "Pointer<T>",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "count",
+                "type": "uint32",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": {
+            "text": "Return the original heap allocation once with its exact count and no future access."
+        },
+        "reason": "Only the matching machine allocator can return a live block of this layout.",
+        "demand": "common/src/pointers.ts#freeBlock"
+    },
+    "copyPrefix": {
+        "typeParameters": [
+            "T extends Plain"
+        ],
+        "inputs": [
+            {
+                "name": "target",
+                "type": "Pointer<T>",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "source",
+                "type": "Pointer<T>",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "count",
+                "type": "uint32",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": {
+            "text": "The disjoint blocks fit the count. Read initialized elements and hold exclusive write access to the destination."
+        },
+        "reason": "Growth transfers initialized representations directly between disjoint raw blocks.",
+        "demand": "common/src/pointers.ts#copyPrefix"
+    },
+    "Pointer.offset": {
+        "typeParameters": [
+            "T extends Plain"
+        ],
+        "receiver": {
+            "type": "Pointer<T>",
+            "mode": "read",
+            "escapes": false
+        },
+        "inputs": [
+            {
+                "name": "delta",
+                "type": "int64",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "Pointer<T>",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": {
+            "text": "Use a representable element displacement within one live allocation or one element past its end."
+        },
+        "reason": "A signed displacement in elements preserves the provenance of the original address.",
+        "demand": "common/src/pointers.ts#Pointer.offset"
+    },
+    "Pointer.read": {
+        "typeParameters": [
+            "T extends Plain"
+        ],
+        "receiver": {
+            "type": "Pointer<T>",
+            "mode": "read",
+            "escapes": false
+        },
+        "inputs": [],
+        "result": "T",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": {
+            "text": "Read one aligned, live, initialized element without conflicting access."
+        },
+        "reason": "A raw load reads one complete initialized element without constructing a checked view.",
+        "demand": "common/src/pointers.ts#Pointer.read"
+    },
+    "Pointer.write": {
+        "typeParameters": [
+            "T extends Plain"
+        ],
+        "receiver": {
+            "type": "Pointer<T>",
+            "mode": "read",
+            "escapes": false
+        },
+        "inputs": [
+            {
+                "name": "value",
+                "type": "T",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": {
+            "text": "Hold exclusive access to one aligned, live element and supply its complete value."
+        },
+        "reason": "A raw store initializes one element without reading its previous contents.",
+        "demand": "common/src/pointers.ts#Pointer.write"
+    }
+}

@@ -1,0 +1,61 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "assignments and compounds publish index places with constant, dynamic and bounded modes",
+      "cases": [
+        {
+          "name": "assignments-compounds-publish-index-places",
+          "accepted": true
+        },
+        {
+          "name": "stored-elements",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                1,
+                1,
+                1
+              ],
+              "gives": 4
+            },
+            {
+              "call": "run",
+              "with": [
+                0,
+                3,
+                0
+              ],
+              "gives": 11
+            },
+            {
+              "call": "run",
+              "with": [
+                0,
+                3,
+                3
+              ],
+              "gives": 41
+            },
+            {
+              "call": "run",
+              "with": [
+                4,
+                0,
+                0
+              ],
+              "throws": "The index is out of range"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

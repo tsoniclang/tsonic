@@ -1,0 +1,35 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A generic function that calls itself with other types",
+      "cases": [
+        {
+          "name": "an-arrow-as-an-argument",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                0
+              ],
+              "gives": 3
+            },
+            {
+              "call": "run",
+              "with": [
+                1
+              ],
+              "gives": 3
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

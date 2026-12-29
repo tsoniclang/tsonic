@@ -1,0 +1,47 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "An exit preserves precisely the grants and obligations that its continuation requires",
+      "cases": [
+        {
+          "name": "l08",
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "l08control",
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "l08read",
+          "library": true,
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "A copied shared handle keeps the mutex field, with runtime checking when identity is uncertain",
+      "cases": [
+        {
+          "name": "copied-lock-distinct-input",
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "copied-lock-unknown-input",
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "copied-lock-field-b",
+          "library": true,
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

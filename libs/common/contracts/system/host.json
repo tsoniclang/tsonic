@@ -1,0 +1,26 @@
+{
+    "linux": {
+        "inputs": [],
+        "result": "boolean",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Select the running Linux or Darwin ABI for kernel data and numeric constants.",
+        "demand": "common/src/process/context.ts#linux"
+    },
+    "damaged": {
+        "targets": ["rust"],
+        "inputs": [
+            {"name": "message", "type": "string", "mode": "read", "escapes": false}
+        ],
+        "result": "never",
+        "fails": false,
+        "ends": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Report an unrecoverable wait failure when the abandoned child has no caller left.",
+        "demand": "common/src/child_process/system.rust.ts#damaged"
+    }
+}

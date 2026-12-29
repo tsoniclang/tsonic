@@ -1,0 +1,17 @@
+first:a0
+g one
+  a1
+  a2
+a3
+hits: 1
+hits: 2
+hits: 1
+missing: 1
+second:b0
+h
+  b1
+  b2
+b3
+hits: 1
+hits: 2
+groups ok

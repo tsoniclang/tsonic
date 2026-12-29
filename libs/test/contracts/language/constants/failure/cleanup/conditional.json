@@ -1,0 +1,26 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A map releases only the entries left in it when the scope ends",
+      "cases": [
+        {
+          "name": "remove-one-of-two",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 11
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,264 @@
+# Shared 26. Slot keys are supplied by the checked caller. They are local
+# to the process, actual thread or particular executor selected at reserve.
+from std.ffi import _Global
+from std.memory.alloc import unsafe_alloc
+from tsonic_runtime.block import Block
+from tsonic_runtime.fault import Failure
+from tsonic_runtime.inbox import Lock, Raw
+from tsonic_runtime.pool import publishthread, threadstate, retirethread
+from tsonic_runtime.task import Transfer
+from .allocation import Allocation
+from .threads import Lock as Grant
+
+
+@fieldwise_init
+struct _Job[J: Transfer](Movable):
+    # A job with no captured data still needs a stable identity.
+    var present: Bool
+    var action: Self.J
+
+    def retire(deinit self) raises Failure:
+        _ = self.action^.run().open("")
+
+
+def _retire[J: Transfer](at: Raw) raises Failure:
+    # The pointer and the consuming function were registered together.
+    var ptr = at.unsafe_bitcast[_Job[J]]()
+    var job = ptr.unsafe_take_pointee()
+    ptr.unsafe_free()
+    job^.retire()
+
+
+struct _End(Movable):
+    var at: Raw
+    var run: def(Raw) raises Failure thin -> None
+
+    def __init__[J: Transfer](out self, var job: J):
+        # Nonempty storage of the exact wrapper type, consumed by _retire.
+        var ptr = unsafe_alloc[_Job[J]](1)
+        ptr.unsafe_write(_Job[J](True, job^))
+        self.at = ptr.unsafe_bitcast[NoneType]()
+        self.run = _retire[J]
+
+
+struct _Cell[H: Movable, T: Movable](Movable, Defaultable):
+    var busy: Bool
+    var id: Optional[Allocation[Self.H, Self.T]]
+    var on_exit: Optional[_End]
+
+    def __init__(out self):
+        self.busy = False
+        self.id = None
+        self.on_exit = None
+
+
+def _end_cell[H: Movable, T: Movable](at: Raw) -> Optional[Failure]:
+    # The thread registry supplies the matching cell once, with admission closed.
+    var ptr = at.unsafe_bitcast[_Cell[H, T]]()
+    var cell = ptr.unsafe_take_pointee()
+    ptr.unsafe_free()
+    if cell.on_exit:
+        var end = cell.on_exit.take()
+        try:
+            end.run(end.at)
+        except error:
+            return error^
+    return None
+
+
+@fieldwise_init
+struct _Entry(Movable):
+    var key: UInt32
+    var cell: Block
+
+
+struct _Registry(Movable):
+    var entries: List[_Entry]
+
+    def __init__(out self):
+        self.entries = {}
+
+    def reserve[T: Defaultable & Movable & Deinitable](mut self, key: UInt32) -> Pointer[T, MutUntrackedOrigin]:
+        for i in range(len(self.entries)):
+            if self.entries[i].key == key:
+                # The caller guarantees a single closed type per key and scope.
+                return self.entries[i].cell.at.unsafe_bitcast[T]()
+        var storage = Block(T())
+        var result = storage.at.unsafe_bitcast[T]()
+        self.entries.append(_Entry(key, storage^))
+        return result
+
+
+struct _Shared[H: Movable, T: Movable](Movable, Defaultable):
+    var gate: Grant
+    var id: Optional[Allocation[Self.H, Self.T]]
+
+    def __init__(out self):
+        self.gate = Grant()
+        self.id = None
+
+
+struct _SharedSlots(Movable):
+    var lock: Lock
+    var slots: _Registry
+
+    def __init__(out self):
+        self.lock = Lock()
+        self.slots = _Registry()
+
+
+def _process() -> Pointer[_SharedSlots, MutUntrackedOrigin]:
+    # Permanent process roots outlive the driver and every detached reader.
+    var table = unsafe_alloc[_SharedSlots](1)
+    table.unsafe_write(_SharedSlots())
+    return table.unsafe_origin_cast[MutUntrackedOrigin]()
+
+
+comptime _Process = _Global["tsonic.platform.process.slots", _process]
+
+
+struct ProcessReservation[H: Movable, T: Movable](Movable):
+    comptime Id = Allocation[Self.H, Self.T]
+    comptime Cell = Pointer[_Shared[Self.H, Self.T], MutUntrackedOrigin]
+    var _cell: Self.Cell
+    var _held: Bool
+
+    def __init__(out self, cell: Self.Cell) raises Failure:
+        if not cell[].gate.enter():
+            raise Failure("Recursive process slot initialization", "")
+        self._cell = cell
+        self._held = not cell[].id
+        if not self._held:
+            cell[].gate.leave()
+
+    def __deinit__(deinit self):
+        # Partial construction leaves the slot vacant and permits a retry.
+        if self._held:
+            self._cell[].gate.leave()
+
+    def current(self) -> Optional[Self.Id]:
+        return self._cell[].id.copy()
+
+    def publish(deinit self, id: Self.Id):
+        self._cell[].id = id
+        self._cell[].gate.leave()
+
+
+def reserve_process[S: AnyType, //, H: Movable, T: Movable](
+    scope: S, key: UInt32
+) raises Failure -> ProcessReservation[H, T]:
+    var table: Pointer[_SharedSlots, MutUntrackedOrigin]
+    try:
+        table = _Process.get_or_create_ptr()[]
+    except error:
+        raise Failure(String(error), "")
+    table[].lock.enter()
+    var slot = table[].slots.reserve[_Shared[H, T]](key)
+    table[].lock.leave()
+    return ProcessReservation[H, T](slot)
+
+
+struct _State(Movable):
+    var slots: _Registry
+    var ends: List[_End]
+    var closed: Bool
+
+    def __init__(out self):
+        self.slots = _Registry()
+        self.ends = {}
+        self.closed = False
+
+
+trait Entry(Movable):
+    def invoke(deinit self, executor: Executor) raises Failure:
+        ...
+
+
+struct Executor(Movable):
+    var state: Pointer[_State, MutUntrackedOrigin]
+
+    def __init__(out self):
+        # Reservation pointers stay valid if the driver moves this owner.
+        self.state = unsafe_alloc[_State](1)
+        self.state.unsafe_write(_State())
+
+    def __deinit__(deinit self):
+        self.state.unsafe_deinit_pointee()
+        self.state.unsafe_free()
+
+    def enter[F: Entry, //](self, var body: F) raises Failure:
+        body^.invoke(self)
+
+    def close(mut self) raises Failure:
+        if self.state[].closed:
+            return
+        self.state[].closed = True
+        var pending: Optional[Failure] = None
+        while len(self.state[].ends):
+            var end = self.state[].ends.pop()
+            try:
+                end.run(end.at)
+            except error:
+                pending = error^
+        if pending:
+            raise pending.take()
+
+
+def end_thread() raises Failure:
+    var failure = retirethread()
+    if failure:
+        raise failure.take()
+
+
+struct Reservation[H: Movable, T: Movable](Movable):
+    comptime Cell = Pointer[_Cell[Self.H, Self.T], MutUntrackedOrigin]
+    var _slot: Self.Cell
+    var _executor: Optional[Pointer[_State, MutUntrackedOrigin]]
+    var _key: UInt32
+
+    def __init__(out self, slot: Self.Cell, executor: Optional[Pointer[_State, MutUntrackedOrigin]], key: UInt32) raises Failure:
+        if slot[].busy:
+            if not executor:
+                raise Failure("Recursive thread slot initialization", "")
+            raise Failure("Recursive executor slot initialization", "")
+        self._slot = slot
+        self._executor = executor
+        self._key = key
+        slot[].busy = not slot[].id
+
+    def __deinit__(deinit self):
+        # An uncommitted initializer leaves the local slot vacant.
+        self._slot[].busy = False
+
+    def current(self) -> Optional[Allocation[Self.H, Self.T]]:
+        return self._slot[].id.copy()
+
+    def publish[J: Transfer, //](
+        deinit self, id: Allocation[Self.H, Self.T], var retire: J
+    ) where J.Result == NoneType:
+        var end = _End(retire^)
+        if self._executor:
+            self._executor.value()[].ends.append(end^)
+        else:
+            self._slot[].on_exit = end^
+            publishthread(Int(self._key))
+        self._slot[].id = id
+        self._slot[].busy = False
+
+
+def reserve_thread[S: AnyType, //, H: Movable, T: Movable](
+    scope: S, key: UInt32
+) raises Failure -> Reservation[H, T]:
+    var slot = threadstate[_Cell[H, T]](Int(key), "", _end_cell[H, T])
+    return Reservation[H, T](slot, None, key)
+
+
+def reserve_executor[S: AnyType, //, H: Movable, T: Movable](
+    executor: Executor, scope: S, key: UInt32
+) raises Failure -> Reservation[H, T]:
+    if executor.state[].closed:
+        raise Failure("The executor has closed", "")
+    var slot = executor.state[].slots.reserve[_Cell[H, T]](key)
+    # Leave room for every nested, still uncommitted initializer.
+    executor.state[].ends.reserve(len(executor.state[].slots.entries))
+    return Reservation[H, T](slot, executor.state, key)

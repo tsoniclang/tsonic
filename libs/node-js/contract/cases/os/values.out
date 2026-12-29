@@ -1,0 +1,7 @@
+EOL true
+arch true
+availableParallelism true
+homedir true
+hostname true
+platform true
+tmpdir true
