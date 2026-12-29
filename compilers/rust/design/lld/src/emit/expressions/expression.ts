@@ -26,7 +26,7 @@ import type {
     Start,
     Wait,
 } from "@core/bodies/expressions";
-import type { ExpressionRef } from "@core/bodies/structure";
+import type { ExpressionRef, Point } from "@core/bodies/structure";
 import type { mut } from "@platform/core";
 import type { Invocation } from "@program/targets/control/bodies";
 import type { Suspension, Use } from "@program/targets/control/events";
@@ -108,6 +108,21 @@ function writeCompare(frame: mut<Frame>, page: Source, id: ExpressionRef, node: 
 
 /** [lld] Emit each required effect in order inside this operand before visiting result. A failed effect skips the remaining children. */
 function writePrefix(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Prefix<Use>): ExpressionId | null {
+    design();
+}
+
+/** [lld] Write the selected operand and installation in the same Rust block. */
+function arm(frame: mut<Frame>, page: Source, use: Use, install: Point | null): ExpressionId {
+    design();
+}
+
+/** [lld] Preserve evaluation before the named change or normal join. Stage once only when work follows. */
+function afterValue(frame: mut<Frame>, page: Source, value: ExpressionId, at: Point | null): ExpressionId {
+    design();
+}
+
+/** [lld] Write the decisive constant and its installation inside the selected short circuit arm. */
+function decisiveArm(frame: mut<Frame>, page: Source, value: boolean, install: Point | null): ExpressionId {
     design();
 }
 

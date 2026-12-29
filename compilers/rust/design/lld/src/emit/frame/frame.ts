@@ -18,6 +18,7 @@ import type { ClosureId } from "@core/storage/key";
 import type { BindingRef, ExpressionRef, Point, ScopeRef } from "@core/bodies/structure";
 import type { mut, owned, uint32 } from "@platform/core";
 import type { List } from "@platform/list";
+import type { Cleanup } from "@program/targets/control/cleanup";
 import type { Emission, SelectedBody } from "@program/targets/control/bodies";
 
 import type { Block } from "../../tree/block.js";
@@ -111,7 +112,7 @@ export class Frame {
     }
 
     /** [lld] Begin an empty root block and reserve names for shared cleanup and resume joins. */
-    constructor(tree: mut<Tree>, body: SelectedBody, storage: owned<List<Home>>) {
+    constructor(tree: mut<Tree>, body: SelectedBody, cleanup: Cleanup, storage: owned<List<Home>>) {
         design();
     }
     /** [lld] Append to the current native block without moving child effects to the parent. */
@@ -120,6 +121,18 @@ export class Frame {
     }
     /** [lld] Allocate or read the native home. Keep authored spelling and case, quoting reserved words. */
     local(this: mut<Frame>, id: BindingRef): ExpressionId {
+        design();
+    }
+    /** [lld] Start a conditional result in the current expression. Nested choices share one declaration boundary. */
+    openChoice(this: mut<Frame>): void {
+        design();
+    }
+    /** [lld] Reserve an owned temporary outside the choice and assign it at the selected arm's save. */
+    saveOwner(this: mut<Frame>, page: Source, id: BindingRef, value: ExpressionId): ExpressionId {
+        design();
+    }
+    /** [lld] Emit the reserved declarations into the consuming block when leaving the outermost choice. */
+    closeChoice(this: mut<Frame>): void {
         design();
     }
     /** [lld] Save the enclosing block while emitting a conditional child. */

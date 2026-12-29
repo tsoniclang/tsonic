@@ -48,13 +48,13 @@ export function written(frame: mut<Frame>, page: Source, event: Event, signal: S
     design();
 }
 
-/** [lld] Native fallthrough or branch to a point without outstanding projected work. Never covers errors, close or replacement. */
+/** [lld] Native test edge to a point without outstanding projected work. Never covers errors, close or replacement. */
 function nativeEdge(frame: mut<Frame>, page: Source, event: Event, signal: Signal, row: uint32 | NativeGroup): void {
     design();
 }
 
-/** [lld] On committing a native construct, account for plain continuations and the selected test arms supplied by its syntax. */
-export function nativeFlow(frame: mut<Frame>, page: Source, events: List<Event>): void {
+/** [lld] At the selected predicate account for yes and no in the native test. No completion or global event sweep. */
+export function testEdges(frame: mut<Frame>, page: Source, at: Point | null): void {
     design();
 }
 

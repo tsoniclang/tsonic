@@ -61,13 +61,13 @@ Use one native home for the assembled receiver, declared outside the statement t
 
 ### Checking emitted outcomes
 
-Follow [Checking emitted outcomes](../../../shared/design/hld/writers.md#checking-emitted-outcomes). Every Frame starts with its selected body's emission record. After writing the block and before accepting the routine, check the record, also for a task, a sequence, an arrow or a selected device routine. Never mark a signal during selection, preflight, inlining tests, lookup or cleanup comparison. A failed check is an error in the writer. There is no second emission attempt.
+Follow [Checking emitted outcomes](../../../shared/design/hld/writers.md#checking-emitted-outcomes). Open body.emission(cleanup) with the same projected cleanup used by the writer. After writing the block and before accepting the routine, check the record, also for a task, a sequence, an arrow or a selected device routine. Never mark a signal during selection, preflight, inlining tests, lookup or cleanup comparison. A failed check is an error in the writer. There is no second emission attempt.
 
 The operation that commits a native construct registers its own edges in frame/events. Use the active context index or its exact projected NativeGroup. Within a finalizer use the current Waiting.entry arm. A native join serving the selected group accounts for its members together. No representative can speak for a different group. A suspension selects the checked case on the wait point, with the corresponding context on its other points.
 
 | Signal | Responsible writer |
 | --- | --- |
-| completed | A written statement or expression supplies its ordinary native fallthrough on a continuation or an empty projected path to a point. An explicit completion, including a finalizer residual, belongs to proceed, point, residual or delivery. |
+| completed | Shared supplies sequential completions, including ContinueHere. Explicit completions, including a finalizer residual, belong to proceed, point, residual or delivery. |
 | yes, no | The written predicate or pattern supplies each selected native branch independently. An impossible arm uses impossibleSignal. |
 | left | The transfer, implicit loop edge or fused return that actually leaves the interval. |
 | failed | The checked expression, index or split, sequence request, await or selected shortcut. Use nativeSignal for native propagation and writtenSignal for an emitted error branch. |
@@ -75,9 +75,13 @@ The operation that commits a native construct registers its own edges in frame/e
 | closed | The emitted pause, initial close or fused close path owns only its selected close. |
 | replacement | The selected store or shortening operation at the point where it writes the projected entry or the direct native operation. A failure check has no effect on this signal. |
 
+Register yes and no at the decision that emits the test. Use the point of Store.condition, the test operand of a Branch or Loop, the left operand of a short circuit or coalescing expression, the test of a conditional, the keys and guard of a comparison arm, or the decision of the cursor. The empty cursor arm rejoins the request decision after exhaustion handling. A normal rejoin has one completion. An abrupt arm bypasses it. A loop takes the true rejoin before its body. A false test leaves the loop. Never discharge signals by sweeping the events of a completed node. Check omission of an empty break independently of ordinary sequential fallthrough.
+
 A shortcut owns the exact native statements it replaces. Record the component invocations, returns, wait delivery, close and sequence fallthrough at commitment of the common chain, caught return or terminal wait. A discarded alternative in a planning check owns nothing. Test the negative case with the shared emission fixture. Omit just the clearing call's replacement in a generic constructor after all the reads and require rejection. Keep the native trace of the ordered releases as a separate check.
 
 The native join of a simple continuation or conditional serves every group in which the very same emitted construct supplies the edge. Check that signal in each group independently. No native continuation accounts for a projected change, an end or a different kind of transfer. Shared owns the obligations of unreachable phases and nodes. A constant Rust match supplies the selected key comparisons and their literal operands. The explicit bounds branch of a pattern owns its failure path. The native Rust iterator supplies the ordinary exhaustion edge. A cursor or producer has explicit request handlers. Close uses the selected closed signal on the pending event or, for a suspending request with closed on the request itself, on that request. Never substitute the request's failure. On leaving a traversal apply its selected onBreak completion at the exit of the native loop.
+
+With a comparison switch, each miss enters the next key. A hit bypasses later keys. Before a separate Arm.decision, complete reached key tests from innermost to outermost on their normal joins. The joint test, or a single direct key, chooses the guard or body and the remaining search. Complete an enclosing guard or arm test only where its selected path rejoins normally. A native match uses labels for these operations.
 
 A return with a selected Install before Leave first evaluates the returned value, saves the payload and publishes the installation's changes, then follows Leave. A trivial publication still allows direct tail delivery. Read the named phase on this return itself. Do not infer a guard from the operand or a neighboring statement.
 
@@ -110,6 +114,8 @@ Select storage and end obligations before any child. Request the Rust type spell
 Calling an inferred function pointer uses only the local. Calling a stored closure uses the call method of its named Rust representation. Where a signature or conversion names a pointer alias, retain that alias independently of invocation. Register public entry signature types before writing the type module.
 
 ### Direct and converted callables
+
+Use Selection.environment(id) in field order for the capture count, types, passing modes, lifetime and ownership of the environment, including a closure without a host invocation. The selected host body supplies the mutation of its bindings where that body is emitted. Read the current body's signature for the binding of each capture inside a routine.
 
 The declaration selects native storage once. A local with Storage.directCallOnly initialized by a capturing FunctionValue binds its concrete record. Use the same record in a Rust async local across a wait or a yield. Select this representation only from the callee binding’s directCallOnly permission. Callable.known and Callable.exclusive cannot grant it. A selected end releases the concrete capture record in its own home. Record both the producing expression and its destination binding in the current Frame. Keep all capture evaluations, observation and handoff in their published order. A call through that binding uses the declared closure item with the record as the first argument. Use the same receiver mode as the item's declaration. The invocation still owns executor passing and failure handling. A value forwarded to another function, returned or put into a collection keeps its selected callable representation.
 
@@ -163,9 +169,11 @@ Each cast converts from its input expression type to the cast expression's own t
 
 A SharedField member without a field index is excluded by the shared check. Emit patterns only for indexed members. A partial match needs a diverging default. An absent ArmPath names no payload. Lend the containing optional place when the right requests change there. Keep the absence value for a read of the arm.
 
-Use the binding type as the consumer of its initial value, just as for subsequent stores. A native empty array or list and an array filled with absence require an explicit element type when the initializer supplies none. The same demand that prints an enum owns its published variant metadata. Never describe a representation the crate lacks.
+Use the binding type as the consumer of its initial value, just as for subsequent stores. An untyped None, an empty array or list and an array filled with absence require the declared native type when the initializer supplies none. Supply the consumer type at the first binding of a boxed interface so coercion happens before later uses. The same demand that prints an enum owns its published variant metadata. Never describe a representation the crate lacks.
 
 ### Native places, inputs and checks
+
+ThroughLoan reads the representation of the selected base. A read loan of an integer, boolean or character is a Rust scalar. Use that value directly. Dereference a native reference, including a mutable reference to a scalar. The corresponding place projection uses the same rule. The language loan alone cannot introduce a Rust pointer.
 
 The outer Use owns the requested access. The intermediate base of a Projection can have Read mode even when the final payload has Mut mode. Evaluate the base and all selectors in order, then use the granted Location and its saved selectors for the writable place. Select a writable arm through a mutable match on the original owner. A consuming projection may move the payload. The representation of a stored field comes from the field declaration, independent of its current use.
 
@@ -196,6 +204,12 @@ A saved CopyValue holds the owned snapshot until the call takes its address. The
 At a saved union observation, materialize the representation of the save binding before Hold. Read the unsaved expression's representation at that point. On a later use of the saved local its binding mode is authoritative. In particular, assigning a Copy union parameter into a local through a saved operand must copy its payload into the owner exactly once. Reuse values/union.convertUnion for the conversion into the save as well as at handoff. When the source is a read view, perform that conversion instead of cloning the view itself. The selected access still governs whether the payload may be copied.
 
 A native collection iterator yields the element representation stored in the collection. A read of an owned union element supplies a reference to the stored enum. Bind that reference as a temporary and remap its arms into the item binding's read representation at delivery. Keep scalar payloads by value and lend addressable payloads directly. Do this before visiting the body and without copying the enum out of the collection. Move and mutable traversals keep their selected access. This rule also applies to the indexed form. Match a reference directly when the input place is an explicit safe dereference.
+
+### Selected arm installations
+
+Enter the test once. Conditional, ShortCircuit and Coalesce take installs.yes on the true or present path and installs.no on the false or absent path. Write the chosen operand or decisive boolean in that arm. Stage the native result before a nonempty installation, then apply its selected changes before giving the result to the join. A present acquisition runs before the installation. Keep an unchanged result inline. The decision completion belongs after the chosen result, never in both arms. A materialized literal uses its install, a function value its complete, and a staged return its install before leave.
+
+For an immediate borrow of a conditional owned save, a Rust block cannot return a reference to its own local. Put the uninitialized native declaration outside the outermost enclosing choice expression in the consuming block. Assign the owner at its original save inside the selected arm and then borrow it. Nested choices share that declaration boundary. A new loop evaluation has fresh storage. An owner already in guarded storage keeps its selected home. No constructor, write, cleanup or evaluation moves across a test.
 
 ### Present arm acquisition
 
