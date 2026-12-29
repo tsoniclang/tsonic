@@ -51,7 +51,7 @@ import { kindList } from "../../../types/domains/domains.js";
 import type { LoanFlow } from "../../loans/flow.js";
 import type { LoanNodes } from "../../loans/nodes.js";
 import type { Program } from "../../rows/program.js";
-import type { Selection } from "./selection.js";
+import type { Facts } from "./facts.js";
 
 // Part 24 §3. Only a proved list position can have an empty set of needs.
 const list: uint32 = 1;
@@ -215,11 +215,11 @@ function receiver(target: MachineTarget): uint32 {
 
 class Lists {
     private readonly program: borrow<Program, program>;
-    private readonly selected: borrow<Selection, selected>;
+    private readonly selected: borrow<Facts, selected>;
     private readonly number: uint32;
     private readonly code: borrow<Verified, program>;
 
-    constructor(program: Program, selected: Selection, number: uint32) {
+    constructor(program: Program, selected: Facts, number: uint32) {
         this.program = program;
         this.selected = selected;
         this.number = number;
@@ -411,7 +411,7 @@ class Lists {
     }
 }
 
-export function storage(program: Program, selected: Selection): StorageUses {
+export function storage(program: Program, selected: Facts): StorageUses {
     const nodes: borrow<LoanNodes> = selected.loans.nodes;
     let parents = zeros(nodes.count());
     let marks = zeros(nodes.count());

@@ -17,7 +17,7 @@ import { type borrow, is, type uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import { BodyList } from "../../rows/body-list.js";
 import type { Program } from "../../rows/program.js";
-import type { Selection } from "../selection/selection.js";
+import type { Facts } from "../selection/facts.js";
 import { Actions, type Retained } from "./exits.js";
 import { Flags } from "./flags.js";
 import { Regions, type Region } from "./regions.js";
@@ -51,7 +51,7 @@ export class Projection {
     private readonly bits: Flags;
     private readonly regions: Regions;
 
-    constructor(program: Program, scope: BodyList | Selection, body: uint32, retained: List<Retained>) {
+    constructor(program: Program, scope: BodyList | Facts, body: uint32, retained: List<Retained>) {
         const bodies: borrow<BodyList> = is<BodyList>(scope) ? scope : scope.bodies;
         const code = bodies.code(program, body);
         if (is<BodyList>(scope) || !scope.index.body(body)) {
@@ -86,11 +86,6 @@ export class Projection {
     }
 }
 
-export function project(
-    program: Program,
-    scope: BodyList | Selection,
-    body: uint32,
-    retained: List<Retained>,
-): Projection {
+export function project(program: Program, scope: BodyList | Facts, body: uint32, retained: List<Retained>): Projection {
     return new Projection(program, scope, body, retained);
 }

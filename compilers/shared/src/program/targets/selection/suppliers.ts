@@ -10,7 +10,7 @@ import { is, move, type borrow, type ImplicitlyCopyable, type uint32 } from "../
 import { appendRow, createList, rowAt, rowCount, type List } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
 import { type Supplier, SupplyGraph, SupplyScope } from "./jobs.js";
-import type { Selection } from "./selection.js";
+import type { Facts } from "./facts.js";
 
 export class InputSupplier implements ImplicitlyCopyable {
     readonly supplier: Supplier;
@@ -26,7 +26,7 @@ export class InputSupplier implements ImplicitlyCopyable {
     }
 }
 
-function evidence(program: Program, selection: Selection, supplier: Supplier): InputSupplier {
+function evidence(program: Program, selection: Facts, supplier: Supplier): InputSupplier {
     const invocation = supplier.invocation(program, selection.bodies);
     const source = supplier.source;
     if (is<Id<InstanceKey>>(source)) {
@@ -49,7 +49,7 @@ function evidence(program: Program, selection: Selection, supplier: Supplier): I
 export class Suppliers {
     private readonly graph: SupplyGraph;
 
-    constructor(program: Program, selection: Selection) {
+    constructor(program: Program, selection: Facts) {
         this.graph = new SupplyGraph(
             program,
             new SupplyScope(selection.bodies, selection.index, selection.dispatch, selection.contents),
@@ -60,7 +60,7 @@ export class Suppliers {
         return this.graph.carriesJob(body, slot);
     }
 
-    resolve(program: Program, selection: Selection, body: uint32, value: Taken): List<Supplier> | null {
+    resolve(program: Program, selection: Facts, body: uint32, value: Taken): List<Supplier> | null {
         if (body >= selection.bodies.count || !selection.index.body(body)) {
             return null;
         }
@@ -69,7 +69,7 @@ export class Suppliers {
 
     input(
         program: Program,
-        selection: Selection,
+        selection: Facts,
         body: uint32,
         operation: OperationId,
         position: uint32,
