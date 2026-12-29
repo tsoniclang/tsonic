@@ -72,12 +72,18 @@ export class Observations {
     }
 
     /** [lld]
-     * Resolve a named edge from PointUses and its verified access, duration
-     * and backing chain. Keep the exact decision, observed value or saved place,
-     * selectors, conditional support, reborrow and final take. SelectOnly
-     * performs no load. Joint activation requires the existing simultaneous
-     * activation proof. Without that permission use the original grant point.
-     * Keep the first argument owned across a failing sibling until handoff.
+     * Resolve access from PointUses. SelectOnly performs no load. Save only
+     * the value or selectors that the proof requires at the observation. The
+     * first argument remains owned across a failing sibling until handoff.
+     * Resolve activation at observation, deferred until the named child or
+     * jointly at call handoff using the verified jointActivation proof. An
+     * absent permission preserves the original grant and required saves.
+     *
+     * Compute last from all reachable continuations, including later loop
+     * visits, dependent conversions, cleanup and resumes. Keep intervals
+     * private. For a return, bind support for each result part and every
+     * possible original backing at that return. Preserve the stronger direct
+     * wholeBacking permission only when verified for the delivered type.
      */
     use(child: Child): Use {
         design();
@@ -88,8 +94,12 @@ export class Observations {
      * implicit inputs. Use real slot types and scopes. Include the selected
      * driver executor only on demand and omit an erased environment. Storage
      * begins at availability and runs through every last use, dependent end,
-     * held transfer and resume. Derive stable address, escape and suspension
-     * crossings from live places and selected loan flow, including conversions.
+     * held transfer and resume. Use stable-address obligations, occupancy
+     * evidence and exact live parts for addressRequired, conditional and partial.
+     * Use selected capture edges and reaching writes to distinguish capture,
+     * later mutation and escape. Require a shared cell when distinct aliases
+     * must observe the same writes. Set suspended from actual live frame
+     * cases, including their supporting owners and selectors.
      */
     bindings(): List<Binding> {
         design();
