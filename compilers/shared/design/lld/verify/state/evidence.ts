@@ -97,6 +97,7 @@ export interface Evidence {
     mayFail(external: ExternalId): boolean;
     executionMayFail(external: ExternalId): boolean;
     closeMayFail(external: ExternalId): boolean;
+    externalName(external: ExternalId): string;
     independent(external: ExternalId): boolean;
     supplies(external: ExternalId): boolean;
     methods(delivery: DeliveryId): IdList<InstanceKey>;

@@ -22,12 +22,21 @@ export class Runner implements ImplicitlyCopyable {
     }
 }
 
+export class ThreadTie implements ImplicitlyCopyable {
+    readonly site: Span;
+    readonly operation: string;
+
+    constructor(site: Span, operation: string) {
+        design();
+    }
+}
+
 export class Threads {
     constructor() {
         design();
     }
 
-    tie(this: mut<Threads>, owner: Owner, reason: Span): void {
+    tie(this: mut<Threads>, owner: Owner, reason: ThreadTie): void {
         design();
     }
 
@@ -43,7 +52,7 @@ export class Threads {
         design();
     }
 
-    reason(body: BodyId): Span | null {
+    reason(body: BodyId): ThreadTie | null {
         design();
     }
 

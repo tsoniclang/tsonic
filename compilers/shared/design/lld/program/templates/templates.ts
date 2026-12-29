@@ -17,8 +17,7 @@ import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
-import { Threads } from "../../verify/obligations/threads.js";
-import type { Span } from "../../source/span.js";
+import { Threads, type ThreadTie } from "../../verify/obligations/threads.js";
 import { Demand } from "../applications/demand.js";
 import { Shared } from "../applications/instantiate.js";
 import { Pending, type Projected } from "../applications/pending.js";
@@ -35,10 +34,10 @@ class ProofWork {
 }
 
 export class Reach {
-    readonly reason: Span | null;
+    readonly reason: ThreadTie | null;
     readonly calls: IdList<InstanceKey>;
 
-    constructor(reason: Span | null, calls: owned<IdList<InstanceKey>>) {
+    constructor(reason: ThreadTie | null, calls: owned<IdList<InstanceKey>>) {
         design();
     }
 }
