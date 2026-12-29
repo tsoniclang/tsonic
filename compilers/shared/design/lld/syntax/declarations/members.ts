@@ -45,6 +45,9 @@ export class Members {
         design();
     }
 
+    // In a displaced implementation, check the syntax of private methods and constructors.
+    // Retain the existence of a private constructor, without its inputs. Keep hooks that
+    // affect callers. No import is needed for a discarded member or input.
     member(this: mut<Members>, events: mut<Completions>, reports: mut<Reports>): boolean {
         design();
     }
