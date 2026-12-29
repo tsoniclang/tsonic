@@ -66,6 +66,9 @@ export class Walk implements ImplicitlyCopyable {
 
     /** [lld]
      * Install the delivered value in its own binding before entering the body.
+     * Write the complete result of next at its advance child's Request
+     * before testing for exhaustion. This is the result of this round,
+     * separate from both the retained cursor and the delivered item.
      * After a cursor has ruled out exhaustion, projecting the present arm
      * implements this delivery. Keep the loan or move of that arm at ProofOnly
      * and the single write at Deliver. There is no separate source operand.
