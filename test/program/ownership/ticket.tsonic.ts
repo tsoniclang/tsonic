@@ -31,7 +31,7 @@ import { Program, ProgramRows } from "../../../src/program/rows/program.js";
 import { Lines } from "../../../src/source/position.js";
 import type { ModuleKey } from "../../../src/source/project.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
-import { kindBoolean, kindError, kindGuard, kindNominal, kindList, kindString, kindTask, kindVoid } from "../../../src/types/domains/domains.js";
+import { kindBoolean, kindError, kindNominal, kindList, kindString, kindTask, kindVoid } from "../../../src/types/domains/domains.js";
 import { validateProgram } from "../../../src/program/assembly/validation.js";
 import { Types } from "../../../src/types/formation/formation.js";
 import { Edge, type EdgeWay, wayClosed, wayCompleted, wayFailed, wayLeft, wayNo, wayYes } from "../../../src/core/bodies/edge.js";
@@ -196,7 +196,6 @@ function place(index: uint32): Id<Place> { return new Id<Place>(index); }
 
 export class TicketTypes implements ImplicitlyCopyable {
     readonly ticket: TypeId;
-    private readonly guard: TypeId;
     readonly task: TypeId;
     readonly test: TypeId;
     readonly error: TypeId;
@@ -210,12 +209,7 @@ export class TicketTypes implements ImplicitlyCopyable {
         let items = new IdList<TypeRow>();
         items.append(this.nothing);
         this.task = types.library(kindTask, items);
-        let guarded = new IdList<TypeRow>();
-        guarded.append(this.test);
-        this.guard = types.library(kindGuard, guarded);
     }
-
-    owner(change: string): TypeId { return change === "lock" ? this.guard : this.ticket; }
 }
 
 function part(rows: mut<BodyRows>, first: uint32, second: uint32 | null): Block {
@@ -263,7 +257,7 @@ function makeBody(t: TicketTypes, change: string): Body {
     let rows = new BodyRows();
     for (let i: uint32 = 0; i < 6; i += 1) rows.scopes.add(new ScopeMark());
     const name = new SlotName("ticket", originAt(change === "origin" ? 900 : 0));
-    rows.slots.add(new Slot(new InputSlot(change === "offset" ? 2 : change === "neighbor" ? 1 : 0), t.owner(change), ownedPassing, name, scope(0)));
+    rows.slots.add(new Slot(new InputSlot(change === "offset" ? 2 : change === "neighbor" ? 1 : 0), t.ticket, ownedPassing, name, scope(0)));
     rows.slots.add(new Slot(localSlot, t.error, ownedPassing, null, scope(0)));
     rows.slots.add(new Slot(change === "pending" ? temporarySlot : localSlot, t.error, ownedPassing, null, scope(0)));
     const guard = scope(change === "scope" ? 42 : change === "inactive" ? 5 : 2);
@@ -494,7 +488,7 @@ function makeFacts(body: Body, t: TicketTypes, change: string): Facts {
     let f = new Facts(writtenFailurePossible);
     f.blocks = blockOccurrences(body);
     const x = cleanupAction(f, 4, t.task, "");
-    const d = cleanupAction(f, 0, t.owner(change), change);
+    const d = cleanupAction(f, 0, t.ticket, change);
     const waiting = resumptions(f, d);
     const live = saved(f, change);
     boundaries(f, x, d);
@@ -530,7 +524,7 @@ export function ticketFacts(): Facts {
 export function ticketCandidate(change: string): Program {
     let types = new Types();
     const t = new TicketTypes(types);
-    let rows = definitions(types, t, null, t.owner(change));
+    let rows = definitions(types, t, null, t.ticket);
     const body = makeBody(t, change);
     const facts = makeFacts(body, t, change);
     offer(types, t, rows, new Verified(move(body), move(facts)), change);
@@ -544,7 +538,7 @@ function offer(types: Types, t: TicketTypes, rows: mut<ProgramRows>, code: owned
     const module = new Id<ModuleKey>(0);
     const definition = new Definition(originAt(0), module, "run");
     const application = new Application(null, new Run<TypeRow>(0, 0));
-    const input = rows.inputs.add(new Input(change === "input" ? t.test : t.owner(change), ownedPassing));
+    const input = rows.inputs.add(new Input(change === "input" ? t.test : t.ticket, ownedPassing));
     const signature = new CallSignature(rows.pool.single(input), false, change === "result" ? t.test : t.task, ownedPassing, types.ownedBinding());
     if (change === "neighbor") rows.pool.single(input);
     rows.instances.append(new Instance(definition, application, change === "form" ? ordinaryForm : taskForm, signature, move(code)));

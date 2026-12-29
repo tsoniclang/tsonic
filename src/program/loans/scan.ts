@@ -23,7 +23,6 @@ import { type borrow, Error, is, move, type mut, type origins, type uint32 } fro
 import { rowAt, rowCount } from "../../platform/list.js";
 import { grows, kindAbsence, kindCallable } from "../../types/domains/domains.js";
 import { compareIdentity, PlainSubject } from "../../types/domains/operators.js";
-import { builtLock } from "../../types/builtins/operations.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { BodyList } from "../rows/body-list.js";
 import { inputCount, type LoanNodes } from "./nodes.js";
@@ -75,9 +74,7 @@ class LoanBody {
         if (is<Id<ExternalKey>>(target)) return this.nodes.outside;
         if (is<ValueTarget>(target)) return this.nodes.functionInput(this.type(target.callee), position);
         if (is<SlotTarget>(target)) return position === 0 ? null : this.nodes.member(this.type(this.taken(call, 0)), target.position, position);
-        if (!is<BuiltInTarget>(target)) return null;
-        const result = call.result;
-        return target.operation.same(builtLock) && result !== null ? this.nodes.guard(this.body.rows.slots.at(result).type) : null;
+        return null;
     }
 
     // Where the result of the call comes from.

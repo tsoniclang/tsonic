@@ -3,11 +3,10 @@ import { type borrow, Error, is, move, type ImplicitlyCopyable, type mut, type o
 import { routineMethod } from "../../syntax/tokens/declaration-roles.js";
 import { Routine, Field } from "../../syntax/nodes/declaration.js";
 import { chargeRelation } from "../../diagnostics/dimensions.js";
-import { kindChar, kindApplication, kindCallable, kindArray, kindGuard, kindInterface, kindMutex, kindNominal, kindSelf, kindShared,
-    kindStaticValue, kindTypeConstructor, kindRecord, kindUnion, kindVariable, kindVoid, kindWeak, kindWildcard, lengthVaries, kindBlock,
-    kindUnsafeCell, kindWord, produces, type Kind, kindAbsence, kindAtomic, kindBoolean, kindError, kindIndex, kindNever, kindString,
-    numeric } from "../../types/domains/domains.js";
-import { sendable, shareable, type ThreadCapability } from "../../names/declarations/standard.js";
+import { kindChar, kindApplication, kindCallable, kindArray, kindInterface, kindNominal, kindSelf, kindStaticValue, kindTypeConstructor,
+    kindRecord, kindUnion, kindVariable, kindVoid, kindWildcard, lengthVaries, kindBlock, kindUnsafeCell, kindWord, produces, type Kind,
+    kindAbsence, kindAtomic, kindBoolean, kindError, kindIndex, kindNever, kindString, numeric } from "../../types/domains/domains.js";
+import { type ThreadCapability } from "../../names/declarations/standard.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
 import { type TypeId } from "../../types/rows/type-rows.js";
 import { Id } from "../../base/identity/id.js";
@@ -309,14 +308,9 @@ class Derivation {
                 if (kind.same(kindUnsafeCell) && !capability.send) return false;
                 this.demand(receiver, types.argument(type, 0), capability);
             }
-            else if (kind.same(kindShared) || kind.same(kindWeak)) {
-                this.demand(receiver, types.argument(type, 0), sendable);
-                this.demand(receiver, types.argument(type, 0), shareable);
-            } else if (kind.same(kindMutex)) {
-                this.demand(receiver, types.argument(type, 0), sendable);
-            } else if (kind.same(kindCallable) || kind.same(kindInterface)) {
+            else if (kind.same(kindCallable) || kind.same(kindInterface)) {
                 if (!types.threadQualified(type, capability)) return false;
-            } else if (produces(kind) || kind.same(kindGuard) || kind.same(kindSelf) || kind.same(kindWildcard)
+            } else if (produces(kind) || kind.same(kindSelf) || kind.same(kindWildcard)
                 || kind.same(kindStaticValue) || kind.same(kindTypeConstructor) || kind.same(kindApplication) || kind.same(kindVoid)) {
                 return false;
             } else if (!free(kind)) throw new Error("Missing thread transfer rule for this kind of type");

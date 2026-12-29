@@ -7,8 +7,8 @@ import { includes, partition } from "../../types/relations/patterns.js";
 import { ownedPassing, readPassing, PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
-import { type ExpressionId, Building, DirectCall, Element, ModuleRead, Payload, Present, Projection, View, Read, StaticRead,
-    type TypedExpression, ValueCall, type Meaning, ResourceCall } from "../rows/expressions.js";
+import { type ExpressionId, Building, DirectCall, Element, ModuleRead, Present, Projection, View, Read, StaticRead, type TypedExpression,
+    ValueCall, type Meaning, ResourceCall } from "../rows/expressions.js";
 import { Rights } from "../rows/field-rows.js";
 
 const calledPlace = "A call cannot be set. Give its place a name, as in let place: mut<T> = …, and set that name.";
@@ -54,7 +54,6 @@ export function rights(context: Context, rows: TypedRows, value: TypedExpression
     if (is<Element>(meaning)) return meaning.rights;
     if (is<Projection>(meaning)) return meaning.rights;
     if (is<View>(meaning)) return meaning.rights;
-    if (is<Payload>(meaning)) return meaning.rights;
     if (is<Present>(meaning)) return meaning.access;
     if (is<Building>(meaning)) return new Rights(value.node, ownedPassing, true, false);
     if (is<DirectCall | ValueCall>(meaning)) {
@@ -93,12 +92,7 @@ export function writable(context: Context, rows: TypedRows, left: TypedExpressio
             return false;
         }
     }
-    if (is<Projection | Element | Payload>(place) && access.writable) return true;
-    if (is<Payload>(place)) {
-        const resource = syntax.span(rows.expressions.at(place.base).node);
-        reports.report(Finding.plain(issueFIELD06, syntax.span(place.rights.site), resource));
-        return false;
-    }
+    if (is<Projection | Element>(place) && access.writable) return true;
     const related = is<Projection | Element>(place) ? syntax.span(access.site) : null;
     reports.report(Finding.hinted(issueFIELD06, site, related, mayLend(place) && access.writable ? calledPlace : null));
     return false;

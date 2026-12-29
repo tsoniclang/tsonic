@@ -1,11 +1,11 @@
 import { atomicInteger, atomicValues } from "../../types/builtins/orders.js";
 import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
-import { kindChar, type Kind, kindArray, kindAtomic, kindError, kindList, kindMutex, kindShared, kindWeak, lengthVaries, hasElements } from "../../types/domains/domains.js";
+import { kindChar, type Kind, kindArray, kindAtomic, kindError, kindList, lengthVaries, hasElements } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { allowed } from "../../types/relations/keys.js";
 import { type BuiltIn, builtAdd, builtInsert, builtClear, builtCharCode, builtCode8, builtCode16, builtCount, builtErrorText,
-    builtAtomicExchange, builtFetchAdd, builtCompareExchange, builtLoad, builtLock, builtPop, builtRemove, builtReserve, builtResize,
-    builtStore, builtExchange, builtUpgrade, builtWeaken, builtPart, builtHalves } from "../../types/builtins/operations.js";
+    builtAtomicExchange, builtFetchAdd, builtCompareExchange, builtLoad, builtPop, builtRemove, builtReserve, builtResize, builtStore,
+    builtExchange, builtPart, builtHalves } from "../../types/builtins/operations.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 
 // A type as a member of a library type sees it.
@@ -19,7 +19,7 @@ class Shape implements ImplicitlyCopyable {
 export type { Shape };
 
 export const shapeNothing = new Shape("nothing");
-// What is inside of the receiver: the element of a list or the payload of a `Shared`.
+// What is inside of the receiver: the element of a collection.
 export const shapeInside = new Shape("inside");
 export const shapeCount = new Shape("count");
 export const shapeCode8 = new Shape("code8");
@@ -27,9 +27,6 @@ export const shapeCode16 = new Shape("code16");
 export const shapeText = new Shape("text");
 // A part of the receiver.
 export const shapeSlice = new Shape("slice");
-export const shapeOwner = new Shape("owner");
-export const shapeObserver = new Shape("observer");
-export const shapeGuard = new Shape("guard");
 
 // What a member gives. `absent` says that it can give `null` as well.
 export class Result implements ImplicitlyCopyable {
@@ -126,9 +123,6 @@ function ofElements(types: Types, type: TypeId, name: string): Offer | null {
 }
 
 function ofResource(kind: Kind, name: string): Offer | null {
-    if (kind.same(kindShared)) return name === "weak" ? method(builtWeaken, none, new Result(shapeObserver, false)) : null;
-    if (kind.same(kindWeak)) return name === "upgrade" ? method(builtUpgrade, none, new Result(shapeOwner, true)) : null;
-    if (kind.same(kindMutex)) return name === "lock" ? method(builtLock, none, new Result(shapeGuard, false)) : null;
     if (kind.same(kindError)) return name === "message" ? property(builtErrorText, text) : null;
     if (!kind.same(kindAtomic)) return null;
     if (name === "load") return method(builtLoad, none, new Result(shapeInside, false));

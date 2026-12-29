@@ -145,7 +145,7 @@ export class Storage {
 
     private typeAt(position: uint32): TypeId { return new Id<TypeRow>(position); }
 
-    // Whether the place is in an object with identity, in shared storage or behind a guard.
+    // Whether the place is in an object with identity or in shared storage.
     stays(region: RegionId): boolean { return this.lasting.at(region.position) !== 0; }
 
     // The same for what is in the region. Its type is the one that has the step, if that is known.
@@ -198,16 +198,6 @@ export class Storage {
         const inner = this.regions.inner(base, type === null ? 0 : type.position + 1);
         const lasting = this.stays(base) || placing === null || placing.lasts;
         return this.keep(inner, type, 0, lasting);
-    }
-
-    // A Shared or guard payload is a real field even when the handle
-    // exposes no declared fields. An imprecise base keeps its holder.
-    payload(this: mut<Storage>, region: RegionId, type: TypeId): RegionId {
-        if (this.loose(region)) return this.inner(region, type);
-        const holder: uint32 = this.exact(region) ? 0 : this.inside(region, false);
-        const lasting = this.staysIn(region, this.typeOf(region));
-        const field = this.regions.field(region, 0);
-        return this.keep(field, type, holder, lasting);
     }
 
     // `owned` is false if the field is a loan of a value of this type.

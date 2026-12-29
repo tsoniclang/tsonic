@@ -1,5 +1,4 @@
 import { libraryWord, primAllocate, primEnclose } from "../../names/declarations/standard.js";
-import { boundExclusiveGuard } from "../../source/facts.js";
 import { Siblings } from "../../syntax/nodes/children.js";
 import { IdList } from "../../base/identity/list.js";
 import { ungroup } from "../../names/modules/resolution.js";
@@ -16,7 +15,6 @@ import { Arrow, Call, Construct, Member, Index } from "../../syntax/nodes/expres
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { CallableHeader, FieldHeader } from "../../signatures/types/publication.js";
 import { Kind, kindNever, kindVoid } from "../../types/domains/domains.js";
-import { builtLock } from "../../types/builtins/operations.js";
 import type { TypedRows } from "../rows/body.js";
 import { Collection, Subscript } from "../collections/arrays.js";
 import { type Brackets, brackets } from "../collections/brackets.js";
@@ -29,7 +27,6 @@ import type { Context } from "../context/context.js";
 import { CharacterCall, ScalarCall } from "../values/conversions.js";
 import { NewError } from "../branches/errors.js";
 import { acknowledged, refused } from "../calls/externals.js";
-import { misplacedLock } from "../branches/guards.js";
 import { DefaultObject, type ExpressionId, Faulty, type TypedExpression, View } from "../rows/expressions.js";
 import { Destination, faulty } from "../places/findings.js";
 import { refine } from "../places/places.js";
@@ -43,7 +40,7 @@ import { Receiver, requiredMembers } from "../inference/interfaces.js";
 import { sharedField, WrittenField } from "../places/shared-fields.js";
 import { inRecord, instanceMember, member, receiverFunction, SelectField } from "../collections/members.js";
 import { offered } from "../rows/offers.js";
-import { argumentAt, hasPayload, ResourceMember, ResourceUse } from "../resources/resources.js";
+import { argumentAt, ResourceMember, ResourceUse } from "../resources/resources.js";
 import { LiteralInput, writtenNumber } from "../values/literals.js";
 import { ArraySite, waiting } from "../calls/waiting.js";
 import { Request } from "../choices/operands.js";
@@ -66,18 +63,15 @@ function fixed(context: Context, family: Family): boolean {
 
 export class Calls {
     stack: Stack;
-    // The call that may take a lock.
-    private readonly locking: NodeId | null;
     // Array literals inside of each other whose elements are being typed.
     private waiting: List<Brackets>;
     // Calls that were found and whose array literals are being made.
     private solving: List<Solving>;
 
-    constructor(locking: NodeId | null) {
+    constructor() {
         this.stack = new Stack();
         this.waiting = createList<Brackets>();
         this.solving = createList<Solving>();
-        this.locking = locking;
     }
 
     // A fixed native member uses the usual static lookup, overload selection and call lowering.
@@ -366,16 +360,9 @@ export class Calls {
         return solving.finish(context, rows, made, reports);
     }
 
-    // An operation of a library type. A lock needs its own place.
     private operate(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, task: Method, target: ResourceMember,
         reports: mut<Reports>): void {
-        const call = task.invocation.call;
-        let selected = task.invocation.member(context, rows, task.callee, target, reports);
-        const locking = this.locking;
-        if (selected !== null && target.offer.form.operation.same(builtLock) && (locking === null || !locking.same(call))) {
-            misplacedLock(context, call, reports);
-            selected = null;
-        }
+        const selected = task.invocation.member(context, rows, task.callee, target, reports);
         this.arguments(context, rows, task.invocation, selected, reports);
     }
 
@@ -391,8 +378,7 @@ export class Calls {
             this.operate(context, rows, task, new ResourceMember(offer, receiver), reports);
             return;
         }
-        const inside = offer !== null || (!faulted && (hasPayload(context.headers.types(), value.type, written)
-            || inRecord(context.headers.types(), value.type, written)));
+        const inside = offer !== null || (!faulted && inRecord(context.headers.types(), value.type, written));
         const supplied = new Receiver(receiver, value.type, null);
         const bound = faulted || inside ? null : requiredMembers(context, supplied, task.name, rows.requirements, reports);
         if (bound !== null) {
@@ -491,11 +477,6 @@ export class Calls {
             else if (is<DeclaredCall | OpenCall | FunctionValue | NewError | ResourceUse>(target)) {
                 const input = is<NewError>(target) ? target.input : is<ResourceUse>(target) ? target.expected(context, position)
                     : is<DeclaredCall | OpenCall>(target) ? invocation.place(context, target, position) : target.input(context, position);
-                if (is<DeclaredCall>(target) && target.target.header.external !== null) {
-                    const slot = invocation.parameterSlot(context.bindings, target.target.declaration, position);
-                    const rule = context.headers.rules(target.target.header.external).parameter(slot);
-                    if (rule.bound !== null && rule.bound.same(boundExclusiveGuard)) this.stack.base = node;
-                }
                 this.input(context, invocation, position, input);
             } else if (is<Pattern>(target)) this.stack.push(new Request(node, null, invocation.checked,false));
             else if (is<CharacterCall>(target)) this.stack.push(new Request(node, target.codeInput(context, node), invocation.checked, false));

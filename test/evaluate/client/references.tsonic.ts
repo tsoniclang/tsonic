@@ -34,7 +34,7 @@ import { opAdd } from "../../../src/syntax/tokens/operators.js";
 import { Kind, kindUInt32 } from "../../../src/types/domains/domains.js";
 import type { Types } from "../../../src/types/formation/formation.js";
 import { OpenOperation } from "../../../src/types/builtins/open-numbers.js";
-import { builtShared } from "../../../src/types/builtins/operations.js";
+import { builtErrorText } from "../../../src/types/builtins/operations.js";
 import { ownedPassing, readPassing, type TypeId, type TypeRow } from "../../../src/types/rows/type-rows.js";
 import { type Builder, createBuilder, origin, typeAt } from "./builder.tsonic.js";
 import { createReports } from "./checked.tsonic.js";
@@ -85,7 +85,7 @@ function operation(sample: Sample, name: string, rows: mut<BodyRows>, place: Id<
     if (name === "Borrow") return new Borrow(slot, place, readPassing, one);
     if (name === "OpenCompute") return new OpenCompute(slot, new OpenOperation(opAdd, one, false), place, place, false);
     if (name === "MachineTarget") return new Call(slot, new MachineTarget(new ReplaceValue(), one, two), none);
-    if (name === "BuiltInTarget") return new Call(slot, new BuiltInTarget(builtShared, one, two, null), none);
+    if (name === "BuiltInTarget") return new Call(slot, new BuiltInTarget(builtErrorText, one, two, null), none);
     let arms = new IdList<TypeRow>();
     arms.append(one);
     if (name === "Test") return new Test(slot, place, rows.pool.run(arms), null, two);

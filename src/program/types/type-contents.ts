@@ -11,8 +11,8 @@ import { type ClassLayout, type InterfaceLayout, type Requirement } from "../../
 import type { CallSignature } from "../../core/storage/signature.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
-import { kindBlock, kindUnsafeCell, kindWord, kindArray, kindAtomic, kindCallable, kindGuard, kindInterface, kindMutex, kindShared, kindRecord, kindUnion, kindWeak,
-    kindAbsence, kindSlice, kindString, kindVoid, fallibleEnd, grows, insideAt, produces } from "../../types/domains/domains.js";
+import { kindAtomic, kindBlock, kindUnsafeCell, kindWord, kindArray, kindCallable, kindInterface, kindRecord, kindUnion, kindAbsence, kindSlice,
+    kindString, kindVoid, fallibleEnd, grows, insideAt, produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { ownedPassing, type PassingMode, readPassing, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import { BodyList } from "../rows/body-list.js";
@@ -31,12 +31,6 @@ export class ArmPart implements ImplicitlyCopyable {
 }
 
 export class ArgumentPart implements ImplicitlyCopyable {
-    readonly position: uint32;
-
-    constructor(position: uint32) { this.position = position; }
-}
-
-export class WeakPart implements ImplicitlyCopyable {
     readonly position: uint32;
 
     constructor(position: uint32) { this.position = position; }
@@ -80,7 +74,7 @@ export class CapturePart implements ImplicitlyCopyable {
     }
 }
 
-export type PartPath = FieldPart | ArmPart | ArgumentPart | WeakPart | DeliveryPart | InputPart | ResultPart
+export type PartPath = FieldPart | ArmPart | ArgumentPart | DeliveryPart | InputPart | ResultPart
     | ImplementationPart | CapturePart;
 
 export class TypeEdge implements ImplicitlyCopyable {
@@ -99,7 +93,7 @@ export class TypeEdge implements ImplicitlyCopyable {
         this.access = access;
         this.owned = access !== null && access.owned() && !signature;
         this.inline = inline && this.owned;
-        this.support = !signature && ((access !== null && !access.owned()) || is<WeakPart>(path));
+        this.support = !signature && access !== null && !access.owned();
         this.signature = signature;
         this.exposure = true;
     }
@@ -206,11 +200,11 @@ class Parts {
                 this.add(type, new TypeEdge(hidden, part, ownedPassing, false, false));
                 continue;
             }
-            const inline = i === 0 && (kind.same(kindArray) || kind.same(kindAtomic) || kind.same(kindMutex)
+            const inline = i === 0 && (kind.same(kindAtomic) || kind.same(kindArray)
                 || kind.same(kindUnsafeCell) || kind.same(kindWord));
-            const owns = inline || grows(kind) || kind.same(kindBlock) || (i === 0 && kind.same(kindShared));
-            const borrows = i === 0 && (kind.same(kindSlice) || kind.same(kindGuard));
-            const path: PartPath = kind.same(kindWeak) ? new WeakPart(i) : produces(kind) ? new DeliveryPart(i) : new ArgumentPart(i);
+            const owns = inline || grows(kind) || kind.same(kindBlock);
+            const borrows = i === 0 && kind.same(kindSlice);
+            const path: PartPath = produces(kind) ? new DeliveryPart(i) : new ArgumentPart(i);
             const mode = owns ? ownedPassing : borrows ? readPassing : null;
             this.add(type, new TypeEdge(path, part, mode, inline, produces(kind)));
         }
@@ -267,11 +261,6 @@ class Duties {
         this.hooks = zeros(count);
         this.failures = zeros(count);
         let empty = zeros(count);
-        let weak = zeros(count);
-        for (let i: uint32 = 0; i < count; i += 1) {
-            const type = new Id<TypeRow>(i);
-            if (!program.types.open(type) && program.types.kind(type).same(kindWeak)) weak.replace(program.types.argument(type, 0).position, 1);
-        }
         for (let i: uint32 = 0; i < count; i += 1) {
             const type = new Id<TypeRow>(i);
             if (program.types.open(type)) continue;
@@ -279,7 +268,6 @@ class Duties {
             if (layout !== null && layout.requiresFinish) this.finish.replace(i, 1);
             const kind = program.types.kind(type);
             if (kind.same(kindBlock)) empty.replace(i, 1);
-            if (kind.same(kindShared) && weak.at(program.types.argument(type, 0).position) !== 0) this.visible.replace(i, 1);
             if (fallibleEnd(kind)) {
                 this.failures.replace(i, 1);
                 this.visible.replace(i, 1);

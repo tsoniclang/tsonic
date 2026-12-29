@@ -5,8 +5,7 @@ import type { Block } from "../../src/core/storage/block.js";
 import { type Body, Result } from "../../src/core/bodies/body.js";
 import { Builder } from "../../src/core/bodies/builder.js";
 import { ArrayBuild, Begin, Capture, ClosureBuild, Complete } from "../../src/core/operations/build.js";
-import { BuiltInTarget, Call, type Target, ValueTarget } from "../../src/core/operations/call.js";
-import { builtLock, builtShared } from "../../src/types/builtins/operations.js";
+import { Call, type Target, ValueTarget } from "../../src/core/operations/call.js";
 import { Arithmetic, Test } from "../../src/core/operations/compute.js";
 import type { Constant, ConstantId } from "../../src/core/storage/constant.js";
 import { Advance, Await, BreakExit, Choose, ContinueExit, Finalizer, Handler, Leave, Loop, Produce, Protect, ReturnExit, Scope, Start,
@@ -279,11 +278,6 @@ export function callInstance(draft: mut<Draft>, result: uint32 | null, instance:
 // An external operation, a lock on what a slot refers to, or new shared storage.
 export function callExternal(draft: mut<Draft>, result: uint32 | null, external: uint32): void {
     call(draft, result === null ? null : slotAt(result), new Id<ExternalKey>(external));
-}
-
-export function callBuiltIn(draft: mut<Draft>, result: uint32, lock: boolean): void {
-    const type = draft.builder.rows.slots.at(slotAt(result)).type;
-    call(draft, slotAt(result), new BuiltInTarget(lock ? builtLock : builtShared, type, null, null));
 }
 
 export function starts(draft: mut<Draft>): void { draft.add(new Start()); }

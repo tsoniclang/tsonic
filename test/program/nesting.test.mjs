@@ -7,7 +7,7 @@ import { generate } from "./bodies.mjs";
 let client;
 before(async () => { client = await compileClient("test/program/client.tsonic.ts"); });
 
-// A place is { root, steps }. A step is "field", "target", "payload" or { index: slot }.
+// A place is { root, steps }. A step is "field", "target" or { index: slot }.
 const at = (root, ...steps) => ({ root, steps });
 
 function analyse(body, late = false) {
@@ -49,7 +49,7 @@ function analyse(body, late = false) {
     return new Set(body.slots.flatMap((slot, i) => client.nests(nesting, i) ? [i] : []));
 }
 
-const codes = { field: 7, target: 8, payload: 9 };
+const codes = { field: 7, target: 8 };
 
 function mix(...parts) {
     return parts.reduce((sum, part) => Math.imul(sum ^ part, 0x01000193) >>> 0, 0x811c9dc5);
@@ -413,8 +413,8 @@ test("an expression is not nested if what it names can change before its use", (
             [copy(1, at(0, "field")), lend(2, at(0)), call(3, 2), compare(4, at(1), at(3)), write(at(5), 4)], [2, 3, 4]],
         ["a field of an object in a temporary", [other, made, temporary, temporary, temporary],
             [call(1), copy(2, at(1, "field")), call(3), compare(4, at(2), at(3)), write(at(0), 4)], [1, 2, 3, 4]],
-        ["the value of a Shared in a temporary", [other, temporary, temporary, temporary, temporary],
-            [call(1), copy(2, at(1, "payload", "field")), call(3), compare(4, at(2), at(3)), write(at(0), 4)], [1, 2, 3, 4]],
+        ["nested fields in a temporary", [other, temporary, temporary, temporary, temporary],
+            [call(1), copy(2, at(1, "field", "field")), call(3), compare(4, at(2), at(3)), write(at(0), 4)], [1, 2, 3, 4]],
         ["a loan of an object in a temporary, given back by a call", [other, made, borrowed, borrowed, temporary, temporary, temporary],
             [call(1), lend(2, at(1)), call(3, 2), copy(4, at(3, "target")), call(5), compare(6, at(4), at(5)), write(at(0), 6)], [1, 2, 3, 4, 5, 6]],
         ["a loan of a copy, while the call changes the original", [other, temporary, borrowed, borrowed, temporary, other],

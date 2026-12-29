@@ -5,7 +5,7 @@ import { partitionAbsence } from "../../types/relations/patterns.js";
 import { Partition, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
-import { Building, Element, type ExpressionId, Faulty, Payload, Present, Projection, Question, Read, Tested, View } from "../rows/expressions.js";
+import { Building, Element, type ExpressionId, Faulty, Present, Projection, Question, Read, Tested, View } from "../rows/expressions.js";
 import { invalidOperand } from "../places/findings.js";
 import { Request } from "./operands.js";
 import { rights } from "../places/places.js";
@@ -79,7 +79,7 @@ export function coalesce(context: mut<Context>, rows: mut<TypedRows>, id: Expres
     const kind = types.kind(matched);
     const payload = known === null && !kind.same(kindUnion);
     const access = rights(context, rows, source);
-    const temporary = access.content.owned() && !is<Read | Building | Element | Projection | View | Payload>(form);
+    const temporary = access.content.owned() && !is<Read | Building | Element | Projection | View>(form);
     const expected = types.numbers(matched) !== null ? matched : request.expected;
     const node = source.node;
     const present = rows.expression(node, matched, new Present(id, payload, access, temporary));

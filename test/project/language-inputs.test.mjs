@@ -250,17 +250,10 @@ test("trusted claims are independent and stop exactly the promised method proof"
         const use = 'function use(x:Job):void { need<Job>(x); }';
         checkClass(trusted + (c === "Send" ? send : share) + use);
         checkClass(trusted + (c === "Send" ? share : send) + use, "SEND01");
-        checkClass(trusted + send + 'function use(x:Shared<Job>):void { need<Shared<Job>>(x); }', "SEND01");
         const generic = `class Item<T> implements Unsafe<${c}> ${read}`;
         checkClass(generic + (c === "Send" ? send : share)
             + 'function use<T>(x:Item<T>):void { need<Item<T>>(x); }');
     }
-    checkClass(`class Job implements Unsafe<Send> ${read} ${share}
-        function use(x:Mutex<Job>):void { need<Mutex<Job>>(x); }`);
-    checkClass(`class Job implements Unsafe<Sync> ${read} ${send}
-        function use(x:Mutex<Job>):void { need<Mutex<Job>>(x); }`, "SEND01");
-    checkClass(`class Job implements Unsafe<Send>, Unsafe<Sync> ${read} ${send}
-        function use(x:Shared<Job>):void { need<Shared<Job>>(x); }`);
     checkClass(`class Job implements Unsafe<Send> { f: () => void; constructor(f:owned<() => void>){ this.f=move(f); } }
         ${share} function use(x:Job):void { need<Job>(x); }`, "SEND01");
 });
@@ -494,33 +487,6 @@ test("a free declaration may select a public static native provider", () => {
     check(imported("Lib.wrong"), "EXTERNAL02");
     check(imported("Lib.size", ""), "EXTERNAL02");
     check(imported("Lib.other.size"), "ATTR03");
-});
-
-test("the reader states an exclusive input through the same contract", () => {
-    const project = begin(`import { wait as external } from "./x.rs";
-        attr(native({binds:external,thread:"any",requires:"nothing"}), {g:native({guard:"exclusive",escapes:"no"})});
-        export declare function wait(g:mut<Guard<int32>>):void;`, ["lang:all"]);
-    api.nativeEnding(project, ".rs");
-    api.mapModule(project, "app", "./x.rs", "native", "m");
-    describe(api, project, { instance:"native", module:"m", native:"x.rs", content:"1", items:[
-        {id:"wait", name:"wait", text:"export declare function wait(g:mut<Guard<int32>>):void;",
-            facts:{requires:"nothing", thread:"any", inputs:[{guard:"exclusive",escapes:"no"}]}},
-    ] });
-    check(project);
-});
-
-test("only the exclusive native input can use Guard and only with the live local", () => {
-    const wait = `attr(native({thread:"any",requires:"nothing"}), {g:native({guard:"exclusive",escapes:"no"})});
-        declare function wait(g:mut<Guard<uint32>>):void;`;
-    const run = `export function run(m:Mutex<uint32>):void {using g=m.lock(); wait(g); g.value=1;}`;
-    contract(wait);
-    contract(wait + run);
-    contract(wait.replace('guard:"exclusive",', ''), "LOCK01");
-    contract(wait.replace("mut<Guard<uint32>>", "Guard<uint32>"), "LOCK01");
-    contract(wait.replace("mut<Guard<uint32>>", "mut<uint32>"), "EXTERNAL02");
-    contract("export type Leaked = Guard<uint32>;", "LOCK01");
-    contract("export function leak(g:mut<Guard<uint32>>):void {}", "LOCK01");
-    contract(wait + run.replace("wait(g);", "const copy = g;"), "LOCK01");
 });
 
 test("storage describes hidden class arguments only", () => {

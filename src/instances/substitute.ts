@@ -9,7 +9,7 @@ import { Background, Await, Choose, Leave, ReturnExit, ThrowExit, Yield } from "
 import { LoopMark, ScopeMark } from "../core/storage/marks.js";
 import { type Operation, OperationRow } from "../core/operations/operation.js";
 import { NamedElement } from "../core/operations/parts.js";
-import { ArmStep, ElementStep, FieldStep, MemberField, PayloadStep, Place, SharedStep, type Step, type Taken, TargetStep } from "../core/storage/place.js";
+import { ArmStep, ElementStep, FieldStep, MemberField, Place, SharedStep, type Step, type Taken, TargetStep } from "../core/storage/place.js";
 import { Run } from "../core/storage/run.js";
 import { ModuleConstantKey } from "../core/storage/key.js";
 import { isResult, isTemporary, Slot, type SlotId } from "../core/storage/slot.js";
@@ -31,8 +31,7 @@ function step(map: Relocation, row: Step): Step {
     if (is<SharedStep>(row)) return new SharedStep(row.name, map.type(row.type), row.fields);
     if (is<ElementStep>(row)) return new ElementStep(map.taken(row.index), map.type(row.type), row.bound);
     if (is<ArmStep>(row)) return new ArmStep(map.type(row.type));
-    if (is<TargetStep>(row)) return new TargetStep(map.type(row.type));
-    return new PayloadStep(map.type(row.type));
+    return new TargetStep(map.type(row.type));
 }
 
 function absent(fields: SharedFields, type: TypeId): boolean {

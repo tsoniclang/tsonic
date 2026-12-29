@@ -1,4 +1,4 @@
-import { strike, start as startLoan, suspend, locked, witness } from "../places/conflicts.js";
+import { strike, start as startLoan, suspend, witness } from "../places/conflicts.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import type { Body } from "../../core/bodies/body.js";
@@ -19,7 +19,7 @@ import { isResult, Slot, type SlotId } from "../../core/storage/slot.js";
 import { Split } from "../../core/operations/split.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../core/operations/transfer.js";
 import { suspends } from "../../core/bodies/walk.js";
-import { issueLOAN02, issueLOCK02, issueORIGIN02, issueSUSPEND03 } from "../../diagnostics/codes.js";
+import { issueLOAN02, issueORIGIN02, issueSUSPEND03 } from "../../diagnostics/codes.js";
 import { chargeFlow } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Merge } from "../../flow/paths.js";
@@ -495,8 +495,6 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
             const by = is<Id<Slot>>(value) ? this.scopes.filler(value) : null;
             if (is<Id<Slot>>(value) && by !== null) chosen(this.ledger, this.moved, reach, value, by);
             install(this.ledger, held, this.moved, reach);
-            const guard = is<Write>(row) ? wholeSlot(this.body.rows, row.place) : null;
-            if (guard !== null) this.lock(held, guard);
             if (result !== null) this.fill(held, result, true);
         }
         else if (result !== null) this.fill(held, result, false);
@@ -512,15 +510,6 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         if (this.ledger.storage.bare(result)) return;
         if (before) fill(this.ledger, held, this.given, result, this.cells);
         else fill(this.ledger, held, this.moved, result, this.cells);
-        this.lock(held, result);
-    }
-
-    private lock(this: mut<Loans>, held: Lending, slot: SlotId): void {
-        if (this.body.rows.slots.at(slot).name === null) return;
-        const other = locked(this.ledger, held, slot);
-        if (other === null) return;
-        const site = declared(this.ledger, slot, this.ledger.evidence.routine());
-        this.blame.add(Misuse.plain(issueLOCK02, site, declared(this.ledger, other, site)));
     }
 
     leave(this: mut<Loans>, held: Lending, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {

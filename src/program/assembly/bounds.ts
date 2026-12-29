@@ -11,11 +11,11 @@ import { Advance, Choose, Element } from "../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { type Constant, type ConstantId, ScalarConstant } from "../../core/storage/constant.js";
 import type { ModuleConstantId } from "../../core/storage/key.js";
-import { ArmStep, ElementStep, FieldStep, PayloadStep, SharedStep, type Step, type Operand, type Place, type PlaceId, stepType,
-    TargetStep, type Taken } from "../../core/storage/place.js";
+import { ArmStep, ElementStep, FieldStep, SharedStep, type Step, type Operand, type Place, type PlaceId, stepType, TargetStep,
+    type Taken } from "../../core/storage/place.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { type borrow, is, type mut, type origins, type uint32 } from "../../platform/core.js";
-import { kindArray, kindGuard, kindIndex, kindShared, kindUInt32, kindUnion, lengthVaries } from "../../types/domains/domains.js";
+import { kindArray, kindIndex, kindUInt32, kindUnion, lengthVaries } from "../../types/domains/domains.js";
 import { relationLess } from "../../types/domains/operators.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { equalStep } from "../../verify/places/prefixes.js";
@@ -241,11 +241,10 @@ function loanField(program: Program, type: TypeId, step: FieldStep): boolean | n
     return !field.content.owned();
 }
 
-function validPayload(program: Program, type: TypeId, step: ArmStep | PayloadStep | SharedStep, body: Body): boolean {
+function validPayload(program: Program, type: TypeId, step: ArmStep | SharedStep, body: Body): boolean {
     if (is<SharedStep>(step)) return shared(program, body, type, step);
     const kind = program.types.kind(type);
-    if (is<ArmStep>(step)) return kind.same(kindUnion) && member(program, type, step.type);
-    return (kind.same(kindShared) || kind.same(kindGuard)) && program.types.argument(type, 0).same(step.type);
+    return kind.same(kindUnion) && member(program, type, step.type);
 }
 
 // Check each step against the type before it. A place may stop at a

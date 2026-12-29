@@ -1,5 +1,5 @@
-import { kindBlock, kindUnsafeCell, insideAt, type Kind, kindAtomic, kindCallable, kindGuard, kindInterface, kindMutex, kindNominal, kindRecord, kindShared, kindUnion,
-    kindWeak, produces } from "../../types/domains/domains.js";
+import { kindBlock, kindUnsafeCell, insideAt, type Kind, kindAtomic, kindCallable, kindInterface, kindNominal, kindRecord, kindUnion,
+    produces } from "../../types/domains/domains.js";
 import { type TypeId, type PassingMode } from "../../types/rows/type-rows.js";
 import type { InstanceId } from "./key.js";
 import type { DeviceClass } from "../../source/external.js";
@@ -14,7 +14,7 @@ export function hidden(kind: Kind): boolean { return kind.same(kindCallable) || 
 
 // Its release does something, whatever it contains.
 export function resource(kind: Kind): boolean {
-    return kind.same(kindShared) || kind.same(kindWeak) || kind.same(kindAtomic) || kind.same(kindMutex) || kind.same(kindGuard)
+    return kind.same(kindAtomic)
         || kind.same(kindBlock) || kind.same(kindUnsafeCell) || produces(kind);
 }
 
@@ -182,7 +182,7 @@ export class ElementsPart implements ImplicitlyCopyable {
     constructor(type: TypeId) { this.type = type; }
 }
 
-// The value inside a `Shared` or a `Mutex`.
+// The value inside a cell.
 export class PayloadPart implements ImplicitlyCopyable {
     readonly type: TypeId;
 

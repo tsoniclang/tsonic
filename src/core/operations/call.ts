@@ -34,7 +34,7 @@ export class ValueTarget implements ImplicitlyCopyable {
     }
 }
 
-// `type` is the type that it works on, for example `Shared<Item>`, `int32[]` or `string`. `view` is what is known of the value
+// `type` is the type that it works on, for example `int32[]` or `string`. `view` is what is known of the value
 // that is replaced, or null. Only verify reads it.
 export class BuiltInTarget implements ImplicitlyCopyable {
     readonly operation: BuiltIn;

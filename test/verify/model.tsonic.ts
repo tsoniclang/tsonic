@@ -2,7 +2,6 @@ import { Id } from "../../src/base/identity/id.js";
 import { IdList } from "../../src/base/identity/list.js";
 import { Units } from "../../src/base/text/units.js";
 import { BuiltInTarget, type Target } from "../../src/core/operations/call.js";
-import { builtLock } from "../../src/types/builtins/operations.js";
 import type { ConstantId } from "../../src/core/storage/constant.js";
 import { type BodyForm, ordinaryForm, sequenceForm, taskForm } from "../../src/core/bodies/function.js";
 import { type BodyId, type ExternalId, type InstanceId, InstanceKey } from "../../src/core/storage/key.js";
@@ -114,10 +113,6 @@ class Way {
 function ways(types: Types, type: TypeId, steps: mut<IdList<Member>>, cleanup: boolean, found: mut<List<Way>>): void {
     const shape: borrow<Shape> = rowAt(types.shapes, type.position);
     const hook = cleanup || shape.duty.same(dutyRelease);
-    if (shape.trait === "guard") {
-        appendRow(found, new Way(readPassing, true, steps));
-        return;
-    }
     for (let position: uint32 = 0; position < rowCount(shape.fields); position += 1) {
         const member = rowAt(shape.fields, position);
         if (shape.array) {
@@ -215,7 +210,6 @@ export class Answers implements Evidence, SourceIndex {
     unreliable(type: TypeId): boolean { return this.delayed(type) || this.shape(type).trait === "unreliable" || this.conceals(type); }
     conceals(type: TypeId): boolean { return this.shape(type).trait === "conceals"; }
     hooks(type: TypeId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
-    guard(type: TypeId): boolean { return this.shape(type).trait === "guard"; }
     duty(type: TypeId): Duty { return this.shape(type).duty; }
 
     element(type: TypeId): TypeId | null { return null; }
@@ -252,19 +246,17 @@ export class Answers implements Evidence, SourceIndex {
     }
 
     promiseCount(target: Target | null, callee: TypeId | null): uint32 {
-        if (is<BuiltInTarget>(target)) return target.operation.same(builtLock) ? 1 : 0;
         return is<Id<InstanceKey>>(target) ? this.rows(target.position) : 0;
     }
 
     promise(target: Target | null, callee: TypeId | null, position: uint32): OriginPromise {
-        if (is<BuiltInTarget>(target)) return new OriginPromise(0, 0, null, readPassing, true);
         if (!is<Id<InstanceKey>>(target)) throw new Error("No promises");
         return rowAt(rowAt(this.types.promises, target.position), position);
     }
 
     ownPromiseCount(): uint32 { return this.rows(own); }
     ownPromise(position: uint32): OriginPromise { return rowAt(rowAt(this.types.promises, own), position); }
-    lasting(type: TypeId): boolean { return this.shape(type).trait === "reference" || this.shape(type).trait === "guard"; }
+    lasting(type: TypeId): boolean { return this.shape(type).trait === "reference"; }
     fits(place: TypeId, seen: TypeId): boolean { return place.same(seen); }
 
     // No type here contains itself.

@@ -35,7 +35,6 @@ import { canFail } from "../branches/errors.js";
 import { fail, go } from "../branches/exits.js";
 import { bound } from "../calls/effects.js";
 import { performed, written } from "../calls/externals.js";
-import { guardName } from "../branches/guards.js";
 import { Awaiting, Calculation, Conversion, DirectCall, type ExpressionId, Faulty, StaticRead, type Meaning,
     OpenCalculation, Projection, Required, type TypedExpression, UnaryCalculation } from "../rows/expressions.js";
 import { required } from "./computed.js";
@@ -64,8 +63,8 @@ class Spine {
     private failing: boolean;
     private records: RecordSite;
 
-    constructor(locking: NodeId | null) {
-        this.calls = new Calls(locking);
+    constructor() {
+        this.calls = new Calls();
         this.forks = createList<Arms>();
         this.failing = false;
         this.records = new RecordSite();
@@ -297,8 +296,7 @@ class Spine {
             this.calls.stack.results.append(field ?? faulty(context, rows, node));
             return;
         }
-        const guard = guardName(context, rows, name, this.calls.stack.base, reports);
-        const refined = refine(context, rows, guard, reports);
+        const refined = refine(context, rows, name, reports);
         this.calls.stack.results.append(noteFunction(context, rows, refined));
     }
 
@@ -480,14 +478,8 @@ function checks(types: Types, meaning: Meaning): boolean {
 // The operands of an operator, and what a default stands for, were checked before, except for a written number.
 export function checkExpression(context: mut<Context>, rows: mut<TypedRows>, start: Request | OperatorUse | Fallback,
     reports: mut<Reports>): ExpressionId | null {
-    let spine = new Spine(null);
+    let spine = new Spine();
     return spine.run(context, rows, start, reports);
-}
-
-// The initializer of `using` is the one place where a lock can be taken.
-export function checkLock(context: mut<Context>, rows: mut<TypedRows>, source: NodeId, reports: mut<Reports>): ExpressionId | null {
-    let spine = new Spine(ungroup(context.bindings.syntax(), source));
-    return spine.run(context, rows, new Request(source, null, false,false), reports);
 }
 
 function argumentsOf(context: mut<Context>, rows: mut<TypedRows>, list: NodeId, reports: mut<Reports>): void {

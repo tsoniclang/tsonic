@@ -22,7 +22,7 @@ import { leftOutMember } from "../inference/overloads.js";
 import { rights } from "../places/places.js";
 import { offered } from "../rows/offers.js";
 import { sharedField, WrittenField } from "../places/shared-fields.js";
-import { hasPayload, payload, property, ResourceMember } from "../resources/resources.js";
+import { property, ResourceMember } from "../resources/resources.js";
 import { CoreDeclaration } from "../../names/declarations/core.js";
 import type { Span } from "../../source/span.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
@@ -127,7 +127,6 @@ export class SelectField implements ImplicitlyCopyable {
         const path = this.name.same(this.node) ? pointed(label) : null;
         const written = path === null ? label : path.name;
         const types = context.headers.types();
-        if (hasPayload(types, value.type, written)) return payload(context, rows, this.node, this.name, base);
         const kind = types.kind(value.type);
         if ((written === "code" || written === "code8" || written === "code16") && kind.same(kindChar)) {
             const known = rows.known.constant(rows.expressions, base);

@@ -16,8 +16,9 @@ import { OpenNumber } from "../../types/builtins/open-numbers.js";
 import { compareIdentity, PlainSubject } from "../../types/domains/operators.js";
 import { Scalar, truth } from "../../types/domains/value.js";
 import type { TypedRows } from "../../typing/rows/body.js";
-import { ArrayValue, ListSource, ListValue, RecordSource, RecordValue, ArrowValue, Awaiting, Building, Element, IndexFrom, Joining, Payload, Present, Projection, QuotedRead, ResourceCall, Tested, View, Transfer, Calculation,
-    Choice, Comparison, Conversion, DefaultObject, DirectCall, ErrorValue, type ExpressionId, FunctionReference, ModuleRead, Required, Negation, OpenCalculation, Read, StaticRead,
+import { ArrayValue, ListSource, ListValue, RecordSource, RecordValue, ArrowValue, Awaiting, Building, Element, IndexFrom, Joining,
+    Present, Projection, QuotedRead, ResourceCall, Tested, View, Transfer, Calculation, Choice, Comparison, Conversion, DefaultObject,
+    DirectCall, ErrorValue, type ExpressionId, FunctionReference, ModuleRead, Required, Negation, OpenCalculation, Read, StaticRead,
     ShortCircuit, Shown, type TypedExpression, UnaryCalculation, ValueCall } from "../../typing/rows/expressions.js";
 import { buildArray, Fill, finite, leading, Snapshot } from "./arrays.js";
 import { close } from "./closures.js";
@@ -172,7 +173,7 @@ class Expressions {
             this.put(deliver(frame, row.node, result, visit.mode));
             return;
         }
-        if (is<Read | Building | Element | Projection | View | Present | Payload | Transfer>(op)) {
+        if (is<Read | Building | Element | Projection | View | Present | Transfer>(op)) {
             const leaf = is<Transfer>(op) ? op.operand : visit.id;
             this.push(new Project(visit, new Segment(leaf, null), is<Transfer>(op) ? op : null));
             return;
@@ -503,7 +504,7 @@ export function destinationRoot(frame: mut<Frame>, rows: TypedRows, id: Expressi
 function statement(frame: Frame, rows: TypedRows, id: ExpressionId): Visit {
     const row = rows.expressions.at(id);
     const kind = frame.targets.kind(row.type);
-    const place = is<Read | Building | Element | Projection | View | Payload | Choice>(row.meaning);
+    const place = is<Read | Building | Element | Projection | View | Choice>(row.meaning);
     const read = place && !kind.same(kindVoid);
     return new Visit(id, read ? readPassing : null, true, false);
 }

@@ -18,7 +18,7 @@ import { ElementUses } from "../../src/core/bodies/element-uses.js";
 import { ScopeMark } from "../../src/core/storage/marks.js";
 import { type Operation, OperationRow } from "../../src/core/operations/operation.js";
 import { Origin, roleImplicitCopy, roleWritten } from "../../src/core/storage/origin.js";
-import { ElementStep, FieldStep, PayloadStep, Place, type Step, type Taken, TargetStep } from "../../src/core/storage/place.js";
+import { ElementStep, FieldStep, Place, type Step, type Taken, TargetStep } from "../../src/core/storage/place.js";
 import { Start, Replace, Route, Completed, Possible, type Waiting, Impossible, Action, always, Occupied, RemainingParts,
     reverseDeclaration, Whole, type FlagChange, type LivePlace, Release, RunEnd,
     type Support } from "../../src/core/bodies/release.js";
@@ -79,7 +79,6 @@ export function handleSlot(writer: mut<Writer>, temporary: boolean): uint32 {
 
 export function field(writer: mut<Writer>): void { writer.steps.append(writer.rows.steps.add(new FieldStep(0, type()))); }
 export function target(writer: mut<Writer>): void { writer.steps.append(writer.rows.steps.add(new TargetStep(type()))); }
-export function payload(writer: mut<Writer>): void { writer.steps.append(writer.rows.steps.add(new PayloadStep(type()))); }
 export function element(writer: mut<Writer>, index: uint32): void {
     writer.steps.append(writer.rows.steps.add(new ElementStep(slotAt(index), type(), null)));
 }
@@ -257,7 +256,6 @@ export function following(writer: owned<Writer>, root: uint32, position: uint32,
     const id = uses.following(verified, verified.body.root, position, test);
     return id === null ? null : id.position;
 }
-
 
 function implicit(writer: mut<Writer>, to: uint32, source: uint32): uint32 {
     const origin = new Origin(new Id<Node>(0), roleImplicitCopy);

@@ -13,8 +13,8 @@ import type { CallRule, RulesId } from "../../source/external.js";
 import { categoryHandle } from "../../source/facts.js";
 import type { Span } from "../../source/span.js";
 import { Routine } from "../../syntax/nodes/declaration.js";
-import { kindApplication, kindCallable, kindInterface, kindMutex, kindNominal, kindRecord, kindSelf, kindUInt32, kindUnion, kindVariable,
-    kindVoid, kindWildcard, produces } from "../../types/domains/domains.js";
+import { kindApplication, kindCallable, kindInterface, kindNominal, kindRecord, kindSelf, kindUInt32, kindUnion, kindVariable, kindVoid,
+    kindWildcard, produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { ResultMode } from "../../types/rows/origins.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
@@ -245,7 +245,6 @@ class Search {
             for (let at: uint32 = 0; at < types.argumentCount(type); at += 1) {
                 const inner = types.argument(type, at);
                 this.add(part.owner, inner, part.way.inside());
-                if (kind.same(kindMutex)) this.add(part.owner, inner, new Way(!part.way.given, false));
             }
         }
     }

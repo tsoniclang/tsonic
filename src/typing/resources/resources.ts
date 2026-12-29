@@ -7,47 +7,28 @@ import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { CoreDeclaration } from "../../names/declarations/core.js";
 import { type Primitive, primAllocate, primCapacity, primPut, primRead, primEdit, primTake, primEnd, primTransfer, primSlide, primFree,
-    primEnclose, primOpen, primExclusive, primAccess, primInspect, libraryAtomic, libraryMutex, libraryShared } from "../../names/declarations/standard.js";
+    primEnclose, primOpen, primExclusive, primAccess, primInspect, libraryAtomic } from "../../names/declarations/standard.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { Kind, kindAbsence, kindGuard, kindShared, kindString, kindUInt8, kindUInt16, kindUInt32, kindVoid, kindWeak, libraryKind,
-    kindSlice } from "../../types/domains/domains.js";
-import type { Types } from "../../types/formation/formation.js";
+import { Kind, kindAbsence, kindString, kindUInt8, kindUInt16, kindUInt32, kindVoid, libraryKind, kindSlice } from "../../types/domains/domains.js";
 import { builtBlockAllocate, builtBlockCapacity, builtBlockPut, builtBlockRead, builtBlockEdit, builtBlockTake, builtBlockEnd,
     builtBlockTransfer, builtBlockSlide, builtBlockFree, builtCellEnclose, builtCellOpen, builtCellExclusive, builtCellAccess,
-    builtCellInspect, type BuiltIn, builtAtomic, builtWordInit, builtMutex, builtResize, builtShared, builtHalves, builtReplaceValue } from "../../types/builtins/operations.js";
+    builtCellInspect, type BuiltIn, builtAtomic, builtWordInit, builtResize, builtHalves, builtReplaceValue } from "../../types/builtins/operations.js";
 import { explicitCopy, supportsCopy } from "../../types/relations/relations.js";
-import { ownedPassing, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
+import { type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import { settled } from "../closures/callables.js";
 import type { Context } from "../context/context.js";
-import { Arrival, type ExpressionId, Faulty, Payload, type TypedExpression } from "../rows/expressions.js";
-import { Rights } from "../rows/field-rows.js";
+import { Arrival, type ExpressionId, Faulty, type TypedExpression } from "../rows/expressions.js";
 import { Destination } from "../places/findings.js";
-import { type Form, type Offer, type Result, type Shape, shapeCount, shapeCode8, shapeCode16, shapeGuard, shapeInside, shapeNothing,
-    shapeObserver, shapeOwner, shapeText, shapeSlice } from "../rows/offers.js";
+import { type Form, type Offer, type Result, type Shape, shapeCount, shapeCode8, shapeCode16, shapeInside, shapeNothing, shapeText,
+    shapeSlice } from "../rows/offers.js";
 import { writtenType } from "../inputs/static.js";
 import { Grant } from "../places/transfers.js";
 import { shown } from "../inference/interfaces.js";
 import { inside } from "../values/slices.js";
 
-export function hasPayload(types: Types, type: TypeId, name: string): boolean {
-    const kind = types.kind(type);
-    return name === "value" && (kind.same(kindShared) || kind.same(kindGuard));
-}
-
-// The value inside. A guard gives it for change, but nobody can take it out.
-export function payload(context: Context, rows: mut<TypedRows>, node: NodeId, name: NodeId, base: ExpressionId): ExpressionId {
-    const type = rows.expressions.at(base).type;
-    const types = context.headers.types();
-    const inside = types.argument(type, 0);
-    const rights = new Rights(name, ownedPassing, types.kind(type).same(kindGuard), false);
-    return rows.expression(node, inside, new Payload(base, rights));
-}
-
 function creation(value: CoreDeclaration): BuiltIn | null {
-    if (value.denotes(libraryShared)) return builtShared;
-    if (value.denotes(libraryMutex)) return builtMutex;
     return value.denotes(libraryAtomic) ? builtAtomic : null;
 }
 
@@ -83,9 +64,6 @@ function formed(context: mut<Context>, shape: Shape, base: TypeId): TypeId {
     const inside = context.headers.types().argument(base, 0);
     if (shape.same(shapeInside)) return inside;
     if (shape.same(shapeSlice)) return applied(context, kindSlice, inside);
-    if (shape.same(shapeOwner)) return applied(context, kindShared, inside);
-    if (shape.same(shapeObserver)) return applied(context, kindWeak, inside);
-    if (shape.same(shapeGuard)) return applied(context, kindGuard, inside);
     throw new Error("Unknown shape");
 }
 

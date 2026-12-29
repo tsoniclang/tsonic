@@ -55,7 +55,7 @@ function flowOf(text, native = null) {
     }
     for (const type of range(api.typeCount(program))) {
         const text = api.typeText(program, type);
-        for (const [kind, node] of [["guard", api.guardNode(flow, type)], ["view", api.viewNode(flow, type)], ["released", api.releasedNode(flow, type)]]) {
+        for (const [kind, node] of [["view", api.viewNode(flow, type)], ["released", api.releasedNode(flow, type)]]) {
             if (text !== null && node !== null) nodes.set(kind + " " + text, node);
         }
         const count = text === null ? null : api.parameterCount(program, type);
@@ -223,17 +223,6 @@ export function run(): void { const direct = new File(); const box = new Box(); 
     assert.deepEqual(near.filter(name => name.startsWith("run.")), ["run.box", "run.direct"]);
 });
 
-test("a guard keeps the loan of its mutex", () => {
-    const flow = flowOf(`
-function add(n: mut<int32>): void { n += 1; }
-export function run(m: Mutex<int32>): void { using a = m.lock(); add(a.value); }
-`);
-    assert.deepEqual(flow.origins("add.n").filter(name => name.startsWith("run.")), ["run.m"]);
-    assert.deepEqual(flow.origins("add.n", false), []);
-    assert.deepEqual(flow.steps("guard Guard<int32>"), [1]);
-    assert.ok(flow.uses("run.m").some(name => name.startsWith("guard ")));
-});
-
 test("objects that are compared for identity", () => {
     const flow = flowOf(`
 @reference class Node { n: int32; constructor() { this.n = 1; } }
@@ -293,7 +282,7 @@ export function run(): int32 {
 });
 
 // One for each operation that makes an edge without a place (part 0, "Loans of a program"): the program, and the edges that go to a node.
-const file = "class File { n: int32; constructor() { this.n = 1; } @drop drop(this: mut<File>): void { this.n = 0; } }\n";
+const file = "import { drop } from \"lang:classes\"; class File { n: int32; constructor() { this.n = 1; } @drop drop(this: mut<File>): void { this.n = 0; } }\n";
 const sink = "interface Sink { put(p: mut<Point>): mut<Point, p>; }\nclass Left implements Sink { constructor() {} put(p: mut<Point>): mut<Point, p> { return p; } }\n";
 const edges = [
     ["an input of a function",
@@ -319,9 +308,6 @@ const edges = [
     ["a value of an interface that lends its object",
         sink + "function use(s: Sink, p: mut<Point>): void { s.put(p).x = 1; } export function run(left: Left, q: mut<Point>): void { use(left, q); }",
         { "view Sink": ["same a temporary"], "Left.put.this": ["same a temporary"] }],
-    ["a lock",
-        "export function run(m: Mutex<Point>): void { using g = m.lock(); g.value.x = 1; }",
-        { "guard Guard<Point>": ["same a temporary"] }],
     ["an operation that releases elements",
         file + "export function run(files: mut<File[]>): void { files.clear(); }",
         { "released File[]": ["same a temporary"], "released File": ["crossing part released File[]"] }],
@@ -340,9 +326,9 @@ const edges = [
     ["a release of an arm",
         file + "export function run(c: boolean): void { const b: File | null = c ? new File() : null; }",
         { "released File": ["part released File | null"] }],
-    ["a release of the content of a Shared",
-        file + "export function run(): void { const b = new Shared<File>(new File()); }",
-        { "released File": ["crossing part released Shared<File>"] }],
+    ["a release of list elements",
+        file + "export function run(): void { const b: File[] = [new File()]; }",
+        { "released File": ["crossing part released File[]"] }],
     ["a release of a capture",
         file + "function read(f: File): int32 { return f.n; } export function run(): int32 { const kept = new File(); const f = move((): int32 => read(kept)); return f(); }",
         { "released File": ["part arrow 1.kept"] }],

@@ -119,7 +119,7 @@ class View { readonly text: borrow<string, text>; constructor(text: string) { th
 class CopiedView implements Clone { readonly text: borrow<string, text>; constructor(text: string) { this.text = text; } }
 class Editor { value: mut<Plain, value>; constructor(value: mut<Plain>) { this.value = value; } }
 export function run(a: Plain, b: Written, c: Small, d: View, e: CopiedView, f: Editor, g: { a: Plain }, h: { a: Written }, i: { a: View },
-    j: { a: CopiedView }, k: { a: Editor }, l: Written | Small | null, m: Written | Plain, n: Shared<Plain>, o: { a: Shared<Plain>, b: int32 },
+    j: { a: CopiedView }, k: { a: Editor }, l: Written | Small | null, m: Written | Plain, n: Written | null, o: { a: Written | null, b: int32 },
     p: int32[], q: { a: int32[] }, r: Plain[2], s: () => int32): Written | null {
     if (is<Written>(m)) return copy(m);
     return null;
@@ -130,8 +130,8 @@ export function run(a: Plain, b: Written, c: Small, d: View, e: CopiedView, f: E
         try { return [text, api.copies(program, i)]; } catch { return [text, null]; }
     }));
     const expected = { Plain: false, Written: true, Small: true, View: false, CopiedView: true, Editor: false, "{ a: Plain }": false,
-        "{ a: Written }": true, "{ a: View }": false, "{ a: CopiedView }": true, "{ a: Editor }": false, "Shared<Plain>": true,
-        "{ a: Shared<Plain>, b: int32 }": true, "int32[]": false, "{ a: int32[] }": false, "Plain[2]": false,
+        "{ a: Written }": true, "{ a: View }": false, "{ a: CopiedView }": true, "{ a: Editor }": false, "Written | null": true,
+        "{ a: Written | null, b: int32 }": true, "int32[]": false, "{ a: int32[] }": false, "Plain[2]": false,
         "() => int32": false, int32: true, string: true };
     for (const [name, answer] of Object.entries(expected)) assert.equal(answers[name], answer, `${name} in ${JSON.stringify(answers)}`);
     const union = parts => Object.entries(answers).find(([text]) => text.split(" | ").sort().join() === [...parts].sort().join())?.[1];

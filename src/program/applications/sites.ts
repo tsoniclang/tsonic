@@ -7,7 +7,6 @@ import { Id } from "../../base/identity/id.js";
 import { Table } from "../../base/identity/table.js";
 import type { Units } from "../../base/text/units.js";
 import { BuiltInTarget, elementUse, EvaluationTarget, RequirementTarget, SlotTarget, type Target, ValueTarget } from "../../core/operations/call.js";
-import { builtLock } from "../../types/builtins/operations.js";
 import { type Bound, through } from "../../core/operations/compute.js";
 import { CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant, storedType } from "../../core/storage/constant.js";
 import { type BodyForm, ordinaryForm } from "../../core/bodies/function.js";
@@ -37,8 +36,8 @@ import { Assignment, Evaluation, Local, Uninitialized } from "../../syntax/nodes
 import type { Node, NodeId, NodeList } from "../../syntax/nodes/node.js";
 import { GapPart, Part } from "../../syntax/nodes/parts.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { kindAbsence, kindString, kindBlock, kindGuard, kindTask, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt, produces } from "../../types/domains/domains.js";
-import { type Input, mutablePassing, noArguments, ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
+import { kindAbsence, kindString, kindBlock, kindTask, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt, produces } from "../../types/domains/domains.js";
+import { type Input, noArguments, ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { unknownName } from "../../typing/places/missing.js";
 import { type Duty, type Evidence, LoanPosition, OriginPromise, type Placing } from "../../verify/state/evidence.js";
 import { Contents } from "../types/contents.js";
@@ -164,6 +163,13 @@ export class DimensionSites implements Sites {
         if (!is<Index>(data)) throw new Error("Expected an indexed expression");
         const base = this.syntax.span(ungroup(this.syntax, data.receiver.of(node)));
         return new Locations(this.syntax.span(ungroup(this.syntax, data.index.of(node))), base);
+    }
+
+    typeArgument(origin: Origin, input: uint32): Locations {
+        const call = this.syntax.production(origin.node);
+        if (!is<Call>(call) || call.typeArguments === null) throw new Error("Expected written type arguments");
+        const argument = this.syntax.child(call.typeArguments.of(origin.node), input);
+        return new Locations(this.syntax.span(argument), this.syntax.span(origin.node));
     }
 
     part(origin: Origin, input: uint32): Locations {
@@ -336,17 +342,16 @@ export class BodyEvidence implements Evidence {
         return row.value.bits.word3;
     }
 
-    // A guard has one loan, of its mutex. An open type has one position, because nobody knows more about it.
+    // An open type has one position, because nobody knows more about it.
     loanCount(type: TypeId): uint32 {
         const kind = this.headers.types().kind(type);
         if (this.headers.types().arbitrary(type)) return 1;
         // A number, a text or no value has no part that could be a loan.
         if (!laidOut(kind)) return 0;
-        return this.guard(type) ? 1 : this.demand.promises.loans.count(type);
+        return this.demand.promises.loans.count(type);
     }
 
     loan(type: TypeId, position: uint32): LoanPosition {
-        if (this.guard(type)) return new LoanPosition(readPassing, true, 0, false);
         if (this.headers.types().arbitrary(type)) return new LoanPosition(ownedPassing, false, 0, true);
         return this.demand.promises.loans.at(type).at(position, this.demand.layouts);
     }
@@ -357,7 +362,7 @@ export class BodyEvidence implements Evidence {
 
     openLoans(type: TypeId): boolean {
         const kind = this.headers.types().kind(type);
-        return this.headers.types().arbitrary(type) || (laidOut(kind) && !this.guard(type) && this.demand.promises.loans.open(type));
+        return this.headers.types().arbitrary(type) || (laidOut(kind) && this.demand.promises.loans.open(type));
     }
 
     fits(place: TypeId, seen: TypeId): boolean { return fits(this.headers, place, seen); }
@@ -425,7 +430,7 @@ export class BodyEvidence implements Evidence {
     promiseCount(target: Target | null, callee: TypeId | null): uint32 {
         if (is<EvaluationTarget>(target)) return 0;
         if (is<MachineTarget>(target)) return projection(target) === null ? 0 : 1;
-        if (is<BuiltInTarget>(target)) return target.operation.same(builtLock) || target.operation.effect.lends ? 1 : 0;
+        if (is<BuiltInTarget>(target)) return target.operation.effect.lends ? 1 : 0;
         return rowCount(this.promises(target, callee));
     }
 
@@ -499,16 +504,14 @@ export class BodyEvidence implements Evidence {
         return bound !== null && bound.same(boundReceiver);
     }
 
-    // The loan that a lock takes stays in the guard, which the result says.
     keeps(target: Target, input: uint32): boolean {
         if (is<MachineTarget>(target)) return false;
-        if (is<BuiltInTarget>(target)) return target.operation.effect.stores;
+        if (is<BuiltInTarget>(target)) return false;
         if (!is<Id<ExternalKey>>(target)) throw new Error("Unresolved call in a direct body");
         return this.rules(target).input(input).retained;
     }
 
     stores(target: Target): boolean {
-        if (is<BuiltInTarget>(target)) return target.operation.effect.stores;
         if (!is<Id<InstanceKey>>(target)) return false;
         const key = this.demand.key(target.position);
         const owner = key.owner;
@@ -554,7 +557,6 @@ export class BodyEvidence implements Evidence {
 
     errorType(): TypeId { return this.demand.errorType(); }
     delayed(type: TypeId): boolean { return produces(this.headers.types().kind(type)); }
-    guard(type: TypeId): boolean { return this.headers.types().kind(type).same(kindGuard); }
     duty(type: TypeId): Duty { return this.demand.layouts.duty(this.headers, type); }
     inside(type: TypeId): TypeId | null {
         const types = this.headers.types();

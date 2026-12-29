@@ -176,7 +176,7 @@ export function received(f: owned<() => int32>): () => int32 { return move(f); }
     async function none(): Task<void> {}
     async function start(): Task<void> { try { await none(); } finally { throw new Error("x"); } }
     class Bad { constructor() {} @drop end(this: mut<Bad>): void { const t = start(); } }
-    export function unused(): Shared<Bad> { return new Shared<Bad>(new Bad()); }
+    export function unused(): Bad[] { return [new Bad()]; }
     export function direct(): Bad { return new Bad(); }
     export function view(b: Bad): borrow<Bad, b> { return b; }
     export function run(): int32 { return 1; }

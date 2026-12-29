@@ -8,7 +8,7 @@ import type { OperationInputs } from "../../core/bodies/inputs.js";
 import type { Course } from "../effects/course.js";
 import type { Constant } from "../../core/storage/constant.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
-import { ArmStep, ElementStep, FieldStep, PayloadStep, type Place, type PlaceId, SharedStep, type Step, stepType, TargetStep } from "../../core/storage/place.js";
+import { ArmStep, ElementStep, FieldStep, type Place, type PlaceId, SharedStep, type Step, stepType, TargetStep } from "../../core/storage/place.js";
 import { isLoop, Slot, type SlotId } from "../../core/storage/slot.js";
 import type { Region, RegionId } from "../../flow/regions.js";
 import { type borrow, is, move, type mut, type origins, type uint32 } from "../../platform/core.js";
@@ -64,12 +64,10 @@ export class Ledger {
     private struck: IdList<Region>;
     private listed: Uint32Vector;
     makers: Makers;
-    // One for each slot whose loan is certain: a guard, or the source of a loop. The guards, and the certain loans that the
-    // current operation does not allow.
-    guards: Uint32Vector;
+    // A loop reads its source again on the next iteration.
+    loopSources: Uint32Vector;
     // The operation that has made the loan that begins now.
     begun: uint32 | null;
-    holders: IdList<Slot>;
     unlocked: IdList<Slot>;
     // The slots that can hold a loan, those of a loop first.
     lenders: IdList<Slot>;
@@ -105,8 +103,7 @@ export class Ledger {
         this.struck = new IdList<Region>();
         this.listed = new Uint32Vector(0xffff_ffff);
         this.makers = new Makers();
-        this.guards = new Uint32Vector(body.rows.slots.count());
-        this.holders = new IdList<Slot>();
+        this.loopSources = new Uint32Vector(body.rows.slots.count());
         this.unlocked = new IdList<Slot>();
         this.lenders = new IdList<Slot>();
         this.now = 0;
@@ -116,10 +113,8 @@ export class Ledger {
         for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
             const slot: Slot = body.rows.slots.at(new Id<Slot>(position));
             const bare = this.storage.bare(new Id<Slot>(position));
-            const guard = !bare && slot.content.owned() && evidence.guard(slot.type);
             const source = !slot.content.owned() && isLoop(slot);
-            this.guards.append(guard || source ? 1 : 0);
-            if (guard) this.holders.append(new Id<Slot>(position));
+            this.loopSources.append(source ? 1 : 0);
             if (source) this.lenders.append(new Id<Slot>(position));
             else if (!bare) others.append(new Id<Slot>(position));
         }
@@ -280,9 +275,6 @@ export class Ledger {
             const end = rowAt(reach.ends, position);
             const whole = !direct && this.storage.closed(end.region);
             if (whole && (!content.owned() || arm !== null)) continue;
-            // Reaching guard.value observes the lock grant even for a
-            // scalar payload with no loan cells of its own.
-            if (is<PayloadStep>(step) && this.evidence.guard(reach.type)) appendRow(reach.crossed, end);
             const region = whole ? this.storage.inner(end.region, stepType(step)) : this.below(end.region, reach.type, step, content.owned(), shifted);
             const next = new Reached(region, end.way.seen(arm));
             exchangeRow(reach.ends, position, next);
@@ -312,7 +304,6 @@ export class Ledger {
 
     // `owner` is the type that has the step.
     private below(this: mut<Ledger>, region: RegionId, owner: TypeId, step: Step, owned: boolean, shifted: boolean): RegionId {
-        if (is<PayloadStep>(step)) return this.storage.payload(region, step.type);
         if (is<FieldStep>(step)) return this.storage.part(region, owner, step, owned);
         if (is<SharedStep>(step)) return this.storage.shared(region, step);
         if (is<ElementStep>(step)) {
@@ -320,6 +311,7 @@ export class Ledger {
             const known = !shifted && is<Id<Constant>>(index) ? this.evidence.index(index) : null;
             return this.storage.element(region, owner, known, step.type);
         }
+        // The key of an entry is apart from its value, but not from the key of another one.
         return is<ArmStep>(step) ? region : this.storage.element(region, owner, null, stepType(step));
     }
 

@@ -1,5 +1,5 @@
 import {
-    budgetWork, Counter, explicitCopy, implicitCopy, kindBoolean, kindGuard, kindInt32, kindShared, kindString, RecordFields, Reports, rowCount,
+    budgetWork, Counter, explicitCopy, implicitCopy, kindBoolean, kindList, kindInt32, kindNominal, DeclarationId, kindString, RecordFields, Reports, rowCount,
     Substitutions, supportsCopy, supportsPlain, type TypeId, TypeList, Types,
 } from "../owners/client.mjs";
 import assert from "node:assert/strict";
@@ -59,14 +59,16 @@ test("a record needs a field, and has each name once", () => {
 
 test("a record can be copied as all its fields can", () => {
     const types = new Types(), number = types.primitive(kindInt32), text = types.primitive(kindString);
-    const shared = types.library(kindShared, listOf(number)), guard = types.library(kindGuard, listOf(number));
+    const owner = new DeclarationId(0);
+    types.bounds.declareTransfer(owner, null, explicitCopy.grant);
+    const handle = types.nominal(owner, listOf(), kindNominal), list = types.library(kindList, listOf(number));
     const plain = recordOf(types, ["a", number], ["b", text]);
-    const maybe = types.union(listOf(plain, shared), reports, site);
+    const maybe = types.union(listOf(plain, handle), reports, site);
     assert.ok(maybe);
     const rows: [TypeId, boolean, boolean][] = [
         [plain, true, true], [recordOf(types, ["a", plain], ["b", plain]), true, true],
-        [recordOf(types, ["a", shared]), true, false], [recordOf(types, ["a", plain], ["b", maybe]), true, false],
-        [recordOf(types, ["a", plain], ["b", recordOf(types, ["a", guard])]), false, false],
+        [recordOf(types, ["a", handle]), true, false], [recordOf(types, ["a", plain], ["b", maybe]), true, false],
+        [recordOf(types, ["a", plain], ["b", recordOf(types, ["a", list])]), false, false],
     ];
     for (const [type, explicit, implicit] of rows) {
         assert.equal(supportsCopy(types, type, explicitCopy, reports, site), explicit);

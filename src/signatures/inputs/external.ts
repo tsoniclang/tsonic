@@ -8,9 +8,10 @@ import type { Reports } from "../../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { systemContract, CallRule, CallTiming, OperationPlatform, DeviceOperation, ExternalRules, Failures, ForeignLink, InputRules, OperationRule, OperationSupport, ParameterRule, Passing, PlaceRule } from "../../source/external.js";
-import { Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, BoundedInput, boundReceiver, boundExclusiveGuard, ByteCount, ForeignFact, calledDuring, calledForeign,
-    calledLater, calledOverlapping, calledRepeated, CallerExecutor, CallbackExecutor, CallTime, DeviceFact, Ends, Escapes, Fails, InputThread, Keeps, MarkerFact, FixedValue, NoResultCalls, ofClass, ProgramThread, Reenters, Requires, RuntimeRole, type Statement, type Subject,
-    HiddenStorage, subjectInput, subjectReceiver, subjectResult, subjectType,
+import { Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, BoundedInput, boundReceiver, ByteCount,
+    ForeignFact, calledDuring, calledForeign, calledLater, calledOverlapping, calledRepeated, CallerExecutor, CallbackExecutor, CallTime,
+    DeviceFact, Ends, Escapes, Fails, InputThread, Keeps, MarkerFact, FixedValue, NoResultCalls, ofClass, ProgramThread, Reenters,
+    Requires, RuntimeRole, type Statement, type Subject, HiddenStorage, subjectInput, subjectReceiver, subjectResult, subjectType,
     subjectWhole, Writes, writesContents, writesNothing, writesWhole } from "../../source/facts.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -213,7 +214,7 @@ class Stated {
         const bound = this.bound;
         if (bound !== null) {
             const worker = bound.same(boundReceiver);
-            return new CallRule(!bound.same(boundExclusiveGuard), new CallTiming(worker, false), null, false, worker);
+            return new CallRule(true, new CallTiming(worker, false), null, false, worker);
         }
         const calls = this.calls;
         const accepts = this.accepts;
@@ -301,7 +302,7 @@ function agrees(types: Types, input: Input, stated: Stated): boolean {
     if (bound !== null) {
         if (stated.calls !== null || stated.accepts !== null || stated.writes !== null || stated.keeps !== null
             || stated.byteCount !== null || stated.requires !== null || rowCount(stated.values) !== 0 || returned(types, input)) return false;
-        return !(stated.escapes ?? bound.same(boundExclusiveGuard));
+        return !(stated.escapes ?? false);
     }
     if ((stated.keeps ?? false) && !access.owned()) return false;
     const out = returned(types, input);
@@ -335,8 +336,7 @@ function rule(types: Types, input: Input, stated: owned<Stated>): ParameterRule 
     const access = input.access;
     const slot = input.position;
     const slice = slot !== null && types.kind(types.parameterType(input.signature, slot)).same(kindSlice);
-    const guard = stated.bound !== null && stated.bound.same(boundExclusiveGuard);
-    const limit = !access.mutable() ? writesNothing : slice || guard ? writesContents : writesWhole;
+    const limit = !access.mutable() ? writesNothing : slice ? writesContents : writesWhole;
     const writes = stated.writes ?? new Writes(limit, input.fails ? limit : writesNothing);
     if (!limit.changes() && (writes.success.changes() || writes.error.changes())) return null;
     if (!limit.whole() && (writes.success.whole() || writes.error.whole())) return null;

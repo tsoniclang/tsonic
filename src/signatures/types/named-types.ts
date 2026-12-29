@@ -9,9 +9,9 @@ import { type TypeId, type TypeList } from "../../types/rows/type-rows.js";
 import { is, Error, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { type TypeBinding, type TypeBinder, typeSource } from "../../names/declarations/symbol.js";
 import { kindChar, Kind, libraryKind, scalarDomain, kindCallable, kindVoid, kindWildcard } from "../../types/domains/domains.js";
-import { libraryAtomic, libraryGuard, libraryTask } from "../../names/declarations/standard.js";
+import { libraryAtomic, libraryTask } from "../../names/declarations/standard.js";
 import { chargeSubstitution } from "../../diagnostics/dimensions.js";
-import { issueLOCK01, issueCAP01, issueKIND02, issueKIND03, issueRESOURCE01, issueSIG03, issueSIG04, issueSIG08, issueAST05 } from "../../diagnostics/codes.js";
+import { issueCAP01, issueKIND02, issueKIND03, issueRESOURCE01, issueSIG03, issueSIG04, issueSIG08, issueAST05 } from "../../diagnostics/codes.js";
 import type { CoreDeclaration } from "../../names/declarations/core.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type NodeId } from "../../syntax/nodes/node.js";
@@ -132,12 +132,8 @@ export class NamedTypes {
             const argument = syntax.child(node, index);
             const actual = this.annotations.get(argument);
             if (actual === null) return null;
-            if (target.denotes(libraryGuard) && !this.annotations.guard(node)) {
-                reports.report(Finding.plain(issueLOCK01, syntax.span(node), null));
-                return null;
-            }
             if (target.denotes(libraryAtomic) && !types.kind(actual).same(kindWildcard) && !atomicPayload(this.bindings, types, actual)) {
-                reports.report(Finding.hinted(issueRESOURCE01, syntax.span(argument), syntax.span(head), "Use Mutex<T> for a payload without atomic operations"));
+                reports.report(Finding.plain(issueRESOURCE01, syntax.span(argument), syntax.span(head)));
                 return null;
             }
             if (target.denotes(libraryTask) && !sized(types, actual, reports, syntax.span(argument))) return null;

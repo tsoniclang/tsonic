@@ -31,9 +31,9 @@ import { type borrow, is, move, type mut, type uint32 } from "../../../src/platf
 import { Operands } from "../../../src/program/rows/operands.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
 import { opAdd, opNegate } from "../../../src/syntax/tokens/operators.js";
-import { type BuiltIn, builtCharCode, builtCode8, builtCode16, builtShared, builtAtomic, builtMutex, builtErrorText, builtWeaken,
-    builtUpgrade, builtLoad, builtStore, builtCompareExchange, builtLock, builtCount, builtAdd, builtInsert, builtPop, builtRemove,
-    builtExchange, builtClear, builtReserve, builtResize, builtPart, builtPartToChange, builtReplaceValue } from "../../../src/types/builtins/operations.js";
+import { type BuiltIn, builtCharCode, builtCode8, builtCode16, builtAtomic, builtErrorText, builtLoad, builtStore, builtCompareExchange,
+    builtCount, builtAdd, builtInsert, builtPop, builtRemove, builtExchange, builtClear, builtReserve, builtResize, builtPart,
+    builtPartToChange, builtReplaceValue } from "../../../src/types/builtins/operations.js";
 import { convertingTo, modeWrapping, NumericOperation, relationLess } from "../../../src/types/domains/operators.js";
 import { mutablePassing, ownedPassing, type PassingMode, readPassing, type TypeRow } from "../../../src/types/rows/type-rows.js";
 
@@ -183,16 +183,11 @@ function builtin(operation: BuiltIn, x: PassingMode | null, y: PassingMode | nul
 
 // The input modes are from the written call table, including every optional arity.
 function group1(): boolean {
-    return builtin(builtShared, ownedPassing, null, null)
-        && builtin(builtAtomic, ownedPassing, null, null)
-        && builtin(builtMutex, ownedPassing, null, null)
+    return builtin(builtAtomic, ownedPassing, null, null)
         && builtin(builtErrorText, readPassing, null, null)
-        && builtin(builtWeaken, readPassing, null, null)
-        && builtin(builtUpgrade, readPassing, null, null)
         && builtin(builtLoad, readPassing, null, null)
         && builtin(builtStore, readPassing, ownedPassing, null)
         && builtin(builtCompareExchange, readPassing, ownedPassing, ownedPassing)
-        && builtin(builtLock, readPassing, null, null)
         && builtin(builtCount, readPassing, null, null)
         && builtin(builtAdd, mutablePassing, ownedPassing, null)
         && builtin(builtInsert, mutablePassing, ownedPassing, ownedPassing)

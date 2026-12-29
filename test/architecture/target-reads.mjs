@@ -36,13 +36,13 @@ allow("platform/text", `unitWidth width16 usesUtf16 length16 width8 hasScalar So
 allow("patterns/characters", `decimal identifierStart identifierPart`);
 allow("names/declarations/standard", `NumericDomain domainInt8 domainInt16 domainInt32 domainInt64 domainInt128 domainUInt8 domainUInt16 domainUInt32 domainUInt64 domainUInt128
     domainFloat16 domainBFloat16 domainFloat32 domainFloat64 numericTypes domainAt Library libraryArray libraryList
-    librarySlice libraryIndex libraryShared libraryWeak libraryAtomic libraryMutex libraryGuard libraryTask
+    librarySlice libraryIndex libraryAtomic libraryTask
     librarySequence libraryAsyncSequence libraryError
     standardTypes libraryAt PlainCapability plainStorage ThreadCapability sendable
     shareable TransferCapability copyable implicitlyCopyable`);
 allow("types/domains/domains", `Kind kindChar kindInt8 kindInt16 kindInt32 kindInt64 kindInt128 kindUInt8 kindUInt16 kindUInt32 kindUInt64 kindUInt128 kindFloat16 kindBFloat16
-    kindFloat32 kindFloat64 kindArray kindList kindSlice kindIndex kindShared kindWeak kindAtomic kindMutex
-    kindGuard kindTask kindSequence kindAsyncSequence kindError
+    kindFloat32 kindFloat64 kindArray kindList kindSlice kindIndex kindAtomic
+    kindTask kindSequence kindAsyncSequence kindError
     kindBoolean kindString kindNever kindAbsence kindVoid kindStaticValue kindCallable
     kindUnion kindRecord kindNominal kindInterface numeric labelOf lengthVaries hasElements grows steps
     produces insideAt scalarDomain libraryKind atomicDomain convertPreserve convertIntegerModulo convertRoundInteger
@@ -50,14 +50,14 @@ allow("types/domains/domains", `Kind kindChar kindInt8 kindInt16 kindInt32 kindI
 allow("types/domains/integers", "whole");
 allow("types/domains/numbers", `widthOf signedInteger within fractionOf biasOf widen16 narrow16 floatBits encodeLiteral numberIn`);
 allow("types/domains/operators", `faultOverflow faultZeroDivisor faultShiftRange faultConversionRange faultBounds faultOrder
-    faultThrow faultReentry modeExact modeWrapping modeChecked modeIEEE policy
+    faultThrow modeExact modeWrapping modeChecked modeIEEE policy
     NumericOperation platformPower NumericConversion convertingTo relationEqual relationNotEqual relationLess
     relationLessEqual relationGreater relationGreaterEqual compareTruth compareText compareIdentity compareExternal
     CompareSubject orderOf Fault ArithmeticPolicy PlainSubject Relation`);
 allow("types/domains/value", `Scalar zeroBits truth`);
 allow("types/builtins/orders", "AtomicOrders MemoryOrder Order relaxed acquire release acquireRelease sequential");
-allow("types/builtins/operations", `Family Inputs familyList familyText familyPlace builtShared builtAtomic builtMutex builtErrorText
-    builtWeaken builtUpgrade builtLoad builtStore builtAtomicExchange builtFetchAdd builtCompareExchange builtLock builtCount builtAdd builtInsert
+allow("types/builtins/operations", `Family Inputs familyList familyText familyPlace builtAtomic builtErrorText
+    builtLoad builtStore builtAtomicExchange builtFetchAdd builtCompareExchange builtCount builtAdd builtInsert
     builtPop builtRemove builtExchange builtClear builtReserve builtResize builtPart
     builtPartToChange builtHalves builtHalvesToChange
     builtCharacter builtCharCode builtCode8 builtCode16
@@ -76,7 +76,7 @@ allow("core/storage/layout", `hidden resource laidOut FieldDeclaration Field Cla
 allow("core/storage/marks", `ScopeMark LoopMark ScopeId LoopId rootScope`);
 allow("core/storage/origin", `roleAcknowledged roleWritten roleTransfer roleImplicitCopy roleTemporary roleArgument roleReceiver roleResult
     roleClosing roleCondition roleOmitted roleSuspension Origin OriginRole`);
-allow("core/storage/place", `FieldStep ElementStep ArmStep TargetStep PayloadStep MemberField SharedStep Step stepType selector
+allow("core/storage/place", `FieldStep ElementStep ArmStep TargetStep MemberField SharedStep Step stepType selector
     PlaceRoot Place PlaceId Operand Taken`);
 allow("core/storage/run", `Run`);
 allow("core/storage/signature", `Definition Input CallSignature`);
@@ -150,7 +150,7 @@ allow("program/types/type-text", "textOfType textOfInstance");
 allow("source/project", "ModuleId ModuleKey");
 allow("source/position", "Position");
 allow("source/span", "Span");
-allow("source/external", "BoundedInput boundFresh boundReceiver boundExclusiveGuard ExternalUse ParameterRule Effects Passing CallRule DeviceClass DeviceOperation ForeignLink OperationSupport OperationRule PlaceRule InputRules RulesId ExternalRules");
+allow("source/external", "BoundedInput boundFresh boundReceiver ExternalUse ParameterRule Effects Passing CallRule DeviceClass DeviceOperation ForeignLink OperationSupport OperationRule PlaceRule InputRules RulesId ExternalRules");
 allow("source/facts", `Write writesNothing writesContents writesWhole Subject subjectWhole subjectReceiver subjectInput subjectType
     subjectResult Fails Ends Reenters Keeps Escapes Accepts Writes CallTime calledNever calledDuring calledLater calledRepeated
     calledForeign calledOverlapping Requires AnyThread ProgramThread InputThread ThreadFact Category
@@ -192,7 +192,7 @@ allow("program/reads/guard", "guard LoopGuard");
 allow("program/reads/pattern", "pattern Pattern Interval");
 allow("program/reads/nesting", "late ordered Site At Original Nesting Reads nesting");
 allow("program/types/type-contents", `TypeContents TypeEdge PartPath activeType optionalPayload bindingType releasedElement
-    FieldPart ArmPart ArgumentPart WeakPart DeliveryPart InputPart ResultPart ImplementationPart CapturePart`);
+    FieldPart ArmPart ArgumentPart DeliveryPart InputPart ResultPart ImplementationPart CapturePart`);
 allow("program/loans/flow", "LoanFlow");
 allow("program/loans/nodes", "inputCount");
 allow("program/loans/sources", "LoanSources");
@@ -232,7 +232,7 @@ const fieldTypes = new Map([
     ["source/facts.BoundedInput", words("same")],
     ["program/rows/demand.UseSite", words("origin home source body operation")],
     ["program/targets/selection/demand.SelectedKernels", words("hosts launches devices")],
-    ["program/loans/nodes.LoanNodes", words("slots outside count slot constant field functionInput functionResult member view guard released")],
+    ["program/loans/nodes.LoanNodes", words("slots outside count slot constant field functionInput functionResult member view released")],
 ]);
 
 const fields = new Map([

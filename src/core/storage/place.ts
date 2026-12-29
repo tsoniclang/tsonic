@@ -48,13 +48,6 @@ export class TargetStep implements ImplicitlyCopyable {
     constructor(type: TypeId) { this.type = type; }
 }
 
-// The value inside a `Shared` or a guard.
-export class PayloadStep implements ImplicitlyCopyable {
-    readonly type: TypeId;
-
-    constructor(type: TypeId) { this.type = type; }
-}
-
 // Where one member of a union has the field. The position is null if only an instance knows it.
 export class MemberField implements ImplicitlyCopyable {
     readonly member: TypeId;
@@ -79,14 +72,14 @@ export class SharedStep implements ImplicitlyCopyable {
     }
 }
 
-export type Step = FieldStep | SharedStep | ElementStep | ArmStep | TargetStep | PayloadStep;
+export type Step = FieldStep | SharedStep | ElementStep | ArmStep | TargetStep;
 
 export function stepType(step: Step): TypeId {
     if (is<FieldStep>(step)) return step.type;
     if (is<SharedStep>(step)) return step.type;
     if (is<ElementStep>(step)) return step.type;
     if (is<ArmStep>(step)) return step.type;
-    return is<TargetStep>(step) ? step.type : step.type;
+    return step.type;
 }
 
 // The slot that says which part of the place it is.

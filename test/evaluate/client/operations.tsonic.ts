@@ -6,8 +6,7 @@ import { acquire, acquireRelease, relaxed, release, sequential } from "../../../
 import { IdList } from "../../../src/base/identity/list.js";
 import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, Complete, InterfaceBuild, Widen } from "../../../src/core/operations/build.js";
 import { BuiltInTarget, Call, SlotTarget, type Target, ValueTarget } from "../../../src/core/operations/call.js";
-import { builtAtomic, builtCompareExchange, type BuiltIn, builtLoad, builtLock, builtMutex, builtShared, builtStore,
-    builtUpgrade, builtWeaken } from "../../../src/types/builtins/operations.js";
+import { builtAtomic, builtCompareExchange, type BuiltIn, builtLoad, builtStore } from "../../../src/types/builtins/operations.js";
 import { Arithmetic, below, Bound, Compare, Convert, Not, Test, Unary } from "../../../src/core/operations/compute.js";
 import type { Constant } from "../../../src/core/storage/constant.js";
 import { Await, BreakExit, Choose, ContinueExit, Leave, Loop, ReturnExit, Start, Yield } from "../../../src/core/operations/control.js";
@@ -185,14 +184,11 @@ export function callsConstant(draft: mut<Draft>, result: uint32, callee: uint32)
     calls(draft, result, new ValueTarget(new Id<Constant>(callee), null, false));
 }
 function builtIn(name: string): BuiltIn {
-    if (name === "shared") return builtShared;
     if (name === "atomic") return builtAtomic;
-    if (name === "mutex") return builtMutex;
-    if (name === "weaken") return builtWeaken;
-    if (name === "upgrade") return builtUpgrade;
     if (name === "load") return builtLoad;
     if (name === "compare exchange") return builtCompareExchange;
-    return name === "store" ? builtStore : builtLock;
+    if (name === "store") return builtStore;
+    throw new Error("Unknown operation");
 }
 export function callsBuiltIn(draft: mut<Draft>, result: uint32, name: string, type: uint32): void {
     if (name === "error") {

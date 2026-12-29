@@ -331,7 +331,6 @@ export class BoundedInput implements ImplicitlyCopyable {
 
 export const boundFresh = new BoundedInput("fresh");
 export const boundReceiver = new BoundedInput("receiver");
-export const boundExclusiveGuard = new BoundedInput("exclusive");
 
 export class NoResultCalls implements ImplicitlyCopyable {}
 export class CallerExecutor implements ImplicitlyCopyable {}
@@ -341,7 +340,6 @@ export class CallbackExecutor implements ImplicitlyCopyable {
     readonly fresh: boolean;
     constructor(fresh: boolean) { this.fresh = fresh; }
 }
-
 
 // A reader-supplied static value of its declaring type.
 export class FixedValue implements ImplicitlyCopyable {}
@@ -458,7 +456,6 @@ export function fits(subject: Subject, fact: Fact): boolean {
 // The facts with one closed value. Null for a name or a value that is not known.
 export function factNamed(name: string, value: string): Fact | null {
     if (name === "region") return value === "fresh" ? boundFresh : value === "receiver" ? boundReceiver : null;
-    if (name === "guard") return value === "exclusive" ? boundExclusiveGuard : null;
     if (name === "foreignSymbol") return symbolName(new SourceText(value, 0)) ? new ForeignFact(name, value) : null;
     if (name === "foreignArchive") return validLabel(value) ? new ForeignFact(name, value) : null;
     if (name === "byteCount") return ByteCount.read(new SourceText(value, 0));

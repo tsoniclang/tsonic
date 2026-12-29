@@ -50,7 +50,7 @@ export function included(specifier: string, home: string, name: string): boolean
     if (specifier === "lang:all" || specifier === home) return true;
     if (specifier !== defaultImports || name === "bfloat16") return false;
     return home === "lang:numbers" || home === "lang:ownership" || home === "lang:basics"
-        || home === "lang:collections" || home === "lang:sharing";
+        || home === "lang:collections";
 }
 
 // Use ordinary export lists so a namespace, a star and an explicit binding see exactly the same facets.

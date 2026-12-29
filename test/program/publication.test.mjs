@@ -350,7 +350,8 @@ test("P1 validates every step from the type of its parent", () => {
         export function field(x: A): int32 { return x.a; }
         export function both(x: A | B): int32 { return x.a; }
         export function arm(x: A | null): int32 { return x === null ? 0 : x.a; }
-        export function payload(x: Shared<A>): int32 { return x.value.a; }
+        class Box { value: A; constructor() { this.value = new A(); } }
+        export function payload(x: Box): int32 { return x.value.a; }
     `);
     damage(program, "field", rows => {
         rows.steps.rows.find(s => s.value.position === 0).value.position = 1;

@@ -218,7 +218,12 @@ export class Components {
     end(group: uint32): uint32;
     file(position: uint32): uint32;
 }
-export class CopyRequirement { private constructor(); private readonly brand: void; }
+export class TypeBounds {
+    private constructor();
+    declareTransfer(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32 | null, capability: TransferCapability): void;
+}
+export class TransferCapability { private constructor(); private readonly brand: void; }
+export class CopyRequirement { readonly grant: TransferCapability; private constructor(); private readonly brand: void; }
 export class Counter {
     private readonly brand: void; constructor(dimension: Budget, ceiling: uint32);
     used(): uint32;
@@ -491,6 +496,8 @@ export class Types {
     kind(id: TypeId): Kind;
     resultType(id: TypeId): TypeId;
     parameterType(id: TypeId, position: uint32): TypeId;
+    readonly bounds: TypeBounds;
+    nominal(this: mut<Types>, owner: DeclarationId, actuals: TypeList, kind: Kind): TypeId;
     nominalOwner(id: TypeId): DeclarationId;
     argument(id: TypeId, position: uint32): TypeId;
     resultBinding(id: owned<TypeId>): borrow<ResultBinding>;

@@ -110,7 +110,7 @@ export const sources = [
     "typing/choices/coalesce.ts", "typing/bodies/compiling.ts", "typing/expressions/computed.ts", "typing/choices/conditions.ts", "typing/inputs/construction.ts", "typing/context/context.ts",
     "typing/values/conversions.ts", "typing/context/dependencies.ts", "typing/calls/effects.ts", "typing/closures/enclosing.ts",
     "typing/branches/endings.ts", "typing/branches/errors.ts", "typing/branches/exits.ts", "typing/rows/expressions.ts", "typing/calls/externals.ts",
-    "typing/inference/equations.ts", "typing/statements/failure.ts", "typing/rows/field-rows.ts", "typing/places/findings.ts", "typing/bodies/forwarding.ts", "typing/bodies/fragment.ts", "typing/branches/guards.ts", "typing/collections/cursor.ts", "typing/inference/inference.ts",
+    "typing/inference/equations.ts", "typing/statements/failure.ts", "typing/rows/field-rows.ts", "typing/places/findings.ts", "typing/bodies/forwarding.ts", "typing/bodies/fragment.ts", "typing/collections/cursor.ts", "typing/inference/inference.ts",
     "typing/places/installation.ts", "typing/inference/interfaces.ts", "typing/collections/introductions.ts", "typing/statements/iteration.ts", "typing/branches/joining.ts", "typing/rows/known.ts", "typing/values/literals.ts",
     "typing/rows/locals.ts", "typing/collections/members.ts", "typing/places/missing.ts", "typing/context/narrowing.ts", "typing/rows/offers.ts", "typing/choices/operands.ts", "typing/values/operators.ts",
     "typing/calls/omissions.ts", "typing/inference/overloads.ts", "typing/rows/paths.ts", "typing/statements/pattern-assignments.ts", "typing/patterns/bindings.ts",

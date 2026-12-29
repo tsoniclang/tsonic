@@ -29,7 +29,6 @@ export const faultOrder = new Fault("Order", "The end is before the start");
 // The program gives the text.
 export const faultThrow = new Fault("Throw", "");
 // No evaluation takes a lock or asks a match, so only a backend uses these two.
-export const faultReentry = new Fault("LockReentry", "The lock is already held");
 
 class ArithmeticPolicy implements ImplicitlyCopyable {
     readonly label: ArithmeticName;

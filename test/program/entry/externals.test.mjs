@@ -138,8 +138,8 @@ test("an external operation asks only for its explicit bounds, including forward
         const program = compile(`import { use } from "./native.js";
 class P {}
 function pass<T${bound}>(x: T): void { use<T>(x); }
-export function run(x: Shared<P>): void { pass<Shared<P>>(x); }`, { native, named: [use] });
-        assert.deepEqual(proofs(program, "Shared<P>"), expected, bound);
+export function run(x: P[]): void { pass<P[]>(x); }`, { native, named: [use] });
+        assert.deepEqual(proofs(program, "P[]"), expected, bound);
         assert.deepEqual(proofs(program, "P"), [false, false]);
         assert.equal(api.instanceCount(program), 2);
     }
@@ -354,11 +354,11 @@ test("unfilled storage requires a Plain element and a caller obligation", () => 
 });
 
 test("no calls through a result covers hidden places without excusing an input", () => {
-    const native = "export declare function keep<T>(create: owned<() => T>): Shared<T>;";
+    const native = "export declare function keep<T>(create: owned<() => T>): T[];";
     const entry = `import { keep } from "./native.ts";
-class Listener { readonly call: origins<() => void, callback>; constructor(callback: owned<() => void>) { this.call = move(callback); } }
-class History { listener: Weak<Listener> | null; constructor() { this.listener = null; } }
-class Timeline { readonly history: Mutex<History>; constructor() { this.history = new Mutex<History>(new History()); } }
+class Listener { readonly call: origins<(f: owned<() => void>) => void, callback>; constructor(callback: owned<(f: owned<() => void>) => void>) { this.call = move(callback); } }
+class History { listener: Listener[] | null; constructor() { this.listener = null; } }
+class Timeline { readonly history: History[]; constructor() { this.history = [new History()]; } }
 function create(): Timeline { return new Timeline(); }
 export function use(): void { const owner = keep<Timeline>(create); }`;
     const facts = { ...whole, thread: "program", fails: true, reenters: true, types: [{ takes: "any" }],

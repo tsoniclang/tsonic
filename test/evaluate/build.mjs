@@ -273,13 +273,9 @@ export class Program {
     array(element, length) { return client.array(this.builder, element, length); }
     list(element) { return client.listType(this.builder, element); }
     open() { return client.openType(this.builder); }
-    shared(payload) { return client.shared(this.builder, payload); }
     sequence(payload) { return client.sequence(this.builder, payload); }
     task(payload) { return client.task(this.builder, payload); }
-    weak(payload) { return client.weak(this.builder, payload); }
     atomic(payload) { return client.atomic(this.builder, payload); }
-    mutex(payload) { return client.mutex(this.builder, payload); }
-    guard(payload) { return client.guard(this.builder, payload); }
     failure() { return client.failure(this.builder); }
     view() { return client.view(this.builder); }
     // An input is a type, or [type, content].

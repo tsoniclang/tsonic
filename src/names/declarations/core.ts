@@ -3,12 +3,11 @@ import { Id } from "../../base/identity/id.js";
 import { TextIndex } from "../../base/text/text-index.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { domainInt8, domainInt16, domainInt32, domainInt64, domainInt128, domainUInt8, domainUInt16, domainUInt32, domainUInt64,
-    domainUInt128, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, libraryIndex, librarySlice, libraryShared, libraryWeak,
-    Primitive, libraryBlock, libraryUnsafeCell, libraryWord, primAllocate, primCapacity, primPut, primRead, primEdit, primTake, primEnd,
-    primTransfer, primSlide, primFree, primEnclose, primOpen, primExclusive, primAccess, primInspect, primInit, primLoad, primStore,
-    primExchange, primCompareExchange, primFetchAdd, libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence,
-    libraryAsyncSequence, libraryError, NumericDomain, Library, ThreadCapability, TransferCapability, PlainCapability, plainStorage,
-    sendable, shareable, copyable, implicitlyCopyable } from "./standard.js";
+    domainUInt128, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, libraryIndex, librarySlice, Primitive, libraryBlock,
+    libraryUnsafeCell, libraryWord, primAllocate, primCapacity, primPut, primRead, primEdit, primTake, primEnd, primTransfer, primSlide,
+    primFree, primEnclose, primOpen, primExclusive, primAccess, primInspect, primInit, primLoad, primStore, primExchange,
+    primCompareExchange, primFetchAdd, libraryAtomic, libraryTask, librarySequence, libraryAsyncSequence, libraryError, NumericDomain,
+    Library, ThreadCapability, TransferCapability, PlainCapability, plainStorage, sendable, shareable, copyable, implicitlyCopyable } from "./standard.js";
 
 class Operation implements ImplicitlyCopyable {
     readonly name: string;
@@ -239,10 +238,6 @@ export class CoreCatalog {
         this.declare(originContract, "lang:ownership");
         this.declare(unsafeOperation, "lang:unsafe");
         this.declare(unsafeClaim, "lang:unsafe");
-        this.declare(libraryShared, "lang:sharing");
-        this.declare(libraryWeak, "lang:sharing");
-        this.declare(libraryMutex, "lang:threads");
-        this.declare(libraryGuard, "lang:threads");
         this.declare(libraryAtomic, "lang:threads");
         this.declare(libraryTask, "lang:basics");
         this.declare(librarySequence, "lang:sequences");

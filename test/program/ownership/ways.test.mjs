@@ -189,7 +189,7 @@ test("only the precise release of a known function loses the failure edge", () =
         ["constant", "f", false, "const f = plain; f();", "function plain(): void {}"],
         ["nested", "g", false, `${bind} const g = move((): void => { f(); }); g();`],
         ["three", "h", false, chain, "function keep(f: () => void): void {}"],
-        ["owned", "f", false, "const n = new Shared<int32>(5); const f = move((): void => { read(n); }); f();", "function read(n: Shared<int32>): void {}"],
+        ["owned", "f", false, "const n: int32[] = [5]; const f = move((): void => { read(n); }); f();", "function read(n: int32[]): void {}"],
         ["changed", "g", true, replacement],
         ["choice", "f", true, `const a = ${local}; const b = ${local}; const f = flag ? move(a) : move(b); f();`],
         ["field", "h", true, `const h: Box = { f: ${local} }; h.f();`, "type Box = { f: () => void };"],
@@ -214,12 +214,12 @@ function selected(program, name) {
 test("a cleanup-only handler selects the call that lets an error out", () => {
     const program = compile(`
         function signal(): void { throw new Error("again"); }
-        import { Copyable } from "lang:capabilities";
-        function release<T extends Copyable>(x: owned<T>): void {
+        import { comptime } from "lang:comptime";
+        function release<N extends comptime<uint32>>(x: owned<Task<void>[N]>): void {
             try { const held = move(x); } catch { signal(); }
         }
-        export function plain(): void { release<int32>(1); }
-        export function pending(t: owned<Shared<Task<void>>>): void { release<Shared<Task<void>>>(move(t)); }
+        export function plain(t: owned<Task<void>[0]>): void { release<0>(move(t)); }
+        export function pending(t: owned<Task<void>[1]>): void { release<1>(move(t)); }
         export function direct(t: owned<Task<void>>): void {
             try { const held = move(t); } catch { signal(); }
         }
@@ -419,12 +419,10 @@ export async function run(wait: boolean): Task<int32> {
 
 // P4 and P8 are checked on each closed body before it enters the program.
 // Redirect exactly one borrow after construction. Keep slot modes, types and operations intact.
-test("closed bodies with redirected inputs lose access or take an already held lock", async () => {
+test("closed bodies with redirected inputs lose access", async () => {
     const client = await compileChecker(), types = client.createTypes();
-    const int = 0, mutex = 1, guard = 2;
+    const int = 0;
     client.addType(types, "nothing", false, "");
-    client.addType(types, "plain", false, "");
-    client.addType(types, "release", false, "guard");
     const summaries = client.createSummaries(1, types);
     client.declare(summaries, true, false);
     const effects = client.solveAll(summaries);
@@ -451,13 +449,6 @@ test("closed bodies with redirected inputs lose access or take an already held l
     verify([input(int), input(int), loan(int, "mut"), loan(int, "mut")],
         [lend(0, 2, "mut"), lend(1, 3, "mut"), { kind: "call", instance: 0, inputs: [2, 3] }],
         1, ["ACCESS03", 1, 0]);
-
-    // using g = m.lock(); using h = n.lock(); redirect n to m. Report h with g as the related site.
-    const temporary = { kind: "temporary", type: guard }, local = { kind: "local", type: guard };
-    verify([input(mutex), input(mutex), loan(mutex, "read"), temporary, local, loan(mutex, "read"), temporary, local],
-        [lend(0, 2, "read"), { kind: "lock", to: 3, inputs: [2] }, { kind: "write", to: 4, value: 3 },
-            lend(1, 5, "read"), { kind: "lock", to: 6, inputs: [5] }, { kind: "write", to: 7, value: 6 }],
-        2, ["LOCK02", 10007, 10004]);
 });
 
 const logger = "import { drop } from \"lang:classes\"; class Log { @drop end(this: mut<Log>): void {} }";

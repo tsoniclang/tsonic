@@ -149,7 +149,6 @@ export interface Evidence {
     conceals(type: TypeId): boolean;
     // The cleanup methods that the release runs.
     hooks(type: TypeId): IdList<InstanceKey>;
-    guard(type: TypeId): boolean;
     // The fields of a class. Other types have none.
     fieldCount(type: TypeId): uint32;
     field(type: TypeId, position: uint32): Field;
@@ -168,7 +167,7 @@ export interface Evidence {
     loanField(type: TypeId, position: uint32, depth: uint32): uint32;
     // Whether only an instance knows which loans a caller has put into a value of the type.
     openLoans(type: TypeId): boolean;
-    // Whether what is in a value of the type can be there after every loan: an object with identity, shared storage, a guard.
+    // Whether what is in a value of the type can be there after every loan: an object with identity, shared storage.
     lasting(type: TypeId): boolean;
     // Whether a loan of the type `seen` can refer to a place of the type `place`, and where such places are in a value of
     // the type `outer`. The type of the loan is null if it is not known.

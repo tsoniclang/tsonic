@@ -9,7 +9,7 @@ import { appendRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import { kindAbsence, kindNever, lengthVaries } from "../../types/domains/domains.js";
 import { type PassingMode, mutablePassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../../typing/rows/body.js";
-import { Element, Payload, Present, Projection, Transfer, Choice, type ExpressionId, type TypedExpression, View } from "../../typing/rows/expressions.js";
+import { Element, Present, Projection, Transfer, Choice, type ExpressionId, type TypedExpression, View } from "../../typing/rows/expressions.js";
 import { type Fill, Snapshot } from "./arrays.js";
 import { takePresent } from "./coalesce.js";
 import { ArrayPin, arrayPath, needsPin } from "../places/pins.js";
@@ -199,7 +199,6 @@ export function scheduleIndices(frame: Frame, rows: TypedRows, segments: mut<Are
             const op = row.meaning;
             if (is<Projection>(op)) current = op.base;
             else if (is<View>(op)) current = op.base;
-            else if (is<Payload>(op)) current = op.base;
             else if (is<Element>(op)) {
                 let pin: ArrayPin | null = null;
                 const kind = frame.targets.kind(rows.expressions.at(op.base).type);

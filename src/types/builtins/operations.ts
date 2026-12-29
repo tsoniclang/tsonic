@@ -125,7 +125,6 @@ class BuiltIn implements ImplicitlyCopyable {
 
 export type { BuiltIn };
 
-export const builtShared = new BuiltIn("create Shared", familyResource, given, storing);
 export const builtAtomic = new BuiltIn("create Atomic", familyResource, given, storing);
 export const builtWordInit = new BuiltIn("init word", familyResource, given, harmless);
 
@@ -147,16 +146,12 @@ export const builtCellOpen = new BuiltIn("cell open", familyResource, given, har
 export const builtCellExclusive = new BuiltIn("cell exclusive", familyResource, changing, projecting);
 export const builtCellAccess = new BuiltIn("cell access", familyResource, readingValue, projecting);
 export const builtCellInspect = new BuiltIn("cell inspect", familyResource, readingValue, projecting);
-export const builtMutex = new BuiltIn("create Mutex", familyResource, given, storing);
 export const builtErrorText = new BuiltIn("error text", familyResource, reading, harmless);
-export const builtWeaken = new BuiltIn("weaken", familyResource, reading, harmless);
-export const builtUpgrade = new BuiltIn("upgrade", familyResource, reading, harmless);
 export const builtLoad = new BuiltIn("load", familyResource, reading, harmless);
 export const builtStore = new BuiltIn("store", familyResource, readingValue, harmless);
 export const builtAtomicExchange = new BuiltIn("atomic exchange", familyResource, readingValue, harmless);
 export const builtFetchAdd = new BuiltIn("fetch add", familyResource, readingValue, harmless);
 export const builtCompareExchange = new BuiltIn("compare exchange", familyResource, readingValue, harmless);
-export const builtLock = new BuiltIn("lock", familyResource, reading, fallible);
 
 export const builtCount = new BuiltIn("count", familyList, reading, harmless);
 export const builtAdd = new BuiltIn("add", familyList, changing, adding);
