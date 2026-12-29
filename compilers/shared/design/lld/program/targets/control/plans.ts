@@ -8,7 +8,11 @@ import type { CleanupPlan } from "./projection.js";
 /** [lld]
  * Reserve an entry per departure and crossed scope. Cut each route at
  * ScopeExit.first and after. Chain the last successful entry through
- * any invisible continuation to retain all checked scope crossings. Include replacement, shortening and close work
+ * any invisible continuation to retain all checked scope crossings.
+ * Give direct arrival after a failed end's remaining lexical work a
+ * stable empty entry per terminal decision, after the reserved entries.
+ * Ordered failure can enter it without repeating the remaining work.
+ * Include replacement, shortening and close work
  * before the first crossing even when there is no crossing. A replacement
  * gets a separate general plan and entry, independent of the enclosing
  * lexical exit and the destination owner's exit. The entry owns a single
@@ -40,7 +44,7 @@ import type { CleanupPlan } from "./projection.js";
  * surviving context. Keep distinct incoming reasons and payloads as data.
  * Mark a declaration completion as the start of an active interval only
  * when the binding has that unique initialization and remains owned until
- * its scope ends. A move, replacement or partial departure forbids the mark.
+ * its scope ends. A move, ownership gap or partial departure forbids the mark.
  * Prove Ordered while binding the work and again after projection, using the same rule.
  */
 export function bindPlan(exits: Departures, bindingCount: uint32): CleanupPlan | null {
