@@ -4,7 +4,7 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { OperationId } from "@core/operations/operation";
 import type { InstanceId } from "@core/storage/key";
-import { Error, type mut, type uint32 } from "@platform/core";
+import { Error, move, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { fieldAt, fieldRun } from "../../layout/class.js";
 import { concat, decimal } from "../../platform/format.js";
@@ -132,7 +132,8 @@ function callback(link: mut<Link>, type: TypeId, poll: boolean, end: boolean): E
         const entry = dispatch(link, poll ? stepFrames : closeFrames);
         const call = runtimeCall3(link, poll ? runtimePollroot : runtimeEndroot, root, loop, entry);
         if (poll) {
-            result = valueType(link, link.program.types.resultType(type));
+            const output = link.program.types.resultType(type);
+            result = valueType(link, output);
             body.append(link.tree.addStatement(new Return(call)));
         } else {
             body.append(link.tree.addStatement(new Evaluate(call, true)));
@@ -277,7 +278,7 @@ function admission(
     const install = retain ? runtimeRetainroot : runtimeBackgroundroot;
     const published = runtimeCall3(link, install, target, registration, moved);
     body.append(link.tree.addStatement(new Return(published)));
-    return body;
+    return move(body);
 }
 
 function report(link: mut<Link>, loop: ExpressionId): Handler {

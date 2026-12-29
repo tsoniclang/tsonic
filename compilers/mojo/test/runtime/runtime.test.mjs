@@ -88,7 +88,12 @@ for (const file of readdirSync("test/runtime")
                 assert.notEqual(tooLarge.code, 0);
                 assert.match(tooLarge.out, /ABORT: .*collection too large/);
             }
-            const { code, out, errors } = limited(program, [], {}, check);
+            const { code, out, errors } = limited(
+                program,
+                [],
+                file === "claim.mojo" ? { timeout: 20_000, killSignal: "SIGKILL" } : {},
+                check,
+            );
             context.diagnostic(out.trim());
             assert.equal(code, 0, out + errors.slice(0, 4000));
         });
