@@ -4,7 +4,7 @@ import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Cursor, Traversal } from "@core/bodies/statements";
+import type { Loop, Cursor, Traversal } from "@core/bodies/statements";
 import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 import type { Stored } from "../frame/address.js";
 
@@ -47,12 +47,17 @@ export function close(frame: mut<Frame>, source: Source, loop: Walk): void {
     design();
 }
 
-/** [lld] Evaluate the supplied cursor advance once. Save its whole result and key, complete the named request, then test for null. On yes, exhaust and break. On no, complete the decision before delivery. Never repeat exhaustion after the loop. */
+/** [lld] Evaluate the supplied cursor advance once. Save its whole result and key, complete the named request, then test for null at Cursor.advance.decision. On yes, exhaust and break. On no, complete the decision before delivery. Never repeat exhaustion after the loop. */
 export function advanceCursor(frame: mut<Frame>, source: Source, loop: Walk, cursor: Cursor<Use>): void {
     design();
 }
 
 /** [lld] Advance the retained producer once. Protect the request and its wait independently of the body. Take exhaustion on done and deliver only the value of a successful request. */
 export function advance(frame: mut<Frame>, source: Source, loop: Walk, sequence: ExpressionId): void {
+    design();
+}
+
+/** [lld] Emit a pretest or posttest at its selected phase. False takes the implicit exit. Only a true result rejoins the test before the next iteration. Use the native header expression for a quiet test with no prefix. Otherwise write a conditional break, taking the supplied Loop.exhausted leave only on false. */
+export function loopTest(frame: mut<Frame>, source: Source, loop: Loop<Use>): ExpressionId | null {
     design();
 }

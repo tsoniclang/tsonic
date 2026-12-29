@@ -11,12 +11,12 @@ Stay means the source file can stay unchanged. Change includes callers whose sig
 | `src` | 1 | — | `index` | — | — |
 | `emit` | 3 | — | `attributes`, `body`, `module` | — | — |
 | `emit/adapters` | 4 | — | `convert`, `helper`, `library`, `table` | — | — |
-| `emit/cleanup` | 6 | — | — | `ends`, `entries`, `general`, `ordered` | `release`, `unwind` |
-| `emit/expressions` | 9 | — | — | `bounds`, `calls`, `closures`, `construction`, `expression`, `machine`, `places` | `instruction`, `list` |
-| `emit/frame` | 7 | `closed` | `expression`, `frame`, `link`, `source` | `bindings`, `events` | — |
-| `emit/statements` | 4 | — | — | `exits`, `iteration`, `statement`, `stores` | — |
+| `emit/cleanup` | 7 | — | — | `ends`, `entries`, `general`, `groups`, `ordered` | `release`, `unwind` |
+| `emit/expressions` | 10 | — | — | `bounds`, `calls`, `closures`, `construction`, `expression`, `machine`, `places`, `result` | `instruction`, `list` |
+| `emit/frame` | 9 | `closed` | `expression`, `frame`, `link`, `source` | `address`, `bindings`, `declarations`, `events` | — |
+| `emit/statements` | 5 | — | — | `choices`, `exits`, `iteration`, `statement`, `stores` | — |
 | `emit/suspension` | 2 | — | — | `close`, `resume` | — |
-| `emit/values` | 9 | `array`, `word` | `constant`, `number`, `place`, `slice`, `text`, `union`, `view` | — | — |
+| `emit/values` | 10 | `array`, `word` | `constant`, `number`, `place`, `slice`, `text`, `union`, `view` | `copy` | — |
 | `layout` | 3 | — | `classes`, `fixed`, `layout` | — | — |
 | `layout/loans` | 2 | — | `forms`, `place` | — | — |
 | `layout/model` | 4 | `shape`, `union` | `place`, `view` | — | — |
@@ -49,7 +49,7 @@ The old folders `control`, `operations`, `slots` and `releases` under `emit` dis
 
 ## Source size
 
-Count physical LF lines of the 112 TypeScript files in `compilers/js/src` at `f8a182b2b6`. Include blank lines. Exclude command, build, tests, design and runtime assets outside that directory. The new tree has 98 files. Count each original file once. Relocated files remain in the adaptation budget, regardless of rename detection.
+Count physical LF lines of the 112 TypeScript files in `compilers/js/src` at `f8a182b2b6`. Include blank lines. Exclude command, build, tests, design and runtime assets outside that directory. The new tree has 104 files. Count each original file once. Relocated files remain in the adaptation budget, regardless of rename detection.
 
 | Disposition | Files | Current lines and share |
 | --- | ---: | ---: |

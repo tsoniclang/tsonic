@@ -185,11 +185,6 @@ function exitingValue(
     design();
 }
 
-/** [lld] Emit a pretest or posttest at its selected phase. False takes the implicit exit. Only a true result rejoins the test before the next iteration. Use the native header expression for a quiet test with no prefix. Otherwise write a conditional break, taking the supplied Loop.exhausted leave only on false. */
-function loopTest(frame: mut<Frame>, source: Source, loop: Loop<Use>): ExpressionId | null {
-    design();
-}
-
 /** [lld] Label the body only when a continue requested the route through the selected step, test or continuation work. Apply the same rule to traversals. */
 export function loopBody(frame: mut<Frame>, source: Source, id: StatementRef, body: StatementRef): void {
     design();

@@ -38,7 +38,7 @@ export class Frame {
     /** [lld] Stable native locations for this body only. */
     readonly homes: Homes;
 
-    /** [lld] The selected body's emission record. Only writing the corresponding operation can discharge its obligations. */
+    /** [lld] The emission record with the selected cleanup projection. Shared credits ordinary sequential completion. Only the corresponding operation discharges any remaining duty. */
     emission: Emission;
     /** [lld] Active lexical finalizer during emission, restored after each nested finalizer. */
     active: StatementRef | null;

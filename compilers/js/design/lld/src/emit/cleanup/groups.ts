@@ -1,4 +1,3 @@
-import type { List } from "@platform/list";
 import type { Signal, Disposition } from "@program/targets/control/bodies";
 import { design } from "../../../design.js";
 import type { mut, uint32 } from "@platform/core";
@@ -22,11 +21,6 @@ export function account(
 
 /** [lld] Account for this operation implemented by native syntax in the applicable context or groups. No other signal is affected. */
 export function nativeStep(frame: mut<Frame>, source: Source, event: Event, kind: Signal): void {
-    design();
-}
-
-/** [lld] After writing the node, discharge its native fallthroughs. Transfers with residual actions belong to explicit dispatch. */
-export function fallthrough(frame: mut<Frame>, source: Source, events: List<Event>): void {
     design();
 }
 
