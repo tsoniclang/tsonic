@@ -104,6 +104,8 @@ export class ResolvedTargets implements Targets {
     }
 }
 
+// A stored receiver parameter returned as itself is data from the program.
+// A concrete callback in the declaration still comes from the host, even at the same closed type.
 export function supplies(headers: Headers, demand: Demand, external: ExternalId): boolean {
     design();
 }

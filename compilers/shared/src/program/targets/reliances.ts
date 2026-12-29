@@ -41,7 +41,7 @@ class Reliance {
                 }
                 this.requests.replaceAt(next, 1);
             }
-            const found = inside(headers, layouts, outer);
+            const found = inside(headers, layouts, outer, true);
             const whole = this.whole(next);
             for (let position: uint32 = 0; position < found.count(); position += 1) {
                 this.add(found.at(position), whole);
