@@ -123,18 +123,23 @@ function lines(source) {
     return source.split("\n").filter(Boolean);
 }
 
+// Match each occurrence once. A retired site cannot pay for a different one.
+function subset(current, previous, revision) {
+    const rows = previous.slice();
+    for (const key of current) {
+        const index = rows.indexOf(key);
+        assert.notEqual(index, -1, "added to outstanding Rust sites at " + revision + " " + key);
+        rows.splice(index, 1);
+    }
+}
+
 function checkShrink(current) {
     for (const revision of ["HEAD", "HEAD^"]) {
         const previous = spawnSync("git", ["show", revision + ":./" + register], { encoding: "utf8" });
         if (previous.status !== 0) {
             continue;
         } // standalone checkout or initial inventory
-        const rows = lines(previous.stdout).map(row => row.replace(/^(test\/)?libraries\//, "$1reader/"));
-        for (const key of current) {
-            const index = rows.indexOf(key);
-            assert.notEqual(index, -1, "added to outstanding Rust sites at " + revision + " " + key);
-            rows.splice(index, 1);
-        }
+        subset(current, lines(previous.stdout), revision);
     }
 }
 
@@ -158,6 +163,10 @@ test("remaining Rust sites and the exact approved cases", async t => {
 test("an equal site count cannot conceal replacement, duplication or a stale exception", () => {
     const [site] = inventory("helpers/a.rs", "fn f() { unsafe { a() } }");
     const other = inventory("helpers/a.rs", "fn f() { unsafe { b() } }");
+    const before = [site.key, other[0].key];
+    subset([other[0].key], before, "before");
+    assert.throws(() => subset([other[0].key], [site.key], "before"), /added to outstanding/);
+    assert.throws(() => subset([site.key, site.key], before, "before"), /added to outstanding/);
     assert.throws(() => compare(other, [site.key], new Map()), /unregistered/);
     assert.throws(() => compare([site, site], [site.key], new Map()), /unregistered/);
     assert.throws(() => compare([], [], new Map([[site.key, "row"]])), /retired exceptions/);

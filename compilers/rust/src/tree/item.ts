@@ -313,13 +313,13 @@ export class Enumeration implements ImplicitlyCopyable {
 
 export class Supplier implements ImplicitlyCopyable {
     readonly name: string;
-    readonly tag: string;
+    readonly variant: string;
     readonly form: ArrowForm;
     readonly count: uint32;
-    constructor(name: string, tag: string, form: ArrowForm, count: uint32) {
+    constructor(name: string, variant: string, form: ArrowForm, count: uint32) {
         this.count = count;
         this.name = name;
-        this.tag = tag;
+        this.variant = variant;
         this.form = form;
     }
 }

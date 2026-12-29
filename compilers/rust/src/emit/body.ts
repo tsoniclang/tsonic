@@ -1,5 +1,4 @@
 import { bindArm } from "./values/stable.js";
-import { place } from "./values/place.js";
 
 import type { ExternalKey } from "@core/storage/key";
 import { kindNever } from "@types/domains/domains";

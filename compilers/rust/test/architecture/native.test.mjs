@@ -23,9 +23,9 @@ const approved = [
     ],
     [
         "runtime/async/start.rs",
-        20,
-        "0f24ba1e34b83e4fc49bf7c85684ff3df17ec7581e16c0cb5efaaef4a060e434",
-        "Claude 518, Ada A-2904, Rust LLD 8. Return an exit code or report an unobserved Drop failure.",
+        22,
+        "3a8f430167b3eec68333c91cb901e12ae51f0201889d91971a4f65c148894838",
+        "Claude 529, Ada A-2909, Rust LLD 8. Forbid unsafe code at the application entry.",
     ],
     [
         "runtime/async/task.rs",
@@ -143,9 +143,9 @@ const approved = [
     ],
     [
         "test/support/boundary/frame.rs",
-        149,
-        "d9a15efaf5e9e4a5b6efe20acb737bf76ad8633782d58cf1ce9a62d12d85ca3b",
-        "Claude 518, Ada A-2904, Rust LLD 8. Owner polling and cross-thread wake by ticket.",
+        150,
+        "5a6a477aafff8f16541577d4d949ade1da81482014c7f3ad024bbe5460d15242",
+        "Claude 529, Ada A-2909, Rust LLD 8. Take the declared caller executor at registration.",
     ],
     [
         "test/support/boundary/native.rs",
