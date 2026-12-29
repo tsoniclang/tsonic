@@ -1,16 +1,17 @@
 import { design } from "../../../design.js";
 import type { Point } from "@core/bodies/structure";
 import type { SelectedBody } from "@program/targets/control/bodies";
-import type { Cleanup } from "@program/targets/control/cleanup";
-import type { Context, Event, Outcomes } from "@program/targets/control/events";
+import type { NativeGroup } from "@program/targets/control/cleanup";
+import type { Frame } from "./frame.js";
+import type { Event, Outcomes } from "@program/targets/control/events";
 
 /** [lld] Read the phase from the named statement or expression, including its own fault and source range. */
 export function eventAt(body: SelectedBody, point: Point): borrow<Event, body> {
     design();
 }
 
-/** [lld] For local work only. A single row applies directly. For one Cleanup.nativeGroups group use its representative and leave the incoming transfer with the CLR or the explicit join. For distinct work use Event.index(active) at this event. Never use the representative to resume a waiting transfer. */
-export function outcomesAt(event: Event, active: Context, cleanup: Cleanup): borrow<Outcomes, event> {
+/** [lld] Append the only local block directly. For distinct work, skip empty blocks and emit each other block once under the innermost active finalizer selector. Match the Waiting.entry of every original index in this native group. Reuse an explicit join selector or reserve a native one at first use. */
+export function emitGroup(frame: mut<Frame>, event: Event, group: NativeGroup, count: uint32, block: uint32): void {
     design();
 }
 

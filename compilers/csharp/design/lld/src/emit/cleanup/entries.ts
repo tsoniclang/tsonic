@@ -5,7 +5,7 @@ import type { Source } from "../frame/source.js";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { Point } from "@core/bodies/structure";
 import type { Cleanup, Region } from "@program/targets/control/cleanup";
-import type { Departure, EntryKey } from "@program/targets/control/events";
+import type { Departure, EntryKey, Event } from "@program/targets/control/events";
 import type { Homes } from "../frame/bindings.js";
 
 /** [lld] Call body.cleanup once with the exact retained homes. Keep visible ends even when no native storage needs release. */
@@ -38,12 +38,12 @@ export function freshGuards(frame: mut<Frame>, source: Source): void {
     design();
 }
 
-/** [lld] Read the reachable phase’s ordinary local completion through outcomesAt. If each completed signal is absent or Cleanup.first is Arrive, this signal needs no work even when other signals or pending contexts differ. A resumed wait can carry residual work. Let enterCleanup apply Cleanup.first once even for that case. */
-export function completedAt(frame: Frame, source: Source, at: Point): borrow<Departure | null, source> {
+/** [lld] Report whether any reachable row has a completed path so its operand can be evaluated before the completion. This query never chooses a row. */
+export function completedAt(source: Source, at: Point): boolean {
     design();
 }
 
-/** [lld] Consume a normal projected path once at its named completion. */
+/** [lld] Consume a normal projected path once at its named completion. For a list of rows, pass each group’s completed departure to enterCleanup even when Cleanup.first is Arrive. A selector may need to reach the next finalizer. */
 export function completeAt(frame: mut<Frame>, source: Source, at: Point): void {
     design();
 }
@@ -55,4 +55,9 @@ export class ContentCall implements ImplicitlyCopyable {
     constructor(expression: uint32) {
         design();
     }
+}
+
+/** [lld] Write the failed path of each native group once. A call catches and rethrows only when there is local failure work or a selector to carry. A bounds check emits its own fault after this work. */
+export function failAt(frame: mut<Frame>, source: Source, event: Event): void {
+    design();
 }

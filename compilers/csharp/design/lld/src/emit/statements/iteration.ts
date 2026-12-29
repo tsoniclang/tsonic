@@ -24,7 +24,7 @@ export function deliver(
     design();
 }
 
-/** [lld] Take the named exhausted outcome without reading a nonexistent item. */
+/** [lld] Take the named exhausted outcome without reading a nonexistent item. Follow each selected native group’s exhausted path. */
 export function exhaust(frame: mut<Frame>, source: Source, loop: Traversal<Use, Suspension, ItemDelivery>): void {
     design();
 }

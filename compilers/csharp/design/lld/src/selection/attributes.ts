@@ -28,7 +28,7 @@ export function methodAttributes(
     design();
 }
 
-/** [lld] Validate a scalar ABI for an actual selected library entry and reserve its unique C name once. */
+/** [lld] Validate a scalar ABI for an actual selected library entry and reserve its unique C name once. Require Ordinary on the selected Host body for a synchronous native export. */
 function symbol(program: Program, layout: mut<Layout>, row: Request, method: mut<Routine>): boolean {
     design();
 }

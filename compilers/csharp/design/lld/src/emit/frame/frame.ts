@@ -4,10 +4,10 @@ import { Requirements } from "../../layout/requirements.js";
 import { design } from "../../../design.js";
 import type { Homes } from "./bindings.js";
 import type { Routine } from "../../tree/routine.js";
-import type { Context } from "@program/targets/control/events";
+import type { Refusal } from "@program/targets/refusal";
 import type { Type } from "../../tree/type.js";
 import type { Line, Statement } from "../../tree/statement.js";
-import type { Refusal, Program, SourceSite } from "@program/rows/program";
+import type { Program, SourceSite } from "@program/rows/program";
 import type { Expression } from "../../tree/expression.js";
 
 /** [lld] One native routine, its current lexical block and the exact selected cleanup context. */
@@ -19,7 +19,7 @@ export class Frame {
     site: SourceSite;
     readonly homes: Homes;
     routine: Routine;
-    context: Context;
+    finalizers: uint32[];
     issue: Refusal | null;
     line: Line;
     type: Type;

@@ -6,19 +6,19 @@ import type { Protected } from "@core/bodies/statements";
 import type { Event, FinalizeAt, Waiting } from "@program/targets/control/events";
 import type { Frame, FinalizerJoin } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Departure, Transfer } from "@program/targets/control/events";
+import type { Departure } from "@program/targets/control/events";
 
 /** [lld] Sample the entry before applying its own changes and use the selected cleanup start once. Keep a displaced payload live until its residual end. */
 export function depart(frame: mut<Frame>, source: Source, departure: Departure): void {
     design();
 }
 
-/** [lld] Write the surviving return, jump, exception, handler, finally or close at its supplied destination. Arrival never repeats an installation. */
-export function arrive(frame: mut<Frame>, source: Source, transfer: Transfer): void {
+/** [lld] Write the surviving return, jump, exception, handler, finally or close at its supplied destination. Arrival never repeats an installation. Read pending and arrival on the same Departure passed to enterCleanup. */
+export function arrive(frame: mut<Frame>, source: Source, transfer: Departure): void {
     design();
 }
 
-/** [lld] Apply the reachable Install of the pending payload before its Leave. Emit the selected events as a native prefix after saving the payload, so a replacing finalizer can release the original result. Preserve the payload before work. A selected FinalizeAt entering an explicit join routes there instead of emitting the original CLR jump. A throw still enters through the CLR fault handler. */
+/** [lld] Apply the reachable Install of the pending payload before its Leave. Emit the selected events as a native prefix after saving the payload, so a replacing finalizer can release the original result. Preserve the payload before work. A selected FinalizeAt entering an explicit join routes there instead of emitting the original CLR jump. A throw still enters through the CLR fault handler. Preserve one payload across the selected native groups. Each group follows its own destination, including the selector and saved result of an outer join. */
 export function leaving(
     frame: mut<Frame>,
     source: Source,
@@ -38,7 +38,7 @@ export class WrittenExit implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] Keep protected execution and any handler inside the join. Leave it before writing the finalizer, so a replacing transfer reaches the outer join. Run the surviving continuation only on finalizer fallthrough. */
+/** [lld] Keep protected execution and any handler inside the join. Leave it before writing the finalizer, so a replacing transfer reaches the outer join. Run the surviving continuation only on finalizer fallthrough. Push the finalizer identity only while writing its child, then restore the enclosing finalizer. */
 export function overriding(frame: mut<Frame>, source: Source, node: Protected, last: StatementRef): void {
     design();
 }
@@ -84,7 +84,7 @@ export function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolea
     design();
 }
 
-/** [lld] Write the lexical native finalizer once. If emission needed a selector, initialize it outside the protected body and let each incoming FinalizeAt set it. Keep the ordinary CLR pending transfer. */
+/** [lld] Write the lexical native finalizer once. If emission needed a selector, initialize it outside the protected body and let each incoming FinalizeAt set it. Keep the ordinary CLR pending transfer. Push the finalizer identity only while writing its child, then restore the enclosing finalizer. */
 export function nativeFinally(frame: mut<Frame>, source: Source, last: StatementRef): uint32 {
     design();
 }
@@ -94,7 +94,7 @@ export function selectNative(frame: mut<Frame>, departure: Departure): void {
     design();
 }
 
-/** [lld] For distinct groups emit each nonempty residual once. Match this event’s supplied indices through their Waiting.entry to its finalizer selector. Keep the explicit join’s selector where present. For a single group the CLR may resume directly after that work. */
-export function writeResumed(frame: mut<Frame>, source: Source, last: StatementRef, event: Event): void {
+/** [lld] On resumesWaiting complete only local cleanup and carry selectors to later finalizers. Otherwise send each native group to its completed destination or implicit exit. Emit an implicit terminal return or yield break only at the root. */
+export function writeFallthrough(frame: mut<Frame>, source: Source, id: StatementRef, event: Event): void {
     design();
 }

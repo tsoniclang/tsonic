@@ -485,7 +485,13 @@ residual ends after resumption. Leave the pending transfer to the CLR
 or its explicit join. Other completions retain their selected paths.
 For local work on a multi-row event ask `Cleanup.nativeGroups`. Only
 one group permits using its representative without a selector. For
-different work use the checked index at this event. In either form
+different work use the innermost `Waiting.entry` of each original
+row at this event. While constructing a finalizer, keep its identity
+on a stack distinct from the stack of joins awaiting control.
+The selector applies equally to a nested block, a failed call,
+a replacement, a bounds check, a loop exit and the final fallthrough.
+A completed departure can enter a second finalizer even if its
+own cleanup is empty. Carry its selector before skipping empty work. In either form
 the original pending transfer retains its own wait and close chains.
 A representative never selects the continuation of an explicit join.
 
@@ -695,7 +701,8 @@ operations. Follow a stored loan through `Value` at dereference.
 An ordinary function returns into its result type. A task returns
 into the closed job payload. Both the ready helper and an async
 method return `default` for `Unit`. An offer delivers into the
-cursor's element type. A delegated offer iterates the owned source.
+cursor's element type. Shared expresses `yield*` as a traversal
+with an ordinary offer.
 The expected destination controls tagging at every delivery.
 Identity at the language type level still allows a required
 descriptor-to-value materialization.

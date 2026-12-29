@@ -1,6 +1,6 @@
 import type { Use } from "@program/targets/control/events";
 import { design } from "../../../design.js";
-import type { Refusal } from "@program/rows/program";
+import type { Refusal } from "@program/targets/refusal";
 import type { Binding, SelectedBody } from "@program/targets/control/bodies";
 import type { BindingRef } from "@core/bodies/structure";
 import type { List } from "@platform/list";
