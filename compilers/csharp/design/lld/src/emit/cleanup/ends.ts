@@ -2,7 +2,8 @@ import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { End } from "@program/targets/control/cleanup";
-import type { Change, Guard } from "@program/targets/control/events";
+import type { ConstantId } from "@core/storage/constant";
+import type { Location, MeasuredLength, Change, Guard } from "@program/targets/control/events";
 import type { List } from "@platform/list";
 
 /** [lld] End the held value, descending detached range, outstanding offer or physical storage at its own site with its selected executor. */
@@ -17,5 +18,10 @@ export function applyChanges(frame: mut<Frame>, source: Source, changes: List<Ch
 
 /** [lld] Native flag for a guard or its entry snapshot. */
 export function flag(frame: mut<Frame>, guard: Guard, snapshot: boolean): uint32 {
+    design();
+}
+
+/** [lld] Use the named measured result, a supplied location or a fixed endpoint for the detached range. */
+function bound(frame: mut<Frame>, source: Source, input: Location | ConstantId | MeasuredLength): uint32 {
     design();
 }

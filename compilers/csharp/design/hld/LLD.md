@@ -416,3 +416,13 @@ An ordinary local surviving a pause is already a native continuation
 field. The execution object needs its own address fields for incoming
 byrefs with independent backing. A managed local cell does not need
 a second holder. The native function captures its executor directly.
+
+### Constants and bounds
+
+`Layout.cells` records constant ids at registration. A loan can add a
+cell after module demands without rebuilding the set from native data.
+A dynamic index uses the saved selector for both check and access. For
+an explicit length check, observe `MeasuredLength.base` once through the
+evaluated receiver. Store its extent at `MeasuredLength.at` in
+`MeasuredLength.binding`. Subsequent range cleanup reads this same
+binding. A proved access has no additional length operation.

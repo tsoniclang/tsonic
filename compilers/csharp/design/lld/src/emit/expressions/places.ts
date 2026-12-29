@@ -1,7 +1,7 @@
 import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Location, Use, BoundCheck } from "@program/targets/control/events";
+import type { Location, Use, BoundCheck, MeasuredLength } from "@program/targets/control/events";
 
 /** [lld] Choose the original local or backing, then call projection once per component of the saved path. SelectOnly never reads the occupant. */
 export function selectPlace(frame: mut<Frame>, source: Source, place: Location, root: uint32): uint32 {
@@ -25,5 +25,10 @@ export function checkBound(frame: mut<Frame>, source: Source, check: BoundCheck,
 
 /** [lld] Read the root and every supplied component, preserving its native type and ref identity. */
 export function location(frame: mut<Frame>, source: Source, place: Location): uint32 {
+    design();
+}
+
+/** [lld] Save the extent of the already evaluated collection in the measured home, after the selected index and before comparison. */
+export function measured(frame: mut<Frame>, source: Source, length: MeasuredLength, receiver: uint32): uint32 {
     design();
 }
