@@ -10,7 +10,7 @@ import type { List } from "../../../platform/list.js";
 import type { ReadyTasks } from "../selection/ready.js";
 import type { SelectionIssue } from "../selection/selection.js";
 import type { Binding, Expression, Invocation, SelectedBody, Statement } from "./bodies.js";
-import type { Cleanup } from "./cleanup.js";
+import type { CleanupPlan } from "./projection.js";
 import type { Observations } from "./observations.js";
 
 /** [lld] Private storage transferred whole into one selected owner after coverage succeeds. */
@@ -22,14 +22,14 @@ export class SelectedRows {
     /** [lld] Bind declarations, generated storage and implicit inputs in their own reference domain. */
     readonly bindings: List<Binding>;
     /** [lld] Keep one unfiltered cleanup with stable entries for every departure in these rows. */
-    readonly cleanup: Cleanup;
+    readonly cleanup: CleanupPlan;
 
     /** [lld] Take the completed rows without retaining proof tables, builders or selection state. */
     constructor(
         statements: owned<List<Statement>>,
         expressions: owned<List<Expression>>,
         bindings: owned<List<Binding>>,
-        cleanup: owned<Cleanup>,
+        cleanup: owned<CleanupPlan>,
     ) {
         design();
     }
@@ -50,12 +50,14 @@ export function invocation(view: Observations, expression: ExpressionRef): Invoc
  * Bind the existing statement and expression alternatives in place order.
  * Substitute Use, Invocation and Suspension for their private inputs. Carry
  * each point and reference into the selected owner, including decisions,
- * spread installations, fallthrough, traversal and loop destinations. Keep
- * the definition and actuals of the closed body, early producer close, exact
- * signature, receiver, captures, form, sites and verified cost.
+ * Prefix effects inside their operand, spread installations, fallthrough,
+ * traversal and loop destinations. Keep the closed definition and actuals,
+ * early producer close, exact signature, receiver, captures, form, sites and
+ * verified cost. Publish canSuspend from the reachable possible suspensions
+ * in Departures.
  *
  * Require matching owner, role, type, child order, local effects and complete
- * Departures for every retained phase. Check the full cleanup and every
+ * Departures for every retained phase. Check CleanupPlan.valid and every
  * nested reference before ownership passes to SelectedBody. Locate a mismatch
  * at its demand and related failing site. Return no partially populated rows.
  */

@@ -22,7 +22,7 @@ import type { BodyId, ExternalId } from "../../../core/storage/key.js";
 import type { CallSignature } from "../../../core/storage/signature.js";
 import type { MachineTarget } from "../../../core/operations/machine.js";
 import type { SourceSite } from "../../rows/program.js";
-import type { Event, Interval, Location, Support, Suspension, Use } from "./events.js";
+import type { Event, Location, Support, Suspension, Use } from "./events.js";
 import type { Cleanup } from "./cleanup.js";
 import type { SelectedRows } from "./publication.js";
 
@@ -227,25 +227,37 @@ export class Expression {
     }
 }
 
-/** [lld] Preserve the required lifetime while leaving layout to the writer. */
+/** [lld] State the representation obligations of a binding. The native layout remains a writer decision. */
 export class Storage {
-    /** [lld] Use and end extent on each relevant path. */
-    readonly interval: Interval;
-    /** [lld] Owners required through conversions and loans. */
-    readonly support: List<Support>;
-    /** [lld] Whether the checked address remains stable. */
-    readonly stable: boolean;
-    /** [lld] Whether the binding outlives this activation. */
+    /** [lld] The backing must have a stable address for the checked accesses. */
+    readonly addressRequired: boolean;
+    /** [lld] Aliases must observe the same mutable cell. Capturing a value alone does not require one. */
+    readonly sharedCell: boolean;
+    /** [lld] A selected closure captures this binding. */
+    readonly captured: boolean;
+    /** [lld] A write to the same occupant can follow capture, including on another loop visit. */
+    readonly changedAfterCapture: boolean;
+    /** [lld] Occupancy differs between incoming paths and cannot be assumed unconditional. */
+    readonly conditional: boolean;
+    /** [lld] A partially initialized or partially moved owner must retain its individual live parts. */
+    readonly partial: boolean;
+    /** [lld] Some possible pause carries this binding. Each resumption gives its exact live list. */
+    readonly suspended: boolean;
+    /** [lld] The binding must survive its creating activation. */
     readonly escapes: boolean;
-    /** [lld] Suspension points requiring this binding. */
-    readonly across: List<Point>;
+    /** [lld] Required backing and rights, including through conversions and cleanup. */
+    readonly support: List<Support>;
 
     constructor(
-        interval: owned<Interval>,
-        support: owned<List<Support>>,
-        stable: boolean,
+        addressRequired: boolean,
+        sharedCell: boolean,
+        captured: boolean,
+        changedAfterCapture: boolean,
+        conditional: boolean,
+        partial: boolean,
+        suspended: boolean,
         escapes: boolean,
-        across: owned<List<Point>>,
+        support: owned<List<Support>>,
     ) {
         design();
     }
@@ -300,6 +312,8 @@ export class SelectedBody {
     readonly signature: Signature;
     /** [lld] Sequence at the start of execution. */
     readonly root: StatementRef;
+    /** [lld] Some reached suspension has a possible verified pause, independent of immediate completion. */
+    readonly canSuspend: boolean;
     /** [lld] First producer request and unopened close, absent for nonproducers. */
     readonly initial: Suspension | null;
     /** [lld] Verified size for an existing native hint. */
@@ -318,6 +332,7 @@ export class SelectedBody {
         form: Form,
         signature: owned<Signature>,
         root: StatementRef,
+        canSuspend: boolean,
         initial: owned<Suspension | null>,
         cost: uint32,
         rows: owned<SelectedRows>,
