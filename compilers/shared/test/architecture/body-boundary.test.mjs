@@ -27,7 +27,9 @@ function readers() {
         const base = "compilers/" + target + "/";
         files.push(...production(base + "src"));
         for (const folder of ["reader", "command", "host"]) {
-            if (existsSync(resolve(root, base + folder))) files.push(...production(base + folder));
+            if (existsSync(resolve(root, base + folder))) {
+                files.push(...production(base + folder));
+            }
         }
     }
     return auditReaders(files, root);
@@ -45,7 +47,11 @@ test("every production writer uses the selected body interface and the CLI canno
             assert.ok(group?.files > 0, name + " has no inspected source files");
             const issues = group.issues.slice();
             if (targets.includes(name)) {
-                for (const key of bodyReads) if (!group.reads.has(key)) issues.push("Missing typed call to " + key);
+                for (const key of bodyReads) {
+                    if (!group.reads.has(key)) {
+                        issues.push("Missing typed call to " + key);
+                    }
+                }
             }
             assert.equal(issues.length, 0, report(issues));
         });
@@ -54,10 +60,15 @@ test("every production writer uses the selected body interface and the CLI canno
 
 test("shared does not grant proof reads or ship the former reader", () => {
     const issues = proofGrants(targetGrants());
-    for (const path of sources) if (path.startsWith("program/reads/")) issues.push("bootstrap " + path);
+    for (const path of sources) {
+        if (path.startsWith("program/reads/")) {
+            issues.push("bootstrap " + path);
+        }
+    }
     const folder = resolve(root, "compilers/shared/src/program/reads");
-    if (existsSync(folder))
+    if (existsSync(folder)) {
         issues.push(...readdirSync(folder, { recursive: true }).map(path => "program/reads/" + path));
+    }
     assert.equal(issues.length, 0, report(issues));
 });
 
@@ -86,7 +97,9 @@ test("aliases, exports, import types and literal dependencies cannot bring back 
             'export type { Verified as Checked } from "../../core/bodies/verified.js";',
         ],
     ];
-    for (const text of illegal) assert.ok(sample(text, other).issues.length, text);
+    for (const text of illegal) {
+        assert.ok(sample(text, other).issues.length, text);
+    }
     assert.deepEqual(
         proofGrants([
             ["core/operations/machine", ["MachineTarget"]],
@@ -111,8 +124,9 @@ test("a typed receiver distinguishes an inferred proof read from a target-owned 
         'function f(row: Instance){return row["code"];}',
         "function f(row: Instance){const {code: saved}=row; return saved;}",
         "function f(row: Instance,key: string){return row[key];}",
-    ])
+    ]) {
         assert.match(sample(types + text).issues.join("\n"), /private proof access Instance/);
+    }
     const local = sample("class BlockId {code=1; body() {return this.code;}} new BlockId().body();");
     assert.deepEqual(local.issues, []);
     assert.equal(local.reads.size, 0);

@@ -25,7 +25,9 @@ export function runSelected(api, body, targets, inputs, calls) {
             seen.add(key.position);
             const entry = cleanup.entries[key.position];
             const route = api.variantFailure(entry.failure);
-            if (route === "PassOn") return result;
+            if (route === "PassOn") {
+                return result;
+            }
             assert.equal(route, "EnterCleanup");
             const work = cleanup.entries[entry.failure.value.entry.position];
             assert.equal(api.variantStart(work.start), "OrderedStart");
@@ -35,13 +37,15 @@ export function runSelected(api, body, targets, inputs, calls) {
             for (const end of form.value.ends.slice(work.start.value.index)) {
                 assert.equal(end.condition, null);
                 assert.equal(api.variantWork(end.work), "EndValue");
-                const error = calls.end(local(end.work.value.value.root), "caller");
+                const error = calls.end(local(end.work.value.value.root), "caller", end.work.value.hook);
                 if (error !== null) {
                     assert.ok(end.fails);
                     replacement = error;
                 }
             }
-            if (replacement === null) return result;
+            if (replacement === null) {
+                return result;
+            }
             result = replacement;
             departure = work.onFailure;
             assert.ok(departure, "missing end failure continuation");
@@ -52,15 +56,21 @@ export function runSelected(api, body, targets, inputs, calls) {
         const node = api.textExpression(body, use.expression);
         const kind = api.variantExpression(node.kind);
         const op = node.kind.value;
-        if (kind === "Read") return { returned: local(op.root) };
+        if (kind === "Read") {
+            return { returned: local(op.root) };
+        }
         assert.equal(kind, "Call");
         assert.equal(api.variantTarget(op.target.target), "Instance");
         const name = targets.get(op.target.target.value.position);
         const args = [];
         for (const child of op.inputs) {
             const result = expression(child);
-            if ("raised" in result) return result;
-            if (child.save !== null) bindings.set(child.save.position, result.returned);
+            if ("raised" in result) {
+                return result;
+            }
+            if (child.save !== null) {
+                bindings.set(child.save.position, result.returned);
+            }
             assert.deepEqual(child.handoff, op.handoff);
             args.push(result.returned);
         }

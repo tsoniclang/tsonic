@@ -52,7 +52,9 @@ class Environment {
     }
 
     end(value) {
-        if (!value?.sequence) return null;
+        if (!value?.sequence) {
+            return null;
+        }
         assert.ok(this.held.delete(value), "unknown or already closed sequence");
         const site = "end " + value.sequence;
         this.events.push(site);
