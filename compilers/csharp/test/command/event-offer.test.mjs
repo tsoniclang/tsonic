@@ -1,6 +1,6 @@
 import { application, moduleSource } from "../support/project.mjs";
 import assert from "node:assert/strict";
-import { spawnSync, execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
@@ -122,7 +122,6 @@ function project(main) {
     mkdirSync(join(cwd, "src"));
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
     writeFileSync(join(cwd, "src/main.ts"), main);
-    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
     const tool = resolve(process.env.TSONIC_CSHARP_COMMAND);
     const build = spawnSync(process.execPath, [tool, "build"], { cwd, timeout: 60000, encoding: "utf8" });
     assert.equal(build.status, 0, build.stderr + build.stdout);

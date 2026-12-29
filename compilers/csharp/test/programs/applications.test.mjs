@@ -26,7 +26,6 @@ function runProgram(files, inputs) {
     writeFileSync(join(cwd, "src/print.cs"), printer);
     const options = { cwd, encoding: "utf8", timeout: 60000 };
     const command = resolve(process.env.TSONIC_CSHARP_COMMAND);
-    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], options);
     execFileSync(process.execPath, [command, "build"], options);
     execFileSync("dotnet", ["build", "Example.csproj", "--no-restore", "--disable-build-servers", "-m:1"], options);
     const result = spawnSync("dotnet", ["bin/Debug/net11.0/Example.dll", ...inputs], options);

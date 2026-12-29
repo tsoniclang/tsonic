@@ -138,7 +138,7 @@ ${pack ? `<ItemGroup><None Include="../../${runtime}" Pack="true" PackagePath="r
             ...(pack ? ["-o", feed] : []),
         ]);
     }
-    application(cwd);
+    application(cwd, { restore: false });
     const file = join(cwd, "Example.csproj");
     writeFileSync(
         file,
@@ -278,7 +278,7 @@ public static class probe {
 
 function loopProject(source, exports) {
     const cwd = temporaryDirectory("csharp loop ");
-    application(cwd);
+    application(cwd, { restore: false });
     const put = (file, text) => writeFileSync(join(cwd, file), text);
     mkdirSync(join(cwd, "src"));
     put("src/main.ts", source);

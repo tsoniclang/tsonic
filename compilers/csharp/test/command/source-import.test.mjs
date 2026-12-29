@@ -17,7 +17,6 @@ function project(main, first = "reader/packages/assets.cs") {
     copyFileSync("test/cost/waits/clock.cs", join(cwd, "src/right/tools.cs"));
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
     writeFileSync(join(cwd, "src/main.ts"), main);
-    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
     return cwd;
 }
 

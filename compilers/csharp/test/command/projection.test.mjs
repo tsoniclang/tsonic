@@ -560,7 +560,6 @@ export function run(n:int32):int32 {
     return pair.first;
 }`,
     );
-    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd, timeout: 30000 });
     run(cwd, manifest => {
         assert.equal(manifest.exports[0].executor, null);
         return `class Probe { static void Main() { if(Api.run(17)!=3) throw new Exception(); } }`;

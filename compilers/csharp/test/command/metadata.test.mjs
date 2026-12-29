@@ -48,7 +48,6 @@ class Probe {
 
 test("a property-only request permits whole values and refuses an address or a field-only marker", () => {
     const cwd = project({ main: "src/main.ts", targets: ["csharp"] });
-    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd, timeout: 60000 });
     const property = "attr({ n: NotifyParentProperty(true) });";
     const field = "attr({ n: NonSerialized() });";
     const source = (attributes, edit) => `import { attr } from "lang:attributes";
@@ -189,7 +188,6 @@ export function main(): void {
 
 test("a framework span writes the caller's bytes without replacing the range", () => {
     const cwd = project({ main: "src/main.ts", targets: ["csharp"] });
-    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd, timeout: 60000 });
     build(
         cwd,
         `import { Guid } from "System";
@@ -205,7 +203,6 @@ export function main(): void {
 
 test("an omitted span overload keeps its exact input type without a passing mode", () => {
     const cwd = project({ main: "src/main.ts", targets: ["csharp"] });
-    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd, timeout: 60000 });
     const source = `import { BitConverter } from "System";
 export function main(): void {
     let data: uint8[] = [0, 0, 0, 0];
@@ -363,7 +360,7 @@ class Probe {
 });
 
 function assembly(source) {
-    const cwd = project({ main: "src/main.ts", targets: ["csharp"] });
+    const cwd = project({ main: "src/main.ts", targets: ["csharp"] }, { restore: false });
     const lib = join(cwd, "node_modules", "probe");
     mkdirSync(lib, { recursive: true });
     writeFileSync(
@@ -477,7 +474,7 @@ export function main(): void { const n = new Name_1(); }`,
 });
 
 function genericClient(signature) {
-    const cwd = project({ main: "src/main.ts", targets: ["csharp"] });
+    const cwd = project({ main: "src/main.ts", targets: ["csharp"] }, { restore: false });
     writeFileSync(
         join(cwd, "src/Native.ts"),
         `import { Plain } from "lang:capabilities";
@@ -507,7 +504,7 @@ export function main(): void {
 });
 
 test("ordinary CLR references use the selected Release image and refuse missing or stale output", () => {
-    const cwd = project({ main: "src/main.ts", targets: ["csharp"] });
+    const cwd = project({ main: "src/main.ts", targets: ["csharp"] }, { restore: false });
     const lib = join(cwd, "node_modules", "lib");
     mkdirSync(lib, { recursive: true });
     const provider = join(lib, "Lib.csproj");
@@ -626,8 +623,8 @@ export function main(): void { if(next() !== 3) throw new Error('next'); }`;
     execFileSync("dotnet", ["run", "--project", file, "-c", "Release"], { cwd, timeout: 60000 });
 });
 
-test("an empty platform question checks a source library's framework without restore or emit", () => {
-    const cwd = project({ targets: ["csharp"] });
+test("a source library checks the framework before requiring the installed driver graph", () => {
+    const cwd = project({ targets: ["csharp"] }, { restore: false });
     writeFileSync(join(cwd, "src/area.ts"), "export function area(): int32 { return 1; }");
     const file = join(cwd, "Example.csproj");
     const projectFile = readFileSync(file, "utf8");
@@ -642,9 +639,14 @@ test("an empty platform question checks a source library's framework without res
     assert.equal(bad.status, 1);
     assert.match(bad.stdout + bad.stderr, new RegExp("CSHARP_VERSION.*net8.0.*" + process.arch));
     writeFileSync(file, projectFile);
+    const missing = check();
+    assert.equal(missing.status, 1);
+    assert.match(missing.stdout + missing.stderr, /CSHARP_PROJECT.*project\.assets\.json.*dotnet restore/);
+    assert.ok(!existsSync(join(cwd, "obj/project.assets.json")));
+    assert.ok(!existsSync(join(cwd, "out/csharp")));
+    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
     const good = check();
     assert.equal(good.status, 0, good.stdout + good.stderr);
-    assert.ok(!existsSync(join(cwd, "obj/project.assets.json")));
     assert.ok(!existsSync(join(cwd, "out/csharp")));
 });
 
@@ -662,7 +664,6 @@ export function socketError(socket: Socket): int32 {
 `,
     );
     const options = { cwd, timeout: 60000, encoding: "utf8" };
-    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], options);
     const result = spawnSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "check"], options);
     assert.ifError(result.error);
     assert.equal(result.status, 0, result.stdout + result.stderr);
@@ -750,7 +751,7 @@ test("an evaluated SDK input inside marked output prevents its replacement", () 
 });
 
 test("an unresolved CLR type names the library requesting it in the application graph", () => {
-    const cwd = project({ main: "src/main.ts", targets: ["csharp"] });
+    const cwd = project({ main: "src/main.ts", targets: ["csharp"] }, { restore: false });
     const lib = join(cwd, "node_modules/provider");
     mkdirSync(join(lib, "src"), { recursive: true });
     writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { provider: "1.0.0" } }));

@@ -82,7 +82,7 @@ export function main(): void {
 test("wide constants and System.Int128 signatures retain both halves", () => {
     const cwd = temporaryDirectory("csharp wide ");
     mkdirSync(join(cwd, "src"));
-    application(cwd);
+    application(cwd, { restore: false });
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/Wide.cs"),
