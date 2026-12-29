@@ -207,6 +207,14 @@ Compare every P0 operation and built-in for identity, order and absence. Use the
 
 ## 3. Shared cases
 
+Apply the [package gates](../../../../tsonic/spec/current/lld/details/package-gates.md)
+to the distributed packages, renamed packages and an independent package
+with the same compiler and writer. Exercise all fifteen compare-exchange
+pairs from [part 26 §6](../../../../tsonic/spec/current/lld/26-public-contracts.md#6-atomic-operations).
+Combine operations with failure, suspension and cleanup. Check each success
+and its adjacent refusal or failure. Change each recorded observation in
+turn and require the comparison to detect the change.
+
 Separate failures of argument two and the callee. Check a single end in the owner. Compare early generator return and exhaustion. For `if(c) break; else continue;` change only the emitted destination with equal empty work. The independent trace must fail.
 
 Allow only P0 “Where targets may differ”. Test separate rounding, power, Node lifetime, disposal, iterator collisions and refusal sites. Mutate a native rejection before delivering await and require the later message. Check `Background` rejection and result-end failure after main, with and without a listener.

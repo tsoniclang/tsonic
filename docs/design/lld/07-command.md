@@ -297,7 +297,7 @@ Use the exact file that collection resolved inside the source folder.
 Read its adjacent `.d.ts` and use the same reader identity for the emitted
 import, including the installed-package lookup of part 6 §8. Reject a
 demanded declaration with no binding. A filename match never selects an
-implementation. Runtime roles remain separate. For the first compiler
+implementation. Use the selected external’s checked discriminant. For the first compiler
 build, bind the compiler host inputs explicitly to the verified platform
 and the command reader. Use the ordinary reader for installed dependencies.
 

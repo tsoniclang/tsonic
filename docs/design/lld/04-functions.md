@@ -221,7 +221,7 @@ If automatic iterator return does not implement exactly that action and its fail
 
 Ask P0 for the request of a loop. For an ordinary loop ask P24 `guard(code, nesting, loop)` with the placement used for that body. Move the supplied test into a JS header only at its indicated phase and only if its emitted statements reduce to one expression and the indicated exit. A body guard runs before the first iteration. A step guard in a do loop runs after each body, including a continue. Keep explicit control on null or when any additional work prevents the move.
 
-For an element request, use the evaluated backing, offset and logical limit. Emit an indexed loop, for example `for (let i = 0; i < xs.length; i++)`. Do not consult a user-modifiable iterator. Use the index directly while stable. A loan, closure or action retaining an earlier position needs its original index. A continue reaches the checked step. Use the strict upper bound for the nonnegative traversal index. For an ordinary step, `i++` requires the same binding, a discarded result and proof that the increment fits. Preserve checked or wrapping arithmetic elsewhere. Do not invert a comparison that admits NaN.
+For an element request, use the evaluated backing, offset and logical limit. Emit an indexed loop, for example `for (let i = 0; i < xs.length; i++)`. Do not consult a user-modifiable iterator. Use the index directly while stable. A loan, closure or action retaining an earlier position needs its original index. A continue reaches the checked step. Use the strict upper bound for the nonnegative traversal index. For an ordinary step, `i++` requires the same binding, a discarded result and proof that the increment fits. Elsewhere preserve the selected width and wrapping rules of §12. Do not invert a comparison that admits NaN.
 
 ### Characters
 
@@ -261,7 +261,7 @@ Use P0 “Scalar operations” in operand order. Never reassociate. Use separate
 | Exact, Wrapping, IEEE | preserve the exact result, reduce modulo the integer width or round in the selected floating format |
 | Preserve, IntegerModulo | identity, or narrow by selected policy |
 | RoundInteger, TruncateOrFault, RoundFloat | round exact integer directly, test finite truncated value against exact bounds, or round from the actual input format |
-| Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual | strict equality, strict inequality and native order operators. Numeric uses selected domain. Truth, Text and Identity have no ordered case. |
+| Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual | strict equality, strict inequality and native order operators. Numeric uses selected domain. Truth, Text, Identity and ExternalValue admit only equality and inequality. For ExternalValue compare the two values at the same checked closed external type using its specified equality. |
 
 Use exact bigint intermediates wherever JS number would lose an integer bit before a check. Limit power intermediates by reducing each product at the selected width. Normalize integer zero. For narrow floats use a direct rounding helper where double rounding can change the answer. Decompose the operands and retain guard and sticky bits, including subnormals. Preserve negative zero, infinities and NaN. No implicit conversion through a narrower format.
 
