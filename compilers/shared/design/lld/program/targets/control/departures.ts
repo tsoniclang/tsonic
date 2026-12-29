@@ -11,8 +11,7 @@ import type { borrow, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { ReadyTasks } from "../selection/ready.js";
 import type { Departure, EntryKey, Event, Suspension } from "./events.js";
-import type { Actions } from "./exits.js";
-import type { Flags } from "./flags.js";
+import type { Actions, Flags } from "./exits.js";
 import type { SignalOwners } from "./signals.js";
 import type { Observations } from "./observations.js";
 
