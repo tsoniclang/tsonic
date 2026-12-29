@@ -258,8 +258,12 @@ export const contexts = read("node", (v, node) => {
                 actuals: rows(row.actuals.map(n => v.handle("type", n))),
             });
         }
-        if (!context.nodes) context.nodes = new Map();
-        if (!result.includes(handle)) result.push(handle);
+        if (!context.nodes) {
+            context.nodes = new Map();
+        }
+        if (!result.includes(handle)) {
+            result.push(handle);
+        }
         const prior = context.nodes.get(node);
         context.nodes.set(node, { type: row.type, call: row.call ?? prior?.call ?? null });
     }
