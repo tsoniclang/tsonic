@@ -23,6 +23,7 @@ function fixture(serial, base) {
                 phase: variant("Enter"),
                 reachable: true,
                 outcomes: variant("Outcomes", {
+                    completesReceiver: false,
                     completed: variant("ContinueHere", { next }),
                     failed: variant("Impossible"),
                     left: null,
@@ -53,6 +54,7 @@ function fixture(serial, base) {
     const api = {
         variantStart: value => value.tag,
         variantSuccess: value => value.tag,
+        variantIndex: value => value.tag,
         textStatement(_, ref) {
             reads.push(ref.position);
             return [row, end][ref.position - base];
@@ -96,12 +98,16 @@ test("body text follows each occurrence once, normalizes local references and pr
     const possible = fixture(4, 5);
     possible.row.events[0].outcomes.value.failed = null;
     assert.notEqual(possible.read(), expected);
+    const complete = fixture(4, 5);
+    complete.row.events[0].outcomes.value.completesReceiver = true;
+    assert.notEqual(complete.read(), expected);
     const range = fixture(4, 5);
     range.row.site.end += 1;
     assert.notEqual(range.read(), expected);
     const changed = fixture(4, 5);
     changed.plan.regions[0] = {
         scope: changed.row.kind.value.scope,
+        enter: changed.point,
         initial: [],
         form: { tag: "Ordered", value: { ends: [] } },
     };
@@ -131,6 +137,7 @@ test("a NoWork entry still records the sampled flags and transfer writes in orde
         };
         plan.regions[0] = {
             scope,
+            enter: row.kind.value.enter,
             initial: [
                 { guard, value: false },
                 { guard: other, value: true },
@@ -140,6 +147,9 @@ test("a NoWork entry still records the sampled flags and transfer writes in orde
         plan.entries.push(entry);
         row.events[0].outcomes.value.completed = { tag: "Path", value: { transfer: { entry: key, crossed: [] } } };
         const expected = read();
+        plan.regions[0].enter = null;
+        assert.notEqual(read(), expected);
+        plan.regions[0].enter = row.kind.value.enter;
         entry.sample = [];
         assert.notEqual(read(), expected);
         entry.sample = [guard];
@@ -153,6 +163,23 @@ test("a NoWork entry still records the sampled flags and transfer writes in orde
         return expected;
     }
     assert.equal(reading(4, 5), reading(7, 21));
+});
+
+test("an install distinguishes its computed result, a saved binding and a constant", () => {
+    function reading(serial, base) {
+        const { read, id, point, plan, body } = fixture(serial, base);
+        body.bindings.push({ name: "saved" });
+        const install = { source: null, at: point };
+        plan.entries.push({ key: id(0), install });
+        const computed = read();
+        install.source = { tag: "BindingRef", value: id(0) };
+        const saved = read();
+        install.source = { tag: "Constant", value: { position: 0 } };
+        const constant = read();
+        assert.equal(new Set([computed, saved, constant]).size, 3);
+        return [computed, saved, constant];
+    }
+    assert.deepEqual(reading(4, 5), reading(7, 21));
 });
 
 test("a stale child and an unclassified union both invalidate text", () => {
@@ -170,7 +197,7 @@ test("cleanup intervals and pattern transfers use occurrence and binding names",
         const scope = row.kind.value.scope;
         const acquired = { tag: "Point", value: point };
         const active = { activeFrom: acquired };
-        plan.regions[0] = { scope, initial: [], form: { tag: "Ordered", value: { ends: [active] } } };
+        plan.regions[0] = { scope, enter: point, initial: [], form: { tag: "Ordered", value: { ends: [active] } } };
         body.bindings.push({ name: "temporary" }, { name: "destination" });
         const delivery = { staged: id(0), binding: id(1), acquire: point };
         end.kind = { tag: "PatternCheck", value: { delivery } };
