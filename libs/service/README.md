@@ -1,10 +1,22 @@
 # Tsonic platform service
 
-This package supplies `service:` to the C# and Mojo platform packages.
-Both depend on the same version. Applications use the ordinary library
-modules. They do not need to import this package or build Rust.
+The Rust platform supplies the operations. C# and Mojo use the same
+generated `@tsonic/service` package. Application authors import their
+ordinary libraries.
 
-The generated `src` directory contains the checked readers and their
-binding rules. The package settings name the matching system libraries
-under `lib/linux` and `lib/macos`. Keep the readers, rules, settings and
-libraries from a single package build together.
+## Common run
+
+Prepare the Rust checkout with its matching shared compiler, JavaScript
+bootstrap and built runtime. Use the library checkout for the same run.
+With the locked Cargo dependencies cached, run
+
+```sh
+node service/build.mjs ../tsonic-rust ../service-run
+```
+
+The destination must be new. The script builds the current system only.
+It writes `result.json` after packing the readers and checking the
+native artifacts. Use its `producer` and `platform` directories for Rust.
+Install the entire `service` directory as `node_modules/@tsonic/service`
+for both C# and Mojo. Keep the source declarations, settings and native
+libraries together. Release staging requires Linux and macOS artifacts.

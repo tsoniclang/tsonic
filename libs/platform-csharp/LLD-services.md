@@ -40,7 +40,9 @@ or GC reachability test decides a language end.
   slots survive between jobs. Only the worker's outer finally retires
   them on exit. Shared part 9 requires a scoped group to join every
   worker and propagate the first failed join in registration order,
-  replacing any body failure.
+  replacing any body failure. Catch a body exception inside scope before
+  joining. CLR exception filters run before finally blocks. A caller
+  must only observe the outcome chosen after every join.
 * WordAccess.cs supplies the full memory fence and safe layout queries.
   Keep volatile access in the raw source using Volatile at the exact
   integer width. Use the existing U3 proof for a naturally aligned live

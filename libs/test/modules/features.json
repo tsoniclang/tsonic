@@ -1,0 +1,232 @@
+[
+    {
+        "entry": "js-abort/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "js-base64/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "js-console/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "js-crypto/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "js-date/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "js-events/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "js-fetch/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "js-math/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "js-number/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "js-performance/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "js-streams/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "js-text/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "js-timers/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "js-uri/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "js-url/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "js-websocket/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-assert/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-buffer/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-child_process/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-console/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-crypto/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-dgram/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-dns/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-events/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-fs/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-fs-promises/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-http/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-http2/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-net/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-os/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-path/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-path-posix/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-path-win32/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-perf_hooks/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-process/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-querystring/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-readline/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-stream/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-stream-consumers/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-string_decoder/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-timers-promises/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-tty/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-url/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-util/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-worker_threads/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "node-zlib/main.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    }
+]
