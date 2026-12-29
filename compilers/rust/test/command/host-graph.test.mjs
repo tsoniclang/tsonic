@@ -1,7 +1,7 @@
 import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildCommand } from "../../build/bootstrap.mjs";
 import test from "node:test";
@@ -20,11 +20,8 @@ test("only explicit staging selects the service reader", async () => {
 });
 
 function supplier(dir) {
-    const packages = join(dir, "node_modules/@tsonic");
     const write = (file, text) => writeFileSync(join(dir, file), text);
     mkdirSync(join(dir, "src"));
-    mkdirSync(join(packages, "rust"), { recursive: true });
-    cpSync("dist/runtime", join(packages, "rust/runtime"), { recursive: true });
     supplyRuntime(dir);
     sourceFiles(write);
     run(dir, "cargo", "generate-lockfile", "--offline");

@@ -399,7 +399,7 @@ test("an immediate wait uses the caller frame and propagates the result", () => 
     assert.doesNotMatch(code, /Box::pin|task::local\(|\.wait\(\)\.await/);
     checkClient(
         project,
-        `assert!(matches!(library::next(37)?.wait().await, tsonic_runtime::task::Delivery::Delivered(37)));`,
+        `assert!(matches!(library::next(37, &library::case_driver::Executor)?.wait().await, tsonic_runtime::task::Delivery::Delivered(37)));`,
     );
 });
 

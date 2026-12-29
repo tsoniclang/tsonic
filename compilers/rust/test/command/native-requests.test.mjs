@@ -1,11 +1,10 @@
 import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { executable, supplyRuntime } from "./cli.mjs";
-import { runtime } from "../support/build.mjs";
 
 test("two packages select one native module with a locally used forwarded result", async () => {
     const dir = temporaryDirectory("rust selected names ");
@@ -15,7 +14,6 @@ test("two packages select one native module with a locally used forwarded result
     const run = (tool, ...args) => execFileSync(tool, args, { cwd: dir, encoding: "utf8", timeout: 180000 });
     mkdirSync(join(peer, "src"), { recursive: true });
     mkdirSync(join(dir, "src"));
-    cpSync(runtime, join(packages, "@tsonic/rust/runtime"), { recursive: true });
     supplyRuntime(dir);
     const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
     pkg.dependencies.peer = "1.0.0";
@@ -69,7 +67,6 @@ test("the public runtime forward binds the platform handle and its selected Clon
     const write = (name, text) => writeFileSync(join(dir, name), text);
     const run = (tool, ...args) => execFileSync(tool, args, { cwd: dir, timeout: 180000, encoding: "utf8" });
     mkdirSync(join(dir, "src"));
-    cpSync(runtime, join(dir, "node_modules/@tsonic/rust/runtime"), { recursive: true });
     supplyRuntime(dir);
     write("tsonic.json", JSON.stringify({ targets: { rust: { exports: { "src/main.ts": ["duplicate"] } } } }));
     write(

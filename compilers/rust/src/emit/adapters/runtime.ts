@@ -106,6 +106,9 @@ export function runtimeBody(
     ) {
         return new Refusal("RUST_LINK", concat("Unavailable Rust runtime operation ", role.key), site);
     }
+    if (roleTaskBackground.same(role)) {
+        tree.usage.invoke("crate::tsonic_driver::background");
+    }
     let element: Type | null = null;
     if (rolePointerCast.same(role)) {
         element = valueType(tree, forms, forms.program.types.argument(row.signature.result, 0));

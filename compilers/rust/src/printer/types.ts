@@ -229,7 +229,7 @@ export function beginInvocation(out: mut<Writer>, form: ArrowForm | null): void 
 function suppliedCall(out: mut<Writer>, tree: Tree, row: Arrow): void {
     for (let i: uint32 = 0; i < row.suppliers.count; i += 1) {
         const source = tree.suppliers.at(tree.suppliers.item(row.suppliers, i));
-        out.text(concat("if let Self::", source.tag));
+        out.text(concat("if let Self::", source.variant));
         out.text("(function) = self { return ");
         if (!row.form.plain && source.form.plain) {
             out.text("Ok(");
@@ -267,7 +267,7 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         if (source.form.pointer) {
             continue;
         }
-        out.text(concat(" if let Self::", source.tag));
+        out.text(concat(" if let Self::", source.variant));
         out.text(row.form.recursive ? "(f) = value { " : "(f) = self { ");
         if (row.form.recursive && source.form.recursive && (source.form.executor !== null) === (executor !== null)) {
             out.text("steps.boxed(Box::new(f)); return Ok(()) }");
@@ -326,7 +326,7 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     const close = concat(bounds, ">)");
     for (let i: uint32 = 0; i < row.suppliers.count; i += 1) {
         const source = tree.suppliers.at(tree.suppliers.item(row.suppliers, i));
-        out.text(concat(", ", concat(source.tag, "(")));
+        out.text(concat(", ", concat(source.variant, "(")));
         out.text(concat(source.name, ")"));
     }
     if (row.form.mixed) {

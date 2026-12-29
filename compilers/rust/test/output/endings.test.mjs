@@ -39,7 +39,7 @@ fn main() {
 });
 
 const pending = `
-use tsonic_runtime::{Owned, TryRelease, task::{begin, Task}, native_future, fault};
+use tsonic_runtime::{Owned, TryRelease, task::{started, Task}, native_future, fault};
 use std::{cell::RefCell, rc::Rc};
 fn pending(ends: &Rc<RefCell<Vec<i32>>>, n: i32, fail: bool) -> Owned<Task<i32>> {
     let ends = ends.clone();
@@ -48,7 +48,7 @@ fn pending(ends: &Rc<RefCell<Vec<i32>>>, n: i32, fail: bool) -> Owned<Task<i32>>
         if !fail { return Ok(()); }
         if n == 0 { Err(fault::bounds("first")) } else { Err(fault::wrongorder("other")) }
     });
-    Owned::new(begin(wait, |_| Ok(()), "child").unwrap(), TryRelease::try_release)
+    Owned::new(started(wait, |_| Ok(())).unwrap(), TryRelease::try_release)
 }`;
 
 test("one release per owner on the common suffix of a fallible exit", context => {

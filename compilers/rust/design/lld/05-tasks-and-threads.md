@@ -247,6 +247,13 @@ Apply the allowed target differences and result rules. Drain after success or an
 
 At a library boundary take a caller executor exactly when required. After eager polling a started handle can escape only if the incoming loans have ended. Give the host an explicit fallible close.
 
+When the library hands out a task root (`selection.outside.taskRoot()`), export
+`tsonic_driver::independent(task, &executor)`. The client may await in its own chain or give the
+owned task to this entry. The entry returns the task or a failure. Use the selected frame and
+the same retention operation as a stored call, with the independent flag set. Admit a pending
+root once. A ready task needs no registration. The same handle still owns completion and close.
+Emit private retention, background transfer and cancellation helpers only where called.
+
 If the checked frame needs an input loan after suspension, export a Rust future tied to its backing. Run the body only in the client's poll. A child started inside that poll inherits the same restriction. Record one owner link per affected registration. A ready child queues its id with that owner and wakes the client. Run ready children only in the client's next poll. A checked background transfer detaches its subtree. Independent work then runs on the loop.
 
 For example, a host may poll a read once and call `std::mem::forget(read)` before dropping the buffer. No later wake can access the buffer. Dropping the future instead runs the closing poll as for main. Test both outcomes under Miri for a direct read and a child read.

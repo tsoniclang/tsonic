@@ -4,7 +4,7 @@
 import { mkdir, readFile, readdir, realpath, symlink, writeFile } from "node:fs/promises";
 import { dirname, join, posix, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { portable, targetSources } from "@tsonic/host/build";
+import { frontendEntries, portable, targetSources } from "@tsonic/host/build";
 import { compilerImports, declaredFunctions } from "./project.mjs";
 
 export const root = fileURLToPath(new URL("..", import.meta.url));
@@ -30,7 +30,7 @@ const declared = async file => declaredFunctions(await readFile(file, "utf8"));
 export async function commandExports() {
     return {
         "backend/command/main.ts": ["main"],
-        "frontend/index.ts": await declared(new URL("host.d.ts", import.meta.resolve("@tsonic/host/build"))),
+        "frontend/index.ts": await frontendEntries(),
         "backend/src/index.ts": await declared(join(root, "build/target.d.ts")),
     };
 }
