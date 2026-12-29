@@ -59,9 +59,14 @@ function block(link: mut<Link>, statement: Statement): Block {
     return link.tree.block(statements);
 }
 
-export function deviceBound(reading: Reading, frame: mut<Frame>, check: BoundCheck, site: SourceSite): ExpressionId {
+export function deviceBound(
+    reading: Reading,
+    frame: mut<Frame>,
+    check: BoundCheck,
+    site: SourceSite,
+    length: ExpressionId,
+): ExpressionId {
     const index = checkedValue(reading, frame, check.index);
-    const length = checkedValue(reading, frame, check.length);
     const comparison = check.inclusive ? operatorLessEqual : operatorLess;
     const valid = binary(frame.link.tree, comparison, index, length);
     const test = frame.temporary(valid, false);

@@ -1,5 +1,5 @@
+import { Task, ConstructorBody, type Invocation } from "@program/targets/control/bodies";
 import { armOut } from "../values/arm.js";
-import { ConstructorBody, type Invocation } from "@program/targets/control/bodies";
 import { enterCleanup, enterScope, finishScope } from "../cleanup/entries.js";
 import {
     ReturnResult,
@@ -149,6 +149,7 @@ function writeSequence(reading: Reading, frame: mut<Frame>, id: StatementRef, no
         if (
             root &&
             !needsFrame(reading.body) &&
+            !is<Task>(reading.body.form) &&
             edge !== null &&
             is<Path>(edge) &&
             is<ReturnResult>(edge.transfer.pending.reason) &&
@@ -319,7 +320,7 @@ function writeSplit(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
         complete(reading, frame, node.end);
         return;
     }
-    checkAt(reading, frame, node.begin);
+    checkAt(reading, frame, node.begin, base);
     const left = runtimeCall2(frame.link, runtimeFirstpart, base, point);
     save(reading, frame, node.left, left);
     const right = runtimeCall2(frame.link, runtimeSecondpart, base, point);

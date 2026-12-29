@@ -1,3 +1,13 @@
+import {
+    runtimeReadyTask,
+    runtimeFailedTask,
+    runtimeReceived,
+    runtimeStepitem,
+    runtimeStepwaits,
+    runtimeStepends,
+} from "../../runtime/catalog.js";
+import { applied2 } from "../adapters/apply.js";
+import { absent } from "../../tree/literal.js";
 import { driverClose, closePaused, closeUnopened } from "./close.js";
 import {
     truth,
@@ -30,7 +40,6 @@ import {
 import { ExpressionRef } from "@core/bodies/structure";
 import { Error, is, type uint32, type borrow, type mut } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import { runtimeReceived, runtimeStepitem, runtimeStepwaits, runtimeStepends } from "../../runtime/catalog.js";
 import { Assign, Return, Evaluate, If, Protect, Variable } from "../../tree/statement.js";
 import { Binding } from "../../tree/binding.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
@@ -222,4 +231,12 @@ export function atEntry(frame: mut<Frame>): ExpressionId {
     const state = headField(frame, "state");
     const zero = integer(frame.link.tree, 0);
     return binary(frame.link.tree, operatorEqual, state, zero);
+}
+
+export function eagerAnswer(frame: mut<Frame>, result: ExpressionId | null, failed: boolean): ExpressionId {
+    const type = frame.link.program.types.argument(frame.body.signature.result.type, 0);
+    const form = valueType(frame.link, type);
+    const number = integer(frame.link.tree, frame.link.names.frames.number(frame.body.number, null));
+    const value = result ?? frame.link.tree.addExpression(absent);
+    return applied2(frame.link, failed ? runtimeFailedTask : runtimeReadyTask, form, value, number);
 }

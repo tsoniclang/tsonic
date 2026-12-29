@@ -163,7 +163,8 @@ export function invoke(
         if (is<DispatchSlot>(chosen)) {
             result = viewCall(frame, invocation, args, chosen);
         } else {
-            result = invokeNative(frame.link.tree, prepared.target, args);
+            const callable = is<Callable>(chosen) ? member(frame.link.tree, prepared.target, "call") : prepared.target;
+            result = invokeNative(frame.link.tree, callable, args);
         }
     }
     return callResult(reading, frame, call.invoke, result, invocation.fails);

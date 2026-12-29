@@ -1,6 +1,6 @@
-import type { Installation } from "../statements/stores.js";
-import { PassOn, Handler as NativeHandler, NoWork } from "@program/targets/control/cleanup";
 import {
+    MeasuredLength,
+    TestOnly,
     EntryKey,
     type Event,
     AlwaysCheck,
@@ -16,6 +16,12 @@ import {
     type Pending,
     type Arrival,
 } from "@program/targets/control/events";
+import { Task } from "@program/targets/control/bodies";
+import { eagerAnswer, finishStep } from "../suspension/resume.js";
+import { counted } from "../adapters/view.js";
+import { save } from "../expressions/places.js";
+import type { Installation } from "../statements/stores.js";
+import { PassOn, Handler as NativeHandler, NoWork } from "@program/targets/control/cleanup";
 import { followed, movedOut } from "../slots/moved.js";
 import type { Reading } from "../frame/source.js";
 import type { Fault } from "@types/domains/operators";
@@ -23,7 +29,6 @@ import { type List, rowAt, rowCount } from "@platform/list";
 import { type borrow, Error, is, type uint32, type mut } from "@platform/core";
 import { deviceBound } from "../adapters/checks.js";
 import { needsFrame } from "../../selection/frames.js";
-import { finishStep } from "../suspension/resume.js";
 import { Leave, type Point, ExpressionRef, type StatementRef } from "@core/bodies/structure";
 import { kindVoid, kindNever } from "@types/domains/domains";
 import { runtimeCheckindex, runtimeSplitcheck } from "../../runtime/catalog.js";
@@ -74,6 +79,9 @@ export function arrive(
         if (payload === null) {
             if (needsFrame(reading.body)) {
                 finishStep(frame, null);
+            } else if (is<Task>(reading.body.form)) {
+                const answer = eagerAnswer(frame, null, false);
+                frame.statement(new Return(answer));
             } else {
                 frame.statement(new Return(null));
             }
@@ -85,6 +93,9 @@ export function arrive(
             pending.mode.owned() && followed(frame.link.tree, value) ? movedOut(frame.link, type, value) : value;
         if (needsFrame(reading.body)) {
             finishStep(frame, given);
+        } else if (is<Task>(reading.body.form)) {
+            const answer = eagerAnswer(frame, given, false);
+            frame.statement(new Return(answer));
         } else {
             frame.statement(new Return(given));
         }
@@ -220,17 +231,28 @@ export function callResult(
     return result;
 }
 
-export function checkAt(reading: Reading, frame: mut<Frame>, point: Point): ExpressionId | null {
+export function checkAt(reading: Reading, frame: mut<Frame>, point: Point, base: ExpressionId): ExpressionId | null {
     const event = eventAt(reading.body, point);
     const check: borrow<Fault | BoundCheck | null> = event.check;
-    if (check !== null && is<BoundCheck>(check) && is<AlwaysCheck>(check.policy)) {
+    if (
+        check !== null &&
+        is<BoundCheck>(check) &&
+        (is<AlwaysCheck>(check.policy) || (frame.link.test && is<TestOnly>(check.policy)))
+    ) {
+        let length: ExpressionId;
+        if (is<MeasuredLength>(check.length)) {
+            const measurement = counted(frame.link, base);
+            length = save(reading, frame, check.length.binding, measurement);
+            complete(reading, frame, check.length.at);
+        } else {
+            length = checkedValue(reading, frame, check.length);
+        }
         if (frame.link.inDevice()) {
-            const test = deviceBound(reading, frame, check, event.site);
+            const test = deviceBound(reading, frame, check, event.site, length);
             complete(reading, frame, point);
             return test;
         }
         const index = checkedValue(reading, frame, check.index);
-        const length = checkedValue(reading, frame, check.length);
         const place = frame.link.place(event.site);
         const checkValue = runtimeCall3(
             frame.link,

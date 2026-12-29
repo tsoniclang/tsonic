@@ -123,10 +123,9 @@ function leave(link: mut<Link>, type: Id<Type>): Method {
 }
 
 // Every producer uses the same request and close protocol.
-function consume(link: mut<Link>, type: TypeId, item: Id<Type>): Method {
+function consume(link: mut<Link>): Method {
     let parameters = new IdList<Parameter>();
-    const loan = link.layout.releaseLooped(type);
-    const consumer = new Consumer(link, parameters, item, loan);
+    const consumer = new Consumer(link, parameters);
     let body = new IdList<Statement>();
     const self = link.tree.addExpression(receiver);
     const args = consumer.arguments(take(link.tree, self));
@@ -156,7 +155,7 @@ export function writeSequence(link: mut<Link>, type: TypeId): void {
     if (rowCount(rows) > 0 || link.names.frames.nativeSource(type)) {
         const element = link.program.types.argument(type, 0);
         const item = valueType(link, element);
-        const method = consume(link, type, item);
+        const method = consume(link);
         methods.append(link.tree.methods.add(method));
         const loan = link.layout.releaseLooped(type);
         const input = frameInput(link, loan);

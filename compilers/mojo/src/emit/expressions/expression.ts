@@ -211,7 +211,7 @@ function writeProjection(
     }
     if (is<Element<Use>>(part)) {
         const selector = required(reading, frame, part.selector);
-        const checked = checkAt(reading, frame, part.bounds);
+        const checked = checkAt(reading, frame, part.bounds, base);
         const element = frame.link.tree.addExpression(new Subscript(base, selector));
         if (checked === null) {
             return element;

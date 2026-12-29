@@ -493,6 +493,25 @@ struct Task[T: Movable](Movable, not Deinitable else "a defect of the compiler: 
 
 
 @always_inline
+def ready_task[T: Movable](var value: T, number: UInt32) -> Task[T]:
+    """A task with no suspension retains only its completed answer."""
+    var answer = Base[T]()
+    answer.value.fill(value^)
+    answer.head.ended = True
+    answer.head.answered = True
+    return Task[T](makeframe(answer^, number))
+
+
+@always_inline
+def failed_task[T: Movable](var failure: Failure, number: UInt32) -> Task[T]:
+    var answer = Base[T]()
+    answer.head.failure = failure^
+    answer.head.ended = True
+    answer.head.answered = True
+    return Task[T](makeframe(answer^, number))
+
+
+@always_inline
 def start_task[F: Suspended, //, T: Movable](
     var frame: F, number: UInt32, loop: F.StepInput,
 ) -> Task[T]:

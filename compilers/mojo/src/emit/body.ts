@@ -1,7 +1,11 @@
-import { type uint32, move, type mut } from "@platform/core";
+import { Task, type Domain } from "@program/targets/control/bodies";
+import { is, type uint32, move, type mut } from "@platform/core";
+import { eagerAnswer } from "./suspension/resume.js";
+import { Handler, Protect, Return } from "../tree/statement.js";
+import { Binding } from "../tree/binding.js";
+import { take, reference, method0 } from "./frame/expression.js";
 import { rowAt, rowCount } from "@platform/list";
 import { plainType } from "../layout/shape.js";
-import { method0 } from "./frame/expression.js";
 import { save } from "./expressions/places.js";
 import type { Program } from "@program/rows/program";
 import { needsFrame } from "../selection/frames.js";
@@ -12,7 +16,6 @@ import { Reading, selectedBody } from "./frame/source.js";
 import { bindInputs, sourceRoutine } from "./routine.js";
 import { writeStatement } from "./statements/statement.js";
 import { writeSuspended } from "./types/activation.js";
-import type { Domain } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/control/select";
 import type { Routine } from "../tree/routine.js";
 import type { Link } from "./frame/link.js";
@@ -46,5 +49,18 @@ export function writeBody(
     }
     writeStatement(reading, frame, body.root);
     const code = frame.end();
+    if (is<Task>(body.form) && body.signature.fails) {
+        const failure = frame.link.tree.bindings.add(new Binding("failure"));
+        frame.begin();
+        const value = reference(frame.link.tree, failure);
+        const moved = take(frame.link.tree, value);
+        const answer = eagerAnswer(frame, moved, true);
+        frame.statement(new Return(answer));
+        const caught = frame.end();
+        frame.begin();
+        frame.statement(new Protect(code, new Handler(failure, caught), null));
+        const wrapped = frame.end();
+        return sourceRoutine(frame.link, body, inputs, wrapped);
+    }
     return sourceRoutine(frame.link, body, inputs, code);
 }

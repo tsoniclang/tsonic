@@ -258,3 +258,7 @@ export const runtimeDuplicate = new RuntimeName(listFile, "duplicate", false);
 
 export const runtimeCheckedscalar = new RuntimeName(faultFile, "checkedscalar", true);
 export const runtimeEnddetached = new RuntimeName(listFile, "enddetached", false);
+
+export const runtimeReadyTask = new RuntimeName(frameFile, "ready_task", false);
+export const runtimeFailedTask = new RuntimeName(frameFile, "failed_task", false);
+export const runtimeFreeframe = new RuntimeName(frameFile, "freeframe", false);
