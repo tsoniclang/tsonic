@@ -6,7 +6,7 @@
 import { design } from "../../../design.js";
 import type { Pause } from "../../../core/bodies/links.js";
 import type { ActionId, StartId } from "../../../core/bodies/release.js";
-import type { Occurrence } from "../../../core/bodies/structure.js";
+import type { Occurrence, Point } from "../../../core/bodies/structure.js";
 import type { borrow, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { ReadyTasks } from "../selection/ready.js";
@@ -30,18 +30,28 @@ export class Departures {
     /** [lld] Preserve the verifier's ordering of changes, including guarded writes before presence changes. */
     readonly flags: Flags;
 
+    /** [lld] A reached operation has a Suspend start with a Possible answer. Independent of ReadyTasks.completes. */
+    readonly canSuspend: boolean;
+
     /** [lld] Join the selected local effect and immediate-delivery proofs with the verified starts. */
     constructor(view: Observations, ready: ReadyTasks) {
         design();
     }
 
     /** [lld]
-     * One event per recorded phase. Keep check and fault sites even when the
-     * enclosing signature is total. Use Yes and No at each evaluating decision,
-     * Left on a transfer and distinct Completed, Failed, Exhausted and Closed
-     * exits where applicable. Keep a failed-end-only path to a catch.
-     * Use ContinueHere only for an internal continuation with no transfer.
-     * Impossible requires an exclusion or a selected proof for that exit.
+     * Publish one event at each exact recorded point. Keep the original site
+     * even for a local failure in a total function. For a bound preserve its
+     * evaluated operands and inclusive comparison. A nonfailing bound is
+     * Proven. A possible failure is TestOnly when acknowledged and AlwaysCheck
+     * otherwise. Changing test mode never changes the verifier's answer.
+     *
+     * Publish a single Outcomes directly, including the empty context in a
+     * body without waits or protected transfers. Only distinct contexts need
+     * a list. Name the yes and no answers on the deciding child, the failed
+     * answer on the invoking call and the replacement entry on the store's
+     * replace point in that context. Preserve a catch reached only by a failed
+     * end. ContinueHere is internal to a construct. Impossible requires proof.
+     * Null is reserved for a signal inapplicable to the phase.
      */
     events(node: Occurrence): List<Event> {
         design();
@@ -49,12 +59,19 @@ export class Departures {
 
     /** [lld]
      * Resolve the pause and resume without replaying the completed prefix.
-     * Preserve a required turn or cancellation opportunity on immediate success.
+     * Map ReadyTasks.at to the producing call expression, closed BodyId and
+     * inline resumption requirement. Preserve any required scheduling turn and
+     * cancellation opportunity on immediate success.
      * For each frame match its own Outcomes row. Request and value select
-     * Completed, error selects Failed, exhaustion selects Exhausted. Close uses
-     * Closed in that same row, even inside a suspended finalizer.
+     * completed, error selects failed, exhaustion selects exhausted. Close
+     * uses closed in the same row, even inside a suspended finalizer.
      */
     suspension(pause: Pause): Suspension {
+        design();
+    }
+
+    /** [lld] Resolve the applicable contextual entry for a replacement at its exact store point. */
+    replacement(point: Point, context: uint32): EntryKey | null {
         design();
     }
 
@@ -65,8 +82,9 @@ export class Departures {
 
     /** [lld]
      * Number the inner entry and each checked outward transition by crossed
-     * scope position. Give an exit with no scope a direct entry too. Preserve
-     * these keys for all storage projections of the selected body.
+     * scope position. Reserve preceding work at its own entry and give an
+     * exit without a scope a direct entry. Keep these keys stable across
+     * storage projections of the selected body.
      */
     entry(start: StartId, position: uint32): EntryKey {
         design();
@@ -83,7 +101,9 @@ export class Departures {
 
     /** [lld]
      * Require complete, unique signals per context, matching changes, reachable
-     * arrivals and continuations, delivery cases, failed-end tails and close.
+     * arrivals and continuations, replacement entries, delivery cases,
+     * failed-end tails and close. Confirm every event's owner, node and phase
+     * against its actual position and every bound against its checked inputs.
      * Refuse a missing or conflicting answer before exposing a body.
      */
     complete(): boolean {

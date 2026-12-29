@@ -6,7 +6,7 @@
 import type { BodyRows } from "../core/bodies/body.js";
 import type { Child, Pause, StatementRow } from "../core/bodies/links.js";
 import type { Choose, StatementKind, Traversal } from "../core/bodies/statements.js";
-import type { StatementRef } from "../core/bodies/structure.js";
+import type { Point, StatementRef } from "../core/bodies/structure.js";
 import { design } from "../design.js";
 import type { List } from "../platform/list.js";
 import type { Occurrences } from "./occurrences.js";
@@ -29,7 +29,7 @@ export function statements(ids: Occurrences, rows: BodyRows): List<StatementRow>
  * Rebind return and throw payloads, CloseBody, and the transfer and three pause points of each offer.
  * Map exact break and continue targets, including forward references. Never re-resolve a label.
  */
-function statement(ids: Occurrences, rows: BodyRows, id: StatementRef): StatementKind<Child, Pause> {
+function statement(ids: Occurrences, rows: BodyRows, id: StatementRef): StatementKind<Child, Pause, Point> {
     design();
 }
 
@@ -48,6 +48,10 @@ function choice(ids: Occurrences, rows: BodyRows, value: Choose<Child>): Choose<
  * body, exhaustion, close, continue and break on the same traversal. Rebind even the points of an empty body.
  * Ordinary loops keep initializer, before/after test position and step separately from these protocols.
  */
-function traversal(ids: Occurrences, rows: BodyRows, value: Traversal<Child, Pause>): Traversal<Child, Pause> {
+function traversal(
+    ids: Occurrences,
+    rows: BodyRows,
+    value: Traversal<Child, Pause, Point>,
+): Traversal<Child, Pause, Point> {
     design();
 }
