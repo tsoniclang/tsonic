@@ -521,12 +521,19 @@ export class Outcomes {
     readonly closed: Outcome | null;
     /** [lld] At a store or update's replace point, enter this work before completing the store. */
     readonly replacement: EntryKey | null;
+    /** [lld]
+     * Payload type actually deliverable from this return, successful provider task
+     * call, wait or offer in this context. Null if none can reach the recipient,
+     * including a saved return displaced along every continuation.
+     */
+    readonly delivered: TypeId | null;
 
     constructor(
         completion: owned<Completion>,
         alternatives: owned<Alternatives>,
         context: owned<Context>,
         replacement: EntryKey | null,
+        delivered: TypeId | null,
     ) {
         design();
     }
@@ -596,12 +603,18 @@ export class Event {
     readonly changes: List<Change>;
     /** [lld] One row directly. A list is used only for two or more distinct contexts. */
     readonly outcomes: Outcomes | List<Outcomes>;
+    /** [lld]
+     * At AppendRange.install only, the matching destination store when the verified
+     * prefix can be given to that store. Null for an ordinary copy or any other event.
+     */
+    readonly giveTo: StatementRef | null;
 
     constructor(
         source: EventSite,
         check: owned<Fault | BoundCheck | null>,
         changes: owned<List<Change>>,
         outcomes: owned<Outcomes | List<Outcomes>>,
+        giveTo: StatementRef | null,
     ) {
         design();
     }

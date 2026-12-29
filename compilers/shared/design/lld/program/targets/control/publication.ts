@@ -48,6 +48,15 @@ export function bindPlan(exits: Departures, bindingCount: uint32): CleanupPlan |
  * chosen instance through SelectedKernels.deviceNumber, preserving its
  * distinct binding even if its code is shared. Separate argument and post-handoff
  * failures. A missing contract or unresolved target prevents publication.
+ *
+ * Resolve callback-bearing formal inputs against the selected supplier graph once.
+ * Translate each invocation to its number in this domain and preserve the two
+ * executor requirements separately. Use an empty set for a proved absence,
+ * including a noncallback formal. Keep an unknown set null. A receiver has its
+ * own child and never shifts a published formal by one. Read retainsTask from
+ * selected demand at the producer, including indirect and provider calls.
+ * A direct await needs no separate root. Keeping the result pending across
+ * another await does. Do not infer retention from adjacency or task type.
  */
 export function invocation(view: Observations, expression: ExpressionRef): Invocation | null {
     design();
@@ -61,7 +70,16 @@ export function invocation(view: Observations, expression: ExpressionRef): Invoc
  * traversal and loop destinations. Keep the closed definition and actuals,
  * early producer close, exact signature, receiver, captures, form, sites and
  * verified cost. Publish canSuspend from the reachable possible suspensions
- * in Departures.
+ * in Departures. Transfer the complete ordered binding table once, without
+ * duplicating its rows for lookup or storage planning.
+ *
+ * For the first certain ordinary loss follow possible selected starts and
+ * their ordered work, including displacement of an owned pending result.
+ * Exclude close and raising departures and skip unproved guarded releases.
+ * Follow mandatory owned fields through types with ordinary structural ends.
+ * A nullable link, partial remainder or custom hook alone proves no loss.
+ * Preserve the losing site and the field name and declaration or unique
+ * creation site. Retain no target-specific refusal or diagnostic wording.
  *
  * Require matching owner, role, type, child order, local effects and complete
  * Departures for every retained phase. Require a valid bound plan and check every

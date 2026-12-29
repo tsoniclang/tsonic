@@ -17,9 +17,13 @@
  *
  * evaluate/client/{bodies,builder,functions,instances,operations,references,releases,routes}
  * program/{client,machine-ends,publication,walk,entry/conversions,typing/expressions,typing/instances}
- * program/ownership/{construction,ending,forms,mutations,pattern,replay,ticket,ticket/frame}
+ * program/ownership/{construction,ending,forms,mutations,pattern,replay,structure,ticket,ticket/frame,ticket/tree,ticket/uses}
  * verify/{cleanup/produced,draft,model,random/observations,random/placement}
  * evaluate/build.mjs and verify/bodies.mjs pass the test project to the draft.
+ * ticket/tree writes the named calls, loop, wait, protected region and
+ * finalizer of the Ticket examples alongside their proof. Each test project
+ * shares its stamp source with the entry, hook and driver and keeps it for
+ * selection. A standalone reader may discard its source after construction.
  * Verification homes and error slots added after sealing stay with verification.
  */
 
@@ -82,7 +86,8 @@ export class Builder {
     }
 
     /** [lld]
-     * Reserve one Test on the evaluating child before it closes. Keep this
+     * Observe the result before its Test. Reserve one Test on the evaluating
+     * child before it closes. Keep this
      * point outstanding until the corresponding choice is appended after
      * its blocks, even for an empty pair. An arm cannot consume a sibling's
      * decision. Reject a second decision on the same evaluated child.
@@ -100,8 +105,11 @@ export class Builder {
     }
 
     /** [lld]
-     * Commit the typed alternative with the phases in creation order. An
-     * open scalar retains both operands until substitution selects its form.
+     * Every expression has an Observe at formation, including a literal or
+     * binding read without proof work. Preserve an explicit observation.
+     * Otherwise supply it at the result, before a decision or at closure.
+     * Never use the parent's take as the child's observation. An open
+     * scalar retains both operands until substitution selects its form.
      */
     endExpression(
         this: mut<Builder>,

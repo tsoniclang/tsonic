@@ -1,3 +1,4 @@
+import { proofRows, proofOperation, proofBody } from "../../lowering/proof.tsonic.js";
 import { wholeSlot } from "../../../src/core/bodies/fillers.js";
 import { ArrayBuild, Begin, Join, Widen } from "../../../src/core/operations/build.js";
 import {
@@ -197,7 +198,7 @@ export function stores(program: Program): string {
 }
 
 import { IdList } from "../../../src/base/identity/list.js";
-import { Body, BodyRows, Result } from "../../../src/core/bodies/body.js";
+import { Body, Result } from "../../../src/core/bodies/body.js";
 import { rootScope, ScopeMark } from "../../../src/core/storage/marks.js";
 import { Place, type PlaceId, type Step } from "../../../src/core/storage/place.js";
 import { Run, type BodyPool, type VerifiedPool } from "../../../src/core/storage/run.js";
@@ -224,7 +225,7 @@ import {
 import { addField, addType, Answers, at, typeAt, Types } from "../model.tsonic.js";
 
 function copiedInputs(size: uint32): Body {
-    let rows = new BodyRows();
+    let rows = proofRows();
     rows.scopes.add(new ScopeMark());
     let slots = new IdList<Slot>();
     let ids = new IdList<OperationRow>();
@@ -235,11 +236,11 @@ function copiedInputs(size: uint32): Body {
     }
     for (let i: uint32 = 0; i < size; i += 1) {
         const result = rows.slots.add(new Slot(temporarySlot, typeAt(0), ownedPassing, null, rootScope()));
-        ids.append(rows.operations.add(new OperationRow(at(i), new Copy(result, new Id<Place>(i % 2)))));
+        ids.append(proofOperation(rows, new OperationRow(at(i), new Copy(result, new Id<Place>(i % 2)))));
     }
     const block = rows.block(ids);
     const inputs = rows.pool.run(slots);
-    return new Body(move(rows), inputs, new Run<Slot, BodyPool>(0, 0), null, block);
+    return proofBody(move(rows), inputs, new Run<Slot, BodyPool>(0, 0), null, block);
 }
 
 // At the last point each even copy came from input zero, each odd copy
@@ -420,7 +421,7 @@ function suffix(facts: mut<Facts>, owner: PlaceId, backing: PlaceId): ActionId {
 // A Select on the completed edge has a common suffix after either arm.
 // Only its last end touches the prefix when the stored place is selected.
 export function prefixAfterSelect(same: boolean): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     const scope = rows.scopes.add(new ScopeMark());
     const value = rows.slots.add(new Slot(new InputSlot(0), typeAt(0), ownedPassing, null, scope));
     const other = rows.slots.add(new Slot(new InputSlot(1), typeAt(0), ownedPassing, null, scope));
@@ -429,17 +430,20 @@ export function prefixAfterSelect(same: boolean): boolean {
     const place = rows.places.add(new Place(value, new Run<Step, BodyPool>(0, 0), typeAt(0)));
     const sibling = rows.places.add(new Place(other, new Run<Step, BodyPool>(0, 0), typeAt(0)));
     const changed = same ? place : sibling;
-    const read = rows.operations.add(new OperationRow(new Origin(at(0).node, roleImplicitCopy), new Copy(copy, place)));
+    const read = proofOperation(
+        rows,
+        new OperationRow(new Origin(at(0).node, roleImplicitCopy), new Copy(copy, place)),
+    );
     const item = rows.taken.add(copy);
     const parts = rows.pool.single(item);
-    const join = rows.operations.add(new OperationRow(at(1), new Join(result, parts)));
-    const write = rows.operations.add(new OperationRow(at(2), new Write(place, result, null)));
+    const join = proofOperation(rows, new OperationRow(at(1), new Join(result, parts)));
+    const write = proofOperation(rows, new OperationRow(at(2), new Write(place, result, null)));
     let ids = new IdList<OperationRow>();
     ids.append(read);
     ids.append(join);
     ids.append(write);
     const block = rows.block(ids);
-    const body = new Body(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, block);
+    const body = proofBody(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, block);
     let facts = new Facts(neverFails);
     const choice = suffix(facts, sibling, changed);
     const first = facts.starts.add(new Start(new Edge(read, wayCompleted), null, null));
@@ -512,17 +516,17 @@ import type { Subject } from "../../../src/verify/state/subjects.js";
 // Two live locals, one with a known field. A failed result loses only
 // its slot and field. A normal scope end also clears the other local.
 export function chargeEnd(budget: uint32, loss: boolean, part: boolean, changes: uint32): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     rows.scopes.add(new ScopeMark());
     const scope = rows.scopes.add(new ScopeMark());
     const first = rows.slots.add(new Slot(localSlot, typeAt(0), ownedPassing, null, scope));
     const second = rows.slots.add(new Slot(localSlot, typeAt(1), ownedPassing, null, scope));
     let ids = new IdList<OperationRow>();
     const inner = rows.block(ids);
-    const end = rows.operations.add(new OperationRow(at(3), new Scope(scope, inner)));
+    const end = proofOperation(rows, new OperationRow(at(3), new Scope(scope, inner)));
     ids.append(end);
     const block = rows.block(ids);
-    const body = new Body(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, block);
+    const body = proofBody(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, block);
     let types = new Types();
     addType(types, "nothing", false, "");
     addField(types, 1, "owned");
@@ -573,17 +577,17 @@ import { Departure } from "../../../src/verify/places/journal.js";
 // A constructor with a whole receiver (no fields) and one owned input.
 // If input cleanup fails, the receiver has not reached the caller.
 export function receiverOnFailure(fails: boolean): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     const root = rows.scopes.add(new ScopeMark());
     const input = rows.slots.add(new Slot(new InputSlot(0), typeAt(0), ownedPassing, null, root));
     const result = rows.slots.add(new Slot(resultSlot, typeAt(1), ownedPassing, null, root));
     let ids = new IdList<OperationRow>();
-    ids.append(rows.operations.add(new OperationRow(at(0), new Begin(result, typeAt(1)))));
-    const leave = rows.operations.add(new OperationRow(at(1), new Leave(new ReturnExit(result))));
+    ids.append(proofOperation(rows, new OperationRow(at(0), new Begin(result, typeAt(1)))));
+    const leave = proofOperation(rows, new OperationRow(at(1), new Leave(new ReturnExit(result))));
     ids.append(leave);
     const block = rows.block(ids);
     const inputs = rows.pool.single(input);
-    const body = new Body(
+    const body = proofBody(
         move(rows),
         inputs,
         new Run<Slot, BodyPool>(0, 0),

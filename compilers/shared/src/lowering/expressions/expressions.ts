@@ -1,18 +1,8 @@
+import { Complete as Completed } from "../../core/operations/build.js";
 import { invocation, type Invoked } from "../frame/invocation.js";
-import {
-    Handoff as HandoffPhase,
-    Acquire,
-    Check,
-    Complete,
-    Convert,
-    Install,
-    Observe,
-    SelectPlace,
-} from "../../core/bodies/structure.js";
+import { Handoff as HandoffPhase, Acquire, Complete, Convert, Observe } from "../../core/bodies/structure.js";
 import { Child, OpenQuotation, OpenScalar, type Pause } from "../../core/bodies/links.js";
 import {
-    AppendRange,
-    ArmValue,
     Cast,
     Coalesce,
     Compare,
@@ -20,19 +10,12 @@ import {
     Construct,
     type ConstructionPart,
     type ExpressionKind,
-    Element as AtIndex,
-    Field,
-    Fill as ZeroFill,
     FunctionValue,
-    Initializer,
     Interpolate,
     Literal,
-    Member,
     Negate,
-    Projection as Access,
     Read as BindingRead,
     Scalar as Numeric,
-    SharedField,
     ShortCircuit as Logical,
     TypeTest,
     Wait,
@@ -51,13 +34,13 @@ import {
     TypeKeyConstant,
     StaticConstant,
 } from "../../core/storage/constant.js";
-import type { Quotation } from "../../types/formation/quotations.js";
+
 import { Id } from "../../base/identity/id.js";
 import { ModuleConstantKey } from "../../core/storage/key.js";
 import { Place, type Step, type Taken } from "../../core/storage/place.js";
 import { Run, type BodyPool } from "../../core/storage/run.js";
 import { Error, is, move, type owned, type mut, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
+import { appendRow, createList, editRow, type List, popRow, rowCount } from "../../platform/list.js";
 import {
     kindAbsence,
     kindNever,
@@ -125,8 +108,8 @@ import { buildArray, Fill, leading, Snapshot } from "./arrays.js";
 import { close } from "./closures.js";
 import { presentArm, retained } from "./coalesce.js";
 import { emptyObject, quotedInput } from "../frame/construction.js";
-import { indexed, named, projected, rootOf, Segment } from "../places/places.js";
-import { buildRecord, takeFields } from "./records.js";
+import { indexed, named, pathKind, projected, rootOf, Segment } from "../places/places.js";
+import { buildRecord, type Spread, takeFields } from "./records.js";
 import { deliver, read } from "../places/transfers.js";
 import { argumentsOf, invoke, invokeValue, required } from "../calls/calls.js";
 import { createError } from "../frame/errors.js";
@@ -172,37 +155,6 @@ function directRead(frame: mut<Frame>, row: TypedExpression, slot: SlotId, mode:
     frame.occurrences.endExpression(frame.builder, kind, mode, null);
 }
 
-function pathKind(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): Kind {
-    const row = rows.expressions.at(id);
-    const slot = named(frame, rows, id);
-    if (slot !== null) {
-        return new BindingRead(frame.builder.binding(slot));
-    }
-    const part = row.meaning;
-    const base = frame.occurrences.child(frame.builder.point(new SelectPlace()));
-    if (is<Projection>(part)) {
-        const shared = part.shared;
-        if (shared === null) {
-            return new Access<Child>(base, new Field(part.position));
-        }
-        let members = createList<Member>();
-        for (let i: uint32 = 0; i < shared.count; i += 1) {
-            const member = rowAt(rows.members, shared.first + i);
-            appendRow(members, new Member(member.type, member.position));
-        }
-        return new Access<Child>(base, new SharedField(shared.text, row.type, move(members)));
-    }
-    if (is<Element>(part)) {
-        const bounds = frame.builder.point(new Check());
-        const index = frame.occurrences.child(bounds);
-        return new Access<Child>(base, new AtIndex<Child>(index, bounds));
-    }
-    if (is<View>(part) && part.payload) {
-        return new Access<Child>(base, new ArmValue(row.type));
-    }
-    return new Cast<Child>(base, null, null);
-}
-
 function testKind(frame: mut<Frame>, check: Tested): TypeTest<Child> {
     let types = createList<TypeId>();
     const type = frame.targets.open(check.question.pattern) ? check.question.pattern : check.split.matched;
@@ -246,11 +198,15 @@ class Expressions {
     private segments: Arena<Segment>;
     private pending: List<Task>;
     private values: List<Taken | null>;
+    private spreads: List<Spread>;
+    private lists: List<List<ConstructionPart<Child>>>;
 
     constructor() {
         this.segments = new Arena<Segment>();
         this.pending = createList<Task>();
         this.values = createList<Taken | null>();
+        this.spreads = createList<Spread>();
+        this.lists = createList<List<ConstructionPart<Child>>>();
     }
 
     private push(this: mut<Expressions>, task: Task): void {
@@ -353,6 +309,7 @@ class Expressions {
 
     // Each part after the first source goes into the list before the next one is evaluated.
     private list(this: mut<Expressions>, rows: TypedRows, id: ExpressionId, list: ListValue): void {
+        appendRow(this.lists, createList<ConstructionPart<Child>>());
         const start = leading(rows, list);
         let following: uint32 = 0;
         for (let i = list.count; i > 0; i -= 1) {
@@ -404,16 +361,19 @@ class Expressions {
         if (this.constant(frame, rows, row, visit)) {
             return;
         }
-        if (is<DefaultObject | QuotedRead>(op)) {
-            const result = is<QuotedRead>(op) ? quotedInput(frame, row, op) : emptyObject(frame, row);
+        if (is<QuotedRead>(op)) {
+            const quote = quotedInput(frame, row, op);
+            this.put(deliver(frame, row.node, quote.result, visit.mode));
+            end(frame, visit, new OpenQuotation(quote.quotation));
+            return;
+        }
+        if (is<DefaultObject>(op)) {
+            const result = emptyObject(frame, row);
+            const binding = frame.builder.binding(result);
+            const complete = frame.builder.point(new Complete());
+            frame.emitAt(new Origin(row.node, roleWritten), new Completed(result), complete);
             this.put(deliver(frame, row.node, result, visit.mode));
-            if (is<QuotedRead>(op)) {
-                end(frame, visit, new OpenQuotation(new Id<Quotation>(op.position)));
-            } else {
-                const binding = frame.builder.binding(result);
-                const complete = frame.builder.point(new Complete());
-                end(frame, visit, new Construct<Child>(binding, createList<ConstructionPart<Child>>(), complete));
-            }
+            end(frame, visit, new Construct<Child>(binding, createList<ConstructionPart<Child>>(), complete));
             return;
         }
         if (is<Read | Building | Element | Projection | View | Present | Transfer>(op)) {
@@ -427,9 +387,8 @@ class Expressions {
         }
         if (is<ArrowValue>(op)) {
             const closure = close(frame, rows, visit.id, op);
-            this.put(deliver(frame, row.node, closure, visit.mode));
-            const take = frame.builder.point(new Acquire());
-            const captures = frame.occurrences.children(op.count, take);
+            this.put(deliver(frame, row.node, closure.result, visit.mode));
+            const captures = frame.occurrences.children(op.count, closure.handoff);
             const body = frame.closure(op.arrow);
             end(frame, visit, new FunctionValue<Child>(body, move(captures)));
             return;
@@ -590,7 +549,8 @@ class Expressions {
             }
             const place = projected(frame, rows, leaf, slot, false);
             const row = rows.expressions.at(visit.id);
-            const value = test(frame, rows.expressions.at(leaf), check, place);
+            const observation = frame.builder.point(new Observe());
+            const value = test(frame, rows.expressions.at(leaf), check, place, observation);
             this.put(deliver(frame, row.node, value, visit.mode));
             const kind = testKind(frame, check);
             end(frame, visit, move(kind));
@@ -652,24 +612,24 @@ class Expressions {
             selection !== null && selection.suffix === null ? selection.project.path.leaf : visit.id,
         );
         const mode = is<Choice>(choice) && visit.mode !== null ? visit.mode : ownedPassing;
-        if (is<Choice>(choice)) {
-            const first = rows.expressions.at(choice.yes);
-            // The left has run. An impossible present value is not a written arm and cannot reach a join.
-            if (is<Present>(first.meaning) && frame.targets.kind(first.type).same(kindNever)) {
-                popRow(this.values);
-                if (selection === null || selection.suffix === null) {
-                    this.push(new ConvertInput(choice.no, row.type, mode));
-                }
-                this.child(frame, rows, visit, selection, choice.no, mode);
-                return;
-            }
-        }
         const decision = frame.occurrences.decision();
         const branch = visit.statement && is<Choice>(choice) && !is<Present>(rows.expressions.at(choice.yes).meaning);
         const fork =
             branch && is<Choice>(choice)
                 ? new Fork(test, decision, null, choice.yes, choice.no, mode)
                 : Fork.begin(frame, row, choice, test, decision, mode);
+        // An impossible present arm cannot supply a value. Keep the test
+        // with an empty positive successor and evaluate only the fallback.
+        if (is<Choice>(choice)) {
+            const first = rows.expressions.at(choice.yes);
+            if (is<Present>(first.meaning) && frame.targets.kind(first.type).same(kindNever)) {
+                popRow(this.values);
+                frame.arm();
+                const empty = frame.end();
+                this.arm(frame, rows, row, new Arm(visit, fork, empty, selection));
+                return;
+            }
+        }
         const yes = selection === null ? presentArm(frame, rows, row, fork, this.values) : null;
         this.arm(frame, rows, row, new Arm(visit, fork, yes, selection));
     }
@@ -754,18 +714,39 @@ class Expressions {
             this.called(frame, row, visit, call, op.count, false);
             return;
         } else if (is<ArrayValue>(op)) {
-            value = buildArray(frame, row, op.count, op.fill, this.values);
+            const kind = buildArray(frame, row, op, this.values);
+            const made = popRow(this.values);
+            this.put(deliver(frame, row.node, made, visit.mode));
+            end(frame, visit, move(kind));
+            return;
         } else if (is<RecordSource>(op)) {
-            takeFields(frame, rows, row, op, this.values);
+            const acquire = takeFields(frame, rows, row, op, this.values);
+            appendRow(this.spreads, acquire);
             return;
         } else if (is<ListValue>(op)) {
-            value = popRow(this.values);
+            const made = popRow(this.values);
+            const receiver = is<Id<Slot>>(made) ? made : frame.temporary(row.type);
+            const binding = frame.builder.binding(receiver);
+            const parts = popRow(this.lists);
+            const complete = frame.builder.point(new Complete());
+            this.put(deliver(frame, row.node, made, visit.mode));
+            end(frame, visit, new Construct<Child>(binding, move(parts), complete));
+            return;
         } else if (is<RecordValue>(op)) {
-            value = buildRecord(frame, rows, row, op, this.values);
+            const kind = buildRecord(frame, rows, visit.id, this.spreads, this.values);
+            const made = popRow(this.values);
+            this.put(deliver(frame, row.node, made, visit.mode));
+            end(frame, visit, move(kind));
+            return;
         } else if (is<Joining>(op)) {
             value = join(frame, rows, visit.id, this.values);
         } else if (is<Awaiting>(op)) {
-            value = wait(frame, row, popRow(this.values));
+            const input = frame.occurrences.child(frame.builder.point(new Acquire()));
+            const waiting = pause(frame.builder);
+            const result = wait(frame, row, popRow(this.values), waiting);
+            this.put(deliver(frame, row.node, result, visit.mode));
+            end(frame, visit, new Wait<Child, Pause>(input, waiting));
+            return;
         } else if (is<ResourceCall>(op)) {
             const call = operate(frame, row, op, this.values);
             this.called(frame, row, visit, call, op.count, false);
@@ -802,19 +783,10 @@ class Expressions {
         if (is<Tested>(op)) {
             const kind = testKind(frame, op);
             end(frame, visit, move(kind));
-        } else if (is<Awaiting>(op)) {
-            const input = frame.occurrences.child(frame.builder.point(new Acquire()));
-            const waiting = pause(frame.builder);
-            end(frame, visit, new Wait<Child, Pause>(input, waiting));
         } else if (is<Joining>(op)) {
             const count = partsOf(rows, visit.id).count();
             const parts = frame.occurrences.children(count, frame.builder.point(new HandoffPhase()));
             end(frame, visit, new Interpolate<Child>(move(parts)));
-        } else if (is<ArrayValue>(op) && op.fill) {
-            end(frame, visit, new ZeroFill());
-        } else if (is<ArrayValue | ListValue | RecordValue>(op)) {
-            const receiver = is<Id<Slot>>(value) ? value : frame.temporary(row.type);
-            this.construct(frame, rows, visit, op, receiver);
         } else {
             const take = frame.builder.point(is<Conversion | Shown | Read>(op) ? new Convert() : new Observe());
             const left = frame.occurrences.child(take);
@@ -840,36 +812,6 @@ class Expressions {
                 end(frame, visit, new Cast<Child>(left, null, null));
             }
         }
-    }
-
-    private construct(
-        frame: mut<Frame>,
-        rows: TypedRows,
-        visit: Visit,
-        op: ArrayValue | ListValue | RecordValue,
-        slot: SlotId,
-    ): void {
-        const receiver = frame.builder.binding(slot);
-        const count = is<RecordValue>(op) ? op.count : is<ArrayValue>(op) ? op.count : op.count;
-        let parts = createList<ConstructionPart<Child>>();
-        for (let i: uint32 = 0; i < count; i += 1) {
-            const install = frame.builder.point(new Install());
-            const value = frame.occurrences.child(install);
-            if (is<ListValue>(op) && is<ListSource>(rows.expressions.at(rows.argument(op.first, i)).meaning)) {
-                let remaining: uint32 = 0;
-                for (let k = i + 1; k < count; k += 1) {
-                    if (!is<ListSource>(rows.expressions.at(rows.argument(op.first, k)).meaning)) {
-                        remaining += 1;
-                    }
-                }
-                appendRow<ConstructionPart<Child>>(parts, new AppendRange<Child>(value, remaining, install));
-            } else {
-                const position = is<RecordValue>(op) ? (rows.part(op, i).place ?? i) : i;
-                appendRow<ConstructionPart<Child>>(parts, new Initializer<Child>(position, value, install));
-            }
-        }
-        const complete = frame.builder.point(new Complete());
-        end(frame, visit, new Construct<Child>(receiver, move(parts), complete));
     }
 
     private joined(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, task: Arm): void {
@@ -970,7 +912,8 @@ class Expressions {
             if (is<Visit>(task)) {
                 this.visit(frame, rows, task);
             } else if (is<Fill>(task)) {
-                const made = task.apply(frame, rows, this.values);
+                const last = rowCount(this.lists) - 1;
+                const made = task.apply(frame, rows, this.values, editRow(this.lists, last));
                 this.put(made);
             } else if (is<PathPart>(task)) {
                 const kind = pathKind(frame, rows, task.id);

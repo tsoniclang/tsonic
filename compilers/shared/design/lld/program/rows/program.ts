@@ -383,12 +383,15 @@ export class Program {
     }
 }
 
+/** [lld] A half-open range in the originating package instance and source module. */
 export class SourceSite implements ImplicitlyCopyable {
     readonly instance: string;
     readonly source: string;
     readonly start: uint32;
+    /** [lld] Exclusive end in the same source coordinates as start. */
+    readonly end: uint32;
 
-    constructor(instance: string, source: string, start: uint32) {
+    constructor(instance: string, source: string, start: uint32, end: uint32) {
         design();
     }
 }
@@ -404,6 +407,10 @@ export class Refusal implements ImplicitlyCopyable {
     }
 }
 
+/** [lld]
+ * Use program.site(origin) and its module for both endpoints, including pattern origins,
+ * foreign declarations and inlined operations. Never substitute a caller's end offset.
+ */
 export function siteOf(program: Program, origin: Origin): SourceSite {
     design();
 }

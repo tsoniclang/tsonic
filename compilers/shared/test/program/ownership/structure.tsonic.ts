@@ -1,10 +1,11 @@
+import { BodyStamps } from "../../../src/core/bodies/structure.js";
 import type { Outside } from "../../../src/program/types/outside.js";
 import { Run, type ProgramPool } from "../../../src/core/storage/run.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { Action } from "../../../src/core/bodies/release.js";
-import { Verified } from "../../../src/core/bodies/verified.js";
+
 import type { ExternalKey } from "../../../src/core/storage/key.js";
 import { Cleanup, type CleanupPart, ClassForm, ClassLayout, Field } from "../../../src/core/storage/layout.js";
 import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
@@ -30,8 +31,7 @@ import { ownedPassing, type TypeRow } from "../../../src/types/rows/type-rows.js
 import { failingTicketProgram } from "./ending.tsonic.js";
 import {
     addRun,
-    ticketBody,
-    ticketFacts,
+    ticketCode,
     ticketProgram,
     ticketImports,
     ticketRows,
@@ -90,8 +90,9 @@ export function nativeEnds(): boolean {
     rows.addCleanup(new Cleanup(plain, null, parts));
     rows.addCleanup(new Cleanup(list, null, parts));
     rows.addCleanup(new Cleanup(tickets, null, parts));
-    addRun(types, t, rows, new Verified(ticketBody(), ticketFacts()));
-    const program = ticketSites(move(types), move(rows));
+    let stamps = new BodyStamps();
+    addRun(types, t, rows, ticketCode(stamps, t));
+    const program = ticketSites(stamps, move(types), move(rows));
     const selected = choose(program);
     let own = zeros(program.types.count());
     const empty = new Releasing(program, selected, own);
@@ -151,8 +152,9 @@ function graph(expose: boolean, storage: boolean): boolean {
     rows.addClass(new ClassLayout(source, t.ticket, "Ticket", form, parts));
     rows.addEvidence(t.ticket, false, false);
     rows.addCleanup(new Cleanup(t.ticket, null, new Run<CleanupPart, ProgramPool>(0, 0)));
-    addRun(types, t, rows, new Verified(ticketBody(), ticketFacts()));
-    const program = ticketSites(move(types), move(rows));
+    let stamps = new BodyStamps();
+    addRun(types, t, rows, ticketCode(stamps, t));
+    const program = ticketSites(stamps, move(types), move(rows));
     const selected = choose(program);
     if (storage) {
         let needs = zeros(program.types.count());

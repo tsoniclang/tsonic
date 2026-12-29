@@ -172,6 +172,20 @@ export class Callable implements ImplicitlyCopyable {
 /** [lld] A selected machine instruction, direct function, dispatch or callable value. */
 export type Target = BodyId | ExternalId | MachineTarget | DispatchSlot | Callable;
 
+/** [lld] A selected callback and the separate effects of invoking it and ending its environment. */
+export class CallbackSupplier implements ImplicitlyCopyable {
+    /** [lld] Body number for selection.body in the call's domain. */
+    readonly invocation: uint32;
+    /** [lld] Invoking this supplier requires an executor. */
+    readonly callExecutor: boolean;
+    /** [lld] Ending its owned captures requires an executor, independently of invocation. */
+    readonly endExecutor: boolean;
+
+    constructor(invocation: uint32, callExecutor: boolean, endExecutor: boolean) {
+        design();
+    }
+}
+
 /** [lld] Effects checked at the call site in this domain. */
 export class CallEffects implements ImplicitlyCopyable {
     /** [lld] Supply `Invocation.fails` at construction. */
@@ -180,7 +194,9 @@ export class CallEffects implements ImplicitlyCopyable {
     readonly requiresExecutor: boolean;
     /** [lld] Supply `Invocation.acknowledged` at construction. */
     readonly acknowledged: boolean;
-    constructor(fails: boolean, requiresExecutor: boolean, acknowledged: boolean) {
+    /** [lld] Supply `Invocation.retainsTask` at construction. */
+    readonly retainsTask: boolean;
+    constructor(fails: boolean, requiresExecutor: boolean, acknowledged: boolean, retainsTask: boolean) {
         design();
     }
 }
@@ -201,6 +217,14 @@ export class Invocation {
     readonly requiresExecutor: boolean;
     /** [lld] Whether this operation has explicit acknowledgement. */
     readonly acknowledged: boolean;
+    /** [lld] The producer needs a root while its task remains pending independently of its consumer. */
+    readonly retainsTask: boolean;
+    /** [lld]
+     * One set per formal input in Call.inputs order, excluding the separate receiver.
+     * An empty set proves no callback can arrive. Null means unresolved.
+     * Never expose the private supplier source, operation or slot.
+     */
+    readonly suppliers: List<List<CallbackSupplier> | null>;
 
     constructor(
         effects: CallEffects,
@@ -208,6 +232,7 @@ export class Invocation {
         domain: Domain,
         signature: CallSignature | TypeId,
         device: uint32 | null,
+        suppliers: owned<List<List<CallbackSupplier> | null>>,
     ) {
         design();
     }
@@ -361,8 +386,6 @@ export class SelectedRows {
     readonly statements: List<Statement>;
     /** [lld] Keep one expression per evaluation including repeated projections of the same value. */
     readonly expressions: List<Expression>;
-    /** [lld] Bind declarations, generated storage and implicit inputs in their own reference domain. */
-    readonly bindings: List<Binding>;
     /** [lld] Keep one unfiltered cleanup with stable entries for every departure in these rows. */
     readonly cleanup: CleanupPlan;
 
@@ -370,7 +393,6 @@ export class SelectedRows {
     constructor(
         statements: owned<List<Statement>>,
         expressions: owned<List<Expression>>,
-        bindings: owned<List<Binding>>,
         cleanup: owned<CleanupPlan>,
     ) {
         design();
@@ -392,6 +414,20 @@ export class BodyIdentity implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] First certain loss of an owned task on an ordinary selected exit. */
+export class TaskLoss implements ImplicitlyCopyable {
+    /** [lld] Site of the operation that loses the task or its containing value. */
+    readonly site: SourceSite;
+    /** [lld] The mandatory owning field, or null for a directly owned task. */
+    readonly field: string | null;
+    /** [lld] Field declaration or unique creation site when known, including across modules. */
+    readonly related: SourceSite | null;
+
+    constructor(site: SourceSite, field: string | null, related: SourceSite | null) {
+        design();
+    }
+}
+
 /** [lld] Entry, initial suspension and verified execution facts. */
 export class Execution {
     /** [lld] Supply `SelectedBody.form` at construction. */
@@ -404,7 +440,16 @@ export class Execution {
     initial: Suspension | null;
     /** [lld] Supply `SelectedBody.cost` at construction. */
     readonly cost: uint32;
-    constructor(form: Form, root: StatementRef, canSuspend: boolean, initial: owned<Suspension | null>, cost: uint32) {
+    /** [lld] Supply `SelectedBody.taskLoss` at construction. */
+    readonly taskLoss: TaskLoss | null;
+    constructor(
+        form: Form,
+        root: StatementRef,
+        canSuspend: boolean,
+        initial: owned<Suspension | null>,
+        cost: uint32,
+        taskLoss: TaskLoss | null,
+    ) {
         design();
     }
 }
@@ -433,6 +478,14 @@ export class SelectedBody {
     readonly initial: Suspension | null;
     /** [lld] Verified size for an existing native hint. */
     readonly cost: uint32;
+    /** [lld] First certain ordinary loss in selected execution order, or null without such evidence. */
+    readonly taskLoss: TaskLoss | null;
+    /** [lld]
+     * All declarations, generated storage and implicit inputs in BindingRef.position order.
+     * This is the single table indexed by binding(id). Choose native homes from it before
+     * projecting cleanup once, without a preliminary walk over the executable children.
+     */
+    readonly bindings: List<Binding>;
 
     /** [lld]
      * Take the sealed rows of this owner. All three node reads check the
@@ -444,6 +497,7 @@ export class SelectedBody {
         execution: owned<Execution>,
         definition: owned<Definition>,
         signature: owned<Signature>,
+        bindings: owned<List<Binding>>,
         rows: owned<SelectedRows>,
     ) {
         design();
