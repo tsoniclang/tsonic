@@ -649,6 +649,44 @@ function consecutive(code: Verified, points: List<Point | null>, number: uint32,
     return x !== null && y !== null && samePoint(x, y);
 }
 
+// An empty arm can have the same point as the operation that chose it.
+// Follow First(block) through Empty(block) back to Completed(operation).
+// The common completion remains a separate signal on that point.
+function enteringArm(code: Verified, points: List<Point | null>, id: StartId): RouteId | null {
+    const start = code.start(id);
+    const site = start.site;
+    if (!is<Empty>(site)) {
+        return null;
+    }
+    const answer = code.answer(id);
+    const point = rowAt(points, id.position);
+    if (!is<Possible>(answer) || point === null) {
+        return null;
+    }
+    const exit = code.route(answer.route);
+    const to = exit.to;
+    if (!is<Normal>(exit.reason) || !is<Completed>(to) || !samePoint(point, completionPoint(code, to.operation))) {
+        return null;
+    }
+    const run = code.starts(to.operation);
+    for (let i: uint32 = 0; i < run.count; i += 1) {
+        const arm = code.at(run, i);
+        const edge = code.start(arm).site;
+        if (!is<Edge>(edge) || (!edge.way.same(wayYes) && !edge.way.same(wayNo))) {
+            continue;
+        }
+        const incoming = code.answer(arm);
+        if (is<Possible>(incoming) && arrives(start, code.arrival(incoming.route))) {
+            const route = code.route(incoming.route);
+            const first = route.to;
+            if (is<Normal>(route.reason) && is<First>(first) && first.block.same(site.block)) {
+                return incoming.route;
+            }
+        }
+    }
+    return null;
+}
+
 // Resolve forwarding chains once. A new public occurrence stops the
 // chain even when no end runs there.
 function terminals(code: Verified, links: Uint32Vector): Uint32Vector {
@@ -779,6 +817,15 @@ export class Landings {
         }
         for (let i: uint32 = 0; i < code.startCount(); i += 1) {
             const id = new Id<Start>(i);
+            const arm = enteringArm(code, points, id);
+            if (arm !== null) {
+                if (links.at(arm.position) !== 0 || code.completesReceiver(id) || code.conditionalReceiver(id)) {
+                    conflict = rowAt(points, i);
+                    break;
+                }
+                links.replace(arm.position, i + 1);
+                linked.replace(i, 1);
+            }
             if (linked.at(i) !== 0 && named.at(i) !== 0) {
                 conflict = rowAt(points, i);
                 break;

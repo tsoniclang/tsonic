@@ -260,6 +260,10 @@ export class Builder {
         return current.add(phase);
     }
 
+    phaseCount(): uint32 {
+        return rowCount(rowAt(this.open, this.top()).phases);
+    }
+
     acquisition(after: Point | null): Point | null {
         const site = rowAt(this.open, this.top());
         for (let i: uint32 = after === null ? 0 : after.phase + 1; i < rowCount(site.phases); i += 1) {

@@ -111,6 +111,7 @@ function resolve(marks: Uint32Vector, index: uint32): uint32 {
 }
 
 export class Labels {
+    readonly original: uint32;
     readonly keys: List<Child>;
     readonly guard: Child | null;
     readonly body: StatementRef | null;
@@ -118,11 +119,13 @@ export class Labels {
     readonly constants: List<ConstantId> | null;
 
     constructor(
+        original: uint32,
         keys: owned<List<Child>>,
         guard: Child | null,
         body: StatementRef | null,
         constants: owned<List<ConstantId> | null>,
     ) {
+        this.original = original;
         this.keys = move(keys);
         this.guard = guard;
         this.body = body;
@@ -303,6 +306,14 @@ export class Retained {
                         : op.fallback;
                 this.use(result, waiting);
                 if (
+                    is<Coalesce<Child>>(op) &&
+                    answer &&
+                    !rowAt(source.expressions, result.expression.position).type.same(row.type)
+                ) {
+                    // The present payload supplies a different value from the tested union.
+                    return;
+                }
+                if (
                     test.expression.position !== result.expression.position &&
                     live.at(test.expression.position) === 3
                 ) {
@@ -409,7 +420,7 @@ export class Retained {
             const body = possible && (accepted ?? true) ? arm.body : null;
             if (body !== null || checked !== null || rowCount(keys) !== 0) {
                 const retained: List<ConstantId> | null = plain && rowCount(matches) !== 0 ? move(matches) : null;
-                appendRow(arms, new Labels(move(keys), checked, body, move(retained)));
+                appendRow(arms, new Labels(i, move(keys), checked, body, move(retained)));
                 this.queue(body, waiting);
             }
             if (certain && (accepted ?? false)) {

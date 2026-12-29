@@ -57,6 +57,8 @@ export function checked(owner: BodyStamp, id: Occurrence | BindingRef | ScopeRef
 
 /** [lld] One reached group of labels. A null destination requires a fresh impossible empty sequence. */
 export class Labels {
+    /** [lld] Index of this arm on the original Choose for relocating its own label points. */
+    readonly original: uint32;
     /** [lld] Reached tests in evaluation order. An empty list denotes the final default. */
     readonly keys: List<Child>;
     /** [lld] Test reached only after a key matches. Null when the match suffices. */
@@ -68,6 +70,7 @@ export class Labels {
     readonly constants: List<ConstantId> | null;
 
     constructor(
+        original: uint32,
         keys: owned<List<Child>>,
         guard: Child | null,
         body: StatementRef | null,
