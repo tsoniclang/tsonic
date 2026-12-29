@@ -6,7 +6,17 @@ import { Id } from "@base/identity/id";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
 import type { BindingRef } from "@core/bodies/structure";
 import type { Selection } from "@program/targets/control/select";
-import { type Shapes, ArrayShape, FunctionShape, ListShape, ObjectShape, replaceable } from "../model/shape.js";
+import {
+    type Shapes,
+    ArrayShape,
+    FunctionShape,
+    ListShape,
+    NumberShape,
+    ObjectShape,
+    PlainShape,
+    UnionShape,
+    replaceable,
+} from "../model/shape.js";
 import { is, type uint32 } from "@platform/core";
 import type { CallSignature } from "@core/storage/signature";
 import type { Program } from "@program/rows/program";
@@ -36,7 +46,10 @@ export function direct(shapes: Shapes, selection: Selection, body: SelectedBody,
         return false;
     }
     const shape = shapes.at(formal.type);
-    return is<ObjectShape>(shape) || is<ListShape>(shape) || is<ArrayShape>(shape) || is<FunctionShape>(shape);
+    if (is<PlainShape | NumberShape | UnionShape>(shape)) {
+        return !formal.storage.escapes && !formal.storage.requiresBacking;
+    }
+    return is<ObjectShape | ListShape | ArrayShape | FunctionShape>(shape);
 }
 
 export function directArgument(shapes: Shapes, selection: Selection, id: InstanceId, position: uint32): boolean {

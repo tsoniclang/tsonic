@@ -1,3 +1,6 @@
+import type { TypeId } from "@types/rows/type-rows";
+import { kindNever } from "@types/domains/domains";
+import { widen, widensByArm } from "../values/union.js";
 import { IdList } from "@base/identity/list";
 import { BindingRef } from "@core/bodies/structure";
 import { rowAt, rowCount } from "@platform/list";
@@ -40,29 +43,39 @@ export function selectPlace(frame: mut<Frame>, source: Source, use: Use, selecte
     return placeAddress(frame, source, place);
 }
 
+export function wholeBinding(use: Use): BindingRef | null {
+    const place: borrow<Location | null> = use.place;
+    if (place === null) {
+        return null;
+    }
+    const root = place.root;
+    if (
+        is<BindingRef>(root) &&
+        (rowCount(place.path) === 0 || (rowCount(place.path) === 1 && is<Deref>(rowAt(place.path, 0))))
+    ) {
+        return root;
+    }
+    return null;
+}
+
 export function keyedLoan(frame: mut<Frame>, source: Source, use: Use, address: Address): Stored {
     if (address.key !== null || address.known !== null) {
         return new Stored(address.base, passedKey(frame.link.tree, address));
     }
-    const place: borrow<Location | null> = use.place;
-    if (use.mode.mutable() && place !== null) {
-        // A direct formal already denotes its referent. Deref preserves the whole object.
-        const whole = rowCount(place.path) === 0 || (rowCount(place.path) === 1 && is<Deref>(rowAt(place.path, 0)));
-        const root = place.root;
-        if (whole && is<BindingRef>(root)) {
-            const home = source.body.binding(root);
-            const shape = source.layout.shapes.at(home.type);
-            if (
-                !home.storage.addressRequired &&
-                !home.storage.replacesInput &&
-                !home.storage.sharedCell &&
-                is<ObjectShape | ListShape | ArrayShape | FunctionShape | HandleShape | ViewShape>(shape)
-            ) {
-                let items = new IdList<Expression>();
-                items.append(address.base);
-                const base = list(frame.link.tree, items);
-                return new Stored(base, integer(frame.link.tree, 0));
-            }
+    const root = wholeBinding(use);
+    if (use.mode.mutable() && root !== null) {
+        const home = source.body.binding(root);
+        const shape = source.layout.shapes.at(home.type);
+        if (
+            !home.storage.addressRequired &&
+            !home.storage.replacesInput &&
+            !home.storage.sharedCell &&
+            is<ObjectShape | ListShape | ArrayShape | FunctionShape | HandleShape | ViewShape>(shape)
+        ) {
+            let items = new IdList<Expression>();
+            items.append(address.base);
+            const base = list(frame.link.tree, items);
+            return new Stored(base, integer(frame.link.tree, 0));
         }
     }
     throw new Error("A keyed loan needs the selected location or a stable object");
@@ -82,19 +95,31 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: Stor
     return new Stored(is<CopyValue>(use.access) ? copied(frame.link, source.layout, type, result) : result, null);
 }
 
+export function represented(frame: mut<Frame>, source: Source, from: TypeId, target: TypeId, value: Stored): Stored {
+    if (value.key !== null || from.same(target) || source.program.types.kind(from).same(kindNever)) {
+        return value;
+    }
+    const input = widensByArm(source.layout, from, target) ? frame.keep(value.value, null) : value.value;
+    return new Stored(widen(frame.link.tree, source, from, target, input), null);
+}
+
 export function save(frame: mut<Frame>, source: Source, use: Use, value: Stored): Stored {
     const id = use.save;
     if (id === null) {
         return value;
     }
     const slot = frame.homes.key(id);
-    const boxed = cell(source.program.types, source.body.binding(id));
+    const home = source.body.binding(id);
+    const boxed = cell(source.program.types, home);
+    let ready = value;
     if (value.key !== null && (slot === null || boxed)) {
         const item = content(frame.link.tree, new Address(value.value, value.key, null, null));
-        declare(frame, source, id, new Stored(item, null));
-    } else {
-        declare(frame, source, id, value);
+        ready = new Stored(item, null);
     }
+    if (home.mode.owned()) {
+        ready = represented(frame, source, source.body.expression(use.expression).type, home.type, ready);
+    }
+    declare(frame, source, id, ready);
     if (boxed) {
         return new Stored(frame.homes.value(id), null);
     }

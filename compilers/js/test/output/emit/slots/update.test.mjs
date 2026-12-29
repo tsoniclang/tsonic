@@ -306,3 +306,16 @@ test("a word and an inline cell retain changes through their native addresses", 
     assert.equal(api.atomic(3), 38);
     assert.equal(api.atomic(4), 33);
 });
+
+test("a direct private input preserves the value of an exclusive nullable loan", async () => {
+    const { api } = await run(`
+        function stop(x: mut<int32 | null>): never { throw new Error("stop"); }
+        function inspect(x: mut<int32 | null>): int32 { x ?? stop(x); return 1; }
+        export function read(n: int32 | null): int32 {
+            let x = n;
+            try { return inspect(x); } catch { return 2; }
+        }
+    `);
+    assert.equal(api.read(1), 1);
+    assert.equal(api.read(null), 2);
+});

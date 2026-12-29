@@ -791,3 +791,33 @@ test("a stopping index evaluates its effects and skips the incoming value", asyn
         [2, 1],
     );
 });
+
+test("a saved narrowed argument has its receiving union tag before a later failure", async () => {
+    const { api, seen } = await host(`
+        class Plain { n: int32; constructor(n: int32) { this.n = n; } }
+        class Other { n: int32; constructor(n: int32) { this.n = n; } }
+        type Few = File | Plain;
+        type Many = File | Plain | Other;
+        function make(first: boolean): Few { return first ? new File(3) : new Plain(4); }
+        function take(x: owned<Many>, after: int32): void { record(after); }
+        export function run(first: boolean, divisor: int32): void {
+            const few = make(first);
+            try {
+                if (is<File>(few)) take(move(few), 10 / divisor);
+                else take(move(few), 10 / divisor);
+            } catch { record(7); }
+        }
+    `);
+    assert.deepEqual(
+        seen(() => api.run(true, 0)),
+        [3, 7],
+    );
+    assert.deepEqual(
+        seen(() => api.run(false, 0)),
+        [7],
+    );
+    assert.deepEqual(
+        seen(() => api.run(true, 2)),
+        [5, 3],
+    );
+});

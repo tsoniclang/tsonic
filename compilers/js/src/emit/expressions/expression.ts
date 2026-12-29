@@ -83,13 +83,13 @@ import { emptyArray, emptyList, zeroArray } from "../values/array.js";
 import { constantValue } from "../values/constant.js";
 import { arithmetic, convert, relation, single } from "../values/number.js";
 import { formatted, joined } from "../values/text.js";
-import { active, present, untagged, widen, widensByArm } from "../values/union.js";
+import { active, present, untagged } from "../values/union.js";
 import { buildView } from "../values/view.js";
 import { checkBound } from "./bounds.js";
 import { invoke } from "./calls.js";
 import { closure } from "./closures.js";
 import { appendRange, installField } from "./construction.js";
-import { observe, save } from "./places.js";
+import { observe, represented, save, wholeBinding } from "./places.js";
 
 export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef, passLocation: boolean): Stored {
     const site = source.body.expression(id).site;
@@ -518,18 +518,11 @@ export function writeFunctionValue(
     let captures = createList<Stored>();
     for (let i: uint32 = 0; i < rowCount(node.captures); i += 1) {
         const use = rowAt(node.captures, i);
-        const place: borrow<Location | null> = use.place;
-        if (
-            is<Lend>(use.access) &&
-            use.save === null &&
-            place !== null &&
-            is<BindingRef>(place.root) &&
-            rowCount(place.path) === 0 &&
-            source.body.binding(place.root).storage.captured
-        ) {
-            // Observe the source at creation, then keep the location live for every invocation.
+        const root = wholeBinding(use);
+        if (is<Lend>(use.access) && use.save === null && root !== null && source.body.binding(root).storage.captured) {
+            // A nested lexical loan keeps the same live binding across the whole dereference.
             operand(frame, source, use, false);
-            appendRow(captures, new Stored(frame.homes.base(place.root), frame.homes.key(place.root)));
+            appendRow(captures, new Stored(frame.homes.base(root), frame.homes.key(root)));
         } else {
             const item = writeUse(frame, source, use);
             appendRow(captures, held(frame, item));
@@ -1016,12 +1009,12 @@ export function decision(
 }
 
 export function writeAs(frame: mut<Frame>, source: Source, use: Use, target: TypeId, value: Stored): Stored {
-    const from = source.body.expression(use.expression).type;
-    if (value.key !== null || from.same(target) || source.program.types.kind(from).same(kindNever)) {
-        return value;
-    }
-    const input = widensByArm(source.layout, from, target) ? frame.keep(value.value, null) : value.value;
-    return new Stored(widen(frame.link.tree, source, from, target, input), null);
+    const id = use.save;
+    const from =
+        id !== null && source.body.binding(id).mode.owned()
+            ? source.body.binding(id).type
+            : source.body.expression(use.expression).type;
+    return represented(frame, source, from, target, value);
 }
 
 function callInput(frame: mut<Frame>, source: Source, invocation: Invocation, use: Use, index: uint32): Stored {
