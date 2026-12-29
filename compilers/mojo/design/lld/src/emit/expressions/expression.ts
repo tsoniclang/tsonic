@@ -3,8 +3,9 @@
  * Excludes: Inferring effect order, rights or backing. A function value never enters the referenced body.
  */
 
-import type { Event, Suspension, Use } from "@program/targets/control/events";
-import type { borrow, mut } from "@platform/core";
+import type { Point, ExpressionRef } from "@core/bodies/structure";
+import type { Suspension, Use } from "@program/targets/control/events";
+import type { mut } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
@@ -29,7 +30,6 @@ import type {
     Start,
     Wait,
 } from "@core/bodies/expressions";
-import type { ExpressionRef } from "@core/bodies/structure";
 import type { Invocation } from "@program/targets/control/bodies";
 import type { Frame } from "../frame/frame.js";
 import type { ExpressionId } from "../frame/expression.js";
@@ -218,8 +218,8 @@ export function required(reading: Reading, frame: mut<Frame>, use: Use): Express
     design();
 }
 
-/** [lld] A numeric operator or conversion gets its checked runtime signature only at a reachable Fault occurrence. An infallible occurrence has no site argument. Return the selected event itself so checkedOperation gets its own failure edge as well as its source site. */
-function numericEvent(reading: Reading, id: ExpressionRef): borrow<Event | null, reading> {
+/** [lld] A numeric operator or conversion gets its checked runtime signature only at a reachable Fault occurrence. An infallible occurrence has no site argument. Return the selected point by value so checkedOperation gets its own failure edge as well as its source site. */
+function numericEvent(reading: Reading, id: ExpressionRef): Point | null {
     design();
 }
 
