@@ -1,3 +1,6 @@
+import type { Shape } from "../../layout/model/shape.js";
+import type { IdList } from "@base/identity/list";
+import type { Expression } from "../../tree/expression.js";
 import type { Stored } from "../values/place.js";
 import type { Block } from "../../tree/block.js";
 import type { ExpressionId } from "../frame/expression.js";
@@ -145,8 +148,18 @@ export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, 
     design();
 }
 
-/** [lld] Copy the owned interval into a new list. Native slice clamps an optional position to the acquired length. */
-function interval(frame: mut<Frame>, value: ExpressionId, first: uint32, limit: uint32 | null): ExpressionId {
+/** [lld] Consume the prefix of an owned growable list, or copy the tail of a fixed source into the selected list representation. */
+function restValue(frame: mut<Frame>, shape: Shape, value: ExpressionId, first: uint32): ExpressionId {
+    design();
+}
+
+/** [lld] With rest, preserve the occupied holes before moving the list. Without rest, remove the named elements, retaining all other items and any tail in source order. */
+function skippedItems(
+    frame: mut<Frame>,
+    value: ExpressionId,
+    positions: IdList<Expression>,
+    rest: boolean,
+): ExpressionId {
     design();
 }
 
