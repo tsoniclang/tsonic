@@ -88,7 +88,10 @@ accepting a release.
 ## Build procedure
 
 Call `createProducer` in `producer.mjs` with a fresh path. Install the
-pinned inputs from its manifest in that project.
+pinned inputs from its manifest in that project. In that fresh install
+resolve the platform's Cargo dependency to the sibling Rust runtime.
+Use this single runtime for both the platform and the producer, including
+the failure type. Keep the distributed platform manifest unchanged.
 Use the [author command](../../../tools/bridge/README.md) to emit the writer manifest,
 project graph and Rust sources together. In a clean checkout on each
 system import `prepareService` from `stage.mjs` and call it with the
