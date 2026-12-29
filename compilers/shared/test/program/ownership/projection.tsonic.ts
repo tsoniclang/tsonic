@@ -221,8 +221,9 @@ class Expected {
         while (changed) {
             changed = this.steps(code);
             for (let i: uint32 = 0; i < code.changeCount(); i += 1) {
-                const change = code.change(new Id<FlagChange>(i));
-                if (!this.read(change.flag)) {
+                const id = new Id<FlagChange>(i);
+                const change = code.change(id);
+                if (!code.observed(id) || !this.read(change.flag)) {
                     continue;
                 }
                 const guard = change.unless;
@@ -350,7 +351,7 @@ class Expected {
         for (let i: uint32 = 0; i < code.changeCount(); i += 1) {
             const id = new Id<FlagChange>(i);
             const change = code.change(id);
-            if (!this.read(change.flag)) {
+            if (!code.observed(id) || !this.read(change.flag)) {
                 continue;
             }
             expected += 1;
@@ -368,7 +369,7 @@ class Expected {
                 ) {
                     continue;
                 }
-                if (!this.read(peer.flag)) {
+                if (!code.observed(other) || !this.read(peer.flag)) {
                     continue;
                 }
                 const guarded = change.unless !== null;

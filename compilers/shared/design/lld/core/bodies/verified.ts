@@ -285,6 +285,8 @@ export class Facts {
     replacements: Arena<Replacement>;
     flags: Arena<Flag>;
     changes: Arena<FlagChange>;
+    /** [lld] Change ids with no later sample before reinitialization. Keep every change for ownership replay. */
+    unobserved: PairIndex;
     exits: Arena<ScopeExit>;
     proofs: Arena<Proof>;
     closings: Arena<Closing>;
@@ -356,6 +358,10 @@ export class Verified {
         design();
     }
     flag(id: Id<Flag>): Flag {
+        design();
+    }
+    /** [lld] Can a later guard sample use this change in the same activation? */
+    observed(id: Id<FlagChange>): boolean {
         design();
     }
     change(id: Id<FlagChange>): FlagChange {
