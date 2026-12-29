@@ -1,7 +1,7 @@
 {
   "approved": [
     ["test/support/CaseProvider.cs", 169, "e09b42da7109d3c1cf265a74364dfc552aac02d2218b293ad0c7cd93bf61a43b", "Claude, 29 December 2026, 566, managed next-turn test ticket."],
-    ["test/support/CaseFrames.cs", 118, "d2a16648770d619872840d330c1ff0f10d57068f5bc95a109991b7fee0724167", "Claude, 29 December 2026, 550 and 553, managed case host and ticket pump."],
+    ["test/support/CaseFrames.cs", 124, "d0c050a6c382416ddd8d96cc931cbb6649665c2cdba5424c0ae7a6a6c0ea105c", "Claude and Ada, 29 December 2026, 572 and A-2897, stop with the caller executor."],
     ["test/support/Caller.cs", 121, "3ac3afb0f20e06cbeb7dbea614854f469650cc9355f735815de7b24c56b20654", "Claude, 29 December 2026, 545 and 553, managed case client and driver."],
     ["runtime/Fault.cs", 32, "00ae67d3832e51b819ef6026dccfb5133abc275d5fd9b3392ffdba8122754899", "Claude and Ada, 29 December 2026, 552 and A-2883, checked site on owned text."],
     ["runtime/async/Background.cs", 93, "605b67aa1a444098b8c94251995c9787c03276d7cfb8a02fb07d137746b54c03", "Claude and Ada, 29 December 2026, 557 and A-2889, retained jobs and background transfer."],
