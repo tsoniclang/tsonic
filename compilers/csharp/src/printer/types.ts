@@ -172,6 +172,16 @@ export class Symbols {
         return id === null ? `f${index}` : this.field(this.product(id), index);
     }
 
+    admission(): string {
+        const root = this.root;
+        if (root === null) {
+            throw new Error("Missing selected pending frame");
+        }
+        return root.executor.isEmpty()
+            ? "M0.AdmitRoot"
+            : "(root, independent) => M0.AdmitRoot(__executor, root, independent)";
+    }
+
     method(id: uint32): string {
         const name = this.methods.get(id);
         if (name === null) {

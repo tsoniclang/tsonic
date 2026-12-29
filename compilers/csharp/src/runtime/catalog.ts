@@ -321,7 +321,7 @@ export class Runtime {
                 }
             }
             if (!row.operation.isEmpty()) {
-                if (row.operation === "Suspend") {
+                if (row.operation === "Suspend" || row.operation === "Background") {
                     this.tasks = true;
                 }
                 if (row.operation === "HostFault" || row.operation === "ClaimFault") {

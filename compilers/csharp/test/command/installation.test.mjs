@@ -1,17 +1,8 @@
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import {
-    accessSync,
-    constants,
-    mkdirSync,
-    readFileSync,
-    realpathSync,
-    mkdtempSync,
-    symlinkSync,
-    writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { accessSync, constants, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { delimiter, join, relative, resolve } from "node:path";
 import test from "node:test";
 import { application } from "../support/project.mjs";
@@ -23,11 +14,11 @@ test(
         skip: !installation && "requires a staged native installation",
     },
     () => {
-        const cwd = mkdtempSync(join(tmpdir(), "installed csharp "));
+        const cwd = temporaryDirectory("installed csharp ");
         const home = resolve(installation);
         const command = join(home, "bin/tsonic-csharp");
         // MSBuild evaluates the SDK even for an application with no imports.
-        const tools = mkdtempSync(join(tmpdir(), "sdk only "));
+        const tools = temporaryDirectory("sdk only ");
         const sdk = process.env.PATH.split(delimiter)
             .map(dir => join(dir, "dotnet"))
             .find(file => {
@@ -61,12 +52,12 @@ test(
 
 test("the prepared SDK inspector works without invoking csc in check or build", async () => {
     const { runtimeSources } = await import("../../build/target.mjs");
-    const cwd = mkdtempSync(join(tmpdir(), "inspection "));
-    const runtime = mkdtempSync(join(tmpdir(), "runtime "));
+    const cwd = temporaryDirectory("inspection ");
+    const runtime = temporaryDirectory("runtime ");
     const command = resolve(process.env.TSONIC_CSHARP_COMMAND);
     const invoke = (action, env) =>
         spawnSync(process.execPath, [command, action], { cwd, env, encoding: "utf8", timeout: 60000 });
-    const tools = mkdtempSync(join(tmpdir(), "traced sdk "));
+    const tools = temporaryDirectory("traced sdk ");
     writeFileSync(
         join(tools, "dotnet"),
         '#!/bin/sh\nprintf "%s\\n" "$1" >> "$CALLS"\nPATH="$ORIGINAL" exec dotnet "$@"\n',
@@ -111,7 +102,7 @@ export function main(): void { const n = read(); }`,
 });
 
 test("the manifest records the portable compile image and the runtime image deployed by the SDK", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp runtime graph "));
+    const cwd = temporaryDirectory("csharp runtime graph ");
     const feed = join(cwd, "node_modules");
     const env = { ...process.env, NUGET_PACKAGES: join(cwd, "cache") };
     const run = (command, args) => execFileSync(command, args, { cwd, env, timeout: 60000, encoding: "utf8" });
@@ -147,7 +138,7 @@ ${pack ? `<ItemGroup><None Include="../../${runtime}" Pack="true" PackagePath="r
             ...(pack ? ["-o", feed] : []),
         ]);
     }
-    application(cwd);
+    application(cwd, { restore: false });
     const file = join(cwd, "Example.csproj");
     writeFileSync(
         file,
@@ -184,7 +175,7 @@ export function main(): void { if (Tools.Read() !== 2) throw new Error("portable
 });
 
 test("closed task links distinguish creation, validation on delivery and owner disposal", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp phases "));
+    const cwd = temporaryDirectory("csharp phases ");
     application(cwd);
     mkdirSync(join(cwd, "src"));
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -244,7 +235,7 @@ public static class probe {
 });
 
 test("a native task with no delivery for a late disposal failure is refused at its external use", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp adopted owner "));
+    const cwd = temporaryDirectory("csharp adopted owner ");
     application(cwd);
     mkdirSync(join(cwd, "src"));
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -286,8 +277,8 @@ public static class probe {
 });
 
 function loopProject(source, exports) {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp loop "));
-    application(cwd);
+    const cwd = temporaryDirectory("csharp loop ");
+    application(cwd, { restore: false });
     const put = (file, text) => writeFileSync(join(cwd, file), text);
     mkdirSync(join(cwd, "src"));
     put("src/main.ts", source);

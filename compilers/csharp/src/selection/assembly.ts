@@ -1,103 +1,16 @@
-import { Name, constructed, close } from "./signature.js";
+import { Name, constructed, close, containing, clrName, clrField } from "./signature.js";
 import { rawAdapter, rawCall } from "./raw.js";
 import { providerCall, providerAdapter } from "./bounded.js";
-import { optionalPayload } from "@program/types/type-contents";
-import type { Field, ClassLayout } from "@core/storage/layout";
-import { clrHandle, fieldAt, fieldRun, opaqueValue } from "../layout/class.js";
+import type { Field } from "@core/storage/layout";
+import { fieldAt, fieldRun, opaqueValue } from "../layout/class.js";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
-import { type TypeId, type PassingMode, ownedPassing } from "@types/rows/type-rows";
+import { type TypeId, ownedPassing } from "@types/rows/type-rows";
 import { kindList } from "@types/domains/domains";
 import type { Layout } from "../layout/layout.js";
-import { managedType } from "../layout/shape.js";
-import { armTag } from "../layout/union.js";
 import { Adapter, OutputSlot, Transport } from "../tree/binding.js";
-import { Type } from "../tree/type.js";
 import { type Supplier } from "./names.js";
-import { metadata, transport, outcome } from "./arguments.js";
-
-function clrName(program: Program, layout: Layout, type: TypeId): Name | null {
-    const scalar = transport(program, type);
-    if (scalar !== null) {
-        return new Name(metadata(scalar), scalar.keyword === "global::Tsonic.Runtime.Text" ? "string" : scalar.keyword);
-    }
-    const row: borrow<ClassLayout | null> = program.classLayout(type);
-    if (row === null || (!clrHandle(program, type) && !opaqueValue(program, type))) {
-        return null;
-    }
-    const key = row.form.external;
-    if (key === null) {
-        return null;
-    }
-    const owner = layout.shapes.declarations.get(key);
-    if (owner === null) {
-        return null;
-    }
-    if (key === "net11.0::System.Array::ClrArray") {
-        const part = clrName(program, layout, program.types.argument(type, 0));
-        if (part === null) {
-            return null;
-        }
-        return new Name(`Array<${part.signature}>`, part.spelling + "[]");
-    }
-    const args = containing(program, layout, type);
-    return args === null ? null : constructed(owner, args);
-}
-
-function containing(program: Program, layout: Layout, owner: TypeId | null): Name[] | null {
-    let args: Name[] = [];
-    if (owner === null) {
-        return move(args);
-    }
-    for (let i: uint32 = 0; i < program.types.argumentCount(owner); i += 1) {
-        const name = clrName(program, layout, program.types.argument(owner, i));
-        if (name === null) {
-            return null;
-        }
-        args.push(name);
-    }
-    return move(args);
-}
-
-function field(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
-    const part = optionalPayload(program, id) ?? id;
-    if (opaqueValue(program, part)) {
-        let result = outcome(program, layout, id, access);
-        const native = clrName(program, layout, part);
-        if (native !== null && result !== null) {
-            result.native = part.same(id) ? native.signature : "System.Nullable\u00601<" + native.signature + ">";
-            result.spelling = native.spelling;
-        }
-        return move(result);
-    }
-    if (!clrHandle(program, part)) {
-        return outcome(program, layout, id, access);
-    }
-    if (access.mutable() && !part.same(id)) {
-        return null;
-    }
-    const name = clrName(program, layout, part);
-    const type = layout.select(program, id);
-    if (type === null || name === null) {
-        return null;
-    }
-    const optional = !part.same(id);
-    const armIndex: uint32 = optional ? armTag(program, part) : 0;
-    let result = new Transport(
-        optional && access.read() ? new Type("global::Tsonic.Runtime.UnionLoan") : type,
-        managedType(),
-        armIndex,
-        name.signature,
-    );
-    result.spelling = name.spelling;
-    if (access.mutable()) {
-        result.mode = "ref ";
-    }
-    if (access.read() && !optional) {
-        result.mode = "in ";
-    }
-    return result;
-}
+import { metadata, transport } from "./arguments.js";
 
 // The selected reader row may omit a suffix of optional parameters.
 // Leave that suffix off the C# call so the SDK applies its actual defaults.
@@ -216,7 +129,7 @@ function output(
         if (member.name !== name) {
             continue;
         }
-        const value = field(program, layout, member.type, ownedPassing);
+        const value = clrField(program, layout, member.type, ownedPassing);
         if (
             value === null ||
             value.type.block ||
@@ -329,6 +242,13 @@ function matches(link: Supplier, args: Name[], owners: Name[], types: mut<string
     if (closed === prefix + (ctor ? "System.Void" : expected)) {
         return true;
     }
+    if (
+        !link.resultForm.isEmpty() &&
+        (result.scalar.scalar || result.scalar.keyword === "global::Tsonic.Runtime.Text") &&
+        closed === prefix + "readonly&" + expected
+    ) {
+        return true;
+    }
     if (result.type.runner === "") {
         return false;
     }
@@ -364,7 +284,7 @@ function inputsOf(
     const sig = row.signature;
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
         const input = program.input(program.at(sig.inputs, i));
-        let value = field(program, layout, input.type, input.content);
+        let value = clrField(program, layout, input.type, input.content);
         if (value === null || value.scalar.keyword === "global::Tsonic.Runtime.Foreign") {
             return false;
         }
@@ -492,14 +412,17 @@ export function assemblyAdapter(
     link: Supplier,
 ): Adapter | null {
     const sig = row.signature;
-    if (sig.receiver !== link.instance || !sig.content.owned()) {
+    if (sig.receiver !== link.instance) {
         return null;
     }
     if (rawCall(link)) {
-        return rawAdapter(program, layout, row, id, link);
+        return sig.content.owned() ? rawAdapter(program, layout, row, id, link) : null;
     }
     if (providerCall(program, row, link)) {
         return providerAdapter(program, layout, row, id, link);
+    }
+    if (!sig.content.owned()) {
+        return null;
     }
     const actuals = row.application.actuals;
     let args: Name[] = [];
@@ -515,7 +438,7 @@ export function assemblyAdapter(
         names.push(name.spelling);
         args.push(name);
     }
-    let result = field(program, layout, sig.result, sig.content);
+    let result = clrField(program, layout, sig.result, sig.content);
     if ((link.outputs.len() !== 0 || link.tuple.len() > 0) && program.recordLayout(sig.result) !== null) {
         const product = layout.select(program, sig.result);
         if (product === null) {

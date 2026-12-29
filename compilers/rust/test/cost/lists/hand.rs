@@ -1,4 +1,4 @@
-use tsonic_runtime::map;
+use std::collections::HashMap;
 use tsonic_runtime::Text;
 
 pub fn sieve(limit: u32) -> Option<u32> {
@@ -85,14 +85,11 @@ pub fn words(count: i32, name: &str) -> i32 {
 }
 
 pub fn counted(count: i32) -> i32 {
-    // Insertion order requires both the entry vector and the lookup table.
-    let mut seen = map::new();
+    let mut seen = HashMap::new();
     for i in 0..count {
-        let key = i % 1009;
-        let value = map::get(&seen, key).unwrap_or(0) + 1;
-        map::put(&mut seen, key, value);
+        *seen.entry(i % 1009).or_insert(0) += 1;
     }
-    map::get(&seen, 5).unwrap_or(0)
+    seen.get(&5).copied().unwrap_or(0)
 }
 
 pub fn spread(source: &[u8]) -> Vec<u8> { source.to_vec() }

@@ -165,7 +165,8 @@ export function returned(output: Transport, call: string): string {
     }
     if (output.scalar.keyword === "global::Tsonic.Runtime.Managed") {
         if (output.armIndex === 0) {
-            return `global::Tsonic.Runtime.Managed.Wrap(${call})`;
+            const managed = `global::Tsonic.Runtime.Managed.Wrap(${call})`;
+            return output.type.address ? `global::Tsonic.Runtime.Loan.Snapshot(${managed})` : managed;
         }
         return `${output.type.keyword}.From(global::Tsonic.Runtime.Managed.Optional(${call}))`;
     }

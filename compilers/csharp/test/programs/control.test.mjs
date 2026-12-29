@@ -1,13 +1,13 @@
 import { application, moduleSource } from "../support/project.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import test from "node:test";
 
 test("CLR completion follows the catch, last miss and replacing finalizer", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp exits "));
+    const cwd = temporaryDirectory("csharp exits ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));

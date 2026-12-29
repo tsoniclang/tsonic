@@ -35,6 +35,8 @@ export function declareCapabilities(bindings: Bindings, types: mut<Types>, repor
     design();
 }
 
+// An external class promising Clone without Copy must supply a checked [operators.clone]
+// even when unused. Only a class of the program can derive an explicit clone from its fields.
 export function checkCapabilities(
     bindings: Bindings,
     bounds: ThreadBounds,

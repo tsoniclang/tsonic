@@ -157,7 +157,8 @@ Hand both a background statement and `task.background` to the same
 non-independent frame, even on inline completion. The operation returns
 the frame's stop right. Dropping the right leaves the work running.
 On refused admission the operation fails to its caller. For the statement,
-common reports the failure as unhandled.
+pass the final owned failure and `true` to `selection.driver.report` as
+an ordinary call after cleanup. Common reports it as unhandled.
 
 A leaf publishes its result before signalling the root. Only the Send
 wake right may cross threads. On the owner, poll the ready chain
@@ -276,7 +277,8 @@ Prefer a synchronous CLR iterator for `yield x` when `yield return x;`,
 request and disposal implement every verified outcome. The [probe](../measurements.md#16-synchronous-producer-choice)
 measured a runtime async wait per item at 11.54 times native cost.
 A yield inside a catch, finally or try with catch cannot use that form.
-Inspect the regions that would actually be emitted. In a try with only
+Inspect the regions that would actually be emitted, including the catch
+that isolates a replacing cleanup from outer filters. In a try with only
 finally, disposal must execute exactly the checked closed route, including
 any failed end, pending result and bypass of surrounding handlers. If
 ordinary disposal cannot implement that route, use the same gated producer

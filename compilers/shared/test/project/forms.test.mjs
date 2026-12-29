@@ -206,3 +206,19 @@ test("a selected class still imports the type used only by its private field", (
         );
     });
 });
+
+test("an omitted private field does not extend the preceding field or method type", () => {
+    const before = "readonly port: int32;";
+    const after = "read(): int32 { return this.port; }";
+    const storage = "private source: Driver | null;";
+    const constructor = "constructor() { this.port = 1; }";
+    const target = [before, after, constructor].join(" ");
+    for (const members of [
+        [before, storage, after, constructor],
+        [before, after, storage, constructor],
+        [after, constructor, before, storage],
+    ]) {
+        const result = checkMembers(members.join(" "), target, []);
+        assert.ok(result.program, JSON.stringify(result.codes));
+    }
+});

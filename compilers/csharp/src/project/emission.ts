@@ -20,7 +20,7 @@ import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
 import type { PublicType, Publication } from "../tree/publication.js";
 import { library } from "../printer/publication.js";
-import { encoded } from "../selection/public-names.js";
+import { encoded } from "../selection/public/names.js";
 import type { Selection } from "@program/targets/selection/selection";
 import { applyAttributes } from "../selection/attributes.js";
 import { runtimeFiles, needsFault } from "../runtime/files.js";

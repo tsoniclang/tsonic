@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { application, moduleSource } from "../support/project.mjs";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import test from "node:test";
 
 test("unused returned places preserve direct and indirect calls and failures", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp places "));
+    const cwd = temporaryDirectory("csharp places ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -67,7 +67,7 @@ export function main(): void {
 });
 
 test("map updates preserve order and removed keys reenter at the end", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp map "));
+    const cwd = temporaryDirectory("csharp map ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -122,7 +122,7 @@ export function main(): void {
 });
 
 test("a loan forwarded out of a nested try keeps the scope of its initializer", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp forwarded loan "));
+    const cwd = temporaryDirectory("csharp forwarded loan ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -151,7 +151,7 @@ export function main(): void {
 });
 
 test("a selected prefix extends only on its own arm and keeps failed suffixes separate", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "selected prefix "));
+    const cwd = temporaryDirectory("selected prefix ");
     mkdirSync(join(cwd, "src"));
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     application(cwd);
@@ -187,7 +187,7 @@ export function main(): void {
 });
 
 test("scalar inputs distinguish prepared values, mutable places and result origins", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp scalar inputs "));
+    const cwd = temporaryDirectory("csharp scalar inputs ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -213,7 +213,7 @@ export function main(): void {
 });
 
 test("only the outer slice write is unchecked and a failed index or value leaves the text intact", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp slice write "));
+    const cwd = temporaryDirectory("csharp slice write ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -251,7 +251,7 @@ export function main(): void {
 });
 
 test("a final scalar choice returns in each arm and only a short self-call earns a hint", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp final choice "));
+    const cwd = temporaryDirectory("csharp final choice ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -294,7 +294,7 @@ export function main(): void {
 });
 
 test("a labelled break skips empty release intervals and still ends the outer owner", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp labelled release "));
+    const cwd = temporaryDirectory("csharp labelled release ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -333,7 +333,7 @@ export function main(): void {
 });
 
 test("a plain local Shared copy needs no end across a labelled break and a failed index", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp shared claim "));
+    const cwd = temporaryDirectory("csharp shared claim ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -370,7 +370,7 @@ export function main(): void {
 });
 
 test("hooks, fields, guarded moves, pending results and frames retain their own cleanup", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp shared exits "));
+    const cwd = temporaryDirectory("csharp shared exits ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -433,7 +433,7 @@ export async function main(): Task<void> {
 });
 
 test("a walking consumer reaches each leaf once and closes forwarding frames inside out", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp relay "));
+    const cwd = temporaryDirectory("csharp relay ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -505,7 +505,7 @@ export function main(): void {
 }`;
 
 test("async moves use direct answers, native waits and protected ownership gates", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp async moves "));
+    const cwd = temporaryDirectory("csharp async moves ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -557,7 +557,7 @@ export async function main(): Task<void> {
 });
 
 test("one lent root stays stable across a branch or yield without moving unrelated scalars or tasks off the CLR", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp mixed activation "));
+    const cwd = temporaryDirectory("csharp mixed activation ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
@@ -615,7 +615,7 @@ export async function main(): Task<void> {
 });
 
 test("owned interface payloads use distinct local cells, one stable site per loop and a box on escape", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "csharp interface cells "));
+    const cwd = temporaryDirectory("csharp interface cells ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));

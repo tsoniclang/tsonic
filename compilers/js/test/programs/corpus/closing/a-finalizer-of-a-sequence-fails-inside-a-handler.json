@@ -4,11 +4,11 @@
     "build"
   ],
   "files": {
-    "events.ts": "import { attr, native } from \"lang:attributes\";\nattr(native({ fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }), { code: native({ escapes: \"no\" }) });\nexport declare function note(code: int32): void;\n",
+    "events.ts": "import { note as host_note } from \"./events.mjs\";\nimport { attr, native } from \"lang:attributes\";\nattr(native({ binds: host_note, fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }), { code: native({ escapes: \"no\" }) });\nexport declare function note(code: int32): void;\n",
     "events.mjs": "\n        export const log = [];\n        export function note(code) { log.push(code); }\n    ",
     "main.ts": "import { note } from \"./events.js\";\n\nclass Token {\n    id: int32;\n    constructor(n: int32) { this.id = n; }\n    @drop dispose(this: mut<Token>): void { note(this.id); }\n}\nfunction fail(n: int32): int32 { return 1 / n; }\nexport function* stream(n: owned<int32>): Sequence<int32> {\n    const outer = new Token(1);\n    try {\n        try { yield 10; } finally { note(2); fail(n); }\n    } catch (error) { note(3); }\n    yield 20;\n    note(4);\n}\n",
     "run1.mjs": "import { log } from \"./events.mjs\";\nimport * as api from \"./out/@entry\";\nfunction attempt(action) {\n    let end;\n    try { end = JSON.stringify(action() ?? null); } catch (error) { end = error.category ?? error.message; }\n    console.log(end, JSON.stringify(log.splice(0)));\n}\nfor (const n of [1, 0]) {\n    const closed = api.stream(n);\n    attempt(() => closed.next());\n    attempt(() => closed.return());\n    attempt(() => closed.next());\n    // Without closing the handler catches the error.\n    const finished = api.stream(n);\n    for (let i = 0; i < 3; i += 1) attempt(() => finished.next());\n}\n",
-    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"stream\"]}}},\"source\":\".\",\"output\":\"out\"}"
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"stream\"]}}},\"source\":\".\",\"output\":\"out\",\"autoImport\":[\"lang:all\"]}"
   },
   "runs": [
     {

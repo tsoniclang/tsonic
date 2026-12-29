@@ -4,8 +4,9 @@
     "build"
   ],
   "files": {
-    "main.ts": "                                         export function build():Mutex<string> { return new Mutex<string>(\"name\"); }",
-    "tsonic.json": "{\"targets\":{\"js\":{\"worker\":true,\"exports\":{\"main.ts\":[\"build\"]}}},\"source\":\".\",\"output\":\"out\"}"
+    "main.ts": "import { Mutex } from \"common:mutex\";\n                                         export function build():Mutex<string> { return new Mutex<string>(\"name\"); }",
+    "tsonic.json": "{\"targets\":{\"js\":{\"worker\":true,\"exports\":{\"main.ts\":[\"build\"]}}},\"source\":\".\",\"output\":\"out\"}",
+    "package.json": "{\"type\":\"module\",\"private\":true,\"dependencies\":{\"@tsonic/common\":\"*\"}}"
   },
   "runs": [],
   "expected": {

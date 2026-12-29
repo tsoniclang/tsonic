@@ -23,7 +23,7 @@ export function main(): void {
     Bell.all(now());
 }
 -- src/clock/bell.ts
-import { Bell as HostBell, now as hostNow } from "../js/clock/bell.mjs";
+import { Bell as HostBell, now as hostNow } from "../js/clock/bell.js";
 import { Copy } from "lang:capabilities";
 import { attr, native } from "lang:attributes";
 attr(native({ binds: HostBell, category: "handle", identity: true }), {
@@ -38,13 +38,13 @@ export declare class Bell implements Copy {
 }
 attr(native({ binds: hostNow, fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function now(): float64;
--- src/js/clock/bell.mjs
+-- src/js/clock/bell.js
 export const other = 1;
 $ check
 ! src/clock/bell.ts:1:10 LINK03 "Bell" The selected module does not export this name.
 ! src/clock/bell.ts:1:28 LINK03 "now" The selected module does not export this name.
 = 1
--- src/js/clock/bell.mjs
+-- src/js/clock/bell.js
 export * from "./names.mjs";
 -- src/js/clock/names.mjs
 export class Bell {}
@@ -53,7 +53,7 @@ throw new Error("must not run");
 $ check
 ! src/clock/bell.ts:1:28 LINK03 "now" The selected module does not export this name.
 = 1
--- src/js/clock/bell.mjs
+-- src/js/clock/bell.js
 export class Bell {
     constructor(sound) { this.sound = sound; }
     ring() { console.log(this.sound); }
@@ -143,10 +143,10 @@ import { say } from "./say";
 export function main(): void { say(2); }
 -- src/say.ts
 import { attr, native } from "lang:attributes";
-import { say as hostSay } from "./say.mjs";
+import { say as hostSay } from "./provider.js";
 attr(native({ binds: hostSay, fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function say(n: int32): void;
--- src/say.mjs
+-- src/provider.js
 export function say(n) { console.log(n); }
 $ build
 > Wrote out/js

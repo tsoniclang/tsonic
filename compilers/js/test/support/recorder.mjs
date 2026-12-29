@@ -11,6 +11,6 @@ export function sources() {
 
 export function application(files = sources(), { worker = false, ...rest } = {}) {
     const cwd = sandbox(files);
-    write(cwd, "events.mjs", fixture("events.mjs"));
+    write(cwd, "record.js", fixture("record.js"));
     return compile(files, { cwd, worker, ...rest });
 }

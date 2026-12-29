@@ -1,3 +1,5 @@
+import { build } from "../../cases/current.mjs";
+import { projectOf, readFileOfCases } from "../../cases/read.mjs";
 import { addLaunch, freshJobTests, workerTests } from "./jobs.mjs";
 import { addExecutor } from "./executor.mjs";
 import { platformContracts } from "./platform-contracts.mjs";
@@ -11,6 +13,15 @@ import { compileClient, inlineDeclarations } from "../build.mjs";
 let api;
 before(async () => {
     api = await compileClient("test/program/entry/externals.tsonic.ts", { roots: ["src/index.ts"] });
+});
+
+test("a clone of a described owner calls the declared operation", async () => {
+    const rows = await readFileOfCases(new URL("../../cases/corpus/", import.meta.url), "modules/classes/interfaces");
+    const example = rows.find(row => row.name === "modules/classes/interfaces:copied");
+    const result = api.checkSource(build(api, projectOf(example.content)));
+    assert.ok(result.program, JSON.stringify(result.diagnostics));
+    const links = range(api.externalCount(result.program)).map(index => api.externalLink(result.program, index));
+    assert.equal(links.filter(link => link === "B.clone").length, 1);
 });
 
 const range = count => Array.from({ length: count }, (_, i) => i);

@@ -2,7 +2,7 @@ import { replace } from "lang:storage";
 import { optionalPayload } from "@program/types/type-contents";
 import { scalarInput } from "../layout/loan.js";
 import { neverFails } from "@core/bodies/verified";
-import { PublicOwnership } from "./public-ownership.js";
+import { PublicOwnership } from "./public/ownership.js";
 import type { Body } from "@core/bodies/body";
 import { textOfType } from "@program/types/type-text";
 import type { Verified } from "@core/bodies/verified";
@@ -37,7 +37,7 @@ import { Publication, Projection, PublicRoot } from "../tree/publication.js";
 import { identity, ownStruct, fieldAt, fieldRun } from "../layout/class.js";
 import { transport } from "./arguments.js";
 
-import { Names, encoded, memberName } from "./public-names.js";
+import { Names, encoded, memberName } from "./public/names.js";
 import type { PublicType } from "../tree/publication.js";
 
 function errorValue(shapes: Shapes, id: TypeId, arm: TypeId): Transport {

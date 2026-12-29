@@ -76,6 +76,7 @@ export class RootRights implements ImplicitlyCopyable {
 }
 
 export class RootCalls implements ImplicitlyCopyable {
+    report: uint32 | null;
     readonly body: uint32;
     readonly executor: string;
     readonly answer: Type;
@@ -88,6 +89,7 @@ export class RootCalls implements ImplicitlyCopyable {
         this.answer = answer;
         this.present = present;
         this.rights = rights;
+        this.report = null;
     }
 }
 

@@ -1,5 +1,5 @@
 // LLD 11 §2. The caller supplies the writable place and ordered actuals.
-import type { MachineUnit } from "../tree/expression.js";
+import type { MachineUnit } from "../../tree/expression.js";
 
 function bits(row: MachineUnit, value: string): string {
     if (row.booleanWord) {

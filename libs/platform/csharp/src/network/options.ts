@@ -1,3 +1,4 @@
+import { attr, native } from "lang:attributes";
 import { unsafe } from "lang:unsafe";
 import { SocketCalls } from "../native/SocketCalls.cs";
 import { BitConverter, OperatingSystem } from "System";
@@ -27,6 +28,16 @@ import {
     MulticastLoopback,
     Membership,
 } from "./types";
+
+attr(
+    native({ binds: SocketCalls.SetIPv4Membership, thread: "any", requires: "nothing", fails: true, reenters: false }),
+);
+declare function setIPv4Membership(socket: Socket, option: SocketOptionName, value: MulticastOption): void;
+
+attr(
+    native({ binds: SocketCalls.SetIPv6Membership, thread: "any", requires: "nothing", fails: true, reenters: false }),
+);
+declare function setIPv6Membership(socket: Socket, option: SocketOptionName, value: IPv6MulticastOption): void;
 
 function reuse(socket: Socket, port: boolean): void {
     // The managed ReuseAddress option combines two independent Unix flags.
@@ -102,11 +113,11 @@ function membership(socket: Socket, request: Membership): void {
     if (request.group.family === 4) {
         const address = local === null ? IPAddress.Any() : ip(local);
         const setting = new MulticastOption(group, address);
-        SocketCalls.SetIPv4Membership(socket, option, setting);
+        setIPv4Membership(socket, option, setting);
     } else {
         const index = local === null ? group.ScopeId() : ipv6Index(local);
         const setting = new IPv6MulticastOption(group, index);
-        SocketCalls.SetIPv6Membership(socket, option, setting);
+        setIPv6Membership(socket, option, setting);
     }
 }
 

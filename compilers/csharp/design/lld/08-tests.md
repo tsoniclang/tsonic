@@ -22,6 +22,7 @@ Generated program files are output. Splitting those follows part 1.
 * `support/` holds shared builders, the adapter, external caller and boundary fixtures.
 
 Release temporary test directories at test exit, including on failure.
+Read linked shared, command and library documentation to check local paths and anchors.
 
 Only the complete run invokes `npm run test:self` for `test/self/self.test.mjs`.
 With `TSONIC_SELF=1`, pass the JavaScript-hosted command (`TSONIC_CSHARP_COMMAND`)
@@ -75,6 +76,11 @@ Require the three identical generations described below and report file, byte an
   mismatch at its mapped source line. Observe just the declared SDK
   evaluation on check and build. No build target, implicit restore or
   generated SDK file. Parsing existing metadata launches no process.
+  Restore the installed driver's CLR graph in the application fixture.
+  Leave the project unrestored for checks of missing prerequisites and
+  for tests that supply their own project references or package feed.
+  Complete the case provider's `later` at a marked ticket on the caller's
+  next turn. A thread pool yield could finish before the first await.
   Include duplicate provider names under node_modules. Change compile
   and runtime references separately, with the same name and different bytes.
   Check the identity, role and changed digest in the regenerated manifest.
