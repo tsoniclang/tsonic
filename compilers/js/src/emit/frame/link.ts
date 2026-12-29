@@ -376,10 +376,10 @@ export class Link {
         return this.writing;
     }
 
-    // The binding of a function of the program.
-    taskFrame(this: mut<Link>, program: Program, id: InstanceId | null): Id<Expression> {
+    /** [lld] Reference the selected driver function for the task frame or subscription installer. */
+    driverFunction(this: mut<Link>, program: Program, id: InstanceId | null): Id<Expression> {
         if (id === null) {
-            throw new Error("Missing selected task frame");
+            throw new Error("Missing selected driver function");
         }
         const binding = this.instance(program, id);
         return reference(this.tree, binding);

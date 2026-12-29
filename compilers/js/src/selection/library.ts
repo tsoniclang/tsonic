@@ -35,7 +35,6 @@ import {
     type RuntimeFunction,
     runtimeHost,
     runtimeClaim,
-    runtimeSuspend,
     runtimeCopyLanes,
     runtimeStoreLanes,
 } from "../runtime/catalog.js";
@@ -526,6 +525,7 @@ function lendsTask(program: Program, external: External, native: NativeValues): 
 export function needsAdapter(key: RuntimeRole): boolean {
     return (
         roleTaskBackground.same(key) ||
+        roleTaskSuspend.same(key) ||
         roleMemoryList.same(key) ||
         roleMemoryArray.same(key) ||
         roleSimdLoad.same(key) ||
@@ -546,9 +546,6 @@ export function provided(key: RuntimeRole): RuntimeFunction | null {
     }
     if (roleFailureClaim.same(key)) {
         return runtimeClaim;
-    }
-    if (roleTaskSuspend.same(key)) {
-        return runtimeSuspend;
     }
     return null;
 }

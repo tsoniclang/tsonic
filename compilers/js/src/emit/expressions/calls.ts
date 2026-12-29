@@ -139,7 +139,7 @@ export function invoke(
         let retain = new IdList<Expression>();
         retain.append(value);
         retain.append(releaser(frame.link, source.program, source.layout, payload));
-        retain.append(frame.link.taskFrame(source.program, source.layout.selection.facts.driver.frame));
+        retain.append(frame.link.driverFunction(source.program, source.layout.selection.facts.driver.frame));
         retain.append(frame.executorValue());
         value = frame.link.invoke(runtimeRetainTask, retain);
     }

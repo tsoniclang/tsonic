@@ -658,7 +658,7 @@ export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef,
     let inputs = new IdList<Expression>();
     inputs.append(frame.keep(task.value, "task"));
     inputs.append(releaser(frame.link, source.program, source.layout, type));
-    inputs.append(frame.link.taskFrame(source.program, source.layout.selection.facts.driver.frame));
+    inputs.append(frame.link.driverFunction(source.program, source.layout.selection.facts.driver.frame));
     inputs.append(frame.executorValue());
     const report = source.layout.selection.facts.driver.report;
     if (report === null) {
