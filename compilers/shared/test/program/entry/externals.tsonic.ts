@@ -233,6 +233,12 @@ export function externalName(program: Program, position: uint32): string {
 export function externalLink(program: Program, position: uint32): string {
     return at(program, position).rules.id;
 }
+export function statedRequires(program: Program, position: uint32): boolean {
+    return at(program, position).rules.effects.statedRequires;
+}
+export function residualCondition(program: Program, position: uint32): string | null {
+    return at(program, position).rules.effects.condition;
+}
 export function externalOwner(program: Program, position: uint32): string | null {
     const owner = at(program, position).application.owner;
     return owner === null ? null : textOfType(program, owner);

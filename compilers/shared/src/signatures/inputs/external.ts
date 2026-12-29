@@ -154,6 +154,7 @@ class Whole {
     close: boolean | null;
     ends: boolean | null;
     requires: Requires | null;
+    statedRequires: boolean;
     independent: boolean | null;
     // The input on whose thread it has to be called.
     thread: uint32 | null;
@@ -175,6 +176,7 @@ class Whole {
         this.close = null;
         this.ends = null;
         this.requires = null;
+        this.statedRequires = false;
         this.independent = null;
         this.thread = null;
         for (let position: uint32 = 0; position < item.count(); position += 1) {
@@ -224,6 +226,7 @@ class Whole {
                 this.ends = fact.possible;
             } else if (is<Requires>(fact)) {
                 this.requires = fact;
+                this.statedRequires = true;
             } else if (is<AnyThread>(fact)) {
                 this.independent = true;
             } else if (is<ProgramThread>(fact)) {
@@ -833,6 +836,7 @@ function operationEffects(whole: Whole, ends: boolean | null, link: ForeignLink 
     const condition = (whole.requires ?? new Requires(new Required())).premise();
     const device = whole.device ? new DeviceOperation(whole.role, whole.feature, whole.place, whole.body) : null;
     const support = new OperationSupport(
+        whole.statedRequires,
         is<Residual>(condition) ? condition.text : null,
         unsupported,
         link,
