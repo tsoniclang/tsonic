@@ -148,6 +148,13 @@ export function roundEntry(code: Verified, loop: Loop<Child>): Point {
  * of a proof-only scope. An empty branch-test or evaluation scope
  * enters its child even when the child needs no proof operation.
  * This includes predicates retained as evaluations by specialization.
+ * When a normal yes or no enters an empty block and that block
+ * returns to the same operation's completion at the same point, link
+ * its Empty start to the incoming arm by block and arrival context.
+ * Preserve its own changes, exits and cleanup before arrival. Only
+ * the operation owns the common completion, independent of start order.
+ * A separate lexical fallthrough keeps its own signal. Reject two
+ * different empty continuations for the same incoming route.
  * A Next or First entering a private preparation follows the normal
  * completion of the loan in the arriving context. Require a unique
  * effect-free continuation. A preparation that cannot complete and has

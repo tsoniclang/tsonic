@@ -26,9 +26,9 @@ export class Actions {
      * Classify using the selected end supplier, effect and duty before native
      * retention. A required install or observable end survives every layout.
      * A closure with no observable end of its own or of any selected
-     * capture contributes no EndValue. A retained environment alone is
+     * capture contributes no observable end. A retained environment alone is
      * not an end effect. Preserve required guard changes independently.
-     * Only a purely physical duty can become ReleaseStorage.
+     * Only physical work can become ReleaseStorage or a storageOnly EndValue.
      */
     semantic(id: ActionId): boolean {
         design();
@@ -43,6 +43,7 @@ export class Actions {
     suffix(id: ActionId): boolean {
         design();
     }
+    /** [lld] An unobserved change demands neither its unless test nor its arm. */
     reads(flag: uint32): boolean {
         design();
     }

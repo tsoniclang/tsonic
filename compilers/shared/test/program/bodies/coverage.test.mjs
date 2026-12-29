@@ -19,6 +19,8 @@ import {
     traversalStorage,
     conditionalStorage,
     awaitedAccess,
+    emptyArms,
+    retainedPart,
     callableLinks,
     callablePairs,
     presentConversions,
@@ -128,6 +130,8 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("a failed old end reaches the same receiver installation", () => receiverReplacement(api));
     await context.test("convert the retained positive coalescing operand once", () => presentConversions(api));
     await context.test("read stable switch subjects directly and preserve projections", () => switchSubjects(api));
+    await context.test("an empty arm returns to the common completion with its cleanup", () => emptyArms(api));
+    await context.test("release just the saved element of a retained list", () => retainedPart(api));
     await context.test("decode direct callable suppliers and distinguish interface links", () => callableLinks(api));
     await context.test("list each selected callable widening once in supplier order", () => callablePairs(api));
     await context.test("prove every value use of a local closure is a direct call", () => closureUses(api));

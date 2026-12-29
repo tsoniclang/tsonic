@@ -88,6 +88,11 @@ export class Occurrences {
         design();
     }
 
+    /** [lld] Relocate an arm's staging or decision point. Return null only for an erased phase. */
+    labelPoint(value: Point): Point | null {
+        design();
+    }
+
     /**
      * [lld] Translate the child and its actual take, which may belong to a different node. Preserve the
      * committed passing mode unless the chosen operation changes that use. For a widened read the parent
@@ -117,8 +122,9 @@ export class Occurrences {
      * [lld] After appending, fill the reserved phase positions with their actual meanings and original origin.
      * A replaced invoke becomes the chosen computation, observation or delivery. When specialization
      * reduces a widening to a write, the value is installed in the result temporary at that same point.
-     * A retained proof transfer
-     * alone uses ProofOnly. Omit discarded events. Preserve structural points needing no operation. A width-two
+     * For a proven present extraction the linked presence check selects the arm (SelectPlace).
+     * It does not observe the payload. Keep the subsequent copy at Observe or the named transfer at Acquire.
+     * A retained proof transfer alone uses ProofOnly. Omit discarded events. Preserve structural points needing no operation. A width-two
      * read has observation then conversion at that use before its consumer. Later positions already include
      * that insertion. Reading a linked operation must never change an assigned position.
      */

@@ -15,6 +15,8 @@
  * When substitution erases the background transfer at the exact handoff of a Start, forward that
  * wrapper to its operand. Visit the operand once if its parent survives. An unvisited handoff alone
  * does not establish this replacement. No consumer needs to classify the result type again.
+ * A proven present coalescence retains its left operand once and drops the fallback. Forward to
+ * that operand only for equal types. Otherwise keep the extraction and its phases on the result row.
  * Only a recorded decision selects an arm. A removed transfer cannot erase its producer's effects. Compute the
  * live prefix of each evaluated list, including failed prefixes, from the linked sites and the selected edges.
  * Take direct operands from core/bodies/children. Use the same child order during selection and verification.
@@ -55,6 +57,8 @@ export function checked(owner: BodyStamp, id: Occurrence | BindingRef | ScopeRef
 
 /** [lld] One reached group of labels. A null destination requires a fresh impossible empty sequence. */
 export class Labels {
+    /** [lld] Index of this arm on the original Choose for relocating its own label points. */
+    readonly original: uint32;
     /** [lld] Reached tests in evaluation order. An empty list denotes the final default. */
     readonly keys: List<Child>;
     /** [lld] Test reached only after a key matches. Null when the match suffices. */
@@ -66,6 +70,7 @@ export class Labels {
     readonly constants: List<ConstantId> | null;
 
     constructor(
+        original: uint32,
         keys: owned<List<Child>>,
         guard: Child | null,
         body: StatementRef | null,

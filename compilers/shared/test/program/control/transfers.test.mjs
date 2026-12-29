@@ -5,10 +5,11 @@ import { bodyClient, compileEntries, readBody } from "../bodies.mjs";
 import { followCleanup } from "../bodies/selected-cleanup.mjs";
 import { build } from "../../cases/current.mjs";
 import { projectOf, readFileOfCases } from "../../cases/read.mjs";
+import { terminalClear, loopClear, waitClear, protectedClear } from "./guards.mjs";
 import { priorAssignments, fieldAssignments } from "./history.mjs";
-import { specializedStores } from "./specialization.mjs";
+import { presentPayload, specializedStores } from "./specialization.mjs";
 import { partialConstructor, listOperations, zeroFill } from "./shortening.mjs";
-import { emissionCoverage } from "./emission.mjs";
+import { emissionCoverage, labelCoverage, reachableEmission } from "./emission.mjs";
 
 let api;
 before(async () => {
@@ -20,9 +21,15 @@ before(async () => {
     ]);
 });
 
+test("a clear on a returning arm and the clear after the last sample are dead", () => terminalClear(api, compile));
+test("the next loop iteration samples a clear before its replacement", () => loopClear(api, compile));
+test("the close of a wait observes a clear before suspension", () => waitClear(api, compile));
+test("a clear survives the handler and the resumption of a pending return", () => protectedClear(api, compile));
+
 test("write history survives a move and expires at each fresh declaration", () => priorAssignments(compile));
 test("a constructor tracks prior installations independently for each field", () => fieldAssignments(api));
 
+test("a selected present payload supplies its own typed save", () => presentPayload(api));
 test("a specialized conversion keeps its staging write apart from the destination", () => specializedStores(api));
 
 test("a failed clear ends the partial receiver and then the unconsumed constructor argument", () =>
@@ -31,6 +38,8 @@ test("resize, indexed replacement and pop have separate release sites", () => li
 test("a zero fill owns no previous element", () => zeroFill(api));
 test("handling one signal covers exactly its own selected rows, irrespective of planning reads", () =>
     emissionCoverage(api));
+test("unreachable phases carry no signal obligations and reject handling", () => reachableEmission(api));
+test("native labels cover only their constant keys and joint decision", () => labelCoverage(api));
 
 function compile(text, driver = null) {
     const select = compileEntries(api, text, driver);

@@ -374,6 +374,21 @@ function labels(ids: Occurrences, keys: uint32, constants: List<ConstantId> | nu
     return move(result);
 }
 
+function labelPoints(ids: Occurrences, arm: Arm<Child>): List<Point> | null {
+    const points: borrow<List<Point> | null> = arm.labelPoints;
+    if (points === null) {
+        return null;
+    }
+    let result = createList<Point>();
+    for (let i: uint32 = 0; i < rowCount(points); i += 1) {
+        const point = ids.labelPoint(rowAt(points, i));
+        if (point !== null) {
+            appendRow(result, point);
+        }
+    }
+    return move(result);
+}
+
 function choice(ids: Occurrences, id: StatementRef, value: Choose<Child>, extra: mut<Additions>): Choose<Child> {
     let arms = createList<Arm<Child>>();
     const change: borrow<Specialization | Renumbering> = ids.change;
@@ -392,7 +407,11 @@ function choice(ids: Occurrences, id: StatementRef, value: Choose<Child>, extra:
                 next === null
                     ? extra.empty(ids.statement(id).owner, rowAt(ids.source.statements, id.position).site.origin)
                     : ids.statement(next);
-            appendRow(arms, new Arm<Child>(move(keys), checked, body, labels(ids, rowCount(arm.keys), arm.constants)));
+            const points = arm.constants === null ? null : labelPoints(ids, rowAt(value.arms, arm.original));
+            appendRow(
+                arms,
+                new Arm<Child>(move(keys), checked, body, labels(ids, rowCount(arm.keys), arm.constants), move(points)),
+            );
         }
         return new Choose<Child>(ids.child(value.subject), move(arms), selected(ids, cases.miss));
     }
@@ -409,6 +428,7 @@ function choice(ids: Occurrences, id: StatementRef, value: Choose<Child>, extra:
                 optional(ids, arm.guard),
                 ids.statement(arm.body),
                 labels(ids, rowCount(arm.keys), arm.constants),
+                labelPoints(ids, arm),
             ),
         );
     }

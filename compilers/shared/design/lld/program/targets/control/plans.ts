@@ -31,6 +31,11 @@ import type { CleanupPlan } from "./projection.js";
  * Resolve both the displaced value's end and the installation
  * through PointUses.destination. Keep the store's verified selectors
  * and owner. No private change loan is a selected storage home.
+ * Use ReleaseStorage only for physical work on a whole binding.
+ * For a physical end below that binding use EndValue with the full
+ * destination, the displaced type, no hook and storageOnly set. End
+ * only that part before installing the replacement. Never promote
+ * its root to the value being ended.
  * Bind InstallValue.source to the selected saved value or constant.
  * Use null only for a result computed within this same operation and
  * consumed solely by its install. Prove that correspondence on each

@@ -280,6 +280,7 @@ export class Publication {
             const continuation = this.steps.continuation(section, context, tail, fails);
             const known = this.steps.claim(row, clears, evidence, continuation, this.facts.actions.count());
             if (known !== null) {
+                this.changes.reuse(this.facts, section.point, known);
                 return known;
             }
         }
@@ -562,7 +563,7 @@ export class Publication {
             this.facts.routes.add(new Route(outside.reason, cut.chain.head, outside.to));
             this.facts.arrivals.append(outside.arrival);
         }
-        this.changes.publish(this.facts, this.graph);
+        this.changes.publish(this.facts, this.graph, this.cuts);
         for (let i: uint32 = 0; i < this.records.body.scopeCount(); i += 1) {
             let all = new IdList<Start>();
             const normal = this.graph.scopes.at(i);

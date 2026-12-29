@@ -184,6 +184,16 @@ export function emissionHandle(
     }
 }
 
+export function emissionLabels(
+    record: mut<Emission>,
+    body: SelectedBody,
+    cleanup: Cleanup,
+    id: StatementRef,
+    index: uint32,
+): void {
+    record.labels(body, cleanup, id, index);
+}
+
 export function checkEmission(record: Emission): void {
     record.check();
 }

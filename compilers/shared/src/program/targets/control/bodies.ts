@@ -13,12 +13,14 @@ import {
     type BodyStamp,
     ExpressionRef,
     type Occurrence,
+    Point,
     samePoint,
     type ScopeRef,
     StatementRef,
 } from "../../../core/bodies/structure.js";
 import type { ExpressionKind } from "../../../core/bodies/expressions.js";
-import type { StatementKind } from "../../../core/bodies/statements.js";
+import { Choose, type StatementKind } from "../../../core/bodies/statements.js";
+import type { ConstantId } from "../../../core/storage/constant.js";
 import type { BodyId, ExternalId } from "../../../core/storage/key.js";
 import type { CallSignature } from "../../../core/storage/signature.js";
 import type { MachineTarget } from "../../../core/operations/machine.js";
@@ -30,11 +32,12 @@ import {
     type Location,
     type Outcome,
     Outcomes,
+    Path,
     type Support,
     type Suspension,
     type Use,
 } from "./events.js";
-import { type Cleanup, NativeGroup } from "./cleanup.js";
+import { Arrive, type Cleanup, NativeGroup } from "./cleanup.js";
 import type { CleanupPlan } from "./projection.js";
 
 export class Host implements ImplicitlyCopyable {}
@@ -732,7 +735,11 @@ export class Emission {
                 i < n ? rowAt(rows.statements, i).events : rowAt(rows.expressions, i - n).events;
             for (let j: uint32 = 0; j < rowCount(events); j += 1) {
                 phases.append(masks.count());
-                const choices: borrow<Outcomes | List<Outcomes>> = rowAt(events, j).outcomes;
+                const event: borrow<Event> = rowAt(events, j);
+                if (!event.reachable) {
+                    continue;
+                }
+                const choices: borrow<Outcomes | List<Outcomes>> = event.outcomes;
                 if (is<Outcomes>(choices)) {
                     masks.append(supplied(choices));
                 } else {
@@ -793,6 +800,9 @@ export class Emission {
         if (point.phase >= this.nodes.at(index + 1) - first) {
             throw new Error("Invalid emission phase");
         }
+        if (!event.reachable) {
+            throw new Error("Unreachable emission event");
+        }
         const phase = first + point.phase;
         if (is<NativeGroup>(row)) {
             if (!samePoint(row.point, point) || rowCount(row.indices) === 0) {
@@ -803,6 +813,86 @@ export class Emission {
             }
         } else {
             this.record(event, phase, row, signal, how);
+        }
+    }
+
+    private labelSignal(
+        this: mut<Emission>,
+        cleanup: Cleanup,
+        event: Event,
+        index: uint32,
+        signal: Signal,
+        outcome: Outcome | null,
+    ): void {
+        if (outcome === null) {
+            return;
+        }
+        if (
+            is<Path>(outcome) &&
+            (outcome.fault !== null ||
+                !is<Point>(outcome.transfer.arrival) ||
+                !is<Arrive>(cleanup.first(outcome.transfer.entry)))
+        ) {
+            throw new Error("Nonlocal transfer or cleanup in a constant switch key");
+        }
+        this.handle(event, index, signal, is<Impossible>(outcome) ? impossibleSignal : nativeSignal);
+    }
+
+    private labelEvent(this: mut<Emission>, cleanup: Cleanup, event: Event): void {
+        if (!event.reachable) {
+            return;
+        }
+        if (event.check !== null || event.giveTo !== null) {
+            throw new Error("Check or delivery in a constant switch key");
+        }
+        const choices: borrow<Outcomes | List<Outcomes>> = event.outcomes;
+        const count: uint32 = is<Outcomes>(choices) ? 1 : rowCount(choices);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const row = event.at(i);
+            if (
+                row.failed !== null ||
+                row.left !== null ||
+                row.exhausted !== null ||
+                row.closed !== null ||
+                row.replacement !== null ||
+                row.completesReceiver ||
+                row.conditionalReceiver ||
+                row.delivered !== null
+            ) {
+                throw new Error("Unexpected effect in a constant switch key");
+            }
+            this.labelSignal(cleanup, event, i, signalCompleted, row.completed);
+            this.labelSignal(cleanup, event, i, signalYes, row.yes);
+            this.labelSignal(cleanup, event, i, signalNo, row.no);
+        }
+    }
+
+    labels(this: mut<Emission>, body: SelectedBody, cleanup: Cleanup, id: StatementRef, index: uint32): void {
+        if (body.owner.serial !== this.owner.serial || cleanup.owner.serial !== this.owner.serial) {
+            throw new Error("Foreign switch label owner");
+        }
+        const statement = body.statement(id);
+        if (!is<Choose<Use>>(statement.kind) || index >= rowCount(statement.kind.arms)) {
+            throw new Error("Invalid switch arm");
+        }
+        const arm = rowAt(statement.kind.arms, index);
+        const points: borrow<List<Point> | null> = arm.labelPoints;
+        const constants: borrow<List<ConstantId> | null> = arm.constants;
+        if (
+            constants === null ||
+            points === null ||
+            rowCount(constants) === 0 ||
+            rowCount(constants) !== rowCount(arm.keys)
+        ) {
+            throw new Error("Expected a constant switch arm");
+        }
+        for (let i: uint32 = 0; i < rowCount(points); i += 1) {
+            const point = rowAt(points, i);
+            const node = point.node;
+            const events: borrow<List<Event>> = is<StatementRef>(node)
+                ? body.statement(node).events
+                : body.expression(node).events;
+            this.labelEvent(cleanup, rowAt(events, point.phase));
         }
     }
 

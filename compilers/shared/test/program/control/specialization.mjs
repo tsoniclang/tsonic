@@ -65,3 +65,52 @@ export function specializedStores(api) {
     `,
     );
 }
+
+export function presentPayload(api) {
+    for (const actual of ["int32", "uint8"]) {
+        const source = `
+            function f<T extends int32 | uint8>(x: T): T {
+                let sum: T = 0;
+                const held: T | null = x;
+                sum = held ?? x;
+                return sum;
+            }
+            export function run(x: ${actual}): ${actual} { return f(x); }
+        `;
+        const selected = selection(api, { library: true, source }, "run");
+        const body = api.textBody(selected, "f", null);
+        const root = api.textStatement(body, body.root);
+        const store = api.textStatement(body, root.kind.value.children[2]);
+        assert.equal(api.variantStatement(store.kind), "Store");
+        const use = store.kind.value.value;
+        const payload = api.textExpression(body, use.expression);
+        assert.equal(api.variantExpression(payload.kind), "Projection");
+        const { part, base } = payload.kind.value;
+        assert.equal(api.variantPart(part), "ArmValue");
+        assert.deepEqual(part.value.type, payload.type);
+        assert.equal(base.decision, null);
+        const read = payload.events[use.observe.phase];
+        assert.equal(api.phaseName(read.phase), "Observe");
+        const arm = payload.events.findIndex(event => api.phaseName(event.phase) === "SelectPlace");
+        assert.ok(arm >= 0 && arm < use.observe.phase);
+        const subject = api.textExpression(body, base.expression);
+        assert.equal(api.variantExpression(subject.kind), "Read");
+        assert.notDeepEqual(subject.type, payload.type);
+        assert.equal(api.textBinding(body, subject.kind.value.root.value.position).name, "held");
+        assert.ok(use.save);
+        assert.deepEqual(api.textBinding(body, use.save.position).type, payload.type);
+    }
+    const source = `
+        function f<T extends int32 | uint8>(x: T, n: uint32): T {
+            if (n === 0) { return x; }
+            let sum: T = 0;
+            {
+                const held: T | null = is<uint8>(x) ? null : f(x, n / 2);
+                sum = held ?? x;
+            }
+            return sum;
+        }
+        export function run(x: int32): int32 { return f(x, 1); }
+    `;
+    selection(api, { library: true, source }, "run");
+}

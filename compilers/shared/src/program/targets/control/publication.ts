@@ -38,6 +38,7 @@ import {
     TypeTest,
     Wait,
 } from "../../../core/bodies/expressions.js";
+import { expressionInputs } from "../../../core/bodies/children.js";
 import { type Child, OpenQuotation, OpenScalar, type Pause } from "../../../core/bodies/links.js";
 import {
     TraversalBounds,
@@ -94,7 +95,7 @@ import type { BodyId, ClosureKey, ExternalId, ExternalKey, InstanceKey } from ".
 import { roleAcknowledged, roleImplicitCopy } from "../../../core/storage/origin.js";
 import type { CallSignature } from "../../../core/storage/signature.js";
 import { type borrow, is, move, type owned, type uint32 } from "../../../platform/core.js";
-import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../../platform/list.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import { siteOf } from "../../rows/program.js";
 import { type Dispatch, valueType } from "../selection/dispatch.js";
@@ -213,6 +214,35 @@ function labels(constants: List<ConstantId> | null): List<ConstantId> | null {
     return move(result);
 }
 
+function labelPoints(view: Observations, arm: Arm<Child>): List<Point> | null {
+    const points: borrow<List<Point> | null> = arm.labelPoints;
+    if (points === null) {
+        return null;
+    }
+    let result = createList<Point>();
+    for (let i: uint32 = 0; i < rowCount(points); i += 1) {
+        appendRow(result, view.point(rowAt(points, i)));
+    }
+    // A constant can still have operands, for example a named constant plus one.
+    const tree = view.code.body.structure();
+    let pending = createList<ExpressionRef>();
+    for (let i: uint32 = 0; i < rowCount(arm.keys); i += 1) {
+        appendRow(pending, rowAt(arm.keys, i).expression);
+        while (rowCount(pending) !== 0) {
+            const id = popRow(pending);
+            const row = rowAt(tree.expressions, id.position);
+            for (let j: uint32 = 0; j < rowCount(row.site.phases); j += 1) {
+                appendRow(result, view.point(new Point(id, j)));
+            }
+            const inputs = expressionInputs(row);
+            for (let j = rowCount(inputs); j !== 0; j -= 1) {
+                appendRow(pending, rowAt(inputs, j - 1).expression);
+            }
+        }
+    }
+    return move(result);
+}
+
 function choose(view: Observations, value: Choose<Child>): Choose<Use> {
     let arms = createList<Arm<Use>>();
     for (let i: uint32 = 0; i < rowCount(value.arms); i += 1) {
@@ -224,6 +254,7 @@ function choose(view: Observations, value: Choose<Child>): Choose<Use> {
                 optional(view, part.guard),
                 ref(view, part.body),
                 labels(part.constants),
+                labelPoints(view, part),
             ),
         );
     }

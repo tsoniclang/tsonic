@@ -4,11 +4,12 @@
  */
 
 import { design } from "../../design.js";
-import type { WorkAt } from "./sections.js";
+import type { Cut, WorkAt } from "./sections.js";
 import { type ActionId, FlagChange, type FlagId, type Work } from "../../core/bodies/release.js";
 import type { Facts } from "../../core/bodies/verified.js";
 import type { Run, VerifiedPool } from "../../core/storage/run.js";
 import { type borrow, type mut, type uint32 } from "../../platform/core.js";
+import type { List } from "../../platform/list.js";
 import type { Records } from "../places/records.js";
 import { type SubjectId } from "../state/subjects.js";
 import { type Routes } from "./routes.js";
@@ -43,7 +44,29 @@ export class Changes {
         design();
     }
 
-    publish(this: mut<Changes>, facts: mut<Facts>, graph: Routes): void {
+    /** [lld] Include each use of a shared end at its own settled point. */
+    reuse(this: mut<Changes>, facts: Facts, point: uint32, id: ActionId): void {
+        design();
+    }
+
+    /** [lld]
+     * Start at each pre-change sample of a choice or guarded end. Follow
+     * settled predecessors backwards, including failed ends, handlers,
+     * finalizers, loop backs and close. A fresh scope starts a new guard.
+     * A reaching write supplies the sample. Stop at a definite overwrite.
+     * For a conditional write also follow the skipped path and demand its
+     * unless input before the group. Visit each demanded point and guard
+     * once. Demand after a departure enters the last action of every
+     * path to its destination, including the return from a choice.
+     * At a failed end use its exact cut. Enter the tail of the failure
+     * suffix or the failed action itself for an empty suffix. A clear
+     * can reach a later sample in a handler or enclosing finalizer even
+     * when no action within this transfer reads it. Earlier failures
+     * cannot reach a skipped normal clear. Installation on either
+     * outcome supplies the next occupant. A change
+     * reached by no such path is unobserved.
+     */
+    publish(this: mut<Changes>, facts: mut<Facts>, graph: Routes, cuts: List<Cut>): void {
         design();
     }
 }
