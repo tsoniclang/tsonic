@@ -132,7 +132,7 @@ function writeShortCircuit(
     design();
 }
 
-/** [lld] Use Coalesce only for an unchanged present set. Observe the left once, reuse its saved place, test native absence, and retain the original union when the destination type is unchanged. Otherwise project its present payload with the selected ownership mode. Run fallback only on absence. Widened arms arrive as explicit Conditional children with Cast. Reserve the supplied result loan backings outside the alternatives after evaluating the first operand. A single live arm needs no extra scope. */
+/** [lld] Use Coalesce only for an unchanged present set. Observe the left once, reuse its saved place, test native absence, and retain the original union when the destination type is unchanged. Otherwise project its present payload with the selected ownership mode. Run fallback only on absence. Widened arms arrive as explicit Conditional children with Cast. Reserve the supplied result loan backings outside the alternatives after evaluating the first operand. A single live arm needs no extra scope. Consume Coalesce.acquire exactly once on the present arm after the decision, including a statically present left. Use the supplied acquisition before handing off to the result. Leave fallback ownership on its own path. */
 function writeCoalesce(
     reading: Reading,
     frame: mut<Frame>,

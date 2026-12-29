@@ -44,6 +44,8 @@ export class Frame {
     context: ActiveRow | null;
     /** [lld] Current suspended finalizer destination, distinct from the context inside its suite. */
     route: FinalRoute | null;
+    /** [lld] Lexical selector for distinct native fallthrough cleanup groups. The native suite retains its own transfer. */
+    nativeRoute: FinalRoute | null;
     /** [lld] Use Event.index against the named entry row for a different phase. Keep exact indices local to the published event. */
     contextAt(event: Event): uint32 {
         design();

@@ -35,7 +35,7 @@ export function arrive(
     design();
 }
 
-/** [lld] Delegate PassOn and native handlers directly. For other transfers use Cleanup.first on the selected key. Only arrival or a terminal ordered end already covered by the enclosing native protection needs no local instructions. An explicit finalizer route must receive its context even on an otherwise empty transfer. */
+/** [lld] Delegate PassOn and native handlers directly. For other transfers use Cleanup.first on the selected key. Only arrival or a terminal ordered end already covered by the enclosing native protection needs no local instructions. An explicit finalizer route must receive its context even on an otherwise empty transfer. A pending native selector must be assigned on the matching failure edge, even if the edge has no earlier cleanup. */
 export function passThrough(reading: Reading, frame: Frame, departure: Departure): boolean {
     design();
 }
