@@ -10,7 +10,7 @@ import { slot, executor } from "../threads";
 import { damaged } from "../host-failure";
 import { suspend } from "../tasks";
 import { WaitSet } from "./wait";
-import { Port, type Posted } from "./posts";
+import { PostQueue } from "./posts";
 
 type Resume = (error: owned<Error | null>) => void;
 
@@ -28,15 +28,19 @@ export class Wake implements Clone {
     }
 
     signal(): void {
-        try {
-            let gate = this.driver.value.lock();
-            const current: borrow<WaitSet | null> = gate.value;
-            if (current !== null) {
-                current.wake();
-            }
-        } catch {
-            damaged("Executor wake failed. The owner may be asleep with work pending.");
+        ring(this.driver);
+    }
+}
+
+function ring(driver: Arc<Mutex<WaitSet | null>>): void {
+    try {
+        let gate = driver.value.lock();
+        const current: borrow<WaitSet | null> = gate.value;
+        if (current !== null) {
+            current.wake();
         }
+    } catch {
+        damaged("Executor wake failed. The owner may be asleep with work pending.");
     }
 }
 
@@ -203,11 +207,11 @@ function take(
 class Broker {
     readonly driver: Arc<Mutex<WaitSet | null>>;
     readonly book: Mutex<Book>;
-    readonly posts: Port;
+    readonly posts: PostQueue;
 
     constructor() {
         const driver = new Arc<Mutex<WaitSet | null>>(new Mutex<WaitSet | null>(null));
-        this.posts = new Port(new Wake(driver));
+        this.posts = new PostQueue();
         this.book = new Mutex<Book>(new Book());
         this.driver = move(driver);
     }
@@ -300,8 +304,8 @@ function retire(broker: Broker, error: owned<Error | null>, ending: boolean): vo
         notifications = replace(guard.value.notifications, new Map<uint64, Resume>());
         guard.value.budget = 0;
     }
-    if (ending) {
-        broker.posts.retire(true);
+    if (ending && broker.posts.retire(true) === true) {
+        ring(broker.driver);
     }
     try {
         broker.retire(keepPair);
@@ -401,10 +405,11 @@ function registerPost(broker: Broker, id: uint64, resume: owned<Resume>): void {
     guard.value.notifications.set(id, move(resume));
 }
 
-export function posted(): Posted {
+export function posted(): { queue: PostQueue; writer: Wake; ticket: uint64; task: Task<void> } {
     const owner = slot<Broker>(executor, create);
     const weak = owner.downgrade();
-    const port = owner.value.posts.clone();
+    const queue = owner.value.posts.clone();
+    const writer = new Wake(owner.value.driver);
     const ticket = reserve(owner.value);
     const task = suspend(
         move((resume: owned<Resume>): void => {
@@ -414,7 +419,7 @@ export function posted(): Posted {
             detachPost(weak, ticket);
         }),
     );
-    return { port: move(port), ticket, task: move(task) };
+    return { queue: move(queue), writer: move(writer), ticket, task: move(task) };
 }
 
 function deliverPosts(broker: Broker): uint32 {

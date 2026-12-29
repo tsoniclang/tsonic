@@ -935,6 +935,13 @@ common:executor/loop to generated Future or coroutine adapters.
   numbers plus Wake. Swap the queue on admission. Signal outside the
   lock only on transition from empty. Ignore stale and duplicate wakes.
   Recheck this same queue under its lock before sleeping or retiring.
+  Construct the broker's queue at startup with its single shared
+  inbox. On ticket registration clone the queue right and the existing
+  writer together from that broker. Keep the native driver and the
+  JavaScript bell private to their forms of Wake in executor/drive.
+  Only the owner arms the loop's port. Obtaining a post right neither
+  arms a second pair nor looks up the owner again. Retiring the queue
+  signals its writer once after releasing the guard.
 * Use a FIFO for ready work and another for owned microtasks. Drain
   microtasks including additions. Admit worker posts and due timers.
   Use a binary heap ordered by absolute monotonic nanoseconds then
@@ -1925,6 +1932,16 @@ OS operations. The C# and Mojo clients call the assembled service through an
 ordinary re-export or a forwarding function. The module contract F2 always follows
 a re-export. Under F1 and F2 a target with its own file skips the
 ordinary function body and the imports used only there.
+
+Keep the public launch and watch records, handles and calls in common.
+In the ordinary files keep service handles private and call the platform
+from the bodies. Do not re-export the service through a module whose
+Rust implementation builds that service. Construct the watch from a
+path, name and recursion flag on both paths. Expose its port only after
+registration succeeds. The Rust child bridge and the local launcher
+share the file acquisition and child state in `child_process/files.ts`.
+Raw files are an input to the bridge or endpoint adoption, never part
+of the cross-target launch result.
 
 | Ordinary file and operation | Rust file and reason for the difference |
 | --- | --- |

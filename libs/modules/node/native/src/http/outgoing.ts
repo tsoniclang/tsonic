@@ -270,7 +270,8 @@ export class Writer {
         if (final) {
             packet.ended = true;
             if (!omit) {
-                result.tail = packet.payload.end(packet.trailers);
+                const trailers = replace(packet.trailers, []);
+                result.tail = packet.payload.end(trailers);
             }
         }
         return move(result);
