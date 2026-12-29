@@ -114,8 +114,8 @@ Outside of `src` these leave as well. Their rows in
 
 | File | What it holds | Cut |
 | --- | --- | --- |
-| command/project/rules | The reader of `<name>.rules.json` | S8 |
-| test/cost/clock.rules.json | A description in the old form | S8 |
+| `command/project/rules` | The reader of `<name>.rules.json` | S8 |
+| `test/cost/clock.rules.json` | A description in the old form | S8 |
 
 ### S1. Source admission and native facts
 
@@ -211,6 +211,9 @@ the call. All other inputs use the ordinary inference rules.
   `typing/resources/resources` type the storage calls and the clone
   selection. `lowering/places/transfers` and `lowering/expressions/resources`
   put each transfer at its one checked evaluation point.
+* `program/applications/clones` answers an explicit copy once for each
+  closed type. `lowering/places/clones` writes the body where the type
+  has neither `Copy` nor a hook.
 * `verify/state/evidence`, `verify/checks/occupancy`,
   `verify/checks/replacements`, `verify/checks/loans` and
   `verify/obligations/unfinished` verify live slots, transferred origins

@@ -334,6 +334,7 @@ Preserve the mutex loan, the initialized guard and its unique unlock.
 | typing/inputs/construction | Constructor selection, receiver and result context | Field initialization on a path |
 | typing/places/installation | First stores to direct readonly fields and loan fields across branches and loops | Values of other fields, conflicts |
 | lowering/places/places | One evaluation of a root, field positions and steps through a loan | Access checks |
+| lowering/places/clones (not written yet) | The ordinary body of a copy that is made for a type: a loan of each live component, the call that was chosen for it, and the construction of the result | Choosing how a component is copied |
 | lowering/places/transfers | Preparation of inputs, loans, moves and copies from the selected use | Selection of a grant |
 | lowering/frame/construction | Start and completion of the result object | Whether completion is legal |
 | program/loans/positions | Whether a closed type holds a loan, its numbered loan positions, field positions and hooks that can reach a loan | Active loans at a point |

@@ -59,6 +59,7 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | program/applications/pending | Keep an applied group with the selected Ways of each retained body, align bodies with effects and constants, solve the call graph | Selecting an instance |
 | program/applications/requirements | Publish interface requirements with closed signatures in declaration order | Choosing implementations |
 | program/projection/decisions | Divide the members that are left at a test with the types of one application | Demanding a layout or an instance |
+| program/applications/clones (not written yet) | The one answer to an explicit copy of a closed type: representation, instance of the hook, or a made body that is reserved once ([part 26](26-public-contracts.md#3-explicit-copy)) | The steps of the made body |
 | program/applications/instantiate | Reserve the projected calls of a template, and in a second step materialize its closed rows | Typing its syntax |
 | program/templates/templates | Schedule open bodies and their proofs by declaration, including recursive groups | Forming a substitution |
 | program/projection/deliveries | Pairs of a class and an interface, the order of the members and their implementations | Looking up a member by spelling |
