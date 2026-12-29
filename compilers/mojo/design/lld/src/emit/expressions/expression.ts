@@ -34,7 +34,7 @@ import type { Suspension, Use } from "@program/targets/control/events";
 import type { Frame } from "../frame/frame.js";
 import type { ExpressionId } from "../frame/expression.js";
 
-/** [lld] Visit this child at its source position. A Lend with an owned Use.save fills that backing before observing the loan. Use the saved place directly and never move the backing into the borrower. Apply observe, save, selectors, support, activation, decision and handoff as given. When a collection receiver is itself the selected save, the constructed home already exists. Pass that home to the consumer once. Carry an owned saved argument by move at handoff. A SelectOnly use of a saved result or a constructed receiver selects its home even if the home holds an owned value. Only a consuming use may move it. A void or stopped child has no native value. A stored loan or loan-returning call supplies its exposed place. Preserve the address of a selected loan field for installation. Observe an optional arm through value() on a read. A moving use takes the initialized arm once through take(). The projection delivers the owned result and observe must not take it again. */
+/** [lld] Visit this child at its source position. A Lend with an owned Use.save fills that backing before observing the loan. Use the saved place directly and never move the backing into the borrower. Apply observe, save, selectors, support, activation, decision and handoff as given. When a collection receiver is itself the selected save, the constructed home already exists. Pass that home to the consumer once. Carry an owned saved argument by move at handoff. A SelectOnly use of a saved result or a constructed receiver selects its home even if the home holds an owned value. Only a consuming use may move it. A void or stopped child has no native value. A stored loan or loan-returning call supplies its exposed place. Preserve the address of a selected loan field for installation. Observe an optional arm through value() on a read. A moving use takes the initialized arm once through take(). The projection delivers the owned result and observe must not take it again. Save a successful call result before its invoke cleanup can name the saved binding. Preserve the point order of invocation, observation and handoff. A wait with a driver-owned home completes invocation directly. */
 export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId | null {
     design();
 }
@@ -131,7 +131,7 @@ function writeShortCircuit(
     design();
 }
 
-/** [lld] Observe the nullable left once and evaluate fallback only for absence. For an unreachable fallback use the present payload without an alternative block. When the left type is already concrete, return its observed place directly. Take a nullable loan through the original place. Join the loan representation where the result is a loan, as for a conditional. Preserve the carried origins on either result. For a present optional convert its unwrapped arm to the join type with unionInput before holding the result. Use the same rule for a statically present arm. Convert the fallback at its own handoff. */
+/** [lld] Observe the nullable left once and evaluate fallback only for absence. For an unreachable fallback use the present payload without an alternative block. When the left type is already concrete, return its observed place directly. Take a nullable loan through the original place. Join the loan representation where the result is a loan, as for a conditional. Preserve the carried origins on either result. For a present optional convert its unwrapped arm to the join type with unionInput before holding the result. Use the same rule for a statically present arm. Convert the fallback at its own handoff. Use a stable selected optional directly. Consume a named owner once for extraction. Do not implicitly copy Optional or create a second backing for an existing read. */
 function writeCoalesce(
     reading: Reading,
     frame: mut<Frame>,
@@ -176,12 +176,13 @@ function writeFunctionValue(
     design();
 }
 
-/** [lld] Evaluate callee, receiver and inputs in that order. Check each child departure, then prepareCall with the containing Expression. Only success reaches handoff and then invoke, each once. Index Invocation.signature.inputs after the receiver only when Call.receiver is a separate operand and the signature includes that input. For an explicit first argument in Call.inputs the index already includes it. For a closed CallSignature, unionInput adapts a narrower input to its selected sum carrier. Perform this while writing each operand, before any later operand. */
+/** [lld] Evaluate callee, receiver and inputs in that order. Check each child departure, then prepareCall with the containing Expression. Only success reaches handoff and then invoke, each once. Index Invocation.signature.inputs after the receiver only when Call.receiver is a separate operand and the signature includes that input. For an explicit first argument in Call.inputs the index already includes it. For a closed CallSignature, unionInput adapts a narrower input to its selected sum carrier. Perform this while writing each operand, before any later operand. When a successful value has a named save, complete the invoke phase after filling it in writeUse. All other calls complete here. A read of a stored sum owner passed to a borrowed formal receives its native read view exactly once. */
 function writeCall(
     reading: Reading,
     frame: mut<Frame>,
     id: ExpressionRef,
     node: Call<Use, Invocation>,
+    use: Use | null,
 ): ExpressionId | null {
     design();
 }

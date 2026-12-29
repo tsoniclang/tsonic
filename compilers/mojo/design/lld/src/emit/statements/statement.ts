@@ -44,7 +44,7 @@ function writeSequence(reading: Reading, frame: mut<Frame>, id: StatementRef, no
     design();
 }
 
-/** [lld] Evaluate the use, keep effects and end a discarded owner at its selected departure. */
+/** [lld] Evaluate the use, keep effects and end a discarded owner at its selected departure. A materialized discard is already evaluated. Its selected cleanup owns consumption of the stored result. */
 function writeEvaluate(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Evaluate<Use>): void {
     design();
 }
@@ -144,7 +144,7 @@ function writeOffer(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
     design();
 }
 
-/** [lld] Render one protected step. Use a native finally when the finalizer cannot pause. A pausing finalizer runs after a one-shot boundary and resumes by its own label without re-entering the protected code. */
+/** [lld] Render one protected step. Use a native finally when the finalizer cannot pause. A pausing finalizer runs after a one-shot boundary and resumes by its own label without re-entering the protected code. For a terminal finalizer with no fallthrough, seal the native step after the child guard with the unreachable intrinsic. A resume that bypasses the child is not an implicit successful return. */
 function protectedStep(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Protected): void {
     design();
 }
